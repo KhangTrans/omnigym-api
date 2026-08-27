@@ -11,22 +11,17 @@ import { MailModule } from '../mail/mail.module';
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const privateKey = configService.get<string>('RSA_PRIVATE_KEY')?.replace(/\\n/g, '\n');
-        const publicKey = configService.get<string>('RSA_PUBLIC_KEY')?.replace(/\\n/g, '\n');
-        return {
-          privateKey,
-          publicKey,
-          signOptions: {
-            algorithm: 'RS256',
-            expiresIn: '7d',
-          },
-        };
-      },
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_SECRET'),
+        signOptions: {
+          algorithm: 'HS256',
+          expiresIn: '10m', // Access token: 10 phút
+        },
+      }),
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, ConfigService],
   exports: [AuthService, JwtModule],
 })
 export class AuthModule {}

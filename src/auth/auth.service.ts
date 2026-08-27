@@ -1,10 +1,17 @@
-import { Injectable, BadRequestException, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  UnauthorizedException,
+  Logger,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { MailService } from '../mail/mail.service';
+import { ConfigService } from '@nestjs/config';
 import { RegisterDto } from './dto/register.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { LoginDto } from './dto/login.dto';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 
@@ -13,30 +20,46 @@ interface OtpData {
   userData: RegisterDto;
 }
 
+interface JwtPayload {
+  sub: number;
+  email: string;
+  fullName: string | null;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  // Refresh token TTL = 7 ngày (giây)
+  private readonly REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly redisService: RedisService,
     private readonly mailService: MailService,
     private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
   ) {}
 
-  
+  // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
+  private async generateTokens(payload: JwtPayload) {
+    // Access token: 10 phút (ký bằng JWT_SECRET qua JwtModule mặc định)
+    const accessToken = await this.jwtService.signAsync(payload);
+
+    // Refresh token: 7 ngày (ký bằng JWT_REFRESH_SECRET riêng)
+    const refreshToken = await this.jwtService.signAsync(payload, {
+      secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+      expiresIn: '7d',
+    });
+
+    return { accessToken, refreshToken };
+  }
+
+  // ─── UC-29.1 Login with Credentials ─────────────────────────────────────────
   async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
 
-    if (!email || !password) {
-      throw new BadRequestException('Email và mật khẩu không được để trống.');
-    }
-
     // 1. Tìm người dùng trong DB
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
+    const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
@@ -47,18 +70,22 @@ export class AuthService {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
 
-    // 3. Ký mã thông báo JWT chứa id, email, fullName
-    const payload = {
+    // 3. Tạo cặp token
+    const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
       fullName: user.fullName,
     };
+    const { accessToken, refreshToken } = await this.generateTokens(payload);
 
-    const token = await this.jwtService.signAsync(payload);
+    // 4. Lưu refresh token vào Redis (TTL = 7 ngày)
+    const redisKey = `auth:refresh_token:${user.id}`;
+    await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
 
     return {
       message: 'Đăng nhập thành công!',
-      token,
+      accessToken,
+      refreshToken,
       user: {
         id: user.id,
         email: user.email,
@@ -68,6 +95,54 @@ export class AuthService {
     };
   }
 
+  // ─── Refresh Token ────────────────────────────────────────────────────────────
+  async refreshToken(refreshTokenDto: RefreshTokenDto) {
+    const { refreshToken } = refreshTokenDto;
+
+    // 1. Xác minh refresh token hợp lệ
+    let payload: JwtPayload;
+    try {
+      payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
+        secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
+      });
+    } catch {
+      throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn.');
+    }
+
+    // 2. Kiểm tra refresh token có khớp với token đang lưu trong Redis không
+    const redisKey = `auth:refresh_token:${payload.sub}`;
+    const storedToken = await this.redisService.get<string>(redisKey);
+    if (!storedToken || storedToken !== refreshToken) {
+      throw new UnauthorizedException('Refresh token đã bị thu hồi hoặc không hợp lệ.');
+    }
+
+    // 3. Tạo cặp token mới (Refresh Token Rotation)
+    const newPayload: JwtPayload = {
+      sub: payload.sub,
+      email: payload.email,
+      fullName: payload.fullName,
+    };
+    const { accessToken, refreshToken: newRefreshToken } =
+      await this.generateTokens(newPayload);
+
+    // 4. Cập nhật refresh token mới vào Redis
+    await this.redisService.set(redisKey, newRefreshToken, this.REFRESH_TOKEN_TTL);
+
+    return {
+      message: 'Làm mới token thành công!',
+      accessToken,
+      refreshToken: newRefreshToken,
+    };
+  }
+
+  // ─── Logout ──────────────────────────────────────────────────────────────────
+  async logout(userId: number) {
+    const redisKey = `auth:refresh_token:${userId}`;
+    await this.redisService.del(redisKey);
+    return { message: 'Đăng xuất thành công!' };
+  }
+
+  // ─── UC-01 Register Account ──────────────────────────────────────────────────
   async register(registerDto: RegisterDto) {
     const { email, password, fullName, phoneNumber } = registerDto;
 
@@ -97,19 +172,13 @@ export class AuthService {
     // 4. Tạo mã OTP ngẫu nhiên 6 chữ số
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // 5. Lưu thông tin đăng ký tạm thời cùng OTP vào Redis
+    // 5. Lưu thông tin đăng ký tạm thời cùng OTP vào Redis (TTL 5 phút)
     const redisKey = `auth:register:otp:${email}`;
     const otpData: OtpData = {
       otp,
-      userData: {
-        email,
-        password: hashedPassword,
-        fullName,
-        phoneNumber,
-      },
+      userData: { email, password: hashedPassword, fullName, phoneNumber },
     };
 
-    // Hạn OTP là 5 phút (300 giây)
     const saved = await this.redisService.set(redisKey, otpData, 300);
     if (!saved) {
       this.logger.error(`Failed to save OTP to Redis for ${email}`);
@@ -119,7 +188,6 @@ export class AuthService {
     // 6. Gửi OTP về email người dùng
     const emailSent = await this.mailService.sendOtpMail(email, otp);
     if (!emailSent) {
-      // Nếu gửi email thất bại, xóa key trong Redis để tránh dữ liệu rác
       await this.redisService.del(redisKey);
       throw new BadRequestException('Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.');
     }
@@ -130,6 +198,7 @@ export class AuthService {
     };
   }
 
+  // ─── Verify OTP ──────────────────────────────────────────────────────────────
   async verifyOtp(verifyOtpDto: VerifyOtpDto) {
     const { email, otp } = verifyOtpDto;
 
@@ -140,28 +209,25 @@ export class AuthService {
     const redisKey = `auth:register:otp:${email}`;
     const cachedData = await this.redisService.get<OtpData>(redisKey);
 
-    // 1. Kiểm tra OTP hết hạn hoặc không tồn tại
     if (!cachedData) {
       throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
     }
 
-    // 2. Kiểm tra OTP khớp hay không
     if (cachedData.otp !== otp) {
       throw new BadRequestException('Mã OTP không chính xác.');
     }
 
-    // 3. Kiểm tra lại một lần nữa xem email đã được đăng ký trong lúc chờ nhập OTP hay chưa
+    // Kiểm tra lại email đã được đăng ký trong lúc chờ OTP chưa
     const checkUser = await this.prisma.user.findUnique({
       where: { email },
       select: { id: true },
     });
     if (checkUser) {
-      // Đã có người đăng ký email này trước đó
       await this.redisService.del(redisKey);
       throw new BadRequestException('Email đã được đăng ký sử dụng trong hệ thống.');
     }
 
-    // 4. Tạo người dùng mới trong DB PostgreSQL
+    // Tạo người dùng mới trong DB
     const { email: userEmail, password: hashedPassword, fullName, phoneNumber } = cachedData.userData;
 
     try {
@@ -175,11 +241,11 @@ export class AuthService {
         },
       });
     } catch (dbError) {
-      this.logger.error(`Database insertion failed for user ${email}: ${dbError.message}`);
+      this.logger.error(`Database insertion failed for user ${email}: ${(dbError as Error).message}`);
       throw new BadRequestException('Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.');
     }
 
-    // 5. Xóa OTP sau khi kích hoạt thành công
+    // Xóa OTP sau khi kích hoạt thành công
     await this.redisService.del(redisKey);
 
     return {
