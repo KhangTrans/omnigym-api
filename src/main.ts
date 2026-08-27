@@ -13,9 +13,20 @@ async function bootstrap() {
     }),
   );
   
-  // Kích hoạt CORS để cho phép Frontend gọi API
+  // Kích hoạt CORS để cho phép Frontend gọi API (đọc từ .env, hỗ trợ nhiều domain cách nhau bởi dấu phẩy)
+  const allowedOrigins = (process.env.WEB_CLIENT_URL ?? 'http://localhost:3000')
+    .split(',')
+    .map((url) => url.trim());
+
   app.enableCors({
-    origin: process.env.WEB_CLIENT_URL ?? 'http://localhost:3000',
+    origin: (origin, callback) => {
+      // Cho phép requests không có origin (Mobile apps, Postman) hoặc thuộc domain cấu hình trong WEB_CLIENT_URL
+      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+        callback(null, true);
+      } else {
+        callback(new Error('Blocked by CORS'));
+      }
+    },
     credentials: true,
   });
 
