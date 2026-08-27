@@ -12,8 +12,10 @@ import { RegisterDto } from './dto/register.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
+import { OAuth2Client } from 'google-auth-library';
 
 interface OtpData {
   otp: string;
@@ -84,6 +86,113 @@ export class AuthService {
 
     return {
       message: 'Đăng nhập thành công!',
+      accessToken,
+      refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+        phoneNumber: user.phoneNumber,
+      },
+    };
+  }
+
+  // ─── Google OAuth Login (Web & Mobile) ───────────────────────────────────────
+  async googleLogin(googleLoginDto: GoogleLoginDto) {
+    const { idToken } = googleLoginDto;
+
+    // 1. Lấy danh sách Client IDs hợp lệ (Web, Mobile iOS, Mobile Android, Mobile Web)
+    const audiences = [
+      this.configService.get<string>('GOOGLE_CLIENT_ID_WEB'),
+      this.configService.get<string>('GOOGLE_CLIENT_ID_MOBILE'),
+      this.configService.get<string>('GOOGLE_CLIENT_ID_MOBILE_ANDROID'),
+      this.configService.get<string>('GOOGLE_CLIENT_ID_MOBILE_WEB'),
+    ].filter((id): id is string => Boolean(id && id.trim().length > 0));
+
+    // 2. Xác thực Google ID Token / Access Token
+    const client = new OAuth2Client();
+    let email: string | undefined;
+    let fullName: string | undefined;
+
+    try {
+      const ticket = await client.verifyIdToken({
+        idToken,
+        audience: audiences.length > 0 ? audiences : undefined,
+      });
+      const payload = ticket.getPayload();
+      if (payload && payload.email) {
+        email = payload.email;
+        fullName = payload.name;
+      }
+    } catch (idTokenError) {
+      this.logger.warn(`verifyIdToken failed, trying userinfo endpoint: ${(idTokenError as Error).message}`);
+      // Fallback: Thử gọi Google Userinfo API (hỗ trợ cả access_token hoặc tokeninfo)
+      try {
+        const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (userInfoRes.ok) {
+          const userInfo = await userInfoRes.json();
+          if (userInfo.email) {
+            email = userInfo.email;
+            fullName = userInfo.name;
+          }
+        }
+      } catch (fallbackError) {
+        this.logger.error(`Fallback userinfo failed: ${(fallbackError as Error).message}`);
+      }
+    }
+
+    if (!email) {
+      throw new UnauthorizedException('Token xác thực Google không hợp lệ hoặc đã hết hạn.');
+    }
+
+    // 3. Tìm hoặc tạo mới người dùng trong cơ sở dữ liệu
+    let user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (!user) {
+      // Khởi tạo mật khẩu ngẫu nhiên đã hash để thỏa mãn ràng buộc schema
+      const randomPassword = await bcrypt.hash(
+        Math.random().toString(36).slice(-8) + Date.now().toString(),
+        10,
+      );
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          fullName: fullName || email.split('@')[0],
+          password: randomPassword,
+          isActive: true,
+        },
+      });
+    } else {
+      if (!user.isActive) {
+        throw new UnauthorizedException('Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.');
+      }
+      // Cập nhật tên nếu trước đó chưa có
+      if (!user.fullName && fullName) {
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: { fullName },
+        });
+      }
+    }
+
+    // 4. Tạo cặp JWT Token (Access Token + Refresh Token)
+    const jwtPayload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      fullName: user.fullName,
+    };
+    const { accessToken, refreshToken } = await this.generateTokens(jwtPayload);
+
+    // 5. Lưu refresh token vào Redis (TTL 7 ngày)
+    const redisKey = `auth:refresh_token:${user.id}`;
+    await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
+
+    return {
+      message: 'Đăng nhập Google thành công!',
       accessToken,
       refreshToken,
       user: {
