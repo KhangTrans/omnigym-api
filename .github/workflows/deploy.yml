@@ -2,7 +2,7 @@ name: Deploy Backend to Render
 
 on:
   push:
-    branches: [ main, auth ]
+    branches: [ main, auth, deploy ]
 
 jobs:
   build-and-deploy:
