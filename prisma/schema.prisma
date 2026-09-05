@@ -6,15 +6,799 @@ generator client {
   provider = "prisma-client-js"
 }
 
-model User {
-  id          Int      @id @default(autoincrement())
-  email       String   @unique
-  password    String
-  fullName    String?  @map("full_name")
-  phoneNumber String?  @map("phone_number")
+// ─────────────────────────────────────────────
+// 1. ENUMS
+// ─────────────────────────────────────────────
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum PackageType {
+  MEMBERSHIP
+  TRAINER
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+enum MembershipStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+}
+
+enum TrainerPackageStatus {
+  ACTIVE
+  COMPLETED
+  REFUNDED
+}
+
+enum RefundStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PROCESSED
+}
+
+enum CheckInMethod {
+  AZURE_FACE
+  QR_CODE
+  MANUAL
+}
+
+enum SessionStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  ABSENT_STUDENT
+  ABSENT_TRAINER
+  RESCHEDULED
+  CANCELLED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  LEGS
+  SHOULDERS
+  ARMS
+  CORE
+  FULL_BODY
+}
+
+enum EquipmentType {
+  BARBELL
+  DUMBBELL
+  MACHINE
+  CABLE
+  BODYWEIGHT
+  KETTLEBELL
+  OTHER
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+enum NotificationType {
+  SCHEDULE_NEW
+  SCHEDULE_REMINDER
+  RESCHEDULE_REQUEST
+  PLATEAU_ALERT
+  PAYMENT_SUCCESS
+  SYSTEM
+}
+
+// ─────────────────────────────────────────────
+// 2. IDENTITY & RBAC
+// ─────────────────────────────────────────────
+
+model Account {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique @db.VarChar(255)
+  password      String   @db.VarChar(255)
+  phoneNumber   String?  @unique @map("phone_number") @db.VarChar(20)
+  avatarUrl     String?  @map("avatar_url") @db.VarChar(500)
+  azurePersonId String?  @unique @map("azure_person_id") @db.VarChar(100)
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Quan hệ hồ sơ vai trò (Role Profiles)
+  accountRoles  AccountRole[]
+  customer      Customer?
+  trainer       Trainer?
+  staff         Staff?
+  systemAdmin   SystemAdmin?
+  notifications Notification[]
+  sentMessages  Message[]      @relation("SentMessages")
+  aiCopilotLogs AiCopilotLog[]
+
+  @@map("accounts")
+}
+
+model Role {
+  id           String        @id @default(uuid()) @db.Uuid
+  code         String        @unique @db.VarChar(50) // ADMIN, STAFF, TRAINER, CUSTOMER
+  name         String        @db.VarChar(100)
+  description  String?
+  accountRoles AccountRole[]
+
+  @@map("roles")
+}
+
+model AccountRole {
+  accountId String @map("account_id") @db.Uuid
+  roleId    String @map("role_id") @db.Uuid
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  role    Role    @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, roleId])
+  @@map("account_roles")
+}
+
+// ─────────────────────────────────────────────
+// 3. DOMAIN PROFILES (Tách riêng biệt)
+// ─────────────────────────────────────────────
+
+model Customer {
+  id           String    @id @default(uuid()) @db.Uuid
+  accountId    String    @unique @map("account_id") @db.Uuid
+  customerCode String    @unique @map("customer_code") @db.VarChar(20) // CUS-000001
+  fullName     String    @map("full_name") @db.VarChar(100)
+  gender       Gender?
+  dateOfBirth  DateTime? @map("date_of_birth") @db.Date
+  address      String?   @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  account         Account                  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  assessments     UserAssessment[]
+  bodyMetrics     BodyMetric[]
+  orders          Order[]
+  memberships     CustomerMembership[]
+  trainerPackages CustomerTrainerPackage[]
+  checkIns        CheckInLog[]
+  sessions        WorkoutSession[]
+  availabilities  CustomerAvailability[]
+  reschedules     RescheduleRequest[]
+  workoutLogs     WorkoutLog[]
+  branchReviews   BranchReview[]
+  trainerReviews  TrainerReview[]
+  conversations   Conversation[]
+  planAssignments CustomerPlanAssignment[]
+  plateauAlerts   PlateauAlert[]
+
+  @@map("customers")
+}
+
+model Trainer {
+  id              String   @id @default(uuid()) @db.Uuid
+  accountId       String   @unique @map("account_id") @db.Uuid
+  trainerCode     String   @unique @map("trainer_code") @db.VarChar(20) // PT-000001
+  branchId        String?  @map("branch_id") @db.Uuid
+  fullName        String   @map("full_name") @db.VarChar(100)
+  bio             String?  @db.Text
+  specializations String[] @default([])
+  experienceYears Int      @default(1) @map("experience_years")
+  ratingAvg       Decimal  @default(5.0) @map("rating_avg") @db.Decimal(2, 1)
+  totalReviews    Int      @default(0) @map("total_reviews")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  account         Account                  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  branch          Branch?                  @relation(fields: [branchId], references: [id])
+  trainerPackages CustomerTrainerPackage[]
+  sessions        WorkoutSession[]
+  createdPlans    WorkoutPlan[]
+  trainerReviews  TrainerReview[]
+  conversations   Conversation[]
+  plateauAlerts   PlateauAlert[]
+
+  @@map("trainers")
+}
+
+model Staff {
+  id         String   @id @default(uuid()) @db.Uuid
+  accountId  String   @unique @map("account_id") @db.Uuid
+  staffCode  String   @unique @map("staff_code") @db.VarChar(20) // STF-000001
+  branchId   String   @map("branch_id") @db.Uuid
+  fullName   String   @map("full_name") @db.VarChar(100)
+  department String?  @db.VarChar(50)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  account          Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  branch           Branch       @relation(fields: [branchId], references: [id])
+  verifiedCheckIns CheckInLog[]
+
+  @@map("staff")
+}
+
+model SystemAdmin {
+  id        String   @id @default(uuid()) @db.Uuid
+  accountId String   @unique @map("account_id") @db.Uuid
+  adminCode String   @unique @map("admin_code") @db.VarChar(20) // ADM-000001
+  fullName  String   @map("full_name") @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  account         Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  approvedRefunds RefundRequest[]
+
+  @@map("system_admins")
+}
+
+// ─────────────────────────────────────────────
+// 4. BRANCHES & FACILITIES
+// ─────────────────────────────────────────────
+
+model Branch {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchCode  String   @unique @map("branch_code") @db.VarChar(20) // BRN-000001
+  name        String   @db.VarChar(255)
+  address     String   @db.VarChar(500)
+  phoneNumber String?  @map("phone_number") @db.VarChar(20)
+  openingTime String?  @map("opening_time") @db.VarChar(10)
+  closingTime String?  @map("closing_time") @db.VarChar(10)
+  images      String[] @default([])
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  @@map("users")
+  trainers   Trainer[]
+  staffList  Staff[]
+  facilities BranchFacility[]
+  reviews    BranchReview[]
+  checkIns   CheckInLog[]
+  sessions   WorkoutSession[]
+  orders     Order[]
+
+  @@map("branches")
+}
+
+model Facility {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique @db.VarChar(100)
+  iconUrl     String?          @map("icon_url") @db.VarChar(500)
+  description String?          @db.Text
+  branches    BranchFacility[]
+
+  @@map("facilities")
+}
+
+model BranchFacility {
+  branchId   String @map("branch_id") @db.Uuid
+  facilityId String @map("facility_id") @db.Uuid
+
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, facilityId])
+  @@map("branch_facilities")
+}
+
+// ─────────────────────────────────────────────
+// 5. REVIEWS & FEEDBACKS (3 CẤP ĐỘ RÕ RÀNG)
+// ─────────────────────────────────────────────
+
+model BranchReview {
+  id                        String   @id @default(uuid()) @db.Uuid
+  branchId                  String   @map("branch_id") @db.Uuid
+  customerId                String   @map("customer_id") @db.Uuid
+  rating                    Int      @default(5)
+  comment                   String?  @db.Text
+  facilityCleanlinessRating Int?     @map("facility_cleanliness_rating")
+  createdAt                 DateTime @default(now()) @map("created_at")
+
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("branch_reviews")
+}
+
+model TrainerReview {
+  id               String   @id @default(uuid()) @db.Uuid
+  trainerId        String   @map("trainer_id") @db.Uuid
+  customerId       String   @map("customer_id") @db.Uuid
+  trainerPackageId String?  @map("trainer_package_id") @db.Uuid
+  rating           Int      @default(5)
+  punctualityScore Int?     @map("punctuality_score") // Độ đúng giờ
+  knowledgeScore   Int?     @map("knowledge_score") // Chuyên môn
+  comment          String?  @db.Text
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  trainer        Trainer                 @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  customer       Customer                @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  trainerPackage CustomerTrainerPackage? @relation(fields: [trainerPackageId], references: [id])
+
+  @@map("trainer_reviews")
+}
+
+model SessionFeedback {
+  id              String   @id @default(uuid()) @db.Uuid
+  workoutLogId    String   @unique @map("workout_log_id") @db.Uuid
+  overallRpe      Int      @map("overall_rpe") // 1 - 10
+  energyLevel     Int?     @map("energy_level") // 1 - 5
+  formVideoUrl    String?  @map("form_video_url") @db.VarChar(500)
+  customerNotes   String?  @map("customer_notes") @db.Text
+  trainerFeedback String?  @map("trainer_feedback") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  workoutLog WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+
+  @@map("session_feedbacks")
+}
+
+// ─────────────────────────────────────────────
+// 6. PACKAGES, ORDERS & PAYMENTS (PayOS)
+// ─────────────────────────────────────────────
+
+model Package {
+  id            String      @id @default(uuid()) @db.Uuid
+  packageCode   String      @unique @map("package_code") @db.VarChar(20) // PKG-000001
+  name          String      @db.VarChar(255)
+  description   String?     @db.Text
+  price         Decimal     @db.Decimal(12, 2)
+  type          PackageType
+  durationDays  Int?        @map("duration_days")
+  totalSessions Int?        @map("total_sessions")
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  orders      Order[]
+  memberships CustomerMembership[]
+  trainerPkgs CustomerTrainerPackage[]
+
+  @@map("packages")
+}
+
+model Order {
+  id             String      @id @default(uuid()) @db.Uuid
+  orderCode      String      @unique @map("order_code") @db.VarChar(30) // ORD-20260904-0001
+  payosOrderCode BigInt      @map("payos_order_code")
+  customerId     String      @map("customer_id") @db.Uuid
+  packageId      String      @map("package_id") @db.Uuid
+  branchId       String?     @map("branch_id") @db.Uuid
+  amount         Decimal     @db.Decimal(12, 2)
+  status         OrderStatus @default(PENDING)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
+
+  customer      Customer            @relation(fields: [customerId], references: [id])
+  package       Package             @relation(fields: [packageId], references: [id])
+  branch        Branch?             @relation(fields: [branchId], references: [id])
+  transaction   PaymentTransaction?
+  refundRequest RefundRequest?
+
+  @@map("orders")
+}
+
+model PaymentTransaction {
+  id                   String    @id @default(uuid()) @db.Uuid
+  orderId              String    @unique @map("order_id") @db.Uuid
+  payosOrderCode       BigInt    @map("payos_order_code")
+  paymentLinkId        String?   @map("payment_link_id") @db.VarChar(255)
+  transactionReference String?   @map("transaction_reference") @db.VarChar(255)
+  paymentMethod        String    @default("PAYOS_VIETQR") @map("payment_method") @db.VarChar(50)
+  amountPaid           Decimal   @map("amount_paid") @db.Decimal(12, 2)
+  webhookData          Json?     @map("webhook_data")
+  paidAt               DateTime? @map("paid_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payment_transactions")
+}
+
+model CustomerMembership {
+  id             String           @id @default(uuid()) @db.Uuid
+  membershipCode String           @unique @map("membership_code") @db.VarChar(20) // MEM-000001
+  customerId     String           @map("customer_id") @db.Uuid
+  packageId      String           @map("package_id") @db.Uuid
+  startDate      DateTime         @map("start_date") @db.Date
+  endDate        DateTime         @map("end_date") @db.Date
+  status         MembershipStatus @default(ACTIVE)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  package  Package  @relation(fields: [packageId], references: [id])
+
+  @@index([customerId, status])
+  @@map("customer_memberships")
+}
+
+model CustomerTrainerPackage {
+  id                  String               @id @default(uuid()) @db.Uuid
+  packageContractCode String               @unique @map("package_contract_code") @db.VarChar(20) // TPKG-000001
+  customerId          String               @map("customer_id") @db.Uuid
+  packageId           String               @map("package_id") @db.Uuid
+  trainerId           String?              @map("trainer_id") @db.Uuid
+  totalSessions       Int                  @map("total_sessions")
+  remainingSessions   Int                  @map("remaining_sessions")
+  usedSessions        Int                  @default(0) @map("used_sessions")
+  status              TrainerPackageStatus @default(ACTIVE)
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+
+  customer       Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  package        Package          @relation(fields: [packageId], references: [id])
+  trainer        Trainer?         @relation(fields: [trainerId], references: [id])
+  sessions       WorkoutSession[]
+  trainerReviews TrainerReview[]
+
+  @@map("customer_trainer_packages")
+}
+
+model RefundRequest {
+  id                String       @id @default(uuid()) @db.Uuid
+  orderId           String       @unique @map("order_id") @db.Uuid
+  customerId        String       @map("customer_id") @db.Uuid
+  approvedByAdminId String?      @map("approved_by_admin_id") @db.Uuid
+  remainingSessions Int          @map("remaining_sessions")
+  refundAmount      Decimal      @map("refund_amount") @db.Decimal(12, 2)
+  reason            String       @db.Text
+  bankAccountInfo   Json?        @map("bank_account_info")
+  status            RefundStatus @default(PENDING)
+  processedAt       DateTime?    @map("processed_at")
+  createdAt         DateTime     @default(now()) @map("created_at")
+
+  order           Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  approvedByAdmin SystemAdmin? @relation(fields: [approvedByAdminId], references: [id])
+
+  @@map("refund_requests")
+}
+
+// ─────────────────────────────────────────────
+// 7. CHECK-IN & BIOMETRIC (Face & QR)
+// ─────────────────────────────────────────────
+
+model CheckInLog {
+  id                String        @id @default(uuid()) @db.Uuid
+  customerId        String        @map("customer_id") @db.Uuid
+  branchId          String        @map("branch_id") @db.Uuid
+  verifiedByStaffId String?       @map("verified_by_staff_id") @db.Uuid
+  checkInMethod     CheckInMethod @map("check_in_method")
+  confidenceScore   Decimal?      @map("confidence_score") @db.Decimal(3, 2)
+  checkInTime       DateTime      @default(now()) @map("check_in_time")
+  checkOutTime      DateTime?     @map("check_out_time")
+
+  customer        Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  branch          Branch   @relation(fields: [branchId], references: [id])
+  verifiedByStaff Staff?   @relation(fields: [verifiedByStaffId], references: [id])
+
+  @@index([customerId, checkInTime])
+  @@index([branchId, checkInTime])
+  @@map("check_in_logs")
+}
+
+model UserAssessment {
+  id                   String   @id @default(uuid()) @db.Uuid
+  customerId           String   @map("customer_id") @db.Uuid
+  initialHeight        Decimal? @map("initial_height") @db.Decimal(5, 2)
+  initialWeight        Decimal? @map("initial_weight") @db.Decimal(5, 2)
+  initialBodyFat       Decimal? @map("initial_body_fat") @db.Decimal(4, 1)
+  fitnessGoal          String   @map("fitness_goal") @db.VarChar(255)
+  preferredWorkoutDays Int      @default(3) @map("preferred_workout_days")
+  preferredTimeSlots   String?  @map("preferred_time_slots") @db.VarChar(255)
+  injuriesHistory      String?  @map("injuries_history") @db.Text
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("user_assessments")
+}
+
+model BodyMetric {
+  id             String   @id @default(uuid()) @db.Uuid
+  customerId     String   @map("customer_id") @db.Uuid
+  recordedDate   DateTime @default(now()) @map("recorded_date")
+  weight         Decimal  @db.Decimal(5, 2)
+  height         Decimal? @db.Decimal(5, 2)
+  bodyFatPercent Decimal? @map("body_fat_percent") @db.Decimal(4, 1)
+  muscleMass     Decimal? @map("muscle_mass") @db.Decimal(5, 2)
+  bmi            Decimal? @db.Decimal(4, 1)
+  photoUrls      String[] @default([]) @map("photo_urls")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, recordedDate])
+  @@map("body_metrics")
+}
+
+model CustomerAvailability {
+  id         String @id @default(uuid()) @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+  dayOfWeek  Int    @map("day_of_week") // 0 = Sunday, 1 = Monday...
+  startTime  String @map("start_time") @db.VarChar(10) // "18:00"
+  endTime    String @map("end_time") @db.VarChar(10) // "20:00"
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_availabilities")
+}
+
+// ─────────────────────────────────────────────
+// 8. SCHEDULING & RESCHEDULING
+// ─────────────────────────────────────────────
+
+model WorkoutSession {
+  id                       String        @id @default(uuid()) @db.Uuid
+  sessionCode              String        @unique @map("session_code") @db.VarChar(24) // SES-20260904-0001
+  trainerId                String        @map("trainer_id") @db.Uuid
+  customerId               String        @map("customer_id") @db.Uuid
+  customerTrainerPackageId String?       @map("customer_trainer_package_id") @db.Uuid
+  branchId                 String        @map("branch_id") @db.Uuid
+  sessionDate              DateTime      @map("session_date") @db.Date
+  startTime                String        @map("start_time") @db.VarChar(10) // "18:00"
+  endTime                  String        @map("end_time") @db.VarChar(10) // "19:30"
+  status                   SessionStatus @default(SCHEDULED)
+  notes                    String?       @db.Text
+  createdAt                DateTime      @default(now()) @map("created_at")
+  updatedAt                DateTime      @updatedAt @map("updated_at")
+
+  trainer           Trainer                 @relation(fields: [trainerId], references: [id])
+  customer          Customer                @relation(fields: [customerId], references: [id])
+  trainerPackage    CustomerTrainerPackage? @relation(fields: [customerTrainerPackageId], references: [id])
+  branch            Branch                  @relation(fields: [branchId], references: [id])
+  rescheduleRequest RescheduleRequest?
+  workoutLog        WorkoutLog?
+
+  @@index([trainerId, sessionDate])
+  @@index([customerId, sessionDate])
+  @@map("workout_sessions")
+}
+
+model RescheduleRequest {
+  id                String        @id @default(uuid()) @db.Uuid
+  sessionId         String        @unique @map("session_id") @db.Uuid
+  customerId        String        @map("customer_id") @db.Uuid
+  proposedDate      DateTime      @map("proposed_date") @db.Date
+  proposedStartTime String        @map("proposed_start_time") @db.VarChar(10)
+  proposedEndTime   String        @map("proposed_end_time") @db.VarChar(10)
+  reason            String        @db.Text
+  status            RequestStatus @default(PENDING)
+  trainerFeedback   String?       @map("trainer_feedback") @db.Text
+  reviewedAt        DateTime?     @map("reviewed_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  session  WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  customer Customer       @relation(fields: [customerId], references: [id])
+
+  @@map("reschedule_requests")
+}
+
+// ─────────────────────────────────────────────
+// 9. EXERCISES & WORKOUT PLANS
+// ─────────────────────────────────────────────
+
+model Exercise {
+  id               String        @id @default(uuid()) @db.Uuid
+  exerciseCode     String        @unique @map("exercise_code") @db.VarChar(20) // EXE-000001
+  name             String        @unique @db.VarChar(255)
+  primaryMuscle    MuscleGroup   @map("primary_muscle")
+  secondaryMuscles MuscleGroup[] @default([]) @map("secondary_muscles")
+  equipment        EquipmentType @default(OTHER)
+  isCompound       Boolean       @default(false) @map("is_compound")
+  videoUrl         String?       @map("video_url") @db.VarChar(500)
+  gifUrl           String?       @map("gif_url") @db.VarChar(500)
+  instructions     String?       @db.Text
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  planExercises WorkoutPlanExercise[]
+  setLogs       WorkoutSetLog[]
+  plateauAlerts PlateauAlert[]
+
+  @@map("exercises")
+}
+
+model WorkoutPlan {
+  id                 String   @id @default(uuid()) @db.Uuid
+  planCode           String   @unique @map("plan_code") @db.VarChar(20) // PLN-000001
+  title              String   @db.VarChar(255)
+  description        String?  @db.Text
+  goal               String?  @db.VarChar(100)
+  durationWeeks      Int      @default(4) @map("duration_weeks")
+  createdByTrainerId String?  @map("created_by_trainer_id") @db.Uuid
+  isTemplate         Boolean  @default(false) @map("is_template")
+  aiGenerated        Boolean  @default(false) @map("ai_generated")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  createdByTrainer Trainer?                 @relation(fields: [createdByTrainerId], references: [id])
+  planDays         WorkoutPlanDay[]
+  assignments      CustomerPlanAssignment[]
+
+  @@map("workout_plans")
+}
+
+model WorkoutPlanDay {
+  id         String @id @default(uuid()) @db.Uuid
+  planId     String @map("plan_id") @db.Uuid
+  weekNumber Int    @map("week_number")
+  splitName  String @map("split_name") @db.VarChar(100) // "Push Day", "Pull Day"
+  orderIndex Int    @default(1) @map("order_index")
+
+  plan        WorkoutPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercises   WorkoutPlanExercise[]
+  workoutLogs WorkoutLog[]
+
+  @@map("workout_plan_days")
+}
+
+model WorkoutPlanExercise {
+  id              String   @id @default(uuid()) @db.Uuid
+  planDayId       String   @map("plan_day_id") @db.Uuid
+  exerciseId      String   @map("exercise_id") @db.Uuid
+  orderIndex      Int      @default(1) @map("order_index")
+  targetSets      Int      @default(3) @map("target_sets")
+  targetReps      String   @default("8-12") @map("target_reps") @db.VarChar(20)
+  targetWeightKg  Decimal? @map("target_weight_kg") @db.Decimal(5, 2)
+  targetRpe       Int?     @map("target_rpe")
+  restTimeSeconds Int      @default(90) @map("rest_time_seconds")
+  notes           String?  @db.Text
+
+  planDay  WorkoutPlanDay @relation(fields: [planDayId], references: [id], onDelete: Cascade)
+  exercise Exercise       @relation(fields: [exerciseId], references: [id])
+
+  @@map("workout_plan_exercises")
+}
+
+model CustomerPlanAssignment {
+  id         String    @id @default(uuid()) @db.Uuid
+  planId     String    @map("plan_id") @db.Uuid
+  customerId String    @map("customer_id") @db.Uuid
+  startDate  DateTime  @map("start_date") @db.Date
+  endDate    DateTime? @map("end_date") @db.Date
+  isActive   Boolean   @default(true) @map("is_active")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  plan     WorkoutPlan @relation(fields: [planId], references: [id])
+  customer Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_plan_assignments")
+}
+
+// ─────────────────────────────────────────────
+// 10. WORKOUT LOGS, SETS & PLATEAU
+// ─────────────────────────────────────────────
+
+model WorkoutLog {
+  id               String    @id @default(uuid()) @db.Uuid
+  workoutSessionId String?   @unique @map("workout_session_id") @db.Uuid
+  customerId       String    @map("customer_id") @db.Uuid
+  planDayId        String?   @map("plan_day_id") @db.Uuid
+  startedAt        DateTime  @default(now()) @map("started_at")
+  completedAt      DateTime? @map("completed_at")
+  totalVolumeKg    Decimal   @default(0.0) @map("total_volume_kg") @db.Decimal(10, 2)
+  adherenceRate    Decimal?  @map("adherence_rate") @db.Decimal(5, 2)
+
+  session  WorkoutSession?  @relation(fields: [workoutSessionId], references: [id])
+  customer Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  planDay  WorkoutPlanDay?  @relation(fields: [planDayId], references: [id])
+  setLogs  WorkoutSetLog[]
+  feedback SessionFeedback?
+
+  @@index([customerId, startedAt])
+  @@map("workout_logs")
+}
+
+model WorkoutSetLog {
+  id               String  @id @default(uuid()) @db.Uuid
+  workoutLogId     String  @map("workout_log_id") @db.Uuid
+  exerciseId       String  @map("exercise_id") @db.Uuid
+  setNumber        Int     @map("set_number")
+  weightKg         Decimal @map("weight_kg") @db.Decimal(5, 2)
+  repsCompleted    Int     @map("reps_completed")
+  rpeActual        Int?    @map("rpe_actual")
+  restDurationSec  Int?    @map("rest_duration_sec")
+  isPersonalRecord Boolean @default(false) @map("is_personal_record")
+
+  workoutLog WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id])
+
+  @@map("workout_set_logs")
+}
+
+model PlateauAlert {
+  id               String      @id @default(uuid()) @db.Uuid
+  customerId       String      @map("customer_id") @db.Uuid
+  trainerId        String      @map("trainer_id") @db.Uuid
+  exerciseId       String      @map("exercise_id") @db.Uuid
+  triggeredAt      DateTime    @default(now()) @map("triggered_at")
+  consecutiveWeeks Int         @default(3) @map("consecutive_weeks")
+  avgRpe           Decimal     @map("avg_rpe") @db.Decimal(3, 1)
+  alertStatus      AlertStatus @default(OPEN) @map("alert_status")
+  adjustmentNote   String?     @map("adjustment_note") @db.Text
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  trainer  Trainer  @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id])
+
+  @@map("plateau_alerts")
+}
+
+// ─────────────────────────────────────────────
+// 11. CHAT, NOTIFICATIONS & AI COPILOT
+// ─────────────────────────────────────────────
+
+model Conversation {
+  id            String   @id @default(uuid()) @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  trainerId     String   @map("trainer_id") @db.Uuid
+  lastMessageAt DateTime @default(now()) @map("last_message_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  trainer  Trainer   @relation(fields: [trainerId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([customerId, trainerId])
+  @@map("conversations")
+}
+
+model Message {
+  id              String   @id @default(uuid()) @db.Uuid
+  conversationId  String   @map("conversation_id") @db.Uuid
+  senderAccountId String   @map("sender_account_id") @db.Uuid
+  content         String   @db.Text
+  mediaUrl        String?  @map("media_url") @db.VarChar(500)
+  isRead          Boolean  @default(false) @map("is_read")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  conversation  Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderAccount Account      @relation("SentMessages", fields: [senderAccountId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  accountId   String           @map("account_id") @db.Uuid
+  title       String           @db.VarChar(255)
+  body        String           @db.Text
+  type        NotificationType
+  dataPayload Json?            @map("data_payload")
+  isRead      Boolean          @default(false) @map("is_read")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, isRead])
+  @@map("notifications")
+}
+
+model AiCopilotLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  accountId    String   @map("account_id") @db.Uuid
+  promptType   String   @map("prompt_type") @db.VarChar(100) // WORKOUT_BUILDER, MEAL_PLAN
+  inputPayload Json     @map("input_payload")
+  rawResponse  Json     @map("raw_response")
+  tokensUsed   Int?     @map("tokens_used")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("ai_copilot_logs")
 }

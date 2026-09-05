@@ -1,0 +1,723 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-09-05T05:35:07.308Z" agent="OmniGym DB Design" version="24.0.0" type="device">
+  <diagram id="omnigym-rel-db" name="OmniGym Database Design with Cardinality">
+<mxGraphModel dx="1575" dy="4100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="4200" pageHeight="3000" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+    <mxCell id="tbl_accounts" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="accounts" vertex="1">
+      <mxGeometry height="206" width="220" x="587.22" y="1470" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_accounts_body" parent="tbl_accounts" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+email: varchar&#xa;+password: varchar&#xa;+phone_number: varchar&#xa;+avatar_url: varchar&#xa;+azure_person_id: varchar&#xa;+is_active: boolean&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="180" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_roles" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="roles" vertex="1">
+      <mxGeometry height="116" width="200" x="2404" y="1470" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_roles_body" parent="tbl_roles" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+code: varchar&#xa;+name: varchar&#xa;+description: text" vertex="1">
+      <mxGeometry height="90" width="200" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_account_roles" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="account_roles" vertex="1">
+      <mxGeometry height="76" width="200" x="2370.67" y="1322" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_account_roles_body" parent="tbl_account_roles" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+account_id: uuid [PK][FK]&#xa;+role_id: uuid [PK][FK]" vertex="1">
+      <mxGeometry height="50" width="200" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customers" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="customers" vertex="1">
+      <mxGeometry height="206" width="220" x="2120.67" y="1154.86" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customers_body" parent="tbl_customers" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+account_id: uuid [FK]&#xa;+customer_code: varchar&#xa;+full_name: varchar&#xa;+gender: enum&#xa;+date_of_birth: date&#xa;+address: varchar&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="180" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_trainers" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="trainers" vertex="1">
+      <mxGeometry height="246" width="230" x="3746.67" y="1152" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_trainers_body" parent="tbl_trainers" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+account_id: uuid [FK]&#xa;+trainer_code: varchar&#xa;+branch_id: uuid [FK]&#xa;+full_name: varchar&#xa;+bio: text&#xa;+specializations: text[]&#xa;+experience_years: integer&#xa;+rating_avg: numeric&#xa;+total_reviews: integer&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="220" width="230" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_staff" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="staff" vertex="1">
+      <mxGeometry height="166" width="220" x="3211.67" y="1205.33" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_staff_body" parent="tbl_staff" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+account_id: uuid [FK]&#xa;+staff_code: varchar&#xa;+branch_id: uuid [FK]&#xa;+full_name: varchar&#xa;+department: varchar&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="140" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_system_admins" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="system_admins" vertex="1">
+      <mxGeometry height="136" width="210" x="580" y="1207" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_system_admins_body" parent="tbl_system_admins" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+account_id: uuid [FK]&#xa;+admin_code: varchar&#xa;+full_name: varchar&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="110" width="210" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_branches" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="branches" vertex="1">
+      <mxGeometry height="226" width="220" x="3887.67" y="1470" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_branches_body" parent="tbl_branches" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+branch_code: varchar&#xa;+name: varchar&#xa;+address: varchar&#xa;+phone_number: varchar&#xa;+opening_time: varchar&#xa;+closing_time: varchar&#xa;+images: text[]&#xa;+is_active: boolean&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="200" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_facilities" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="facilities" vertex="1">
+      <mxGeometry height="106" width="200" x="4137.67" y="1470" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_facilities_body" parent="tbl_facilities" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+name: varchar&#xa;+icon_url: varchar&#xa;+description: text" vertex="1">
+      <mxGeometry height="80" width="200" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_branch_facilities" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="branch_facilities" vertex="1">
+      <mxGeometry height="76" width="200" x="4104.33" y="1322" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_branch_facilities_body" parent="tbl_branch_facilities" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+branch_id: uuid [PK][FK]&#xa;+facility_id: uuid [PK][FK]" vertex="1">
+      <mxGeometry height="50" width="200" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_branch_reviews" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="branch_reviews" vertex="1">
+      <mxGeometry height="156" width="230" x="3471.67" y="854" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_branch_reviews_body" parent="tbl_branch_reviews" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+branch_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+rating: integer&#xa;+comment: text&#xa;+facility_cleanliness_rating: int&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="130" width="230" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_trainer_reviews" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="trainer_reviews" vertex="1">
+      <mxGeometry height="196" width="240" x="2079.67" y="466" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_trainer_reviews_body" parent="tbl_trainer_reviews" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;\" value="+id: uuid [PK]&#xa;+trainer_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+trainer_package_id: uuid [FK]&#xa;+rating: integer&#xa;+punctuality_score: integer&#xa;+knowledge_score: integer&#xa;+comment: text&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="170" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_check_in_logs" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="check_in_logs" vertex="1">
+      <mxGeometry height="176" width="240" x="3201.67" y="834" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_check_in_logs_body" parent="tbl_check_in_logs" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+customer_id: uuid [FK]&#xa;+branch_id: uuid [FK]&#xa;+verified_by_staff_id: uuid [FK]&#xa;+check_in_method: enum&#xa;+confidence_score: numeric&#xa;+check_in_time: timestamp&#xa;+check_out_time: timestamp" vertex="1">
+      <mxGeometry height="150" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_packages" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="packages" vertex="1">
+      <mxGeometry height="226" width="210" x="2676.67" y="1152" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_packages_body" parent="tbl_packages" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+package_code: varchar&#xa;+name: varchar&#xa;+description: text&#xa;+price: numeric&#xa;+type: enum&#xa;+duration_days: integer&#xa;+total_sessions: integer&#xa;+is_active: boolean&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="200" width="210" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_orders" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="orders" vertex="1">
+      <mxGeometry height="206" width="220" x="2671.67" y="792" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_orders_body" parent="tbl_orders" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+order_code: varchar&#xa;+payos_order_code: bigint&#xa;+customer_id: uuid [FK]&#xa;+package_id: uuid [FK]&#xa;+branch_id: uuid [FK]&#xa;+amount: numeric&#xa;+status: OrderStatus&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="180" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_payment_transactions" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="payment_transactions" vertex="1">
+      <mxGeometry height="206" width="240" x="1809.67" y="456" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_payment_transactions_body" parent="tbl_payment_transactions" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+order_id: uuid [FK]&#xa;+payos_order_code: bigint&#xa;+payment_link_id: varchar&#xa;+transaction_reference: varchar&#xa;+payment_method: varchar&#xa;+amount_paid: numeric&#xa;+webhook_data: jsonb&#xa;+paid_at: timestamp&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="180" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_refund_requests" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="refund_requests" vertex="1">
+      <mxGeometry height="216" width="250" x="1249.67" y="446" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_refund_requests_body" parent="tbl_refund_requests" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+order_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+approved_by_admin_id: uuid [FK]&#xa;+remaining_sessions: integer&#xa;+refund_amount: numeric&#xa;+reason: text&#xa;+bank_account_info: jsonb&#xa;+status: RefundStatus&#xa;+processed_at: timestamp&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="190" width="250" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_memberships" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="customer_memberships" vertex="1">
+      <mxGeometry height="186" width="240" x="2150.67" y="824" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_memberships_body" parent="tbl_customer_memberships" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+membership_code: varchar&#xa;+customer_id: uuid [FK]&#xa;+package_id: uuid [FK]&#xa;+start_date: date&#xa;+end_date: date&#xa;+status: MembershipStatus&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="160" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_trainer_packages" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="customer_trainer_packages" vertex="1">
+      <mxGeometry height="216" width="250" x="2921.67" y="786" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_trainer_packages_body" parent="tbl_customer_trainer_packages" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+package_contract_code: varchar&#xa;+customer_id: uuid [FK]&#xa;+package_id: uuid [FK]&#xa;+trainer_id: uuid [FK]&#xa;+total_sessions: integer&#xa;+remaining_sessions: integer&#xa;+used_sessions: integer&#xa;+status: TrainerPackageStatus&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="190" width="250" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_user_assessments" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="user_assessments" vertex="1">
+      <mxGeometry height="206" width="230" x="1123" y="804" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_user_assessments_body" parent="tbl_user_assessments" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+customer_id: uuid [FK]&#xa;+initial_height: numeric&#xa;+initial_weight: numeric&#xa;+initial_body_fat: numeric&#xa;+fitness_goal: varchar&#xa;+preferred_workout_days: int&#xa;+preferred_time_slots: varchar&#xa;+injuries_history: text&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="180" width="230" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_body_metrics" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="body_metrics" vertex="1">
+      <mxGeometry height="206" width="220" x="1383" y="804" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_body_metrics_body" parent="tbl_body_metrics" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+customer_id: uuid [FK]&#xa;+recorded_date: timestamp&#xa;+weight: numeric&#xa;+height: numeric&#xa;+body_fat_percent: numeric&#xa;+muscle_mass: numeric&#xa;+bmi: numeric&#xa;+photo_urls: text[]&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="180" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_availabilities" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="customer_availabilities" vertex="1">
+      <mxGeometry height="126" width="210" x="883" y="884" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_availabilities_body" parent="tbl_customer_availabilities" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+customer_id: uuid [FK]&#xa;+day_of_week: integer&#xa;+start_time: varchar&#xa;+end_time: varchar" vertex="1">
+      <mxGeometry height="100" width="210" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_sessions" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="workout_sessions" vertex="1">
+      <mxGeometry height="256" width="280" x="2604.67" y="406" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_sessions_body" parent="tbl_workout_sessions" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+session_code: varchar&#xa;+trainer_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+customer_trainer_package_id: uuid [FK]&#xa;+branch_id: uuid [FK]&#xa;+session_date: date&#xa;+start_time: varchar&#xa;+end_time: varchar&#xa;+status: SessionStatus&#xa;+notes: text&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="230" width="280" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_reschedule_requests" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="reschedule_requests" vertex="1">
+      <mxGeometry height="236" width="260" x="2568" y="118" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_reschedule_requests_body" parent="tbl_reschedule_requests" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+session_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+proposed_date: date&#xa;+proposed_start_time: varchar&#xa;+proposed_end_time: varchar&#xa;+reason: text&#xa;+status: RequestStatus&#xa;+trainer_feedback: text&#xa;+reviewed_at: timestamp&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="210" width="260" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_exercises" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="exercises" vertex="1">
+      <mxGeometry height="236" width="240" x="967" y="406" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_exercises_body" parent="tbl_exercises" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+exercise_code: varchar&#xa;+name: varchar&#xa;+primary_muscle: enum&#xa;+secondary_muscles: MuscleGroup[]&#xa;+equipment: EquipmentType&#xa;+is_compound: boolean&#xa;+video_url: varchar&#xa;+gif_url: varchar&#xa;+instructions: text&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="210" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_plans" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="workout_plans" vertex="1">
+      <mxGeometry height="236" width="260" x="3731.67" y="774" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_plans_body" parent="tbl_workout_plans" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+plan_code: varchar&#xa;+title: varchar&#xa;+description: text&#xa;+goal: varchar&#xa;+duration_weeks: integer&#xa;+created_by_trainer_id: uuid [FK]&#xa;+is_template: boolean&#xa;+ai_generated: boolean&#xa;+created_at: timestamp&#xa;+updated_at: timestamp" vertex="1">
+      <mxGeometry height="210" width="260" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_plan_assignments" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="customer_plan_assignments" vertex="1">
+      <mxGeometry height="156" width="250" x="1529.67" y="506" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_customer_plan_assignments_body" parent="tbl_customer_plan_assignments" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+plan_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+start_date: date&#xa;+end_date: date&#xa;+is_active: boolean&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="130" width="250" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_plan_days" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="workout_plan_days" vertex="1">
+      <mxGeometry height="126" width="220" x="3795" y="449.33" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_plan_days_body" parent="tbl_workout_plan_days" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+plan_id: uuid [FK]&#xa;+week_number: integer&#xa;+split_name: varchar&#xa;+order_index: integer" vertex="1">
+      <mxGeometry height="100" width="220" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_plan_exercises" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="workout_plan_exercises" vertex="1">
+      <mxGeometry height="216" width="250" x="3701.67" y="138" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_plan_exercises_body" parent="tbl_workout_plan_exercises" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+plan_day_id: uuid [FK]&#xa;+exercise_id: uuid [FK]&#xa;+order_index: integer&#xa;+target_sets: integer&#xa;+target_reps: varchar&#xa;+target_weight_kg: numeric&#xa;+target_rpe: integer&#xa;+rest_time_seconds: integer&#xa;+notes: text" vertex="1">
+      <mxGeometry height="190" width="250" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_logs" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="workout_logs" vertex="1">
+      <mxGeometry height="186" width="240" x="3981.67" y="143" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_logs_body" parent="tbl_workout_logs" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+workout_session_id: uuid [FK]&#xa;+customer_id: uuid [FK]&#xa;+plan_day_id: uuid [FK]&#xa;+started_at: timestamp&#xa;+completed_at: timestamp&#xa;+total_volume_kg: numeric&#xa;+adherence_rate: numeric" vertex="1">
+      <mxGeometry height="160" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_set_logs" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="workout_set_logs" vertex="1">
+      <mxGeometry height="196" width="240" x="1007" y="-120" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_workout_set_logs_body" parent="tbl_workout_set_logs" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+workout_log_id: uuid [FK]&#xa;+exercise_id: uuid [FK]&#xa;+set_number: integer&#xa;+weight_kg: numeric&#xa;+reps_completed: integer&#xa;+rpe_actual: integer&#xa;+rest_duration_sec: integer&#xa;+is_personal_record: boolean" vertex="1">
+      <mxGeometry height="170" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_session_feedbacks" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="session_feedbacks" vertex="1">
+      <mxGeometry height="186" width="240" x="737" y="-110" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_session_feedbacks_body" parent="tbl_session_feedbacks" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+workout_log_id: uuid [FK]&#xa;+overall_rpe: integer&#xa;+energy_level: integer&#xa;+form_video_url: varchar&#xa;+customer_notes: text&#xa;+trainer_feedback: text&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="160" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_plateau_alerts" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="plateau_alerts" vertex="1">
+      <mxGeometry height="196" width="240" x="616" y="158" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_plateau_alerts_body" parent="tbl_plateau_alerts" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+customer_id: uuid [FK]&#xa;+trainer_id: uuid [FK]&#xa;+exercise_id: uuid [FK]&#xa;+triggered_at: timestamp&#xa;+consecutive_weeks: integer&#xa;+avg_rpe: numeric&#xa;+alert_status: AlertStatus&#xa;+adjustment_note: text" vertex="1">
+      <mxGeometry height="170" width="240" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_conversations" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="conversations" vertex="1">
+      <mxGeometry height="126" width="230" x="2420.67" y="847.33" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_conversations_body" parent="tbl_conversations" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+customer_id: uuid [FK]&#xa;+trainer_id: uuid [FK]&#xa;+last_message_at: timestamp&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="100" width="230" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_messages" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="messages" vertex="1">
+      <mxGeometry height="166" width="230" x="707" y="496" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_messages_body" parent="tbl_messages" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+conversation_id: uuid [FK]&#xa;+sender_account_id: uuid [FK]&#xa;+content: text&#xa;+media_url: varchar&#xa;+is_read: boolean&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="140" width="230" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_notifications" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="notifications" vertex="1">
+      <mxGeometry height="166" width="210" x="340" y="1232" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_notifications_body" parent="tbl_notifications" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+account_id: uuid [FK]&#xa;+title: varchar&#xa;+body: text&#xa;+type: enum&#xa;+data_payload: jsonb&#xa;+is_read: boolean&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="140" width="210" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_ai_copilot_logs" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;whiteSpace=wrap;html=1;rounded=1;arcSize=10;fillColor=#ffffff;strokeColor=#000000;" value="ai_copilot_logs" vertex="1">
+      <mxGeometry height="166" width="210" x="100" y="1232" as="geometry" />
+    </mxCell>
+    <mxCell id="tbl_ai_copilot_logs_body" parent="tbl_ai_copilot_logs" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;whiteSpace=wrap;html=1;" value="+id: uuid [PK]&#xa;+account_id: uuid [FK]&#xa;+prompt_type: varchar&#xa;+input_payload: jsonb&#xa;+raw_response: jsonb&#xa;+tokens_used: integer&#xa;+created_at: timestamp" vertex="1">
+      <mxGeometry height="140" width="210" y="26" as="geometry" />
+    </mxCell>
+    <mxCell id="rel_acc_role_acc" value="1 : N" edge="1" parent="1" source="tbl_account_roles" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.3333;exitY=1;entryX=0.6667;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2437.33" y="1424" />
+          <mxPoint x="733.89" y="1424" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_acc_role_role" value="1 : N" edge="1" parent="1" source="tbl_account_roles" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6666;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_roles">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2504" y="1434" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_cust_acc" value="1 : 1" edge="1" parent="1" source="tbl_customers" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.5555;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2230.67" y="1414" />
+          <mxPoint x="709.44" y="1414" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_trn_acc" value="1 : 1" edge="1" parent="1" source="tbl_trainers" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.8889;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3823.33" y="1444" />
+          <mxPoint x="782.78" y="1444" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_trn_br" value="1 : N" edge="1" parent="1" source="tbl_trainers" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6667;exitY=1;entryX=0.25;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3900" y="1414" />
+          <mxPoint x="3942.67" y="1414" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_stf_acc" value="1 : 1" edge="1" parent="1" source="tbl_staff" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.7778;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3285" y="1434" />
+          <mxPoint x="758.33" y="1434" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_stf_br" value="1 : N" edge="1" parent="1" source="tbl_staff" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6666;exitY=1;entryX=0.125;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3358.33" y="1454" />
+          <mxPoint x="3915.17" y="1454" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_adm_acc" value="1 : 1" edge="1" parent="1" source="tbl_system_admins" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.4445;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="685" y="1406.5" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_br_fac_br" value="1 : N" edge="1" parent="1" source="tbl_branch_facilities" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3334;exitY=1;entryX=0.75;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="4171" y="1414" />
+          <mxPoint x="4052.67" y="1414" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_br_fac_fac" value="1 : N" edge="1" parent="1" source="tbl_branch_facilities" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6667;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_facilities">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="4237.67" y="1434" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_br_rev_br" value="1 : N" edge="1" parent="1" source="tbl_branch_reviews" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6667;exitY=1;entryX=0.625;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3625" y="1046" />
+          <mxPoint x="4008.67" y="1046" />
+          <mxPoint x="4008.67" y="1414" />
+          <mxPoint x="4025.17" y="1414" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_br_rev_cust" value="1 : N" edge="1" parent="1" source="tbl_branch_reviews" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.3333;exitY=1;entryX=0.9285;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3548.33" y="1126" />
+          <mxPoint x="2324.95" y="1126" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_tr_rev_tr" value="1 : N" edge="1" parent="1" source="tbl_trainer_reviews" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.75;exitY=1;entryX=0.6667;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_trainers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2259.67" y="708" />
+          <mxPoint x="4001.67" y="708" />
+          <mxPoint x="4001.67" y="1026" />
+          <mxPoint x="3900" y="1026" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_tr_rev_cust" value="1 : N" edge="1" parent="1" source="tbl_trainer_reviews" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.25;exitY=1;entryX=0.4285;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2139.67" y="892" />
+          <mxPoint x="2139.67" y="1026" />
+          <mxPoint x="2214.95" y="1026" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_tr_rev_pkg" value="1 : 1" edge="1" parent="1" source="tbl_trainer_reviews" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.5;exitY=1;entryX=0.3333;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customer_trainer_packages">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2199.67" y="718" />
+          <mxPoint x="3005" y="718" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ord_cust" value="1 : N" edge="1" parent="1" source="tbl_orders" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.25;exitY=1;entryX=0.7143;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2726.67" y="1046" />
+          <mxPoint x="2277.81" y="1046" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ord_pkg" value="1 : N" edge="1" parent="1" source="tbl_orders" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_packages">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2781.67" y="1075" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ord_br" value="1 : N" edge="1" parent="1" source="tbl_orders" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.75;exitY=1;entryX=0.375;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2836.67" y="1076" />
+          <mxPoint x="3986.67" y="1076" />
+          <mxPoint x="3986.67" y="1414" />
+          <mxPoint x="3970.17" y="1414" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_tx_ord" value="1 : N" edge="1" parent="1" source="tbl_payment_transactions" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.5;exitY=1;entryX=0.6666;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_orders">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1929.67" y="728" />
+          <mxPoint x="2818.33" y="728" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_rfnd_ord" value="1 : 1" edge="1" parent="1" source="tbl_refund_requests" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6666;exitY=1;entryX=0.3333;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_orders">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1416.33" y="748" />
+          <mxPoint x="2745" y="748" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_rfnd_adm" value="1 : N" edge="1" parent="1" source="tbl_refund_requests" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.3333;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_system_admins">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1333" y="688" />
+          <mxPoint x="685" y="688" />
+          <mxPoint x="685" y="892" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_memb_cust" value="1 : N" edge="1" parent="1" source="tbl_customer_memberships" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2230.67" y="1082.43" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_memb_pkg" value="1 : N" edge="1" parent="1" source="tbl_customer_memberships" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6667;exitY=1;entryX=0.25;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_packages">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2310.67" y="1106" />
+          <mxPoint x="2729.17" y="1106" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ctp_cust" value="1 : N" edge="1" parent="1" source="tbl_customer_trainer_packages" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.25;exitY=1;entryX=0.7857;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2984.17" y="1096" />
+          <mxPoint x="2293.52" y="1096" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ctp_pkg" value="1 : N" edge="1" parent="1" source="tbl_customer_trainer_packages" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.5;exitY=1;entryX=0.75;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_packages">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3046.67" y="1136" />
+          <mxPoint x="2834.17" y="1136" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ctp_tr" value="1 : N" edge="1" parent="1" source="tbl_customer_trainer_packages" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.75;exitY=1;entryX=0.3333;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_trainers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3109.17" y="1066" />
+          <mxPoint x="3823.33" y="1066" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_chkin_cust" value="1 : N" edge="1" parent="1" source="tbl_check_in_logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.25;exitY=1;entryX=0.8571;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3261.67" y="1116" />
+          <mxPoint x="2309.24" y="1116" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_chkin_br" value="1 : N" edge="1" parent="1" source="tbl_check_in_logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.75;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3381.67" y="1056" />
+          <mxPoint x="3997.67" y="1056" />
+          <mxPoint x="3997.67" y="1275" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_chkin_stf" value="1 : N" edge="1" parent="1" source="tbl_check_in_logs" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_staff">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3321.67" y="1107.67" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_assess_cust" value="1 : N" edge="1" parent="1" source="tbl_user_assessments" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.2143;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1238" y="1056" />
+          <mxPoint x="2167.81" y="1056" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_bm_cust" value="1 : N" edge="1" parent="1" source="tbl_body_metrics" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.2857;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1493" y="1046" />
+          <mxPoint x="2183.52" y="1046" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_avail_cust" value="1 : N" edge="1" parent="1" source="tbl_customer_availabilities" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.1429;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="988" y="1066" />
+          <mxPoint x="2152.1" y="1066" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_sess_tr" value="1 : N" edge="1" parent="1" source="tbl_workout_sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6;exitY=1;entryX=0.8333;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_trainers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2772.67" y="688" />
+          <mxPoint x="4012.67" y="688" />
+          <mxPoint x="4012.67" y="1036" />
+          <mxPoint x="3938.33" y="1036" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_sess_cust" value="1 : N" edge="1" parent="1" source="tbl_workout_sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.2;exitY=1;entryX=0.6429;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2660.67" y="892" />
+          <mxPoint x="2660.67" y="1036" />
+          <mxPoint x="2262.1" y="1036" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_sess_ctp" value="1 : N" edge="1" parent="1" source="tbl_workout_sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.4;exitY=1;entryX=0.6666;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customer_trainer_packages">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2716.67" y="698" />
+          <mxPoint x="3088.33" y="698" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_sess_br" value="1 : N" edge="1" parent="1" source="tbl_workout_sessions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.8;exitY=1;entryX=0.875;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_branches">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2828.67" y="678" />
+          <mxPoint x="4314.33" y="678" />
+          <mxPoint x="4314.33" y="1424" />
+          <mxPoint x="4080.17" y="1424" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_resched_sess" value="1 : N" edge="1" parent="1" source="tbl_reschedule_requests" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.5;exitY=1;entryX=0.3333;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_sessions">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2698" y="380" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_plan_tr" value="1 : N" edge="1" parent="1" source="tbl_workout_plans" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_trainers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3861.67" y="1081" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_plan_day_plan" value="1 : N" edge="1" parent="1" source="tbl_workout_plan_days" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.6667;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_plans">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3905" y="674.67" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_wpe_day" value="1 : N" edge="1" parent="1" source="tbl_workout_plan_exercises" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6666;exitY=1;entryX=0.3333;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_plan_days">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3868.33" y="401.67" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_wpe_ex" value="1 : N" edge="1" parent="1" source="tbl_workout_plan_exercises" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.3333;exitY=1;entryX=0.75;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_exercises">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="3785" y="370" />
+          <mxPoint x="1147" y="370" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_cpa_plan" value="1 : N" edge="1" parent="1" source="tbl_customer_plan_assignments" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6666;exitY=1;entryX=0.3333;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_plans">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1696.33" y="738" />
+          <mxPoint x="3818.33" y="738" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_cpa_cust" value="1 : N" edge="1" parent="1" source="tbl_customer_plan_assignments" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.3571;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1613" y="892" />
+          <mxPoint x="1613" y="1036" />
+          <mxPoint x="2199.24" y="1036" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_log_sess" value="1 : 1" edge="1" parent="1" source="tbl_workout_logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.6666;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_sessions">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="4061.67" y="380" />
+          <mxPoint x="2791.33" y="380" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_log_day" value="1 : N" edge="1" parent="1" source="tbl_workout_logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6667;exitY=1;entryX=0.6667;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_plan_days">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="4141.67" y="390" />
+          <mxPoint x="3941.67" y="390" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_setlog_log" value="1 : N" edge="1" parent="1" source="tbl_workout_set_logs" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6667;exitY=1;entryX=0.6667;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_logs">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1167" y="92" />
+          <mxPoint x="4141.67" y="92" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_setlog_ex" value="1 : N" edge="1" parent="1" source="tbl_workout_set_logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_exercises">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1087" y="236" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_fb_log" value="1 : 1" edge="1" parent="1" source="tbl_session_feedbacks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.3333;entryY=0;startArrow=ERone;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_workout_logs">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="857" y="102" />
+          <mxPoint x="4061.67" y="102" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_plat_cust" value="1 : N" edge="1" parent="1" source="tbl_plateau_alerts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.0714;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="696" y="534" />
+          <mxPoint x="696" y="1076" />
+          <mxPoint x="2136.38" y="1076" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_plat_ex" value="1 : N" edge="1" parent="1" source="tbl_plateau_alerts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6667;exitY=1;entryX=0.25;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_exercises">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="776" y="370" />
+          <mxPoint x="1027" y="370" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_conv_cust" value="1 : N" edge="1" parent="1" source="tbl_conversations" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.5714;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_customers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2497.33" y="1026" />
+          <mxPoint x="2246.38" y="1026" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_conv_tr" value="1 : N" edge="1" parent="1" source="tbl_conversations" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6667;exitY=1;entryX=0.1667;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_trainers">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2574" y="1086" />
+          <mxPoint x="3785" y="1086" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_msg_conv" value="1 : N" edge="1" parent="1" source="tbl_messages" style="rounded=1;html=1;edgeStyle=orthogonalEdgeStyle;curved=0;exitX=0.6667;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_conversations">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="860.33" y="758" />
+          <mxPoint x="2535.67" y="758" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_msg_acc" value="1 : N" edge="1" parent="1" source="tbl_messages" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.1111;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="783.67" y="678" />
+          <mxPoint x="89" y="678" />
+          <mxPoint x="89" y="1434" />
+          <mxPoint x="611.67" y="1434" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_notif_acc" value="1 : N" edge="1" parent="1" source="tbl_notifications" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.3334;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="445" y="1414" />
+          <mxPoint x="660.56" y="1414" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_ai_acc" value="1 : N" edge="1" parent="1" source="tbl_ai_copilot_logs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.2222;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;" target="tbl_accounts">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="205" y="1424" />
+          <mxPoint x="636.11" y="1424" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <!-- Additional foreign key relationships -->
+    <mxCell id="rel_plat_tr" value="1 : N" edge="1" parent="1" source="tbl_plateau_alerts" target="tbl_trainers" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.6667;exitY=1;entryX=0.5;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="776" y="380" />
+          <mxPoint x="3861.67" y="380" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_resched_cust" value="1 : N" edge="1" parent="1" source="tbl_reschedule_requests" target="tbl_customers" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.3333;exitY=1;entryX=0.6;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="2654.67" y="380" />
+          <mxPoint x="2252.67" y="380" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_log_cust" value="1 : N" edge="1" parent="1" source="tbl_workout_logs" target="tbl_customers" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.8571;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="4101.67" y="360" />
+          <mxPoint x="2309.24" y="360" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="rel_rfnd_cust" value="1 : N" edge="1" parent="1" source="tbl_refund_requests" target="tbl_customers" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;curved=0;exitX=0.5;exitY=1;entryX=0.18;entryY=0;startArrow=ERmany;startFill=0;endArrow=ERone;endFill=0;strokeColor=#475569;strokeWidth=1.2;labelBackgroundColor=#ffffff;fontSize=11;fontStyle=1;fontColor=#1E293B;">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="1374.67" y="700" />
+          <mxPoint x="2160.27" y="700" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+  </root>
+</mxGraphModel>
+
+  </diagram>
+</mxfile>

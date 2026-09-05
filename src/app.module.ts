@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { RedisModule } from './redis/redis.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
+import { FaceModule } from './face/face.module';
 
 @Module({
   imports: [
@@ -15,9 +16,9 @@ import { AuthModule } from './auth/auth.module';
     RedisModule,
     PrismaModule,
     AuthModule,
+    FaceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
 })
 export class AppModule {}
-

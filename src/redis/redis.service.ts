@@ -19,9 +19,13 @@ export class RedisService implements OnModuleInit {
       try {
         this.client = new Redis({ url, token });
         const pong = await this.client.ping();
-        this.logger.log(`✅ Connected to Upstash Redis successfully! Ping response: ${pong}`);
+        this.logger.log(
+          `✅ Connected to Upstash Redis successfully! Ping response: ${pong}`,
+        );
       } catch (error) {
-        this.logger.error(`❌ Failed to connect to Upstash Redis: ${error.message}`);
+        this.logger.error(
+          `❌ Failed to connect to Upstash Redis: ${error.message}`,
+        );
       }
     } else {
       this.logger.warn('⚠️ Redis is disabled or missing UPSTASH credentials.');

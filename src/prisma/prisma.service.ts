@@ -1,22 +1,32 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleInit,
+  OnModuleDestroy,
+  Logger,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(PrismaService.name);
   private pool: Pool;
 
   constructor(private configService: ConfigService) {
     const connectionString = configService.get<string>('DATABASE_URL');
-    
+
     let pool: Pool;
     if (connectionString) {
       pool = new Pool({
         connectionString,
-        ssl: connectionString.includes('supabase.com') ? { rejectUnauthorized: false } : undefined,
+        ssl: connectionString.includes('supabase.com')
+          ? { rejectUnauthorized: false }
+          : undefined,
       });
     } else {
       const host = configService.get<string>('DB_HOST', 'localhost');

@@ -25,8 +25,11 @@ export class MailService {
   }
 
   async sendMail(to: string, subject: string, html: string): Promise<boolean> {
-    const from = this.configService.get<string>('MAIL_FROM', '"OmniGym" <no-reply@omnigym.com>');
-    
+    const from = this.configService.get<string>(
+      'MAIL_FROM',
+      '"OmniGym" <no-reply@omnigym.com>',
+    );
+
     try {
       await this.transporter.sendMail({
         from,

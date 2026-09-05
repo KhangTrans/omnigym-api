@@ -16,17 +16,7 @@ import { GoogleLoginDto } from './dto/google-login.dto';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
-
-interface OtpData {
-  otp: string;
-  userData: RegisterDto;
-}
-
-interface JwtPayload {
-  sub: number;
-  email: string;
-  fullName: string | null;
-}
+import { OtpData, JwtPayload } from './interfaces/auth.interface';
 
 @Injectable()
 export class AuthService {
@@ -41,6 +31,34 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
+
+  // ─── Trích xuất thông tin hồ sơ theo vai trò ──────────────────────────────
+  private extractAccountInfo(account: any) {
+    const roles: string[] = (account.accountRoles || []).map(
+      (ar: any) => ar.role?.code || '',
+    );
+    const primaryRole = roles[0] || 'CUSTOMER';
+    const fullName: string =
+      account.customer?.fullName ||
+      account.trainer?.fullName ||
+      account.staff?.fullName ||
+      account.systemAdmin?.fullName ||
+      account.email.split('@')[0];
+
+    return {
+      id: account.id as string,
+      email: account.email as string,
+      fullName,
+      phoneNumber: account.phoneNumber || null,
+      avatarUrl: account.avatarUrl || null,
+      role: primaryRole,
+      roles,
+      customerCode: account.customer?.customerCode || null,
+      trainerCode: account.trainer?.trainerCode || null,
+      staffCode: account.staff?.staffCode || null,
+      adminCode: account.systemAdmin?.adminCode || null,
+    };
+  }
 
   // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
   private async generateTokens(payload: JwtPayload) {
@@ -60,40 +78,59 @@ export class AuthService {
   async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
 
-    // 1. Tìm người dùng trong DB
-    const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) {
+    // 1. Tìm tài khoản trong DB cùng vai trò và profile
+    const account = await this.prisma.account.findUnique({
+      where: { email },
+      include: {
+        accountRoles: {
+          include: {
+            role: true,
+          },
+        },
+        customer: true,
+        trainer: true,
+        staff: true,
+        systemAdmin: true,
+      },
+    });
+
+    if (!account) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
 
+    if (!account.isActive) {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
     // 2. So sánh mật khẩu đã mã hóa
-    const isPasswordValid = await bcrypt.compare(password, user.password);
+    const isPasswordValid = await bcrypt.compare(password, account.password);
     if (!isPasswordValid) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
 
+    const userInfo = this.extractAccountInfo(account);
+
     // 3. Tạo cặp token
     const payload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      fullName: user.fullName,
+      sub: userInfo.id,
+      email: userInfo.email,
+      fullName: userInfo.fullName,
+      role: userInfo.role,
+      roles: userInfo.roles,
     };
     const { accessToken, refreshToken } = await this.generateTokens(payload);
 
     // 4. Lưu refresh token vào Redis (TTL = 7 ngày)
-    const redisKey = `auth:refresh_token:${user.id}`;
+    const redisKey = `auth:refresh_token:${account.id}`;
     await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
 
     return {
       message: 'Đăng nhập thành công!',
       accessToken,
       refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        phoneNumber: user.phoneNumber,
-      },
+      user: userInfo,
     };
   }
 
@@ -125,12 +162,17 @@ export class AuthService {
         fullName = payload.name;
       }
     } catch (idTokenError) {
-      this.logger.warn(`verifyIdToken failed, trying userinfo endpoint: ${(idTokenError as Error).message}`);
+      this.logger.warn(
+        `verifyIdToken failed, trying userinfo endpoint: ${(idTokenError as Error).message}`,
+      );
       // Fallback: Thử gọi Google Userinfo API (hỗ trợ cả access_token hoặc tokeninfo)
       try {
-        const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: `Bearer ${idToken}` },
-        });
+        const userInfoRes = await fetch(
+          'https://www.googleapis.com/oauth2/v3/userinfo',
+          {
+            headers: { Authorization: `Bearer ${idToken}` },
+          },
+        );
         if (userInfoRes.ok) {
           const userInfo = await userInfoRes.json();
           if (userInfo.email) {
@@ -139,68 +181,132 @@ export class AuthService {
           }
         }
       } catch (fallbackError) {
-        this.logger.error(`Fallback userinfo failed: ${(fallbackError as Error).message}`);
+        this.logger.error(
+          `Fallback userinfo failed: ${(fallbackError as Error).message}`,
+        );
       }
     }
 
     if (!email) {
-      throw new UnauthorizedException('Token xác thực Google không hợp lệ hoặc đã hết hạn.');
+      throw new UnauthorizedException(
+        'Token xác thực Google không hợp lệ hoặc đã hết hạn.',
+      );
     }
 
-    // 3. Tìm hoặc tạo mới người dùng trong cơ sở dữ liệu
-    let user = await this.prisma.user.findUnique({
+    // 3. Tìm hoặc tạo mới tài khoản trong cơ sở dữ liệu
+    let account = await this.prisma.account.findUnique({
       where: { email },
+      include: {
+        accountRoles: {
+          include: {
+            role: true,
+          },
+        },
+        customer: true,
+        trainer: true,
+        staff: true,
+        systemAdmin: true,
+      },
     });
 
-    if (!user) {
+    if (!account) {
       // Khởi tạo mật khẩu ngẫu nhiên đã hash để thỏa mãn ràng buộc schema
       const randomPassword = await bcrypt.hash(
         Math.random().toString(36).slice(-8) + Date.now().toString(),
         10,
       );
-      user = await this.prisma.user.create({
+
+      const customerRole = await this.prisma.role.upsert({
+        where: { code: 'CUSTOMER' },
+        update: {},
+        create: {
+          code: 'CUSTOMER',
+          name: 'Hội viên / Học viên Gym',
+          description: 'Đăng ký gói tập, đặt lịch PT, ghi nhật ký tập luyện và đánh giá',
+        },
+      });
+
+      const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
+
+      account = await this.prisma.account.create({
         data: {
           email,
-          fullName: fullName || email.split('@')[0],
           password: randomPassword,
           isActive: true,
+          accountRoles: {
+            create: {
+              roleId: customerRole.id,
+            },
+          },
+          customer: {
+            create: {
+              customerCode,
+              fullName: fullName || email.split('@')[0],
+            },
+          },
+        },
+        include: {
+          accountRoles: {
+            include: {
+              role: true,
+            },
+          },
+          customer: true,
+          trainer: true,
+          staff: true,
+          systemAdmin: true,
         },
       });
     } else {
-      if (!user.isActive) {
-        throw new UnauthorizedException('Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.');
+      if (!account.isActive) {
+        throw new UnauthorizedException(
+          'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        );
       }
-      // Cập nhật tên nếu trước đó chưa có
-      if (!user.fullName && fullName) {
-        user = await this.prisma.user.update({
-          where: { id: user.id },
+      // Cập nhật tên nếu trước đó chưa có trong profile customer
+      if (account.customer && !account.customer.fullName && fullName) {
+        await this.prisma.customer.update({
+          where: { accountId: account.id },
           data: { fullName },
         });
+        account = await this.prisma.account.findUnique({
+          where: { id: account.id },
+          include: {
+            accountRoles: {
+              include: {
+                role: true,
+              },
+            },
+            customer: true,
+            trainer: true,
+            staff: true,
+            systemAdmin: true,
+          },
+        })!;
       }
     }
 
+    const userInfo = this.extractAccountInfo(account);
+
     // 4. Tạo cặp JWT Token (Access Token + Refresh Token)
     const jwtPayload: JwtPayload = {
-      sub: user.id,
-      email: user.email,
-      fullName: user.fullName,
+      sub: userInfo.id,
+      email: userInfo.email,
+      fullName: userInfo.fullName,
+      role: userInfo.role,
+      roles: userInfo.roles,
     };
     const { accessToken, refreshToken } = await this.generateTokens(jwtPayload);
 
     // 5. Lưu refresh token vào Redis (TTL 7 ngày)
-    const redisKey = `auth:refresh_token:${user.id}`;
+    const redisKey = `auth:refresh_token:${userInfo.id}`;
     await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
 
     return {
       message: 'Đăng nhập Google thành công!',
       accessToken,
       refreshToken,
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        phoneNumber: user.phoneNumber,
-      },
+      user: userInfo,
     };
   }
 
@@ -215,14 +321,18 @@ export class AuthService {
         secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
       });
     } catch {
-      throw new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn.');
+      throw new UnauthorizedException(
+        'Refresh token không hợp lệ hoặc đã hết hạn.',
+      );
     }
 
     // 2. Kiểm tra refresh token có khớp với token đang lưu trong Redis không
     const redisKey = `auth:refresh_token:${payload.sub}`;
     const storedToken = await this.redisService.get<string>(redisKey);
     if (!storedToken || storedToken !== refreshToken) {
-      throw new UnauthorizedException('Refresh token đã bị thu hồi hoặc không hợp lệ.');
+      throw new UnauthorizedException(
+        'Refresh token đã bị thu hồi hoặc không hợp lệ.',
+      );
     }
 
     // 3. Tạo cặp token mới (Refresh Token Rotation)
@@ -230,12 +340,18 @@ export class AuthService {
       sub: payload.sub,
       email: payload.email,
       fullName: payload.fullName,
+      role: payload.role,
+      roles: payload.roles,
     };
     const { accessToken, refreshToken: newRefreshToken } =
       await this.generateTokens(newPayload);
 
     // 4. Cập nhật refresh token mới vào Redis
-    await this.redisService.set(redisKey, newRefreshToken, this.REFRESH_TOKEN_TTL);
+    await this.redisService.set(
+      redisKey,
+      newRefreshToken,
+      this.REFRESH_TOKEN_TTL,
+    );
 
     return {
       message: 'Làm mới token thành công!',
@@ -245,7 +361,7 @@ export class AuthService {
   }
 
   // ─── Logout ──────────────────────────────────────────────────────────────────
-  async logout(userId: number) {
+  async logout(userId: string) {
     const redisKey = `auth:refresh_token:${userId}`;
     await this.redisService.del(redisKey);
     return { message: 'Đăng xuất thành công!' };
@@ -266,12 +382,14 @@ export class AuthService {
     }
 
     // 2. Kiểm tra xem email đã tồn tại trong DB chưa
-    const checkUser = await this.prisma.user.findUnique({
+    const checkAccount = await this.prisma.account.findUnique({
       where: { email },
       select: { id: true },
     });
-    if (checkUser) {
-      throw new BadRequestException('Email đã được đăng ký sử dụng trong hệ thống.');
+    if (checkAccount) {
+      throw new BadRequestException(
+        'Email đã được đăng ký sử dụng trong hệ thống.',
+      );
     }
 
     // 3. Mã hóa mật khẩu
@@ -291,18 +409,23 @@ export class AuthService {
     const saved = await this.redisService.set(redisKey, otpData, 300);
     if (!saved) {
       this.logger.error(`Failed to save OTP to Redis for ${email}`);
-      throw new BadRequestException('Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.');
+      throw new BadRequestException(
+        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+      );
     }
 
     // 6. Gửi OTP về email người dùng
     const emailSent = await this.mailService.sendOtpMail(email, otp);
     if (!emailSent) {
       await this.redisService.del(redisKey);
-      throw new BadRequestException('Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.');
+      throw new BadRequestException(
+        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+      );
     }
 
     return {
-      message: 'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
+      message:
+        'Mã xác thực OTP đã được gửi đến email của bạn. V vui lòng kiểm tra hộp thư (và thư rác).',
       email,
     };
   }
@@ -327,38 +450,72 @@ export class AuthService {
     }
 
     // Kiểm tra lại email đã được đăng ký trong lúc chờ OTP chưa
-    const checkUser = await this.prisma.user.findUnique({
+    const checkAccount = await this.prisma.account.findUnique({
       where: { email },
       select: { id: true },
     });
-    if (checkUser) {
+    if (checkAccount) {
       await this.redisService.del(redisKey);
-      throw new BadRequestException('Email đã được đăng ký sử dụng trong hệ thống.');
+      throw new BadRequestException(
+        'Email đã được đăng ký sử dụng trong hệ thống.',
+      );
     }
 
     // Tạo người dùng mới trong DB
-    const { email: userEmail, password: hashedPassword, fullName, phoneNumber } = cachedData.userData;
+    const {
+      email: userEmail,
+      password: hashedPassword,
+      fullName,
+      phoneNumber,
+    } = cachedData.userData;
 
     try {
-      await this.prisma.user.create({
+      const customerRole = await this.prisma.role.upsert({
+        where: { code: 'CUSTOMER' },
+        update: {},
+        create: {
+          code: 'CUSTOMER',
+          name: 'Hội viên / Học viên Gym',
+          description: 'Đăng ký gói tập, đặt lịch PT, ghi nhật ký tập luyện và đánh giá',
+        },
+      });
+
+      const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
+
+      await this.prisma.account.create({
         data: {
           email: userEmail,
           password: hashedPassword!,
-          fullName,
           phoneNumber,
           isActive: true,
+          accountRoles: {
+            create: {
+              roleId: customerRole.id,
+            },
+          },
+          customer: {
+            create: {
+              customerCode,
+              fullName: fullName || userEmail.split('@')[0],
+            },
+          },
         },
       });
     } catch (dbError) {
-      this.logger.error(`Database insertion failed for user ${email}: ${(dbError as Error).message}`);
-      throw new BadRequestException('Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.');
+      this.logger.error(
+        `Database insertion failed for user ${email}: ${(dbError as Error).message}`,
+      );
+      throw new BadRequestException(
+        'Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.',
+      );
     }
 
     // Xóa OTP sau khi kích hoạt thành công
     await this.redisService.del(redisKey);
 
     return {
-      message: 'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.',
+      message:
+        'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.',
       email,
     };
   }
