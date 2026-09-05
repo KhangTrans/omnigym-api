@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" modified="2026-09-05T17:10:00.000Z" agent="OmniGym Architecture Builder" version="24.0.0" type="device">
+  <diagram id="omnigym-system-architecture" name="OmniGym System Architecture">
+    <mxGraphModel dx="1600" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1100" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- TITLE -->
+        <mxCell id="title" value="OMNIGYM PLATFORM - SYSTEM ARCHITECTURE (3-TIER ARCHITECTURE)" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontColor=#0F172A;fontStyle=1;fontSize=20;" vertex="1" parent="1">
+          <mxGeometry x="300" y="20" width="1000" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== TIER 1: PRESENTATION TIER ==================== -->
+        <mxCell id="tier_presentation" value="1. PRESENTATION TIER (Next.js 16 Web Application)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=2;fontStyle=1;fontSize=14;fontColor=#1E40AF;startSize=30;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="80" y="80" width="1440" height="170" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sub_customer_portal" value="&lt;b&gt;Customer Portal&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Tra cứu chi nhánh &amp; gói tập&lt;br&gt;• Đặt lịch tập &amp; Check-in&lt;br&gt;• Nhật ký Workout Player&lt;br&gt;• AI Health Chat Assistant&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.5;fontSize=12;align=center;" vertex="1" parent="tier_presentation">
+          <mxGeometry x="40" y="45" width="280" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sub_trainer_portal" value="&lt;b&gt;Trainer (PT) Portal&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• AI Copilot Workout Builder&lt;br&gt;• Theo dõi học viên &amp; RPE&lt;br&gt;• Quản lý ca dạy &amp; Lịch tập&lt;br&gt;• Chat trực tiếp với học viên&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1.5;fontSize=12;align=center;" vertex="1" parent="tier_presentation">
+          <mxGeometry x="380" y="45" width="280" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sub_staff_portal" value="&lt;b&gt;Front-Desk Staff Portal&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Azure Face Check-in Kiosk&lt;br&gt;• Quét QR Code hội viên&lt;br&gt;• Đăng ký gói tập tại quầy&lt;br&gt;• Kiểm soát lượt ra vào&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontSize=12;align=center;" vertex="1" parent="tier_presentation">
+          <mxGeometry x="720" y="45" width="280" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sub_admin_portal" value="&lt;b&gt;System Admin Portal&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Quản trị chi nhánh &amp; CSVC&lt;br&gt;• Phân quyền tài khoản (RBAC)&lt;br&gt;• Doanh thu &amp; Phê duyệt Refund&lt;br&gt;• Thống kê vận hành OmniGym&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE7F3;strokeColor=#DB2777;strokeWidth=1.5;fontSize=12;align=center;" vertex="1" parent="tier_presentation">
+          <mxGeometry x="1060" y="45" width="340" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== TIER 2: APPLICATION TIER ==================== -->
+        <mxCell id="tier_application" value="2. APPLICATION / BUSINESS LOGIC TIER (NestJS Framework - Modular Monolith)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#475569;strokeWidth=2;fontStyle=1;fontSize=14;fontColor=#0F172A;startSize=30;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="80" y="310" width="1440" height="320" as="geometry" />
+        </mxCell>
+
+        <!-- API GATEWAY & SECURITY BAR -->
+        <mxCell id="mod_api_gateway" value="&lt;b&gt;API Gateway &amp; Middleware Layer&lt;/b&gt; (Route Dispatcher, JWT Auth Guard, RBAC RolesGuard, ValidationPipe, CORS, Rate Limiting)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#64748B;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="40" y="45" width="1360" height="35" as="geometry" />
+        </mxCell>
+
+        <!-- MODULES -->
+        <mxCell id="mod_auth" value="&lt;b&gt;Auth &amp; RBAC Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Đăng ký/Đăng nhập JWT&lt;br&gt;• Verify Email OTP&lt;br&gt;• Google OAuth 2.0&lt;br&gt;• Token Rotation (Redis)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="40" y="100" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_face" value="&lt;b&gt;Face Biometrics Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Azure Face Integration&lt;br&gt;• Face Registration&lt;br&gt;• Real-time Face Check-in&lt;br&gt;• LargePersonGroup&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="240" y="100" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_workout" value="&lt;b&gt;Workout &amp; Plans Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Thư viện bài tập chuẩn&lt;br&gt;• Giáo án tập luyện đa ngày&lt;br&gt;• Phân bổ giáo án học viên&lt;br&gt;• Video thị phạm kỹ thuật&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="440" y="100" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_schedule" value="&lt;b&gt;PT Scheduling Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Lên lịch tập 1-1 chủ động&lt;br&gt;• Xử lý dời lịch (Reschedule)&lt;br&gt;• Điểm danh ca học PT&lt;br&gt;• Đánh giá RPE buổi tập&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="640" y="100" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_billing" value="&lt;b&gt;Billing &amp; Payment Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Quản lý gói Membership &amp; PT&lt;br&gt;• Xử lý đơn hàng (Orders)&lt;br&gt;• Webhook PayOS/VNPay&lt;br&gt;• Quy trình hoàn tiền (Refund)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="840" y="100" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_ai" value="&lt;b&gt;AI Copilot Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Sinh giáo án tập tự động&lt;br&gt;• Phát hiện chững tạ (Plateau)&lt;br&gt;• Tư vấn dinh dưỡng thông minh&lt;br&gt;• Gợi ý mức tạ tăng tiến&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="1040" y="100" width="180" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mod_comm" value="&lt;b&gt;Communication Module&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• Chat 2 chiều PT &amp; Học viên&lt;br&gt;• Push Notification hệ thống&lt;br&gt;• Đánh giá chất lượng PT&lt;br&gt;• Review cơ sở chi nhánh&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;strokeWidth=1.2;fontSize=11;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="1240" y="100" width="160" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- DATA ACCESS LAYER (PRISMA) -->
+        <mxCell id="mod_dal" value="&lt;b&gt;Data Access Layer (Prisma ORM Client &amp; Redis Cache Client)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Type-Safe Query Builder • Connection Pooling • Transaction Management • Database Migrations&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=1.5;fontSize=11;fontColor=#1E293B;align=center;" vertex="1" parent="tier_application">
+          <mxGeometry x="40" y="220" width="1360" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== TIER 3: DATA PERSISTENCE TIER ==================== -->
+        <mxCell id="tier_data" value="3. DATA PERSISTENCE TIER" style="swimlane;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#EF4444;strokeWidth=2;fontStyle=1;fontSize=14;fontColor=#991B1B;startSize=30;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="80" y="680" width="700" height="200" as="geometry" />
+        </mxCell>
+
+        <mxCell id="db_postgres" value="&lt;b&gt;PostgreSQL Database (Supabase)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• 37 Relational Tables (ACID)&lt;br&gt;• Accounts, Roles, Profiles&lt;br&gt;• Orders, Memberships, Packages&lt;br&gt;• Sessions, Logs, Plans, Exercises&lt;br&gt;• Check-in Logs, Plateau Alerts&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontSize=11;align=center;" vertex="1" parent="tier_data">
+          <mxGeometry x="50" y="45" width="280" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="db_redis" value="&lt;b&gt;Redis In-Memory Cache&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;• OTP Storage (TTL 300s)&lt;br&gt;• Refresh Tokens (TTL 7d)&lt;br&gt;• Fast Session Caching&lt;br&gt;• Rate Limiting Counters&lt;/font&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.5;fontSize=11;align=center;" vertex="1" parent="tier_data">
+          <mxGeometry x="380" y="45" width="270" height="130" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== EXTERNAL SERVICES ==================== -->
+        <mxCell id="tier_external" value="4. EXTERNAL CLOUD SERVICES &amp; THIRD-PARTY APIS" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F0FDF4;strokeColor=#16A34A;strokeWidth=2;fontStyle=1;fontSize=14;fontColor=#166534;startSize=30;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="820" y="680" width="700" height="200" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext_azure_face" value="&lt;b&gt;Microsoft Azure Face API&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Face Identification, LargePersonGroup, Biometrics Check-in&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+          <mxGeometry x="30" y="45" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext_google_oauth" value="&lt;b&gt;Google OAuth 2.0&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Single Sign-On (SSO), Token Verification (GIS SDK)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+          <mxGeometry x="250" y="45" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext_payos" value="&lt;b&gt;PayOS Payment Gateway&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;VietQR Online Checkout, Webhook Callbacks&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+          <mxGeometry x="470" y="45" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext_gemini" value="&lt;b&gt;Google Gemini / OpenAI LLM&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;AI Copilot Workout Generator &amp; Nutrition Advice&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F3E8FF;strokeColor=#9333EA;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+          <mxGeometry x="30" y="120" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext_smtp" value="&lt;b&gt;SMTP Mail Service&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Nodemailer, OTP Verification, System Notification&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+          <mxGeometry x="250" y="120" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ext_maps" value="&lt;b&gt;Maps &amp; Geocoding API&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Google Maps / OpenStreetMap, Branch Coordinates&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#4F46E5;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+          <mxGeometry x="470" y="120" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== CONNECTING EDGES ==================== -->
+        <!-- Presentation to Application -->
+        <mxCell id="edge_pres_app" value="RESTful API / HTTPS / JSON (Bearer JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#2563EB;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#1E40AF;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="tier_presentation" target="tier_application">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Application to Data -->
+        <mxCell id="edge_app_data" value="Prisma ORM Client / TCP (SQL &amp; Redis Protocol)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#DC2626;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#991B1B;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="tier_application" target="tier_data">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Application to External -->
+        <mxCell id="edge_app_ext" value="Outbound REST HTTPS / Webhook Callbacks" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;strokeColor=#16A34A;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#166534;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="tier_application" target="tier_external">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
