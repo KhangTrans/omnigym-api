@@ -13,6 +13,7 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
+import { Role } from './enums/role.enum';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
@@ -32,31 +33,42 @@ export class AuthService {
     private readonly configService: ConfigService,
   ) {}
 
-  // ─── Trích xuất thông tin hồ sơ theo vai trò ──────────────────────────────
+  // ─── Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA ─────────────────────
   private extractAccountInfo(account: any) {
-    const roles: string[] = (account.accountRoles || []).map(
-      (ar: any) => ar.role?.code || '',
-    );
-    const primaryRole = roles[0] || 'CUSTOMER';
+    // Xác định vai trò dựa trên bảng profile ISA tương ứng
+    let primaryRole: string = Role.CUSTOMER;
+    if (account.system_admins) {
+      primaryRole = Role.SYSTEM_ADMIN;
+    } else if (account.managers) {
+      primaryRole = Role.MANAGER;
+    } else if (account.trainers) {
+      primaryRole = Role.TRAINER;
+    } else if (account.staff) {
+      primaryRole = Role.STAFF;
+    } else if (account.customers) {
+      primaryRole = Role.CUSTOMER;
+    }
+
+    const roles: string[] = [primaryRole];
     const fullName: string =
-      account.customer?.fullName ||
-      account.trainer?.fullName ||
+      account.customers?.fullName ||
+      account.trainers?.fullName ||
       account.staff?.fullName ||
-      account.systemAdmin?.fullName ||
+      account.managers?.fullName ||
+      account.system_admins?.fullName ||
       account.email.split('@')[0];
 
     return {
       id: account.id as string,
       email: account.email as string,
       fullName,
-      phoneNumber: account.phoneNumber || null,
+      phone: account.phone || null,
       avatarUrl: account.avatarUrl || null,
       role: primaryRole,
       roles,
-      customerCode: account.customer?.customerCode || null,
-      trainerCode: account.trainer?.trainerCode || null,
+      customerCode: account.customers?.customerCode || null,
       staffCode: account.staff?.staffCode || null,
-      adminCode: account.systemAdmin?.adminCode || null,
+      managerCode: account.managers?.managerCode || null,
     };
   }
 
@@ -78,19 +90,15 @@ export class AuthService {
   async login(loginDto: LoginDto) {
     const { email, password } = loginDto;
 
-    // 1. Tìm tài khoản trong DB cùng vai trò và profile
+    // 1. Tìm tài khoản trong DB cùng profile kế thừa ISA
     const account = await this.prisma.account.findUnique({
       where: { email },
       include: {
-        accountRoles: {
-          include: {
-            role: true,
-          },
-        },
-        customer: true,
-        trainer: true,
+        customers: true,
+        trainers: true,
         staff: true,
-        systemAdmin: true,
+        managers: true,
+        system_admins: true,
       },
     });
 
@@ -98,14 +106,14 @@ export class AuthService {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
 
-    if (!account.isActive) {
+    if (account.status !== 'ACTIVE') {
       throw new UnauthorizedException(
         'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
       );
     }
 
     // 2. So sánh mật khẩu đã mã hóa
-    const isPasswordValid = await bcrypt.compare(password, account.password);
+    const isPasswordValid = await bcrypt.compare(password, account.passwordHash);
     if (!isPasswordValid) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
@@ -197,15 +205,11 @@ export class AuthService {
     let account = await this.prisma.account.findUnique({
       where: { email },
       include: {
-        accountRoles: {
-          include: {
-            role: true,
-          },
-        },
-        customer: true,
-        trainer: true,
+        customers: true,
+        trainers: true,
         staff: true,
-        systemAdmin: true,
+        managers: true,
+        system_admins: true,
       },
     });
 
@@ -216,73 +220,60 @@ export class AuthService {
         10,
       );
 
-      const customerRole = await this.prisma.role.upsert({
-        where: { code: 'CUSTOMER' },
-        update: {},
-        create: {
-          code: 'CUSTOMER',
-          name: 'Hội viên / Học viên Gym',
-          description: 'Đăng ký gói tập, đặt lịch PT, ghi nhật ký tập luyện và đánh giá',
-        },
-      });
-
       const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
 
-      account = await this.prisma.account.create({
-        data: {
-          email,
-          password: randomPassword,
-          isActive: true,
-          accountRoles: {
-            create: {
-              roleId: customerRole.id,
-            },
+      // Tạo Account trước, sau đó tạo Customer với cus_id = acc.id
+      account = await this.prisma.$transaction(async (tx) => {
+        const newAcc = await tx.account.create({
+          data: {
+            email: email!,
+            passwordHash: randomPassword,
+            status: 'ACTIVE',
           },
-          customer: {
-            create: {
-              customerCode,
-              fullName: fullName || email.split('@')[0],
-            },
+        });
+
+        await tx.customer.create({
+          data: {
+            id: newAcc.id,
+            customerCode,
+            fullName: fullName || email!.split('@')[0],
+            gender: 'MALE', // Giá trị mặc định
           },
-        },
-        include: {
-          accountRoles: {
-            include: {
-              role: true,
-            },
+        });
+
+        return tx.account.findUnique({
+          where: { id: newAcc.id },
+          include: {
+            customers: true,
+            trainers: true,
+            staff: true,
+            managers: true,
+            system_admins: true,
           },
-          customer: true,
-          trainer: true,
-          staff: true,
-          systemAdmin: true,
-        },
-      });
+        });
+      }) as any;
     } else {
-      if (!account.isActive) {
+      if (account.status !== 'ACTIVE') {
         throw new UnauthorizedException(
           'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
         );
       }
       // Cập nhật tên nếu trước đó chưa có trong profile customer
-      if (account.customer && !account.customer.fullName && fullName) {
+      if (account.customers && !account.customers.fullName && fullName) {
         await this.prisma.customer.update({
-          where: { accountId: account.id },
+          where: { id: account.id },
           data: { fullName },
         });
-        account = await this.prisma.account.findUnique({
+        account = (await this.prisma.account.findUnique({
           where: { id: account.id },
           include: {
-            accountRoles: {
-              include: {
-                role: true,
-              },
-            },
-            customer: true,
-            trainer: true,
+            customers: true,
+            trainers: true,
             staff: true,
-            systemAdmin: true,
+            managers: true,
+            system_admins: true,
           },
-        })!;
+        })) as any;
       }
     }
 
@@ -425,7 +416,7 @@ export class AuthService {
 
     return {
       message:
-        'Mã xác thực OTP đã được gửi đến email của bạn. V vui lòng kiểm tra hộp thư (và thư rác).',
+        'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
       email,
     };
   }
@@ -461,7 +452,7 @@ export class AuthService {
       );
     }
 
-    // Tạo người dùng mới trong DB
+    // Tạo người dùng mới trong DB theo giao dịch ISA Account - Customer
     const {
       email: userEmail,
       password: hashedPassword,
@@ -470,36 +461,26 @@ export class AuthService {
     } = cachedData.userData;
 
     try {
-      const customerRole = await this.prisma.role.upsert({
-        where: { code: 'CUSTOMER' },
-        update: {},
-        create: {
-          code: 'CUSTOMER',
-          name: 'Hội viên / Học viên Gym',
-          description: 'Đăng ký gói tập, đặt lịch PT, ghi nhật ký tập luyện và đánh giá',
-        },
-      });
-
       const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
 
-      await this.prisma.account.create({
-        data: {
-          email: userEmail,
-          password: hashedPassword!,
-          phoneNumber,
-          isActive: true,
-          accountRoles: {
-            create: {
-              roleId: customerRole.id,
-            },
+      await this.prisma.$transaction(async (tx) => {
+        const newAccount = await tx.account.create({
+          data: {
+            email: userEmail,
+            passwordHash: hashedPassword!,
+            phone: phoneNumber || null,
+            status: 'ACTIVE',
           },
-          customer: {
-            create: {
-              customerCode,
-              fullName: fullName || userEmail.split('@')[0],
-            },
+        });
+
+        await tx.customer.create({
+          data: {
+            id: newAccount.id,
+            customerCode,
+            fullName: fullName || userEmail.split('@')[0],
+            gender: 'MALE',
           },
-        },
+        });
       });
     } catch (dbError) {
       this.logger.error(

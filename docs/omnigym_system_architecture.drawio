@@ -110,7 +110,7 @@
           <mxGeometry x="30" y="120" width="200" height="60" as="geometry" />
         </mxCell>
 
-        <mxCell id="ext_smtp" value="&lt;b&gt;SMTP Mail Service&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Nodemailer, OTP Verification, System Notification&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
+        <mxCell id="ext_smtp" value="&lt;b&gt;Cloud Email Service (Brevo / Gmail)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px; color:#475569;'&gt;Brevo SMTP Relay, Email OTP Verification&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;strokeWidth=1.2;fontSize=10;align=center;" vertex="1" parent="tier_external">
           <mxGeometry x="250" y="120" width="200" height="60" as="geometry" />
         </mxCell>
 

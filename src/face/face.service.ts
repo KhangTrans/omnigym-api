@@ -9,110 +9,135 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { FaceClient, FaceModels } from '@azure/cognitiveservices-face';
-import { ApiKeyCredentials } from '@azure/ms-rest-js';
-import { Readable } from 'stream';
+import {
+  RekognitionClient,
+  CreateCollectionCommand,
+  DescribeCollectionCommand,
+  IndexFacesCommand,
+  SearchFacesByImageCommand,
+  ResourceAlreadyExistsException,
+} from '@aws-sdk/client-rekognition';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   FaceCheckInResult,
   FaceRegisterResult,
 } from './interfaces/face.interface';
 
-interface AzureRestError extends Error {
-  statusCode?: number;
-  code?: string;
-  body?: {
-    error?: {
-      code?: string;
-      message?: string;
-    };
-  };
-}
 
 @Injectable()
 export class FaceService implements OnModuleInit {
   private readonly logger = new Logger(FaceService.name);
-  private client: FaceClient;
-  private readonly groupId: string;
-  private readonly endpoint: string;
-  private readonly key: string;
+  private client: RekognitionClient;
+  private readonly collectionId: string;
+  private readonly accessKeyId: string;
+  private readonly secretAccessKey: string;
+  private readonly region: string;
 
-  constructor(private readonly configService: ConfigService) {
-    this.key = this.configService.get<string>('AZURE_FACE_KEY', '');
-    this.endpoint = this.configService.get<string>('AZURE_FACE_ENDPOINT', '');
-    this.groupId = this.configService.get<string>(
-      'AZURE_FACE_GROUP_ID',
-      'omnigym-members-group',
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
+    this.accessKeyId = this.configService.get<string>('AWS_ACCESS_KEY_ID', '');
+    this.secretAccessKey = this.configService.get<string>(
+      'AWS_SECRET_ACCESS_KEY',
+      '',
+    );
+    this.region = this.configService.get<string>(
+      'AWS_REGION',
+      'ap-southeast-1',
+    );
+    this.collectionId = this.configService.get<string>(
+      'AWS_REKOGNITION_COLLECTION_ID',
+      'omnigym_faces',
     );
   }
 
+
   async onModuleInit(): Promise<void> {
-    if (!this.key || !this.endpoint) {
+    if (!this.accessKeyId || !this.secretAccessKey) {
       this.logger.warn(
-        'AZURE_FACE_KEY hoặc AZURE_FACE_ENDPOINT chưa được cấu hình đầy đủ trong file .env',
+        'AWS_ACCESS_KEY_ID hoặc AWS_SECRET_ACCESS_KEY chưa được cấu hình đầy đủ trong file .env',
       );
       return;
     }
 
     try {
-      const credentials = new ApiKeyCredentials({
-        inHeader: { 'Ocp-Apim-Subscription-Key': this.key },
+      this.client = new RekognitionClient({
+        region: this.region,
+        credentials: {
+          accessKeyId: this.accessKeyId,
+          secretAccessKey: this.secretAccessKey,
+        },
       });
-      this.client = new FaceClient(credentials, this.endpoint);
-      this.logger.log('Khởi tạo Azure FaceClient thành công.');
+      this.logger.log('Khởi tạo AWS RekognitionClient thành công.');
 
-      await this.ensureGroupCreated();
-    } catch (error) {
-      const err = error as AzureRestError;
+      await this.ensureCollectionCreated();
+    } catch (error: any) {
       this.logger.error(
-        `Lỗi khi khởi tạo Azure FaceClient hoặc cấu hình LargePersonGroup: ${err.message}`,
-        err.stack,
+        `Lỗi khi khởi tạo AWS RekognitionClient hoặc cấu hình Collection: ${error.message}`,
+        error.stack,
       );
     }
   }
 
   /**
-   * Đảm bảo LargePersonGroup đã tồn tại trên Azure Face API.
-   * Nếu nhận mã 404 (chưa tồn tại) thì tiến hành tạo mới với recognition_04.
+   * Đảm bảo Collection đã tồn tại trên AWS Rekognition.
+   * Nếu chưa có thì tự động tạo mới.
    */
-  async ensureGroupCreated(): Promise<void> {
+  async ensureCollectionCreated(): Promise<void> {
     try {
-      await this.client.largePersonGroup.get(this.groupId);
-      this.logger.log(`LargePersonGroup "${this.groupId}" đã tồn tại.`);
-    } catch (error) {
-      const err = error as AzureRestError;
-      const isNotFound =
-        err.statusCode === 404 ||
-        err.code === 'LargePersonGroupNotFound' ||
-        err.body?.error?.code === 'LargePersonGroupNotFound';
+      await this.client.send(
+        new DescribeCollectionCommand({
+          CollectionId: this.collectionId,
+        }),
+      );
+      this.logger.log(`AWS Collection "${this.collectionId}" đã tồn tại sẵn.`);
+    } catch (error: any) {
+      if (
+        error instanceof ResourceAlreadyExistsException ||
+        error.name === 'ResourceAlreadyExistsException'
+      ) {
+        this.logger.log(`AWS Collection "${this.collectionId}" đã sẵn sàng.`);
+        return;
+      }
 
-      if (isNotFound) {
+      if (
+        error.name === 'ResourceNotFoundException' ||
+        error.$metadata?.httpStatusCode === 404
+      ) {
         this.logger.log(
-          `LargePersonGroup "${this.groupId}" chưa tồn tại. Đang tiến hành tạo mới...`,
+          `AWS Collection "${this.collectionId}" chưa tồn tại. Đang tiến hành tạo mới...`,
         );
-        await this.client.largePersonGroup.create(
-          this.groupId,
-          'OmniGym Members Large Person Group',
-          {
-            recognitionModel: 'recognition_04',
-            userData: 'OmniGym Face Recognition Service',
-          },
-        );
-        this.logger.log(`Tạo LargePersonGroup "${this.groupId}" thành công.`);
+        try {
+          await this.client.send(
+            new CreateCollectionCommand({
+              CollectionId: this.collectionId,
+            }),
+          );
+          this.logger.log(`Tạo AWS Collection "${this.collectionId}" thành công.`);
+        } catch (createErr: any) {
+          if (
+            createErr instanceof ResourceAlreadyExistsException ||
+            createErr.name === 'ResourceAlreadyExistsException'
+          ) {
+            return;
+          }
+          throw createErr;
+        }
       } else {
-        throw err;
+        throw error;
       }
     }
   }
 
   /**
    * Đăng ký khuôn mặt mới cho hội viên:
-   * 1. Tạo Person trong LargePersonGroup.
-   * 2. Thêm ảnh khuôn mặt từ Buffer (detectionModel: 'detection_03').
-   * 3. Huấn luyện (train) LargePersonGroup.
+   * 1. Index khuôn mặt vào AWS Rekognition Collection.
+   * 2. Gán userId (mã định danh hội viên) vào ExternalImageId.
    *
    * @param userId Mã định danh hội viên (ID hoặc UUID)
    * @param imageBuffer Buffer dữ liệu hình ảnh
-   * @returns Thông tin personId và trạng thái
+   * @returns Thông tin personId (FaceId) và trạng thái
    */
   async registerFace(
     userId: string,
@@ -125,68 +150,116 @@ export class FaceService implements OnModuleInit {
     }
 
     try {
-      // 1. Tạo Person trong nhóm
-      const person: FaceModels.Person =
-        await this.client.largePersonGroupPerson.create(this.groupId, {
-          name: userId,
-          userData: JSON.stringify({
-            userId,
-            registeredAt: new Date().toISOString(),
-          }),
-        });
+      const command = new IndexFacesCommand({
+        CollectionId: this.collectionId,
+        Image: { Bytes: imageBuffer },
+        ExternalImageId: userId,
+        MaxFaces: 1,
+        QualityFilter: 'HIGH', // Yêu cầu tiêu chuẩn chất lượng cao nhất của AWS
+        DetectionAttributes: ['DEFAULT'],
+      });
 
-      const personId = person.personId;
+      const response = await this.client.send(command);
 
-      // 2. Thêm khuôn mặt vào Person từ Stream Buffer
-      await this.client.largePersonGroupPerson.addFaceFromStream(
-        this.groupId,
-        personId,
-        () => Readable.from(imageBuffer),
-        {
-          detectionModel: 'detection_03',
-        },
-      );
+      // Nếu ảnh bị từ chối do chất lượng kém (mờ, tối, góc quá nghiêng...)
+      if (response.UnindexedFaces && response.UnindexedFaces.length > 0) {
+        const reasons = response.UnindexedFaces[0].Reasons || [];
+        const reasonDescriptions: Record<string, string> = {
+          LOW_SHARPNESS: 'Ảnh bị mờ, không đủ độ nét',
+          LOW_BRIGHTNESS: 'Ảnh quá tối hoặc thiếu sáng',
+          EXTREME_POSE: 'Góc chụp khuôn mặt quá nghiêng (vui lòng nhìn thẳng vào camera)',
+          LOW_CONFIDENCE: 'Độ tin cậy nhận diện khuôn mặt quá thấp',
+          SMALL_BOUNDING_BOX: 'Khuôn mặt quá nhỏ so với khung hình',
+          EXCEEDS_MAX_FACES: 'Phát hiện nhiều hơn 1 khuôn mặt trong khung hình',
+        };
 
-      // 3. Huấn luyện LargePersonGroup để cập nhật model
-      await this.client.largePersonGroup.train(this.groupId);
+        const translatedReasons = reasons
+          .map((r) => reasonDescriptions[r] || r)
+          .join(', ');
 
-      this.logger.log(
-        `Đăng ký khuôn mặt thành công cho User [${userId}] với Person ID [${personId}].`,
-      );
+        throw new BadRequestException(
+          `Ảnh không đạt tiêu chuẩn đăng ký: ${translatedReasons || 'Chất lượng ảnh không đạt chuẩn'}. Vui lòng chụp lại ảnh chân dung rõ nét hơn.`,
+        );
+      }
+
+      if (!response.FaceRecords || response.FaceRecords.length === 0) {
+        throw new BadRequestException(
+          'Không tìm thấy khuôn mặt rõ ràng trong ảnh đăng ký. Vui lòng thử lại với ảnh rõ nét hơn.',
+        );
+      }
+
+      const faceRecord = response.FaceRecords[0];
+      const face = faceRecord.Face;
+      const faceDetail = faceRecord.FaceDetail;
+      const faceId = face?.FaceId || '';
+
+
+      // Kiểm tra góc xoay đầu (Pose: Yaw = trái/phải, Pitch = lên/xuống)
+      if (faceDetail?.Pose) {
+        const yaw = Math.abs(faceDetail.Pose.Yaw || 0);
+        const pitch = Math.abs(faceDetail.Pose.Pitch || 0);
+
+        // Góc quay trái/phải > 25 độ hoặc ngửa/cúi > 25 độ -> Chặn ngay
+        if (yaw > 25 || pitch > 25) {
+          // Xóa face vừa thêm vì không đạt chuẩn góc chụp
+          if (faceId) {
+            try {
+              const { DeleteFacesCommand } = await import('@aws-sdk/client-rekognition');
+              await this.client.send(
+                new DeleteFacesCommand({
+                  CollectionId: this.collectionId,
+                  FaceIds: [faceId],
+                }),
+              );
+            } catch (delErr) {
+              this.logger.warn(`Không thể xóa faceId ${faceId} sau khi vi phạm góc nghiêng:`, delErr);
+            }
+          }
+
+          throw new BadRequestException(
+            `Khuôn mặt chụp quá nghiêng (Góc nghiêng ngang: ${yaw.toFixed(1)}°, dọc: ${pitch.toFixed(1)}°). Vui lòng nhìn THẲNG vào camera để đăng ký.`,
+          );
+        }
+      }
+
+      // AWS Rekognition lưu ExternalImageId là userId trực tiếp trên Rekognition Collection
+      this.logger.log(`Đã đăng ký Face ID [${faceId}] cho Account [${userId}] trên AWS Rekognition.`);
 
       return {
-        personId,
-        userId,
-        message: 'Đăng ký khuôn mặt và huấn luyện mô hình thành công.',
+        personId: faceId,
+        userId: userId,
+        message: 'Đăng ký khuôn mặt thành công vào hệ thống và AWS Rekognition.',
       };
-    } catch (error) {
+
+    } catch (error: any) {
       if (error instanceof HttpException) {
         throw error;
       }
 
-      const err = error as AzureRestError;
       this.logger.error(
-        `Lỗi khi đăng ký khuôn mặt cho user ${userId}: ${err.message}`,
-        err.stack,
+        `Lỗi khi đăng ký khuôn mặt cho user ${userId}: ${error.message}`,
+        error.stack,
       );
 
-      if (err.statusCode === 400 || err.code === 'InvalidImage') {
+      if (
+        error.name === 'InvalidImageFormatException' ||
+        error.name === 'InvalidParameterException'
+      ) {
         throw new BadRequestException(
-          `Không thể phát hiện khuôn mặt hợp lệ trong ảnh đăng ký: ${err.body?.error?.message || err.message}`,
+          `Ảnh không hợp lệ hoặc không phát hiện khuôn mặt: ${error.message}`,
         );
       }
 
       throw new InternalServerErrorException(
-        `Lỗi hệ thống khi đăng ký khuôn mặt trên Azure Face API: ${err.body?.error?.message || err.message}`,
+        `Lỗi hệ thống khi đăng ký khuôn mặt trên AWS Rekognition: ${error.message}`,
       );
     }
   }
 
   /**
    * Nhận diện và điểm danh qua khuôn mặt:
-   * 1. Detect khuôn mặt từ ảnh truyền vào (lấy faceId).
-   * 2. Identify khuôn mặt đối chiếu với LargePersonGroup (ngưỡng threshold 0.75).
-   * 3. Lấy thông tin Person và trả về userId cùng confidence score.
+   * 1. Tìm kiếm khuôn mặt tương đồng trong Collection (FaceMatchThreshold >= 80%).
+   * 2. Lấy thông tin User (ExternalImageId) và trả về confidence score.
    *
    * @param imageBuffer Buffer dữ liệu hình ảnh chụp từ camera
    * @returns Kết quả điểm danh gồm userId, personId và độ tin cậy
@@ -199,82 +272,56 @@ export class FaceService implements OnModuleInit {
     }
 
     try {
-      // 1. Detect Face trong ảnh
-      const detectedFaces: FaceModels.DetectedFace[] =
-        await this.client.face.detectWithStream(
-          () => Readable.from(imageBuffer),
-          {
-            returnFaceId: true,
-            recognitionModel: 'recognition_04',
-            detectionModel: 'detection_03',
-          },
-        );
+      const command = new SearchFacesByImageCommand({
+        CollectionId: this.collectionId,
+        Image: { Bytes: imageBuffer },
+        FaceMatchThreshold: 80.0, // Ngưỡng chính xác tối thiểu 80%
+        MaxFaces: 1,
+      });
 
-      if (
-        !detectedFaces ||
-        detectedFaces.length === 0 ||
-        !detectedFaces[0].faceId
-      ) {
-        throw new BadRequestException(
-          'Không tìm thấy khuôn mặt nào trong ảnh chụp. Vui lòng thử lại với góc chụp rõ nét hơn.',
-        );
-      }
+      const response = await this.client.send(command);
+      const matches = response.FaceMatches;
 
-      const faceId = detectedFaces[0].faceId;
-
-      // 2. Identify khuôn mặt trong LargePersonGroup
-      const identifyResults: FaceModels.IdentifyResult[] =
-        await this.client.face.identify([faceId], {
-          largePersonGroupId: this.groupId,
-          confidenceThreshold: 0.75,
-          maxNumOfCandidatesReturned: 1,
-        });
-
-      if (
-        !identifyResults ||
-        identifyResults.length === 0 ||
-        !identifyResults[0].candidates ||
-        identifyResults[0].candidates.length === 0
-      ) {
+      if (!matches || matches.length === 0) {
         throw new NotFoundException(
-          'Không nhận diện được khuôn mặt khớp với bất kỳ hội viên nào trong hệ thống (độ tin cậy < 0.75).',
+          'Không nhận diện được khuôn mặt khớp với bất kỳ hội viên nào trong hệ thống (độ tin cậy < 80%).',
         );
       }
 
-      const bestCandidate: FaceModels.IdentifyCandidate =
-        identifyResults[0].candidates[0];
-
-      // 3. Lấy thông tin Person từ LargePersonGroup
-      const person: FaceModels.Person =
-        await this.client.largePersonGroupPerson.get(
-          this.groupId,
-          bestCandidate.personId,
-        );
+      const bestMatch = matches[0];
+      const matchedUserId = bestMatch.Face?.ExternalImageId || 'Unknown';
+      const faceId = bestMatch.Face?.FaceId || '';
+      const confidence = bestMatch.Similarity || 0;
 
       this.logger.log(
-        `Check-in thành công: User [${person.name}], PersonId [${person.personId}], Confidence [${bestCandidate.confidence}]`,
+        `Check-in thành công: User [${matchedUserId}], FaceId [${faceId}], Similarity [${confidence}%]`,
       );
 
       return {
-        userId: person.name || 'Unknown',
-        personId: person.personId,
-        confidence: bestCandidate.confidence,
+        userId: matchedUserId,
+        personId: faceId,
+        confidence: confidence / 100, // Đưa về thang điểm 0 - 1 tương thích với format cũ
         message: 'Điểm danh khuôn mặt thành công.',
         timestamp: new Date().toISOString(),
       };
-    } catch (error) {
+    } catch (error: any) {
       if (error instanceof HttpException) {
         throw error;
       }
 
-      const err = error as AzureRestError;
       this.logger.error(
-        `Lỗi khi nhận diện check-in: ${err.message}`,
-        err.stack,
+        `Lỗi khi nhận diện check-in: ${error.message}`,
+        error.stack,
       );
 
+      if (error.name === 'InvalidParameterException') {
+        throw new BadRequestException(
+          'Không tìm thấy khuôn mặt nào trong ảnh chụp. Vui lòng nhìn thẳng vào camera và thử lại.',
+        );
+      }
+
       throw new InternalServerErrorException(
-        `Lỗi hệ thống khi xử lý nhận diện khuôn mặt: ${err.body?.error?.message || err.message}`,
+        `Lỗi hệ thống khi xử lý nhận diện khuôn mặt: ${error.message}`,
       );
     }
   }
@@ -282,9 +329,10 @@ export class FaceService implements OnModuleInit {
   private validateClientInitialized(): void {
     if (!this.client) {
       throw new HttpException(
-        'Azure FaceClient chưa được khởi tạo. Vui lòng kiểm tra lại cấu hình AZURE_FACE_KEY và AZURE_FACE_ENDPOINT trong file .env.',
+        'AWS RekognitionClient chưa được khởi tạo. Vui lòng kiểm tra lại cấu hình AWS_ACCESS_KEY_ID và AWS_SECRET_ACCESS_KEY trong file .env.',
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
   }
 }
+
