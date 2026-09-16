@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -13,18 +14,25 @@ async function bootstrap() {
     }),
   );
 
-  // Kích hoạt CORS để cho phép Frontend gọi API (đọc từ .env, hỗ trợ nhiều domain cách nhau bởi dấu phẩy)
-  const allowedOrigins = (process.env.WEB_CLIENT_URL ?? 'http://localhost:3000')
+  // Kích hoạt CORS để cho phép Frontend và Swagger gọi API
+  const envOrigins = (process.env.WEB_CLIENT_URL ?? 'http://localhost:3000')
     .split(',')
     .map((url) => url.trim());
+  const allowedOrigins = [
+    ...envOrigins,
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+  ];
 
   app.enableCors({
     origin: (origin, callback) => {
-      // Cho phép requests không có origin (Mobile apps, Postman) hoặc thuộc domain cấu hình trong WEB_CLIENT_URL
+      // Cho phép requests không có origin (Mobile apps, Postman) hoặc thuộc domain cho phép
       if (
         !origin ||
         allowedOrigins.includes(origin) ||
-        allowedOrigins.includes('*')
+        allowedOrigins.includes('*') ||
+        origin.includes('localhost') ||
+        origin.includes('127.0.0.1')
       ) {
         callback(null, true);
       } else {
@@ -34,6 +42,34 @@ async function bootstrap() {
     credentials: true,
   });
 
-  await app.listen(process.env.PORT ?? 5000);
+
+  // Cấu hình Swagger UI
+  const config = new DocumentBuilder()
+    .setTitle('OmniGym API Documentation')
+    .setDescription('Tài liệu API hệ thống quản lý phòng tập gym OmniGym & Nhận diện khuôn mặt')
+    .setVersion('1.0')
+    .addTag('Face Recognition (Check-in)')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'JWT',
+        description: 'Dán JWT Access Token vào đây (không cần gõ chữ Bearer)',
+        in: 'header',
+      },
+      'JWT-auth',
+    )
+    .build();
+
+
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('docs', app, document);
+
+  const port = process.env.PORT ?? 5000;
+  await app.listen(port);
+  console.log(`🚀 Server đang chạy tại: http://localhost:${port}/api`);
+  console.log(`📖 Swagger UI sẵn sàng tại: http://localhost:${port}/docs`);
 }
 bootstrap();
+
