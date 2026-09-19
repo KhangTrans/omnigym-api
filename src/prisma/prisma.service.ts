@@ -29,11 +29,17 @@ export class PrismaService
           : undefined,
       });
     } else {
-      const host = configService.get<string>('DB_HOST', 'localhost');
+      const host = configService.get<string>('DB_HOST');
       const port = configService.get<number>('DB_PORT', 5432);
-      const user = configService.get<string>('DB_USER', 'postgres');
-      const password = configService.get<string>('DB_PASS', 'admin123');
-      const database = configService.get<string>('DB_NAME', 'omnigym_db');
+      const user = configService.get<string>('DB_USER');
+      const password = configService.get<string>('DB_PASS');
+      const database = configService.get<string>('DB_NAME');
+
+      if (!host || !user || !database) {
+        throw new Error(
+          'Database configuration missing: DATABASE_URL or (DB_HOST, DB_USER, DB_NAME, DB_PASS) must be set in environment variables.',
+        );
+      }
 
       pool = new Pool({
         host,
