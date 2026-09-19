@@ -15,6 +15,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { Role } from './enums/role.enum';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
@@ -638,4 +639,76 @@ export class AuthService {
         'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.',
     };
   }
+
+  // ─── Change Password (Authenticated User) ───────────────────────────────────
+  async changePassword(userId: string, changePasswordDto: ChangePasswordDto) {
+    const { oldPassword, newPassword } = changePasswordDto;
+
+    if (!oldPassword || !newPassword) {
+      throw new BadRequestException(
+        'Mật khẩu hiện tại và mật khẩu mới không được để trống.',
+      );
+    }
+
+    if (oldPassword === newPassword) {
+      throw new BadRequestException(
+        'Mật khẩu mới không được trùng với mật khẩu hiện tại.',
+      );
+    }
+
+    // 1. Tìm tài khoản trong Database
+    const account = await this.prisma.account.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true, status: true },
+    });
+
+    if (!account) {
+      throw new BadRequestException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
+    // 2. Kiểm tra mật khẩu hiện tại
+    const isOldPasswordValid = await bcrypt.compare(
+      oldPassword,
+      account.passwordHash,
+    );
+    if (!isOldPasswordValid) {
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    // 3. Mã hóa mật khẩu mới
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    // 4. Cập nhật vào DB
+    try {
+      await this.prisma.account.update({
+        where: { id: userId },
+        data: {
+          passwordHash: hashedPassword,
+        },
+      });
+    } catch (dbError) {
+      this.logger.error(
+        `Failed to update password for user ${userId}: ${(dbError as Error).message}`,
+      );
+      throw new BadRequestException(
+        'Đổi mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+      );
+    }
+
+    // 5. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
+    await this.redisService.del(`auth:refresh_token:${userId}`);
+
+    return {
+      message: 'Đổi mật khẩu thành công! Vui lòng đăng nhập lại.',
+    };
+  }
 }
+
+
