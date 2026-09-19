@@ -46,9 +46,8 @@ async function bootstrap() {
   // Cấu hình Swagger UI
   const config = new DocumentBuilder()
     .setTitle('OmniGym API Documentation')
-    .setDescription('Tài liệu API hệ thống quản lý phòng tập gym OmniGym & Nhận diện khuôn mặt')
+    .setDescription('Tài liệu API hệ thống quản lý phòng tập gym OmniGym')
     .setVersion('1.0')
-    .addTag('Face Recognition (Check-in)')
     .addBearerAuth(
       {
         type: 'http',

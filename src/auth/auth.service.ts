@@ -13,6 +13,9 @@ import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { Role } from './enums/role.enum';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
@@ -500,4 +503,212 @@ export class AuthService {
       email,
     };
   }
+
+  // ─── Forgot Password (Request OTP) ───────────────────────────────────────────
+  async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
+    const { email } = forgotPasswordDto;
+
+    if (!email) {
+      throw new BadRequestException('Email không được để trống.');
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // 1. Kiểm tra tài khoản trong Database
+    const account = await this.prisma.account.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, status: true },
+    });
+
+    if (!account) {
+      throw new BadRequestException(
+        'Không tìm thấy tài khoản liên kết với địa chỉ email này.',
+      );
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+      );
+    }
+
+    // 2. Tạo mã OTP ngẫu nhiên 6 chữ số
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    // 3. Lưu OTP vào Redis (TTL 5 phút = 300s)
+    const redisKey = `auth:forgot_password:otp:${normalizedEmail}`;
+    const saved = await this.redisService.set(redisKey, otp, 300);
+    if (!saved) {
+      this.logger.error(
+        `Failed to save forgot password OTP to Redis for ${normalizedEmail}`,
+      );
+      throw new BadRequestException(
+        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+      );
+    }
+
+    // 4. Gửi email chứa mã OTP
+    const emailSent = await this.mailService.sendForgotPasswordMail(
+      normalizedEmail,
+      otp,
+    );
+    if (!emailSent) {
+      await this.redisService.del(redisKey);
+      throw new BadRequestException(
+        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+      );
+    }
+
+    return {
+      message:
+        'Mã xác thực OTP đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
+      email: normalizedEmail,
+    };
+  }
+
+  // ─── Reset Password (Verify OTP & Change Password) ───────────────────────────
+  async resetPassword(resetPasswordDto: ResetPasswordDto) {
+    const { email, otp, newPassword } = resetPasswordDto;
+
+    if (!email || !otp || !newPassword) {
+      throw new BadRequestException(
+        'Email, mã OTP và mật khẩu mới không được để trống.',
+      );
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const cleanOtp = String(otp).trim();
+
+    // 1. Kiểm tra mã OTP trong Redis
+    const redisKey = `auth:forgot_password:otp:${normalizedEmail}`;
+    const cachedOtp = await this.redisService.get<any>(redisKey);
+
+    if (!cachedOtp) {
+      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    if (String(cachedOtp).trim() !== cleanOtp) {
+      throw new BadRequestException('Mã OTP không chính xác.');
+    }
+
+    // 2. Tìm tài khoản trong Database
+    const account = await this.prisma.account.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, status: true },
+    });
+
+    if (!account) {
+      throw new BadRequestException(
+        'Không tìm thấy tài khoản liên kết với email này.',
+      );
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new BadRequestException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
+    // 3. Mã hóa mật khẩu mới
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    // 4. Cập nhật mật khẩu mới vào Database
+    try {
+      await this.prisma.account.update({
+        where: { id: account.id },
+        data: {
+          passwordHash: hashedPassword,
+        },
+      });
+    } catch (dbError) {
+      this.logger.error(
+        `Failed to update password for account ${email}: ${(dbError as Error).message}`,
+      );
+      throw new BadRequestException(
+        'Đặt lại mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+      );
+    }
+
+    // 5. Xóa OTP trong Redis và vô hiệu hóa refresh token cũ (bắt buộc đăng nhập lại)
+    await this.redisService.del(redisKey);
+    await this.redisService.del(`auth:refresh_token:${account.id}`);
+
+    return {
+      message:
+        'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.',
+    };
+  }
+
+  // ─── Change Password (Authenticated User) ───────────────────────────────────
+  async changePassword(userId: string, changePasswordDto: ChangePasswordDto) {
+    const { oldPassword, newPassword } = changePasswordDto;
+
+    if (!oldPassword || !newPassword) {
+      throw new BadRequestException(
+        'Mật khẩu hiện tại và mật khẩu mới không được để trống.',
+      );
+    }
+
+    if (oldPassword === newPassword) {
+      throw new BadRequestException(
+        'Mật khẩu mới không được trùng với mật khẩu hiện tại.',
+      );
+    }
+
+    // 1. Tìm tài khoản trong Database
+    const account = await this.prisma.account.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true, status: true },
+    });
+
+    if (!account) {
+      throw new BadRequestException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
+    // 2. Kiểm tra mật khẩu hiện tại
+    const isOldPasswordValid = await bcrypt.compare(
+      oldPassword,
+      account.passwordHash,
+    );
+    if (!isOldPasswordValid) {
+      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    // 3. Mã hóa mật khẩu mới
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    // 4. Cập nhật vào DB
+    try {
+      await this.prisma.account.update({
+        where: { id: userId },
+        data: {
+          passwordHash: hashedPassword,
+        },
+      });
+    } catch (dbError) {
+      this.logger.error(
+        `Failed to update password for user ${userId}: ${(dbError as Error).message}`,
+      );
+      throw new BadRequestException(
+        'Đổi mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+      );
+    }
+
+    // 5. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
+    await this.redisService.del(`auth:refresh_token:${userId}`);
+
+    return {
+      message: 'Đổi mật khẩu thành công! Vui lòng đăng nhập lại.',
+    };
+  }
 }
+
+
