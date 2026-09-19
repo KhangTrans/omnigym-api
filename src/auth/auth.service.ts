@@ -369,15 +369,18 @@ export class AuthService {
       throw new BadRequestException('Email và mật khẩu không được để trống.');
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    const cleanPhone = phoneNumber ? phoneNumber.trim() : null;
+
     // 1. Kiểm tra định dạng email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(normalizedEmail)) {
       throw new BadRequestException('Định dạng email không hợp lệ.');
     }
 
     // 2. Kiểm tra xem email đã tồn tại trong DB chưa
     const checkAccount = await this.prisma.account.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       select: { id: true },
     });
     if (checkAccount) {
@@ -386,30 +389,48 @@ export class AuthService {
       );
     }
 
-    // 3. Mã hóa mật khẩu
+    // 3. Kiểm tra số điện thoại nếu có
+    if (cleanPhone) {
+      const checkPhone = await this.prisma.account.findUnique({
+        where: { phone: cleanPhone },
+        select: { id: true },
+      });
+      if (checkPhone) {
+        throw new BadRequestException(
+          'Số điện thoại này đã được đăng ký cho một tài khoản khác.',
+        );
+      }
+    }
+
+    // 4. Mã hóa mật khẩu
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // 4. Tạo mã OTP ngẫu nhiên 6 chữ số
+    // 5. Tạo mã OTP ngẫu nhiên 6 chữ số
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-    // 5. Lưu thông tin đăng ký tạm thời cùng OTP vào Redis (TTL 5 phút)
-    const redisKey = `auth:register:otp:${email}`;
+    // 6. Lưu thông tin đăng ký tạm thời cùng OTP vào Redis (TTL 5 phút)
+    const redisKey = `auth:register:otp:${normalizedEmail}`;
     const otpData: OtpData = {
       otp,
-      userData: { email, password: hashedPassword, fullName, phoneNumber },
+      userData: {
+        email: normalizedEmail,
+        password: hashedPassword,
+        fullName: fullName ? fullName.trim() : undefined,
+        phoneNumber: cleanPhone || undefined,
+      },
     };
 
     const saved = await this.redisService.set(redisKey, otpData, 300);
     if (!saved) {
-      this.logger.error(`Failed to save OTP to Redis for ${email}`);
+      this.logger.error(`Failed to save OTP to Redis for ${normalizedEmail}`);
       throw new BadRequestException(
         'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
       );
     }
 
-    // 6. Gửi OTP về email người dùng
-    const emailSent = await this.mailService.sendOtpMail(email, otp);
+    // 7. Gửi OTP về email người dùng
+    const emailSent = await this.mailService.sendOtpMail(normalizedEmail, otp);
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
@@ -420,7 +441,7 @@ export class AuthService {
     return {
       message:
         'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
-      email,
+      email: normalizedEmail,
     };
   }
 
@@ -432,20 +453,23 @@ export class AuthService {
       throw new BadRequestException('Email và mã OTP không được để trống.');
     }
 
-    const redisKey = `auth:register:otp:${email}`;
+    const normalizedEmail = email.trim().toLowerCase();
+    const cleanOtp = String(otp).trim();
+
+    const redisKey = `auth:register:otp:${normalizedEmail}`;
     const cachedData = await this.redisService.get<OtpData>(redisKey);
 
     if (!cachedData) {
       throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
     }
 
-    if (cachedData.otp !== otp) {
+    if (String(cachedData.otp).trim() !== cleanOtp) {
       throw new BadRequestException('Mã OTP không chính xác.');
     }
 
-    // Kiểm tra lại email đã được đăng ký trong lúc chờ OTP chưa
+    // Kiểm tra lại email và phone đã được đăng ký trong lúc chờ OTP chưa
     const checkAccount = await this.prisma.account.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       select: { id: true },
     });
     if (checkAccount) {
@@ -462,6 +486,19 @@ export class AuthService {
       fullName,
       phoneNumber,
     } = cachedData.userData;
+
+    if (phoneNumber) {
+      const checkPhone = await this.prisma.account.findUnique({
+        where: { phone: phoneNumber },
+        select: { id: true },
+      });
+      if (checkPhone) {
+        await this.redisService.del(redisKey);
+        throw new BadRequestException(
+          'Số điện thoại này đã được đăng ký cho một tài khoản khác.',
+        );
+      }
+    }
 
     try {
       const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
@@ -487,7 +524,7 @@ export class AuthService {
       });
     } catch (dbError) {
       this.logger.error(
-        `Database insertion failed for user ${email}: ${(dbError as Error).message}`,
+        `Database insertion failed for user ${normalizedEmail}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
         'Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.',
@@ -500,7 +537,7 @@ export class AuthService {
     return {
       message:
         'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.',
-      email,
+      email: normalizedEmail,
     };
   }
 
