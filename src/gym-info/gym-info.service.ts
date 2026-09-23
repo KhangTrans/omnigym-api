@@ -192,10 +192,67 @@ export class GymInfoService {
       });
     }
 
+    // Lấy danh sách Huấn luyện viên thực tế từ DB
+    const trainers = await this.prisma.trainer.findMany({
+      where: {
+        approval_status: 'APPROVED',
+      },
+      include: {
+        accounts: {
+          select: {
+            avatarUrl: true,
+            email: true,
+            phone: true,
+          },
+        },
+        certificates: {
+          where: { status: 'APPROVED' },
+        },
+      },
+      take: 20,
+    });
+
+    // Lấy danh sách đánh giá phòng gym thực tế từ DB
+    const reviews = await this.prisma.gym_reviews.findMany({
+      orderBy: { created_at: 'desc' },
+      take: 10,
+      include: {
+        customers: {
+          select: {
+            fullName: true,
+          },
+        },
+      },
+    });
+
     return {
       statusCode: 200,
       message: 'Lấy thông tin phòng gym thành công.',
-      data: gym,
+      data: {
+        ...gym,
+        trainers: trainers.map(t => ({
+          id: t.id,
+          name: t.fullName,
+          role: t.specialization || 'Huấn Luyện Viên Cá Nhân',
+          rating: t.ratingAvg ? String(t.ratingAvg) : '5.0',
+          exp: t.experience_years ? `${t.experience_years} năm kinh nghiệm` : 'Nhiều năm kinh nghiệm',
+          avatarUrl: t.accounts?.avatarUrl || null,
+          email: t.accounts?.email || null,
+          phone: t.accounts?.phone || null,
+          bio: t.bio || 'Huấn luyện viên chuyên nghiệp tại OmniGym, tận tâm hỗ trợ học viên đạt được thể hình và sức khỏe tối ưu.',
+          certs: t.certificates?.map(c => c.certificate_name) || ['Chứng chỉ HLV Thể Hình Quốc Gia'],
+          specs: t.specialization ? [t.specialization] : ['Thể hình & Fitness'],
+          schedule: '06:00 - 12:00 & 15:00 - 21:00',
+        })),
+        reviews: reviews.map(r => ({
+          id: r.grev_id,
+          user: r.customers?.fullName || 'Hội viên OmniGym',
+          rating: r.rating,
+          comment: r.comment,
+          reply: r.reply_comment,
+          date: new Date(r.created_at).toLocaleDateString('vi-VN'),
+        })),
+      },
     };
   }
 
