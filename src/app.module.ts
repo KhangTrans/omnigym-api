@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { RedisModule } from './redis/redis.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
+import { GymInfoModule } from './gym-info/gym-info.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { AuthModule } from './auth/auth.module';
     RedisModule,
     PrismaModule,
     AuthModule,
+    GymInfoModule,
   ],
   controllers: [AppController],
   providers: [AppService],
