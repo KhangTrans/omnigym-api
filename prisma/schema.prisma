@@ -21,6 +21,7 @@ model Account {
   staff         Staff?
   system_admins SystemAdmin?
   trainers      Trainer?
+  gym_information GymInformation[]
 
   @@index([email], map: "idx_accounts_email")
   @@map("accounts")
@@ -634,4 +635,36 @@ enum trainer_status_enum {
   PENDING
   APPROVED
   REJECTED
+}
+
+model GymInformation {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @map("gym_id") @db.Uuid
+  name            String   @db.VarChar(150)
+  slogan          String?  @db.VarChar(255)
+  description     String?  @db.Text
+  logoUrl         String?  @map("logo_url") @db.VarChar(255)
+  bannerUrl       String?  @map("banner_url") @db.VarChar(255)
+  address         String   @db.VarChar(255)
+  mapEmbedUrl     String?  @map("map_embed_url") @db.Text
+  hotline         String   @db.VarChar(20)
+  phone           String?  @db.VarChar(20)
+  email           String   @db.VarChar(100)
+  website         String?  @db.VarChar(150)
+  facebook        String?  @db.VarChar(150)
+  instagram       String?  @db.VarChar(150)
+  totalArea       String?  @map("total_area") @db.VarChar(50)
+  establishedYear Int?     @map("established_year")
+  capacity        Int?     @default(350)
+  operatingHours  Json?    @map("operating_hours")
+  amenities       Json?
+  gallery         Json?
+  workoutZones    Json?    @map("workout_zones")
+  rules           Json?
+  settings        Json?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?  @map("updated_by") @db.Uuid
+  updater         Account? @relation(fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("gym_information")
 }
