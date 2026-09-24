@@ -30,50 +30,76 @@ Use Case Catalog (`docs/danh-sach-use-case-and-role.md`) là **nguồn chuẩn**
 
 ---
 
-## 2. Quy trình chung cho mỗi Use Case
+## 2. Nguyên tắc cốt lõi: Đối chiếu tam giác Database ↔ Đặc tả Use Case ↔ Giao diện (UI)
+
+Agent phải luôn áp dụng tư duy đối chiếu tam giác xuyên suốt quá trình phân tích và triển khai:
+
+1. **Database là nền tảng (Single Source of Data):**
+   - Hệ thống **ĐÃ CÓ SẴN Database (Schema / Entities / Bảng dữ liệu)**.
+   - Khi viết Model, DTO, Service, Agent phải đọc kỹ Schema DB hiện có và dùng đúng các bảng/cột sẵn có; **tuyệt đối không tự ý chế tên trường hay đổi kiểu dữ liệu**.
+
+2. **Cơ chế bù trừ & đối chiếu hai chiều giữa Use Case và Giao diện (UI):**
+   - Khi người dùng cung cấp ảnh UI, mock UI, hoặc yêu cầu dựng giao diện:
+     - _Đặc tả Use Case có thể thiếu sót:_ Thường sót các thành phần giao diện cần thiết cho người dùng (nút Quay lại/Hủy, show/hide mật khẩu, link chuyển hướng, trạng thái loading, phân trang, thông báo lỗi...).
+     - _Giao diện có thể thừa/thiếu:_ Có thể vẽ dư trường dữ liệu không dùng tới, hoặc thiếu các trường dữ liệu cốt lõi mà Use Case và Database yêu cầu.
+   - Agent phải **chủ động suy luận hai chiều**:
+     - Soi Giao diện so với Use Case & DB: xem có thiếu trường dữ liệu nào không, có nút bấm nào dư thừa vô lý không.
+     - Soi lại Use Case so với Giao diện: xem màn hình thực tế cần bổ sung nút/thao tác gì để luồng hoàn chỉnh, trực quan và tiện dụng nhất.
+     - Từ đó bù trừ qua lại để đưa ra bản **Screen Layout** và luồng xử lý chuẩn mực nhất.
+
+3. **Xử lý khi phát hiện Database bị thiếu trường:**
+   - Nếu nghiệp vụ bắt buộc cần một trường dữ liệu mà **Database hiện tại chưa có**:
+     - Không tự ý phá vỡ cấu trúc DB cũ.
+     - Ghi rõ vào mục _"Khác biệt so với đặc tả & Đề xuất cập nhật"_ trong Báo cáo hoàn thành: Cần thêm trường gì (`field_name`), kiểu dữ liệu gì (`data_type`), vào bảng nào (`table_name`).
+     - Đồng thời cập nhật trường mới này vào **Giao diện (Screen Layout)** và bảng **Input/Output Data** của tài liệu Function Description (`fd-uc-*.md`).
+
+---
+
+## 3. Quy trình chung cho mỗi Use Case
 
 Mỗi khi xử lý một Use Case, Agent phải đi theo thứ tự:
 
 1. Đọc cấu trúc thư mục hiện có của repository.
 2. Đọc `AGENTS.md`.
 3. Đọc các tài liệu nền tảng:
-   - `docs/danh-sach-use-case-and-role.md` (Chứa danh sách toàn bộ Use Case và phân quyền Role)
-   - `docs/business-rules.md` (nếu có)
-   - `docs/roles-and-permissions.md` (nếu có)
-   - `docs/business-context.md` (nếu có)
-4. Đọc file đặc tả Use Case tương ứng: `docs/use-cases/uc-[id]-[name].md` (Lưu ý: `[id]` có thể là số nguyên như `01`, `18` hoặc số phân nhánh như `13.1`, `16.2`).
-5. Đọc source code liên quan.
-6. Phân tích:
-   - Hành vi đã triển khai.
-   - Hành vi còn thiếu.
-   - Hành vi sai so với đặc tả.
-   - Hành vi có trong code mà tài liệu chưa ghi.
+   - `docs/danh-sach-use-case-and-role.md` (Danh sách toàn bộ Use Case và phân quyền Role).
+   - `docs/business-rules.md` (nếu có).
+   - `docs/roles-and-permissions.md` (nếu có).
+   - `docs/business-context.md` (nếu có).
+4. Tiếp nhận yêu cầu Use Case & Giao diện:
+   - Đọc file đặc tả tương ứng: `docs/use-cases/uc-[id]-[name].md` (`[id]` có thể là số nguyên như `01`, `18` hoặc số phân nhánh như `13.1`, `16.2`).
+   - Tiếp nhận thông tin Giao diện (UI): Xem ảnh UI đính kèm (nếu có) hoặc yêu cầu về giao diện từ prompt của người dùng.
+5. Đọc Database Schema và source code liên quan.
+6. Phân tích & đối chiếu tam giác (DB ↔ UC ↔ UI):
+   - Đánh giá giao diện và đặc tả: Điểm nào khớp, điểm nào thiếu/dư cần bù trừ.
+   - So sánh với code và DB hiện có: Đã triển khai gì, còn thiếu gì, sai lệch ở đâu.
 7. Lập **kế hoạch** chỉnh sửa/triển khai.
-8. Nếu phát hiện thay đổi ảnh hưởng:
-   - Actor,
+8. Nếu phát hiện thay đổi lớn:
+   - Thay đổi Actor,
    - Phân quyền (Roles & Permissions),
    - Luồng nghiệp vụ chính,
    - Business Rules cốt lõi,
-
-   thì **DỪNG LẠI** và yêu cầu người dùng xác nhận trước khi code.
-
-9. Nếu không có mâu thuẫn nghiệp vụ, tiến hành:
-   - Viết/sửa code (áp dụng Clean Code, Dependency Injection để sẵn sàng cho việc viết Unit Test sau này).
-   - Chạy lint/type-check/build nếu dự án có script.
-   - Đối chiếu code với Use Case để sửa triệt để lỗi cú pháp/logic.
-10. Đọc tài liệu mẫu và quy tắc vẽ sơ đồ:
-    - Đọc `docs/templates/sequence-diagram-prompt.md`
-    - Đọc `docs/templates/class-diagram-prompt.md`
-11. Viết/cập nhật tài liệu kỹ thuật dựa trên code thực tế:
-    - Function Description: `docs/function-descriptions/fd-uc-[id]-[name].md` (Tuân thủ nghiêm ngặt khung layout ở Mục 6).
-    - Sequence Diagram: `docs/diagrams/sequence/uc-[id]-sequence.puml` (Tuân thủ file template Sequence).
-    - Class Diagram: `docs/diagrams/class/uc-[id]-class.puml` (Tuân thủ file template Class).
+     thì **DỪNG LẠI** và yêu cầu người dùng xác nhận trước khi làm tiếp.
+9. Nếu không có mâu thuẫn lớn, tiến hành triển khai code:
+   - **Backend:** Viết/sửa Controller, Service, DTO, Repository chuẩn Clean Code & Dependency Injection.
+   - **Frontend / Giao diện:**
+     - Nếu người dùng yêu cầu code UI (hoặc dự án có module frontend tương ứng): Triển khai/chỉnh sửa giao diện theo đúng phân tích đối chiếu.
+     - Nếu chưa yêu cầu code UI: Tập trung hoàn thiện logic Backend API, phần giao diện sẽ được mô tả chi tiết và hoàn chỉnh trong tài liệu Function Description.
+   - Chạy lint/type-check/build nếu dự án có script để sửa sạch lỗi.
+10. Đọc tài liệu mẫu và quy tắc vẽ sơ đồ & viết tài liệu:
+    - Đọc `docs/templates/sequence-diagram-prompt.md`.
+    - Đọc `docs/templates/class-diagram-prompt.md`.
+    - Đọc `docs/templates/function-description-template.md` (nếu có).
+11. Viết/cập nhật tài liệu kỹ thuật dựa trên code và giao diện thực tế:
+    - Function Description: `docs/function-descriptions/fd-uc-[id]-[name].md` (Tuân thủ nghiêm ngặt khung layout ở Mục 7).
+    - Sequence Diagram: `docs/diagrams/sequence/uc-[id]-sequence.puml` (Tuân thủ template Sequence).
+    - Class Diagram: `docs/diagrams/class/uc-[id]-class.puml` (Tuân thủ template Class).
 12. Kiểm tra cú pháp PlantUML của 2 file `.puml` (đảm bảo copy dán lên web/viewer hiển thị được ngay, không cần render ra file ảnh).
-13. Xuất báo cáo hoàn thành theo mẫu ở Mục 10.
+13. Xuất báo cáo hoàn thành theo mẫu ở Mục 11.
 
 ---
 
-## 3. Quy tắc dùng thư mục / file tài liệu
+## 4. Quy tắc dùng thư mục / file tài liệu
 
 Agent phải tuân thủ chuẩn cấu trúc thư mục tài liệu của dự án:
 
@@ -110,42 +136,42 @@ docs/
 
 ---
 
-## 4. Tài liệu bắt buộc cho mỗi Use Case
+## 5. Tài liệu bắt buộc cho mỗi Use Case
 
 Mỗi Use Case khi hoàn thành PHẢI có đủ bộ tài liệu:
 
 1. **Use Case Specification** (đặc tả nghiệp vụ gốc): `docs/use-cases/uc-[id]-[name].md`.
-2. **Function Description** (đặc tả chi tiết chức năng bám sát code): `docs/function-descriptions/fd-uc-[id]-[name].md`.
+2. **Function Description** (đặc tả chi tiết chức năng bám sát code và UI): `docs/function-descriptions/fd-uc-[id]-[name].md`.
 3. **Sequence Diagram** (mã nguồn PlantUML): `docs/diagrams/sequence/uc-[id]-sequence.puml`.
 4. **Class Diagram** (mã nguồn PlantUML): `docs/diagrams/class/uc-[id]-class.puml`.
 
 ---
 
-## 5. Thứ tự ưu tiên nguồn thông tin
+## 6. Thứ tự ưu tiên nguồn thông tin
 
 Khi có mâu thuẫn:
 
 1. `docs/danh-sach-use-case-and-role.md` đã duyệt.
 2. File đặc tả Use Case tương ứng (`docs/use-cases/uc-xx.md`) đã duyệt.
 3. `docs/business-rules.md` đã duyệt.
-4. Tài liệu mẫu vẽ sơ đồ trong `docs/templates/`.
-5. Mô tả nghiệp vụ do người dùng gửi kèm trực tiếp trong prompt.
-6. Source code hiện tại.
-7. Tài liệu kỹ thuật hiện có.
-8. Suy luận/giả định của Agent.
+4. Database Schema hiện có của hệ thống.
+5. Tài liệu mẫu vẽ sơ đồ trong `docs/templates/`.
+6. Mô tả nghiệp vụ và giao diện do người dùng gửi kèm trực tiếp trong prompt.
+7. Source code hiện tại.
+8. Tài liệu kỹ thuật hiện có.
+9. Suy luận/giả định của Agent.
 
 ---
 
-## 6. Quy cách viết Function Description (docs/function-descriptions/fd-uc-[id]-[name].md)
+## 7. Quy cách viết Function Description (docs/function-descriptions/fd-uc-[id]-[name].md)
 
-Tài liệu này được sinh ra sau khi code xong, bám sát **Khung chuẩn (Layout)** dưới đây.
+Tài liệu này được sinh ra sau khi hoàn thành code và giao diện, bám sát **Khung chuẩn (Layout)** dưới đây.
 
-### Quy tắc suy luận Giao diện (Screen Layout):
+### Quy tắc mô tả Giao diện (Screen Layout):
 
-- Đặc tả Use Case ban đầu có thể mô tả giao diện bị thiếu hoặc dư (do chưa có thiết kế giao diện chính thức đi kèm).
-- Agent phải **kết hợp logic giữa đặc tả UC và source code thực tế** (các trường trong DTO, Controller, logic validation, các nút bấm submit/cancel/link phụ) để tổng hợp ra danh sách thành phần UI một cách logic và thực tế nhất.
-- Mục `Screen Layout`: Luôn để lại dòng chữ nghiêng `*Figure xx: [Tên màn hình]*` làm placeholder để người dùng chèn ảnh sau, phía dưới liệt kê chi tiết các thành phần giao diện.
-- Lưu ý đối chiếu UI & UC: Đặc tả và Giao diện có thể thừa/thiếu lẫn nhau. Hãy dùng tư duy suy luận đối chiếu hai chiều giữa Use Case và UI thực tế để bù trừ, bổ sung các nút/trường còn thiếu (như nút Quay lại, Hủy, form validate...) sao cho logic màn hình hoàn chỉnh nhất và giải trình rõ trong báo cáo.
+- Trình bày danh sách thành phần giao diện đã được **suy luận và hoàn thiện từ việc đối chiếu tam giác giữa Use Case ↔ Giao diện ↔ Database**.
+- Đảm bảo đầy đủ các thành phần phục vụ người dùng: ô nhập liệu, loại điều khiển (text, dropdown, radio, datepicker...), nút bấm chính/phụ, nút chuyển trạng thái, các liên kết phụ (Quên mật khẩu, Quay lại...), thông báo lỗi.
+- Mục `Screen Layout`: Luôn để lại dòng chữ nghiêng `*Figure xx: [Tên màn hình]*` làm placeholder để người dùng chèn ảnh chụp sau, phía dưới liệt kê chi tiết các thành phần.
 
 ---
 
@@ -163,12 +189,12 @@ Tài liệu này được sinh ra sau khi code xong, bám sát **Khung chuẩn (
 
 _Figure xx: [Tên màn hình]_
 
-[Mô tả ngắn gọn về layout màn hình nếu có, ví dụ: Màn hình gồm form đăng nhập căn giữa...]
+[Mô tả ngắn gọn về layout màn hình, ví dụ: Màn hình gồm form đăng nhập căn giữa, header chứa logo phòng gym...]
 
 - **[Tên Input Field 1]:** [Mô tả ngắn: ô nhập liệu cho thông tin gì, loại control...]
 - **[Tên Input Field 2]:** [Mô tả ngắn...]
 - **[Tên Button / Action]:** [Mô tả hành động khi click, ví dụ: Nút submit form...]
-- **[Tên Link / Phụ]:** [Các liên kết phụ suy luận từ logic: Quên mật khẩu, Đăng ký...]
+- **[Tên Link / Phụ]:** [Các liên kết phụ suy luận từ logic: Quên mật khẩu, Đăng ký, Quay lại...]
 
 ## 3.x.3 Function Details
 
@@ -193,7 +219,7 @@ _Figure xx: [Tên màn hình]_
 
 ---
 
-## 7. Sequence Diagram (per UC)
+## 8. Sequence Diagram (per UC)
 
 Mỗi UC 1 file Sequence riêng: `docs/diagrams/sequence/uc-[id]-sequence.puml`:
 
@@ -211,7 +237,7 @@ Mỗi UC 1 file Sequence riêng: `docs/diagrams/sequence/uc-[id]-sequence.puml`:
 
 ---
 
-## 8. Class Diagram (per UC)
+## 9. Class Diagram (per UC)
 
 Mỗi UC 1 Class Diagram riêng: `docs/diagrams/class/uc-[id]-class.puml`:
 
@@ -226,7 +252,7 @@ Mỗi UC 1 Class Diagram riêng: `docs/diagrams/class/uc-[id]-class.puml`:
 
 ---
 
-## 9. Không làm test trong giai đoạn này
+## 10. Không làm test trong giai đoạn này
 
 - **KHÔNG** tạo, sửa, xóa hoặc chạy:
   - Unit test.
@@ -237,7 +263,7 @@ Mỗi UC 1 Class Diagram riêng: `docs/diagrams/class/uc-[id]-class.puml`:
 
 ---
 
-## 10. Báo cáo hoàn thành
+## 11. Báo cáo hoàn thành
 
 Khi hoàn thành một Use Case, Agent phải trả về báo cáo đầy đủ theo mẫu sau:
 
@@ -247,18 +273,16 @@ Khi hoàn thành một Use Case, Agent phải trả về báo cáo đầy đủ 
 - Name:
 - Primary Actor:
 
-### Phân tích
+### Phân tích & Đối chiếu tam giác (DB ↔ UC ↔ UI)
 
-- Đã có sẵn:
-- Thiếu trước khi triển khai:
-- Điểm code sai so với đặc tả:
-- Hành vi có trong code nhưng chưa có trong đặc tả:
+- Đánh giá giao diện & đặc tả: [Điểm bù trừ giữa UI và Use Case]
+- Hiện trạng code & Database: [Đã có gì, thiếu gì so với schema DB]
 - Mâu thuẫn phát hiện (nếu có):
 
 ### Thay đổi code
 
-- File tạo mới:
-- File cập nhật:
+- File Backend tạo mới / cập nhật:
+- File Frontend tạo mới / cập nhật (nếu có yêu cầu làm UI):
 - Hành vi chính đã triển khai:
 - Phân quyền (Authorization):
 - Kiểm tra hợp lệ (Validation):
@@ -271,7 +295,7 @@ Khi hoàn thành một Use Case, Agent phải trả về báo cáo đầy đủ 
 - Build: [Passed / Chưa cấu hình]
 - Ghi chú thủ công:
 
-### Tài liệu
+### Tài liệu đã tạo
 
 - Use Case Specification: (Đã đọc từ `docs/use-cases/uc-[id]-[name].md`)
 - Function Description: `docs/function-descriptions/fd-uc-[id]-[name].md` (Đã tạo theo layout chuẩn)
@@ -282,7 +306,8 @@ Khi hoàn thành một Use Case, Agent phải trả về báo cáo đầy đủ 
 
 _(Dành cho người dùng đối chiếu để cập nhật lên Docs chính thức)_
 
-- Bổ sung kỹ thuật hợp lý trong code:
+- Bổ sung kỹ thuật hợp lý trong code / UI:
+- Đề xuất bổ sung trường Database (nếu DB thiếu):
 - Đề xuất bổ sung cho Use Case Spec:
 - Đề xuất bổ sung cho Business Rules:
 - Mâu thuẫn chưa giải quyết (nếu có):
@@ -292,20 +317,10 @@ _(Dành cho người dùng đối chiếu để cập nhật lên Docs chính th
 - `COMPLETED` hoặc `INCOMPLETE`.
 - Nếu `INCOMPLETE`, liệt kê chi tiết các việc còn thiếu hoặc lý do bị chặn.
 
-### Quy tắc đối chiếu tam giác: Database ↔ Đặc tả Use Case ↔ Giao diện (UI)
+### QUY TẮC HIỂN THỊ TRÊN GIAO DIỆN (UI SANITIZATION):
 
-1. **Database là nền tảng (Single Source for Data):**
-   - Hệ thống **ĐÃ CÓ SẴN Database (Schema / Entities / Bảng dữ liệu)**.
-   - Agent khi viết Model, DTO, Service phải đọc kỹ Schema DB hiện có và dùng đúng các bảng/cột sẵn có; **tuyệt đối không tự ý chế tên trường hay đổi kiểu dữ liệu**.
-
-2. **Cơ chế bù trừ & đối chiếu hai chiều giữa Use Case và Giao diện (UI):**
-   - Đặc tả Use Case và Giao diện (do người dùng cung cấp hoặc yêu cầu làm) có thể **thừa hoặc thiếu**:
-     - _Đặc tả thiếu sót:_ Có thể sót các thành phần giao diện cần thiết (nút Hủy/Quay lại, show/hide mật khẩu, link phụ, trạng thái loading...).
-     - _Giao diện thiếu/thừa:_ Có thể vẽ dư trường không dùng, hoặc thiếu trường dữ liệu cốt lõi mà Use Case quy định.
-   - Agent phải **chủ động suy luận đối chiếu hai chiều**: Soi UI xem có thiếu trường của Use Case không; soi Use Case xem màn hình thực tế cần bổ sung nút/thao tác gì để luồng chạy mượt mà, từ đó đưa ra bản Screen Layout logic và chuẩn nhất.
-
-3. **Xử lý khi phát hiện Database bị thiếu trường:**
-   - Trong quá trình đối chiếu giữa Use Case, UI và DB, nếu phát hiện nghiệp vụ bắt buộc cần một trường dữ liệu mà **Database hiện tại chưa có**:
-     - **Không tự tiện sửa phá vỡ DB cũ:** Agent viết code xử lý tạm thời hoặc bổ sung migration (nếu có quy chuẩn).
-     - **Đề xuất bổ sung trường:** Ghi rõ vào mục _"Khác biệt so với đặc tả & Đề xuất cập nhật"_ trong Báo cáo hoàn thành: Cần thêm trường gì (`field_name`), kiểu dữ liệu gì (`data_type`), vào bảng nào (`table_name`).
-     - **Đồng bộ hóa:** Đồng thời cập nhật trường mới này vào **Giao diện (Screen Layout)**, bảng **Input/Output Data** của file Function Description (`fd-uc-*.md`) để toàn bộ hệ thống (DB - Code - UI - Docs) đồng nhất 100%.
+- **TUYỆT ĐỐI KHÔNG hiển thị mã kỹ thuật lên giao diện:**
+  Nghiêm cấm render các mã Business Rule (như `BR-015`, `BR-xxx`), mã Use Case (`UC-xx`), mã lỗi hệ thống nội bộ, hay ghi chú nghiệp vụ lên màn hình cho người dùng cuối thấy (dưới mọi hình thức: label, placeholder, tooltip, text ghi chú...).
+- **Giao diện phải là ngôn ngữ tự nhiên, thân thiện:**
+  - Ví dụ SAI: `(BR-015: Khóa sửa, đối soát tại quầy)`
+  - Ví dụ ĐÚNG: `(Liên hệ lễ tân tại quầy để đổi Họ tên hoặc CCCD)` hoặc chỉ đơn giản là vô hiệu hóa ô nhập liệu kèm tooltip thân thiện.

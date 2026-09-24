@@ -9,7 +9,12 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { GymInfoService } from './gym-info.service';
 import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
@@ -30,7 +35,10 @@ export class GymInfoController {
    */
   @Get()
   @ApiOperation({ summary: 'Xem thông tin phòng gym (UC-42.3 & UC-12)' })
-  @ApiResponse({ status: 200, description: 'Lấy thông tin phòng gym thành công.' })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy thông tin phòng gym thành công.',
+  })
   async getGymInfo() {
     return this.gymInfoService.getGymInfo();
   }
@@ -44,10 +52,21 @@ export class GymInfoController {
   @Roles(Role.SYSTEM_ADMIN)
   @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Thiết lập thông tin phòng gym ban đầu (UC-42.1 - Admin)' })
-  @ApiResponse({ status: 201, description: 'Thiết lập thông tin phòng gym thành công.' })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token không hợp lệ.' })
-  @ApiResponse({ status: 403, description: 'Không có quyền truy cập (yêu cầu Admin).' })
+  @ApiOperation({
+    summary: 'Thiết lập thông tin phòng gym ban đầu (UC-42.1 - Admin)',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Thiết lập thông tin phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu Admin).',
+  })
   async createGymInfo(
     @Body() createGymInfoDto: CreateGymInfoDto,
     @CurrentUser('sub') userId: string,
@@ -66,9 +85,18 @@ export class GymInfoController {
   @ApiBearerAuth()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cập nhật thông tin phòng gym (UC-42.2 - Admin)' })
-  @ApiResponse({ status: 200, description: 'Cập nhật thông tin phòng gym thành công.' })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token không hợp lệ.' })
-  @ApiResponse({ status: 403, description: 'Không có quyền truy cập (yêu cầu Admin).' })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật thông tin phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu Admin).',
+  })
   async updateGymInfo(
     @Body() updateGymInfoDto: UpdateGymInfoDto,
     @CurrentUser('sub') userId: string,

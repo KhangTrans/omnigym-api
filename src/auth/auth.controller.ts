@@ -1,5 +1,7 @@
 import {
   Controller,
+  Get,
+  Put,
   Post,
   Body,
   HttpCode,
@@ -15,6 +17,8 @@ import { GoogleLoginDto } from './dto/google-login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UploadAvatarDto } from './dto/upload-avatar.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 
@@ -81,6 +85,34 @@ export class AuthController {
   ) {
     return this.authService.changePassword(userId, changePasswordDto);
   }
+
+  // GET /api/auth/profile (UC-16.2 / Hỗ trợ UC-16.1)
+  @Get('profile')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async getProfile(@CurrentUser('sub') userId: string) {
+    return this.authService.getProfile(userId);
+  }
+
+  // PUT /api/auth/profile (UC-16.1)
+  @Put('profile')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async updateProfile(
+    @CurrentUser('sub') userId: string,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ) {
+    return this.authService.updateProfile(userId, updateProfileDto);
+  }
+
+  // POST /api/auth/profile/avatar (UC-16.1)
+  @Post('profile/avatar')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  async uploadAvatar(
+    @CurrentUser('sub') userId: string,
+    @Body() uploadAvatarDto: UploadAvatarDto,
+  ) {
+    return this.authService.uploadAvatar(userId, uploadAvatarDto);
+  }
 }
-
-

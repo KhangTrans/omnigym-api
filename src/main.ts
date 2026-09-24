@@ -45,7 +45,6 @@ async function bootstrap() {
     credentials: true,
   });
 
-
   // Cấu hình Swagger UI
   const config = new DocumentBuilder()
     .setTitle('OmniGym API Documentation')
@@ -64,7 +63,6 @@ async function bootstrap() {
     )
     .build();
 
-
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
 
@@ -74,4 +72,3 @@ async function bootstrap() {
   console.log(`📖 Swagger UI sẵn sàng tại: http://localhost:${port}/docs`);
 }
 bootstrap();
-

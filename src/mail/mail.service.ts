@@ -93,4 +93,3 @@ export class MailService {
     return this.sendMail(to, subject, html);
   }
 }
-
