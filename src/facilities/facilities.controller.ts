@@ -7,6 +7,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -19,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { FacilitiesService } from './facilities.service';
 import { CreateFacilityDto } from './dto/create-facility.dto';
+import { UpdateFacilityDto } from './dto/update-facility.dto';
 import { FacilityQueryDto } from './dto/facility-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -72,6 +74,30 @@ export class FacilitiesController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.facilitiesService.createFacility(dto, userId);
+  }
+
+  /**
+   * UC-56.4: Update Gym Facility (Manager)
+   * BR-079, BR-080: Update details, modify operational status, record maintenance dates
+   */
+  @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Cập nhật thông tin thiết bị / chuyển trạng thái bảo trì (UC-56.4: Update Gym Facility)',
+    description:
+      'Chỉnh sửa thông số, chuyển trạng thái bảo trì (MAINT) hoặc khôi phục hoạt động (AVAILABLE - AF-1).',
+  })
+  @ApiParam({ name: 'id', description: 'Mã UUID thiết bị cần cập nhật' })
+  @ApiResponse({ status: 200, description: 'Cập nhật thiết bị thành công.' })
+  @ApiResponse({ status: 404, description: 'Không tìm thấy thiết bị để cập nhật (EX-02).' })
+  async updateFacility(
+    @Param('id') id: string,
+    @Body() dto: UpdateFacilityDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.facilitiesService.updateFacility(id, dto, userId);
   }
 
   /**

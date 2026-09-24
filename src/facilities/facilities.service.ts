@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateFacilityDto } from './dto/create-facility.dto';
+import { UpdateFacilityDto } from './dto/update-facility.dto';
 import { FacilityQueryDto } from './dto/facility-query.dto';
 import { facility_status_enum } from '@prisma/client';
 
@@ -93,6 +94,92 @@ export class FacilitiesService {
       statusCode: 201,
       message: 'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công (UC-56.3)',
       data: newFacility,
+    };
+  }
+
+  /**
+   * UC-56.4: Update Gym Facility (Manager)
+   * BR-079, BR-080: Modify operational status, record maintenance dates, location tags
+   * AF-1: Return to Operational Status (Repaired item from MAINT back to AVAILABLE)
+   * EX-01: Validation Failure
+   * EX-02: Asset Not Found
+   */
+  async updateFacility(id: string, dto: UpdateFacilityDto, accountId?: string) {
+    const existing = await this.prisma.facility.findUnique({
+      where: { id },
+    });
+
+    if (!existing || existing.isDeleted) {
+      throw new NotFoundException(
+        `Không tìm thấy thiết bị hoặc cơ sở vật chất để cập nhật (EX-02: Asset Not Found)`,
+      );
+    }
+
+    if (dto.serialNumber && dto.serialNumber.trim() !== existing.serialNumber) {
+      const duplicate = await this.prisma.facility.findFirst({
+        where: {
+          serialNumber: { equals: dto.serialNumber.trim(), mode: 'insensitive' },
+          id: { not: id },
+          isDeleted: false,
+        },
+      });
+      if (duplicate) {
+        throw new BadRequestException(
+          `Số sê-ri '${dto.serialNumber}' đã thuộc về một thiết bị khác! (EX-01: Duplicate Serial Number)`,
+        );
+      }
+    }
+
+    const updateData: any = {};
+
+    if (dto.name !== undefined) updateData.name = dto.name.trim();
+    if (dto.category !== undefined) updateData.category = dto.category;
+    if (dto.serialNumber !== undefined) updateData.serialNumber = dto.serialNumber.trim();
+    if (dto.manufacturer !== undefined) updateData.manufacturer = dto.manufacturer?.trim() || null;
+    if (dto.purchaseDate !== undefined)
+      updateData.purchaseDate = dto.purchaseDate ? new Date(dto.purchaseDate) : null;
+    if (dto.warrantyExpiration !== undefined)
+      updateData.warrantyExpiration = dto.warrantyExpiration ? new Date(dto.warrantyExpiration) : null;
+    if (dto.maintenanceInterval !== undefined)
+      updateData.maintenanceInterval = Number(dto.maintenanceInterval) || 90;
+    if (dto.lastMaintenanceDate !== undefined)
+      updateData.lastMaintenanceDate = dto.lastMaintenanceDate ? new Date(dto.lastMaintenanceDate) : null;
+    if (dto.nextMaintenanceDate !== undefined)
+      updateData.nextMaintenanceDate = dto.nextMaintenanceDate ? new Date(dto.nextMaintenanceDate) : null;
+    if (dto.maintenanceNotes !== undefined) updateData.maintenanceNotes = dto.maintenanceNotes;
+    if (dto.location !== undefined) updateData.location = dto.location?.trim() || null;
+    if (dto.description !== undefined) updateData.description = dto.description?.trim() || null;
+    if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl?.trim() || null;
+
+    if (dto.status !== undefined) {
+      updateData.status = dto.status as facility_status_enum;
+      if (dto.status === facility_status_enum.AVAILABLE && existing.status === facility_status_enum.MAINT) {
+        const now = new Date();
+        updateData.lastMaintenanceDate = now;
+        const interval = dto.maintenanceInterval || existing.maintenanceInterval || 90;
+        updateData.nextMaintenanceDate = new Date(now.getTime() + interval * 24 * 60 * 60 * 1000);
+      }
+    }
+
+    const updated = await this.prisma.facility.update({
+      where: { id },
+      data: updateData,
+      include: {
+        managers: {
+          select: {
+            fullName: true,
+            managerCode: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(`[UC-56.4] Facility ${updated.name} (${updated.id}) updated by manager`);
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật thông tin và trạng thái thiết bị thành công (UC-56.4)',
+      data: updated,
     };
   }
 
