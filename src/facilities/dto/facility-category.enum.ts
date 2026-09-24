@@ -1,0 +1,15 @@
+export enum FacilityCategory {
+  CARDIO = 'CARDIO',
+  STRENGTH = 'STRENGTH',
+  FREE_WEIGHTS = 'FREE_WEIGHTS',
+  FUNCTIONAL = 'FUNCTIONAL',
+  RECOVERY = 'RECOVERY',
+  AMENITY = 'AMENITY',
+  OTHER = 'OTHER',
+}
+
+export enum FacilityStatus {
+  AVAILABLE = 'AVAILABLE',
+  MAINT = 'MAINT',
+  DECOMMISSIONED = 'DECOMMISSIONED',
+}

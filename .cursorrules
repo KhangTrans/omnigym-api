@@ -1,0 +1,7 @@
+# OmniGym Backend - Cursor Rules
+
+When committing in Backend, strictly adhere to Report 2 commit standards:
+- Regular features: `[Use_Case_ID]-[Feature_Name]` (e.g. `UC-01-Register Account`)
+- Bug fixes: `[Use_Case_ID]-[Feature_Name](fix)` or `[Use_Case_ID]-[Feature_Name]-fix` (e.g. `UC-01-Register Account-fix`)
+- Infrastructure/Docs: `docs: ...`, `fix: ...`, `feat(scope): ...`, `ci: ...`
+- Never push directly to `main`.

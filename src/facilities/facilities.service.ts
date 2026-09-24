@@ -1,0 +1,153 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { FacilityQueryDto } from './dto/facility-query.dto';
+import { facility_status_enum } from '@prisma/client';
+
+@Injectable()
+export class FacilitiesService {
+  private readonly logger = new Logger(FacilitiesService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * UC-56.1: View Gym Facility List (Manager)
+   * BR-079: Browse full inventory of equipment & physical assets
+   * Normal Flow & AF-1: Filter by equipment status or equipment category
+   */
+  async getFacilities(query: FacilityQueryDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    const where: any = {
+      isDeleted: false,
+    };
+
+    if (query.search && query.search.trim()) {
+      const s = query.search.trim();
+      where.OR = [
+        { name: { contains: s, mode: 'insensitive' } },
+        { serialNumber: { contains: s, mode: 'insensitive' } },
+        { manufacturer: { contains: s, mode: 'insensitive' } },
+        { location: { contains: s, mode: 'insensitive' } },
+      ];
+    }
+
+    if (query.category && query.category !== 'ALL') {
+      where.category = query.category;
+    }
+
+    if (query.status && query.status !== 'ALL') {
+      if (query.status === 'DECOMMISSIONED') {
+        delete where.isDeleted;
+        where.status = facility_status_enum.DECOMMISSIONED;
+      } else if (Object.values(facility_status_enum).includes(query.status as facility_status_enum)) {
+        where.status = query.status as facility_status_enum;
+      }
+    }
+
+    const sortField = query.sortBy || 'createdAt';
+    const sortDirection = query.sortOrder === 'asc' ? 'asc' : 'desc';
+
+    const [items, totalCount, statsCounts] = await Promise.all([
+      this.prisma.facility.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          [sortField]: sortDirection,
+        },
+        include: {
+          managers: {
+            select: {
+              fullName: true,
+              managerCode: true,
+            },
+          },
+        },
+      }),
+      this.prisma.facility.count({ where }),
+      this.getFacilityStats(),
+    ]);
+
+    const totalPages = Math.ceil(totalCount / limit) || 1;
+
+    return {
+      statusCode: 200,
+      message: 'Lấy danh sách cơ sở vật chất & thiết bị thành công',
+      data: items,
+      meta: {
+        page,
+        limit,
+        total: totalCount,
+        totalPages,
+        stats: statsCounts,
+      },
+    };
+  }
+
+  /**
+   * Helper: compute real-time inventory statistics
+   */
+  async getFacilityStats() {
+    const [total, available, maintenance, decommissioned] = await Promise.all([
+      this.prisma.facility.count({
+        where: { isDeleted: false },
+      }),
+      this.prisma.facility.count({
+        where: { isDeleted: false, status: facility_status_enum.AVAILABLE },
+      }),
+      this.prisma.facility.count({
+        where: { isDeleted: false, status: facility_status_enum.MAINT },
+      }),
+      this.prisma.facility.count({
+        where: {
+          OR: [{ isDeleted: true }, { status: facility_status_enum.DECOMMISSIONED }],
+        },
+      }),
+    ]);
+
+    return {
+      total,
+      available,
+      maintenance,
+      decommissioned,
+    };
+  }
+
+  /**
+   * Seed standard gym facilities if database has 0 items
+   */
+  async seedInitialFacilitiesIfEmpty() {
+    const count = await this.prisma.facility.count();
+    if (count > 0) return;
+
+    this.logger.log('Seeding initial gym facilities inventory...');
+    const manager = await this.prisma.manager.findFirst();
+    const mgrId = manager?.mgr_id;
+
+    const initialFacilities = [
+      {
+        name: 'Máy chạy bộ Technogym Excite Live Run',
+        category: 'CARDIO',
+        serialNumber: 'EQ-TG-RUN-001',
+        manufacturer: 'Technogym (Italy)',
+        purchaseDate: new Date('2025-06-10'),
+        warrantyExpiration: new Date('2028-06-10'),
+        maintenanceInterval: 60,
+        lastMaintenanceDate: new Date('2026-08-15'),
+        nextMaintenanceDate: new Date('2026-10-15'),
+        maintenanceNotes: 'Băng tải đã bôi trơn, động cơ 4.0 HP vận hành êm ái.',
+        location: 'Tầng 1 - Khu Cardio Zone A',
+        description: 'Màn hình cảm ứng 19 inch HD, tốc độ tối đa 25km/h, độ dốc 15%, tương thích Apple Watch và Zwift.',
+        imageUrl: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
+        status: facility_status_enum.AVAILABLE,
+        mgrId,
+      },
+    ];
+
+    for (const item of initialFacilities) {
+      await this.prisma.facility.create({ data: item });
+    }
+  }
+}
