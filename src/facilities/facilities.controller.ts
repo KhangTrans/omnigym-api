@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -66,6 +67,30 @@ export class FacilitiesController {
   @ApiResponse({ status: 404, description: 'Không tìm thấy thiết bị (EX-01: Record Not Found).' })
   async getFacilityDetail(@Param('id') id: string) {
     return this.facilitiesService.getFacilityDetail(id);
+  }
+
+  /**
+   * Tải ảnh thiết bị lên Cloudinary
+   */
+  @Post('upload')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Tải ảnh thiết bị lên Cloudinary',
+    description: 'Nhận chuỗi Base64 hoặc Image URL và tải lên Cloudinary.',
+  })
+  @ApiResponse({ status: 200, description: 'Tải ảnh thành công.' })
+  async uploadImage(@Body('image') image: string) {
+    if (!image) {
+      throw new BadRequestException('Vui lòng cung cấp dữ liệu hình ảnh (Base64 hoặc URL)');
+    }
+    const url = await this.facilitiesService.uploadFacilityImage(image);
+    return {
+      statusCode: 200,
+      message: 'Tải ảnh thiết bị lên Cloudinary thành công',
+      data: { url },
+    };
   }
 
   /**

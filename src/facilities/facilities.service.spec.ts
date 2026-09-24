@@ -4,6 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { facility_status_enum } from '@prisma/client';
 
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
+
 describe('FacilitiesService (UC-56)', () => {
   let service: FacilitiesService;
   let prisma: PrismaService;
@@ -53,6 +55,12 @@ describe('FacilitiesService (UC-56)', () => {
         {
           provide: PrismaService,
           useValue: mockPrisma,
+        },
+        {
+          provide: CloudinaryService,
+          useValue: {
+            uploadImage: jest.fn().mockResolvedValue('https://res.cloudinary.com/omnigym/image/upload/v1/mock.jpg'),
+          },
         },
       ],
     }).compile();

@@ -9,12 +9,16 @@ import { CreateFacilityDto } from './dto/create-facility.dto';
 import { UpdateFacilityDto } from './dto/update-facility.dto';
 import { FacilityQueryDto } from './dto/facility-query.dto';
 import { facility_status_enum } from '@prisma/client';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 
 @Injectable()
 export class FacilitiesService {
   private readonly logger = new Logger(FacilitiesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
 
   /**
    * UC-56.1: View Gym Facility List (Manager)
@@ -129,6 +133,21 @@ export class FacilitiesService {
   }
 
   /**
+   * Tải ảnh thiết bị lên Cloudinary (hỗ trợ Base64 hoặc Image URL)
+   */
+  async uploadFacilityImage(fileData: string): Promise<string> {
+    try {
+      this.logger.log(`Đang tải ảnh thiết bị lên Cloudinary...`);
+      return await this.cloudinaryService.uploadImage(fileData, 'omnigym/facilities');
+    } catch (err: any) {
+      this.logger.error(`Lỗi tải ảnh thiết bị lên Cloudinary: ${err.message}`);
+      throw new BadRequestException(
+        err.message || 'Không thể tải ảnh thiết bị lên dịch vụ Cloudinary.',
+      );
+    }
+  }
+
+  /**
    * UC-56.3: Create Gym Facility (Manager)
    * BR-079: Add newly procured workout equipment with specs and maintenance parameters
    * EX-01: Duplicate Serial Number
@@ -178,6 +197,14 @@ export class FacilitiesService {
       nextMaintenanceDate = new Date(baseDate.getTime() + maintenanceInterval * 24 * 60 * 60 * 1000);
     }
 
+    // Handle Cloudinary upload if image is Base64 data URI
+    let finalImageUrl =
+      dto.imageUrl?.trim() ||
+      'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600';
+    if (finalImageUrl.startsWith('data:image/')) {
+      finalImageUrl = await this.uploadFacilityImage(finalImageUrl);
+    }
+
     const newFacility = await this.prisma.facility.create({
       data: {
         name: dto.name.trim(),
@@ -192,9 +219,7 @@ export class FacilitiesService {
         maintenanceNotes: dto.maintenanceNotes?.trim() || null,
         location: dto.location?.trim() || null,
         description: dto.description?.trim() || null,
-        imageUrl:
-          dto.imageUrl?.trim() ||
-          'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
+        imageUrl: finalImageUrl,
         status: (dto.status as facility_status_enum) || facility_status_enum.AVAILABLE,
         isDeleted: false,
         mgrId,
@@ -271,7 +296,13 @@ export class FacilitiesService {
     if (dto.maintenanceNotes !== undefined) updateData.maintenanceNotes = dto.maintenanceNotes;
     if (dto.location !== undefined) updateData.location = dto.location?.trim() || null;
     if (dto.description !== undefined) updateData.description = dto.description?.trim() || null;
-    if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl?.trim() || null;
+    if (dto.imageUrl !== undefined) {
+      let img = dto.imageUrl?.trim() || null;
+      if (img && img.startsWith('data:image/')) {
+        img = await this.uploadFacilityImage(img);
+      }
+      updateData.imageUrl = img;
+    }
 
     // Handle status transition (e.g. MAINT <-> AVAILABLE)
     if (dto.status !== undefined) {
