@@ -1,8 +1,12 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -14,6 +18,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { FacilitiesService } from './facilities.service';
+import { CreateFacilityDto } from './dto/create-facility.dto';
 import { FacilityQueryDto } from './dto/facility-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -42,6 +47,31 @@ export class FacilitiesController {
   })
   async getFacilities(@Query() query: FacilityQueryDto) {
     return this.facilitiesService.getFacilities(query);
+  }
+
+  /**
+   * UC-56.3: Create Gym Facility (Manager)
+   * BR-079: Add newly procured workout equipment with specs and maintenance parameters
+   */
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Thêm mới thiết bị / cơ sở vật chất vào kho (UC-56.3: Create Gym Facility)',
+    description:
+      'Thêm thiết bị mới mua sắm, khai báo thông số kỹ thuật, số sê-ri duy nhất và chu kỳ bảo dưỡng.',
+  })
+  @ApiResponse({ status: 201, description: 'Đăng ký thiết bị thành công.' })
+  @ApiResponse({ status: 400, description: 'Trùng số sê-ri (EX-01) hoặc thiếu thông tin bắt buộc (EX-02).' })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực token.' })
+  @ApiResponse({ status: 403, description: 'Không có quyền truy cập (Yêu cầu Manager hoặc Admin).' })
+  async createFacility(
+    @Body() dto: CreateFacilityDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.facilitiesService.createFacility(dto, userId);
   }
 
   /**

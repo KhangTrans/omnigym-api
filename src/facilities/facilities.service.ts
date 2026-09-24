@@ -1,5 +1,6 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CreateFacilityDto } from './dto/create-facility.dto';
 import { FacilityQueryDto } from './dto/facility-query.dto';
 import { facility_status_enum } from '@prisma/client';
 
@@ -8,6 +9,92 @@ export class FacilitiesService {
   private readonly logger = new Logger(FacilitiesService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * UC-56.3: Create Gym Facility (Manager)
+   * BR-079: Add newly procured workout equipment with specs and maintenance parameters
+   * EX-01: Duplicate Serial Number
+   * EX-02: Missing Required Fields
+   */
+  async createFacility(dto: CreateFacilityDto, accountId?: string) {
+    let serialNumber = dto.serialNumber?.trim();
+    if (serialNumber) {
+      const existing = await this.prisma.facility.findFirst({
+        where: {
+          serialNumber: { equals: serialNumber, mode: 'insensitive' },
+          isDeleted: false,
+        },
+      });
+      if (existing) {
+        throw new BadRequestException(
+          `Mã định danh / Số sê-ri '${serialNumber}' đã tồn tại trong kho thiết bị! Vui lòng nhập mã khác (EX-01: Duplicate Serial Number).`,
+        );
+      }
+    } else {
+      const catPrefix = (dto.category || 'EQ').substring(0, 3).toUpperCase();
+      serialNumber = `${catPrefix}-${Date.now().toString(36).toUpperCase()}`;
+    }
+
+    let mgrId: string | undefined = undefined;
+    if (accountId) {
+      const manager = await this.prisma.manager.findUnique({
+        where: { mgr_id: accountId },
+      });
+      if (manager) {
+        mgrId = manager.mgr_id;
+      }
+    }
+
+    const purchaseDate = dto.purchaseDate ? new Date(dto.purchaseDate) : null;
+    const warrantyExpiration = dto.warrantyExpiration ? new Date(dto.warrantyExpiration) : null;
+    const lastMaintenanceDate = dto.lastMaintenanceDate ? new Date(dto.lastMaintenanceDate) : null;
+    const maintenanceInterval = Number(dto.maintenanceInterval) || 90;
+
+    let nextMaintenanceDate = dto.nextMaintenanceDate ? new Date(dto.nextMaintenanceDate) : null;
+    if (!nextMaintenanceDate) {
+      const baseDate = lastMaintenanceDate || purchaseDate || new Date();
+      nextMaintenanceDate = new Date(baseDate.getTime() + maintenanceInterval * 24 * 60 * 60 * 1000);
+    }
+
+    const newFacility = await this.prisma.facility.create({
+      data: {
+        name: dto.name.trim(),
+        category: dto.category || 'STRENGTH',
+        serialNumber,
+        manufacturer: dto.manufacturer?.trim() || null,
+        purchaseDate,
+        warrantyExpiration,
+        maintenanceInterval,
+        lastMaintenanceDate,
+        nextMaintenanceDate,
+        maintenanceNotes: dto.maintenanceNotes?.trim() || null,
+        location: dto.location?.trim() || null,
+        description: dto.description?.trim() || null,
+        imageUrl:
+          dto.imageUrl?.trim() ||
+          'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
+        status: (dto.status as facility_status_enum) || facility_status_enum.AVAILABLE,
+        isDeleted: false,
+        mgrId,
+      },
+      include: {
+        managers: {
+          select: {
+            fullName: true,
+            managerCode: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(`[UC-56.3] Manager created new facility: ${newFacility.name} (${newFacility.serialNumber})`);
+
+    return {
+      statusCode: 201,
+      message: 'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công (UC-56.3)',
+      data: newFacility,
+    };
+  }
 
   /**
    * UC-56.2: Delete Gym Facility (Manager)
