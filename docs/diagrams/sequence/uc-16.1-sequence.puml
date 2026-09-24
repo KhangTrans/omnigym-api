@@ -1,7 +1,7 @@
 @startuml
 title UC-16.1: Update Profile
 
-actor "Customer / Staff" as User
+actor "Customer / Staff / Manager / Admin" as User
 participant "ProfilePage / StaffAdminProfilePage" as Boundary
 participant "AuthRouter" as Router
 participant "AuthMiddleware" as Middleware
@@ -35,7 +35,7 @@ alt Invalid / Missing Token
     deactivate Middleware
     Router --> Boundary : 4.2.1. Forward Authentication Error
     deactivate Router
-    Boundary --> User : 4.2.2. Prompt Re-login
+    Boundary --> User : 4.2.2. Redirect to /login
     deactivate Boundary
     deactivate User
 else Valid Token
@@ -136,7 +136,7 @@ else Valid Token
 
                 Service -> Repo : 13. update (userId, updateData)
                 activate Repo
-                Repo -> Model : 13.1. Execute Transaction (Account + Role Subtable: Customer, Staff, Trainer, Manager, Admin)
+                Repo -> Model : 13.1. Execute Transaction (Account + Role Subtable: Customer, Staff, Manager, Admin)
                 activate Model
                 Model -> DB : 13.1.1. Execute UPDATE Query
                 activate DB
