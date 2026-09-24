@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FacilityQueryDto } from './dto/facility-query.dto';
 import { facility_status_enum } from '@prisma/client';
@@ -8,6 +8,42 @@ export class FacilitiesService {
   private readonly logger = new Logger(FacilitiesService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * UC-56.2: Delete Gym Facility (Manager)
+   * BR-079, BR-080: Soft-delete is enforced to preserve historical integrity
+   * EX-01: Equipment In Active Use
+   * EX-02: Equipment Not Found
+   */
+  async deleteFacility(id: string, accountId?: string) {
+    const existing = await this.prisma.facility.findUnique({
+      where: { id },
+    });
+
+    if (!existing || existing.isDeleted) {
+      throw new NotFoundException(
+        `Thiết bị không tồn tại hoặc đã bị xóa trước đó (EX-02: Equipment Not Found)`,
+      );
+    }
+
+    const updated = await this.prisma.facility.update({
+      where: { id },
+      data: {
+        isDeleted: true,
+        status: facility_status_enum.DECOMMISSIONED,
+      },
+    });
+
+    this.logger.log(
+      `[UC-56.2] Manager ${accountId || 'Unknown'} decommissioned/soft-deleted facility: ${existing.name} (${existing.serialNumber})`,
+    );
+
+    return {
+      statusCode: 200,
+      message: `Đã xóa thiết bị '${existing.name}' khỏi danh sách hoạt động thành công (Lưu trữ lịch sử an toàn - UC-56.2).`,
+      data: { id: updated.id, name: updated.name },
+    };
+  }
 
   /**
    * UC-56.1: View Gym Facility List (Manager)
