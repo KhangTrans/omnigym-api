@@ -324,3 +324,34 @@ _(Dành cho người dùng đối chiếu để cập nhật lên Docs chính th
 - **Giao diện phải là ngôn ngữ tự nhiên, thân thiện:**
   - Ví dụ SAI: `(BR-015: Khóa sửa, đối soát tại quầy)`
   - Ví dụ ĐÚNG: `(Liên hệ lễ tân tại quầy để đổi Họ tên hoặc CCCD)` hoặc chỉ đơn giản là vô hiệu hóa ô nhập liệu kèm tooltip thân thiện.
+
+### Quy tắc đối chiếu tam giác: Database ↔ Đặc tả Use Case ↔ Giao diện (UI)
+
+1. **Database là nền tảng (Single Source for Data):**
+   - Hệ thống **ĐÃ CÓ SẴN Database (Schema / Entities / Bảng dữ liệu)**.
+   - Agent khi viết Model, DTO, Service phải đọc kỹ Schema DB hiện có và dùng đúng các bảng/cột sẵn có; **tuyệt đối không tự ý chế tên trường hay đổi kiểu dữ liệu**.
+
+2. **Cơ chế bù trừ & đối chiếu hai chiều giữa Use Case và Giao diện (UI):**
+   - Đặc tả Use Case và Giao diện (do người dùng cung cấp hoặc yêu cầu làm) có thể **thừa hoặc thiếu**:
+     - _Đặc tả thiếu sót:_ Có thể sót các thành phần giao diện cần thiết (nút Hủy/Quay lại, show/hide mật khẩu, link phụ, trạng thái loading...).
+     - _Giao diện thiếu/thừa:_ Có thể vẽ dư trường không dùng, hoặc thiếu trường dữ liệu cốt lõi mà Use Case quy định.
+   - Agent phải **chủ động suy luận đối chiếu hai chiều**: Soi UI xem có thiếu trường của Use Case không; soi Use Case xem màn hình thực tế cần bổ sung nút/thao tác gì để luồng chạy mượt mà, từ đó đưa ra bản Screen Layout logic và chuẩn nhất.
+
+3. **Xử lý khi phát hiện Database bị thiếu trường:**
+   - Trong quá trình đối chiếu giữa Use Case, UI và DB, nếu phát hiện nghiệp vụ bắt buộc cần một trường dữ liệu mà **Database hiện tại chưa có**:
+     - **Không tự tiện sửa phá vỡ DB cũ:** Agent viết code xử lý tạm thời hoặc bổ sung migration (nếu có quy chuẩn).
+     - **Đề xuất bổ sung trường:** Ghi rõ vào mục _"Khác biệt so với đặc tả & Đề xuất cập nhật"_ trong Báo cáo hoàn thành: Cần thêm trường gì (`field_name`), kiểu dữ liệu gì (`data_type`), vào bảng nào (`table_name`).
+     - **Đồng bộ hóa:** Đồng thời cập nhật trường mới này vào **Giao diện (Screen Layout)**, bảng **Input/Output Data** của file Function Description (`fd-uc-*.md`) để toàn bộ hệ thống (DB - Code - UI - Docs) đồng nhất 100%.
+
+---
+
+## 11. Quy tắc Git Commit (Mandatory Git Commit Rules)
+
+Khi tạo git commit cho các task Backend, Agent và Developer BẮT BUỘC tuân thủ quy chuẩn của OmniGym:
+
+- **Features:** `[Use_Case_ID]-[Feature_Name]` (ví dụ: `UC-01-Register Account`, `UC-15-Change Password`)
+- **Bug Fixes:** `[Use_Case_ID]-[Feature_Name](fix)` hoặc `[Use_Case_ID]-[Feature_Name]-fix` (ví dụ: `UC-01-Register Account-fix`)
+- **Technical/Chore/Docs:** `docs: ...`, `fix: ...`, `feat(scope): ...`, `ci: ...`
+
+Tham khảo file `GIT_COMMIT_RULES.md` ở thư mục gốc để tra cứu danh sách Use Case đầy đủ.
+**Tuyệt đối không push trực tiếp lên nhánh `main`.**

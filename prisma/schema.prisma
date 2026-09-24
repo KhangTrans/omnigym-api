@@ -101,13 +101,26 @@ model Customer {
 }
 
 model Facility {
-  id          String               @id @default(dbgenerated("gen_random_uuid()")) @map("fac_id") @db.Uuid
-  name        String               @db.VarChar(100)
-  description String?
-  image_url   String?              @db.VarChar(255)
-  status      facility_status_enum @default(AVAILABLE)
-  mgr_id      String?              @db.Uuid
-  managers    Manager?             @relation(fields: [mgr_id], references: [mgr_id], onUpdate: NoAction)
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @map("fac_id") @db.Uuid
+  name                String               @db.VarChar(100)
+  description         String?
+  imageUrl            String?              @map("image_url") @db.VarChar(255)
+  status              facility_status_enum @default(AVAILABLE)
+  mgrId               String?              @map("mgr_id") @db.Uuid
+  category            String?              @default("STRENGTH") @db.VarChar(50)
+  serialNumber        String?              @unique @map("serial_number") @db.VarChar(100)
+  manufacturer        String?              @db.VarChar(100)
+  purchaseDate        DateTime?            @map("purchase_date") @db.Date
+  warrantyExpiration  DateTime?            @map("warranty_expiration") @db.Date
+  maintenanceInterval Int?                 @default(90) @map("maintenance_interval")
+  lastMaintenanceDate DateTime?            @map("last_maintenance_date") @db.Date
+  nextMaintenanceDate DateTime?            @map("next_maintenance_date") @db.Date
+  maintenanceNotes    String?              @map("maintenance_notes")
+  location            String?              @db.VarChar(100)
+  isDeleted           Boolean?             @default(false) @map("is_deleted")
+  createdAt           DateTime?            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime?            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  managers            Manager?             @relation(fields: [mgrId], references: [mgr_id], onUpdate: NoAction)
 
   @@map("facilities")
 }
@@ -589,6 +602,7 @@ enum dayoff_status_enum {
 enum facility_status_enum {
   AVAILABLE
   MAINT
+  DECOMMISSIONED
 }
 
 enum gender_enum {
