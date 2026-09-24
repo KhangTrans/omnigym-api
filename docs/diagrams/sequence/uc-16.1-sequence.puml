@@ -1,0 +1,163 @@
+@startuml
+title UC-16.1: Update Profile
+
+actor "Customer / Staff" as User
+participant "ProfilePage / StaffAdminProfilePage" as Boundary
+participant "AuthRouter" as Router
+participant "AuthMiddleware" as Middleware
+participant "ValidationPipe" as Pipe
+participant "AuthController" as Controller
+participant "AuthService" as Service
+participant "CloudinaryService" as Cloudinary
+participant ":UserRepository" as Repo
+participant "User" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Submit Profile Form (UpdateProfileDto)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate Form Data (Client)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. PUT Request Update Profile (UpdateProfileDto)
+activate Router
+
+Router -> Middleware : 4. Verify Access Token
+activate Middleware
+Middleware -> Middleware : 4.1. Validate JWT Token
+activate Middleware
+deactivate Middleware
+
+alt Invalid / Missing Token
+    Middleware --> Router : 4.2. Return 401 Unauthorized
+    deactivate Middleware
+    Router --> Boundary : 4.2.1. Forward Authentication Error
+    deactivate Router
+    Boundary --> User : 4.2.2. Prompt Re-login
+    deactivate Boundary
+    deactivate User
+else Valid Token
+    Middleware --> Router : 4.3. Return Authenticated User Context (userId)
+    deactivate Middleware
+    Router -> Pipe : 5. Validate UpdateProfileDto
+    activate Pipe
+    Pipe -> Pipe : 5.1. Check Phone Format, MaxLength, Date & Enum
+    activate Pipe
+    deactivate Pipe
+
+    alt Invalid DTO Input
+        Pipe --> Router : 5.2. Return 400 Bad Request
+        deactivate Pipe
+        Router --> Boundary : 5.2.1. Forward Validation Error
+        deactivate Router
+        Boundary --> User : 5.2.2. Highlight Input Errors
+        deactivate Boundary
+        deactivate User
+    else Valid DTO
+        Pipe --> Router : 5.3. Return Validated UpdateProfileDto
+        deactivate Pipe
+        Router -> Controller : 6. updateProfile (userId, UpdateProfileDto)
+        activate Controller
+        Controller -> Service : 7. updateProfile (userId, UpdateProfileDto)
+        activate Service
+
+        Service -> Repo : 8. findById (userId)
+        activate Repo
+        Repo -> Model : 8.1. Query User With Role Details
+        activate Model
+        Model -> DB : 8.1.1. Execute SELECT Query
+        activate DB
+        DB --> Model : 8.1.2. Return User Record / Null
+        deactivate DB
+        Model --> Repo : 8.1.3. Return User Record / Null
+        deactivate Model
+        Repo --> Service : 8.2. Return User Record / Null
+        deactivate Repo
+
+        Service -> Service : 9. Check User Status
+        activate Service
+        deactivate Service
+
+        alt User Not Found or Inactive
+            Service --> Controller : 9.1. Throw NotFoundException / UnauthorizedException
+            deactivate Service
+            Controller --> Router : 9.1.1. Return 404 / 401 Error
+            deactivate Controller
+            Router --> Boundary : 9.1.2. Forward Error Response
+            deactivate Router
+            Boundary --> User : 9.1.3. Display Account Error
+            deactivate Boundary
+            deactivate User
+        else User Active
+            opt Phone Changed
+                Service -> Repo : 10. findByPhone (phone)
+                activate Repo
+                Repo -> Model : 10.1. Query User By Phone
+                activate Model
+                Model -> DB : 10.1.1. Execute SELECT Query
+                activate DB
+                DB --> Model : 10.1.2. Return Existing Record / Null
+                deactivate DB
+                Model --> Repo : 10.1.3. Return Record / Null
+                deactivate Model
+                Repo --> Service : 10.2. Return Existing User / Null
+                deactivate Repo
+            end
+
+            Service -> Service : 11. Verify Phone Uniqueness
+            activate Service
+            deactivate Service
+
+            alt Duplicate Phone Number
+                Service --> Controller : 11.1. Throw BadRequestException (Phone In Use)
+                deactivate Service
+                Controller --> Router : 11.1.1. Return 400 Bad Request
+                deactivate Controller
+                Router --> Boundary : 11.1.2. Forward Error Response
+                deactivate Router
+                Boundary --> User : 11.1.3. Display Duplicate Phone Error
+                deactivate Boundary
+                deactivate User
+            else Phone Unique / Unchanged
+                opt Avatar Provided as Base64 Data URI
+                    Service -> Cloudinary : 12. uploadImage (avatarData)
+                    activate Cloudinary
+                    Cloudinary -> Cloudinary : 12.1. Validate MIME (JPG/PNG/WEBP) & Size (<=5MB)
+                    activate Cloudinary
+                    deactivate Cloudinary
+                    Cloudinary -> Cloudinary : 12.2. Generate SHA-1 Signature & Upload
+                    activate Cloudinary
+                    deactivate Cloudinary
+                    Cloudinary --> Service : 12.3. Return secure_url
+                    deactivate Cloudinary
+                end
+
+                Service -> Repo : 13. update (userId, updateData)
+                activate Repo
+                Repo -> Model : 13.1. Execute Transaction (Account + Role Subtable: Customer, Staff, Trainer, Manager, Admin)
+                activate Model
+                Model -> DB : 13.1.1. Execute UPDATE Query
+                activate DB
+                DB --> Model : 13.1.2. Return Updated Record
+                deactivate DB
+                Model --> Repo : 13.1.3. Return Updated User
+                deactivate Model
+                Repo --> Service : 13.2. Return Updated User
+                deactivate Repo
+
+                Service --> Controller : 14. Return UpdateProfileResponseDto
+                deactivate Service
+                Controller --> Router : 15. Return 200 OK
+                deactivate Controller
+                Router --> Boundary : 16. Forward Response
+                deactivate Router
+                Boundary --> User : 17. Display Success Toast & Update View
+                deactivate Boundary
+                deactivate User
+            end
+        end
+    end
+end
+@enduml

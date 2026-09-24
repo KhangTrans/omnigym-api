@@ -2,6 +2,7 @@ import {
   Injectable,
   BadRequestException,
   UnauthorizedException,
+  NotFoundException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,6 +17,9 @@ import { GoogleLoginDto } from './dto/google-login.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UploadAvatarDto } from './dto/upload-avatar.dto';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { Role } from './enums/role.enum';
 import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
@@ -34,6 +38,7 @@ export class AuthService {
     private readonly mailService: MailService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly cloudinaryService: CloudinaryService,
   ) {}
 
   // ─── Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA ─────────────────────
@@ -116,7 +121,10 @@ export class AuthService {
     }
 
     // 2. So sánh mật khẩu đã mã hóa
-    const isPasswordValid = await bcrypt.compare(password, account.passwordHash);
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      account.passwordHash,
+    );
     if (!isPasswordValid) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
@@ -229,7 +237,7 @@ export class AuthService {
       account = await this.prisma.$transaction(async (tx) => {
         const newAcc = await tx.account.create({
           data: {
-            email: email!,
+            email: email,
             passwordHash: randomPassword,
             status: 'ACTIVE',
           },
@@ -239,7 +247,7 @@ export class AuthService {
           data: {
             id: newAcc.id,
             customerCode,
-            fullName: fullName || email!.split('@')[0],
+            fullName: fullName || email.split('@')[0],
             gender: 'MALE', // Giá trị mặc định
           },
         });
@@ -254,7 +262,7 @@ export class AuthService {
             system_admins: true,
           },
         });
-      }) as any;
+      });
     } else {
       if (account.status !== 'ACTIVE') {
         throw new UnauthorizedException(
@@ -267,7 +275,7 @@ export class AuthService {
           where: { id: account.id },
           data: { fullName },
         });
-        account = (await this.prisma.account.findUnique({
+        account = await this.prisma.account.findUnique({
           where: { id: account.id },
           include: {
             customers: true,
@@ -276,7 +284,7 @@ export class AuthService {
             managers: true,
             system_admins: true,
           },
-        })) as any;
+        });
       }
     }
 
@@ -507,7 +515,7 @@ export class AuthService {
         const newAccount = await tx.account.create({
           data: {
             email: userEmail,
-            passwordHash: hashedPassword!,
+            passwordHash: hashedPassword,
             phone: phoneNumber || null,
             status: 'ACTIVE',
           },
@@ -746,6 +754,259 @@ export class AuthService {
       message: 'Đổi mật khẩu thành công! Vui lòng đăng nhập lại.',
     };
   }
+
+  // ─── UC-16.2 / Hỗ trợ UC-16.1 Lấy thông tin hồ sơ cá nhân ─────────────────
+  async getProfile(userId: string) {
+    const account = await this.prisma.account.findUnique({
+      where: { id: userId },
+      include: {
+        customers: true,
+        trainers: true,
+        staff: true,
+        managers: true,
+        system_admins: true,
+      },
+    });
+
+    if (!account) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    const baseInfo = this.extractAccountInfo(account);
+
+    let specificData: Record<string, any> = {};
+    if (account.customers) {
+      specificData = {
+        gender: account.customers.gender,
+        dob: account.customers.dob
+          ? account.customers.dob.toISOString().split('T')[0]
+          : null,
+        address: account.customers.address || null,
+        health_notes: account.customers.health_notes || null,
+        customerCode: account.customers.customerCode,
+      };
+    } else if (account.trainers) {
+      specificData = {
+        specialization: account.trainers.specialization || null,
+        experience_years: account.trainers.experience_years || 0,
+        bio: account.trainers.bio || null,
+        ratingAvg: account.trainers.ratingAvg
+          ? Number(account.trainers.ratingAvg)
+          : 5.0,
+        approval_status: account.trainers.approval_status,
+      };
+    } else if (account.staff) {
+      specificData = {
+        staffCode: account.staff.staffCode,
+      };
+    } else if (account.managers) {
+      specificData = {
+        managerCode: account.managers.managerCode,
+      };
+    }
+
+    return {
+      message: 'Lấy thông tin hồ sơ cá nhân thành công.',
+      profile: {
+        ...baseInfo,
+        ...specificData,
+      },
+    };
+  }
+
+  // ─── UC-16.1 Cập nhật thông tin hồ sơ cá nhân ──────────────────────────────
+  async updateProfile(userId: string, updateProfileDto: UpdateProfileDto) {
+    const account = await this.prisma.account.findUnique({
+      where: { id: userId },
+      include: {
+        customers: true,
+        trainers: true,
+        staff: true,
+        managers: true,
+        system_admins: true,
+      },
+    });
+
+    if (!account) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
+    // 1. Kiểm tra số điện thoại duy nhất (BR-002, Exception EX-02)
+    const cleanPhone = updateProfileDto.phone
+      ? updateProfileDto.phone.trim()
+      : undefined;
+
+    if (cleanPhone && cleanPhone !== account.phone) {
+      const existingPhone = await this.prisma.account.findUnique({
+        where: { phone: cleanPhone },
+        select: { id: true },
+      });
+      if (existingPhone && existingPhone.id !== userId) {
+        throw new BadRequestException(
+          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+        );
+      }
+    }
+
+    // 2. Xử lý ảnh đại diện nếu có (BR-016, Exception EX-03)
+    let finalAvatarUrl: string | undefined = undefined;
+    if (updateProfileDto.avatarUrl) {
+      if (updateProfileDto.avatarUrl.startsWith('data:image/')) {
+        finalAvatarUrl = await this.cloudinaryService.uploadImage(
+          updateProfileDto.avatarUrl,
+        );
+      } else {
+        finalAvatarUrl = updateProfileDto.avatarUrl.trim();
+      }
+    }
+
+    // 3. Chuẩn bị dữ liệu cập nhật cho Account và bảng kế thừa ISA
+    const accountUpdateData: any = {};
+    if (cleanPhone !== undefined) {
+      accountUpdateData.phone = cleanPhone;
+    }
+    if (finalAvatarUrl !== undefined) {
+      accountUpdateData.avatarUrl = finalAvatarUrl;
+    }
+
+    const customerUpdateData: any = {};
+    const staffUpdateData: any = {};
+    const trainerUpdateData: any = {};
+    const managerUpdateData: any = {};
+    const adminUpdateData: any = {};
+
+    if (updateProfileDto.fullName !== undefined) {
+      const trimmedName = updateProfileDto.fullName.trim();
+      if (account.customers) customerUpdateData.fullName = trimmedName;
+      if (account.staff) staffUpdateData.fullName = trimmedName;
+      if (account.trainers) trainerUpdateData.fullName = trimmedName;
+      if (account.managers) managerUpdateData.fullName = trimmedName;
+      if (account.system_admins) adminUpdateData.fullName = trimmedName;
+    }
+
+    if (account.customers) {
+      if (updateProfileDto.gender !== undefined) {
+        customerUpdateData.gender = updateProfileDto.gender;
+      }
+      if (updateProfileDto.dob !== undefined) {
+        customerUpdateData.dob = new Date(updateProfileDto.dob);
+      }
+      if (updateProfileDto.address !== undefined) {
+        customerUpdateData.address = updateProfileDto.address.trim();
+      }
+      if (updateProfileDto.health_notes !== undefined) {
+        customerUpdateData.health_notes = updateProfileDto.health_notes.trim();
+      }
+    }
+
+    if (account.trainers) {
+      if (updateProfileDto.specialization !== undefined) {
+        trainerUpdateData.specialization =
+          updateProfileDto.specialization.trim();
+      }
+      if (updateProfileDto.bio !== undefined) {
+        trainerUpdateData.bio = updateProfileDto.bio.trim();
+      }
+    }
+
+    // 4. Thực thi transaction trong database
+    const updatedAccount = await this.prisma.$transaction(async (tx) => {
+      if (Object.keys(accountUpdateData).length > 0) {
+        await tx.account.update({
+          where: { id: userId },
+          data: accountUpdateData,
+        });
+      }
+
+      if (account.customers && Object.keys(customerUpdateData).length > 0) {
+        await tx.customer.update({
+          where: { id: userId },
+          data: customerUpdateData,
+        });
+      } else if (account.staff && Object.keys(staffUpdateData).length > 0) {
+        await tx.staff.update({
+          where: { id: userId },
+          data: staffUpdateData,
+        });
+      } else if (
+        account.trainers &&
+        Object.keys(trainerUpdateData).length > 0
+      ) {
+        await tx.trainer.update({
+          where: { id: userId },
+          data: trainerUpdateData,
+        });
+      } else if (
+        account.managers &&
+        Object.keys(managerUpdateData).length > 0
+      ) {
+        await tx.manager.update({
+          where: { mgr_id: userId },
+          data: managerUpdateData,
+        });
+      } else if (
+        account.system_admins &&
+        Object.keys(adminUpdateData).length > 0
+      ) {
+        await tx.systemAdmin.update({
+          where: { id: userId },
+          data: adminUpdateData,
+        });
+      }
+
+      return tx.account.findUnique({
+        where: { id: userId },
+        include: {
+          customers: true,
+          trainers: true,
+          staff: true,
+          managers: true,
+          system_admins: true,
+        },
+      });
+    });
+
+    return {
+      message: 'Cập nhật thông tin hồ sơ cá nhân thành công.',
+      profile: this.extractAccountInfo(updatedAccount),
+    };
+  }
+
+  // ─── UC-16.1 Tải lên ảnh đại diện ──────────────────────────────────────────
+  async uploadAvatar(userId: string, uploadAvatarDto: UploadAvatarDto) {
+    const account = await this.prisma.account.findUnique({
+      where: { id: userId },
+      select: { id: true, status: true },
+    });
+
+    if (!account) {
+      throw new NotFoundException('Không tìm thấy thông tin tài khoản.');
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
+    const avatarUrl = await this.cloudinaryService.uploadImage(
+      uploadAvatarDto.avatar,
+    );
+
+    await this.prisma.account.update({
+      where: { id: userId },
+      data: { avatarUrl },
+    });
+
+    return {
+      message: 'Cập nhật ảnh đại diện thành công.',
+      avatarUrl,
+    };
+  }
 }
-
-

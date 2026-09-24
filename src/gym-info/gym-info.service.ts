@@ -64,20 +64,22 @@ export class GymInfoService {
       message: 'Lấy thông tin phòng gym thành công.',
       data: {
         ...gym,
-        trainers: trainers.map(t => ({
+        trainers: trainers.map((t) => ({
           id: t.id,
           name: t.fullName,
           role: t.specialization || null,
           rating: t.ratingAvg ? String(t.ratingAvg) : null,
-          exp: t.experience_years ? `${t.experience_years} năm kinh nghiệm` : null,
+          exp: t.experience_years
+            ? `${t.experience_years} năm kinh nghiệm`
+            : null,
           avatarUrl: t.accounts?.avatarUrl || null,
           email: t.accounts?.email || null,
           phone: t.accounts?.phone || null,
           bio: t.bio || null,
-          certs: t.certificates?.map(c => c.certificate_name) || [],
+          certs: t.certificates?.map((c) => c.certificate_name) || [],
           specs: t.specialization ? [t.specialization] : [],
         })),
-        reviews: reviews.map(r => ({
+        reviews: reviews.map((r) => ({
           id: r.grev_id,
           user: r.customers?.fullName || 'Hội viên',
           rating: r.rating,
@@ -93,7 +95,11 @@ export class GymInfoService {
    * UC-42.1: Add Gym Information (Admin thiết lập ban đầu)
    * BR-072: Ghi nhật ký vết thay đổi hệ thống (Audit Trail)
    */
-  async createGymInfo(dto: CreateGymInfoDto, userId?: string, ipAddress?: string) {
+  async createGymInfo(
+    dto: CreateGymInfoDto,
+    userId?: string,
+    ipAddress?: string,
+  ) {
     const existing = await this.prisma.gymInformation.findFirst();
 
     if (existing) {
@@ -123,7 +129,11 @@ export class GymInfoService {
    * UC-42.2: Update Gym Information (Admin cập nhật thông tin)
    * BR-072: Ghi nhật ký vết thay đổi hệ thống (Audit Trail)
    */
-  async updateGymInfo(dto: UpdateGymInfoDto, userId?: string, ipAddress?: string) {
+  async updateGymInfo(
+    dto: UpdateGymInfoDto,
+    userId?: string,
+    ipAddress?: string,
+  ) {
     let existing = await this.prisma.gymInformation.findFirst();
 
     if (!existing) {
@@ -159,4 +169,3 @@ export class GymInfoService {
     };
   }
 }
-
