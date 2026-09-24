@@ -52,6 +52,23 @@ export class FacilitiesController {
   }
 
   /**
+   * UC-56.5: View Gym Facility Detail (Manager)
+   * BR-079, BR-080: View technical specs, serial number, warranty & maintenance records
+   */
+  @Get(':id')
+  @ApiOperation({
+    summary: 'Xem chi tiết thiết bị / tiện ích (UC-56.5: View Gym Facility Detail)',
+    description:
+      'Hiển thị hồ sơ chi tiết, số sê-ri, lịch sử bảo trì, thông số kỹ thuật và trạng thái vận hành của thiết bị.',
+  })
+  @ApiParam({ name: 'id', description: 'Mã định danh duy nhất của thiết bị (UUID)' })
+  @ApiResponse({ status: 200, description: 'Lấy thông tin chi tiết thiết bị thành công.' })
+  @ApiResponse({ status: 404, description: 'Không tìm thấy thiết bị (EX-01: Record Not Found).' })
+  async getFacilityDetail(@Param('id') id: string) {
+    return this.facilitiesService.getFacilityDetail(id);
+  }
+
+  /**
    * UC-56.3: Create Gym Facility (Manager)
    * BR-079: Add newly procured workout equipment with specs and maintenance parameters
    */
