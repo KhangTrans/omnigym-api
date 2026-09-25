@@ -1,8 +1,10 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   HttpStatus,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -14,7 +16,11 @@ import {
 } from '@nestjs/swagger';
 import { StaffService } from './staff.service';
 import { StaffQueryDto } from './dto/staff-query.dto';
-import { StaffListResponseDto } from './dto/staff-response.dto';
+import { CreateStaffDto } from './dto/create-staff.dto';
+import {
+  StaffListResponseDto,
+  CreateStaffResponseDto,
+} from './dto/staff-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -26,6 +32,53 @@ import { Role } from '../auth/enums/role.enum';
 @ApiBearerAuth()
 export class StaffController {
   constructor(private readonly staffService: StaffService) {}
+
+  /**
+   * UC-54.1: Create Staff (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * Supplementary Rules:
+   * - BR-STF-01: Restricted to Manager and Admin roles
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance composition (Staff & Account)
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   * - BR-081: Email and phone uniqueness across accounts
+   * - BR-089: staffCode uniqueness
+   * - BR-STF-10: Hash password using bcrypt
+   */
+  @Post()
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo tài khoản nhân viên quầy mới (UC-54.1: Create Staff)',
+    description:
+      'Cho phép Quản lý hoặc Quản trị viên khởi tạo tài khoản nhân sự lễ tân mới, bao gồm thông tin cá nhân, tài khoản đăng nhập (Account) và mã nhân viên công vụ (Staff).',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo tài khoản nhân viên quầy thành công.',
+    type: CreateStaffResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc mật khẩu quá yếu (EX-02, EX-04).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (EX-01: Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (EX-01: Forbidden Role).',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email, số điện thoại hoặc mã nhân viên bị trùng lặp (EX-03: Duplicate Credentials).',
+  })
+  async createStaff(
+    @Body() createStaffDto: CreateStaffDto,
+  ): Promise<CreateStaffResponseDto> {
+    return this.staffService.createStaff(createStaffDto);
+  }
 
   /**
    * UC-54.3: View Staff List (Manager, Admin)

@@ -109,3 +109,20 @@ export class StaffListResponseDto {
   @ApiProperty({ type: StaffSummaryStatsDto, description: 'Chỉ số thống kê KPI tổng quan' })
   summaryStats: StaffSummaryStatsDto;
 }
+
+export class CreateStaffResponseDto {
+  @ApiProperty({ description: 'Mã trạng thái HTTP', example: 201 })
+  statusCode: number = 201;
+
+  @ApiProperty({
+    description: 'Thông báo kết quả',
+    example: 'Tạo tài khoản nhân viên quầy thành công.',
+  })
+  message: string = 'Tạo tài khoản nhân viên quầy thành công.';
+
+  @ApiProperty({
+    type: StaffListItemDto,
+    description: 'Thông tin nhân viên vừa được tạo',
+  })
+  data!: StaffListItemDto;
+}

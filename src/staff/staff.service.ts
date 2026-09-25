@@ -1,18 +1,142 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StaffQueryDto } from './dto/staff-query.dto';
+import { CreateStaffDto } from './dto/create-staff.dto';
 import {
   StaffListResponseDto,
   StaffListItemDto,
   StaffSummaryStatsDto,
+  CreateStaffResponseDto,
 } from './dto/staff-response.dto';
 import { account_status_enum } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 
 @Injectable()
 export class StaffService {
   private readonly logger = new Logger(StaffService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * UC-54.1: Create Staff (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * - BR-STF-01: Restricted to Manager and Admin roles
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance (Account -> Staff) with prisma.$transaction
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   * - BR-081: Email and phone uniqueness across accounts
+   * - BR-089: staffCode uniqueness
+   * - BR-STF-10: Hash password using bcrypt
+   */
+  async createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto> {
+    const email = dto.email.trim().toLowerCase();
+    const phone = dto.phone ? dto.phone.trim() : null;
+    const fullName = dto.fullName.trim();
+
+    // 1. Kiểm tra email duy nhất toàn hệ thống (BR-081, EX-03)
+    const existingEmail = await this.prisma.account.findUnique({
+      where: { email },
+    });
+    if (existingEmail) {
+      throw new ConflictException(
+        'Địa chỉ email này đã được sử dụng trong hệ thống.',
+      );
+    }
+
+    // 2. Kiểm tra số điện thoại duy nhất nếu được cung cấp (BR-081, EX-03)
+    if (phone) {
+      const existingPhone = await this.prisma.account.findUnique({
+        where: { phone },
+      });
+      if (existingPhone) {
+        throw new ConflictException(
+          'Số điện thoại này đã được sử dụng trong hệ thống.',
+        );
+      }
+    }
+
+    // 3. Xử lý và kiểm tra tính duy nhất của staffCode (BR-089)
+    let staffCode = dto.staffCode ? dto.staffCode.trim().toUpperCase() : '';
+    if (staffCode) {
+      const existingStaffCode = await this.prisma.staff.findUnique({
+        where: { staffCode },
+      });
+      if (existingStaffCode) {
+        throw new ConflictException(
+          `Mã nhân viên "${staffCode}" đã tồn tại trong hệ thống.`,
+        );
+      }
+    } else {
+      // Tự động sinh mã nhân viên chuẩn STF-YYYY-XXX
+      const currentYear = new Date().getFullYear();
+      const totalStaff = await this.prisma.staff.count();
+      staffCode = `STF-${currentYear}-${String(totalStaff + 1).padStart(3, '0')}`;
+
+      // Đảm bảo không trùng lặp nếu có mã tự nhập trước đó
+      const checkDup = await this.prisma.staff.findUnique({
+        where: { staffCode },
+      });
+      if (checkDup) {
+        staffCode = `STF-${currentYear}-${Date.now().toString().slice(-4)}`;
+      }
+    }
+
+    // 4. Mã hóa mật khẩu khởi tạo bằng bcrypt (BR-STF-10, UC-54.1 Step 8)
+    const saltRounds = 10;
+    const passwordHash = await bcrypt.hash(dto.password, saltRounds);
+
+    // 5. Thực thi Transaction tạo Account và Staff theo quan hệ ISA (BR-STF-03)
+    const [newAccount, newStaff] = await this.prisma.$transaction(
+      async (tx) => {
+        const acc = await tx.account.create({
+          data: {
+            email,
+            phone,
+            passwordHash,
+            status: dto.status || account_status_enum.ACTIVE,
+          },
+        });
+
+        const stf = await tx.staff.create({
+          data: {
+            id: acc.id, // ISA inheritance: Staff.id = Account.id
+            fullName,
+            staffCode,
+          },
+        });
+
+        return [acc, stf];
+      },
+    );
+
+    this.logger.log(
+      `Tạo thành công nhân viên mới: ${newStaff.fullName} (${newStaff.staffCode}) - ID: ${newStaff.id}`,
+    );
+
+    // 6. Trả về kết quả loại trừ passwordHash (BR-STF-04)
+    return {
+      statusCode: 201,
+      message: 'Tạo tài khoản nhân viên quầy thành công.',
+      data: {
+        staff_id: newStaff.id,
+        staffCode: newStaff.staffCode,
+        fullName: newStaff.fullName,
+        email: newAccount.email,
+        phone: newAccount.phone,
+        avatarUrl: newAccount.avatarUrl,
+        status: newAccount.status,
+        createdAt: newAccount.createdAt,
+        currentShift: 'Ca sáng 05:30–13:30',
+        checkInCount: 0,
+      },
+    };
+  }
 
   /**
    * UC-54.3: View Staff List (Manager, Admin)
