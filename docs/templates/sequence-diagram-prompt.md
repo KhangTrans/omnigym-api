@@ -1,68 +1,139 @@
-# QUY CHUẨN SEQUENCE DIAGRAM PLANTUML — OMNIGYM
+# Hiệu chỉnh Rule Sequence V6.1 — OmniGym
 
-**Công nghệ:** Next.js + NestJS  
-**Phạm vi:** Một phòng gym duy nhất  
-**Vai trò:** `ADMIN`, `MANAGER`, `STAFF`, `TRAINER`, `CUSTOMER`, `GUEST`  
-**Bản sửa:** Loại bỏ toàn bộ `activate` dư ở đầu nhánh `else`; chuẩn hóa activation để PlantUML render được.
+Tài liệu này hiệu chỉnh **ba góp ý trong bản research**. Những quy tắc V6 không được đề cập ở đây vẫn giữ nguyên, đặc biệt:
+
+- Giữ cách đánh số cũ của dự án.
+- Giữ đầy đủ `Service → Repository → Model → Database`.
+- Model dùng tên domain như `User`, không dùng `UserModel`.
+- Database và message query không được bỏ.
+- Không dùng stereotype `<<...>>`.
+- Không tự thêm `JwtAuthGuard`.
+
+## 1. Kết luận đối với góp ý
+
+| Góp ý                      | Kết luận                                                        | Cách áp dụng                                                                                                                                                                                                                                                       |
+| -------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Model khi dùng Prisma      | **Hợp lý một phần**                                             | Vẫn giữ `User` giữa Repository và Database theo yêu cầu giảng viên, nhưng ghi rõ đây là **lifeline khái niệm đại diện cho Prisma schema model/data-mapping layer**, không khẳng định là một object runtime độc lập hay là yêu cầu bắt buộc của Clean Architecture. |
+| Activation trong `alt/opt` | **Hợp lý nhưng câu “return hoặc deactivate” chưa đủ chính xác** | Khi dùng activation thủ công, mỗi nhánh phải có response phù hợp **và** `deactivate` đúng lifeline. Mũi tên return nét đứt không tự đóng activation. Không thêm hàng loạt `activate` ở đầu `else`.                                                                 |
+| Boundary phía Next.js      | **Hợp lý có điều kiện**                                         | Participant phải là component thực sự nhận thao tác và gửi request. Không mặc định mọi `page.tsx` là Client Component. Nếu Page là Server Component còn form con là Client Component, dùng tên form/client component thật.                                         |
 
 ---
 
-## I. Quy ước kiến trúc
+## 2. Quy tắc Model với Prisma
 
-Sơ đồ phải phản ánh code thực tế. Luồng đầy đủ có thể gồm:
+### 2.1. Quyết định của dự án
+
+Vì giảng viên yêu cầu sơ đồ phải có **Repository, Model, Database và query**, OmniGym tiếp tục dùng luồng:
 
 ```text
-Actor → Next.js Page → Router → Middleware → RoleGuard → ValidationPipe
-→ Controller → Service → Repository → Model → Database
+Service → Repository → Model → Database
+Database → Model → Repository → Service
 ```
 
-Thành phần không áp dụng cho endpoint phải được bỏ khỏi sơ đồ.
-
-- Giữ `AuthRouter` cho các use case thật sự đi qua router này.
-- Không tự thêm `JwtAuthGuard`; dự án hiện chỉ dùng Middleware và `RoleGuard`.
-- Model dùng tên domain như `User`, `Booking`, `Membership`; không nối hậu tố `Model`.
-- Page dùng tên thuần như `LoginPage`; không thêm `<<...>>` vào tên.
-- Không còn `Branch`, `BranchManager`, `Partner`, `branchId` hoặc xử lý đa chi nhánh.
-
----
-
-## II. Thành phần
-
-| Thành phần   | Khai báo      | Ví dụ               | Alias        |
-| ------------ | ------------- | ------------------- | ------------ |
-| Actor        | `actor`       | `"Customer"`        | `User`       |
-| Next.js Page | `participant` | `"LoginPage"`       | `Boundary`   |
-| Router       | `participant` | `"AuthRouter"`      | `Router`     |
-| Middleware   | `participant` | `"AuthMiddleware"`  | `Middleware` |
-| Guard        | `participant` | `"RoleGuard"`       | `Guard`      |
-| Pipe         | `participant` | `"ValidationPipe"`  | `Pipe`       |
-| Controller   | `participant` | `"AuthController"`  | `Controller` |
-| Service      | `participant` | `"AuthService"`     | `Service`    |
-| Repository   | `participant` | `":UserRepository"` | `Repo`       |
-| Model        | `participant` | `"User"`            | `Model`      |
-| Database     | `database`    | `"Database"`        | `DB`         |
-
-Khai báo mẫu:
+Ví dụ:
 
 ```plantuml
 @startuml
-actor "Guest" as User
-participant "LoginPage" as Boundary
-participant "AuthRouter" as Router
-participant "AuthMiddleware" as Middleware
-participant "RoleGuard" as Guard
-participant "ValidationPipe" as Pipe
-participant "AuthController" as Controller
 participant "AuthService" as Service
 participant ":UserRepository" as Repo
 participant "User" as Model
 database "Database" as DB
+
+Service -> Repo : 8. Find User By ID
+activate Repo
+Repo -> Model : 8.1. Query User By ID
+activate Model
+Model -> DB : 8.1.1. Execute SELECT User By ID
+activate DB
+DB --> Model : 8.1.2. Return User Record / Null
+deactivate DB
+Model --> Repo : 8.1.3. Return User / Null
+deactivate Model
+Repo --> Service : 9. Return User / Null
+deactivate Repo
 @enduml
 ```
 
-### Nhiều Model
+### 2.2. Ý nghĩa chính xác của `User`
 
-Tên hiển thị vẫn là tên domain; alias chỉ dùng để phân biệt trong mã:
+Trong dự án dùng Prisma, participant:
+
+```plantuml
+participant "User" as Model
+```
+
+được hiểu là **Prisma schema model/data-mapping abstraction của domain User**. Nó giúp thể hiện rõ model nào được Repository sử dụng để truy cập dữ liệu theo yêu cầu tài liệu môn học.
+
+Không mô tả `User` là:
+
+- Một Repository thứ hai.
+- Một Service chứa business logic.
+- Một Active Record instance nếu code không dùng Active Record.
+- Một yêu cầu bắt buộc của Clean Architecture.
+- Một class runtime riêng nếu source code không khai báo class đó.
+
+### 2.3. Ánh xạ với code Prisma
+
+Nếu code thật là:
+
+```text
+UserRepository → PrismaService.user.findUnique(...) → Database
+```
+
+thì sequence ở mức tài liệu được chuẩn hóa thành:
+
+```text
+UserRepository → User → Database
+```
+
+Trong đó:
+
+- `:UserRepository` đại diện cho Repository do dự án định nghĩa.
+- `User` đại diện cho Prisma model/delegate và lớp ánh xạ dữ liệu của domain User.
+- `Database` đại diện cho DBMS thực thi query.
+
+Message phải phản ánh operation thật:
+
+```plantuml
+@startuml
+participant ":UserRepository" as Repo
+participant "User" as Model
+database "Database" as DB
+
+Repo -> Model : 10.1. Query User By Phone
+activate Model
+Model -> DB : 10.1.1. Execute SELECT User By Phone
+activate DB
+DB --> Model : 10.1.2. Return User Record / Null
+deactivate DB
+Model --> Repo : 10.1.3. Return User / Null
+deactivate Model
+@enduml
+```
+
+Không cần thêm participant `PrismaService` nếu giảng viên chỉ yêu cầu Repository, Model và Database. Chỉ thêm `PrismaService` khi cần mô tả đúng chi tiết triển khai và được giảng viên yêu cầu; nếu thêm thì không được dùng nó để thay thế hoặc loại bỏ Model.
+
+### 2.4. Tên Model
+
+Dùng tên domain:
+
+```text
+User
+Booking
+Membership
+Payment
+```
+
+Không dùng:
+
+```text
+UserModel
+BookingModel
+MembershipModel
+PaymentModel
+```
+
+Với nhiều Repository, mỗi Repository có Model tương ứng:
 
 ```plantuml
 @startuml
@@ -74,519 +145,212 @@ database "Database" as DB
 @enduml
 ```
 
-Không dùng các tên như `UserModel`, `BookingModel`, `MembershipModel`.
-
 ---
 
-## III. Actor và Page
+## 3. Quy tắc activation trong alt/opt
 
-Actor hợp lệ:
+### 3.1. Nguyên tắc bắt buộc
 
-```text
-Admin, Manager, Staff, Trainer, Customer, Guest
-```
+Khi dùng `activate`/`deactivate` thủ công:
 
-Nếu nhiều role cùng thực hiện use case:
+1. Participant được `activate` khi nhận một lời gọi bắt đầu execution.
+2. Participant được `deactivate` sau message cuối mà participant đó gửi trong đường chạy hiện tại.
+3. Self-call tạo một activation lồng và phải đóng activation lồng ngay sau self-call.
+4. Mỗi nhánh kết thúc sớm phải trả response đầy đủ từ tầng trong ra ngoài.
+5. Mỗi nhánh phải đóng những activation còn mở trên chính đường chạy của nhánh đó.
+6. Mũi tên `-->` chỉ biểu diễn return; nó **không thay cho** `deactivate` khi rule đang dùng activation thủ công.
+7. Không thêm hàng loạt `activate` tại đầu `else`.
+8. Không `activate` lại participant đang active.
+9. Không dùng `activate/deactivate` độc lập ngay sau `else` trước khi có message nhận/gửi phù hợp.
+10. Mọi sơ đồ phải được render-test.
+
+### 3.2. Mẫu nhánh lỗi đúng
 
 ```plantuml
 @startuml
-actor "Admin / Manager" as User
-participant "UserManagementPage" as Boundary
-@enduml
-```
-
-Sequence use case giao diện bắt đầu từ thao tác UI:
-
-```plantuml
-User -> Boundary : 1. Click "Login"
-activate User
-activate Boundary
-```
-
-Với form create/update/login/register, có thể validation phía client:
-
-```plantuml
-Boundary -> Boundary : 2. Validate Input Fields (Client)
-activate Boundary
-deactivate Boundary
-opt Invalid UI Input
-    Boundary --> User : 2.1. Show Validation Error
-end
-```
-
-Không thêm stereotype vào tên Page. `Boundary` chỉ là alias PlantUML.
-
----
-
-## IV. AuthRouter
-
-`AuthRouter` dùng cho các route xác thực hoặc route thực sự được khai báo trong router này, ví dụ:
-
-- Đăng ký, đăng nhập, đăng xuất.
-- Làm mới token.
-- Quên hoặc đặt lại mật khẩu.
-- Lấy hồ sơ hiện tại nếu endpoint thuộc AuthRouter.
-- Quản lý tài khoản nếu code đặt route tại AuthRouter.
-
-Không ép mọi module đi qua `AuthRouter`. Module khác phải dùng Router thật trong code.
-
-### Route public
-
-```text
-Guest → Page → AuthRouter → ValidationPipe → AuthController
-→ AuthService → UserRepository → User → Database
-```
-
-### Route cần xác thực
-
-```text
-Actor → Page → AuthRouter → AuthMiddleware → AuthController
-→ AuthService → UserRepository → User → Database
-```
-
-### Route cần role
-
-```text
-Actor → Page → AuthRouter → AuthMiddleware → RoleGuard
-→ ValidationPipe → AuthController → AuthService
-→ UserRepository → User → Database
-```
-
-Router không gọi trực tiếp Service, Repository, Model hoặc Database.
-
----
-
-## V. Middleware và RoleGuard
-
-- `AuthMiddleware` xác thực token/session và gắn user vào request context.
-- `RoleGuard` kiểm tra role trong request context với metadata của endpoint.
-- Middleware đứng trước RoleGuard.
-- Không gộp Middleware và RoleGuard.
-
-Phân biệt lỗi:
-
-- Thiếu hoặc sai token/session: `401 Unauthorized`.
-- Đã xác thực nhưng thiếu quyền: `403 Forbidden`.
-
-Sau khi Middleware thành công, `userId`, `email`, `role` được xem là có sẵn nếu code đã gắn vào request. Không vẽ bước decode hoặc extract lặp lại.
-
----
-
-## VI. ValidationPipe
-
-- Chỉ vẽ `ValidationPipe` nếu code dùng và việc validation có ý nghĩa trong sơ đồ.
-- Nếu Pipe global và không phải trọng tâm, có thể bỏ participant này.
-- Validation phía client và DTO validation phía backend là hai bước khác nhau.
-
-Có Pipe:
-
-```plantuml
-Router -> Pipe : Validate LoginDto
-activate Pipe
-Pipe --> Router : Return Validated LoginDto
-deactivate Pipe
-Router -> Controller : Login (LoginDto)
-```
-
-Không có/không cần vẽ Pipe:
-
-```plantuml
-Router -> Controller : Login (LoginDto)
-```
-
----
-
-## VII. Repository và Model
-
-Luồng chuẩn:
-
-```text
-Service → Repository → Model → Database
-```
-
-Ví dụ:
-
-```plantuml
-Service -> Repo : Find User By Email
-activate Repo
-Repo -> Model : Query User By Email
-activate Model
-Model -> DB : Execute SELECT Query
-activate DB
-DB --> Model : Return User Record / Null
-deactivate DB
-Model --> Repo : Return User / Null
-deactivate Model
-Repo --> Service : Return User / Null
-deactivate Repo
-```
-
-Quy tắc:
-
-- Repository đứng ngay trước Model trong danh sách participant.
-- Model hiển thị bằng tên domain, ví dụ `User`.
-- Model không nhận Request DTO hoặc Response DTO.
-- Model không chứa business logic.
-- Service xử lý nghiệp vụ và mapping response.
-- Chỉ vẽ Model nếu code thực sự có tầng Model tương ứng.
-
----
-
-## VIII. DTO và message
-
-Các nhóm DTO:
-
-- Body: `RegisterDto`, `LoginDto`, `CreateUserDto`, `UpdateUserDto`.
-- Query: `GetUsersQueryDto`.
-- Response: `AuthResponseDto`, `UserResponseDto`.
-
-Message request dùng HTTP method + business action + DTO:
-
-```plantuml
-Boundary -> Router : 3. POST Request Login (LoginDto)
-```
-
-Không chỉ ghi URL thô.
-
-Phạm vi:
-
-- Boundary và Router sử dụng Request DTO.
-- Controller nhận DTO đã validation.
-- Service nhận DTO hoặc domain data theo code.
-- Repository nhận primitive, domain data hoặc query object nội bộ.
-- Model chỉ làm việc với dữ liệu ORM/domain.
-- Response DTO được trả ra ngoài qua Service, Controller và Router.
-
----
-
-## IX. Quy tắc activation
-
-### Nguyên tắc cơ bản
-
-- `activate` dùng khi participant bắt đầu một execution mới.
-- `deactivate` dùng khi execution đó kết thúc.
-- Self-call có activation lồng riêng.
-- Không `activate` một participant lần nữa khi execution hiện tại của nó vẫn đang mở.
-- Mỗi nhánh kết thúc phải đóng những participant đang hoạt động trong chính đường chạy đó.
-
-### Quy tắc đặc biệt với `alt/else`
-
-PlantUML phân tích trạng thái activation của các nhánh `alt/else`. **Không tái kích hoạt hàng loạt các lifeline kế thừa ngay đầu nhánh `else`** chỉ vì nhánh trước đã chứa `deactivate`.
-
-Sai — chỉ minh họa lỗi, không phải mã PlantUML hợp lệ:
-
-```text
-alt Invalid Credentials
-    Service --> Controller : Return Error
-    deactivate Service
-    Controller --> Router : Return 401
-    deactivate Controller
-else Valid Credentials
-    activate Service      // dư
-    activate Controller   // dư
-    activate Router       // dư
-    activate Boundary     // dư
-    activate User         // dư
-    Service --> Controller : Return AuthResponseDto
-end
-```
-
-Đúng:
-
-```plantuml
-alt Invalid Credentials
-    Service --> Controller : Return Error
-    deactivate Service
-    Controller --> Router : Return 401
-    deactivate Controller
-else Valid Credentials
-    Service --> Controller : Return AuthResponseDto
-    deactivate Service
-    Controller --> Router : Return 200 OK
-    deactivate Controller
-end
-```
-
-### Khi nào được activate trong else
-
-Chỉ `activate` participant khi nhánh `else` tạo **một lời gọi execution mới** đến participant đó:
-
-```plantuml
-alt User Not Found
-    Service --> Controller : Throw NotFoundException
-else User Found
-    Service -> Repo : Update User
-    activate Repo
-    Repo -> Model : Persist User
-    activate Model
-end
-```
-
-Ở đây `Repo` và `Model` được activate vì lời gọi của chúng bắt đầu trong nhánh `else`; không phải tái kích hoạt lifeline kế thừa từ trước `alt`.
-
-### Không dùng quy tắc cross-branch reactivation cũ
-
-Bỏ hoàn toàn quy tắc cũ yêu cầu thêm các dòng sau ở đầu mọi nhánh `else`:
-
-```text
-activate Service
-activate Controller
-activate Router
-activate Boundary
-activate User
-```
-
-Các dòng này có thể tạo lỗi `Activate/Deactivate already done on ...`.
-
----
-
-## X. Đánh số và nhánh
-
-- Dùng số nguyên cho bước chính.
-- Dùng số thập phân cho bước con.
-- Model/Database call là bước con của Repository call.
-
-Ví dụ:
-
-```plantuml
-Service -> Repo : 8. Find User By Email
-Repo -> Model : 8.1. Query User By Email
-Model -> DB : 8.1.1. Execute SELECT Query
-DB --> Model : 8.1.2. Return Record / Null
-Model --> Repo : 8.1.3. Return User / Null
-Repo --> Service : 9. Return User / Null
-```
-
-Trước `alt`, thành phần quyết định phải self-call:
-
-```plantuml
-Service -> Service : 10. Evaluate Credentials
-activate Service
-deactivate Service
-alt Invalid Credentials
-    ...
-else Valid Credentials
-    ...
-end
-```
-
-Self-call chỉ đóng activation lồng do self-call tạo; activation ngoài của Service vẫn tiếp tục tới response của nhánh.
-
----
-
-## XI. Mũi tên
-
-- `->`: request/call xuôi chiều.
-- `-->`: response/return ngược chiều.
-- Không dùng `->` cho response.
-- Không dùng `note`, `note left`, `note right`, `note over`.
-
-Response cuối phải nằm trong từng nhánh kết thúc nếu status hoặc nội dung khác nhau.
-
----
-
-## XII. Mẫu đăng nhập đã sửa
-
-Mẫu này **không còn năm dòng `activate` dư ở đầu nhánh `else Valid Credentials`**.
-
-```plantuml
-@startuml
-actor "Guest" as User
-participant "LoginPage" as Boundary
-participant "AuthRouter" as Router
-participant "ValidationPipe" as Pipe
-participant "AuthController" as Controller
-participant "AuthService" as Service
-participant ":UserRepository" as Repo
-participant "User" as Model
-database "Database" as DB
-
-User -> Boundary : 1. Click "Login"
-activate User
-activate Boundary
-
-Boundary -> Boundary : 2. Validate Input Fields (Client)
-activate Boundary
-deactivate Boundary
-
-Boundary -> Router : 3. POST Request Login (LoginDto)
-activate Router
-Router -> Pipe : 4. Validate LoginDto
-activate Pipe
-Pipe --> Router : 5. Return Validated LoginDto
-deactivate Pipe
-Router -> Controller : 6. Login (LoginDto)
-activate Controller
-Controller -> Service : 7. Authenticate User (LoginDto)
-activate Service
-
-Service -> Repo : 8. Find User By Email
-activate Repo
-Repo -> Model : 8.1. Query User By Email
-activate Model
-Model -> DB : 8.1.1. Execute SELECT Query
-activate DB
-DB --> Model : 8.1.2. Return User Record / Null
-deactivate DB
-Model --> Repo : 8.1.3. Return User / Null
-deactivate Model
-Repo --> Service : 9. Return User / Null
-deactivate Repo
-
-Service -> Service : 10. Validate Credentials
-activate Service
-deactivate Service
-
-alt Invalid Credentials
-    Service --> Controller : 10.1. Throw UnauthorizedException
-    deactivate Service
-    Controller --> Router : 10.1.1. Return 401 Unauthorized
-    deactivate Controller
-    Router --> Boundary : 10.1.2. Forward Error Response
-    deactivate Router
-    Boundary --> User : 10.1.3. Display Login Error
-    deactivate Boundary
-    deactivate User
-else Valid Credentials
-    Service --> Controller : 10.2. Return AuthResponseDto
-    deactivate Service
-    Controller --> Router : 10.2.1. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 10.2.2. Forward AuthResponseDto
-    deactivate Router
-    Boundary --> User : 10.2.3. Redirect To Dashboard
-    deactivate Boundary
-    deactivate User
-end
-@enduml
-```
-
----
-
-## XIII. Mẫu route có RoleGuard đã sửa
-
-Mẫu này cũng không tái kích hoạt Router, Boundary hoặc User ở đầu các nhánh `else`.
-
-```plantuml
-@startuml
-actor "Admin" as User
-participant "UserManagementPage" as Boundary
+actor "Customer" as User
+participant "ProfilePage" as Boundary
 participant "AuthRouter" as Router
 participant "AuthMiddleware" as Middleware
-participant "RoleGuard" as Guard
-participant "ValidationPipe" as Pipe
-participant "AuthController" as Controller
-participant "AuthService" as Service
-participant ":UserRepository" as Repo
-participant "User" as Model
-database "Database" as DB
 
-User -> Boundary : 1. Click "Create User"
+User -> Boundary : 1. Click "Save Changes"
 activate User
 activate Boundary
-Boundary -> Boundary : 2. Validate Input Fields (Client)
-activate Boundary
-deactivate Boundary
-Boundary -> Router : 3. POST Request Create User (CreateUserDto)
+Boundary -> Router : 2. PUT Request Update Profile
 activate Router
-
-Router -> Middleware : 4. Verify Access Token
+Router -> Middleware : 3. Verify Access Token
 activate Middleware
-Middleware -> Middleware : 5. Evaluate Token
+Middleware -> Middleware : 4. Evaluate Token
 activate Middleware
 deactivate Middleware
 
-alt Invalid Token
-    Middleware --> Router : 5.1. Return 401 Unauthorized
+alt Invalid / Missing Token
+    Middleware --> Router : 4.1. Return 401 Unauthorized
     deactivate Middleware
-    Router --> Boundary : 5.1.1. Forward Authentication Error
+    Router --> Boundary : 4.1.1. Forward Authentication Error
     deactivate Router
-    Boundary --> User : 5.1.2. Display Authentication Error
+    Boundary --> User : 4.1.2. Redirect To Login
     deactivate Boundary
     deactivate User
 else Valid Token
-    Middleware --> Router : 5.2. Return Authenticated Request
+    Middleware --> Router : 4.2. Return Authenticated Context
     deactivate Middleware
-    Router -> Guard : 6. Check ADMIN Role
-    activate Guard
-    Guard -> Guard : 7. Evaluate Required Roles
-    activate Guard
-    deactivate Guard
-
-    alt Insufficient Role
-        Guard --> Router : 7.1. Return 403 Forbidden
-        deactivate Guard
-        Router --> Boundary : 7.1.1. Forward Authorization Error
-        deactivate Router
-        Boundary --> User : 7.1.2. Display Authorization Error
-        deactivate Boundary
-        deactivate User
-    else Authorized
-        Guard --> Router : 7.2. Return Authorized Result
-        deactivate Guard
-        Router -> Pipe : 8. Validate CreateUserDto
-        activate Pipe
-        Pipe --> Router : 9. Return Validated CreateUserDto
-        deactivate Pipe
-        Router -> Controller : 10. Create User (CreateUserDto)
-        activate Controller
-        Controller -> Service : 11. Create User (CreateUserDto)
-        activate Service
-        Service -> Repo : 12. Save User
-        activate Repo
-        Repo -> Model : 12.1. Persist User
-        activate Model
-        Model -> DB : 12.1.1. Execute INSERT Query
-        activate DB
-        DB --> Model : 12.1.2. Return Saved Record
-        deactivate DB
-        Model --> Repo : 12.1.3. Return Saved User
-        deactivate Model
-        Repo --> Service : 12.2. Return Saved User
-        deactivate Repo
-        Service --> Controller : 13. Return UserResponseDto
-        deactivate Service
-        Controller --> Router : 14. Return 201 Created
-        deactivate Controller
-        Router --> Boundary : 15. Forward UserResponseDto
-        deactivate Router
-        Boundary --> User : 16. Display Create User Success
-        deactivate Boundary
-        deactivate User
-    end
+    Router --> Boundary : 4.2.1. Return Authentication Success
+    deactivate Router
+    Boundary --> User : 4.2.2. Continue Profile Update
+    deactivate Boundary
+    deactivate User
 end
 @enduml
 ```
 
+Không thêm đoạn sau vào đầu nhánh `else`:
+
+```text
+activate Service
+activate Controller
+activate Router
+activate Boundary
+activate User
+```
+
+### 3.3. Thứ tự đóng activation
+
+Trong một early-return branch, trả về và đóng lần lượt từ tầng trong ra ngoài:
+
+```plantuml
+@startuml
+participant "AuthService" as Service
+participant "AuthController" as Controller
+participant "AuthRouter" as Router
+participant "ProfilePage" as Boundary
+actor "Customer" as User
+
+Service -> Service : 9. Evaluate User Status
+activate Service
+deactivate Service
+alt User Not Found
+    Service --> Controller : 9.1. Throw NotFoundException
+    deactivate Service
+    Controller --> Router : 9.1.1. Return 404 Not Found
+    deactivate Controller
+    Router --> Boundary : 9.1.2. Forward Error Response
+    deactivate Router
+    Boundary --> User : 9.1.3. Display Account Error
+    deactivate Boundary
+    deactivate User
+else User Active
+    Service --> Controller : 9.2. Return Active User
+    deactivate Service
+    Controller --> Router : 9.2.1. Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 9.2.2. Forward Success Response
+    deactivate Router
+    Boundary --> User : 9.2.3. Display Profile
+    deactivate Boundary
+    deactivate User
+end
+@enduml
+```
+
+### 3.4. Checklist theo từng nhánh
+
+Trước khi kết thúc mỗi `alt/else`:
+
+- [ ] Service đã gửi response/exception cuối và được deactivate.
+- [ ] Controller đã forward response và được deactivate.
+- [ ] Router đã forward response và được deactivate.
+- [ ] Boundary đã phản hồi Actor và được deactivate.
+- [ ] Actor được deactivate nếu interaction đã kết thúc.
+- [ ] Không có Repository, Model, Database hoặc external service còn activation mở.
+- [ ] Không có participant bị deactivate hai lần trên cùng một nhánh.
+- [ ] Không có activation hàng loạt ở đầu nhánh kế tiếp.
+
 ---
 
-## XIV. Những điều cấm
+## 4. Quy tắc Boundary phía Next.js
 
-- Không thêm `activate` hàng loạt ở đầu nhánh `else` cho lifeline đã hoạt động từ trước `alt`.
-- Không dùng quy tắc “cross-branch reactivation” cũ.
-- Không nối hậu tố `Model` vào tên Model.
-- Không thêm stereotype vào tên Page.
-- Không tự thêm `JwtAuthGuard`.
-- Không để Router gọi thẳng Service/Repository/Model.
-- Không để Controller gọi Repository/Model/Database.
-- Không để Model nhận DTO hoặc chứa business logic.
-- Không thêm dữ liệu đa chi nhánh.
-- Không dùng role ngoài sáu role hiện tại.
-- Không bịa participant hoặc bước xử lý không có trong code.
+### 4.1. Không mặc định Page là Client Component
+
+Trong Next.js App Router, `page.tsx` có thể là Server Component. UI có `useState`, `useEffect`, `onClick`, `onSubmit` hoặc browser API phải nằm trong Client Component có `"use client"` tại boundary phù hợp.
+
+Vì vậy, participant phía frontend phải là **thành phần thực sự nhận hành động của Actor và gửi API request**, không phải lúc nào cũng là file Page.
+
+### 4.2. Cách chọn participant
+
+| Code thực tế                                                | Participant nên dùng                                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `ProfilePage` là Client Component và tự submit API          | `ProfilePage`                                                                                  |
+| `ProfilePage` là Server Component, `ProfileForm` submit API | `ProfileForm`                                                                                  |
+| Hai route dùng chung `ProfileForm`                          | `ProfileForm`                                                                                  |
+| Hai Page riêng, không có component chung                    | Vẽ riêng từng sequence hoặc dùng tên Page đúng use case                                        |
+| Một sequence chủ ý khái quát nhiều UI cùng behavior         | Có thể dùng `ProfilePage / StaffAdminProfilePage`, nhưng phải hiểu đây là abstraction tài liệu |
+
+### 4.3. Ưu tiên tên thật trong source code
+
+Ví dụ Page trực tiếp xử lý form:
+
+```plantuml
+participant "ProfilePage" as Boundary
+```
+
+Ví dụ form con mới thực sự xử lý sự kiện và gọi API:
+
+```plantuml
+participant "ProfileForm" as Boundary
+```
+
+Không nên tự thêm chữ `(Client Layer)` vào tên nếu source code không dùng tên đó. Không dùng stereotype:
+
+```text
+<<boundary>>
+<<client>>
+```
+
+### 4.4. Use case dùng chung nhiều role
+
+Có thể dùng một Sequence Diagram chung khi:
+
+- Các role thực hiện cùng use case.
+- Cùng endpoint hoặc cùng business flow.
+- Khác biệt UI không làm thay đổi backend interaction đáng kể.
+
+Nên tách sequence khi:
+
+- Gọi endpoint khác nhau.
+- Đi qua Router/Controller/Service khác nhau.
+- Guard/role rule khác nhau đáng kể.
+- Payload hoặc response khác nhau.
+- Một UI có bước nghiệp vụ mà UI còn lại không có.
+
+Không gộp hai Page chỉ vì “90% giống nhau” nếu 10% còn lại làm thay đổi interaction quan trọng.
 
 ---
 
-## XV. Checklist
+## 5. Quy tắc thay thế trong V6
 
-- [ ] Không có `activate` dư ngay sau `else`.
-- [ ] Mỗi activation ứng với một execution mới thực sự.
-- [ ] Mỗi nhánh đóng đúng các activation của đường chạy đó.
-- [ ] Self-call chỉ đóng activation lồng của self-call.
-- [ ] Mẫu PlantUML đã được kiểm tra render.
-- [ ] Page dùng tên thuần.
-- [ ] Router đúng code.
-- [ ] Middleware đứng trước RoleGuard.
-- [ ] `401` và `403` đúng trách nhiệm.
-- [ ] Repository gọi Model tên domain như `User`.
-- [ ] Không có tên nối hậu tố `Model`.
-- [ ] Không còn dữ liệu đa chi nhánh.
+Các câu sau được xem là phiên bản chuẩn để thay thế diễn đạt chưa rõ trong V6:
+
+### Model
+
+> `User` là lifeline khái niệm đại diện cho Prisma schema model/data-mapping abstraction được Repository sử dụng. Việc đặt Model giữa Repository và Database là quy ước bắt buộc của tài liệu môn học; không tuyên bố đây là object runtime riêng hoặc yêu cầu bắt buộc của Clean Architecture.
+
+### Activation
+
+> Trong mọi nhánh `alt/else/opt` kết thúc interaction, phải vẽ response đúng hướng và đóng thủ công tất cả activation còn mở theo thứ tự từ tầng trong ra tầng ngoài. Mũi tên return không tự thay thế `deactivate`. Không tái kích hoạt hàng loạt ở đầu `else`.
+
+### Boundary
+
+> Boundary là component frontend thực sự nhận thao tác người dùng và gửi request. Dùng tên đúng source code (`ProfilePage`, `ProfileForm`, `StaffAdminProfilePage`...). Không mặc định `page.tsx` là Client Component; nếu Page là Server Component và form con là Client Component thì dùng form con làm Boundary.
+
+---
+
+## 6. Kết luận áp dụng
+
+Ba góp ý không nên được chép nguyên văn vào rule:
+
+- **Giữ** ý tưởng làm rõ Model khi dùng Prisma, nhưng sửa cách diễn đạt kỹ thuật.
+- **Giữ** cảnh báo activation, nhưng bắt buộc response **và** `deactivate` khi dùng activation thủ công; không dùng quan hệ “hoặc”.
+- **Giữ có điều kiện** đề xuất `ProfilePage`; participant cuối cùng phải dựa trên component thật trong source code.
+
+Không thay đổi cách đánh số cũ trong lần hiệu chỉnh này.
