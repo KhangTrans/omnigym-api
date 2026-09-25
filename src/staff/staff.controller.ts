@@ -1,0 +1,66 @@
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { StaffService } from './staff.service';
+import { StaffQueryDto } from './dto/staff-query.dto';
+import { StaffListResponseDto } from './dto/staff-response.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../auth/enums/role.enum';
+
+@ApiTags('Staff Management (Manager & Admin)')
+@Controller('staff')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class StaffController {
+  constructor(private readonly staffService: StaffService) {}
+
+  /**
+   * UC-54.3: View Staff List (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * (Gym Manager and Admin are authorized to create, update, lock/unlock, and manage receptionist Staff accounts in the system)
+   * Supplementary Rules:
+   * - BR-STF-01: Restricted to Manager and Admin roles
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance composition (Staff & Account)
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   * - BR-STF-05: Account & employment status mapping
+   * - BR-STF-09: Safe pagination & filtering
+   */
+  @Get()
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem danh sách nhân viên quầy (UC-54.3: View Staff List)',
+    description:
+      'Cho phép Quản lý hoặc Quản trị viên duyệt danh mục nhân sự quầy lễ tân thuộc phạm vi phòng gym, hiển thị ca trực hiện tại, thông tin liên lạc, số lượt điểm danh và tình trạng công việc.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách nhân viên quầy thành công.',
+    type: StaffListResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (EX-STF-01: Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (EX-STF-02: Forbidden Role).',
+  })
+  async getStaffList(@Query() query: StaffQueryDto): Promise<StaffListResponseDto> {
+    return this.staffService.getStaffList(query);
+  }
+}

@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { GymInfoModule } from './gym-info/gym-info.module';
 import { FacilitiesModule } from './facilities/facilities.module';
+import { StaffModule } from './staff/staff.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { FacilitiesModule } from './facilities/facilities.module';
     AuthModule,
     GymInfoModule,
     FacilitiesModule,
+    StaffModule,
   ],
   controllers: [AppController],
   providers: [AppService],
