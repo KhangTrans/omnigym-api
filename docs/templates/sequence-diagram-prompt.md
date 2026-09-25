@@ -354,3 +354,99 @@ Ba góp ý không nên được chép nguyên văn vào rule:
 - **Giữ có điều kiện** đề xuất `ProfilePage`; participant cuối cùng phải dựa trên component thật trong source code.
 
 Không thay đổi cách đánh số cũ trong lần hiệu chỉnh này.
+
+## XI. Quy tắc bắt buộc đồng bộ Message trả về với Source Code thực tế
+
+### 1. Nguyên tắc bắt buộc
+
+Mọi message gọi đi và message trả về trong Sequence Diagram BẮT BUỘC phải đối chiếu trực tiếp với source code thực tế. Tuyệt đối không được tự đặt tên message, tự suy diễn dữ liệu trả về, tự thêm status code, hay tự hoàn thiện response chỉ để làm sơ đồ đẹp hoặc đủ luồng.
+
+### 2. Phạm vi bắt buộc phải khớp code
+
+Khi vẽ message giữa các tầng Boundary, Router, Middleware, Controller, Service, Repository, Model và Database, bắt buộc phải đối chiếu đúng các thành phần sau trong code:
+
+- Tên method thực tế hoặc ý nghĩa nghiệp vụ thực tế của method.
+- Request DTO thực tế, Query DTO thực tế, Param DTO thực tế nếu có.
+- Response DTO thực tế nếu endpoint có trả DTO.
+- Entity / Model thực tế được trả về giữa Repository và Service.
+- Exception thực tế được throw trong code.
+- HTTP status code thực tế được trả về từ controller / framework.
+- Nội dung frontend hiển thị thực tế nếu đã có trong code UI, ví dụ toast, modal, inline error, redirect.
+
+### 3. Quy tắc đặt message return
+
+Message return ở sequence KHÔNG được viết chung chung nếu code đã thể hiện rõ kiểu trả về.
+
+- ĐÚNG:
+  Controller --> Router : Return 200 OK UpdateProfileResponseDto
+  Service --> Controller : Return UpdateProfileResponseDto
+  Repo --> Service : Return User Entity
+- SAI:
+  Controller --> Router : Return Success
+  Service --> Controller : Return Data
+  Repo --> Service : Return Result
+
+Nếu code chỉ trả raw entity thì ghi đúng entity.
+Nếu code map sang DTO thì ghi đúng DTO.
+Nếu code không thể hiện rõ tên DTO nhưng có object response rõ ràng, chỉ được mô tả ở mức business-safe, không được tự bịa class name.
+
+### 4. Quy tắc với status code và exception
+
+HTTP status code trong sequence bắt buộc khớp code thực tế hoặc khớp cơ chế mặc định thật sự của framework đang dùng.
+Exception ghi trong sequence phải đúng loại exception được throw trong code hoặc đúng outcome thật sự của hệ thống.
+Không được tự đổi:
+
+- 400 thành 422
+- 401 thành 403
+- 404 thành 400
+- Conflict thành Bad Request
+  nếu source code chưa chứng minh điều đó.
+
+### 5. Quy tắc với frontend display message
+
+Message phía Boundary --> User như:
+
+- Show Success Toast
+- Display Error Alert
+- Highlight Validation Error
+- Redirect to /login
+  chỉ được ghi khi hành vi đó thực sự tồn tại trong frontend code, design flow, hoặc đặc tả nghiệp vụ đã được xác nhận.
+
+Nếu chưa xác minh được UI xử lý cụ thể thế nào, phải dùng mô tả trung tính:
+
+- Display Error Response
+- Display Validation Feedback
+- Update UI With Returned Data
+
+Không được tự bịa các câu như:
+
+- Show "Profile updated successfully"
+- Toast "Booking created successfully"
+- Show duplicate phone popup
+  nếu chưa có bằng chứng từ code hoặc đặc tả đã chốt.
+
+### 6. Quy tắc cho testing và traceability
+
+Sequence Diagram trong dự án OmniGym được xem là tài liệu truy vết trung gian giữa:
+Code thực tế -> Functional specification -> Business rule verification -> Test case / Unit test / Integration test.
+
+Vì vậy, mọi request message, response message, exception, status code, DTO và UI outcome trong sequence phải đảm bảo có thể trace ngược về source code. Bất kỳ chi tiết nào không truy vết được đều không được phép đưa vào sơ đồ.
+
+### 7. Quy trình bắt buộc trước khi chốt sequence
+
+Trước khi chốt một sequence diagram, bắt buộc kiểm tra:
+
+1. Endpoint controller trả về kiểu gì.
+2. Service trả về entity hay DTO.
+3. Repository trả về entity nào.
+4. Exception nào thực sự được throw.
+5. HTTP status nào thực sự xuất hiện.
+6. Frontend đang hiển thị lỗi/thành công bằng cách nào.
+7. Có redirect, toast, modal, inline error, refresh state hay không.
+
+Chỉ sau khi xác minh đủ các điểm trên mới được phép viết message return cuối cùng trong sơ đồ.
+
+### 8. Nguyên tắc tối thượng
+
+Sequence Diagram phải phản ánh đúng hệ thống đã code, không phải phiên bản "nên có".
+Ưu tiên tính đúng để phục vụ review, đặc tả và testing; không ưu tiên làm sơ đồ mượt hoặc đẹp bằng cách thêm message giả.
