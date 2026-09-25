@@ -118,7 +118,8 @@ export class CreateFacilityDto {
 
   @ApiPropertyOptional({
     description: 'Đường dẫn ảnh đại diện thiết bị',
-    example: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
+    example:
+      'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
   })
   @IsOptional()
   @IsString()

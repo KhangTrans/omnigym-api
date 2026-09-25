@@ -35,7 +35,7 @@ export class CreateMembershipPackageDto {
     description: 'Thời hạn hiệu lực của gói tính theo ngày',
     example: 365,
   })
-  @IsInt({ message: 'Thời hạn sử dụng phải là số nguyên (ngày).' })
+  @IsInt({ message: 'Thời hạn sử dụng phải là số nguyên.' })
   @Min(1, { message: 'Thời hạn hiệu lực tối thiểu là 1 ngày' })
   durationDays: number;
 
@@ -50,7 +50,7 @@ export class CreateMembershipPackageDto {
   totalSessions?: number;
 
   @ApiPropertyOptional({
-    description: 'Trạng thái phát hành bán của gói (mặc định: true)',
+    description: 'Trạng thái phát hành bán của gói',
     example: true,
     default: true,
   })

@@ -4,7 +4,8 @@ import { IsInt, IsOptional, IsString, Min } from 'class-validator';
 
 export class FacilityQueryDto {
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo tên thiết bị, số sê-ri hoặc nhà sản xuất',
+    description:
+      'Từ khóa tìm kiếm theo tên thiết bị, số sê-ri hoặc nhà sản xuất',
     example: 'Technogym',
   })
   @IsOptional()
@@ -12,7 +13,8 @@ export class FacilityQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo danh mục thiết bị (CARDIO, STRENGTH, FREE_WEIGHTS, RECOVERY, FUNCTIONAL, AMENITY, hoặc ALL)',
+    description:
+      'Lọc theo danh mục thiết bị (CARDIO, STRENGTH, FREE_WEIGHTS, RECOVERY, FUNCTIONAL, AMENITY, hoặc ALL)',
     example: 'ALL',
   })
   @IsOptional()
@@ -20,7 +22,8 @@ export class FacilityQueryDto {
   category?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo trạng thái vận hành (AVAILABLE, MAINT, DECOMMISSIONED, hoặc ALL)',
+    description:
+      'Lọc theo trạng thái vận hành (AVAILABLE, MAINT, DECOMMISSIONED, hoặc ALL)',
     example: 'ALL',
   })
   @IsOptional()
@@ -50,7 +53,8 @@ export class FacilityQueryDto {
   limit?: number = 10;
 
   @ApiPropertyOptional({
-    description: 'Trường sắp xếp (createdAt, name, status, lastMaintenanceDate)',
+    description:
+      'Trường sắp xếp (createdAt, name, status, lastMaintenanceDate)',
     default: 'createdAt',
   })
   @IsOptional()

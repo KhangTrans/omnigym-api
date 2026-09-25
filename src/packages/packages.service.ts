@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
@@ -135,6 +136,47 @@ export class PackagesService {
         totalPages: Math.ceil(totalCount / limit),
         currentPage: page,
         limit,
+      },
+    };
+  }
+
+  /**
+   * UC-53.2 & UC-04: View Membership Package Detail
+   * EX-01: Package Record Not Found
+   */
+  async getMembershipPackageDetail(id: string) {
+    const pkg = await this.prisma.package.findFirst({
+      where: {
+        id,
+        type: package_type_enum.MEMBERSHIP,
+      },
+      include: {
+        customer_packages: {
+          select: {
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!pkg) {
+      throw new NotFoundException(
+        `Không tìm thấy gói thẻ hội viên với mã định danh ID: ${id} (EX-01: Package Record Not Found).`,
+      );
+    }
+
+    const soldCount = pkg.customer_packages?.length || 0;
+    const activeCount =
+      pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+    const { customer_packages, ...rest } = pkg;
+
+    return {
+      statusCode: 200,
+      message: 'Lấy thông tin chi tiết gói thẻ hội viên thành công (UC-53.2: View Membership Package Detail)',
+      data: {
+        ...rest,
+        soldCount,
+        activeCount,
       },
     };
   }
