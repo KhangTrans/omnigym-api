@@ -72,6 +72,8 @@ export class AuthService {
       fullName,
       phone: account.phone || null,
       avatarUrl: account.avatarUrl || null,
+      status: account.status,
+      createdAt: account.createdAt,
       role: primaryRole,
       roles,
       customerCode: account.customers?.customerCode || null,
@@ -770,6 +772,12 @@ export class AuthService {
 
     if (!account) {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+
+    if (account.status !== 'ACTIVE') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
     }
 
     const baseInfo = this.extractAccountInfo(account);
