@@ -4,22 +4,27 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { StaffService } from './staff.service';
 import { StaffQueryDto } from './dto/staff-query.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
+import { UpdateStaffDto } from './dto/update-staff.dto';
 import {
   StaffListResponseDto,
   CreateStaffResponseDto,
+  UpdateStaffResponseDto,
 } from './dto/staff-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -78,6 +83,62 @@ export class StaffController {
     @Body() createStaffDto: CreateStaffDto,
   ): Promise<CreateStaffResponseDto> {
     return this.staffService.createStaff(createStaffDto);
+  }
+
+  /**
+   * UC-54.2: Update Staff (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * Supplementary Rules:
+   * - BR-STF-01: Restricted to Manager and Admin roles
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance atomic update with prisma.$transaction
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   * - BR-081: Email and phone uniqueness (excluding self)
+   * - BR-089: staffCode uniqueness (excluding self)
+   */
+  @Put(':id')
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cập nhật thông tin nhân viên quầy (UC-54.2: Update Staff)',
+    description:
+      'Cho phép Quản lý hoặc Quản trị viên cập nhật thông tin cá nhân, liên lạc, mã công vụ hoặc trạng thái hoạt động của nhân viên lễ tân.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của nhân viên (UUID / staff_id)',
+    example: '550e8400-e29b-41d4-a716-446655440001',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật thông tin nhân viên thành công.',
+    type: UpdateStaffResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ (EX-02: Validation Error).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (EX-01: Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (EX-01: Forbidden Role).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy nhân viên (EX-01: Staff Not Found).',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email, số điện thoại hoặc mã nhân viên bị trùng lặp (EX-03: Duplicate Contact Information).',
+  })
+  async updateStaff(
+    @Param('id') id: string,
+    @Body() updateStaffDto: UpdateStaffDto,
+  ): Promise<UpdateStaffResponseDto> {
+    return this.staffService.updateStaff(id, updateStaffDto);
   }
 
   /**

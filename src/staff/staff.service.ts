@@ -8,11 +8,13 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { StaffQueryDto } from './dto/staff-query.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
+import { UpdateStaffDto } from './dto/update-staff.dto';
 import {
   StaffListResponseDto,
   StaffListItemDto,
   StaffSummaryStatsDto,
   CreateStaffResponseDto,
+  UpdateStaffResponseDto,
 } from './dto/staff-response.dto';
 import { account_status_enum } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
@@ -132,6 +134,140 @@ export class StaffService {
         avatarUrl: newAccount.avatarUrl,
         status: newAccount.status,
         createdAt: newAccount.createdAt,
+        currentShift: 'Ca sáng 05:30–13:30',
+        checkInCount: 0,
+      },
+    };
+  }
+
+  /**
+   * UC-54.2: Update Staff (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * - BR-STF-01: Restricted to Manager & Admin
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance atomic update with prisma.$transaction
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   * - BR-081: Email and phone uniqueness (excluding self)
+   * - BR-089: staffCode uniqueness (excluding self)
+   */
+  async updateStaff(
+    id: string,
+    dto: UpdateStaffDto,
+  ): Promise<UpdateStaffResponseDto> {
+    // 1. Kiểm tra sự tồn tại của nhân viên (EX-01: Staff Not Found)
+    const existingStaff = await this.prisma.staff.findUnique({
+      where: { id },
+      include: { accounts: true },
+    });
+
+    if (!existingStaff) {
+      throw new NotFoundException(
+        `Không tìm thấy nhân viên với mã định danh "${id}".`,
+      );
+    }
+
+    // 2. Kiểm tra tính duy nhất của Email nếu có thay đổi (BR-081, EX-03)
+    if (
+      dto.email &&
+      dto.email.trim().toLowerCase() !==
+        existingStaff.accounts.email.toLowerCase()
+    ) {
+      const email = dto.email.trim().toLowerCase();
+      const duplicateEmail = await this.prisma.account.findUnique({
+        where: { email },
+      });
+      if (duplicateEmail && duplicateEmail.id !== id) {
+        throw new ConflictException(
+          'Địa chỉ email này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+        );
+      }
+    }
+
+    // 3. Kiểm tra tính duy nhất của Số điện thoại nếu có thay đổi (BR-081, EX-03)
+    if (
+      dto.phone &&
+      dto.phone.trim() !== (existingStaff.accounts.phone || '')
+    ) {
+      const phone = dto.phone.trim();
+      const duplicatePhone = await this.prisma.account.findUnique({
+        where: { phone },
+      });
+      if (duplicatePhone && duplicatePhone.id !== id) {
+        throw new ConflictException(
+          'Số điện thoại này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+        );
+      }
+    }
+
+    // 4. Kiểm tra tính duy nhất của Mã nhân viên nếu có thay đổi (BR-089, EX-03)
+    if (
+      dto.staffCode &&
+      dto.staffCode.trim().toUpperCase() !== existingStaff.staffCode
+    ) {
+      const staffCode = dto.staffCode.trim().toUpperCase();
+      const duplicateCode = await this.prisma.staff.findUnique({
+        where: { staffCode },
+      });
+      if (duplicateCode && duplicateCode.id !== id) {
+        throw new ConflictException(
+          `Mã nhân viên "${staffCode}" đã tồn tại trong hệ thống.`,
+        );
+      }
+    }
+
+    // 5. Nếu có yêu cầu đổi mật khẩu mới
+    let passwordHash: string | undefined = undefined;
+    if (dto.password && dto.password.trim()) {
+      const saltRounds = 10;
+      passwordHash = await bcrypt.hash(dto.password, saltRounds);
+    }
+
+    // 6. Thực thi cập nhật đồng bộ 2 bảng ISA bằng Transaction (BR-STF-03)
+    const [updatedAccount, updatedStaff] = await this.prisma.$transaction(
+      async (tx) => {
+        const acc = await tx.account.update({
+          where: { id },
+          data: {
+            ...(dto.email ? { email: dto.email.trim().toLowerCase() } : {}),
+            ...(dto.phone !== undefined
+              ? { phone: dto.phone ? dto.phone.trim() : null }
+              : {}),
+            ...(passwordHash ? { passwordHash } : {}),
+            ...(dto.status ? { status: dto.status } : {}),
+          },
+        });
+
+        const stf = await tx.staff.update({
+          where: { id },
+          data: {
+            ...(dto.fullName ? { fullName: dto.fullName.trim() } : {}),
+            ...(dto.staffCode
+              ? { staffCode: dto.staffCode.trim().toUpperCase() }
+              : {}),
+          },
+        });
+
+        return [acc, stf];
+      },
+    );
+
+    this.logger.log(
+      `Cập nhật thành công thông tin nhân viên: ${updatedStaff.fullName} (${updatedStaff.staffCode})`,
+    );
+
+    // 7. Trả về đối tượng phản hồi loại bỏ passwordHash (BR-STF-04)
+    return {
+      statusCode: 200,
+      message: 'Cập nhật thông tin nhân viên thành công.',
+      data: {
+        staff_id: updatedStaff.id,
+        staffCode: updatedStaff.staffCode,
+        fullName: updatedStaff.fullName,
+        email: updatedAccount.email,
+        phone: updatedAccount.phone,
+        avatarUrl: updatedAccount.avatarUrl,
+        status: updatedAccount.status,
+        createdAt: updatedAccount.createdAt,
         currentShift: 'Ca sáng 05:30–13:30',
         checkInCount: 0,
       },
