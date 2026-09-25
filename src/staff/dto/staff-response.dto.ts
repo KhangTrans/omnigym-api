@@ -143,3 +143,21 @@ export class UpdateStaffResponseDto {
   })
   data!: StaffListItemDto;
 }
+
+export class StaffDetailResponseDto {
+  @ApiProperty({ description: 'Mã trạng thái HTTP', example: 200 })
+  statusCode: number = 200;
+
+  @ApiProperty({
+    description: 'Thông báo kết quả',
+    example: 'Truy xuất thông tin chi tiết nhân viên thành công.',
+  })
+  message: string = 'Truy xuất thông tin chi tiết nhân viên thành công.';
+
+  @ApiProperty({
+    type: StaffListItemDto,
+    description: 'Chi tiết hồ sơ nhân viên',
+  })
+  data!: StaffListItemDto;
+}
+

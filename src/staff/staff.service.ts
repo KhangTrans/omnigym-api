@@ -15,6 +15,7 @@ import {
   StaffSummaryStatsDto,
   CreateStaffResponseDto,
   UpdateStaffResponseDto,
+  StaffDetailResponseDto,
 } from './dto/staff-response.dto';
 import { account_status_enum } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
@@ -270,6 +271,61 @@ export class StaffService {
         createdAt: updatedAccount.createdAt,
         currentShift: 'Ca sáng 05:30–13:30',
         checkInCount: 0,
+      },
+    };
+  }
+
+  /**
+   * UC-54.4: View Staff Detail (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * Supplementary Rules:
+   * - BR-STF-01: Restricted to Manager & Admin
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance composition (Staff & Account)
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   * - BR-STF-06: Display standard shift
+   */
+  async getStaffDetail(id: string): Promise<StaffDetailResponseDto> {
+    const staff = await this.prisma.staff.findUnique({
+      where: { id },
+      include: {
+        accounts: {
+          select: {
+            email: true,
+            phone: true,
+            avatarUrl: true,
+            status: true,
+            createdAt: true,
+          },
+        },
+        checkInLogs: {
+          select: {
+            chk_id: true,
+          },
+        },
+      },
+    });
+
+    if (!staff) {
+      throw new NotFoundException(
+        `Không tìm thấy nhân viên với mã định danh "${id}".`,
+      );
+    }
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất thông tin chi tiết nhân viên thành công.',
+      data: {
+        staff_id: staff.id,
+        staffCode: staff.staffCode,
+        fullName: staff.fullName,
+        email: staff.accounts.email,
+        phone: staff.accounts.phone,
+        avatarUrl: staff.accounts.avatarUrl,
+        status: staff.accounts.status,
+        createdAt: staff.accounts.createdAt,
+        currentShift: 'Ca sáng 05:30–13:30',
+        checkInCount: staff.checkInLogs?.length || 0,
       },
     };
   }

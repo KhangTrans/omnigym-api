@@ -25,6 +25,7 @@ import {
   StaffListResponseDto,
   CreateStaffResponseDto,
   UpdateStaffResponseDto,
+  StaffDetailResponseDto,
 } from './dto/staff-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -139,6 +140,49 @@ export class StaffController {
     @Body() updateStaffDto: UpdateStaffDto,
   ): Promise<UpdateStaffResponseDto> {
     return this.staffService.updateStaff(id, updateStaffDto);
+  }
+
+  /**
+   * UC-54.4: View Staff Detail (Manager, Admin)
+   * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
+   * Supplementary Rules:
+   * - BR-STF-01: Restricted to Manager and Admin roles
+   * - BR-STF-02: Single Gym Facility Scope
+   * - BR-STF-03: ISA inheritance composition (Staff & Account)
+   * - BR-STF-04: Mask sensitive credentials (omit passwordHash)
+   */
+  @Get(':id')
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem chi tiết hồ sơ nhân viên (UC-54.4: View Staff Detail)',
+    description:
+      'Cho phép Quản lý hoặc Quản trị viên xem hồ sơ chi tiết của một nhân viên quầy, bao gồm thông tin cá nhân, liên hệ, ca làm và số lượt điểm danh.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của nhân viên (UUID / staff_id)',
+    example: '550e8400-e29b-41d4-a716-446655440001',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất thông tin chi tiết nhân viên thành công.',
+    type: StaffDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (EX-01: Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (EX-01: Forbidden Role).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy nhân viên (EX-01: Staff Not Found).',
+  })
+  async getStaffDetail(@Param('id') id: string): Promise<StaffDetailResponseDto> {
+    return this.staffService.getStaffDetail(id);
   }
 
   /**
