@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
+import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
 import { package_type_enum } from '@prisma/client';
 
 @Injectable()
@@ -64,6 +65,77 @@ export class PackagesService {
       statusCode: 201,
       message: 'Tạo gói thẻ hội viên thành công',
       data: newPackage,
+    };
+  }
+
+  /**
+   * UC-53.1 & UC-03: View Membership Package List
+   * Duyệt danh mục các gói thẻ hội viên phòng gym
+   */
+  async getMembershipPackages(query: MembershipPackageQueryDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    const where: any = {
+      type: package_type_enum.MEMBERSHIP,
+    };
+
+    if (query.search && query.search.trim()) {
+      where.name = {
+        contains: query.search.trim(),
+        mode: 'insensitive',
+      };
+    }
+
+    if (query.isActive !== undefined && query.isActive !== '') {
+      where.isActive = query.isActive === 'true';
+    }
+
+    const sortField = query.sortBy || 'price';
+    const sortDirection = query.sortOrder === 'desc' ? 'desc' : 'asc';
+
+    const [rawItems, totalCount] = await Promise.all([
+      this.prisma.package.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          [sortField]: sortDirection,
+        },
+        include: {
+          customer_packages: {
+            select: {
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.package.count({ where }),
+    ]);
+
+    const items = rawItems.map((pkg) => {
+      const soldCount = pkg.customer_packages?.length || 0;
+      const activeCount =
+        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+      const { customer_packages, ...rest } = pkg;
+      return {
+        ...rest,
+        soldCount,
+        activeCount,
+      };
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Lấy danh sách gói thẻ hội viên thành công',
+      data: items,
+      pagination: {
+        totalItems: totalCount,
+        totalPages: Math.ceil(totalCount / limit),
+        currentPage: page,
+        limit,
+      },
     };
   }
 }

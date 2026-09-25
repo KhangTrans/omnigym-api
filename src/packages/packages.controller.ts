@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -14,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
+import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -63,5 +66,22 @@ export class PackagesController {
     @CurrentUser('sub') adminId: string,
   ) {
     return this.packagesService.createMembershipPackage(dto, adminId);
+  }
+
+  /**
+   * UC-53.1 & UC-03: View Membership Package List
+   */
+  @Get('membership')
+  @ApiOperation({
+    summary: 'Xem danh sách gói thẻ hội viên',
+    description:
+      'Duyệt danh mục các gói thẻ hội viên phòng gym, hỗ trợ tìm kiếm, lọc theo trạng thái kích hoạt và phân trang.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách gói thẻ hội viên thành công.',
+  })
+  async getMembershipPackages(@Query() query: MembershipPackageQueryDto) {
+    return this.packagesService.getMembershipPackages(query);
   }
 }
