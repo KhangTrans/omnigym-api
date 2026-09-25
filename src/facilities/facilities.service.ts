@@ -52,7 +52,11 @@ export class FacilitiesService {
         // When explicitly asking for decommissioned, show decommissioned records (including soft-deleted)
         delete where.isDeleted;
         where.status = facility_status_enum.DECOMMISSIONED;
-      } else if (Object.values(facility_status_enum).includes(query.status as facility_status_enum)) {
+      } else if (
+        Object.values(facility_status_enum).includes(
+          query.status as facility_status_enum,
+        )
+      ) {
         where.status = query.status as facility_status_enum;
       }
     }
@@ -167,15 +171,23 @@ export class FacilitiesService {
     }
 
     const purchaseDate = dto.purchaseDate ? new Date(dto.purchaseDate) : null;
-    const warrantyExpiration = dto.warrantyExpiration ? new Date(dto.warrantyExpiration) : null;
-    const lastMaintenanceDate = dto.lastMaintenanceDate ? new Date(dto.lastMaintenanceDate) : null;
+    const warrantyExpiration = dto.warrantyExpiration
+      ? new Date(dto.warrantyExpiration)
+      : null;
+    const lastMaintenanceDate = dto.lastMaintenanceDate
+      ? new Date(dto.lastMaintenanceDate)
+      : null;
     const maintenanceInterval = Number(dto.maintenanceInterval) || 90;
 
     // Calculate next maintenance date if not provided
-    let nextMaintenanceDate = dto.nextMaintenanceDate ? new Date(dto.nextMaintenanceDate) : null;
+    let nextMaintenanceDate = dto.nextMaintenanceDate
+      ? new Date(dto.nextMaintenanceDate)
+      : null;
     if (!nextMaintenanceDate) {
       const baseDate = lastMaintenanceDate || purchaseDate || new Date();
-      nextMaintenanceDate = new Date(baseDate.getTime() + maintenanceInterval * 24 * 60 * 60 * 1000);
+      nextMaintenanceDate = new Date(
+        baseDate.getTime() + maintenanceInterval * 24 * 60 * 60 * 1000,
+      );
     }
 
     const newFacility = await this.prisma.facility.create({
@@ -195,7 +207,9 @@ export class FacilitiesService {
         imageUrl:
           dto.imageUrl?.trim() ||
           'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
-        status: (dto.status as facility_status_enum) || facility_status_enum.AVAILABLE,
+        status:
+          (dto.status as facility_status_enum) ||
+          facility_status_enum.AVAILABLE,
         isDeleted: false,
         mgrId,
       },
@@ -209,11 +223,14 @@ export class FacilitiesService {
       },
     });
 
-    this.logger.log(`[UC-56.3] Manager created new facility: ${newFacility.name} (${newFacility.serialNumber})`);
+    this.logger.log(
+      `[UC-56.3] Manager created new facility: ${newFacility.name} (${newFacility.serialNumber})`,
+    );
 
     return {
       statusCode: 201,
-      message: 'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công (UC-56.3)',
+      message:
+        'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công (UC-56.3)',
       data: newFacility,
     };
   }
@@ -225,7 +242,12 @@ export class FacilitiesService {
    * EX-01: Validation Failure
    * EX-02: Asset Not Found
    */
-  async updateFacility(id: string, dto: UpdateFacilityDto, accountId?: string) {
+  async updateFacility(
+    id: string,
+    dto: UpdateFacilityDto,
+    _accountId?: string,
+  ) {
+    void _accountId;
     const existing = await this.prisma.facility.findUnique({
       where: { id },
     });
@@ -240,7 +262,10 @@ export class FacilitiesService {
     if (dto.serialNumber && dto.serialNumber.trim() !== existing.serialNumber) {
       const duplicate = await this.prisma.facility.findFirst({
         where: {
-          serialNumber: { equals: dto.serialNumber.trim(), mode: 'insensitive' },
+          serialNumber: {
+            equals: dto.serialNumber.trim(),
+            mode: 'insensitive',
+          },
           id: { not: id },
           isDeleted: false,
         },
@@ -256,32 +281,53 @@ export class FacilitiesService {
 
     if (dto.name !== undefined) updateData.name = dto.name.trim();
     if (dto.category !== undefined) updateData.category = dto.category;
-    if (dto.serialNumber !== undefined) updateData.serialNumber = dto.serialNumber.trim();
-    if (dto.manufacturer !== undefined) updateData.manufacturer = dto.manufacturer?.trim() || null;
+    if (dto.serialNumber !== undefined)
+      updateData.serialNumber = dto.serialNumber.trim();
+    if (dto.manufacturer !== undefined)
+      updateData.manufacturer = dto.manufacturer?.trim() || null;
     if (dto.purchaseDate !== undefined)
-      updateData.purchaseDate = dto.purchaseDate ? new Date(dto.purchaseDate) : null;
+      updateData.purchaseDate = dto.purchaseDate
+        ? new Date(dto.purchaseDate)
+        : null;
     if (dto.warrantyExpiration !== undefined)
-      updateData.warrantyExpiration = dto.warrantyExpiration ? new Date(dto.warrantyExpiration) : null;
+      updateData.warrantyExpiration = dto.warrantyExpiration
+        ? new Date(dto.warrantyExpiration)
+        : null;
     if (dto.maintenanceInterval !== undefined)
       updateData.maintenanceInterval = Number(dto.maintenanceInterval) || 90;
     if (dto.lastMaintenanceDate !== undefined)
-      updateData.lastMaintenanceDate = dto.lastMaintenanceDate ? new Date(dto.lastMaintenanceDate) : null;
+      updateData.lastMaintenanceDate = dto.lastMaintenanceDate
+        ? new Date(dto.lastMaintenanceDate)
+        : null;
     if (dto.nextMaintenanceDate !== undefined)
-      updateData.nextMaintenanceDate = dto.nextMaintenanceDate ? new Date(dto.nextMaintenanceDate) : null;
-    if (dto.maintenanceNotes !== undefined) updateData.maintenanceNotes = dto.maintenanceNotes;
-    if (dto.location !== undefined) updateData.location = dto.location?.trim() || null;
-    if (dto.description !== undefined) updateData.description = dto.description?.trim() || null;
-    if (dto.imageUrl !== undefined) updateData.imageUrl = dto.imageUrl?.trim() || null;
+      updateData.nextMaintenanceDate = dto.nextMaintenanceDate
+        ? new Date(dto.nextMaintenanceDate)
+        : null;
+    if (dto.maintenanceNotes !== undefined)
+      updateData.maintenanceNotes = dto.maintenanceNotes;
+    if (dto.location !== undefined)
+      updateData.location = dto.location?.trim() || null;
+    if (dto.description !== undefined)
+      updateData.description = dto.description?.trim() || null;
+    if (dto.imageUrl !== undefined)
+      updateData.imageUrl = dto.imageUrl?.trim() || null;
 
     // Handle status transition (e.g. MAINT <-> AVAILABLE)
     if (dto.status !== undefined) {
       updateData.status = dto.status as facility_status_enum;
       // If returning to AVAILABLE from MAINT (AF-1)
-      if (dto.status === facility_status_enum.AVAILABLE && existing.status === facility_status_enum.MAINT) {
+      if (
+        (dto.status as unknown as facility_status_enum) ===
+          facility_status_enum.AVAILABLE &&
+        existing.status === facility_status_enum.MAINT
+      ) {
         const now = new Date();
         updateData.lastMaintenanceDate = now;
-        const interval = dto.maintenanceInterval || existing.maintenanceInterval || 90;
-        updateData.nextMaintenanceDate = new Date(now.getTime() + interval * 24 * 60 * 60 * 1000);
+        const interval =
+          dto.maintenanceInterval || existing.maintenanceInterval || 90;
+        updateData.nextMaintenanceDate = new Date(
+          now.getTime() + interval * 24 * 60 * 60 * 1000,
+        );
       }
     }
 
@@ -298,7 +344,9 @@ export class FacilitiesService {
       },
     });
 
-    this.logger.log(`[UC-56.4] Facility ${updated.name} (${updated.id}) updated by manager`);
+    this.logger.log(
+      `[UC-56.4] Facility ${updated.name} (${updated.id}) updated by manager`,
+    );
 
     return {
       statusCode: 200,
@@ -362,7 +410,10 @@ export class FacilitiesService {
       }),
       this.prisma.facility.count({
         where: {
-          OR: [{ isDeleted: true }, { status: facility_status_enum.DECOMMISSIONED }],
+          OR: [
+            { isDeleted: true },
+            { status: facility_status_enum.DECOMMISSIONED },
+          ],
         },
       }),
     ]);
@@ -397,10 +448,13 @@ export class FacilitiesService {
         maintenanceInterval: 60,
         lastMaintenanceDate: new Date('2026-08-15'),
         nextMaintenanceDate: new Date('2026-10-15'),
-        maintenanceNotes: 'Băng tải đã bôi trơn, động cơ 4.0 HP vận hành êm ái.',
+        maintenanceNotes:
+          'Băng tải đã bôi trơn, động cơ 4.0 HP vận hành êm ái.',
         location: 'Tầng 1 - Khu Cardio Zone A',
-        description: 'Màn hình cảm ứng 19 inch HD, tốc độ tối đa 25km/h, độ dốc 15%, tương thích Apple Watch và Zwift.',
-        imageUrl: 'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
+        description:
+          'Màn hình cảm ứng 19 inch HD, tốc độ tối đa 25km/h, độ dốc 15%, tương thích Apple Watch và Zwift.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1540497077202-7c8a3999166f?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -416,8 +470,10 @@ export class FacilitiesService {
         nextMaintenanceDate: new Date('2026-10-10'),
         maintenanceNotes: 'Đã hiệu chuẩn bàn đạp trợ lực.',
         location: 'Tầng 1 - Khu Cardio Zone B',
-        description: 'Thiết bị giảm 83% chấn thương khớp gối so với chạy bộ thông thường, đốt mỡ tối ưu.',
-        imageUrl: 'https://images.unsplash.com/photo-1576678927484-cc907957088c?w=600',
+        description:
+          'Thiết bị giảm 83% chấn thương khớp gối so với chạy bộ thông thường, đốt mỡ tối ưu.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1576678927484-cc907957088c?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -431,10 +487,13 @@ export class FacilitiesService {
         maintenanceInterval: 90,
         lastMaintenanceDate: new Date('2026-08-01'),
         nextMaintenanceDate: new Date('2026-11-01'),
-        maintenanceNotes: 'Đã bôi mỡ ray dẫn hướng hai bên và chốt hãm an toàn.',
+        maintenanceNotes:
+          'Đã bôi mỡ ray dẫn hướng hai bên và chốt hãm an toàn.',
         location: 'Tầng 1 - Khu Tạ Nặng Zone C',
-        description: 'Ray trượt đối trọng 7 độ sinh học, chốt chặn khóa an toàn đôi, chịu tải đến 450kg.',
-        imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600',
+        description:
+          'Ray trượt đối trọng 7 độ sinh học, chốt chặn khóa an toàn đôi, chịu tải đến 450kg.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -448,10 +507,13 @@ export class FacilitiesService {
         maintenanceInterval: 180,
         lastMaintenanceDate: new Date('2026-06-01'),
         nextMaintenanceDate: new Date('2026-12-01'),
-        maintenanceNotes: 'Đầy đủ tất cả các cặp tạ từ 2.5kg đến 50kg, lớp bọc cao su nguyên khối hoàn hảo.',
+        maintenanceNotes:
+          'Đầy đủ tất cả các cặp tạ từ 2.5kg đến 50kg, lớp bọc cao su nguyên khối hoàn hảo.',
         location: 'Tầng 1 - Khu Free Weights',
-        description: 'Bộ tạ tay cao cấp bọc Polyurethane chống va đập, tay cầm knurled vân kim cương bám dính cực tốt.',
-        imageUrl: 'https://images.unsplash.com/photo-1586401100295-7a8096fd231a?w=600',
+        description:
+          'Bộ tạ tay cao cấp bọc Polyurethane chống va đập, tay cầm knurled vân kim cương bám dính cực tốt.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1586401100295-7a8096fd231a?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -465,10 +527,13 @@ export class FacilitiesService {
         maintenanceInterval: 90,
         lastMaintenanceDate: new Date('2026-07-25'),
         nextMaintenanceDate: new Date('2026-10-25'),
-        maintenanceNotes: 'Cáp kéo đạt tiêu chuẩn hàng không, đã kiểm tra độ giãn cáp.',
+        maintenanceNotes:
+          'Cáp kéo đạt tiêu chuẩn hàng không, đã kiểm tra độ giãn cáp.',
         location: 'Tầng 1 - Khu Selectorized Machines',
-        description: 'Thiết kế công thái học Biostrength, điều chỉnh tay đòn tự động theo chiều dài sải tay.',
-        imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600',
+        description:
+          'Thiết kế công thái học Biostrength, điều chỉnh tay đòn tự động theo chiều dài sải tay.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -482,10 +547,13 @@ export class FacilitiesService {
         maintenanceInterval: 45,
         lastMaintenanceDate: new Date('2026-09-10'),
         nextMaintenanceDate: new Date('2026-10-25'),
-        maintenanceNotes: 'Đang bảo dưỡng thay xích kéo và làm sạch bánh đà cản gió.',
+        maintenanceNotes:
+          'Đang bảo dưỡng thay xích kéo và làm sạch bánh đà cản gió.',
         location: 'Tầng 2 - Khu Functional & HIIT',
-        description: 'Màn hình PM5 hiệu năng cao, cơ chế kháng lực không khí cho cảm giác chèo thuyền thực tế trên mặt nước.',
-        imageUrl: 'https://images.unsplash.com/photo-1598136490941-30d885318ba6?w=600',
+        description:
+          'Màn hình PM5 hiệu năng cao, cơ chế kháng lực không khí cho cảm giác chèo thuyền thực tế trên mặt nước.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1598136490941-30d885318ba6?w=600',
         status: facility_status_enum.MAINT,
         mgrId,
       },
@@ -499,10 +567,13 @@ export class FacilitiesService {
         maintenanceInterval: 30,
         lastMaintenanceDate: new Date('2026-09-01'),
         nextMaintenanceDate: new Date('2026-10-01'),
-        maintenanceNotes: 'Lò sưởi Harvia 15kW hoạt động ổn định, nhiệt độ duy trì 75 - 85°C.',
+        maintenanceNotes:
+          'Lò sưởi Harvia 15kW hoạt động ổn định, nhiệt độ duy trì 75 - 85°C.',
         location: 'Tầng 3 - Khu Wet Amenities & Spa',
-        description: 'Gỗ thông Phần Lan tự nhiên nguyên khối, vách đá muối khoáng Himalaya ion âm giúp thư giãn cơ bắp sau tập luyện.',
-        imageUrl: 'https://images.unsplash.com/photo-1515377905703-c4788e51af15?w=600',
+        description:
+          'Gỗ thông Phần Lan tự nhiên nguyên khối, vách đá muối khoáng Himalaya ion âm giúp thư giãn cơ bắp sau tập luyện.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1515377905703-c4788e51af15?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -516,10 +587,13 @@ export class FacilitiesService {
         maintenanceInterval: 30,
         lastMaintenanceDate: new Date('2026-09-05'),
         nextMaintenanceDate: new Date('2026-10-05'),
-        maintenanceNotes: 'Hệ thống chiller làm lạnh tự động 3°C, khử khuẩn bằng tia UV và Ozone.',
+        maintenanceNotes:
+          'Hệ thống chiller làm lạnh tự động 3°C, khử khuẩn bằng tia UV và Ozone.',
         location: 'Tầng 3 - Khu Wet Amenities & Spa',
-        description: 'Nhiệt độ nước được điều khiển tự động 3°C - 10°C, hỗ trợ giảm viêm sưng cơ và tăng tốc độ hồi phục cơ bắp cấp tốc.',
-        imageUrl: 'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?w=600',
+        description:
+          'Nhiệt độ nước được điều khiển tự động 3°C - 10°C, hỗ trợ giảm viêm sưng cơ và tăng tốc độ hồi phục cơ bắp cấp tốc.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -533,10 +607,13 @@ export class FacilitiesService {
         maintenanceInterval: 90,
         lastMaintenanceDate: new Date('2026-08-10'),
         nextMaintenanceDate: new Date('2026-11-10'),
-        maintenanceNotes: 'Đã hiệu chuẩn cảm biến điện cực 8 điểm và máy in màu kết quả.',
+        maintenanceNotes:
+          'Đã hiệu chuẩn cảm biến điện cực 8 điểm và máy in màu kết quả.',
         location: 'Tầng trệt - Phòng Tư Vấn Dinh Dưỡng & Khảo Sát Thể Trạng',
-        description: 'Đo lường chính xác lượng cơ, mỡ nội tạng, nước nội/ngoại bào, khoáng chất bằng công nghệ BIA đa tần số.',
-        imageUrl: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=600',
+        description:
+          'Đo lường chính xác lượng cơ, mỡ nội tạng, nước nội/ngoại bào, khoáng chất bằng công nghệ BIA đa tần số.',
+        imageUrl:
+          'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=600',
         status: facility_status_enum.AVAILABLE,
         mgrId,
       },
@@ -545,6 +622,8 @@ export class FacilitiesService {
     for (const item of initialFacilities) {
       await this.prisma.facility.create({ data: item });
     }
-    this.logger.log(`Seeded ${initialFacilities.length} standard gym facilities successfully!`);
+    this.logger.log(
+      `Seeded ${initialFacilities.length} standard gym facilities successfully!`,
+    );
   }
 }

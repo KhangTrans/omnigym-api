@@ -39,7 +39,8 @@ export class FacilitiesController {
    */
   @Get()
   @ApiOperation({
-    summary: 'Xem danh sách thiết bị và cơ sở vật chất (UC-56.1: View Gym Facility List)',
+    summary:
+      'Xem danh sách thiết bị và cơ sở vật chất (UC-56.1: View Gym Facility List)',
     description:
       'Cho phép Quản lý duyệt toàn bộ danh mục thiết bị, máy móc, lọc theo trạng thái vận hành hoặc phân loại.',
   })
@@ -57,13 +58,23 @@ export class FacilitiesController {
    */
   @Get(':id')
   @ApiOperation({
-    summary: 'Xem chi tiết thiết bị / tiện ích (UC-56.5: View Gym Facility Detail)',
+    summary:
+      'Xem chi tiết thiết bị / tiện ích (UC-56.5: View Gym Facility Detail)',
     description:
       'Hiển thị hồ sơ chi tiết, số sê-ri, lịch sử bảo trì, thông số kỹ thuật và trạng thái vận hành của thiết bị.',
   })
-  @ApiParam({ name: 'id', description: 'Mã định danh duy nhất của thiết bị (UUID)' })
-  @ApiResponse({ status: 200, description: 'Lấy thông tin chi tiết thiết bị thành công.' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy thiết bị (EX-01: Record Not Found).' })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của thiết bị (UUID)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy thông tin chi tiết thiết bị thành công.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thiết bị (EX-01: Record Not Found).',
+  })
   async getFacilityDetail(@Param('id') id: string) {
     return this.facilitiesService.getFacilityDetail(id);
   }
@@ -78,14 +89,22 @@ export class FacilitiesController {
   @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Thêm mới thiết bị / cơ sở vật chất vào kho (UC-56.3: Create Gym Facility)',
+    summary:
+      'Thêm mới thiết bị / cơ sở vật chất vào kho (UC-56.3: Create Gym Facility)',
     description:
       'Thêm thiết bị mới mua sắm, khai báo thông số kỹ thuật, số sê-ri duy nhất và chu kỳ bảo dưỡng.',
   })
   @ApiResponse({ status: 201, description: 'Đăng ký thiết bị thành công.' })
-  @ApiResponse({ status: 400, description: 'Trùng số sê-ri (EX-01) hoặc thiếu thông tin bắt buộc (EX-02).' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Trùng số sê-ri (EX-01) hoặc thiếu thông tin bắt buộc (EX-02).',
+  })
   @ApiResponse({ status: 401, description: 'Chưa xác thực token.' })
-  @ApiResponse({ status: 403, description: 'Không có quyền truy cập (Yêu cầu Manager hoặc Admin).' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu Manager hoặc Admin).',
+  })
   async createFacility(
     @Body() dto: CreateFacilityDto,
     @CurrentUser('sub') userId: string,
@@ -102,13 +121,17 @@ export class FacilitiesController {
   @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Cập nhật thông tin thiết bị / chuyển trạng thái bảo trì (UC-56.4: Update Gym Facility)',
+    summary:
+      'Cập nhật thông tin thiết bị / chuyển trạng thái bảo trì (UC-56.4: Update Gym Facility)',
     description:
       'Chỉnh sửa thông số, chuyển trạng thái bảo trì (MAINT) hoặc khôi phục hoạt động (AVAILABLE - AF-1).',
   })
   @ApiParam({ name: 'id', description: 'Mã UUID thiết bị cần cập nhật' })
   @ApiResponse({ status: 200, description: 'Cập nhật thiết bị thành công.' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy thiết bị để cập nhật (EX-02).' })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thiết bị để cập nhật (EX-02).',
+  })
   async updateFacility(
     @Param('id') id: string,
     @Body() dto: UpdateFacilityDto,
@@ -126,13 +149,20 @@ export class FacilitiesController {
   @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Xóa thiết bị khỏi danh mục hoạt động (UC-56.2: Delete Gym Facility)',
+    summary:
+      'Xóa thiết bị khỏi danh mục hoạt động (UC-56.2: Delete Gym Facility)',
     description:
       'Gỡ bỏ thiết bị hỏng / thanh lý khỏi danh sách hoạt động bằng soft-delete để bảo toàn dữ liệu lịch sử.',
   })
   @ApiParam({ name: 'id', description: 'Mã UUID thiết bị cần xóa' })
-  @ApiResponse({ status: 200, description: 'Xóa thiết bị thành công (soft delete).' })
-  @ApiResponse({ status: 404, description: 'Thiết bị không tồn tại hoặc đã bị xóa (EX-02).' })
+  @ApiResponse({
+    status: 200,
+    description: 'Xóa thiết bị thành công (soft delete).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Thiết bị không tồn tại hoặc đã bị xóa (EX-02).',
+  })
   async deleteFacility(
     @Param('id') id: string,
     @CurrentUser('sub') userId: string,
