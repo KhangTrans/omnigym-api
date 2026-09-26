@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -7,6 +7,8 @@ import {
 } from '@nestjs/swagger';
 import { TrainersService } from './trainers.service';
 import { TrainerProfileResponseDto } from './dto/trainer-profile-response.dto';
+import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
+import { TrainerQueryDto } from './dto/trainer-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -17,6 +19,29 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 @Controller('trainers')
 export class TrainersController {
   constructor(private readonly trainersService: TrainersService) {}
+
+  /**
+   * UC-05: View Trainers List (Public - Guest & Customer)
+   * BR-009: Chỉ HLV Active và duyệt chứng chỉ mới hiển thị
+   * BR-010: Tìm kiếm theo tên/chuyên môn, sắp xếp theo rating/kinh nghiệm
+   * BR-012: Ẩn thông tin liên hệ riêng tư
+   */
+  @Get()
+  @ApiOperation({
+    summary: 'Xem danh sách Huấn luyện viên cá nhân (UC-05: View Trainers List - Public)',
+    description:
+      'Cho phép khách vãng lai và hội viên tra cứu danh mục đội ngũ Huấn luyện viên cá nhân (PT), tìm kiếm theo tên hoặc chuyên môn, và sắp xếp theo đánh giá hoặc số năm kinh nghiệm.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách huấn luyện viên thành công.',
+    type: [PublicTrainerResponseDto],
+  })
+  async getPublicTrainers(
+    @Query() query: TrainerQueryDto,
+  ): Promise<PublicTrainerResponseDto[]> {
+    return this.trainersService.getPublicTrainers(query);
+  }
 
   /**
    * UC-43.2: View Trainer Profile

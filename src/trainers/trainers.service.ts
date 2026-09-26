@@ -12,6 +12,14 @@ import {
   TrainerProfileResponseDto,
   TrainerReviewDto,
 } from './dto/trainer-profile-response.dto';
+import {
+  PublicTrainerResponseDto,
+} from './dto/public-trainer-response.dto';
+import {
+  SortOrder,
+  TrainerQueryDto,
+  TrainerSortBy,
+} from './dto/trainer-query.dto';
 
 @Injectable()
 export class TrainersService {
@@ -286,4 +294,113 @@ export class TrainersService {
             ],
     };
   }
+
+  /**
+   * UC-05: View Trainers List (Public - Guest & Customer)
+   * BR-009: Chỉ HLV có tài khoản ACTIVE và đã duyệt bằng cấp mới hiển thị
+   * BR-010: Hỗ trợ tìm kiếm theo chuyên môn, sắp xếp theo rating, kinh nghiệm
+   * BR-012: Ẩn thông tin liên hệ cá nhân (số điện thoại, địa chỉ)
+   */
+  async getPublicTrainers(
+    query: TrainerQueryDto,
+  ): Promise<PublicTrainerResponseDto[]> {
+    this.logger.log(
+      `[UC-05] Tra cứu danh sách HLV công khai - Search: "${query.search || ''}", Chuyên môn: "${query.specialization || ''}", Sort: ${query.sortBy || 'rating'} (${query.sortOrder || 'desc'})`,
+    );
+
+    // Xây dựng điều kiện lọc
+    const whereClause: any = {
+      approval_status: 'APPROVED',
+      accounts: {
+        status: 'ACTIVE',
+      },
+      // BR-009: Có ít nhất một chứng chỉ đã được phê duyệt hợp lệ
+      certificates: {
+        some: {
+          status: cert_status_enum.APPROVED,
+        },
+      },
+    };
+
+    if (query.specialization && query.specialization.trim()) {
+      whereClause.specialization = {
+        contains: query.specialization.trim(),
+        mode: 'insensitive',
+      };
+    }
+
+    if (query.search && query.search.trim()) {
+      const keyword = query.search.trim();
+      whereClause.OR = [
+        {
+          fullName: {
+            contains: keyword,
+            mode: 'insensitive',
+          },
+        },
+        {
+          specialization: {
+            contains: keyword,
+            mode: 'insensitive',
+          },
+        },
+      ];
+    }
+
+    // Xác định thứ tự sắp xếp (BR-010)
+    let orderByClause: any = { ratingAvg: 'desc' };
+    const direction = query.sortOrder === SortOrder.ASC ? 'asc' : 'desc';
+
+    if (query.sortBy === TrainerSortBy.EXPERIENCE) {
+      orderByClause = { experience_years: direction };
+    } else if (query.sortBy === TrainerSortBy.NAME) {
+      orderByClause = { fullName: direction };
+    } else {
+      orderByClause = { ratingAvg: direction };
+    }
+
+    const rawTrainers = await this.prisma.trainer.findMany({
+      where: whereClause,
+      orderBy: orderByClause,
+      include: {
+        accounts: {
+          select: {
+            avatarUrl: true,
+          },
+        },
+        certificates: {
+          where: { status: cert_status_enum.APPROVED },
+          orderBy: { issueDate: 'desc' },
+          select: {
+            certificate_name: true,
+            issuingOrg: true,
+          },
+        },
+        _count: {
+          select: {
+            reviews: true,
+          },
+        },
+      },
+    });
+
+    return rawTrainers.map((t) => {
+      const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+      return {
+        id: t.id,
+        fullName: t.fullName,
+        avatarUrl: t.accounts?.avatarUrl || null,
+        specialization: t.specialization || 'Huấn luyện thể hình toàn diện',
+        experienceYears: t.experience_years ?? 3,
+        ratingAvg: Math.round(rating * 10) / 10,
+        totalReviews: t._count?.reviews ?? 0,
+        bio: t.bio,
+        verifiedCertificates: t.certificates.map((c) => ({
+          name: c.certificate_name,
+          issuingOrg: c.issuingOrg,
+        })),
+      };
+    });
+  }
 }
+
