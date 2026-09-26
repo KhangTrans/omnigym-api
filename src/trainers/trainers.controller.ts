@@ -1,13 +1,26 @@
-import { Controller, Get, Post, Body, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { TrainersService } from './trainers.service';
 import { TrainerProfileResponseDto } from './dto/trainer-profile-response.dto';
+import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
+import { TrainerQueryDto } from './dto/trainer-query.dto';
 import { RegisterTrainerDto } from './dto/register-trainer.dto';
+import { SendTrainerOtpDto } from './dto/send-trainer-otp.dto';
+import { VerifyTrainerOtpDto } from './dto/verify-trainer-otp.dto';
 import { UploadTrainerMediaDto } from './dto/upload-media.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -19,6 +32,30 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 @Controller('trainers')
 export class TrainersController {
   constructor(private readonly trainersService: TrainersService) {}
+
+  /**
+   * UC-05: View Trainers List (Public - Guest & Customer)
+   * BR-009: Chỉ HLV Active và duyệt chứng chỉ mới hiển thị
+   * BR-010: Tìm kiếm theo tên/chuyên môn, sắp xếp theo rating/kinh nghiệm
+   * BR-012: Ẩn thông tin liên hệ riêng tư
+   */
+  @Get()
+  @ApiOperation({
+    summary:
+      'Xem danh sách Huấn luyện viên cá nhân (UC-05: View Trainers List - Public)',
+    description:
+      'Cho phép khách vãng lai và hội viên tra cứu danh mục đội ngũ Huấn luyện viên cá nhân (PT), tìm kiếm theo tên hoặc chuyên môn, và sắp xếp theo đánh giá hoặc số năm kinh nghiệm.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách huấn luyện viên thành công.',
+    type: [PublicTrainerResponseDto],
+  })
+  async getPublicTrainers(
+    @Query() query: TrainerQueryDto,
+  ): Promise<PublicTrainerResponseDto[]> {
+    return this.trainersService.getPublicTrainers(query);
+  }
 
   /**
    * UC-43.2: View Trainer Profile
@@ -69,10 +106,88 @@ export class TrainersController {
   }
 
   /**
+   * UC-06: View Trainer Profile (Public - Guest & Customer)
+   * BR-011: Verified badges, rating score, completed sessions
+   * BR-012: Mask phone number, hide private address
+   */
+  @Get(':id')
+  @ApiOperation({
+    summary:
+      'Xem chi tiết hồ sơ Huấn luyện viên cá nhân (UC-06: View Trainer Profile - Public)',
+    description:
+      'Cho phép khách vãng lai và hội viên xem đầy đủ tiểu sử, số năm kinh nghiệm, bằng cấp chứng chỉ đã kiểm duyệt, đánh giá học viên và các gói huấn luyện PT mở bán.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy hồ sơ HLV hoặc HLV đã ngừng hoạt động (EX-01).',
+  })
+  async getPublicTrainerDetail(
+    @Param('id') id: string,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.getPublicTrainerDetail(id);
+  }
+
+  /**
    * UC-11: Register To Become a Trainer
    * Primary Actor: Guest
    * Business Rules: BR-013, BR-014, BR-Email-01
    */
+  /**
+   * Gửi mã OTP xác thực email đăng ký Huấn luyện viên
+   */
+  @Post('send-otp')
+  @ApiOperation({
+    summary: 'Gửi mã OTP xác thực email đăng ký Huấn luyện viên',
+    description:
+      'Gửi mã xác thực OTP 6 chữ số đến email của ứng viên Huấn luyện viên trước khi nộp hồ sơ.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Mã OTP đã được gửi thành công đến email ứng viên.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Định dạng email không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email đã tồn tại trong hệ thống.',
+  })
+  async sendTrainerOtp(@Body() dto: SendTrainerOtpDto) {
+    return this.trainersService.sendTrainerOtp(dto.email);
+  }
+
+  /**
+   * Xác thực mã OTP email đăng ký Huấn luyện viên
+   */
+  @Post('verify-otp')
+  @ApiOperation({
+    summary: 'Xác thực mã OTP email đăng ký Huấn luyện viên',
+    description: 'Xác thực mã 6 chữ số được gửi tới email của Huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xác thực mã OTP thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Mã OTP không chính xác hoặc đã hết hạn.',
+  })
+  async verifyTrainerOtp(@Body() dto: VerifyTrainerOtpDto) {
+    return this.trainersService.verifyTrainerOtp(dto.email, dto.otp);
+  }
+
   @Post('register')
   @ApiOperation({
     summary:
@@ -92,7 +207,8 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Địa chỉ email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03).',
+    description:
+      'Địa chỉ email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03).',
   })
   async registerTrainer(@Body() dto: RegisterTrainerDto) {
     return this.trainersService.registerTrainer(dto);

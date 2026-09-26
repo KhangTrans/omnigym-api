@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class TrainerCertificateDto {
   @ApiProperty({ example: 'b8b3db20-21a4-4ca8-9584-c8c3683f3e1a' })
@@ -24,6 +24,31 @@ export class TrainerCertificateDto {
 
   @ApiProperty({ example: 'APPROVED' })
   status: string;
+}
+
+export class TrainerReviewDto {
+  @ApiProperty({ example: 'c9a2db20-21a4-4ca8-9584-c8c3683f3e1b' })
+  id: string;
+
+  @ApiProperty({ example: 'Nguyễn Thu Hà' })
+  customerName: string;
+
+  @ApiProperty({ example: null, nullable: true })
+  customerAvatar: string | null;
+
+  @ApiProperty({ example: 5 })
+  rating: number;
+
+  @ApiProperty({
+    example: 'HLV rất nhiệt tình, hướng dẫn kỹ thuật chuẩn form.',
+  })
+  comment: string | null;
+
+  @ApiProperty({ example: 'Cảm ơn bạn đã tin tưởng!', nullable: true })
+  replyComment: string | null;
+
+  @ApiProperty({ example: '2026-09-18T10:30:00.000Z' })
+  createdAt: Date;
 }
 
 export class TrainerPackageDto {
@@ -83,6 +108,9 @@ export class TrainerProfileResponseDto {
   })
   ratingAvg: number;
 
+  @ApiPropertyOptional({ example: 126 })
+  reviewCount?: number;
+
   @ApiProperty({
     example: 164,
     description: 'BR-011: Tổng số buổi dạy thực tế đã hoàn thành',
@@ -107,4 +135,9 @@ export class TrainerProfileResponseDto {
   })
   packages: TrainerPackageDto[];
 
+  @ApiPropertyOptional({
+    type: [TrainerReviewDto],
+    description: 'Đánh giá gần đây từ học viên',
+  })
+  reviews?: TrainerReviewDto[];
 }
