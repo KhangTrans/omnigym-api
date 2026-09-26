@@ -26,31 +26,6 @@ export class TrainerCertificateDto {
   status: string;
 }
 
-export class TrainerReviewDto {
-  @ApiProperty({ example: 'c9a2db20-21a4-4ca8-9584-c8c3683f3e1b' })
-  id: string;
-
-  @ApiProperty({ example: 'Nguyễn Thu Hà' })
-  customerName: string;
-
-  @ApiProperty({ example: null, nullable: true })
-  customerAvatar: string | null;
-
-  @ApiProperty({ example: 5 })
-  rating: number;
-
-  @ApiProperty({
-    example: 'HLV rất nhiệt tình, hướng dẫn kỹ thuật chuẩn form.',
-  })
-  comment: string | null;
-
-  @ApiProperty({ example: 'Cảm ơn bạn đã tin tưởng!', nullable: true })
-  replyComment: string | null;
-
-  @ApiProperty({ example: '2026-09-18T10:30:00.000Z' })
-  createdAt: Date;
-}
-
 export class TrainerPackageDto {
   @ApiProperty({ example: 'd1e2db20-21a4-4ca8-9584-c8c3683f3e1c' })
   id: string;
@@ -64,8 +39,8 @@ export class TrainerPackageDto {
   @ApiProperty({ example: 90 })
   durationDays: number;
 
-  @ApiProperty({ example: 24 })
-  totalSessions: number;
+  @ApiProperty({ example: 24, nullable: true })
+  totalSessions: number | null;
 }
 
 export class TrainerProfileResponseDto {
@@ -108,9 +83,6 @@ export class TrainerProfileResponseDto {
   })
   ratingAvg: number;
 
-  @ApiProperty({ example: 126 })
-  reviewCount: number;
-
   @ApiProperty({
     example: 164,
     description: 'BR-011: Tổng số buổi dạy thực tế đã hoàn thành',
@@ -135,9 +107,4 @@ export class TrainerProfileResponseDto {
   })
   packages: TrainerPackageDto[];
 
-  @ApiProperty({
-    type: [TrainerReviewDto],
-    description: 'Đánh giá gần đây từ học viên',
-  })
-  reviews: TrainerReviewDto[];
 }

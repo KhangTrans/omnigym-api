@@ -102,14 +102,16 @@ class Package {
     +isActive: boolean
 }
 
-class TrainerReview {
-    +trev_id: string
-    +customerId: string
-    +trainerId: string
-    +rating: number
-    +comment: string
-    +reply_comment: string
-    +createdAt: Date
+class CustomerPackage {
+    +id: string
+    +cus_id: string
+    +pkg_id: string
+    +trn_id: string
+    +startDate: Date
+    +endDate: Date
+    +status: CustomerPackageStatus
+    +sessionsRemaining: number
+    +pricePaid: number
 }
 
 class WorkoutSession {
@@ -133,13 +135,11 @@ class TrainerProfileResponseDto <<DTO>> {
     +bio: string
     +approvalStatus: string
     +ratingAvg: number
-    +reviewCount: number
     +completedSessions: number
     +activeClients: number
     +joinedDate: Date
     +certificates: TrainerCertificateDto[]
     +packages: TrainerPackageDto[]
-    +reviews: TrainerReviewDto[]
 }
 
 class TrainerCertificateDto <<DTO>> {
@@ -158,16 +158,6 @@ class TrainerPackageDto <<DTO>> {
     +price: number
     +durationDays: number
     +totalSessions: number
-}
-
-class TrainerReviewDto <<DTO>> {
-    +id: string
-    +customerName: string
-    +customerAvatar: string
-    +rating: number
-    +comment: string
-    +replyComment: string
-    +createdAt: Date
 }
 
 ' --- ENUMS ---
@@ -201,6 +191,12 @@ enum PackageType <<enumeration>> {
     PT
 }
 
+enum CustomerPackageStatus <<enumeration>> {
+    ACTIVE
+    EXPIRED
+    CANCELLED
+}
+
 enum SessionStatus <<enumeration>> {
     SCHEDULED
     IN_PROGRESS
@@ -225,21 +221,20 @@ TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> TrainerProfileResponseDto
 TrainerProfileResponseDto *-- TrainerCertificateDto
 TrainerProfileResponseDto *-- TrainerPackageDto
-TrainerProfileResponseDto *-- TrainerReviewDto
 
 ' === DEPENDENCY: Repository thao tác trên Entities ===
 TrainerRepository ..> Trainer
 TrainerRepository ..> Account
 TrainerRepository ..> TrainerCertificate
 TrainerRepository ..> Package
-TrainerRepository ..> TrainerReview
+TrainerRepository ..> CustomerPackage
 TrainerRepository ..> WorkoutSession
 
 ' === ENTITY RELATIONSHIPS ===
 Account "1" -- "1" Trainer
 Trainer "1" *-- "0..*" TrainerCertificate
-Trainer "1" o-- "0..*" TrainerReview
 Trainer "1" o-- "0..*" WorkoutSession
+Trainer "1" o-- "0..*" CustomerPackage
 RolesGuard ..> Role
 
 ' === AGGREGATION: Entity tham chiếu Enum ===
@@ -247,5 +242,6 @@ Account o-- AccountStatus
 Trainer o-- TrainerStatus
 TrainerCertificate o-- CertStatus
 Package o-- PackageType
+CustomerPackage o-- CustomerPackageStatus
 WorkoutSession o-- SessionStatus
 @enduml
