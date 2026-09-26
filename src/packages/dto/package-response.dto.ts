@@ -51,6 +51,22 @@ export class PackageResponseDto {
     example: '12 tháng (1 năm)',
   })
   durationDisplay?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mô tả tổng quan giá trị và đối tượng phù hợp của gói thẻ hội viên',
+    example: 'Phù hợp với sinh viên và người mới bắt đầu',
+  })
+  description?: string;
+
+  @ApiPropertyOptional({
+    description: 'Danh sách các quyền lợi và đặc quyền hội viên chi tiết cấu hình từ hệ thống',
+    type: [String],
+    example: [
+      'Khu tạ tự do (Free Weights)',
+      'Bãi đỗ xe ô tô & xe máy miễn phí',
+    ],
+  })
+  benefits?: string[];
 }
 
 export class PackagePolicyItemDto {
@@ -68,23 +84,6 @@ export class PackagePolicyItemDto {
 }
 
 export class PackageDetailResponseDto extends PackageResponseDto {
-  @ApiPropertyOptional({
-    description: 'Mô tả tổng quan giá trị và đối tượng phù hợp của gói thẻ hội viên',
-    example: 'Gói thẻ hội viên tiêu chuẩn đáp ứng trọn vẹn nhu cầu rèn luyện thể hình...',
-  })
-  description?: string;
-
-  @ApiPropertyOptional({
-    description: 'Danh sách các quyền lợi và đặc quyền hội viên chi tiết',
-    type: [String],
-    example: [
-      'Tập luyện không giới hạn khung giờ',
-      'Điểm danh FaceID AI & quét mã QR',
-      'Tủ đồ Smart Locker và phòng tắm nóng lạnh',
-    ],
-  })
-  benefits?: string[];
-
   @ApiPropertyOptional({
     description: 'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
     type: [String],

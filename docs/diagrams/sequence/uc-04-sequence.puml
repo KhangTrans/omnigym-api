@@ -1,114 +1,51 @@
-@startuml
-title UC-04: View Package Detail
+@startuml uc-04-sequence
+autonumber
+skinparam backgroundColor #FFFFFF
+skinparam handwritten false
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
 
-actor "Guest / Customer" as User
-participant "PackageDetailPage" as Boundary
-participant "PackagesIdRouter" as Router
-participant "PackagesController" as Controller
-participant "PackagesService" as Service
-participant "PrismaService" as Repo
-participant "Package" as Model
-database "PostgreSQL Database" as DB
+actor "Khách vãng lai / Hội viên\n(Guest / Customer)" as User #LightBlue
+boundary "Web Browser\n(Next.js Client)" as Frontend #LightGreen
+control "API Proxy Route\n(/api/packages/[id])" as Proxy #Wheat
+control "PackagesController\n(NestJS)" as Controller #LightPink
+participant "PackagesService" as Service #Orange
+database "PostgreSQL\n(Supabase DB)" as DB #LightCyan
 
-User -> Boundary : 1. Click package card / Navigate to /cua-hang/[id]
-activate User
-activate Boundary
+User -> Frontend : 1. Bấm "Chi tiết" hoặc "Đăng ký" tại thẻ gói tập (/goi-tap)
+activate Frontend
 
-Boundary -> Boundary : 1.1. Extract packageId from route params
-activate Boundary
-deactivate Boundary
+Frontend -> Proxy : 2. GET /api/packages/{packageId}
+activate Proxy
 
-Boundary -> Router : 2. GET /api/packages/{id}
-activate Router
-
-Router -> Controller : 3. getPackageDetail(id)
+Proxy -> Controller : 3. GET /api/packages/{packageId}
 activate Controller
 
-Controller -> Service : 4. getPackageById(id)
+Controller -> Service : 4. getPackageById(packageId)
 activate Service
 
-Service -> Repo : 5. package.findUnique({ where: { id } })
-activate Repo
-
-Repo -> Model : 5.1. Query Package By ID
-activate Model
-
-Model -> DB : 5.1.1. Execute SELECT * FROM packages\nWHERE pkg_id = $1 LIMIT 1
+Service -> DB : 5. prisma.package.findUnique({ where: { id: packageId } })
 activate DB
+DB --> Service : 6. Trả về bản ghi gói tập (hoặc null)
+deactivate DB
 
-alt EX-02: Database Connection / Server Error [Nhánh lỗi hệ thống]
-    DB --> Model : 5.1.2. Throw Connection / Query Error
-    deactivate DB
-    Model --> Repo : 5.1.3. Propagate Database Error
-    deactivate Model
-    Repo --> Service : 5.2. Propagate Error
-    deactivate Repo
-    Service --> Controller : 5.3. Throw InternalServerErrorException
+alt Bản ghi không tồn tại hoặc isActive == false (EX-01)
+    Service --> Controller : 7. Trả về null
+    Controller --> Proxy : 8. HTTP 404 Not Found
+    Proxy --> Frontend : 9. HTTP 404
+    Frontend --> User : 10. Hiển thị thông báo "Gói thẻ không tồn tại hoặc đã ngừng mở bán"
+else Bản ghi hợp lệ và isActive == true
+    Service -> Service : 11. Trích xuất 100% dữ liệu thực tế do Admin cấu hình\n(description, benefits, facilityPrivileges, termsAndPolicies)
+    Service --> Controller : 12. Trả về PackageDetailResponseDto
     deactivate Service
-    Controller --> Router : 5.4. Return HTTP 500 Server Error
+    Controller --> Proxy : 13. HTTP 200 OK (JSON dữ liệu chi tiết gói)
     deactivate Controller
-    Router --> Boundary : 5.5. Return HTTP 500
-    deactivate Router
-    Boundary --> User : 5.6. Display Error Alert & Retry Button (EX-02)
-    deactivate Boundary
-    deactivate User
-
-else Normal Query Success [Tiếp tục luồng xử lý]
-    activate User
-    activate Boundary
-    activate Router
-    activate Controller
-    activate Service
-    activate Repo
-    activate Model
-    activate DB
-
-    DB --> Model : 5.1.2. Return Package Record / Null
-    deactivate DB
-    Model --> Repo : 5.1.3. Return Package Entity / Null
-    deactivate Model
-    Repo --> Service : 5.2. Return Package Record / Null
-    deactivate Repo
-
-    alt EX-01: Package Not Found or Inactive (pkg == null || !pkg.isActive)
-        Service --> Controller : 6. Return null
-        activate Service
-        deactivate Service
-        Controller -> Controller : 6.1. Throw NotFoundException (EX-01)
-        activate Controller
-        deactivate Controller
-        Controller --> Router : 6.2. Return HTTP 404 Not Found
-        deactivate Controller
-        Router --> Boundary : 6.3. Forward HTTP 404
-        deactivate Router
-        Boundary --> User : 6.4. Display "Gói thẻ không tồn tại hoặc đã ngừng phát hành" & Link to Store (EX-01)
-        deactivate Boundary
-        deactivate User
-
-    else Package Exists and Active (Normal Flow)
-        activate User
-        activate Boundary
-        activate Router
-        activate Controller
-        activate Service
-
-        Service -> Service : 7. Calculate Discount (discountPercent, savedAmount)\n& Build Benefits, Facility Privileges, Terms & Policies
-        activate Service
-        deactivate Service
-
-        Service --> Controller : 8. Return PackageDetailResponseDto
-        deactivate Service
-
-        Controller --> Router : 9. Return HTTP 200 OK (PackageDetailResponseDto)
-        deactivate Controller
-
-        Router --> Boundary : 10. Forward HTTP 200 OK JSON Data
-        deactivate Router
-
-        Boundary --> User : 11. Render Package Detail Screen\n(Hero Card, Benefits Grid, Facility Specs, Policies & Sticky Checkout Card)
-        deactivate Boundary
-        deactivate User
-    end
+    Proxy --> Frontend : 14. HTTP 200 OK
+    deactivate Proxy
+    Frontend --> User : 15. Render giao diện chi tiết gói tập (/goi-tap/[id])
+    deactivate Frontend
 end
 
 @enduml

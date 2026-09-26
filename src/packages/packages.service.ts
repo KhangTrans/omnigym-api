@@ -80,6 +80,8 @@ export class PackagesService {
       totalSessions: pkg.totalSessions,
       isActive: pkg.isActive,
       durationDisplay: this.formatDuration(pkg.durationDays),
+      description: pkg.description?.trim() || undefined,
+      benefits: Array.isArray(pkg.benefits) ? (pkg.benefits as string[]) : [],
     }));
   }
 
@@ -99,82 +101,12 @@ export class PackagesService {
     const durationDays = pkg.durationDays;
     const durationDisplay = this.formatDuration(durationDays);
 
-    // Tính toán chiết khấu tiết kiệm so với mức giá tháng cơ sở (350.000 VNĐ / 30 ngày)
-    const baseMonthlyRate = 350000;
-    const months = Math.round(durationDays / 30);
-    let originalPrice: number | undefined;
-    let discountPercent: number | undefined;
-    let savedAmount: number | undefined;
-
-    if (months > 1) {
-      const calcOriginal = baseMonthlyRate * months;
-      if (price < calcOriginal) {
-        originalPrice = calcOriginal;
-        savedAmount = calcOriginal - price;
-        discountPercent = Math.round((savedAmount / calcOriginal) * 100);
-      }
-    }
-
-    // Ưu tiên lấy 100% dữ liệu do Admin quản lý từ Database nếu có
-    let description = pkg.description?.trim();
-    if (!description) {
-      if (durationDays <= 30) {
-        description =
-          'Gói thẻ hội viên 1 tháng lý tưởng để làm quen không gian tập luyện hiện đại, trải nghiệm đầy đủ trang thiết bị và dịch vụ chuẩn quốc tế của OmniGym.';
-      } else if (durationDays <= 90) {
-        description =
-          'Gói thẻ hội viên 3 tháng giúp bạn xây dựng thói quen tập luyện kiên trì, định hình vóc dáng với chi phí tối ưu, tiết kiệm so với đăng ký từng tháng.';
-      } else if (durationDays <= 180) {
-        description =
-          'Gói thẻ hội viên bán niên 6 tháng mang đến lộ trình bứt phá thể lực và chuyển hóa vóc dáng rõ rệt cùng nhiều đặc quyền ưu đãi dành cho hội viên thân thiết.';
-      } else {
-        description =
-          'Gói thẻ hội viên toàn diện 12 tháng cao cấp nhất tại OmniGym, cam kết đồng hành lâu dài cùng sức khỏe của bạn với mức chiết khấu tiết kiệm cao nhất và trọn vẹn đặc quyền VIP.';
-      }
-    }
-
-    // Ưu tiên danh sách quyền lợi do Admin thiết lập trong Database
-    let benefits: string[] = [];
-    if (Array.isArray(pkg.benefits) && pkg.benefits.length > 0) {
-      benefits = pkg.benefits as string[];
-    } else {
-      benefits = [
-        'Tập luyện không giới hạn khung giờ (Mở cửa 05:30 - 22:00 tất cả các ngày trong tuần)',
-        'Hệ thống điểm danh tự động bằng nhận diện khuôn mặt FaceID AI & quét mã QR hiện đại',
-        'Toàn quyền sử dụng toàn bộ máy tập khối chuyên sâu, khu vực tạ tự do (Free Weights) và khu Cardio',
-        'Miễn phí sử dụng hệ thống tủ đồ cá nhân thông minh (Smart Locker) bảo mật cao',
-        'Miễn phí dịch vụ phòng tắm nóng lạnh, máy sấy tóc và nước uống tinh khiết',
-        'Đo và phân tích chỉ số thành phần cơ thể InBody định kỳ (Cân nặng, cơ, mỡ, BMI, BMR)',
-      ];
-
-      if (durationDays >= 180) {
-        benefits.push(
-          'Được bảo lưu thời hạn thẻ tối đa 30 ngày khi có nhu cầu chính đáng (công tác, sức khỏe)',
-        );
-        benefits.push(
-          'Tặng 01 buổi tư vấn định hướng lộ trình tập luyện và dinh dưỡng cùng Huấn luyện viên chuyên nghiệp',
-        );
-      } else if (durationDays >= 90) {
-        benefits.push('Hỗ trợ bảo lưu thẻ tối đa 15 ngày theo quy định phòng tập');
-      }
-    }
-
-    // Ưu tiên danh sách đặc quyền cơ sở vật chất do Admin thiết lập trong Database
-    let facilityPrivileges: string[] = [];
-    if (
-      Array.isArray(pkg.facilityPrivileges) &&
-      pkg.facilityPrivileges.length > 0
-    ) {
-      facilityPrivileges = pkg.facilityPrivileges as string[];
-    } else {
-      facilityPrivileges = [
-        'Khu vực Tạ Tự Do (Free Weights Zone): Đầy đủ tạ đơn Dumbbells, tạ đòn Barbells, ghế Bench, Power Racks',
-        'Khu vực Máy Kháng Lực (Strength Machines): Hệ thống máy khối Selectorized & Plate-Loaded hiện đại',
-        'Khu vực Tim Mạch (Cardio Zone): Máy chạy bộ điện, xe đạp trượt tuyết Elliptical, máy leo thang Stairmaster',
-        'Khu vực Vận Động Tự Do (Functional & Stretching Zone): Thảm tập Yoga, bóng tạ Kettlebell, dây kháng lực',
-        'Khu vực Tiện Ích: Phòng thay đồ tiện nghi, tủ locker thông minh, phòng tắm nóng lạnh riêng biệt',
-      ];
-    }
+    // 100% dữ liệu thực tế từ Database do Admin quản lý - Tuyệt đối không dùng dữ liệu cứng (fallback)
+    const description = pkg.description?.trim() || undefined;
+    const benefits = Array.isArray(pkg.benefits) ? (pkg.benefits as string[]) : [];
+    const facilityPrivileges = Array.isArray(pkg.facilityPrivileges)
+      ? (pkg.facilityPrivileges as string[])
+      : [];
 
     const termsAndPolicies = [
       {
@@ -214,9 +146,6 @@ export class PackagesService {
       benefits,
       facilityPrivileges,
       termsAndPolicies,
-      originalPrice,
-      discountPercent,
-      savedAmount,
     };
   }
 
