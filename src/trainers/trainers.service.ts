@@ -10,7 +10,6 @@ import {
   TrainerCertificateDto,
   TrainerPackageDto,
   TrainerProfileResponseDto,
-  TrainerReviewDto,
 } from './dto/trainer-profile-response.dto';
 
 @Injectable()
@@ -23,7 +22,7 @@ export class TrainersService {
    * Helper function implementing BR-012: Mask personal phone number
    */
   private maskPhone(phone?: string | null): string {
-    if (!phone) return '090****456';
+    if (!phone) return '***';
     const trimmed = phone.trim();
     if (trimmed.length < 7) return '***';
     const start = trimmed.slice(0, 3);
@@ -57,22 +56,6 @@ export class TrainersService {
           where: { status: cert_status_enum.APPROVED },
           orderBy: { issueDate: 'desc' },
         },
-        reviews: {
-          include: {
-            customer: {
-              select: {
-                fullName: true,
-                accounts: {
-                  select: {
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 6,
-        },
       },
     });
 
@@ -93,22 +76,6 @@ export class TrainersService {
           certificates: {
             where: { status: cert_status_enum.APPROVED },
             orderBy: { issueDate: 'desc' },
-          },
-          reviews: {
-            include: {
-              customer: {
-                select: {
-                  fullName: true,
-                  accounts: {
-                    select: {
-                      avatarUrl: true,
-                    },
-                  },
-                },
-              },
-            },
-            orderBy: { createdAt: 'desc' },
-            take: 6,
           },
         },
       });
@@ -141,7 +108,7 @@ export class TrainersService {
       },
     });
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
-    const activeClientsCount = uniqueClients.size || 5;
+    const activeClientsCount = uniqueClients.size;
 
     // Gói tập PT mở bán
     const rawPackages = await this.prisma.package.findMany({
@@ -173,117 +140,24 @@ export class TrainersService {
       }),
     );
 
-    // Đánh giá gần đây từ học viên
-    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
-      id: rev.trev_id,
-      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
-      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
-      rating: rev.rating,
-      comment: rev.comment,
-      replyComment: rev.reply_comment,
-      createdAt: rev.createdAt,
-    }));
-
-    // Tổng số đánh giá và điểm trung bình
-    const totalReviews = await this.prisma.trainerReview.count({
-      where: { trainerId },
-    });
-
-    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 4.8;
+    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
 
     return {
       id: trainer.id,
-      fullName: trainer.fullName || 'Huấn luyện viên OmniGym',
-      email: trainer.accounts?.email || 'trainer@omnigym.vn',
+      fullName: trainer.fullName,
+      email: trainer.accounts?.email || '',
       phone: this.maskPhone(trainer.accounts?.phone),
       avatarUrl: trainer.accounts?.avatarUrl || null,
-      specialization:
-        trainer.specialization || 'Tăng cơ, Giảm mỡ, Phục hồi chức năng',
-      experienceYears: trainer.experience_years ?? 4,
-      bio:
-        trainer.bio ||
-        'Hơn 4 năm kinh nghiệm đồng hành và huấn luyện cá nhân chuyên sâu. Chuyên xây dựng lộ trình tăng cơ, giảm mỡ bền vững và phục hồi thể lực sau chấn thương.',
+      specialization: trainer.specialization || null,
+      experienceYears: trainer.experience_years ?? 0,
+      bio: trainer.bio || null,
       approvalStatus: trainer.approval_status,
       ratingAvg: Math.round(ratingAvg * 10) / 10,
-      reviewCount: totalReviews || 126,
-      completedSessions: completedSessions || 164,
+      completedSessions,
       activeClients: activeClientsCount,
-      joinedDate: trainer.accounts?.createdAt || new Date('2024-03-01'),
-      certificates:
-        certificates.length > 0
-          ? certificates
-          : [
-              {
-                id: 'cert-mock-1',
-                name: 'NASM Certified Personal Trainer',
-                issuer: 'National Academy of Sports Medicine (NASM)',
-                certificateUrl: null,
-                issueDate: new Date('2022-04-15'),
-                expiryDate: new Date('2026-04-15'),
-                status: 'APPROVED',
-                      },
-              {
-                id: 'cert-mock-2',
-                name: 'Precision Nutrition Level 1 (PN1)',
-                issuer: 'Precision Nutrition',
-                certificateUrl: null,
-                issueDate: new Date('2023-08-20'),
-                expiryDate: new Date('2027-08-20'),
-                status: 'APPROVED',
-                      },
-            ],
-      packages:
-        packages.length > 0
-          ? packages
-          : [
-              {
-                id: 'pkg-pt-12',
-                name: 'Gói PT Kèm Riêng 1:1 - 12 Buổi',
-                price: 7200000,
-                durationDays: 45,
-                totalSessions: 12,
-              },
-              {
-                id: 'pkg-pt-24',
-                name: 'Gói PT Chuyển Hóa Cơ Thể - 24 Buổi',
-                price: 13500000,
-                durationDays: 90,
-                totalSessions: 24,
-              },
-              {
-                id: 'pkg-pt-36',
-                name: 'Gói PT Toàn Diện Master - 36 Buổi',
-                price: 18900000,
-                durationDays: 120,
-                totalSessions: 36,
-              },
-            ],
-      reviews:
-        reviews.length > 0
-          ? reviews
-          : [
-              {
-                id: 'rev-mock-1',
-                customerName: 'Nguyễn Thu Hà',
-                customerAvatar: null,
-                rating: 5,
-                comment:
-                  'HLV hướng dẫn rất có tâm, sửa dáng chuẩn từng hiệp tập. Sau 2 tháng giảm được 4kg mỡ và thấy cơ thể săn chắc hơn hẳn.',
-                replyComment:
-                  'Cảm ơn Hà nhé! Cố gắng duy trì lịch tập đều đặn nha.',
-                createdAt: new Date('2026-09-18T10:30:00.000Z'),
-              },
-              {
-                id: 'rev-mock-2',
-                customerName: 'Lê Quốc Bảo',
-                customerAvatar: null,
-                rating: 5,
-                comment:
-                  'Giáo án thiết kế cá nhân hóa rất phù hợp với người bị đau thắt lưng như mình. HLV kiên nhẫn và giải thích cơ chế rất kỹ.',
-                replyComment: null,
-                createdAt: new Date('2026-09-14T14:15:00.000Z'),
-              },
-            ],
+      joinedDate: trainer.accounts?.createdAt || new Date(),
+      certificates,
+      packages,
     };
   }
 }
