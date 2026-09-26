@@ -32,7 +32,8 @@ export class CreateTrainerCertificateDto {
   issuingOrg: string;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/certs/nasm_cert.jpg',
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/certs/nasm_cert.jpg',
     description: 'Đường dẫn ảnh/tài liệu scan chứng chỉ',
   })
   @IsString({ message: 'Đường dẫn ảnh chứng chỉ phải là chuỗi ký tự.' })
@@ -78,7 +79,8 @@ export class RegisterTrainerDto {
   @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
   @IsNotEmpty({ message: 'Số điện thoại không được để trống.' })
   @Matches(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, {
-    message: 'Số điện thoại không hợp lệ (Ví dụ: 0912345678 hoặc +84912345678).',
+    message:
+      'Số điện thoại không hợp lệ (Ví dụ: 0912345678 hoặc +84912345678).',
   })
   phone: string;
 
@@ -90,6 +92,14 @@ export class RegisterTrainerDto {
   @IsNotEmpty({ message: 'Mật khẩu không được để trống.' })
   @MinLength(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự.' })
   password: string;
+
+  @ApiPropertyOptional({
+    example: '123456',
+    description: 'Mã xác thực OTP gửi về email ứng viên',
+  })
+  @IsString({ message: 'Mã OTP phải là chuỗi ký tự.' })
+  @IsOptional()
+  otp?: string;
 
   @ApiPropertyOptional({
     example: 'Gym, Tăng cơ giảm mỡ, Thể hình chuyên nghiệp',
@@ -110,7 +120,8 @@ export class RegisterTrainerDto {
   experience_years?: number;
 
   @ApiPropertyOptional({
-    example: 'HLV chuyên sâu về Calisthenics và Bodybuilding với hơn 3 năm kinh nghiệm kèm 1-1.',
+    example:
+      'HLV chuyên sâu về Calisthenics và Bodybuilding với hơn 3 năm kinh nghiệm kèm 1-1.',
     description: 'Tiểu sử / Giới thiệu bản thân',
   })
   @IsString({ message: 'Tiểu sử phải là chuỗi ký tự.' })
@@ -118,7 +129,8 @@ export class RegisterTrainerDto {
   bio?: string;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/avatars/trainer_face.jpg',
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/avatars/trainer_face.jpg',
     description: 'Ảnh chân dung rõ gương mặt của ứng viên HLV',
   })
   @IsString({ message: 'Đường dẫn ảnh gương mặt phải là chuỗi ký tự.' })
@@ -134,7 +146,8 @@ export class RegisterTrainerDto {
   identity_number?: string;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd/cccd_front.jpg',
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/cccd/cccd_front.jpg',
     description: 'Ảnh mặt trước thẻ Căn cước công dân (CCCD)',
   })
   @IsString({ message: 'Đường dẫn ảnh CCCD mặt trước phải là chuỗi ký tự.' })
@@ -142,7 +155,8 @@ export class RegisterTrainerDto {
   identity_card_front?: string;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd/cccd_back.jpg',
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/cccd/cccd_back.jpg',
     description: 'Ảnh mặt sau thẻ Căn cước công dân (CCCD)',
   })
   @IsString({ message: 'Đường dẫn ảnh CCCD mặt sau phải là chuỗi ký tự.' })
@@ -156,7 +170,8 @@ export class RegisterTrainerDto {
   })
   @IsArray({ message: 'Danh sách chứng chỉ phải là một mảng.' })
   @ArrayMinSize(1, {
-    message: 'BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.',
+    message:
+      'BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.',
   })
   @ValidateNested({ each: true })
   @Type(() => CreateTrainerCertificateDto)

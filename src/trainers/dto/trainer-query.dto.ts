@@ -22,7 +22,8 @@ export class TrainerQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo từ khóa chuyên môn (vd: Tăng Cơ, Giảm Mỡ, Pilates, Yoga...)',
+    description:
+      'Lọc theo từ khóa chuyên môn (vd: Tăng Cơ, Giảm Mỡ, Pilates, Yoga...)',
     example: 'Tăng Cơ',
   })
   @IsOptional()

@@ -58,7 +58,8 @@ export class PublicTrainerResponseDto {
   totalReviews!: number;
 
   @ApiPropertyOptional({
-    description: 'Đoạn giới thiệu ngắn về phong cách huấn luyện và triết lý rèn luyện',
+    description:
+      'Đoạn giới thiệu ngắn về phong cách huấn luyện và triết lý rèn luyện',
     example: 'Tốt nghiệp Đại học Thể dục Thể thao...',
   })
   bio?: string | null;

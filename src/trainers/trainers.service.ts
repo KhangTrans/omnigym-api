@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { RedisService } from '../redis/redis.service';
 import {
   cert_status_enum,
   trainer_status_enum,
@@ -22,9 +23,7 @@ import {
   TrainerProfileResponseDto,
   TrainerReviewDto,
 } from './dto/trainer-profile-response.dto';
-import {
-  PublicTrainerResponseDto,
-} from './dto/public-trainer-response.dto';
+import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
 import {
   SortOrder,
   TrainerQueryDto,
@@ -40,6 +39,7 @@ export class TrainersService {
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
     private readonly cloudinaryService: CloudinaryService,
+    private readonly redisService: RedisService,
   ) {}
 
   /**
@@ -58,79 +58,88 @@ export class TrainersService {
    * UC-06: View Trainer Profile (Public - Guest & Customer)
    * Tra cứu chi tiết hồ sơ HLV theo ID công khai
    */
-  async getPublicTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto> {
-    this.logger.log(`[UC-06] Tra cứu chi tiết hồ sơ HLV công khai ID: ${trainerId}`);
+  async getPublicTrainerDetail(
+    trainerId: string,
+  ): Promise<TrainerProfileResponseDto> {
+    this.logger.log(
+      `[UC-06] Tra cứu chi tiết hồ sơ HLV công khai ID: ${trainerId}`,
+    );
 
     // TỐI ƯU HIỆU NĂNG: Chạy song song tất cả các câu truy vấn độc lập
-    const [trainer, completedSessions, activePackages, rawPackages, totalReviews] =
-      await Promise.all([
-        this.prisma.trainer.findFirst({
-          where: {
-            id: trainerId,
-            approval_status: 'APPROVED',
-            accounts: {
-              status: 'ACTIVE',
+    const [
+      trainer,
+      completedSessions,
+      activePackages,
+      rawPackages,
+      totalReviews,
+    ] = await Promise.all([
+      this.prisma.trainer.findFirst({
+        where: {
+          id: trainerId,
+          approval_status: 'APPROVED',
+          accounts: {
+            status: 'ACTIVE',
+          },
+        },
+        include: {
+          accounts: {
+            select: {
+              id: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
             },
           },
-          include: {
-            accounts: {
-              select: {
-                id: true,
-                email: true,
-                phone: true,
-                avatarUrl: true,
-                status: true,
-                createdAt: true,
-              },
-            },
-            certificates: {
-              where: { status: cert_status_enum.APPROVED },
-              orderBy: { issueDate: 'desc' },
-            },
-            reviews: {
-              include: {
-                customer: {
-                  select: {
-                    fullName: true,
-                    accounts: {
-                      select: {
-                        avatarUrl: true,
-                      },
+          certificates: {
+            where: { status: cert_status_enum.APPROVED },
+            orderBy: { issueDate: 'desc' },
+          },
+          reviews: {
+            include: {
+              customer: {
+                select: {
+                  fullName: true,
+                  accounts: {
+                    select: {
+                      avatarUrl: true,
                     },
                   },
                 },
               },
-              orderBy: { createdAt: 'desc' },
-              take: 10,
             },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
           },
-        }),
-        this.prisma.workoutSession.count({
-          where: {
-            trn_id: trainerId,
-            status: session_status_enum.COMPLETED,
-          },
-        }),
-        this.prisma.customer_packages.findMany({
-          where: {
-            trn_id: trainerId,
-            status: customer_package_status_enum.ACTIVE,
-          },
-          select: {
-            cus_id: true,
-          },
-        }),
-        this.prisma.package.findMany({
-          where: {
-            type: package_type_enum.PT,
-            isActive: true,
-          },
-          orderBy: { price: 'asc' },
-        }),
-        this.prisma.trainerReview.count({
-          where: { trainerId },
-        }),
-      ]);
+        },
+      }),
+      this.prisma.workoutSession.count({
+        where: {
+          trn_id: trainerId,
+          status: session_status_enum.COMPLETED,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+      this.prisma.package.findMany({
+        where: {
+          type: package_type_enum.PT,
+          isActive: true,
+        },
+        orderBy: { price: 'asc' },
+      }),
+      this.prisma.trainerReview.count({
+        where: { trainerId },
+      }),
+    ]);
 
     if (!trainer) {
       throw new NotFoundException(
@@ -448,8 +457,112 @@ export class TrainersService {
    *  - EX-01: Thiếu thông tin bắt buộc / sai format (được ValidatePipe xử lý).
    *  - EX-03: Trùng lặp thông tin email / số điện thoại -> ConflictException.
    */
+
+  /**
+   * Gửi mã OTP xác thực email đăng ký Huấn luyện viên
+   */
+  async sendTrainerOtp(email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      throw new BadRequestException('Định dạng email không hợp lệ.');
+    }
+
+    const checkAccount = await this.prisma.account.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+    if (checkAccount) {
+      throw new ConflictException(
+        'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+      );
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const redisKey = `trainer:register:otp:${normalizedEmail}`;
+    const saved = await this.redisService.set(redisKey, otp, 300);
+    if (!saved) {
+      throw new BadRequestException(
+        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+      );
+    }
+
+    const emailSent = await this.mailService.sendOtpMail(normalizedEmail, otp);
+    if (!emailSent) {
+      await this.redisService.del(redisKey);
+      throw new BadRequestException(
+        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+      );
+    }
+
+    return {
+      message:
+        'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
+      email: normalizedEmail,
+    };
+  }
+
+  /**
+   * Xác thực mã OTP email của Huấn luyện viên
+   */
+  async verifyTrainerOtp(email: string, otp: string) {
+    if (!email || !otp) {
+      throw new BadRequestException('Email và mã OTP không được để trống.');
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const cleanOtp = String(otp).trim();
+    const redisKey = `trainer:register:otp:${normalizedEmail}`;
+
+    const cachedOtp = await this.redisService.get<string>(redisKey);
+    if (!cachedOtp) {
+      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    if (String(cachedOtp).trim() !== cleanOtp) {
+      throw new BadRequestException('Mã OTP không chính xác.');
+    }
+
+    // Đánh dấu email đã được xác thực thành công trong Redis (TTL 15 phút = 900s)
+    await this.redisService.set(
+      `trainer:register:verified:${normalizedEmail}`,
+      'true',
+      900,
+    );
+    await this.redisService.del(redisKey);
+
+    return {
+      message: 'Xác thực mã OTP thành công.',
+      verified: true,
+      email: normalizedEmail,
+    };
+  }
+
   async registerTrainer(dto: RegisterTrainerDto) {
-    this.logger.log(`[UC-11] Processing trainer registration for: ${dto.email}`);
+    this.logger.log(
+      `[UC-11] Processing trainer registration for: ${dto.email}`,
+    );
+
+    // 0. Kiểm tra xác thực email bằng mã OTP
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const verifiedKey = `trainer:register:verified:${normalizedEmail}`;
+    const isEmailVerified = await this.redisService.get<string>(verifiedKey);
+    if (!isEmailVerified) {
+      if (dto.otp) {
+        const redisKey = `trainer:register:otp:${normalizedEmail}`;
+        const cachedOtp = await this.redisService.get<string>(redisKey);
+        if (!cachedOtp || String(cachedOtp).trim() !== String(dto.otp).trim()) {
+          throw new BadRequestException(
+            'Mã OTP xác thực email không hợp lệ hoặc đã hết hạn.',
+          );
+        }
+        await this.redisService.del(redisKey);
+      } else {
+        throw new BadRequestException(
+          'Vui lòng xác thực email bằng mã OTP trước khi nộp hồ sơ.',
+        );
+      }
+    }
 
     // 1. Kiểm tra trùng lặp email (EX-03)
     const existingAccountByEmail = await this.prisma.account.findUnique({
@@ -550,7 +663,9 @@ export class TrainersService {
           specialization: dto.specialization ? dto.specialization.trim() : null,
           experience_years: dto.experience_years ?? 0,
           bio: dto.bio ? dto.bio.trim() : null,
-          identity_number: dto.identity_number ? dto.identity_number.trim() : null,
+          identity_number: dto.identity_number
+            ? dto.identity_number.trim()
+            : null,
           identity_card_front: identityCardFront,
           identity_card_back: identityCardBack,
           approval_status: trainer_status_enum.PENDING,
@@ -588,6 +703,8 @@ export class TrainersService {
       );
     }
 
+    await this.redisService.del(verifiedKey);
+
     this.logger.log(
       `[UC-11] Trainer application created successfully for user ${result.account.id}`,
     );
@@ -613,8 +730,13 @@ export class TrainersService {
   /**
    * Tải ảnh lên Cloudinary từ thiết bị (Chân dung, CCCD, Bằng cấp)
    */
-  async uploadTrainerMedia(fileData: string, folder?: string): Promise<{ url: string }> {
-    this.logger.log(`[UC-11] Uploading media to Cloudinary folder: ${folder || 'omnigym/trainers'}`);
+  async uploadTrainerMedia(
+    fileData: string,
+    folder?: string,
+  ): Promise<{ url: string }> {
+    this.logger.log(
+      `[UC-11] Uploading media to Cloudinary folder: ${folder || 'omnigym/trainers'}`,
+    );
     const url = await this.cloudinaryService.uploadImage(
       fileData,
       folder || 'omnigym/trainers',
