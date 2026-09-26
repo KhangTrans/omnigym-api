@@ -7,6 +7,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -19,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
+import { UpdateMembershipPackageDto } from './dto/update-membership-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
 import {
   PackageDetailResponseDto,
@@ -42,7 +44,7 @@ export class PackagesController {
    */
   @Get()
   @ApiOperation({
-    summary: 'Tra cứu danh mục các gói thẻ hội viên (UC-03: View Package List - Public)',
+    summary: 'Tra cứu danh mục các gói thẻ hội viên',
     description:
       'Cho phép khách vãng lai và hội viên xem danh mục tất cả các gói thẻ hội viên/gói PT đang phát hành, kèm theo thông tin tóm tắt về thời hạn, giá niêm yết và trạng thái.',
   })
@@ -69,7 +71,7 @@ export class PackagesController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Tạo mới gói thẻ hội viên (UC-53.3 - Admin)',
+    summary: 'Tạo mới gói thẻ hội viên',
     description:
       'Cho phép Quản trị viên khởi tạo và cấu hình gói thẻ hội viên mới trong hệ thống',
   })
@@ -97,11 +99,62 @@ export class PackagesController {
   }
 
   /**
-   * UC-53.1: View Membership Package List (Admin & Staff)
+   * UC-53.4: Update Membership Package (Admin)
+   * BR-024: Package validity duration in days
+   * BR-072: Audit trail of administrative modifications
+   * BR-073: Soft delete & active status integrity
+   * BR-084: Updates apply to new registrations without altering active contracts
+   * EX-01: Invalid Update Data / Duplicate Name
+   * EX-02: Package Not Found
+   */
+  @Put('membership/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật thông tin gói thẻ hội viên',
+    description:
+      'Cho phép Quản trị viên cập nhật giá niêm yết, thời hạn sử dụng, mô tả, đặc quyền và trạng thái phát hành của gói thẻ hội viên.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh gói thẻ hội viên',
+    example: 'c1f8a840-7e14-4e2b-bb48-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật gói thẻ hội viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu cập nhật không hợp lệ hoặc trùng tên gói.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy gói thẻ hội viên cần cập nhật.',
+  })
+  async updateMembershipPackage(
+    @Param('id') id: string,
+    @Body() dto: UpdateMembershipPackageDto,
+    @CurrentUser('sub') adminId: string,
+  ) {
+    return this.packagesService.updateMembershipPackage(id, dto, adminId);
+  }
+
+  /**
+   * UC-53.1: View Membership Package List (Admin & Manafer & Staff)
    */
   @Get('membership')
   @ApiOperation({
-    summary: 'Xem danh sách gói thẻ hội viên quản trị (UC-53.1 - Admin/Staff)',
+    summary: 'Xem danh sách gói thẻ hội viên quản trị',
     description:
       'Duyệt danh mục các gói thẻ hội viên phòng gym, hỗ trợ tìm kiếm, lọc theo trạng thái kích hoạt và phân trang.',
   })
@@ -114,7 +167,7 @@ export class PackagesController {
   }
 
   /**
-   * UC-53.2: View Membership Package Detail (Admin & Staff)
+   * UC-53.2: View Membership Package Detail (Admin & Manager & Staff)
    * Tra cứu chi tiết gói thẻ hội viên trong phân hệ Quản trị
    */
   @Get('membership/:id')

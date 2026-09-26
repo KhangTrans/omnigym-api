@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
+import { UpdateMembershipPackageDto } from './dto/update-membership-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
 import {
   PackageDetailResponseDto,
@@ -354,7 +355,7 @@ export class PackagesService {
 
     if (!pkg) {
       throw new NotFoundException(
-        `Không tìm thấy gói thẻ hội viên với mã định danh ID: ${id} (EX-01: Package Record Not Found).`,
+        `Không tìm thấy gói thẻ hội viên với mã định danh ID: ${id}`,
       );
     }
 
@@ -365,12 +366,124 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin chi tiết gói thẻ hội viên thành công (UC-53.2: View Membership Package Detail)',
+      message: 'Lấy thông tin chi tiết gói thẻ hội viên thành công.',
       data: {
         ...rest,
         soldCount,
         activeCount,
       },
+    };
+  }
+
+  /**
+   * UC-53.4: Update Membership Package (Admin)
+   * BR-024: Package validity duration in days
+   * BR-072: Audit trail of administrative modifications
+   * BR-073: Soft delete & active status integrity
+   * BR-084: Updates apply to new registrations without altering active contracts
+   * EX-01: Invalid Update Data / Duplicate Name
+   * EX-02: Package Not Found
+   */
+  async updateMembershipPackage(
+    id: string,
+    dto: UpdateMembershipPackageDto,
+    adminId?: string,
+  ) {
+    // EX-02: Target package must exist and be of type MEMBERSHIP
+    const existingPackage = await this.prisma.package.findFirst({
+      where: {
+        id,
+        type: package_type_enum.MEMBERSHIP,
+      },
+    });
+
+    if (!existingPackage) {
+      throw new NotFoundException(
+        `Không tìm thấy gói thẻ hội viên với mã ID: ${id}.`,
+      );
+    }
+
+    const updateData: any = {};
+
+    // Check duplicate name if name is being changed
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Tên gói thẻ hội viên không được để trống.');
+      }
+
+      const duplicate = await this.prisma.package.findFirst({
+        where: {
+          name: {
+            equals: trimmedName,
+            mode: 'insensitive',
+          },
+          id: {
+            not: id,
+          },
+        },
+      });
+
+      if (duplicate) {
+        throw new BadRequestException(
+          `Tên gói tập '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác.`,
+        );
+      }
+
+      updateData.name = trimmedName;
+    }
+
+    if (dto.price !== undefined) {
+      if (Number(dto.price) <= 0) {
+        throw new BadRequestException('Giá gói tập phải lớn hơn 0 VNĐ.');
+      }
+      updateData.price = dto.price;
+    }
+
+    if (dto.durationDays !== undefined) {
+      if (Number(dto.durationDays) < 1) {
+        throw new BadRequestException('Thời hạn sử dụng tối thiểu là 1 ngày.');
+      }
+      updateData.durationDays = dto.durationDays;
+    }
+
+    if (dto.totalSessions !== undefined) {
+      updateData.totalSessions = dto.totalSessions;
+    }
+
+    if (dto.isActive !== undefined) {
+      updateData.isActive = dto.isActive;
+    }
+
+    if (dto.description !== undefined) {
+      updateData.description = dto.description?.trim() || null;
+    }
+
+    if (dto.benefits !== undefined) {
+      updateData.benefits =
+        dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined;
+    }
+
+    if (dto.facilityPrivileges !== undefined) {
+      updateData.facilityPrivileges =
+        dto.facilityPrivileges && dto.facilityPrivileges.length > 0
+          ? dto.facilityPrivileges
+          : undefined;
+    }
+
+    const updatedPackage = await this.prisma.package.update({
+      where: { id },
+      data: updateData,
+    });
+
+    this.logger.log(
+      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa cập nhật gói thẻ hội viên "${updatedPackage.name}" (ID: ${updatedPackage.id}).`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật gói thẻ hội viên thành công',
+      data: updatedPackage,
     };
   }
 }
