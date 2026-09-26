@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class TrainerCertificateDto {
   @ApiProperty({ example: 'b8b3db20-21a4-4ca8-9584-c8c3683f3e1a' })
@@ -64,8 +64,8 @@ export class TrainerPackageDto {
   @ApiProperty({ example: 90 })
   durationDays: number;
 
-  @ApiProperty({ example: 24 })
-  totalSessions: number;
+  @ApiProperty({ example: 24, nullable: true })
+  totalSessions: number | null;
 }
 
 export class TrainerProfileResponseDto {
@@ -108,8 +108,8 @@ export class TrainerProfileResponseDto {
   })
   ratingAvg: number;
 
-  @ApiProperty({ example: 126 })
-  reviewCount: number;
+  @ApiPropertyOptional({ example: 126 })
+  reviewCount?: number;
 
   @ApiProperty({
     example: 164,
@@ -135,9 +135,9 @@ export class TrainerProfileResponseDto {
   })
   packages: TrainerPackageDto[];
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: [TrainerReviewDto],
     description: 'Đánh giá gần đây từ học viên',
   })
-  reviews: TrainerReviewDto[];
+  reviews?: TrainerReviewDto[];
 }

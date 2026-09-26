@@ -131,6 +131,20 @@ export class AuthService {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
 
+    // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
+    if (account.trainers) {
+      if (account.trainers.approval_status === 'PENDING') {
+        throw new UnauthorizedException(
+          'Hồ sơ Huấn luyện viên của bạn đang chờ Quản trị viên xét duyệt. Vui lòng kiểm tra email thông báo.',
+        );
+      }
+      if (account.trainers.approval_status === 'REJECTED') {
+        throw new UnauthorizedException(
+          'Rất tiếc, hồ sơ đăng ký Huấn luyện viên của bạn đã bị từ chối.',
+        );
+      }
+    }
+
     const userInfo = this.extractAccountInfo(account);
 
     // 3. Tạo cặp token

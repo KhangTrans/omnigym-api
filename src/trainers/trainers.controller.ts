@@ -1,4 +1,12 @@
-import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -10,6 +18,8 @@ import { TrainersService } from './trainers.service';
 import { TrainerProfileResponseDto } from './dto/trainer-profile-response.dto';
 import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
 import { TrainerQueryDto } from './dto/trainer-query.dto';
+import { RegisterTrainerDto } from './dto/register-trainer.dto';
+import { UploadTrainerMediaDto } from './dto/upload-media.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -29,7 +39,8 @@ export class TrainersController {
    */
   @Get()
   @ApiOperation({
-    summary: 'Xem danh sách Huấn luyện viên cá nhân (UC-05: View Trainers List - Public)',
+    summary:
+      'Xem danh sách Huấn luyện viên cá nhân (UC-05: View Trainers List - Public)',
     description:
       'Cho phép khách vãng lai và hội viên tra cứu danh mục đội ngũ Huấn luyện viên cá nhân (PT), tìm kiếm theo tên hoặc chuyên môn, và sắp xếp theo đánh giá hoặc số năm kinh nghiệm.',
   })
@@ -122,5 +133,52 @@ export class TrainersController {
     @Param('id') id: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getPublicTrainerDetail(id);
+  }
+
+  /**
+   * UC-11: Register To Become a Trainer
+   * Primary Actor: Guest
+   * Business Rules: BR-013, BR-014, BR-Email-01
+   */
+  @Post('register')
+  @ApiOperation({
+    summary:
+      'Đăng ký trở thành Huấn luyện viên (UC-11: Register To Become a Trainer)',
+    description:
+      'Cho phép khách hàng/ứng viên tiềm năng nộp đơn đăng ký làm Personal Trainer tại OmniGym. Yêu cầu đính kèm tối thiểu 1 chứng chỉ hợp lệ. Hệ thống lưu hồ sơ trạng thái PENDING và gửi email xác nhận tự động.',
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'Hồ sơ đăng ký HLV đã được tiếp nhận thành công, email xác nhận đã được gửi.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu nhập không hợp lệ hoặc thiếu chứng chỉ thể hình bắt buộc (BR-013).',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Địa chỉ email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03).',
+  })
+  async registerTrainer(@Body() dto: RegisterTrainerDto) {
+    return this.trainersService.registerTrainer(dto);
+  }
+
+  /**
+   * Tải tệp hình ảnh từ thiết bị lên Cloudinary
+   */
+  @Post('upload')
+  @ApiOperation({
+    summary: 'Tải lên hình ảnh lên Cloudinary (Chân dung, CCCD, Bằng cấp)',
+    description:
+      'Nhận tệp ảnh dạng Base64 Data URI từ thiết bị và tải lên dịch vụ lưu trữ đám mây Cloudinary, trả về secure URL.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tải ảnh lên Cloudinary thành công.',
+  })
+  async uploadMedia(@Body() dto: UploadTrainerMediaDto) {
+    return this.trainersService.uploadTrainerMedia(dto.file, dto.folder);
   }
 }
