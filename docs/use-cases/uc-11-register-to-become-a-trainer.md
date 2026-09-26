@@ -14,7 +14,7 @@ Guest
 Manager
 
 **Description:**  
-Allows a prospective fitness professional visiting as a guest to submit an application to become a personal trainer at the gym. The user provides personal information, professional background, and uploads supporting certifications and qualifications. The system records the application and notifies the Manager to conduct evaluation and credential verification.
+Allows a prospective fitness professional visiting as a guest to submit an application to become a personal trainer at the gym. The user provides personal information, contact details, account credentials, professional background, identity verification documents (Citizen ID / CCCD number, front-side card photo, back-side card photo, and portrait face photograph), and uploads supporting certifications and qualifications. The system records the application and notifies the Manager to conduct evaluation and credential verification.
 
 **Trigger:**  
 Guest navigates to the trainer recruitment section and chooses to apply to become a trainer.
@@ -24,7 +24,7 @@ Guest navigates to the trainer recruitment section and chooses to apply to becom
 2. Guest is not required to have an active authenticated session.
 
 **Postconditions:**  
-1. The trainer application details and uploaded certificate files are recorded in the system.
+1. The trainer application details, identity documents (CCCD front/back and face photo), and uploaded certificate files are recorded in the system.
 2. The application is registered with a pending status awaiting verification.
 3. A notification regarding the new trainer application is dispatched to the Manager.
 4. An automated confirmation email is dispatched to the applicant's email address acknowledging successful submission and notifying them that the application is pending review.
@@ -32,8 +32,8 @@ Guest navigates to the trainer recruitment section and chooses to apply to becom
 
 **Normal Flow:**  
 1. Guest navigates to the trainer application page.
-2. System displays the trainer application form requesting personal details, professional background, and certificate uploads.
-3. Guest enters required personal information, contact details, and fitness background.
+2. System displays the trainer application form requesting personal details, account credentials, identity verification documents (CCCD number, front and back photos, face portrait photo), professional background, and certificate uploads.
+3. Guest enters required personal information, contact details, fitness background, and identity details (CCCD number, CCCD front image, CCCD back image, applicant face portrait).
 4. Guest uploads relevant professional certificate documents and qualifications.
 5. Guest submits the completed application.
 6. System validates the submitted information and uploaded document files.

@@ -117,6 +117,38 @@ export class RegisterTrainerDto {
   @IsOptional()
   bio?: string;
 
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/avatars/trainer_face.jpg',
+    description: 'Ảnh chân dung rõ gương mặt của ứng viên HLV',
+  })
+  @IsString({ message: 'Đường dẫn ảnh gương mặt phải là chuỗi ký tự.' })
+  @IsOptional()
+  avatarUrl?: string;
+
+  @ApiPropertyOptional({
+    example: '001201012345',
+    description: 'Số thẻ Căn cước công dân / CMND (12 số)',
+  })
+  @IsString({ message: 'Số CCCD phải là chuỗi ký tự.' })
+  @IsOptional()
+  identity_number?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd/cccd_front.jpg',
+    description: 'Ảnh mặt trước thẻ Căn cước công dân (CCCD)',
+  })
+  @IsString({ message: 'Đường dẫn ảnh CCCD mặt trước phải là chuỗi ký tự.' })
+  @IsOptional()
+  identity_card_front?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd/cccd_back.jpg',
+    description: 'Ảnh mặt sau thẻ Căn cước công dân (CCCD)',
+  })
+  @IsString({ message: 'Đường dẫn ảnh CCCD mặt sau phải là chuỗi ký tự.' })
+  @IsOptional()
+  identity_card_back?: string;
+
   @ApiProperty({
     type: [CreateTrainerCertificateDto],
     description:

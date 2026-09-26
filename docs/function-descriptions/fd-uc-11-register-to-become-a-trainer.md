@@ -3,9 +3,9 @@
 ## 3.11.1 Function Description
 - **Primary Actor:** Guest (Khách vãng lai / Ứng viên Huấn luyện viên)
 - **Secondary Actor:** Manager (Quản lý phòng gym duyệt hồ sơ - UC-55.1)
-- **Interface:** Web Portal Tuyển dụng Huấn luyện viên (`/become-trainer` hoặc `/careers/trainer`)
+- **Interface:** Web Portal Tuyển dụng Huấn luyện viên (`/dang-ky-pt` hoặc `/become-trainer`)
 - **Data Processing Overview:**
-  - Tiếp nhận thông tin hồ sơ ứng tuyển từ phía người dùng gửi lên (`POST /api/trainers/register`), bao gồm: Họ và tên (`fullName`), Địa chỉ email (`email`), Số điện thoại (`phone`), Mật khẩu khởi tạo (`password`), Chuyên môn thế mạnh (`specialization`), Số năm kinh nghiệm (`experience_years`), Tiểu sử giới thiệu (`bio`), và danh sách các chứng chỉ / bằng cấp chuyên môn đính kèm (`certificates`).
+  - Tiếp nhận thông tin hồ sơ ứng tuyển từ phía người dùng gửi lên (`POST /api/trainers/register`), bao gồm: Họ và tên (`fullName`), Địa chỉ email (`email`), Số điện thoại (`phone`), Mật khẩu khởi tạo (`password`), Ảnh chân dung/gương mặt (`avatarUrl`), Số CCCD/CMND (`identity_number`), Ảnh mặt trước CCCD (`identity_card_front`), Ảnh mặt sau CCCD (`identity_card_back`), Chuyên môn thế mạnh (`specialization`), Số năm kinh nghiệm (`experience_years`), Tiểu sử giới thiệu (`bio`), và danh sách các chứng chỉ / bằng cấp chuyên môn đính kèm (`certificates`).
   - Kiểm tra tính hợp lệ dữ liệu đầu vào (ValidationPipe): định dạng email chuẩn RFC, định dạng số điện thoại Việt Nam (`/^(0|\+84)[3|5|7|8|9][0-9]{8}$/`), mật khẩu tối thiểu 6 ký tự, số năm kinh nghiệm không âm.
   - Kiểm tra quy tắc nghiệp vụ tuyển dụng (Business Rules):
     - **BR-013 (Trainer Onboarding):** Bắt buộc ứng viên phải tải lên tối thiểu 1 chứng chỉ thể hình hợp lệ (`certificates.length >= 1`).
@@ -14,8 +14,8 @@
   - Kiểm tra ràng buộc duy nhất (EX-03): Truy vấn kiểm tra email và số điện thoại đã tồn tại trên bất kỳ tài khoản nào trong cơ sở dữ liệu hay chưa. Nếu đã tồn tại, từ chối nộp đơn và ném lỗi `ConflictException`.
   - Thực thi giao dịch cơ sở dữ liệu đồng bộ (Database Transaction):
     - Mã hóa mật khẩu an toàn bằng `bcryptjs` (salt rounds = 10).
-    - Tạo bản ghi trên bảng `Account` với thông tin `email`, `phone`, `passwordHash`, `status = ACTIVE`.
-    - Tạo bản ghi tương ứng trên bảng `Trainer` với `id = account.id`, `fullName`, `specialization`, `experience_years`, `bio`, `approval_status = PENDING`.
+    - Tạo bản ghi trên bảng `Account` với thông tin `email`, `phone`, `passwordHash`, `avatarUrl`, `status = ACTIVE`.
+    - Tạo bản ghi tương ứng trên bảng `Trainer` với `id = account.id`, `fullName`, `specialization`, `experience_years`, `bio`, `identity_number`, `identity_card_front`, `identity_card_back`, `approval_status = PENDING`.
     - Tạo danh sách các bản ghi trên bảng `TrainerCertificate` với `trainerId = account.id`, `status = PENDING`.
   - Gửi email xác nhận tiếp nhận hồ sơ tự động qua `MailService` tới địa chỉ email của ứng viên, thông báo hồ sơ đang ở trạng thái `PENDING` và thời gian phản hồi thẩm định dự kiến (3 - 5 ngày làm việc).
   - Trả về thông báo thành công và dữ liệu hồ sơ vừa tạo cho phía Client.
@@ -26,17 +26,24 @@
 
 *Figure 11: Màn hình Đăng ký Trở thành Huấn luyện viên (Trainer Application Page)*
 
-Giao diện gồm banner tiêu đề giới thiệu cơ hội nghề nghiệp tại OmniGym cùng biểu mẫu đăng ký hồ sơ nhiều bước (hoặc biểu mẫu phân khu trực quan 2 cột):
+Giao diện gồm banner tiêu đề giới thiệu cơ hội nghề nghiệp tại OmniGym cùng biểu mẫu đăng ký hồ sơ gồm 4 khu vực thông tin trực quan:
 
 - **Banner Giới thiệu (Hero Header):** Tiêu đề "Gia nhập đội ngũ Huấn luyện viên chuyên nghiệp OmniGym", mô tả ngắn gọn quyền lợi, môi trường làm việc và quy trình xét duyệt.
-- **Họ và tên:** Ô nhập liệu dạng văn bản (text input), bắt buộc nhập, hiển thị placeholder "Ví dụ: Nguyễn Văn Huấn".
-- **Email liên hệ & đăng nhập:** Ô nhập liệu dạng email (email input), bắt buộc nhập, kiểm tra định dạng email và cảnh báo nếu email đã tồn tại.
-- **Số điện thoại:** Ô nhập liệu số điện thoại (tel input), bắt buộc nhập, kiểm tra định dạng đầu số Việt Nam.
-- **Mật khẩu khởi tạo:** Ô nhập liệu mật khẩu (password input) kèm nút hiển thị/ẩn mật khẩu, yêu cầu tối thiểu 6 ký tự. Dùng để đăng nhập sau khi tài khoản được kích hoạt.
-- **Chuyên môn / Lĩnh vực huấn luyện:** Ô nhập liệu văn bản (text input) hoặc multi-select tags (ví dụ: "Gym thể hình", "Tăng cơ giảm mỡ", "Calisthenics", "Pilates").
-- **Số năm kinh nghiệm:** Ô nhập liệu số nguyên (number input), tối thiểu 0 năm.
-- **Tiểu sử / Giới thiệu bản thân:** Ô nhập liệu nhiều dòng (textarea) cho phép ứng viên giới thiệu về thành tích, phong cách huấn luyện và định hướng sự nghiệp.
-- **Khu vực Tải lên Bằng cấp / Chứng chỉ (Certificate Upload Section - BR-013):**
+- **Phần 1 - Thông tin cá nhân & Tài khoản:**
+  - Họ và tên: ô nhập văn bản bắt buộc (`fullName`).
+  - Email liên hệ & đăng nhập: ô nhập email bắt buộc (`email`), kiểm tra định dạng và cảnh báo trùng lặp.
+  - Số điện thoại: ô nhập số điện thoại bắt buộc (`phone`).
+  - Mật khẩu khởi tạo: ô nhập mật khẩu (`password`) kèm nút ẩn/hiện, tối thiểu 6 ký tự.
+  - Ảnh chân dung gương mặt (`avatarUrl`): ô tải/nhập đường dẫn ảnh chụp rõ mặt trực diện của ứng viên.
+- **Phần 2 - Xác thực định danh Căn cước công dân (CCCD):**
+  - Số CCCD/CMND: ô nhập số định danh cá nhân 12 chữ số (`identity_number`).
+  - Ảnh CCCD mặt trước: khung tải lên ảnh chụp mặt trước thẻ CCCD (`identity_card_front`).
+  - Ảnh CCCD mặt sau: khung tải lên ảnh chụp mặt sau thẻ CCCD (`identity_card_back`).
+- **Phần 3 - Chuyên môn & Kinh nghiệm:**
+  - Chuyên môn / Lĩnh vực huấn luyện: ô nhập chuyên môn (`specialization`).
+  - Số năm kinh nghiệm: ô nhập số nguyên (`experience_years`), tối thiểu 0.
+  - Tiểu sử / Giới thiệu bản thân: ô nhập nhiều dòng (`bio`).
+- **Phần 4 - Bằng cấp & Chứng chỉ thể hình (BR-013):**
   - Khung tải lên tệp tin hỗ trợ kéo thả (drag & drop) hoặc chọn tệp (hỗ trợ JPG, PNG, WEBP, PDF, tối đa 5 MB).
   - Với mỗi chứng chỉ thêm vào:
     - Ô nhập Tên chứng chỉ (`certificate_name`): ví dụ "NASM Certified Personal Trainer".

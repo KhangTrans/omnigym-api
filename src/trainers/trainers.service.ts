@@ -352,11 +352,12 @@ export class TrainersService {
           email: dto.email.trim().toLowerCase(),
           phone: normalizedPhone,
           passwordHash,
+          avatarUrl: dto.avatarUrl ? dto.avatarUrl.trim() : null,
           status: 'ACTIVE',
         },
       });
 
-      // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING
+      // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
       const trainer = await tx.trainer.create({
         data: {
           id: account.id,
@@ -364,6 +365,13 @@ export class TrainersService {
           specialization: dto.specialization ? dto.specialization.trim() : null,
           experience_years: dto.experience_years ?? 0,
           bio: dto.bio ? dto.bio.trim() : null,
+          identity_number: dto.identity_number ? dto.identity_number.trim() : null,
+          identity_card_front: dto.identity_card_front
+            ? dto.identity_card_front.trim()
+            : null,
+          identity_card_back: dto.identity_card_back
+            ? dto.identity_card_back.trim()
+            : null,
           approval_status: trainer_status_enum.PENDING,
           ratingAvg: 5.0,
         },
@@ -411,6 +419,10 @@ export class TrainersService {
         fullName: result.trainer.fullName,
         email: result.account.email,
         phone: result.account.phone,
+        avatarUrl: result.account.avatarUrl,
+        identity_number: result.trainer.identity_number,
+        identity_card_front: result.trainer.identity_card_front,
+        identity_card_back: result.trainer.identity_card_back,
         approval_status: result.trainer.approval_status,
         certificatesCount: result.certificatesCount,
       },
