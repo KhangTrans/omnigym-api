@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import {
   cert_status_enum,
   trainer_status_enum,
@@ -30,6 +31,7 @@ export class TrainersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
+    private readonly cloudinaryService: CloudinaryService,
   ) {}
 
   /**
@@ -341,23 +343,70 @@ export class TrainersService {
       );
     }
 
-    // 4. Mã hóa mật khẩu
+    // 4. Xử lý tải ảnh lên Cloudinary nếu người dùng gửi dạng chuỗi Base64 Data URI
+    let avatarUrl = dto.avatarUrl?.trim() || null;
+    if (avatarUrl && avatarUrl.startsWith('data:image/')) {
+      this.logger.log(`[UC-11] Uploading trainer portrait to Cloudinary...`);
+      avatarUrl = await this.cloudinaryService.uploadImage(
+        avatarUrl,
+        'omnigym/trainers/avatars',
+      );
+    }
+
+    let identityCardFront = dto.identity_card_front?.trim() || null;
+    if (identityCardFront && identityCardFront.startsWith('data:image/')) {
+      this.logger.log(`[UC-11] Uploading CCCD front to Cloudinary...`);
+      identityCardFront = await this.cloudinaryService.uploadImage(
+        identityCardFront,
+        'omnigym/trainers/cccd',
+      );
+    }
+
+    let identityCardBack = dto.identity_card_back?.trim() || null;
+    if (identityCardBack && identityCardBack.startsWith('data:image/')) {
+      this.logger.log(`[UC-11] Uploading CCCD back to Cloudinary...`);
+      identityCardBack = await this.cloudinaryService.uploadImage(
+        identityCardBack,
+        'omnigym/trainers/cccd',
+      );
+    }
+
+    const processedCertificates = await Promise.all(
+      dto.certificates.map(async (cert) => {
+        let certUrl = cert.certificate_url?.trim() || null;
+        if (certUrl && certUrl.startsWith('data:image/')) {
+          this.logger.log(
+            `[UC-11] Uploading certificate [${cert.certificate_name}] to Cloudinary...`,
+          );
+          certUrl = await this.cloudinaryService.uploadImage(
+            certUrl,
+            'omnigym/trainers/certificates',
+          );
+        }
+        return {
+          ...cert,
+          certificate_url: certUrl,
+        };
+      }),
+    );
+
+    // 5. Mã hóa mật khẩu
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    // 5. Thực thi Transaction lưu Account, Trainer và TrainerCertificate
+    // 6. Thực thi Transaction lưu Account, Trainer và TrainerCertificate
     const result = await this.prisma.$transaction(async (tx) => {
-      // 5.1 Tạo Account
+      // 6.1 Tạo Account
       const account = await tx.account.create({
         data: {
           email: dto.email.trim().toLowerCase(),
           phone: normalizedPhone,
           passwordHash,
-          avatarUrl: dto.avatarUrl ? dto.avatarUrl.trim() : null,
+          avatarUrl,
           status: 'ACTIVE',
         },
       });
 
-      // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
+      // 6.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
       const trainer = await tx.trainer.create({
         data: {
           id: account.id,
@@ -366,19 +415,15 @@ export class TrainersService {
           experience_years: dto.experience_years ?? 0,
           bio: dto.bio ? dto.bio.trim() : null,
           identity_number: dto.identity_number ? dto.identity_number.trim() : null,
-          identity_card_front: dto.identity_card_front
-            ? dto.identity_card_front.trim()
-            : null,
-          identity_card_back: dto.identity_card_back
-            ? dto.identity_card_back.trim()
-            : null,
+          identity_card_front: identityCardFront,
+          identity_card_back: identityCardBack,
           approval_status: trainer_status_enum.PENDING,
           ratingAvg: 5.0,
         },
       });
 
-      // 5.3 Tạo danh sách chứng chỉ với trạng thái PENDING (BR-014)
-      const certRecords = dto.certificates.map((cert) => ({
+      // 6.3 Tạo danh sách chứng chỉ với trạng thái PENDING (BR-014)
+      const certRecords = processedCertificates.map((cert) => ({
         trainerId: account.id,
         certificate_name: cert.certificate_name.trim(),
         issuingOrg: cert.issuingOrg.trim(),
@@ -395,7 +440,7 @@ export class TrainersService {
       return { account, trainer, certificatesCount: certRecords.length };
     });
 
-    // 6. Gửi email xác nhận tiếp nhận hồ sơ cho ứng viên Trainer (BR-Email-01)
+    // 7. Gửi email xác nhận tiếp nhận hồ sơ cho ứng viên Trainer (BR-Email-01)
     try {
       await this.mailService.sendTrainerApplicationConfirmationMail(
         dto.email.trim().toLowerCase(),
@@ -427,5 +472,17 @@ export class TrainersService {
         certificatesCount: result.certificatesCount,
       },
     };
+  }
+
+  /**
+   * Tải ảnh lên Cloudinary từ thiết bị (Chân dung, CCCD, Bằng cấp)
+   */
+  async uploadTrainerMedia(fileData: string, folder?: string): Promise<{ url: string }> {
+    this.logger.log(`[UC-11] Uploading media to Cloudinary folder: ${folder || 'omnigym/trainers'}`);
+    const url = await this.cloudinaryService.uploadImage(
+      fileData,
+      folder || 'omnigym/trainers',
+    );
+    return { url };
   }
 }
