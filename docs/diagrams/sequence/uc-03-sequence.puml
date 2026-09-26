@@ -1,0 +1,100 @@
+@startuml
+title UC-03: View Package List
+
+actor "Guest / Customer" as User
+participant "GymStorePage" as Boundary
+participant "PackagesRouter" as Router
+participant "PackagesController" as Controller
+participant "PackagesService" as Service
+participant "PrismaService" as Repo
+participant "Package" as Model
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Navigate to /cua-hang\n(or select filter/search)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Parse query params\n(type, search keyword)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 2. GET /api/packages?type={type}&search={search}
+activate Router
+
+Router -> Controller : 3. getActivePackages(queryDto)
+activate Controller
+
+Controller -> Service : 4. getActivePackages(queryDto)
+activate Service
+
+Service -> Repo : 5. package.findMany({ where: { isActive: true, ... } })
+activate Repo
+
+Repo -> Model : 5.1. Query Active Packages
+activate Model
+
+Model -> DB : 5.1.1. Execute SELECT * FROM packages\nWHERE is_active = true ORDER BY price ASC
+activate DB
+
+alt EX-02: Database Connection / Server Error [Nhánh kết thúc sớm]
+    DB --> Model : 5.1.2. Throw Connection / Query Error
+    deactivate DB
+    Model --> Repo : 5.1.3. Propagate Database Error
+    deactivate Model
+    Repo --> Service : 5.2. Propagate Error
+    deactivate Repo
+    Service --> Controller : 5.3. Throw InternalServerErrorException
+    deactivate Service
+    Controller --> Router : 5.4. Return HTTP 500 / 503
+    deactivate Controller
+    Router --> Boundary : 5.5. Return Network / Server Error
+    deactivate Router
+    Boundary -> Boundary : 5.6. Activate Fallback Catalog
+    activate Boundary
+    deactivate Boundary
+    Boundary --> User : 5.7. Show Error Alert & Fallback Catalog (EX-02)
+    deactivate Boundary
+    deactivate User
+
+else Normal Query Success [Tiếp tục luồng chính]
+    activate User
+    activate Boundary
+    activate Router
+    activate Controller
+    activate Service
+    activate Repo
+    activate Model
+    activate DB
+
+    DB --> Model : 5.1.2. Return Package Rows
+    deactivate DB
+    Model --> Repo : 5.1.3. Return Package Entities
+    deactivate Model
+    Repo --> Service : 5.2. Return Package List
+    deactivate Repo
+
+    Service -> Service : 6. Map to PackageResponseDto\n& formatDuration(days)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 7. Return PackageResponseDto[]
+    deactivate Service
+    Controller --> Router : 8. Return HTTP 200 OK (PackageResponseDto[])
+    deactivate Controller
+    Router --> Boundary : 9. Forward HTTP 200 OK
+    deactivate Router
+
+    alt EX-01: No Packages Found Matching Criteria (Empty List)
+        Boundary --> User : 9.1. Display Empty State "Không tìm thấy gói nào phù hợp" (EX-01)
+        deactivate Boundary
+        deactivate User
+    else Has Packages Data
+        activate User
+        activate Boundary
+        Boundary --> User : 9.2. Render Pricing Cards Grid (Names, Durations, Prices, Benefits)
+        deactivate Boundary
+        deactivate User
+    end
+end
+
+@enduml

@@ -8,12 +8,13 @@ import { AuthModule } from './auth/auth.module';
 import { GymInfoModule } from './gym-info/gym-info.module';
 import { FacilitiesModule } from './facilities/facilities.module';
 import { TrainersModule } from './trainers/trainers.module';
+import { PackagesModule } from './packages/packages.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '.env',
+      envFilePath: ['.env', 'omnigym-api/.env'],
     }),
     RedisModule,
     PrismaModule,
@@ -21,6 +22,7 @@ import { TrainersModule } from './trainers/trainers.module';
     GymInfoModule,
     FacilitiesModule,
     TrainersModule,
+    PackagesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

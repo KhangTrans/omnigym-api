@@ -1,0 +1,51 @@
+@startuml uc-04-sequence
+autonumber
+skinparam backgroundColor #FFFFFF
+skinparam handwritten false
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+
+actor "Khách vãng lai / Hội viên\n(Guest / Customer)" as User #LightBlue
+boundary "Web Browser\n(Next.js Client)" as Frontend #LightGreen
+control "API Proxy Route\n(/api/packages/[id])" as Proxy #Wheat
+control "PackagesController\n(NestJS)" as Controller #LightPink
+participant "PackagesService" as Service #Orange
+database "PostgreSQL\n(Supabase DB)" as DB #LightCyan
+
+User -> Frontend : 1. Bấm "Chi tiết" hoặc "Đăng ký" tại thẻ gói tập (/goi-tap)
+activate Frontend
+
+Frontend -> Proxy : 2. GET /api/packages/{packageId}
+activate Proxy
+
+Proxy -> Controller : 3. GET /api/packages/{packageId}
+activate Controller
+
+Controller -> Service : 4. getPackageById(packageId)
+activate Service
+
+Service -> DB : 5. prisma.package.findUnique({ where: { id: packageId } })
+activate DB
+DB --> Service : 6. Trả về bản ghi gói tập (hoặc null)
+deactivate DB
+
+alt Bản ghi không tồn tại hoặc isActive == false (EX-01)
+    Service --> Controller : 7. Trả về null
+    Controller --> Proxy : 8. HTTP 404 Not Found
+    Proxy --> Frontend : 9. HTTP 404
+    Frontend --> User : 10. Hiển thị thông báo "Gói thẻ không tồn tại hoặc đã ngừng mở bán"
+else Bản ghi hợp lệ và isActive == true
+    Service -> Service : 11. Trích xuất 100% dữ liệu thực tế do Admin cấu hình\n(description, benefits, facilityPrivileges, termsAndPolicies)
+    Service --> Controller : 12. Trả về PackageDetailResponseDto
+    deactivate Service
+    Controller --> Proxy : 13. HTTP 200 OK (JSON dữ liệu chi tiết gói)
+    deactivate Controller
+    Proxy --> Frontend : 14. HTTP 200 OK
+    deactivate Proxy
+    Frontend --> User : 15. Render giao diện chi tiết gói tập (/goi-tap/[id])
+    deactivate Frontend
+end
+
+@enduml

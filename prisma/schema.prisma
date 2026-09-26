@@ -129,14 +129,17 @@ model Facility {
 }
 
 model Package {
-  id                String              @id @default(dbgenerated("gen_random_uuid()")) @map("pkg_id") @db.Uuid
-  name              String              @db.VarChar(100)
-  type              package_type_enum
-  price             Decimal             @db.Decimal(12, 2)
-  durationDays      Int                 @map("duration_days")
-  totalSessions     Int                 @default(0) @map("total_sessions")
-  isActive          Boolean             @default(true) @map("is_active")
-  customer_packages customer_packages[]
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @map("pkg_id") @db.Uuid
+  name               String              @db.VarChar(100)
+  type               package_type_enum
+  price              Decimal             @db.Decimal(12, 2)
+  durationDays       Int                 @map("duration_days")
+  totalSessions      Int                 @default(0) @map("total_sessions")
+  description        String?             @db.Text
+  benefits           Json?
+  facilityPrivileges Json?               @map("facility_privileges")
+  isActive           Boolean             @default(true) @map("is_active")
+  customer_packages  customer_packages[]
 
   @@map("packages")
 }
