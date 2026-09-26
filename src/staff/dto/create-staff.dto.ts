@@ -7,7 +7,6 @@ import {
   IsString,
   Matches,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 import { account_status_enum } from '@prisma/client';
 
@@ -62,17 +61,6 @@ export class CreateStaffDto {
     message: 'Mã nhân viên chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
   })
   staffCode?: string;
-
-  @ApiProperty({
-    description:
-      'Mật khẩu khởi tạo đăng nhập vào cổng quầy, tối thiểu 8 ký tự',
-    example: 'OmniGym@2026',
-    minLength: 8,
-  })
-  @IsNotEmpty({ message: 'Mật khẩu khởi tạo không được để trống.' })
-  @IsString({ message: 'Mật khẩu phải là chuỗi ký tự.' })
-  @MinLength(8, { message: 'Mật khẩu khởi tạo phải có ít nhất 8 ký tự.' })
-  password: string;
 
   @ApiPropertyOptional({
     description: 'Trạng thái tài khoản ban đầu (mặc định ACTIVE)',

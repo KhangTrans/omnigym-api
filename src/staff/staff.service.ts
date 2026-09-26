@@ -6,6 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { StaffQueryDto } from './dto/staff-query.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateStaffDto } from './dto/update-staff.dto';
@@ -19,12 +20,46 @@ import {
 } from './dto/staff-response.dto';
 import { account_status_enum } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class StaffService {
   private readonly logger = new Logger(StaffService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
+
+  /**
+   * Tạo chuỗi mật khẩu ngẫu nhiên an toàn (chứa chữ hoa, chữ thường, số và ký tự đặc biệt, độ dài >= 10)
+   */
+  private generateSecureRandomPassword(): string {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnpqrstuvwxyz';
+    const digits = '23456789';
+    const symbols = '!@#$%^&*';
+
+    // Đảm bảo có ít nhất 1 ký tự từ mỗi nhóm
+    let password =
+      upper[crypto.randomInt(upper.length)] +
+      lower[crypto.randomInt(lower.length)] +
+      digits[crypto.randomInt(digits.length)] +
+      symbols[crypto.randomInt(symbols.length)];
+
+    const allChars = upper + lower + digits + symbols;
+    for (let i = 0; i < 6; i++) {
+      password += allChars[crypto.randomInt(allChars.length)];
+    }
+
+    // Trộn ngẫu nhiên thứ tự ký tự bằng Fisher-Yates
+    const arr = password.split('');
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr.join('');
+  }
 
   /**
    * UC-54.1: Create Staff (Manager, Admin)
@@ -90,9 +125,10 @@ export class StaffService {
       }
     }
 
-    // 4. Mã hóa mật khẩu khởi tạo bằng bcrypt (BR-STF-10, UC-54.1 Step 8)
+    // 4. Hệ thống luôn tự động sinh mật khẩu ngẫu nhiên an toàn và mã hóa bằng bcrypt (BR-STF-10)
+    const rawPassword = this.generateSecureRandomPassword();
     const saltRounds = 10;
-    const passwordHash = await bcrypt.hash(dto.password, saltRounds);
+    const passwordHash = await bcrypt.hash(rawPassword, saltRounds);
 
     // 5. Thực thi Transaction tạo Account và Staff theo quan hệ ISA (BR-STF-03)
     const [newAccount, newStaff] = await this.prisma.$transaction(
@@ -122,10 +158,27 @@ export class StaffService {
       `Tạo thành công nhân viên mới: ${newStaff.fullName} (${newStaff.staffCode}) - ID: ${newStaff.id}`,
     );
 
-    // 6. Trả về kết quả loại trừ passwordHash (BR-STF-04)
+    // 6. Gửi email thông tin tài khoản và mật khẩu khởi tạo ngẫu nhiên về email nhân viên
+    try {
+      await this.mailService.sendStaffAccountCreatedMail(
+        newAccount.email,
+        newStaff.fullName,
+        newStaff.staffCode,
+        rawPassword,
+      );
+      this.logger.log(
+        `Đã gửi email mật khẩu khởi tạo thành công tới ${newAccount.email}`,
+      );
+    } catch (mailError) {
+      this.logger.error(
+        `Lỗi gửi email mật khẩu khởi tạo tới ${newAccount.email}: ${mailError.message}`,
+      );
+    }
+
+    // 7. Trả về kết quả loại trừ passwordHash (BR-STF-04)
     return {
       statusCode: 201,
-      message: 'Tạo tài khoản nhân viên quầy thành công.',
+      message: 'Tạo tài khoản nhân viên quầy thành công. Mật khẩu khởi tạo đã được gửi đến email nhân viên.',
       data: {
         staff_id: newStaff.id,
         staffCode: newStaff.staffCode,
