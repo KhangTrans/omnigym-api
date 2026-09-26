@@ -186,6 +186,29 @@ export class StaffController {
   }
 
   /**
+   * Cấp lại mật khẩu ngẫu nhiên và gửi về email nhân viên
+   */
+  @Post(':id/reset-password')
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cấp lại mật khẩu ngẫu nhiên cho nhân viên qua Email',
+    description:
+      'Hệ thống tự động sinh mật khẩu ngẫu nhiên an toàn, cập nhật mật khẩu băm và gửi trực tiếp qua email của nhân viên.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của nhân viên (UUID / staff_id)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Đã cấp lại mật khẩu và gửi email thành công.',
+  })
+  async resetStaffPassword(@Param('id') id: string) {
+    return this.staffService.resetStaffPassword(id);
+  }
+
+  /**
    * UC-54.3: View Staff List (Manager, Admin)
    * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
    * (Gym Manager and Admin are authorized to create, update, lock/unlock, and manage receptionist Staff accounts in the system)
