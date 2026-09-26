@@ -28,39 +28,27 @@ activate AuthGuard
 AuthGuard -> AuthGuard : 3.1. Verify JWT Signature & Expiration
 activate AuthGuard
 deactivate AuthGuard
+AuthGuard --> Router : 3.2. Return boolean\n(Token Valid / Invalid)
+deactivate AuthGuard
 
-alt EX-02: Missing / Invalid / Expired Token [Nhánh kết thúc sớm]
-    AuthGuard --> Router : 3.2. Return 401 Unauthorized
-    deactivate AuthGuard
-    Router --> Boundary : 3.2.1. Forward 401\nUnauthorized Response
-    deactivate Router
-    Boundary --> User : 3.2.2. Show Session Expired Alert\n& Redirect To /login
-    deactivate Boundary
-    deactivate User
+alt EX-02: Invalid / Expired Token [Nhánh kết thúc sớm]
+    Router --> Boundary : 3.3. Return 401 Unauthorized
+    Boundary --> User : 3.3.1. Show Session Expired Alert\n& Redirect To /login
 
 else Valid Token [Tiếp tục kiểm tra quyền]
-    AuthGuard --> Router : 3.3. Pass Auth Guard\n(Inject Request User Context)
-    deactivate AuthGuard
-
     Router -> RoleGuard : 4. canActivate(context)
     activate RoleGuard
     RoleGuard -> RoleGuard : 4.1. Check User Role matches TRAINER
     activate RoleGuard
     deactivate RoleGuard
+    RoleGuard --> Router : 4.2. Return boolean\n(Authorized / Forbidden)
+    deactivate RoleGuard
 
     alt Role Mismatch [Nhánh kết thúc sớm]
-        RoleGuard --> Router : 4.2. Return 403 Forbidden
-        deactivate RoleGuard
-        Router --> Boundary : 4.2.1. Forward 403\nForbidden Response
-        deactivate Router
-        Boundary --> User : 4.2.2. Display Forbidden\nAccess Notification
-        deactivate Boundary
-        deactivate User
+        Router --> Boundary : 4.3. Return 403 Forbidden
+        Boundary --> User : 4.3.1. Display Forbidden\nAccess Notification
 
     else Role Authorized [Luồng tiếp tục thực thi nghiệp vụ]
-        RoleGuard --> Router : 4.3. Pass Role Guard
-        deactivate RoleGuard
-
         Router -> Controller : 5. getProfile(userId)
         activate Controller
         Controller -> Service : 6. getTrainerProfile(userId)
@@ -85,14 +73,9 @@ else Valid Token [Tiếp tục kiểm tra quyền]
 
         alt EX-01: Trainer Profile Not Found [Nhánh kết thúc sớm]
             Service --> Controller : 7.4. Throw NotFoundException\n(Profile Not Found)
-            deactivate Service
             Controller --> Router : 7.4.1. Propagate to NestJS Filter\n-> Return 404 Not Found
-            deactivate Controller
             Router --> Boundary : 7.4.2. Forward 404\nNot Found Response
-            deactivate Router
             Boundary --> User : 7.4.3. Display Profile\nNot Found Alert
-            deactivate Boundary
-            deactivate User
 
         else Trainer Profile Found [Thành công]
             Service -> Repo : 8. countCompletedSessions(trnId)
