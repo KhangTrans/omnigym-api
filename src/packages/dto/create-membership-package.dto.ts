@@ -57,4 +57,28 @@ export class CreateMembershipPackageDto {
   @IsOptional()
   @IsBoolean({ message: 'Trạng thái kích hoạt phải là kiểu boolean.' })
   isActive?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Mô tả chi tiết về gói thẻ hội viên',
+    example: 'Gói thẻ dành cho người bắt đầu tập luyện thể hình, tập không giới hạn giờ.',
+  })
+  @IsOptional()
+  @IsString({ message: 'Mô tả gói tập phải là chuỗi ký tự.' })
+  description?: string;
+
+  @ApiPropertyOptional({
+    description: 'Danh sách các đặc quyền dịch vụ của gói',
+    example: ['Tập không giới hạn giờ', 'Tủ đồ thông minh', 'Đo InBody định kỳ'],
+  })
+  @IsOptional()
+  @IsString({ each: true, message: 'Mỗi đặc quyền phải là chuỗi ký tự.' })
+  benefits?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Danh sách các phân khu/tiện ích được sử dụng',
+    example: ['Khu Cardio', 'Khu Tạ tự do', 'Phòng xông hơi'],
+  })
+  @IsOptional()
+  @IsString({ each: true, message: 'Mỗi phân khu phải là chuỗi ký tự.' })
+  facilityPrivileges?: string[];
 }

@@ -243,6 +243,12 @@ export class PackagesService {
         durationDays: dto.durationDays,
         totalSessions: dto.totalSessions ?? 0,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
+        description: dto.description?.trim() || null,
+        benefits: dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
+        facilityPrivileges:
+          dto.facilityPrivileges && dto.facilityPrivileges.length > 0
+            ? dto.facilityPrivileges
+            : undefined,
       },
     });
 
