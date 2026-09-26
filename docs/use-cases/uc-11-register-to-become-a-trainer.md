@@ -27,7 +27,8 @@ Guest navigates to the trainer recruitment section and chooses to apply to becom
 1. The trainer application details and uploaded certificate files are recorded in the system.
 2. The application is registered with a pending status awaiting verification.
 3. A notification regarding the new trainer application is dispatched to the Manager.
-4. Guest receives a confirmation message indicating successful submission.
+4. An automated confirmation email is dispatched to the applicant's email address acknowledging successful submission and notifying them that the application is pending review.
+5. Guest receives a confirmation message indicating successful submission.
 
 **Normal Flow:**  
 1. Guest navigates to the trainer application page.
@@ -39,7 +40,8 @@ Guest navigates to the trainer recruitment section and chooses to apply to becom
 7. System stores the application information and attached certificate files.
 8. System assigns a pending review status to the application.
 9. System sends a notification to the Manager regarding the new application for evaluation.
-10. System displays a confirmation message acknowledging successful application submission.
+10. System sends an automated confirmation email to the applicant's email address confirming receipt and review status.
+11. System displays a confirmation message acknowledging successful application submission.
 
 **Alternative Flows:**  
 - AF-1. Upload Multiple Certificates (Step 4): Guest chooses to attach multiple credentials and certificates. System accepts each valid file, displays the list of attached documents, and allows the Guest to add or remove files before final submission.
@@ -55,13 +57,16 @@ Medium
 **Frequency of Use:**  
 Occasional (Low)
 
-**Business Rules:**
+**Business Rules:**  
+- **BR-013 (Trainer Onboarding):** Ứng viên PT bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ do các tổ chức uy tín cấp (NASM, ACE, FISAF hoặc tương đương) / Trainer applicant must upload at least one valid accredited fitness certificate.
+- **BR-014 (Certificate Verification):** Chứng chỉ tải lên luôn ở trạng thái 'Chờ duyệt' (Pending), chỉ có hiệu lực khi Quản lý phòng gym trực tiếp kiểm tra và bấm phê duyệt / Uploaded certificates remain in 'Pending' status until approved by Gym Manager.
+- **BR-Email-01 (Application Confirmation Notification):** Ngay sau khi lưu đơn thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến.
 
 **Other Information:**  
 - Security: Uploaded certificate files must be inspected for malicious content before permanent storage.
 - Authorization: Only an authorized Manager can verify Trainer certificates.
 - Data Integrity: The system must enforce uniqueness on primary contact identifiers to avoid duplicate candidate profiles.
-- Notification: An alert must be generated to the Manager upon successful registration submission to facilitate review.
+- Notification: An alert must be generated to the Manager, and an automated confirmation email must be sent to the applicant upon successful submission.
 
 **Assumptions:**  
 1. Manager is responsible for screening applications and verifying trainer certificates.

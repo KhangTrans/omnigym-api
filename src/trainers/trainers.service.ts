@@ -1,23 +1,36 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import {
   cert_status_enum,
+  trainer_status_enum,
   customer_package_status_enum,
   package_type_enum,
   session_status_enum,
 } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import {
   TrainerCertificateDto,
   TrainerPackageDto,
   TrainerProfileResponseDto,
   TrainerReviewDto,
 } from './dto/trainer-profile-response.dto';
+import { RegisterTrainerDto } from './dto/register-trainer.dto';
 
 @Injectable()
 export class TrainersService {
   private readonly logger = new Logger(TrainersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   /**
    * Helper function implementing BR-012: Mask personal phone number
@@ -284,6 +297,123 @@ export class TrainersService {
                 createdAt: new Date('2026-09-14T14:15:00.000Z'),
               },
             ],
+    };
+  }
+
+  /**
+   * UC-11: Register To Become a Trainer
+   * Business Rules:
+   *  - BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.
+   *  - BR-014: Chứng chỉ tải lên luôn ở trạng thái 'Pending', chờ Quản lý phê duyệt.
+   *  - BR-Email-01: Tự động gửi email xác nhận đã tiếp nhận hồ sơ đến email của ứng viên.
+   * Exceptions:
+   *  - EX-01: Thiếu thông tin bắt buộc / sai format (được ValidatePipe xử lý).
+   *  - EX-03: Trùng lặp thông tin email / số điện thoại -> ConflictException.
+   */
+  async registerTrainer(dto: RegisterTrainerDto) {
+    this.logger.log(`[UC-11] Processing trainer registration for: ${dto.email}`);
+
+    // 1. Kiểm tra trùng lặp email (EX-03)
+    const existingAccountByEmail = await this.prisma.account.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+    });
+    if (existingAccountByEmail) {
+      throw new ConflictException(
+        'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+      );
+    }
+
+    // 2. Kiểm tra trùng lặp số điện thoại (EX-03)
+    const normalizedPhone = dto.phone.trim();
+    const existingAccountByPhone = await this.prisma.account.findUnique({
+      where: { phone: normalizedPhone },
+    });
+    if (existingAccountByPhone) {
+      throw new ConflictException(
+        'Số điện thoại này đã được sử dụng trong hệ thống. Vui lòng sử dụng số điện thoại khác.',
+      );
+    }
+
+    // 3. Kiểm tra số lượng chứng chỉ (BR-013)
+    if (!dto.certificates || dto.certificates.length === 0) {
+      throw new BadRequestException(
+        'BR-013: Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
+      );
+    }
+
+    // 4. Mã hóa mật khẩu
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    // 5. Thực thi Transaction lưu Account, Trainer và TrainerCertificate
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 5.1 Tạo Account
+      const account = await tx.account.create({
+        data: {
+          email: dto.email.trim().toLowerCase(),
+          phone: normalizedPhone,
+          passwordHash,
+          status: 'ACTIVE',
+        },
+      });
+
+      // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING
+      const trainer = await tx.trainer.create({
+        data: {
+          id: account.id,
+          fullName: dto.fullName.trim(),
+          specialization: dto.specialization ? dto.specialization.trim() : null,
+          experience_years: dto.experience_years ?? 0,
+          bio: dto.bio ? dto.bio.trim() : null,
+          approval_status: trainer_status_enum.PENDING,
+          ratingAvg: 5.0,
+        },
+      });
+
+      // 5.3 Tạo danh sách chứng chỉ với trạng thái PENDING (BR-014)
+      const certRecords = dto.certificates.map((cert) => ({
+        trainerId: account.id,
+        certificate_name: cert.certificate_name.trim(),
+        issuingOrg: cert.issuingOrg.trim(),
+        certificate_url: cert.certificate_url || null,
+        issueDate: new Date(cert.issueDate),
+        expiryDate: cert.expiryDate ? new Date(cert.expiryDate) : null,
+        status: cert_status_enum.PENDING,
+      }));
+
+      await tx.trainerCertificate.createMany({
+        data: certRecords,
+      });
+
+      return { account, trainer, certificatesCount: certRecords.length };
+    });
+
+    // 6. Gửi email xác nhận tiếp nhận hồ sơ cho ứng viên Trainer (BR-Email-01)
+    try {
+      await this.mailService.sendTrainerApplicationConfirmationMail(
+        dto.email.trim().toLowerCase(),
+        dto.fullName.trim(),
+      );
+    } catch (mailError) {
+      this.logger.error(
+        `[UC-11] Lỗi khi gửi email xác nhận cho ${dto.email}: ${mailError.message}`,
+      );
+    }
+
+    this.logger.log(
+      `[UC-11] Trainer application created successfully for user ${result.account.id}`,
+    );
+
+    return {
+      message:
+        'Hồ sơ đăng ký Huấn luyện viên đã được tiếp nhận thành công và đang chờ Quản trị viên xét duyệt. Email xác nhận đã được gửi đến địa chỉ email của bạn.',
+      data: {
+        trainerId: result.account.id,
+        fullName: result.trainer.fullName,
+        email: result.account.email,
+        phone: result.account.phone,
+        approval_status: result.trainer.approval_status,
+        certificatesCount: result.certificatesCount,
+      },
     };
   }
 }
