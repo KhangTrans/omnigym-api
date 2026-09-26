@@ -1,7 +1,8 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -89,5 +90,37 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getTrainerProfile(userId);
+  }
+
+  /**
+   * UC-06: View Trainer Profile (Public - Guest & Customer)
+   * BR-011: Verified badges, rating score, completed sessions
+   * BR-012: Mask phone number, hide private address
+   */
+  @Get(':id')
+  @ApiOperation({
+    summary:
+      'Xem chi tiết hồ sơ Huấn luyện viên cá nhân (UC-06: View Trainer Profile - Public)',
+    description:
+      'Cho phép khách vãng lai và hội viên xem đầy đủ tiểu sử, số năm kinh nghiệm, bằng cấp chứng chỉ đã kiểm duyệt, đánh giá học viên và các gói huấn luyện PT mở bán.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ HLV hoặc HLV đã ngừng hoạt động (EX-01).',
+  })
+  async getPublicTrainerDetail(
+    @Param('id') id: string,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.getPublicTrainerDetail(id);
   }
 }
