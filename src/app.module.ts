@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { GymInfoModule } from './gym-info/gym-info.module';
 import { FacilitiesModule } from './facilities/facilities.module';
 import { StaffModule } from './staff/staff.module';
+import { ManagersModule } from './managers/managers.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { StaffModule } from './staff/staff.module';
     GymInfoModule,
     FacilitiesModule,
     StaffModule,
+    ManagersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
