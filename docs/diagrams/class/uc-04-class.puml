@@ -1,0 +1,115 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class PackageDetailPage {
+    -packageId: string
+    -pkg: PackageDetail | null
+    -loading: boolean
+    -error: string | null
+    -isNotFound: boolean
+    -showCheckoutModal: boolean
+    +fetchPackageDetail(): Promise<void>
+    +handleActionClick(): void
+    +formatVND(amount: number): string
+}
+
+class GymStorePage {
+    -membershipPackages: PackageItem[]
+    -loading: boolean
+    -error: string | null
+    -activeTab: string
+    +fetchMembershipPackages(): Promise<void>
+    +formatVND(amount: number): string
+}
+
+' --- NEXT.JS BFF ROUTERS ---
+class PackagesIdRouter {
+    +GET(request: NextRequest, params: { id: string }): Promise<NextResponse>
+}
+
+' --- CONTROLLERS ---
+class PackagesController <<Controller>> {
+    -packagesService: PackagesService
+    +getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    +getPackageDetail(id: string): Promise<PackageDetailResponseDto>
+}
+
+' --- SERVICES ---
+class PackagesService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    +getPackageById(id: string): Promise<PackageDetailResponseDto | null>
+    -formatDuration(days: number): string
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +package: PackageDelegate
+}
+
+' --- MODELS ---
+class Package <<Model>> {
+    +id: string
+    +name: string
+    +type: package_type_enum
+    +price: Decimal
+    +durationDays: number
+    +totalSessions: number
+    +isActive: boolean
+}
+
+' --- DTOs ---
+class PackageResponseDto <<DTO>> {
+    +id: string
+    +name: string
+    +type: package_type_enum
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+    +isActive: boolean
+    +durationDisplay?: string
+}
+
+class PackagePolicyItemDto <<DTO>> {
+    +title: string
+    +content: string
+}
+
+class PackageDetailResponseDto <<DTO>> {
+    +description?: string
+    +benefits?: string[]
+    +facilityPrivileges?: string[]
+    +termsAndPolicies?: PackagePolicyItemDto[]
+    +originalPrice?: number
+    +discountPercent?: number
+    +savedAmount?: number
+}
+
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+' --- RELATIONSHIPS ---
+GymStorePage ..> PackageDetailPage : Navigates to /cua-hang/[id]
+PackageDetailPage ..> PackagesIdRouter : Calls Next.js BFF GET /api/packages/[id]
+PackagesIdRouter ..> PackagesController : Proxies to NestJS GET /api/packages/:id
+PackagesController --> PackagesService : Injects
+PackagesService --> PrismaService : Injects
+PrismaService --> Package : Queries
+
+PackageDetailResponseDto --|> PackageResponseDto : Extends
+PackageDetailResponseDto *-- "0..*" PackagePolicyItemDto : Aggregates
+
+PackagesController ..> PackageDetailResponseDto : Returns
+PackagesService ..> PackageDetailResponseDto : Maps & returns
+Package --> package_type_enum : Has
+PackageResponseDto --> package_type_enum : Has
+
+@enduml

@@ -20,7 +20,11 @@ import {
 import { PackagesService } from './packages.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
-import { PackageQueryDto, PackageResponseDto } from './dto/package-response.dto';
+import {
+  PackageDetailResponseDto,
+  PackageQueryDto,
+  PackageResponseDto,
+} from './dto/package-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -164,13 +168,15 @@ export class PackagesController {
   @ApiResponse({
     status: 200,
     description: 'Truy xuất chi tiết gói tập thành công.',
-    type: PackageResponseDto,
+    type: PackageDetailResponseDto,
   })
   @ApiResponse({
     status: 404,
     description: 'Gói tập không tồn tại hoặc đã ngừng mở bán (EX-01).',
   })
-  async getPackageDetail(@Param('id') id: string): Promise<PackageResponseDto> {
+  async getPackageDetail(
+    @Param('id') id: string,
+  ): Promise<PackageDetailResponseDto> {
     const pkg = await this.packagesService.getPackageById(id);
     if (!pkg) {
       throw new NotFoundException(`Gói tập với mã định danh '${id}' không tồn tại hoặc đã ngừng phát hành.`);

@@ -14,7 +14,7 @@ import { PackagesModule } from './packages/packages.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '.env',
+      envFilePath: ['.env', 'omnigym-api/.env'],
     }),
     RedisModule,
     PrismaModule,

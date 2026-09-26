@@ -7,7 +7,11 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
-import { PackageQueryDto, PackageResponseDto } from './dto/package-response.dto';
+import {
+  PackageDetailResponseDto,
+  PackageQueryDto,
+  PackageResponseDto,
+} from './dto/package-response.dto';
 import { package_type_enum } from '@prisma/client';
 
 @Injectable()
@@ -81,7 +85,7 @@ export class PackagesService {
   /**
    * UC-04: View Package Detail (Public - Guest & Customer)
    */
-  async getPackageById(id: string): Promise<PackageResponseDto | null> {
+  async getPackageById(id: string): Promise<PackageDetailResponseDto | null> {
     const pkg = await this.prisma.package.findUnique({
       where: { id },
     });
@@ -90,15 +94,112 @@ export class PackagesService {
       return null;
     }
 
+    const price = Number(pkg.price);
+    const durationDays = pkg.durationDays;
+    const durationDisplay = this.formatDuration(durationDays);
+
+    // Tính toán chiết khấu tiết kiệm so với mức giá tháng cơ sở (350.000 VNĐ / 30 ngày)
+    const baseMonthlyRate = 350000;
+    const months = Math.round(durationDays / 30);
+    let originalPrice: number | undefined;
+    let discountPercent: number | undefined;
+    let savedAmount: number | undefined;
+
+    if (months > 1) {
+      const calcOriginal = baseMonthlyRate * months;
+      if (price < calcOriginal) {
+        originalPrice = calcOriginal;
+        savedAmount = calcOriginal - price;
+        discountPercent = Math.round((savedAmount / calcOriginal) * 100);
+      }
+    }
+
+    // Xây dựng mô tả và quyền lợi chi tiết phù hợp với kỳ hạn và phân loại gói
+    let description =
+      'Gói thẻ hội viên chuẩn phòng gym OmniGym cho phép hội viên rèn luyện thể chất toàn diện không giới hạn thời gian tập luyện.';
+    if (durationDays <= 30) {
+      description =
+        'Gói thẻ hội viên 1 tháng lý tưởng để làm quen không gian tập luyện hiện đại, trải nghiệm đầy đủ trang thiết bị và dịch vụ chuẩn quốc tế của OmniGym.';
+    } else if (durationDays <= 90) {
+      description =
+        'Gói thẻ hội viên 3 tháng giúp bạn xây dựng thói quen tập luyện kiên trì, định hình vóc dáng với chi phí tối ưu, tiết kiệm so với đăng ký từng tháng.';
+    } else if (durationDays <= 180) {
+      description =
+        'Gói thẻ hội viên bán niên 6 tháng mang đến lộ trình bứt phá thể lực và chuyển hóa vóc dáng rõ rệt cùng nhiều đặc quyền ưu đãi dành cho hội viên thân thiết.';
+    } else {
+      description =
+        'Gói thẻ hội viên toàn diện 12 tháng cao cấp nhất tại OmniGym, cam kết đồng hành lâu dài cùng sức khỏe của bạn với mức chiết khấu tiết kiệm cao nhất và trọn vẹn đặc quyền VIP.';
+    }
+
+    const benefits = [
+      'Tập luyện không giới hạn khung giờ (Mở cửa 05:30 - 22:00 tất cả các ngày trong tuần)',
+      'Hệ thống điểm danh tự động bằng nhận diện khuôn mặt FaceID AI & quét mã QR hiện đại',
+      'Toàn quyền sử dụng toàn bộ máy tập khối chuyên sâu, khu vực tạ tự do (Free Weights) và khu Cardio',
+      'Miễn phí sử dụng hệ thống tủ đồ cá nhân thông minh (Smart Locker) bảo mật cao',
+      'Miễn phí dịch vụ phòng tắm nóng lạnh, máy sấy tóc và nước uống tinh khiết',
+      'Đo và phân tích chỉ số thành phần cơ thể InBody định kỳ (Cân nặng, cơ, mỡ, BMI, BMR)',
+    ];
+
+    if (durationDays >= 180) {
+      benefits.push(
+        'Được bảo lưu thời hạn thẻ tối đa 30 ngày khi có nhu cầu chính đáng (công tác, sức khỏe)',
+      );
+      benefits.push(
+        'Tặng 01 buổi tư vấn định hướng lộ trình tập luyện và dinh dưỡng cùng Huấn luyện viên chuyên nghiệp',
+      );
+    } else if (durationDays >= 90) {
+      benefits.push('Hỗ trợ bảo lưu thẻ tối đa 15 ngày theo quy định phòng tập');
+    }
+
+    const facilityPrivileges = [
+      'Khu vực Tạ Tự Do (Free Weights Zone): Đầy đủ tạ đơn Dumbbells, tạ đòn Barbells, ghế Bench, Power Racks',
+      'Khu vực Máy Kháng Lực (Strength Machines): Hệ thống máy khối Selectorized & Plate-Loaded hiện đại',
+      'Khu vực Tim Mạch (Cardio Zone): Máy chạy bộ điện, xe đạp trượt tuyết Elliptical, máy leo thang Stairmaster',
+      'Khu vực Vận Động Tự Do (Functional & Stretching Zone): Thảm tập Yoga, bóng tạ Kettlebell, dây kháng lực',
+      'Khu vực Tiện Ích: Phòng thay đồ tiện nghi, tủ locker thông minh, phòng tắm nóng lạnh riêng biệt',
+    ];
+
+    const termsAndPolicies = [
+      {
+        title: 'Chính sách kích hoạt gói thẻ',
+        content:
+          'Thẻ hội viên được kích hoạt tự động vào lần đầu tiên hội viên điểm danh (check-in) tại phòng gym hoặc sau 07 ngày kể từ thời điểm thanh toán thành công (tùy điều kiện nào đến trước).',
+      },
+      {
+        title: 'Chính sách bảo lưu và chuyển nhượng',
+        content:
+          durationDays >= 90
+            ? `Gói ${durationDisplay} được hỗ trợ bảo lưu thời hạn khi hội viên có lý do chính đáng (công tác, điều trị y tế có xác nhận). Phí chuyển nhượng quyền sử dụng thẻ cho người khác được áp dụng theo quy chế niêm yết tại quầy lễ tân.`
+            : 'Gói trải nghiệm ngắn hạn (1 tháng) không áp dụng chính sách bảo lưu ngày tập. Hỗ trợ chuyển nhượng một lần duy nhất với thủ tục xác nhận tại quầy lễ tân.',
+      },
+      {
+        title: 'Quy định sử dụng và check-in',
+        content:
+          'Mỗi thẻ hội viên là định danh cá nhân độc quyền của một khách hàng, không được cho người khác mượn thẻ. Hội viên thực hiện check-in qua camera nhận diện FaceID hoặc mã QR cá nhân trên ứng dụng OmniGym.',
+      },
+      {
+        title: 'Chính sách thanh toán và hoàn hủy',
+        content:
+          'Hệ thống hỗ trợ thanh toán trực tuyến bảo mật qua cổng PayOS / VNPay (QR chuyển khoản tức thì, thẻ ATM, Visa, Mastercard) hoặc tiền mặt/POS tại quầy. Mọi yêu cầu hủy gói và hoàn tiền tuân thủ quy trình xét duyệt của phòng gym.',
+      },
+    ];
+
     return {
       id: pkg.id,
       name: pkg.name,
       type: pkg.type,
-      price: Number(pkg.price),
-      durationDays: pkg.durationDays,
+      price,
+      durationDays,
       totalSessions: pkg.totalSessions,
       isActive: pkg.isActive,
-      durationDisplay: this.formatDuration(pkg.durationDays),
+      durationDisplay,
+      description,
+      benefits,
+      facilityPrivileges,
+      termsAndPolicies,
+      originalPrice,
+      discountPercent,
+      savedAmount,
     };
   }
 
