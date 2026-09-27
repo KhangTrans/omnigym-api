@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
+  Delete,
   Body,
   Param,
   Query,
@@ -15,13 +17,18 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { TrainersService } from './trainers.service';
-import { TrainerProfileResponseDto } from './dto/trainer-profile-response.dto';
+import {
+  TrainerProfileResponseDto,
+  TrainerCertificateDto,
+} from './dto/trainer-profile-response.dto';
 import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
 import { TrainerQueryDto } from './dto/trainer-query.dto';
 import { RegisterTrainerDto } from './dto/register-trainer.dto';
 import { SendTrainerOtpDto } from './dto/send-trainer-otp.dto';
 import { VerifyTrainerOtpDto } from './dto/verify-trainer-otp.dto';
 import { UploadTrainerMediaDto } from './dto/upload-media.dto';
+import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
+import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -103,6 +110,90 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getTrainerProfile(userId);
+  }
+
+  /**
+   * Cập nhật hồ sơ Huấn luyện viên (Thông tin, CCCD, Tiểu sử)
+   */
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật hồ sơ huấn luyện viên (Thông tin, CCCD, Tiểu sử)',
+    description:
+      'Cho phép HLV cập nhật thông tin cá nhân, CCCD mặt trước/sau. Nếu hồ sơ từng bị REJECTED, hệ thống sẽ tự động chuyển về PENDING để chờ duyệt lại.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  async updateProfile(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: UpdateTrainerProfileDto,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.updateTrainerProfile(userId, dto);
+  }
+
+  /**
+   * Bổ sung chứng chỉ chuyên môn
+   */
+  @Post('certificates')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Bổ sung chứng chỉ chuyên môn cho Huấn luyện viên',
+    description:
+      'Thêm chứng chỉ thể hình mới (trạng thái PENDING) để quản trị viên thẩm định.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Thêm chứng chỉ thành công.',
+    type: TrainerCertificateDto,
+  })
+  async addCertificate(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: AddTrainerCertificateDto,
+  ): Promise<TrainerCertificateDto> {
+    return this.trainersService.addCertificate(userId, dto);
+  }
+
+  /**
+   * Xóa chứng chỉ chưa duyệt hoặc bị từ chối
+   */
+  @Delete('certificates/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Xóa chứng chỉ (nếu đang chờ duyệt hoặc bị từ chối)',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh chứng chỉ (UUID)',
+  })
+  async deleteCertificate(
+    @CurrentUser('sub') userId: string,
+    @Param('id') certId: string,
+  ) {
+    return this.trainersService.deleteCertificate(userId, certId);
+  }
+
+  /**
+   * Nộp lại hồ sơ sau khi bị từ chối
+   */
+  @Post('resubmit')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Nộp lại hồ sơ Huấn luyện viên sau khi cập nhật thông tin bị từ chối',
+  })
+  async resubmitApplication(@CurrentUser('sub') userId: string) {
+    return this.trainersService.resubmitApplication(userId);
   }
 
   /**
