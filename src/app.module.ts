@@ -9,6 +9,7 @@ import { GymInfoModule } from './gym-info/gym-info.module';
 import { FacilitiesModule } from './facilities/facilities.module';
 import { StaffModule } from './staff/staff.module';
 import { ManagersModule } from './managers/managers.module';
+import { CustomersModule } from './customers/customers.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ManagersModule } from './managers/managers.module';
     FacilitiesModule,
     StaffModule,
     ManagersModule,
+    CustomersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

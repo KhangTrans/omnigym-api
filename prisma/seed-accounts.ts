@@ -86,6 +86,40 @@ async function seedAccounts() {
     );
     console.log('✅ Manager: manager@omnigym.com | Password: Password123@');
 
+    // 5. CUSTOMER 1
+    const cus1Res = await pool.query(
+      `INSERT INTO accounts (acc_id, email, phone, password_hash, avatar_url, status)
+       VALUES (gen_random_uuid(), 'customer1@omnigym.com', '0901234571', $1, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400', 'ACTIVE')
+       ON CONFLICT (email) DO UPDATE SET password_hash = $1, status = 'ACTIVE'
+       RETURNING acc_id;`,
+      [passwordHash],
+    );
+    const cus1Id = cus1Res.rows[0].acc_id;
+    await pool.query(
+      `INSERT INTO customers (cus_id, full_name, customer_code, gender, dob, address)
+       VALUES ($1, 'Trần Duy Khang', 'CUS-2026-001', 'MALE', '1998-10-05', 'Thành phố Hồ Chí Minh')
+       ON CONFLICT (cus_id) DO UPDATE SET full_name = 'Trần Duy Khang', customer_code = 'CUS-2026-001', gender = 'MALE', dob = '1998-10-05', address = 'Thành phố Hồ Chí Minh';`,
+      [cus1Id],
+    );
+    console.log('✅ Customer 1: customer1@omnigym.com | Password: Password123@');
+
+    // 6. CUSTOMER 2
+    const cus2Res = await pool.query(
+      `INSERT INTO accounts (acc_id, email, phone, password_hash, avatar_url, status)
+       VALUES (gen_random_uuid(), 'customer2@omnigym.com', '0901234572', $1, 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400', 'ACTIVE')
+       ON CONFLICT (email) DO UPDATE SET password_hash = $1, status = 'ACTIVE'
+       RETURNING acc_id;`,
+      [passwordHash],
+    );
+    const cus2Id = cus2Res.rows[0].acc_id;
+    await pool.query(
+      `INSERT INTO customers (cus_id, full_name, customer_code, gender, dob, address)
+       VALUES ($1, 'Nguyễn Thị Thùy Linh', 'CUS-2026-002', 'FEMALE', '2000-03-20', 'Thành phố Cần Thơ')
+       ON CONFLICT (cus_id) DO UPDATE SET full_name = 'Nguyễn Thị Thùy Linh', customer_code = 'CUS-2026-002', gender = 'FEMALE', dob = '2000-03-20', address = 'Thành phố Cần Thơ';`,
+      [cus2Id],
+    );
+    console.log('✅ Customer 2: customer2@omnigym.com | Password: Password123@');
+
     console.log('🎉 Hoàn tất nạp tài khoản thành công!');
   } catch (error) {
     console.error('❌ Lỗi khi khởi tạo tài khoản:', error);
