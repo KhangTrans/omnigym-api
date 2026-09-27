@@ -26,6 +26,7 @@ import {
   ManagerListResponseDto,
   CreateManagerResponseDto,
   UpdateManagerResponseDto,
+  ManagerDetailResponseDto,
 } from './dto/manager-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -117,7 +118,7 @@ export class ManagersController {
   @Roles(Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem chi tiết thông tin quản lý',
+    summary: 'Xem chi tiết thông tin quản lý (UC-59.4: View Manager Detail)',
     description: 'Truy xuất thông tin chi tiết một tài khoản quản lý theo ID.',
   })
   @ApiParam({
@@ -128,6 +129,7 @@ export class ManagersController {
   @ApiResponse({
     status: 200,
     description: 'Truy xuất chi tiết quản lý thành công.',
+    type: ManagerDetailResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -135,7 +137,7 @@ export class ManagersController {
   })
   async getManagerDetail(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<any> {
+  ): Promise<ManagerDetailResponseDto> {
     return this.managersService.getManagerDetail(id);
   }
 
