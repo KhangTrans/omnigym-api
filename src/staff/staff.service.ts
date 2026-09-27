@@ -158,22 +158,28 @@ export class StaffService {
       `Tạo thành công nhân viên mới: ${newStaff.fullName} (${newStaff.staffCode}) - ID: ${newStaff.id}`,
     );
 
-    // 6. Gửi email thông tin tài khoản và mật khẩu khởi tạo ngẫu nhiên về email nhân viên
-    try {
-      await this.mailService.sendStaffAccountCreatedMail(
+    // 6. Gửi email thông tin tài khoản và mật khẩu khởi tạo ngẫu nhiên chạy nền bất đồng bộ (Non-blocking)
+    this.mailService
+      .sendStaffAccountCreatedMail(
         newAccount.email,
         newStaff.fullName,
         newStaff.staffCode,
         rawPassword,
-      );
-      this.logger.log(
-        `Đã gửi email mật khẩu khởi tạo thành công tới ${newAccount.email}`,
-      );
-    } catch (mailError) {
-      this.logger.error(
-        `Lỗi gửi email mật khẩu khởi tạo tới ${newAccount.email}: ${mailError.message}`,
-      );
-    }
+      )
+      .then((success) => {
+        if (success) {
+          this.logger.log(
+            `Đã gửi email mật khẩu khởi tạo thành công tới ${newAccount.email}`,
+          );
+        } else {
+          this.logger.warn(`⚠️ Không thể gửi email tới ${newAccount.email}`);
+        }
+      })
+      .catch((mailError) => {
+        this.logger.error(
+          `Lỗi gửi email mật khẩu khởi tạo tới ${newAccount.email}: ${mailError.message}`,
+        );
+      });
 
     // 7. Trả về kết quả loại trừ passwordHash (BR-STF-04)
     return {
