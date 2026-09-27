@@ -1,149 +1,90 @@
-@startuml
+@startuml uc-43.2-sequence
 title UC-43.2: View Trainer Profile
 
 actor "Trainer" as User
 participant "TrainerProfilePage" as Boundary
-participant "TrainerRouter" as Router
-participant "JwtAuthGuard" as AuthGuard
-participant "RolesGuard" as RoleGuard
+participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant ":TrainerRepository" as Repo
+participant "TrainerRepository" as Repo
 participant "Trainer" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Click "Hồ sơ của tôi" Menu\n& Authenticate
+User -> Boundary : 1. Navigate to Trainer Profile Page
 activate User
 activate Boundary
 
-Boundary -> Boundary : 1.1. Check Stored JWT Access Token
-activate Boundary
-deactivate Boundary
-
-Boundary -> Router : 2. GET /api/trainers/profile\n(Authorization: Bearer <token>)
+Boundary -> Router : 2. GET /api/trainers/profile
 activate Router
 
-Router -> AuthGuard : 3. canActivate(context)
-activate AuthGuard
-AuthGuard -> AuthGuard : 3.1. Verify JWT Signature & Expiration
-activate AuthGuard
-deactivate AuthGuard
-AuthGuard --> Router : 3.2. Return boolean\n(Token Valid / Invalid)
-deactivate AuthGuard
+Router -> Controller : 3. getProfile(currentUserId from token)
+activate Controller
 
-alt EX-02: Invalid / Expired Token [Nhánh kết thúc sớm]
-    Router --> Boundary : 3.3. Return 401 Unauthorized
-    Boundary --> User : 3.3.1. Show Session Expired Alert\n& Redirect To /login
+Controller -> Service : 4. getTrainerProfile(currentUserId)
+activate Service
 
-else Valid Token [Tiếp tục kiểm tra quyền]
-    Router -> RoleGuard : 4. canActivate(context)
-    activate RoleGuard
-    RoleGuard -> RoleGuard : 4.1. Check User Role matches TRAINER
-    activate RoleGuard
-    deactivate RoleGuard
-    RoleGuard --> Router : 4.2. Return boolean\n(Authorized / Forbidden)
-    deactivate RoleGuard
+Service -> Repo : 5. findById(currentUserId)
+activate Repo
 
-    alt Role Mismatch [Nhánh kết thúc sớm]
-        Router --> Boundary : 4.3. Return 403 Forbidden
-        Boundary --> User : 4.3.1. Display Forbidden\nAccess Notification
+Repo -> Model : 6. Query Current Trainer With\nAccounts & Approved Certificates
+activate Model
 
-    else Role Authorized [Luồng tiếp tục thực thi nghiệp vụ]
-        Router -> Controller : 5. getProfile(userId)
-        activate Controller
-        Controller -> Service : 6. getTrainerProfile(userId)
-        activate Service
+Model -> DB : 7. Execute SELECT FROM trainers JOIN accounts\nJOIN certificates WHERE trn_id = :currentUserId
+activate DB
 
-        Service -> Repo : 7. findTrainerProfileById(userId)
-        activate Repo
-        Repo -> Model : 7.1. Query Trainer With\nAccount & Certificates
-        activate Model
-        Model -> DB : 7.1.1. Execute SELECT Trainer\nBy ID (Include Relations)
-        activate DB
-        DB --> Model : 7.1.2. Return Records / Null
-        deactivate DB
-        Model --> Repo : 7.1.3. Return Trainer Entity\n/ Null
-        deactivate Model
-        Repo --> Service : 7.2. Return Trainer Entity\n/ Null
-        deactivate Repo
+DB --> Model : 8. Return Matching Record / Null
+deactivate DB
 
-        Service -> Service : 7.3. Evaluate Profile Existence
-        activate Service
-        deactivate Service
+Model --> Repo : 9. Return Trainer Entity\nWith Relations / Null
+deactivate Model
 
-        alt EX-01: Trainer Profile Not Found [Nhánh kết thúc sớm]
-            Service --> Controller : 7.4. Throw NotFoundException\n(Profile Not Found)
-            Controller --> Router : 7.4.1. Propagate to NestJS Filter\n-> Return 404 Not Found
-            Router --> Boundary : 7.4.2. Forward 404\nNot Found Response
-            Boundary --> User : 7.4.3. Display Profile\nNot Found Alert
+Repo --> Service : 10. Return Existing Trainer Entity / Null
+deactivate Repo
 
-        else Trainer Profile Found [Thành công]
-            Service -> Repo : 8. countCompletedSessions(trnId)
-            activate Repo
-            Repo -> Model : 8.1. Query Completed\nWorkout Sessions
-            activate Model
-            Model -> DB : 8.1.1. Execute SELECT WorkoutSession\nCount By Trainer ID & Status
-            activate DB
-            DB --> Model : 8.1.2. Return Session Count
-            deactivate DB
-            Model --> Repo : 8.1.3. Return Completed Count
-            deactivate Model
-            Repo --> Service : 8.2. Return Completed\nSessions Count
-            deactivate Repo
+Service -> Service : 11. Check Trainer Profile Existence (EX-01)
+activate Service
+deactivate Service
 
-            Service -> Repo : 9. countActiveClients(trnId)
-            activate Repo
-            Repo -> Model : 9.1. Query Active\nCustomer Packages
-            activate Model
-            Model -> DB : 9.1.1. Execute SELECT CustomerPackage\nBy Trainer ID & Status
-            activate DB
-            DB --> Model : 9.1.2. Return Active Records
-            deactivate DB
-            Model --> Repo : 9.1.3. Return Active Packages
-            deactivate Model
-            Repo --> Service : 9.2. Return Active\nClients Count
-            deactivate Repo
+alt EX-01: Trainer Profile Not Found [Early Return]
+    Service --> Controller : 11.1. Throw NotFoundException\n("Không tìm thấy thông tin hồ sơ HLV (EX-01)")
+    Controller --> Router : 11.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
+    Router --> Boundary : 11.1.2. Forward 404 Not Found Response
+    Boundary --> User : 11.1.3. Display Error Alert\n("Không tìm thấy thông tin hồ sơ HLV")
 
-            Service -> Repo : 10. findActivePTPackages()
-            activate Repo
-            Repo -> Model : 10.1. Query Active Packages
-            activate Model
-            Model -> DB : 10.1.1. Execute SELECT Package\nBy Type & Status
-            activate DB
-            DB --> Model : 10.1.2. Return Package Records
-            deactivate DB
-            Model --> Repo : 10.1.3. Return Package Entities
-            deactivate Model
-            Repo --> Service : 10.2. Return Package Entities
-            deactivate Repo
+else Trainer Profile Found [Happy Path]
+    Service -> Repo : 11.2. findTrainerMetricsAndPackages(currentUserId)
+    activate Repo
 
-            Service -> Service : 11. Mask Phone Number &\nMap Verified Certificates
-            activate Service
-            deactivate Service
+    Repo -> Model : 11.2.1. Query Completed Sessions,\nActive Clients & PT Packages
+    activate Model
 
-            Service --> Controller : 12. Return\nTrainerProfileResponseDto
-            deactivate Service
-            Controller --> Router : 12.1. Return 200 OK\n(TrainerProfileResponseDto)
-            deactivate Controller
-            Router --> Boundary : 12.2. Forward 200 OK Response
-            deactivate Router
+    Model -> DB : 11.2.2. Execute COUNT(sessions), SELECT\ncustomer_packages & packages WHERE type = 'PT'
+    activate DB
 
-            opt AF-1: No Active Packages Available
-                Boundary -> Boundary : 12.3. Render Empty\nPackages State
-                activate Boundary
-                deactivate Boundary
-            end
+    DB --> Model : 11.2.3. Return Session Count,\nActive Packages & PT Packages
+    deactivate DB
 
-            opt AF-2: No Verified Certificates Available
-                Boundary -> Boundary : 12.4. Render Empty\nCertificates State
-                activate Boundary
-                deactivate Boundary
-            end
+    Model --> Repo : 11.2.4. Return Metrics & Package Entities
+    deactivate Model
 
-            Boundary --> User : 12.5. Render Trainer Profile View\n(Masked Phone, Badges, Metrics)
-            deactivate Boundary
-            deactivate User
-        end
-    end
+    Repo --> Service : 11.2.5. Return Aggregates & PT Packages Data
+    deactivate Repo
+
+    Service -> Service : 11.2.6. Mask Phone (BR-012)\n& Map Verified Certificates (BR-011)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 11.2.7. Return TrainerProfileResponseDto
+    deactivate Service
+
+    Controller --> Router : 11.2.8. Return 200 OK\n(TrainerProfileResponseDto)
+    deactivate Controller
+
+    Router --> Boundary : 11.2.9. Forward 200 OK Response
+    deactivate Router
+
+    Boundary --> User : 11.2.10. Render Trainer Profile View\n(Hero Card, Stats, Bio, Badges & Packages)
+    deactivate Boundary
+    deactivate User
 end
 @enduml
