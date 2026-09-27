@@ -11,13 +11,17 @@ import { gender_enum } from '@prisma/client';
 
 export class CreateManagerDto {
   @ApiProperty({
-    description: 'Họ và tên đầy đủ của Quản lý',
+    description: 'Họ và tên đầy đủ của Quản lý (chỉ gồm chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt)',
     example: 'Nguyễn Văn Quản Lý',
     maxLength: 100,
   })
   @IsNotEmpty({ message: 'Vui lòng nhập họ và tên quản lý.' })
   @IsString({ message: 'Họ và tên phải là chuỗi ký tự.' })
   @MaxLength(100, { message: 'Họ và tên không được vượt quá 100 ký tự.' })
+  @Matches(/^[\p{L}]+( [\p{L}]+)*$/u, {
+    message:
+      'Họ và tên chỉ được chứa chữ cái, mỗi từ chỉ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt.',
+  })
   fullName: string;
 
   @ApiProperty({

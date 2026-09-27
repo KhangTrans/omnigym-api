@@ -153,3 +153,21 @@ export class CreateManagerResponseDto {
   data: ManagerListItemDto;
 }
 
+export class UpdateManagerResponseDto {
+  @ApiProperty({ description: 'Mã phản hồi HTTP', example: 200 })
+  statusCode: number;
+
+  @ApiProperty({
+    description: 'Thông báo kết quả',
+    example: 'Cập nhật thông tin quản lý thành công.',
+  })
+  message: string;
+
+  @ApiProperty({
+    description: 'Dữ liệu quản lý vừa được cập nhật',
+    type: ManagerListItemDto,
+  })
+  data: ManagerListItemDto;
+}
+
+

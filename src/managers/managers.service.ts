@@ -2,17 +2,20 @@ import {
   Injectable,
   Logger,
   ConflictException,
+  NotFoundException,
   InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { ManagerQueryDto } from './dto/manager-query.dto';
 import { CreateManagerDto } from './dto/create-manager.dto';
+import { UpdateManagerDto } from './dto/update-manager.dto';
 import {
   ManagerListResponseDto,
   ManagerListItemDto,
   ManagerSummaryStatsDto,
   CreateManagerResponseDto,
+  UpdateManagerResponseDto,
 } from './dto/manager-response.dto';
 import { account_status_enum } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
@@ -71,7 +74,7 @@ export class ManagersService {
     const phone = dto.phone ? dto.phone.trim() : null;
     const fullName = dto.fullName.trim();
     const gender = dto.gender || null;
-    const dob = dto.dob ? new Date(dto.dob) : null;
+    const dob = dto.dob ? dto.dob.trim() : null;
     const hometown = dto.hometown ? dto.hometown.trim() : null;
 
     // 1. Kiểm tra tính duy nhất của Email toàn hệ thống (BR-002, EX-03)
@@ -235,8 +238,8 @@ export class ManagersService {
       orderBy = { managerCode: query.sortOrder || 'asc' };
     }
 
-    // 1. Thực thi truy vấn đồng thời dữ liệu danh sách, tổng số lượng và thống kê KPI
-    const [managers, total, allManagers] = await Promise.all([
+    // 1. Thực thi truy vấn đồng thời dữ liệu danh sách, tổng số lượng, thống kê KPI và chi tiết profile (gender, dob, hometown)
+    const [managers, total, allManagers, managerProfiles] = await Promise.all([
       this.prisma.manager.findMany({
         where,
         skip,
@@ -264,7 +267,25 @@ export class ManagersService {
           },
         },
       }),
+      this.prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT mgr_id, gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM managers`,
+        )
+        .catch((err) => {
+          this.logger.error(`Lỗi truy vấn chi tiết managers: ${err.message}`);
+          return [];
+        }),
     ]);
+
+    // Map profile chi tiết theo mgr_id (chuẩn hóa chữ thường)
+    const profileMap = new Map<string, any>();
+    if (Array.isArray(managerProfiles)) {
+      for (const p of managerProfiles) {
+        if (p && p.mgr_id) {
+          profileMap.set(String(p.mgr_id).toLowerCase(), p);
+        }
+      }
+    }
 
     // 2. Thống kê tổng số lượng theo trạng thái (KPI stats) an toàn
     const summaryStats: ManagerSummaryStatsDto = {
@@ -279,15 +300,16 @@ export class ManagersService {
 
     // 3. Mapping dữ liệu trả về theo chuẩn DTO loại bỏ hoàn toàn passwordHash (BR-083)
     const data: ManagerListItemDto[] = managers.map((mgr: any) => {
+      const profile = profileMap.get(String(mgr.mgr_id).toLowerCase()) || {};
       return {
         mgr_id: mgr.mgr_id,
         managerCode: mgr.managerCode,
         fullName: mgr.fullName,
         email: mgr.accounts.email,
         phone: mgr.accounts.phone,
-        gender: mgr.gender,
-        dob: mgr.dob,
-        hometown: mgr.hometown,
+        gender: profile.gender ?? mgr.gender ?? 'MALE',
+        dob: profile.dob ?? (mgr.dob ? new Date(mgr.dob).toISOString().split('T')[0] : null),
+        hometown: profile.hometown ?? mgr.hometown ?? null,
         avatarUrl: mgr.accounts.avatarUrl,
         scope: 'Vận hành chung, nhân sự và tài chính',
         status: mgr.accounts.status,
@@ -308,6 +330,293 @@ export class ManagersService {
         totalPages,
       },
       summaryStats,
+    };
+  }
+
+  /**
+   * UC-59.4: View Manager Detail (Admin, Manager)
+   * Truy xuất thông tin chi tiết một tài khoản quản lý theo ID
+   */
+  async getManagerDetail(id: string): Promise<any> {
+    const existing = await this.prisma.manager.findUnique({
+      where: { mgr_id: id },
+      include: {
+        accounts: {
+          select: {
+            email: true,
+            phone: true,
+            avatarUrl: true,
+            status: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(
+        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
+      );
+    }
+
+    const raw = await this.prisma
+      .$queryRawUnsafe<any[]>(
+        `SELECT gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM managers WHERE mgr_id = $1::uuid`,
+        id,
+      )
+      .catch(() => []);
+    const profile = (raw && raw[0]) || {};
+    const target: any = existing;
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất thông tin chi tiết quản lý thành công.',
+      data: {
+        mgr_id: target.mgr_id,
+        managerCode: target.managerCode,
+        fullName: target.fullName,
+        email: target.accounts.email,
+        phone: target.accounts.phone,
+        gender: profile.gender ?? target.gender ?? 'MALE',
+        dob: profile.dob ?? (target.dob ? new Date(target.dob).toISOString().split('T')[0] : null),
+        hometown: profile.hometown ?? target.hometown ?? null,
+        avatarUrl: target.accounts.avatarUrl,
+        scope: 'Vận hành chung, nhân sự và tài chính',
+        status: target.accounts.status,
+        createdAt: target.accounts.createdAt,
+      },
+    };
+  }
+
+  /**
+   * UC-59.2: Update Manager (Admin)
+   * BR-081, BR-082: Admin cập nhật hồ sơ, điều chỉnh thông tin liên hệ và trạng thái hoạt động của Quản lý phòng tập
+   * - Phân quyền chặt chẽ chỉ dành cho Admin (SYSTEM_ADMIN)
+   * - Đảm bảo Single Gym Facility Scope
+   * - Cập nhật đồng bộ quan hệ kế thừa 1-1 ISA: Account và Manager bằng $transaction
+   * - Kiểm tra tính duy nhất của Email, Phone và managerCode khi có thay đổi (BR-002, EX-03)
+   * - Loại bỏ hoàn toàn passwordHash khỏi đối tượng trả về (BR-083)
+   */
+  async updateManager(
+    id: string,
+    dto: UpdateManagerDto,
+  ): Promise<UpdateManagerResponseDto> {
+    // 1. Kiểm tra sự tồn tại của tài khoản Quản lý (EX-01: Manager Not Found)
+    const existingManager = await this.prisma.manager.findUnique({
+      where: { mgr_id: id },
+      include: { accounts: true },
+    });
+
+    if (!existingManager) {
+      throw new NotFoundException(
+        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
+      );
+    }
+
+    const targetManager: any = existingManager;
+
+    // 2. Kiểm tra tính duy nhất của Email nếu có thay đổi (BR-002, EX-03)
+    if (
+      dto.email &&
+      dto.email.trim().toLowerCase() !==
+        targetManager.accounts.email.toLowerCase()
+    ) {
+      const email = dto.email.trim().toLowerCase();
+      const duplicateEmail = await this.prisma.account.findUnique({
+        where: { email },
+      });
+      if (duplicateEmail && duplicateEmail.id !== id) {
+        throw new ConflictException(
+          'Địa chỉ email này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+        );
+      }
+    }
+
+    // 3. Kiểm tra tính duy nhất của Số điện thoại nếu có thay đổi (BR-002, EX-03)
+    if (
+      dto.phone &&
+      dto.phone.trim() !== (targetManager.accounts.phone || '')
+    ) {
+      const phone = dto.phone.trim();
+      const duplicatePhone = await this.prisma.account.findUnique({
+        where: { phone },
+      });
+      if (duplicatePhone && duplicatePhone.id !== id) {
+        throw new ConflictException(
+          'Số điện thoại này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+        );
+      }
+    }
+
+    // 4. Kiểm tra tính duy nhất của Mã quản lý nếu có thay đổi (EX-03)
+    if (
+      dto.managerCode &&
+      dto.managerCode.trim() !== targetManager.managerCode
+    ) {
+      const managerCode = dto.managerCode.trim();
+      const duplicateCode = await this.prisma.manager.findUnique({
+        where: { managerCode },
+      });
+      if (duplicateCode && duplicateCode.mgr_id !== id) {
+        throw new ConflictException(
+          `Mã quản lý "${managerCode}" đã tồn tại trong hệ thống.`,
+        );
+      }
+    }
+
+    // 5. Nếu có yêu cầu đặt lại mật khẩu trực tiếp
+    let passwordHash: string | undefined = undefined;
+    if (dto.password && dto.password.trim()) {
+      const saltRounds = 10;
+      passwordHash = await bcrypt.hash(dto.password.trim(), saltRounds);
+    }
+
+    // Lấy thông tin profile hiện tại từ database để đảm bảo có gender, dob, hometown đầy đủ
+    const rawExisting = await this.prisma
+      .$queryRawUnsafe<any[]>(
+        `SELECT gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM managers WHERE mgr_id = $1::uuid`,
+        id,
+      )
+      .catch(() => []);
+    const existingProfile = (rawExisting && rawExisting[0]) || {};
+
+    // 6. Chuẩn bị dữ liệu cập nhật cho Manager
+    const fullName =
+      dto.fullName !== undefined
+        ? dto.fullName.trim()
+        : targetManager.fullName;
+    const managerCode =
+      dto.managerCode !== undefined
+        ? dto.managerCode.trim()
+        : targetManager.managerCode;
+    const gender =
+      dto.gender !== undefined
+        ? dto.gender
+        : (existingProfile.gender ?? targetManager.gender ?? 'MALE');
+    const dob =
+      dto.dob !== undefined
+        ? (dto.dob ? dto.dob.trim() : null)
+        : (existingProfile.dob ? String(existingProfile.dob).split('T')[0] : (targetManager.dob ? new Date(targetManager.dob).toISOString().split('T')[0] : null));
+    const hometown =
+      dto.hometown !== undefined
+        ? (dto.hometown ? dto.hometown.trim() : null)
+        : (existingProfile.hometown ?? targetManager.hometown ?? null);
+
+    // 7. Thực thi Transaction cập nhật đồng bộ Account và Manager theo quan hệ ISA
+    const updatedAccount = await this.prisma.$transaction(async (tx) => {
+      // Cập nhật Account
+      const acc = await tx.account.update({
+        where: { id },
+        data: {
+          ...(dto.email ? { email: dto.email.trim().toLowerCase() } : {}),
+          ...(dto.phone !== undefined
+            ? { phone: dto.phone ? dto.phone.trim() : null }
+            : {}),
+          ...(passwordHash ? { passwordHash } : {}),
+          ...(dto.status ? { status: dto.status } : {}),
+        },
+      });
+
+      // Cập nhật Manager bằng raw query tương thích tuyệt đối
+      await tx.$executeRawUnsafe(
+        `UPDATE managers
+         SET full_name = $1,
+             manager_code = $2,
+             gender = $3::gender_enum,
+             dob = $4::date,
+             hometown = $5
+         WHERE mgr_id = $6::uuid`,
+        fullName,
+        managerCode,
+        gender,
+        dob,
+        hometown,
+        id,
+      );
+
+      return acc;
+    });
+
+    this.logger.log(
+      `Cập nhật thành công thông tin quản lý: ${fullName} (${managerCode}) - ID: ${id}`,
+    );
+
+    // 8. Trả về đối tượng phản hồi loại bỏ passwordHash (BR-083)
+    return {
+      statusCode: 200,
+      message: 'Cập nhật thông tin quản lý thành công.',
+      data: {
+        mgr_id: id,
+        managerCode,
+        fullName,
+        email: updatedAccount.email,
+        phone: updatedAccount.phone,
+        gender,
+        dob,
+        hometown,
+        avatarUrl: updatedAccount.avatarUrl,
+        scope: 'Vận hành chung, nhân sự và tài chính',
+        status: updatedAccount.status,
+        createdAt: updatedAccount.createdAt,
+      },
+    };
+  }
+
+  /**
+   * Cấp lại mật khẩu ngẫu nhiên an toàn cho Quản lý và gửi trực tiếp qua Email
+   */
+  async resetManagerPassword(
+    id: string,
+  ): Promise<{ statusCode: number; message: string }> {
+    const existingManager = await this.prisma.manager.findUnique({
+      where: { mgr_id: id },
+      include: { accounts: true },
+    });
+
+    if (!existingManager) {
+      throw new NotFoundException(
+        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
+      );
+    }
+
+    // Sinh mật khẩu ngẫu nhiên an toàn cao trên máy chủ
+    const rawPassword = this.generateSecureRandomPassword();
+    const saltRounds = 10;
+    const passwordHash = await bcrypt.hash(rawPassword, saltRounds);
+
+    await this.prisma.account.update({
+      where: { id },
+      data: { passwordHash },
+    });
+
+    // Gửi email cấp lại mật khẩu
+    this.mailService
+      .sendManagerPasswordResetMail(
+        existingManager.accounts.email,
+        existingManager.fullName,
+        existingManager.managerCode,
+        rawPassword,
+      )
+      .then((success) => {
+        if (success) {
+          this.logger.log(
+            `Đã gửi email cấp lại mật khẩu cho quản lý ${existingManager.fullName} (${existingManager.accounts.email})`,
+          );
+        } else {
+          this.logger.warn(
+            `Không thể gửi email cấp lại mật khẩu tới ${existingManager.accounts.email}`,
+          );
+        }
+      })
+      .catch((err) => {
+        this.logger.error(
+          `Lỗi gửi email cấp lại mật khẩu tới ${existingManager.accounts.email}: ${err.message}`,
+        );
+      });
+
+    return {
+      statusCode: 200,
+      message: `Đã cấp lại mật khẩu ngẫu nhiên thành công và gửi trực tiếp tới email ${existingManager.accounts.email}.`,
     };
   }
 }
