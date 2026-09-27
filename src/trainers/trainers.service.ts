@@ -231,7 +231,6 @@ export class TrainersService {
           },
         },
         certificates: {
-          where: { status: cert_status_enum.APPROVED },
           orderBy: { issueDate: 'desc' },
         },
       },
@@ -252,7 +251,6 @@ export class TrainersService {
             },
           },
           certificates: {
-            where: { status: cert_status_enum.APPROVED },
             orderBy: { issueDate: 'desc' },
           },
         },

@@ -79,6 +79,7 @@ export class AuthService {
       customerCode: account.customers?.customerCode || null,
       staffCode: account.staff?.staffCode || null,
       managerCode: account.managers?.managerCode || null,
+      approvalStatus: account.trainers?.approval_status || null,
     };
   }
 
@@ -132,12 +133,8 @@ export class AuthService {
     }
 
     // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
+    // Lưu ý: Huấn luyện viên PENDING được phép đăng nhập để xem thông tin hồ sơ và tiến độ xét duyệt (không vào Dashboard)
     if (account.trainers) {
-      if (account.trainers.approval_status === 'PENDING') {
-        throw new UnauthorizedException(
-          'Hồ sơ Huấn luyện viên của bạn đang chờ Quản trị viên xét duyệt. Vui lòng kiểm tra email thông báo.',
-        );
-      }
       if (account.trainers.approval_status === 'REJECTED') {
         throw new UnauthorizedException(
           'Rất tiếc, hồ sơ đăng ký Huấn luyện viên của bạn đã bị từ chối.',
