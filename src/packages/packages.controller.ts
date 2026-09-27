@@ -209,7 +209,8 @@ export class PackagesController {
    */
   @Get(':id')
   @ApiOperation({
-    summary: 'Xem chi tiết gói thẻ hội viên (UC-04: View Package Detail - Public)',
+    summary:
+      'Xem chi tiết gói thẻ hội viên (UC-04: View Package Detail - Public)',
     description:
       'Cho phép khách vãng lai và hội viên xem thông tin chi tiết đầy đủ của một gói tập cụ thể.',
   })
@@ -232,7 +233,9 @@ export class PackagesController {
   ): Promise<PackageDetailResponseDto> {
     const pkg = await this.packagesService.getPackageById(id);
     if (!pkg) {
-      throw new NotFoundException(`Gói tập với mã định danh '${id}' không tồn tại hoặc đã ngừng phát hành.`);
+      throw new NotFoundException(
+        `Gói tập với mã định danh '${id}' không tồn tại hoặc đã ngừng phát hành.`,
+      );
     }
     return pkg;
   }

@@ -60,7 +60,8 @@ export class CreateMembershipPackageDto {
 
   @ApiPropertyOptional({
     description: 'Mô tả chi tiết về gói thẻ hội viên',
-    example: 'Gói thẻ dành cho người bắt đầu tập luyện thể hình, tập không giới hạn giờ.',
+    example:
+      'Gói thẻ dành cho người bắt đầu tập luyện thể hình, tập không giới hạn giờ.',
   })
   @IsOptional()
   @IsString({ message: 'Mô tả gói tập phải là chuỗi ký tự.' })
@@ -68,7 +69,11 @@ export class CreateMembershipPackageDto {
 
   @ApiPropertyOptional({
     description: 'Danh sách các đặc quyền dịch vụ của gói',
-    example: ['Tập không giới hạn giờ', 'Tủ đồ thông minh', 'Đo InBody định kỳ'],
+    example: [
+      'Tập không giới hạn giờ',
+      'Tủ đồ thông minh',
+      'Đo InBody định kỳ',
+    ],
   })
   @IsOptional()
   @IsString({ each: true, message: 'Mỗi đặc quyền phải là chuỗi ký tự.' })

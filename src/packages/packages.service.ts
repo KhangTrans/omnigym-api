@@ -35,7 +35,9 @@ export class PackagesService {
     if (days >= 30) {
       const months = Math.floor(days / 30);
       const remainingDays = days % 30;
-      return remainingDays > 0 ? `${months} tháng ${remainingDays} ngày` : `${months} tháng`;
+      return remainingDays > 0
+        ? `${months} tháng ${remainingDays} ngày`
+        : `${months} tháng`;
     }
     return `${days} ngày`;
   }
@@ -44,7 +46,9 @@ export class PackagesService {
    * UC-03: View Package List (Public - Guest & Customer)
    * Lấy danh sách tất cả các gói tập/thẻ hội viên đang mở bán (isActive = true)
    */
-  async getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]> {
+  async getActivePackages(
+    query: PackageQueryDto,
+  ): Promise<PackageResponseDto[]> {
     this.logger.log(
       `[UC-03] Tra cứu danh mục gói tập đang hoạt động - Filter type: ${query.type || 'ALL'}, search: ${query.search || 'NONE'}`,
     );
@@ -103,7 +107,9 @@ export class PackagesService {
 
     // 100% dữ liệu thực tế từ Database do Admin quản lý - Tuyệt đối không dùng dữ liệu cứng (fallback)
     const description = pkg.description?.trim() || undefined;
-    const benefits = Array.isArray(pkg.benefits) ? (pkg.benefits as string[]) : [];
+    const benefits = Array.isArray(pkg.benefits)
+      ? (pkg.benefits as string[])
+      : [];
     const facilityPrivileges = Array.isArray(pkg.facilityPrivileges)
       ? (pkg.facilityPrivileges as string[])
       : [];
@@ -190,7 +196,8 @@ export class PackagesService {
         totalSessions: dto.totalSessions ?? 0,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
         description: dto.description?.trim() || null,
-        benefits: dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
+        benefits:
+          dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
         facilityPrivileges:
           dto.facilityPrivileges && dto.facilityPrivileges.length > 0
             ? dto.facilityPrivileges
@@ -199,7 +206,7 @@ export class PackagesService {
     });
 
     this.logger.log(
-      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa tạo gói thẻ hội viên: "${newPackage.name}" (ID: ${newPackage.id}, Giá: ${newPackage.price} VND, Thời hạn: ${newPackage.durationDays} ngày).`,
+      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa tạo gói thẻ hội viên: "${newPackage.name}" (ID: ${newPackage.id}, Giá: ${newPackage.price.toString()} VND, Thời hạn: ${newPackage.durationDays} ngày).`,
     );
 
     return {
@@ -257,7 +264,9 @@ export class PackagesService {
     const items = rawItems.map((pkg) => {
       const soldCount = pkg.customer_packages?.length || 0;
       const activeCount =
-        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length ||
+        0;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { customer_packages, ...rest } = pkg;
       return {
         ...rest,
@@ -307,6 +316,7 @@ export class PackagesService {
     const soldCount = pkg.customer_packages?.length || 0;
     const activeCount =
       pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { customer_packages, ...rest } = pkg;
 
     return {
@@ -354,7 +364,9 @@ export class PackagesService {
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
-        throw new BadRequestException('Tên gói thẻ hội viên không được để trống.');
+        throw new BadRequestException(
+          'Tên gói thẻ hội viên không được để trống.',
+        );
       }
 
       const duplicate = await this.prisma.package.findFirst({
