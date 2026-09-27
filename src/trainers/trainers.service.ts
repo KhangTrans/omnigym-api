@@ -30,6 +30,8 @@ import {
   TrainerSortBy,
 } from './dto/trainer-query.dto';
 import { RegisterTrainerDto } from './dto/register-trainer.dto';
+import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
+import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
 
 @Injectable()
 export class TrainersService {
@@ -322,8 +324,11 @@ export class TrainersService {
       id: trainer.id,
       fullName: trainer.fullName,
       email: trainer.accounts?.email || '',
-      phone: this.maskPhone(trainer.accounts?.phone),
+      phone: trainer.accounts?.phone || '',
       avatarUrl: trainer.accounts?.avatarUrl || null,
+      identityNumber: trainer.identity_number || null,
+      identityCardFront: trainer.identity_card_front || null,
+      identityCardBack: trainer.identity_card_back || null,
       specialization: trainer.specialization || null,
       experienceYears: trainer.experience_years ?? 0,
       bio: trainer.bio || null,
@@ -740,5 +745,247 @@ export class TrainersService {
       folder || 'omnigym/trainers',
     );
     return { url };
+  }
+
+  /**
+   * Cập nhật hồ sơ Huấn luyện viên (Thông tin cá nhân, CCCD, Tiểu sử)
+   * Nếu HLV từng bị REJECTED, sau khi cập nhật trạng thái sẽ tự động chuyển về PENDING để chờ duyệt lại.
+   */
+  async updateTrainerProfile(
+    userId: string,
+    dto: UpdateTrainerProfileDto,
+  ): Promise<TrainerProfileResponseDto> {
+    this.logger.log(`[UC-43.2] Cập nhật hồ sơ HLV: ${userId}`);
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      include: { accounts: true },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin huấn luyện viên trong hệ thống.',
+      );
+    }
+
+    const accountUpdateData: any = {};
+    const trainerUpdateData: any = {};
+
+    if (dto.fullName !== undefined) {
+      const trimmed = dto.fullName.trim();
+      accountUpdateData.fullName = trimmed;
+      trainerUpdateData.fullName = trimmed;
+    }
+
+    if (dto.phone !== undefined) {
+      const cleanPhone = dto.phone.replace(/[\s.-]/g, '');
+      const existingPhone = await this.prisma.account.findFirst({
+        where: {
+          phone: cleanPhone,
+          id: { not: userId },
+        },
+      });
+      if (existingPhone) {
+        throw new ConflictException(
+          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+        );
+      }
+      accountUpdateData.phone = cleanPhone;
+    }
+
+    if (dto.avatarUrl !== undefined) {
+      let finalAvatarUrl = dto.avatarUrl.trim();
+      if (finalAvatarUrl.startsWith('data:image/')) {
+        const uploadResult = await this.cloudinaryService.uploadImage(
+          finalAvatarUrl,
+          'omnigym/avatars',
+        );
+        finalAvatarUrl = uploadResult;
+      }
+      accountUpdateData.avatarUrl = finalAvatarUrl;
+    }
+
+    if (dto.specialization !== undefined) {
+      trainerUpdateData.specialization = dto.specialization.trim();
+    }
+    if (dto.experienceYears !== undefined) {
+      trainerUpdateData.experience_years = Number(dto.experienceYears);
+    }
+    if (dto.bio !== undefined) {
+      trainerUpdateData.bio = dto.bio.trim();
+    }
+    if (dto.identityNumber !== undefined) {
+      trainerUpdateData.identity_number = dto.identityNumber.trim();
+    }
+    if (dto.identityCardFront !== undefined) {
+      let frontUrl = dto.identityCardFront.trim();
+      if (frontUrl.startsWith('data:image/')) {
+        frontUrl = await this.cloudinaryService.uploadImage(
+          frontUrl,
+          'omnigym/trainers/identity',
+        );
+      }
+      trainerUpdateData.identity_card_front = frontUrl;
+    }
+    if (dto.identityCardBack !== undefined) {
+      let backUrl = dto.identityCardBack.trim();
+      if (backUrl.startsWith('data:image/')) {
+        backUrl = await this.cloudinaryService.uploadImage(
+          backUrl,
+          'omnigym/trainers/identity',
+        );
+      }
+      trainerUpdateData.identity_card_back = backUrl;
+    }
+
+    // Nếu hồ sơ trước đó bị REJECTED, tự động chuyển về PENDING khi HLV sửa thông tin
+    if (trainer.approval_status === trainer_status_enum.REJECTED) {
+      trainerUpdateData.approval_status = trainer_status_enum.PENDING;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      if (Object.keys(accountUpdateData).length > 0) {
+        await tx.account.update({
+          where: { id: userId },
+          data: accountUpdateData,
+        });
+      }
+      if (Object.keys(trainerUpdateData).length > 0) {
+        await tx.trainer.update({
+          where: { id: userId },
+          data: trainerUpdateData,
+        });
+      }
+    });
+
+    return this.getTrainerProfile(userId);
+  }
+
+  /**
+   * Bổ sung chứng chỉ cho hồ sơ HLV
+   */
+  async addCertificate(
+    userId: string,
+    dto: AddTrainerCertificateDto,
+  ): Promise<TrainerCertificateDto> {
+    this.logger.log(`[UC-11] Thêm chứng chỉ mới cho HLV: ${userId}`);
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    let fileUrl = dto.certificateUrl.trim();
+    if (fileUrl.startsWith('data:image/')) {
+      fileUrl = await this.cloudinaryService.uploadImage(
+        fileUrl,
+        'omnigym/trainers/certificates',
+      );
+    }
+
+    const cert = await this.prisma.trainerCertificate.create({
+      data: {
+        trainerId: userId,
+        certificate_name: dto.name.trim(),
+        issuingOrg: dto.issuer.trim(),
+        certificate_url: fileUrl,
+        issueDate: new Date(dto.issueDate),
+        expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
+        status: cert_status_enum.PENDING,
+      },
+    });
+
+    if (trainer.approval_status === trainer_status_enum.REJECTED) {
+      await this.prisma.trainer.update({
+        where: { id: userId },
+        data: { approval_status: trainer_status_enum.PENDING },
+      });
+    }
+
+    return {
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+    };
+  }
+
+  /**
+   * Xóa chứng chỉ (nếu đang PENDING hoặc REJECTED)
+   */
+  async deleteCertificate(
+    userId: string,
+    certId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+    });
+
+    if (!cert || cert.trainerId !== userId) {
+      throw new NotFoundException(
+        'Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.',
+      );
+    }
+
+    if (cert.status === cert_status_enum.APPROVED) {
+      throw new BadRequestException(
+        'Không thể xóa chứng chỉ đã được Quản trị viên duyệt xác thực.',
+      );
+    }
+
+    await this.prisma.trainerCertificate.delete({
+      where: { id: certId },
+    });
+
+    return { success: true, message: 'Đã xóa chứng chỉ thành công.' };
+  }
+
+  /**
+   * Nộp lại hồ sơ sau khi bị từ chối
+   */
+  async resubmitApplication(
+    userId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      include: { certificates: true },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    if (
+      !trainer.identity_number ||
+      !trainer.identity_card_front ||
+      !trainer.identity_card_back
+    ) {
+      throw new BadRequestException(
+        'Vui lòng cung cấp đầy đủ số CCCD, ảnh mặt trước và mặt sau CCCD trước khi nộp lại hồ sơ.',
+      );
+    }
+
+    if (!trainer.certificates || trainer.certificates.length === 0) {
+      throw new BadRequestException(
+        'Vui lòng đính kèm tối thiểu 1 chứng chỉ chuyên môn thể hình hợp lệ.',
+      );
+    }
+
+    await this.prisma.trainer.update({
+      where: { id: userId },
+      data: { approval_status: trainer_status_enum.PENDING },
+    });
+
+    return {
+      success: true,
+      message:
+        'Hồ sơ của bạn đã được gửi lại thành công. Quản trị viên sẽ tiến hành thẩm định lại.',
+    };
   }
 }
