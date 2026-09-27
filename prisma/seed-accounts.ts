@@ -79,9 +79,9 @@ async function seedAccounts() {
     );
     const managerId = managerRes.rows[0].acc_id;
     await pool.query(
-      `INSERT INTO managers (mgr_id, full_name, manager_code)
-       VALUES ($1, 'Quản Lý Cơ Sở OmniGym', 'MGR001')
-       ON CONFLICT (mgr_id) DO UPDATE SET full_name = 'Quản Lý Cơ Sở OmniGym', manager_code = 'MGR001';`,
+      `INSERT INTO managers (mgr_id, full_name, manager_code, gender, dob, hometown)
+       VALUES ($1, 'Quản Lý Cơ Sở OmniGym', 'MGR001', 'MALE', '1990-01-15', 'Thành phố Hà Nội')
+       ON CONFLICT (mgr_id) DO UPDATE SET full_name = 'Quản Lý Cơ Sở OmniGym', manager_code = 'MGR001', gender = 'MALE', dob = '1990-01-15', hometown = 'Thành phố Hà Nội';`,
       [managerId],
     );
     console.log('✅ Manager: manager@omnigym.com | Password: Password123@');

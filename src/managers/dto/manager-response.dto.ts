@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { account_status_enum } from '@prisma/client';
+import { account_status_enum, gender_enum } from '@prisma/client';
 
 export class ManagerListItemDto {
   @ApiProperty({
@@ -32,6 +32,28 @@ export class ManagerListItemDto {
     nullable: true,
   })
   phone: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Giới tính của Quản lý (MALE, FEMALE)',
+    enum: gender_enum,
+    example: gender_enum.MALE,
+    nullable: true,
+  })
+  gender?: gender_enum | null;
+
+  @ApiPropertyOptional({
+    description: 'Ngày sinh của Quản lý',
+    example: '1990-05-15T00:00:00.000Z',
+    nullable: true,
+  })
+  dob?: Date | string | null;
+
+  @ApiPropertyOptional({
+    description: 'Quê quán của Quản lý',
+    example: 'Hà Nội, Việt Nam',
+    nullable: true,
+  })
+  hometown?: string | null;
 
   @ApiPropertyOptional({
     description: 'Đường dẫn ảnh đại diện',
@@ -113,3 +135,21 @@ export class ManagerListResponseDto {
   })
   summaryStats: ManagerSummaryStatsDto;
 }
+
+export class CreateManagerResponseDto {
+  @ApiProperty({ description: 'Mã phản hồi HTTP', example: 201 })
+  statusCode: number;
+
+  @ApiProperty({
+    description: 'Thông báo kết quả',
+    example: 'Tạo tài khoản quản lý thành công. Mật khẩu tạm đã được gửi đến email.',
+  })
+  message: string;
+
+  @ApiProperty({
+    description: 'Dữ liệu quản lý vừa được khởi tạo',
+    type: ManagerListItemDto,
+  })
+  data: ManagerListItemDto;
+}
+

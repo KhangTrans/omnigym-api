@@ -192,4 +192,54 @@ export class MailService {
     `;
     return this.sendMail(to, subject, html);
   }
+
+  async sendManagerAccountCreatedMail(
+    to: string,
+    fullName: string,
+    managerCode: string,
+    rawPassword: string,
+  ): Promise<boolean> {
+    const subject = 'OmniGym - Thông tin tài khoản Quản lý điều hành (Manager)';
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+        <div style="text-align: center; margin-bottom: 20px;">
+          <h2 style="color: #10b981; margin: 0; font-size: 24px;">OmniGym Management</h2>
+          <p style="color: #64748b; font-size: 14px; margin: 6px 0 0 0;">Chào mừng bạn gia nhập Ban Quản lý điều hành OmniGym</p>
+        </div>
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-bottom: 20px;" />
+
+        <p style="color: #334155; font-size: 15px;">Xin chào <strong>${fullName}</strong>,</p>
+        <p style="color: #334155; font-size: 14px; line-height: 1.6;">
+          Tài khoản quản lý điều hành cơ sở phòng tập của bạn đã được Quản trị viên hệ thống (Admin) khởi tạo thành công. Bạn đã được cấp đầy đủ các quyền hạn quản lý nhân sự, thiết bị và vận hành. Dưới đây là thông tin đăng nhập:
+        </p>
+
+        <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin: 20px 0;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+            <tr>
+              <td style="padding: 6px 0; color: #64748b; width: 140px;">Mã quản lý:</td>
+              <td style="padding: 6px 0; color: #0f172a; font-family: monospace; font-weight: bold;">${managerCode}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Tài khoản đăng nhập:</td>
+              <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">${to}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; color: #64748b;">Mật khẩu tạm thời:</td>
+              <td style="padding: 6px 0; color: #10b981; font-family: monospace; font-size: 16px; font-weight: bold;">${rawPassword}</td>
+            </tr>
+          </table>
+        </div>
+
+        <p style="color: #e11d48; font-size: 13px; line-height: 1.5;">
+          <strong>Lưu ý bảo mật:</strong> Mật khẩu tạm được sinh ngẫu nhiên an toàn. Vui lòng đăng nhập và đổi mật khẩu mới trong lần đầu tiên sử dụng để kích hoạt và bảo vệ tài khoản.
+        </p>
+
+        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-top: 24px; margin-bottom: 16px;" />
+        <p style="color: #94a3b8; font-size: 12px; text-align: center; margin: 0;">
+          Đây là email tự động được gửi từ hệ thống OmniGym. Vui lòng không trả lời thư này.
+        </p>
+      </div>
+    `;
+    return this.sendMail(to, subject, html);
+  }
 }

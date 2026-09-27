@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Query,
   UseGuards,
   HttpCode,
@@ -14,7 +16,11 @@ import {
 } from '@nestjs/swagger';
 import { ManagersService } from './managers.service';
 import { ManagerQueryDto } from './dto/manager-query.dto';
-import { ManagerListResponseDto } from './dto/manager-response.dto';
+import { CreateManagerDto } from './dto/create-manager.dto';
+import {
+  ManagerListResponseDto,
+  CreateManagerResponseDto,
+} from './dto/manager-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -26,6 +32,45 @@ import { Role } from '../auth/enums/role.enum';
 @Controller('managers')
 export class ManagersController {
   constructor(private readonly managersService: ManagersService) {}
+
+  /**
+   * UC-59.1: Create Manager (Admin)
+   * BR-081, BR-082: Admin khởi tạo tài khoản nhân sự mới cho phòng gym
+   */
+  @Post()
+  @Roles(Role.SYSTEM_ADMIN, 'ADMIN')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo tài khoản quản lý mới (UC-59.1: Create Manager)',
+    description:
+      'Cho phép Quản trị viên (Admin) khởi tạo tài khoản nhân sự mới cho phòng gym, tự động cấp mã định danh, sinh mật khẩu tạm thời và gửi email thông báo.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo tài khoản quản lý thành công.',
+    type: CreateManagerResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ (EX-02: Bad Request).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (EX-01: Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03: Conflict).',
+  })
+  async createManager(
+    @Body() createManagerDto: CreateManagerDto,
+  ): Promise<CreateManagerResponseDto> {
+    return this.managersService.createManager(createManagerDto);
+  }
 
   /**
    * UC-59.3: View Manager List (Admin)
