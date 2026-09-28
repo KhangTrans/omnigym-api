@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -23,6 +24,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ExercisesService } from './exercises.service';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
+import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { UploadExerciseVideoDto } from './dto/upload-exercise-video.dto';
 import { ExerciseQueryDto } from './dto/exercise-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -218,5 +220,54 @@ export class ExercisesController {
   })
   async getExerciseById(@Param('id') id: string) {
     return this.exercisesService.getExerciseById(id);
+  }
+
+  /**
+   * UC-45.7: Cập nhật bài tập trong kho hệ thống (Manager Role)
+   */
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật thông tin bài tập trong kho hệ thống (UC-45.7)',
+    description:
+      'Cho phép Quản lý chỉnh sửa thông tin kỹ thuật, tên bài, nhóm cơ, dụng cụ và video thị phạm của bài tập.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh bài tập (UUID)',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật bài tập thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu cập nhật không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền thực hiện (Yêu cầu quyền Quản lý).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin bài tập cần cập nhật.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
+  })
+  async updateExercise(
+    @Param('id') id: string,
+    @Body() dto: UpdateExerciseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.exercisesService.updateExercise(id, dto, userId);
   }
 }

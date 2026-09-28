@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
+import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { ExerciseQueryDto } from './dto/exercise-query.dto';
 
 @Injectable()
@@ -226,5 +227,128 @@ export class ExercisesService {
     }
 
     return exercise;
+  }
+
+  /**
+   * UC-45.7: Cập nhật bài tập trong kho chung (Manager Role)
+   * - Kiểm tra tồn tại bài tập (EX-01)
+   * - Kiểm tra trùng tên với bài tập khác (EX-03)
+   * - Cập nhật thông tin vào bảng exercises
+   */
+  async updateExercise(
+    id: string,
+    dto: UpdateExerciseDto,
+    managerAccountId?: string,
+  ) {
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!id || !uuidRegex.test(id)) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập cần cập nhật.',
+      );
+    }
+
+    // 1. Kiểm tra tồn tại bài tập (EX-01)
+    const existingExercise = await this.prisma.exercise.findUnique({
+      where: { id },
+    });
+
+    if (!existingExercise) {
+      this.logger.warn(
+        `[UC-45.7] Không tìm thấy bài tập cần cập nhật với ID: ${id}`,
+      );
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập cần cập nhật.',
+      );
+    }
+
+    // 2. Kiểm tra trùng tên (EX-03)
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (
+        trimmedName &&
+        trimmedName.toLowerCase() !== existingExercise.name.toLowerCase()
+      ) {
+        const duplicateExercise = await this.prisma.exercise.findFirst({
+          where: {
+            id: { not: id },
+            name: {
+              equals: trimmedName,
+              mode: 'insensitive',
+            },
+          },
+        });
+
+        if (duplicateExercise) {
+          this.logger.warn(
+            `[UC-45.7] Tên bài tập "${trimmedName}" bị trùng lặp với bài tập khác (${duplicateExercise.id}).`,
+          );
+          throw new ConflictException(
+            'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
+          );
+        }
+      }
+    }
+
+    // 3. Chuẩn bị dữ liệu cập nhật
+    const updateData: {
+      name?: string;
+      muscle_group?: string;
+      equipment?: string | null;
+      videoUrl?: string | null;
+      instruction?: string;
+    } = {};
+
+    if (dto.name !== undefined) {
+      updateData.name = dto.name.trim();
+    }
+    if (dto.muscle_group !== undefined) {
+      updateData.muscle_group = dto.muscle_group.trim();
+    }
+    if (dto.equipment !== undefined) {
+      updateData.equipment = dto.equipment ? dto.equipment.trim() : null;
+    }
+    if (dto.videoUrl !== undefined) {
+      updateData.videoUrl = dto.videoUrl ? dto.videoUrl.trim() : null;
+    }
+    if (dto.instruction !== undefined) {
+      updateData.instruction = dto.instruction.trim();
+    }
+
+    // 4. Thực thi cập nhật bài tập
+    const updatedExercise = await this.prisma.exercise.update({
+      where: { id },
+      data: updateData,
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            email: true,
+            managers: {
+              select: {
+                fullName: true,
+                managerCode: true,
+              },
+            },
+            trainers: {
+              select: {
+                fullName: true,
+              },
+            },
+            system_admins: {
+              select: {
+                fullName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `[UC-45.7] Cập nhật bài tập thành công: ${updatedExercise.name} (${updatedExercise.id}) bởi ${managerAccountId || 'hệ thống'}`,
+    );
+
+    return updatedExercise;
   }
 }
