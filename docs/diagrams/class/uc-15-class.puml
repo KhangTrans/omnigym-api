@@ -1,0 +1,81 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class ChangePasswordPage {
+    -oldPassword: string
+    -newPassword: string
+    -confirmPassword: string
+    +handleSubmit(e: FormEvent): Promise<void>
+    +validateForm(): boolean
+    +showToast(message: string, type: string): void
+}
+
+' --- ROUTERS ---
+class AuthRouter <<Router>> {
+    -authController: AuthController
+    +putChangePassword(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class AuthController <<Controller>> {
+    -authService: AuthService
+    +changePassword(dto: ChangePasswordDto, userId: string): Promise<ApiResponseDto>
+}
+
+' --- SERVICES ---
+class AuthService <<Service>> {
+    -prisma: PrismaService
+    +changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +account: AccountDelegate
+}
+
+' --- MODELS ---
+class Account <<Model>> {
+    +id: string
+    +email: string
+    +password: string
+    +status: account_status_enum
+    +updatedAt: Date
+}
+
+' --- DTOs ---
+class ChangePasswordDto <<DTO>> {
+    +oldPassword: string
+    +newPassword: string
+}
+
+class ApiResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+}
+
+' --- ENUMS ---
+enum account_status_enum <<enumeration>> {
+    ACTIVE
+    INACTIVE
+    LOCKED
+}
+
+' --- RELATIONSHIPS ---
+ChangePasswordPage ..> AuthRouter : invokes
+AuthRouter --> AuthController
+AuthController --> AuthService
+AuthService --> PrismaService
+PrismaService ..> Account
+Account o-- account_status_enum
+
+AuthRouter ..> ChangePasswordDto
+AuthController ..> ChangePasswordDto
+AuthService ..> ChangePasswordDto
+AuthController ..> ApiResponseDto
+AuthService ..> ApiResponseDto
+
+@enduml

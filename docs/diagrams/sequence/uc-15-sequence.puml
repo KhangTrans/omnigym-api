@@ -1,0 +1,98 @@
+@startuml
+title UC-15: Change Password
+
+actor "User" as User
+participant "ChangePasswordPage" as Boundary
+participant "AuthRouter" as Router
+participant "AuthController" as Controller
+participant "AuthService" as Service
+participant "PrismaService" as Repo
+participant "Account" as Model
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Submit Change Password (oldPassword, newPassword)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate password rules & match (Client)
+activate Boundary
+deactivate Boundary
+opt Invalid Password Format
+    Boundary --> User : 1.2. Show validation error
+end
+
+Boundary -> Router : 2. PUT /api/auth/change-password (ChangePasswordDto)
+activate Router
+
+Router -> Router : 2.1. Execute ValidationPipe (Validate ChangePasswordDto)
+activate Router
+deactivate Router
+opt Invalid Request DTO
+    Router --> Boundary : 2.2. Return 400 Bad Request
+    Boundary --> User : 2.3. Display Error Alert
+end
+
+Router -> Controller : 3. changePassword(dto, userId)
+activate Controller
+
+Controller -> Service : 4. changePassword(userId, dto)
+activate Service
+
+Service -> Repo : 5. account.findUnique({ where: { id: userId } })
+activate Repo
+Repo -> Model : 5.1. Query Account Record by ID
+activate Model
+Model -> DB : 5.1.1. Query Account Record
+activate DB
+DB --> Model : 5.1.2. Return Record / Null
+deactivate DB
+Model --> Repo : 5.1.3. Return Account Entity / Null
+deactivate Model
+Repo --> Service : 5.2. Return Account Entity / Null
+deactivate Repo
+
+alt User Not Found
+    Service --> Controller : 5.3. Throw NotFoundException ("Account not found")
+    Controller --> Router : 5.4. Return 404 Not Found
+    Router --> Boundary : 5.5. Forward Error Response
+    Boundary --> User : 5.6. Display Error Alert
+else User Found
+    Service -> Service : 6. Verify oldPassword with bcrypt.compare
+    activate Service
+    deactivate Service
+
+    alt Old Password Mismatch
+        Service --> Controller : 6.1. Throw BadRequestException ("Mật khẩu hiện tại không chính xác")
+        Controller --> Router : 6.2. Return 400 Bad Request
+        Router --> Boundary : 6.3. Forward Error Response
+        Boundary --> User : 6.4. Display Error Alert
+    else Old Password Matches
+        Service -> Service : 7. Hash newPassword with bcrypt (salt=10)
+        activate Service
+        deactivate Service
+
+        Service -> Repo : 8. account.update({ where: { id: userId }, data: { password: hashedPassword } })
+        activate Repo
+        Repo -> Model : 8.1. Update Password Attribute
+        activate Model
+        Model -> DB : 8.1.1. Update Account Password Record
+        activate DB
+        DB --> Model : 8.1.2. Success
+        deactivate DB
+        Model --> Repo : 8.1.3. Return Updated Account Entity
+        deactivate Model
+        Repo --> Service : 8.2. Return Success
+        deactivate Repo
+
+        Service --> Controller : 9. Return ApiResponseDto ("Đổi mật khẩu thành công")
+        deactivate Service
+        Controller --> Router : 10. Return 200 OK (ApiResponseDto)
+        deactivate Controller
+        Router --> Boundary : 11. Forward Success Response
+        deactivate Router
+        Boundary --> User : 12. Show Success Toast & Require Re-login
+        deactivate Boundary
+        deactivate User
+    end
+end
+@enduml

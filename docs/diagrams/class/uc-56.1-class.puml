@@ -1,0 +1,101 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class FacilityListPage {
+    -facilities: FacilityItem[]
+    -totalCount: number
+    -selectedCategory: string
+    -selectedStatus: string
+    +fetchFacilities(): Promise<void>
+    +handleFilterChange(): void
+    +handlePageChange(page: number): void
+}
+
+' --- ROUTERS ---
+class FacilitiesRouter <<Router>> {
+    -facilitiesController: FacilitiesController
+    +getFacilities(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class FacilitiesController <<Controller>> {
+    -facilitiesService: FacilitiesService
+    +getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
+}
+
+' --- SERVICES ---
+class FacilitiesService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +facility: FacilityDelegate
+}
+
+' --- MODELS ---
+class Facility <<Model>> {
+    +id: string
+    +name: string
+    +category: string
+    +serialNumber: string
+    +manufacturer: string
+    +purchaseDate: Date
+    +warrantyExpiration: Date
+    +maintenanceInterval: number
+    +lastMaintenanceDate: Date
+    +nextMaintenanceDate: Date
+    +location: string
+    +status: facility_status_enum
+    +isDeleted: boolean
+    +mgrId: string
+    +createdAt: Date
+}
+
+' --- DTOs ---
+class FacilityQueryDto <<DTO>> {
+    +search?: string
+    +category?: string
+    +status?: string
+    +page?: number
+    +limit?: number
+    +sortBy?: string
+    +sortOrder?: string
+}
+
+class FacilityListResponseDto <<DTO>> {
+    +items: Facility[]
+    +total: number
+    +page: number
+    +limit: number
+    +stats: object
+}
+
+' --- ENUMS ---
+enum facility_status_enum <<enumeration>> {
+    AVAILABLE
+    MAINT
+    DECOMMISSIONED
+}
+
+' --- RELATIONSHIPS ---
+FacilityListPage ..> FacilitiesRouter : invokes
+FacilitiesRouter --> FacilitiesController
+FacilitiesController --> FacilitiesService
+FacilitiesService --> PrismaService
+PrismaService ..> Facility
+Facility o-- facility_status_enum
+
+FacilitiesRouter ..> FacilityQueryDto
+FacilitiesController ..> FacilityQueryDto
+FacilitiesService ..> FacilityQueryDto
+FacilitiesController ..> FacilityListResponseDto
+FacilitiesService ..> FacilityListResponseDto
+
+@enduml
