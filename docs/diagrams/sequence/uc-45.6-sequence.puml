@@ -1,0 +1,138 @@
+@startuml
+title UC-45.6: Create Exercises
+
+actor "Manager" as User
+participant "AdminExerciseCreatePage" as Boundary
+participant "ExercisesRouter" as Router
+participant "ExercisesController" as Controller
+participant "ExercisesService" as Service
+participant "CloudinaryService" as Cloudinary
+participant "PrismaService" as Repo
+participant "Exercise" as Model
+database "PostgreSQL Database" as DB
+
+== Luồng tải lên Video thị phạm (Tùy chọn) ==
+opt Chọn tệp video thị phạm từ thiết bị
+    User -> Boundary : 1. Chọn tệp video (MP4, WEBM, MOV <= 50MB)
+    activate User
+    activate Boundary
+
+    Boundary -> Boundary : 1.1. Kiểm tra định dạng & dung lượng video (Client)
+    activate Boundary
+    deactivate Boundary
+
+    Boundary -> Router : 2. POST /api/exercises/upload-video (file / Base64 video)
+    activate Router
+
+    Router -> Controller : 3. uploadVideo(file, dto)
+    activate Controller
+
+    Controller -> Service : 4. uploadExerciseVideo(fileData, folder)
+    activate Service
+
+    Service -> Cloudinary : 5. uploadVideo(fileData, 'omnigym/exercises/videos')
+    activate Cloudinary
+
+    Cloudinary -> Cloudinary : 5.1. Tạo chữ ký số HMAC-SHA1 & Gửi API Cloudinary
+    activate Cloudinary
+    deactivate Cloudinary
+
+    Cloudinary --> Service : 5.2. Trả về đường dẫn an toàn HTTPS (secure_url)
+    deactivate Cloudinary
+
+    Service --> Controller : 6. Trả về { videoUrl }
+    deactivate Service
+
+    Controller --> Router : 7. Trả về 201 Created { videoUrl }
+    deactivate Controller
+
+    Router --> Boundary : 8. Phản hồi videoUrl cho Client
+    deactivate Router
+
+    Boundary --> User : 9. Hiển thị khung phát video xem trước & Thông báo tải video thành công
+    deactivate Boundary
+    deactivate User
+end
+
+== Luồng tạo bài tập chuẩn mới ==
+User -> Boundary : 10. Nhập Tên bài tập, Nhóm cơ, Dụng cụ, Hướng dẫn kỹ thuật & Nhấn "Lưu Bài Tập Vào Kho Chung"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 10.1. Kiểm tra các trường bắt buộc (Client-side validation)
+activate Boundary
+deactivate Boundary
+
+opt Dữ liệu nhập thiếu hoặc không hợp lệ
+    Boundary --> User : 10.2. Hiển thị viền đỏ và thông điệp lỗi tại trường nhập liệu
+end
+
+Boundary -> Router : 11. POST /api/exercises (CreateExerciseDto, Bearer JWT)
+activate Router
+
+Router -> Router : 11.1. Thực thi ValidationPipe & RolesGuard (Manager / Admin)
+activate Router
+deactivate Router
+
+Router -> Controller : 12. createExercise(dto, managerAccountId)
+activate Controller
+
+Controller -> Service : 13. createExercise(dto, managerAccountId)
+activate Service
+
+Service -> Repo : 14. exercise.findFirst({ where: { name: { equals: name, mode: 'insensitive' } } })
+activate Repo
+
+Repo -> Model : 14.1. Truy vấn bài tập theo tên
+activate Model
+
+Model -> DB : 14.1.1. Execute SELECT ex_id, name FROM exercises WHERE LOWER(name) = LOWER(:name) LIMIT 1
+activate DB
+
+DB --> Model : 14.1.2. Trả về bản ghi trùng khớp / Null
+deactivate DB
+
+Model --> Repo : 14.1.3. Trả về thực thể Exercise / Null
+deactivate Model
+
+Repo --> Service : 14.2. Trả về kết quả tìm kiếm bài tập trùng
+deactivate Repo
+
+alt Tên bài tập đã tồn tại trong kho chung
+    Service --> Controller : 15. Ném ngoại lệ ConflictException ("Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống")
+    Controller --> Router : 16. Trả về 409 Conflict (Error Response)
+    Router --> Boundary : 17. Chuyển tiếp phản hồi lỗi
+    Boundary --> User : 18. Hiển thị cảnh báo "Tên bài tập đã tồn tại trong hệ thống. Vui lòng kiểm tra lại." (Giữ nguyên dữ liệu form)
+else Tên bài tập chưa tồn tại (Hợp lệ)
+    Service -> Repo : 19. exercise.create({ data: { name, muscle_group, equipment, videoUrl, instruction, isCustom: false, acc_id } })
+    activate Repo
+
+    Repo -> Model : 19.1. Khởi tạo & Lưu thực thể bài tập mới
+    activate Model
+
+    Model -> DB : 19.1.1. Execute INSERT INTO exercises (ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id) VALUES (...)
+    activate DB
+
+    DB --> Model : 19.1.2. Trả về bản ghi bài tập vừa tạo
+    deactivate DB
+
+    Model --> Repo : 19.1.3. Trả về đối tượng Exercise
+    deactivate Model
+
+    Repo --> Service : 19.2. Trả về kết quả khởi tạo bài tập thành công
+    deactivate Repo
+
+    Service --> Controller : 20. Trả về thực thể Exercise vừa tạo
+    deactivate Service
+
+    Controller --> Router : 21. Phản hồi 201 Created (Exercise Data)
+    deactivate Controller
+
+    Router --> Boundary : 22. Chuyển tiếp JSON phản hồi thành công
+    deactivate Router
+
+    Boundary --> User : 23. Hiển thị Toast "Thêm bài tập mới vào kho hệ thống thành công!" & Chuyển hướng về danh sách bài tập (/admin/exercises)
+    deactivate Boundary
+    deactivate User
+end
+@enduml

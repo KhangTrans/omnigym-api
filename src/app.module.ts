@@ -10,6 +10,7 @@ import { FacilitiesModule } from './facilities/facilities.module';
 import { TrainersModule } from './trainers/trainers.module';
 import { PackagesModule } from './packages/packages.module';
 import { FitnessModule } from './fitness/fitness.module';
+import { ExercisesModule } from './exercises/exercises.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { FitnessModule } from './fitness/fitness.module';
     TrainersModule,
     PackagesModule,
     FitnessModule,
+    ExercisesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
