@@ -1,98 +1,98 @@
 @startuml
-title UC-45.2: View Exercises Detail
+title UC-45.2: View Exercise Detail
 
 actor "Trainer / Manager" as User
-participant "TrainerExerciseDetail / AdminDetailPage" as Boundary
+participant "ExerciseDetailPage" as Boundary
 participant "ExercisesRouter" as Router
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
-participant "PrismaService" as Repo
+participant "ExerciseRepository" as Repo
 participant "Exercise" as Model
-database "PostgreSQL Database" as DB
-participant "Cloudinary CDN / YouTube" as CDN
+database "Database" as DB
+participant "Cloudinary CDN / Video Provider" as CDN
 
-== 1. Yêu cầu xem chi tiết bài tập theo ID ==
-User -> Boundary : 1. Nhấp chọn xem chi tiết bài tập (URL: /trainer/exercises/:id hoặc /admin/exercises/:id)
+User -> Boundary : 1. Click to view exercise detail (/exercises/:id)
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/exercises/:id (Bearer JWT Token)
+Boundary -> Router : 2. GET /api/exercises/{id}
 activate Router
 
-Router -> Router : 2.1. Thực thi JwtAuthGuard & RolesGuard (Kiểm tra quyền TRAINER, MANAGER, ADMIN, CUSTOMER, STAFF)
+Router -> Router : 3. Execute ValidationPipe (ParseUUIDPipe)
 activate Router
 deactivate Router
 
-alt Token không hợp lệ hoặc thiếu quyền hạn
-    Router --> Boundary : 2.2. Phản hồi 401 Unauthorized / 403 Forbidden
-    Boundary --> User : 2.3. Điều hướng người dùng về trang Đăng nhập / Báo lỗi quyền truy cập
-else Xác thực thành công & Đủ quyền truy cập
-    Router -> Controller : 3. getExerciseById(id: string)
-    activate Controller
+opt [Invalid UUID]
+    Router --> Boundary : 3.1. Return 400 Bad Request
+    Boundary --> User : 3.1.1. Display Invalid Parameter Error
+end
 
-    Controller -> Service : 4. getExerciseById(id: string)
-    activate Service
+Router -> Controller : 4. getExerciseById(id)
+activate Controller
 
-    Service -> Service : 4.1. Kiểm tra định dạng UUID v4 hợp lệ
-    activate Service
+Controller -> Service : 5. getExerciseById(id)
+activate Service
+
+Service -> Service : 6. Validate UUID Format (uuidRegex)
+activate Service
+deactivate Service
+
+Service -> Repo : 7. findUnique({ where: { id }, include: { accounts: ... } })
+activate Repo
+
+Repo -> Model : 8. Query Exercise Detail By ID
+activate Model
+
+Model -> DB : 9. Execute SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id FROM exercises WHERE ex_id = :id LIMIT 1
+activate DB
+
+DB --> Model : 10. Return Exercise Record / Null
+deactivate DB
+
+Model --> Repo : 11. Return Exercise Entity / Null
+deactivate Model
+
+Repo --> Service : 12. Return Existing Exercise / Null
+deactivate Repo
+
+Service -> Service : 13. Check Exercise Existence (!exercise)
+activate Service
+deactivate Service
+
+alt [Exercise Not Found (EX-01)]
+    Service --> Controller : 13.1. Throw NotFoundException ("Không tìm thấy thông tin bài tập...")
+    deactivate Service
+    Controller --> Router : 13.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+    Router --> Boundary : 13.1.2. Forward 404 Error Response
+    deactivate Router
+    Boundary --> User : 13.1.3. Display "Không tìm thấy thông tin bài tập" & Provide Back Button (EX-01)
+    deactivate Boundary
+    deactivate User
+
+else [Exercise Exists]
+    Service --> Controller : 13.2. Return Exercise Entity
     deactivate Service
 
-    Service -> Repo : 5. exercise.findUnique({ where: { id }, include: { accounts: ... } })
-    activate Repo
+    Controller --> Router : 13.2.1. Return 200 OK (Exercise Detail Data)
+    deactivate Controller
 
-    Repo -> Model : 5.1. Query chi tiết thực thể Exercise
-    activate Model
+    Router --> Boundary : 13.2.2. Forward 200 OK JSON Data
+    deactivate Router
 
-    Model -> DB : 5.1.1. Execute SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id FROM exercises WHERE ex_id = :id
-    activate DB
+    Boundary -> Boundary : 13.2.3. Parse Instructions (Stance, Breathing, Common Mistakes)
+    activate Boundary
+    deactivate Boundary
 
-    DB --> Model : 5.1.2. Trả về bản ghi hoặc null
-    deactivate DB
-
-    Model --> Repo : 5.1.3. Trả về kết quả thực thể
-    deactivate Model
-
-    Repo --> Service : 5.2. Trả về Exercise object hoặc null
-    deactivate Repo
-
-    alt Không tìm thấy bài tập trong hệ thống (EX-01)
-        Service --> Controller : 6. Ném ngoại lệ NotFoundException (404)
-        Controller --> Router : 6.1. Phản hồi 404 Not Found: "Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống."
-        Router --> Boundary : 6.2. Chuyển tiếp mã lỗi 404
-        Boundary --> User : 6.3. Hiển thị thông báo không tìm thấy bài tập và cung cấp nút quay lại danh sách
-    else Tìm thấy thông tin bài tập hợp lệ
-        Service --> Controller : 7. Trả về đối tượng Exercise kèm thông tin người tạo
-        deactivate Service
-
-        Controller --> Router : 8. Phản hồi 200 OK (Exercise Detail Data)
-        deactivate Controller
-
-        Router --> Boundary : 9. Trả về dữ liệu chi tiết bài tập dạng JSON
-        deactivate Router
-
-        Boundary -> Boundary : 9.1. Phân tách instruction thành Tư thế chuẩn, Nhịp thở, và Lỗi sai thường gặp
-        activate Boundary
-        deactivate Boundary
-
-        alt Bài tập có đính kèm video thị phạm (videoUrl hợp lệ)
-            Boundary -> CDN : 10. Tải luồng video thị phạm (Cloudinary CDN / YouTube)
-            activate CDN
-
-            alt Lỗi kết nối hoặc hỏng đường dẫn video (EX-02: Video Playback Error)
-                CDN --> Boundary : 10.1. Phát sinh sự kiện onError (Không thể tải tệp video)
-                Boundary --> User : 10.2. Hiển thị thông báo thân thiện: "Không thể tải video thị phạm lúc này. Bạn vẫn có thể xem hướng dẫn kỹ thuật bằng văn bản bên dưới."
-            else Tải luồng video thành công
-                CDN --> Boundary : 10.3. Truyền phát video thị phạm mượt mà
-                deactivate CDN
-                Boundary --> User : 10.4. Hiển thị khung phát video chất lượng cao kèm điều khiển
-            end
-        else Bài tập chưa có video thị phạm
-            Boundary --> User : 11. Hiển thị thông báo: "Bài tập này chưa được đính kèm video thị phạm."
-        end
-
-        Boundary --> User : 12. Hiển thị đầy đủ thông số tổng quan, các khối kỹ thuật chuyên sâu và nút Chỉnh sửa (nếu là bài tập tùy chỉnh của chính Trainer)
-        deactivate Boundary
-        deactivate User
+    opt [Exercise Has Video URL]
+        Boundary -> CDN : 13.2.4. Request Video Stream
+        activate CDN
+        CDN --> Boundary : 13.2.4.1. Stream Video Content
+        deactivate CDN
     end
+
+    Boundary --> User : 13.2.5. Render Exercise Detail Screen (Video Player, Tech Specs, Instructions, Actions)
+    deactivate Boundary
+    deactivate User
 end
 @enduml
