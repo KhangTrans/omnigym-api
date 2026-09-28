@@ -1,0 +1,98 @@
+@startuml
+title UC-45.2: View Exercises Detail
+
+actor "Trainer / Manager" as User
+participant "TrainerExerciseDetail / AdminDetailPage" as Boundary
+participant "ExercisesRouter" as Router
+participant "ExercisesController" as Controller
+participant "ExercisesService" as Service
+participant "PrismaService" as Repo
+participant "Exercise" as Model
+database "PostgreSQL Database" as DB
+participant "Cloudinary CDN / YouTube" as CDN
+
+== 1. Yêu cầu xem chi tiết bài tập theo ID ==
+User -> Boundary : 1. Nhấp chọn xem chi tiết bài tập (URL: /trainer/exercises/:id hoặc /admin/exercises/:id)
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/exercises/:id (Bearer JWT Token)
+activate Router
+
+Router -> Router : 2.1. Thực thi JwtAuthGuard & RolesGuard (Kiểm tra quyền TRAINER, MANAGER, ADMIN, CUSTOMER, STAFF)
+activate Router
+deactivate Router
+
+alt Token không hợp lệ hoặc thiếu quyền hạn
+    Router --> Boundary : 2.2. Phản hồi 401 Unauthorized / 403 Forbidden
+    Boundary --> User : 2.3. Điều hướng người dùng về trang Đăng nhập / Báo lỗi quyền truy cập
+else Xác thực thành công & Đủ quyền truy cập
+    Router -> Controller : 3. getExerciseById(id: string)
+    activate Controller
+
+    Controller -> Service : 4. getExerciseById(id: string)
+    activate Service
+
+    Service -> Service : 4.1. Kiểm tra định dạng UUID v4 hợp lệ
+    activate Service
+    deactivate Service
+
+    Service -> Repo : 5. exercise.findUnique({ where: { id }, include: { accounts: ... } })
+    activate Repo
+
+    Repo -> Model : 5.1. Query chi tiết thực thể Exercise
+    activate Model
+
+    Model -> DB : 5.1.1. Execute SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id FROM exercises WHERE ex_id = :id
+    activate DB
+
+    DB --> Model : 5.1.2. Trả về bản ghi hoặc null
+    deactivate DB
+
+    Model --> Repo : 5.1.3. Trả về kết quả thực thể
+    deactivate Model
+
+    Repo --> Service : 5.2. Trả về Exercise object hoặc null
+    deactivate Repo
+
+    alt Không tìm thấy bài tập trong hệ thống (EX-01)
+        Service --> Controller : 6. Ném ngoại lệ NotFoundException (404)
+        Controller --> Router : 6.1. Phản hồi 404 Not Found: "Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống."
+        Router --> Boundary : 6.2. Chuyển tiếp mã lỗi 404
+        Boundary --> User : 6.3. Hiển thị thông báo không tìm thấy bài tập và cung cấp nút quay lại danh sách
+    else Tìm thấy thông tin bài tập hợp lệ
+        Service --> Controller : 7. Trả về đối tượng Exercise kèm thông tin người tạo
+        deactivate Service
+
+        Controller --> Router : 8. Phản hồi 200 OK (Exercise Detail Data)
+        deactivate Controller
+
+        Router --> Boundary : 9. Trả về dữ liệu chi tiết bài tập dạng JSON
+        deactivate Router
+
+        Boundary -> Boundary : 9.1. Phân tách instruction thành Tư thế chuẩn, Nhịp thở, và Lỗi sai thường gặp
+        activate Boundary
+        deactivate Boundary
+
+        alt Bài tập có đính kèm video thị phạm (videoUrl hợp lệ)
+            Boundary -> CDN : 10. Tải luồng video thị phạm (Cloudinary CDN / YouTube)
+            activate CDN
+
+            alt Lỗi kết nối hoặc hỏng đường dẫn video (EX-02: Video Playback Error)
+                CDN --> Boundary : 10.1. Phát sinh sự kiện onError (Không thể tải tệp video)
+                Boundary --> User : 10.2. Hiển thị thông báo thân thiện: "Không thể tải video thị phạm lúc này. Bạn vẫn có thể xem hướng dẫn kỹ thuật bằng văn bản bên dưới."
+            else Tải luồng video thành công
+                CDN --> Boundary : 10.3. Truyền phát video thị phạm mượt mà
+                deactivate CDN
+                Boundary --> User : 10.4. Hiển thị khung phát video chất lượng cao kèm điều khiển
+            end
+        else Bài tập chưa có video thị phạm
+            Boundary --> User : 11. Hiển thị thông báo: "Bài tập này chưa được đính kèm video thị phạm."
+        end
+
+        Boundary --> User : 12. Hiển thị đầy đủ thông số tổng quan, các khối kỹ thuật chuyên sâu và nút Chỉnh sửa (nếu là bài tập tùy chỉnh của chính Trainer)
+        deactivate Boundary
+        deactivate User
+    end
+end
+@enduml

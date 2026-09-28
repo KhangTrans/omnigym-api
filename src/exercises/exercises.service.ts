@@ -183,6 +183,14 @@ export class ExercisesService {
    * UC-45.2: Xem chi tiết bài tập theo ID
    */
   async getExerciseById(id: string) {
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!id || !uuidRegex.test(id)) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+      );
+    }
+
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
       include: {
@@ -197,6 +205,11 @@ export class ExercisesService {
               },
             },
             trainers: {
+              select: {
+                fullName: true,
+              },
+            },
+            system_admins: {
               select: {
                 fullName: true,
               },
