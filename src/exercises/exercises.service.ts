@@ -124,14 +124,16 @@ export class ExercisesService {
 
     if (query.muscle_group && query.muscle_group.trim()) {
       where.muscle_group = {
-        equals: query.muscle_group.trim(),
+        contains: query.muscle_group.trim(),
         mode: 'insensitive',
       };
     }
 
     if (query.equipment && query.equipment.trim()) {
+      const eqTerm = query.equipment.trim();
+      const searchTerm = eqTerm === 'Dây cáp' ? 'cáp' : eqTerm;
       where.equipment = {
-        contains: query.equipment.trim(),
+        contains: searchTerm,
         mode: 'insensitive',
       };
     }
@@ -153,6 +155,11 @@ export class ExercisesService {
               id: true,
               email: true,
               managers: {
+                select: {
+                  fullName: true,
+                },
+              },
+              trainers: {
                 select: {
                   fullName: true,
                 },
@@ -187,6 +194,11 @@ export class ExercisesService {
               select: {
                 fullName: true,
                 managerCode: true,
+              },
+            },
+            trainers: {
+              select: {
+                fullName: true,
               },
             },
           },

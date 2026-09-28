@@ -152,9 +152,18 @@ export class ExercisesController {
   }
 
   /**
-   * UC-45.1: Tra cứu danh mục bài tập (Public / Trainer / Manager)
+   * UC-45.1: Tra cứu danh mục bài tập (Trainer & Manager Role)
    */
   @Get()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    Role.TRAINER,
+    Role.MANAGER,
+    Role.SYSTEM_ADMIN,
+    Role.CUSTOMER,
+    Role.STAFF,
+  )
+  @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary: 'Xem danh sách bài tập trong kho dữ liệu (UC-45.1)',
     description:
@@ -164,6 +173,14 @@ export class ExercisesController {
     status: 200,
     description: 'Truy xuất danh sách bài tập thành công.',
   })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu Trainer hoặc Manager).',
+  })
   async getExercises(@Query() query: ExerciseQueryDto) {
     return this.exercisesService.getExercises(query);
   }
@@ -172,6 +189,15 @@ export class ExercisesController {
    * UC-45.2: Xem chi tiết bài tập theo ID
    */
   @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    Role.TRAINER,
+    Role.MANAGER,
+    Role.SYSTEM_ADMIN,
+    Role.CUSTOMER,
+    Role.STAFF,
+  )
+  @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary: 'Xem chi tiết bài tập theo mã định danh (UC-45.2)',
     description:

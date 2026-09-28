@@ -1,0 +1,97 @@
+@startuml
+title UC-45.1: View Exercises List
+
+actor "Trainer / Manager" as User
+participant "TrainerExercises / AdminExercisesPage" as Boundary
+participant "ExercisesRouter" as Router
+participant "ExercisesController" as Controller
+participant "ExercisesService" as Service
+participant "PrismaService" as Repo
+participant "Exercise" as Model
+database "PostgreSQL Database" as DB
+
+== 1. Tải danh sách bài tập kèm bộ lọc ==
+User -> Boundary : 1. Truy cập trang danh sách bài tập & áp dụng bộ lọc (search, muscle_group, equipment, isCustom, page)
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/exercises?search=...&muscle_group=...&equipment=...&isCustom=...&page=1&limit=20 (Bearer JWT)
+activate Router
+
+Router -> Router : 2.1. Thực thi JwtAuthGuard & RolesGuard (Kiểm tra quyền TRAINER, MANAGER, ADMIN)
+activate Router
+deactivate Router
+
+alt Token không hợp lệ hoặc thiếu quyền hạn (EX-01)
+    Router --> Boundary : 2.2. Trả về 401 Unauthorized / 403 Forbidden
+    Boundary --> User : 2.3. Điều hướng người dùng về trang Đăng nhập / Báo lỗi phân quyền
+else Xác thực thành công & Có quyền truy cập
+    Router -> Controller : 3. getExercises(query: ExerciseQueryDto)
+    activate Controller
+
+    Controller -> Service : 4. getExercises(query: ExerciseQueryDto)
+    activate Service
+
+    Service -> Service : 4.1. Xây dựng điều kiện lọc (where clause) & phân trang (skip, take)
+    activate Service
+    deactivate Service
+
+    par Đếm tổng số bài tập thỏa mãn điều kiện
+        Service -> Repo : 5. exercise.count({ where })
+        activate Repo
+
+        Repo -> Model : 5.1. Query tổng số bài tập
+        activate Model
+
+        Model -> DB : 5.1.1. Execute SELECT COUNT(*) FROM exercises WHERE ...
+        activate DB
+
+        DB --> Model : 5.1.2. Trả về số lượng bản ghi (Count)
+        deactivate DB
+
+        Model --> Repo : 5.1.3. Trả về tổng số bản ghi
+        deactivate Model
+
+        Repo --> Service : 5.2. Trả về total count
+        deactivate Repo
+    else Truy vấn danh sách bài tập phân trang
+        Service -> Repo : 6. exercise.findMany({ where, skip, take: limit, orderBy: { name: 'asc' }, include: { accounts: ... } })
+        activate Repo
+
+        Repo -> Model : 6.1. Query danh sách bài tập
+        activate Model
+
+        Model -> DB : 6.1.1. Execute SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id FROM exercises WHERE ... ORDER BY name ASC LIMIT :limit OFFSET :skip
+        activate DB
+
+        DB --> Model : 6.1.2. Trả về danh sách bản ghi
+        deactivate DB
+
+        Model --> Repo : 6.1.3. Trả về danh sách thực thể Exercise
+        deactivate Model
+
+        Repo --> Service : 6.2. Trả về items
+        deactivate Repo
+    end
+
+    alt Không tìm thấy bài tập nào phù hợp (EX-02: Empty State)
+        Service --> Controller : 7. Trả về { data: [], total: 0, page, limit, totalPages: 0 }
+        Controller --> Router : 8. Phản hồi 200 OK { data: [], total: 0 }
+        Router --> Boundary : 9. Chuyển tiếp kết quả
+        Boundary --> User : 10. Hiển thị thông báo rỗng "Chưa có bài tập nào phù hợp. Vui lòng thử lại với từ khóa khác."
+    else Tìm thấy danh sách bài tập hợp lệ
+        Service --> Controller : 11. Trả về { data: items, total, page, limit, totalPages }
+        deactivate Service
+
+        Controller --> Router : 12. Phản hồi 200 OK (Exercise List Response)
+        deactivate Controller
+
+        Router --> Boundary : 13. Chuyển tiếp dữ liệu JSON cho Client
+        deactivate Router
+
+        Boundary --> User : 14. Hiển thị danh mục bài tập dạng bảng / thẻ lưới kèm phân trang & thông tin video
+        deactivate Boundary
+        deactivate User
+    end
+end
+@enduml
