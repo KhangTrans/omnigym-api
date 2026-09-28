@@ -3,109 +3,137 @@ title UC-07: Calculate Fitness Metrics
 
 actor "Guest / Customer" as User
 participant "CalculateFitnessPage" as Boundary
-participant "NextApiFitnessProxy" as Proxy
+participant "FitnessRouter" as Router
 participant "FitnessController" as Controller
 participant "FitnessService" as Service
 participant "JwtService" as JWT
-participant "PrismaService" as Repo
-database "PostgreSQL Database" as DB
+participant "CustomerRepository" as CustomerRepo
+participant "Customer" as CustomerModel
+participant "BodyMetricRepository" as MetricRepo
+participant "BodyMetric" as MetricModel
+database "Database" as DB
 
 User -> Boundary : 1. Access /tinh-chi-so & enter biometric inputs\n(gender, age, height, weight, activityLevel)
 activate User
 activate Boundary
 
-alt EX-01 / EX-02: Missing or Invalid Input Values [Client Validation]
-    Boundary -> Boundary : 1.1. Validate input ranges\n(age 10-120, height 50-250, weight 20-300)
-    Boundary --> User : 1.2. Display Error Alert "Vui lòng nhập thông số hợp lệ"
-else Valid Input Parameters
-    Boundary -> Proxy : 2. POST /api/fitness/calculate\n{gender, age, heightCm, weightKg, activityLevel, saveToProfile}
-    activate Proxy
+Boundary -> Boundary : 2. Validate Form Data (Client)\n(age 10-120, height 50-250, weight 20-300)
+activate Boundary
+deactivate Boundary
 
-    Proxy -> Controller : 3. Forward POST /api/fitness/calculate (CalculateFitnessDto, AuthHeader)
+alt EX-01: Invalid Biometric Parameters (Client) [Early Return]
+    Boundary --> User : 2.1. Display Validation Error "Vui lòng nhập thông số hợp lệ"
+    deactivate Boundary
+    deactivate User
+
+else Valid Input Parameters [Continue Flow]
+    Boundary -> Router : 3. POST /api/fitness/calculate (CalculateFitnessDto, AuthHeader)
+    activate Router
+
+    Router -> Router : 4. Execute ValidationPipe (CalculateFitnessDto)
+    activate Router
+    deactivate Router
+
+    opt [Invalid DTO]
+        Router --> Boundary : 4.1. Return 400 Bad Request
+        Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+    end
+
+    Router -> Controller : 5. calculateFitness(dto, req)
     activate Controller
 
-    Controller -> Service : 4. calculateFitness(dto, authHeader)
+    Controller -> Service : 6. calculateFitness(dto, authHeader)
     activate Service
 
-    Service -> Service : 4.1. Calculate BMI = weightKg / (heightM^2)\n& Determine BMI Category
-    activate Service
-    deactivate Service
-
-    Service -> Service : 4.2. Calculate BMR (Mifflin-St Jeor formula)\nNam: 10W + 6.25H - 5A + 5\nNữ: 10W + 6.25H - 5A - 161
+    Service -> Service : 7. Calculate BMI = weightKg / (heightM^2)\n& Determine Category (underweight, normal, overweight, obese)
     activate Service
     deactivate Service
 
-    Service -> Service : 4.3. Calculate TDEE = BMR * Multiplier\n(1.2 to 1.9 based on activityLevel)
+    Service -> Service : 8. Calculate BMR (Mifflin-St Jeor Formula)\nNam: 10W + 6.25H - 5A + 5 | Nữ: 10W + 6.25H - 5A - 161
     activate Service
     deactivate Service
 
-    Service -> Service : 4.4. Calculate Calorie Targets (Maintain, Deficit, Surplus)\n& Macronutrients (Protein, Carb, Fat)
+    Service -> Service : 9. Calculate TDEE = BMR * ActivityMultiplier\n(1.2 to 1.9 based on activityLevel)
     activate Service
     deactivate Service
 
-    Service -> Service : 4.5. Generate Nutrition & Workout Advice
+    Service -> Service : 10. Calculate CaloriesTarget (Maintain, WeightLoss, MuscleGain)\n& Macronutrients (Protein, Carb, Fat)
+    activate Service
+    deactivate Service
+
+    Service -> Service : 11. Generate Nutrition & Workout Advice
     activate Service
     deactivate Service
 
     alt saveToProfile == true AND Auth Bearer Token Present [Customer Save Flow]
-        Service -> JWT : 5. verifyAsync(token, { secret })
+        Service -> JWT : 11.1. verifyAsync(token, { secret })
         activate JWT
-        JWT --> Service : 5.1. Return JwtPayload (sub: acc_id)
+        JWT --> Service : 11.1.1. Return JwtPayload (sub: acc_id)
         deactivate JWT
 
-        Service -> Repo : 5.2. customer.findUnique({ where: { id: payload.sub } })
-        activate Repo
-        Repo -> DB : 5.2.1. SELECT * FROM customers WHERE cus_id = $1
+        Service -> CustomerRepo : 11.1.2. findUnique({ where: { id: payload.sub } })
+        activate CustomerRepo
+        CustomerRepo -> CustomerModel : 11.1.3. Query Customer By ID
+        activate CustomerModel
+        CustomerModel -> DB : 11.1.4. Execute SELECT * FROM customers WHERE id = :sub LIMIT 1
         activate DB
-        DB --> Repo : 5.2.2. Return Customer Record
+        DB --> CustomerModel : 11.1.5. Return Customer Record / Null
         deactivate DB
-        Repo --> Service : 5.3. Return Customer Entity
-        deactivate Repo
+        CustomerModel --> CustomerRepo : 11.1.6. Return Customer Entity / Null
+        deactivate CustomerModel
+        CustomerRepo --> Service : 11.1.7. Return Customer Entity / Null
+        deactivate CustomerRepo
 
         alt Customer Found
-            Service -> Repo : 5.4. bodyMetric.create({ customerId, heightCm, weightKg, bmi, recordedDate })
-            activate Repo
-            Repo -> DB : 5.4.1. INSERT INTO body_metrics (cus_id, height_cm, weight_kg, bmi, recorded_date)\nVALUES ($1, $2, $3, $4, NOW())
+            Service -> MetricRepo : 11.1.8. upsert / create BodyMetric (customerId, height, weight, bmi, date)
+            activate MetricRepo
+            MetricRepo -> MetricModel : 11.1.8.1. Insert / Update Body Metric Record
+            activate MetricModel
+            MetricModel -> DB : 11.1.8.2. Execute INSERT / UPDATE INTO body_metrics ...
             activate DB
-            DB --> Repo : 5.4.2. Return Created BodyMetric Row
+            DB --> MetricModel : 11.1.8.3. Return Saved Metric Record
             deactivate DB
-            Repo --> Service : 5.5. Return BodyMetric Entity
-            deactivate Repo
-            Service -> Service : 5.6. Set savedToProfile = true, metricId
+            MetricModel --> MetricRepo : 11.1.8.4. Return BodyMetric Entity
+            deactivate MetricModel
+            MetricRepo --> Service : 11.1.8.5. Return BodyMetric Entity
+            deactivate MetricRepo
+
+            Service -> Service : 11.1.8.6. Set savedToProfile = true, metricId
             activate Service
             deactivate Service
         else Customer Not Found or Invalid Token
-            Service -> Service : 5.7. Set savedToProfile = false (no exception thrown)
+            Service -> Service : 11.1.9. Set savedToProfile = false (no exception thrown)
             activate Service
             deactivate Service
         end
+
     else Guest User OR saveToProfile == false [Stateless Calculation]
-        Service -> Service : 5.8. Set savedToProfile = false
+        Service -> Service : 11.2. Set savedToProfile = false
         activate Service
         deactivate Service
     end
 
-    Service --> Controller : 6. Return FitnessMetricResponseDto
+    Service --> Controller : 12. Return FitnessMetricResponseDto
     deactivate Service
 
-    Controller --> Proxy : 7. Return HTTP 200 OK (FitnessMetricResponseDto)
+    Controller --> Router : 13. Return 200 OK (FitnessMetricResponseDto)
     deactivate Controller
 
-    Proxy --> Boundary : 8. Forward HTTP 200 OK Response
-    deactivate Proxy
+    Router --> Boundary : 14. Forward 200 OK Response
+    deactivate Router
 
-    Boundary -> Boundary : 9. Render Metrics Dashboard\n(BMI Gauge, BMR/TDEE Cards, Calorie Targets, Macros, Advice)
+    Boundary -> Boundary : 15. Render Metrics Dashboard\n(BMI Gauge, BMR/TDEE Cards, Calorie Targets, Macros, Advice)
     activate Boundary
     deactivate Boundary
 
     alt Guest User (Unauthenticated)
-        Boundary --> User : 9.1. Display Calculation Results & CTA Card\n"Đăng ký tài khoản để lưu tiến trình"
+        Boundary --> User : 15.1. Display Calculation Results & CTA Card\n"Đăng ký tài khoản để lưu tiến trình"
+        deactivate Boundary
+        deactivate User
     else Customer (Authenticated)
-        Boundary --> User : 9.2. Display Calculation Results & "Lưu vào hồ sơ" Button\n(or Success Toast if savedToProfile == true)
+        Boundary --> User : 15.2. Display Calculation Results & "Lưu vào hồ sơ" Button\n(or Success Toast if savedToProfile == true)
+        deactivate Boundary
+        deactivate User
     end
 end
-
-deactivate Boundary
-deactivate User
-
 @enduml
