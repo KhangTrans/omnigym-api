@@ -14,6 +14,7 @@ import {
   PackageResponseDto,
 } from './dto/package-response.dto';
 import { CreateTrainerPackageDto } from './dto/create-trainer-package.dto';
+import { TrainerPackageQueryDto } from './dto/trainer-package-query.dto';
 import { package_type_enum, trainer_tier_enum } from '@prisma/client';
 
 @Injectable()
@@ -498,6 +499,85 @@ export class PackagesService {
       statusCode: 201,
       message: 'Tạo gói tập huấn luyện viên thành công',
       data: newPackage,
+    };
+  }
+
+  /**
+   * UC-49.1: View Trainer Package List (Admin & Manager & Staff)
+   * Duyệt danh mục các gói tập huấn luyện viên cá nhân, hỗ trợ tìm kiếm,
+   * lọc theo cấp bậc HLV, lọc trạng thái kinh doanh và phân trang.
+   */
+  async getTrainerPackages(query: TrainerPackageQueryDto) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    const where: any = {
+      type: package_type_enum.PT,
+    };
+
+    // Tìm kiếm tương đối theo tên gói PT (case-insensitive)
+    if (query.search && query.search.trim()) {
+      where.name = {
+        contains: query.search.trim(),
+        mode: 'insensitive',
+      };
+    }
+
+    // Lọc theo cấp bậc Huấn luyện viên áp dụng (ALL, JUNIOR, SENIOR, MASTER)
+    if (query.trainerTier) {
+      where.trainerTier = query.trainerTier;
+    }
+
+    // Lọc theo trạng thái kinh doanh (isActive: true/false)
+    if (query.isActive !== undefined && query.isActive !== '') {
+      where.isActive = query.isActive === 'true';
+    }
+
+    const sortField = query.sortBy || 'price';
+    const sortDirection = query.sortOrder === 'desc' ? 'desc' : 'asc';
+
+    const [rawItems, totalCount] = await Promise.all([
+      this.prisma.package.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: {
+          [sortField]: sortDirection,
+        },
+        include: {
+          customer_packages: {
+            select: {
+              status: true,
+            },
+          },
+        },
+      }),
+      this.prisma.package.count({ where }),
+    ]);
+
+    const items = rawItems.map((pkg) => {
+      const soldCount = pkg.customer_packages?.length || 0;
+      const activeCount =
+        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+      const { customer_packages, ...rest } = pkg;
+      return {
+        ...rest,
+        soldCount,
+        activeCount,
+      };
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Lấy danh sách gói tập huấn luyện viên thành công',
+      data: items,
+      pagination: {
+        totalItems: totalCount,
+        totalPages: Math.ceil(totalCount / limit),
+        currentPage: page,
+        limit,
+      },
     };
   }
 }

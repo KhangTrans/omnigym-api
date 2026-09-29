@@ -23,6 +23,7 @@ import { CreateMembershipPackageDto } from './dto/create-membership-package.dto'
 import { CreateTrainerPackageDto } from './dto/create-trainer-package.dto';
 import { UpdateMembershipPackageDto } from './dto/update-membership-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
+import { TrainerPackageQueryDto } from './dto/trainer-package-query.dto';
 import {
   PackageDetailResponseDto,
   PackageQueryDto,
@@ -141,6 +142,25 @@ export class PackagesController {
     @CurrentUser('sub') adminId: string,
   ) {
     return this.packagesService.createTrainerPackage(dto, adminId);
+  }
+
+  /**
+   * UC-49.1: View Trainer Package List (Admin & Manager & Staff)
+   * Duyệt danh mục các gói tập huấn luyện viên cá nhân, hỗ trợ tìm kiếm,
+   * lọc theo cấp bậc HLV, lọc trạng thái kinh doanh và phân trang.
+   */
+  @Get('trainer')
+  @ApiOperation({
+    summary: 'Xem danh sách gói tập huấn luyện viên cá nhân (UC-49.1 - Admin/Manager/Staff)',
+    description:
+      'Duyệt danh mục các gói tập PT trong hệ thống, hỗ trợ tìm kiếm theo tên, lọc theo cấp bậc HLV (trainerTier), lọc theo trạng thái mở bán và phân trang.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách gói tập huấn luyện viên thành công.',
+  })
+  async getTrainerPackages(@Query() query: TrainerPackageQueryDto) {
+    return this.packagesService.getTrainerPackages(query);
   }
 
   /**
