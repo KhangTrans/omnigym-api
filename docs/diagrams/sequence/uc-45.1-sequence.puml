@@ -10,91 +10,72 @@ participant "ExerciseRepository" as Repo
 participant "Exercise" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Access exercise list & apply filters\n(search, muscle_group, equipment, isCustom, page)
+User -> Boundary : 1. Submit Filter / Access Exercise List
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Parse query parameters\n(search, muscle_group, equipment, isCustom, page, limit)
+Boundary -> Boundary : 2. Validate & Parse Query Parameters (Client)
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. GET /api/exercises?search=...&muscle_group=...&equipment=...&isCustom=...&page=1&limit=20
+Boundary -> Router : 3. GET /api/exercises (ExerciseQueryDto)
 activate Router
 
 Router -> Router : 4. Execute ValidationPipe (ExerciseQueryDto)
 activate Router
 deactivate Router
 
-opt [Invalid DTO]
+opt [Invalid Query DTO]
     Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Display Validation Error Toast
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
 end
 
 Router -> Controller : 5. getExercises(queryDto)
 activate Controller
-
 Controller -> Service : 6. getExercises(queryDto)
 activate Service
 
-Service -> Service : 7. Build Filter Conditions (whereClause) & Pagination (skip, take)
+Service -> Service : 7. Build Filter Conditions (whereClause) & Pagination
 activate Service
 deactivate Service
 
 Service -> Repo : 8. findManyAndCount(whereClause, pagination)
 activate Repo
-
 Repo -> Model : 9. Query Exercises & Total Count
 activate Model
-
-Model -> DB : 10. Execute SELECT COUNT(*) & SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom FROM exercises WHERE ... ORDER BY name ASC LIMIT :limit OFFSET :skip
+Model -> DB : 10. Execute Count & Select Query
 activate DB
+DB --> Model : 11. Return Matching Rows & Count
+deactivate DB
+Model --> Repo : 12. Return Exercise Entities & Total Count
+deactivate Model
+Repo --> Service : 13. Return Exercise List & Total Count
+deactivate Repo
 
-alt EX-02: Database Connection / Server Error [Early Return]
-    DB --> Model : 10.1. Throw Connection / Query Error
-    deactivate DB
-    Model --> Repo : 10.1.1. Propagate Database Error
-    deactivate Model
-    Repo --> Service : 10.1.2. Propagate Error
-    deactivate Repo
-    Service --> Controller : 10.1.3. Throw InternalServerErrorException (Uncaught)
+Service -> Service : 14. Calculate Pagination Metadata
+activate Service
+deactivate Service
+
+alt [No Exercises Found]
+    Service --> Controller : 14.1. Return Empty Exercise List Response
     deactivate Service
-    Controller --> Router : 10.1.4. Propagate to NestJS Filter -> Return 500 Server Error
+    Controller --> Router : 14.1.1. Return 200 OK (Empty Result)
     deactivate Controller
-    Router --> Boundary : 10.1.5. Forward 500 Error Response
+    Router --> Boundary : 14.1.2. Forward 200 OK Response
     deactivate Router
-    Boundary --> User : 10.1.6. Display Error Alert & Retry Button (EX-02)
+    Boundary --> User : 14.1.3. Display Empty State "Chưa có bài tập phù hợp"
     deactivate Boundary
     deactivate User
 
-else Normal Query Success [Happy Path]
-    DB --> Model : 10.2. Return Count & Record Rows
-    deactivate DB
-    Model --> Repo : 10.2.1. Return Count & Exercise Entities
-    deactivate Model
-    Repo --> Service : 10.2.2. Return Total Count & Exercise Items
-    deactivate Repo
-
-    Service -> Service : 10.2.3. Calculate totalPages = Math.ceil(total / limit)
-    activate Service
+else [Exercises Found]
+    Service --> Controller : 14.2. Return Exercise List Response
     deactivate Service
-
-    Service --> Controller : 10.2.4. Return { data: items, total, page, limit, totalPages }
-    deactivate Service
-
-    Controller --> Router : 10.2.5. Return 200 OK (Exercise List Response)
+    Controller --> Router : 14.2.1. Return 200 OK (Exercise List Response)
     deactivate Controller
-
-    Router --> Boundary : 10.2.6. Forward 200 OK JSON Data
+    Router --> Boundary : 14.2.2. Forward 200 OK Response
     deactivate Router
-
-    alt EX-01: No Exercises Found Matching Criteria (total == 0)
-        Boundary --> User : 10.2.7. Display Empty State "Chưa có bài tập nào phù hợp. Vui lòng thử lại với từ khóa khác." (EX-01)
-        deactivate Boundary
-        deactivate User
-    else Has Exercises Data
-        Boundary --> User : 10.2.8. Render Exercises Table / Grid With Pagination & Video Badges
-        deactivate Boundary
-        deactivate User
-    end
+    Boundary --> User : 14.2.3. Render Exercises Table With Pagination
+    deactivate Boundary
+    deactivate User
 end
 @enduml
