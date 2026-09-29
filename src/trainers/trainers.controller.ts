@@ -29,6 +29,8 @@ import { VerifyTrainerOtpDto } from './dto/verify-trainer-otp.dto';
 import { UploadTrainerMediaDto } from './dto/upload-media.dto';
 import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
 import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
+import { AdminTrainerQueryDto } from './dto/admin-trainer-query.dto';
+import { AdminTrainerListResponseDto } from './dto/admin-trainer-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -62,6 +64,40 @@ export class TrainersController {
     @Query() query: TrainerQueryDto,
   ): Promise<PublicTrainerResponseDto[]> {
     return this.trainersService.getPublicTrainers(query);
+  }
+
+  /**
+   * UC-55.3: View Trainers List (Manager, Admin)
+   * Primary Actor: Manager, Admin
+   * Business Rules: BR-009, BR-010, BR-021, BR-066, BR-081
+   */
+  @Get('admin')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem danh sách tổng hợp Huấn luyện viên cá nhân dành cho Quản trị viên (UC-55.3: View Trainers List)',
+    description:
+      'Cho phép Manager hoặc Admin xem danh sách toàn bộ PT trong phòng gym, kèm thống kê số học viên đang kèm, tổng số ca dạy đã hoàn thành, cấp bậc chuyên môn, phân loại trạng thái hoạt động và phân trang.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách huấn luyện viên cho quản trị viên thành công.',
+    type: AdminTrainerListResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (EX-01).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không đủ quyền hạn truy cập (chỉ dành cho Manager và Admin).',
+  })
+  async getAdminTrainersList(
+    @Query() query: AdminTrainerQueryDto,
+  ): Promise<AdminTrainerListResponseDto> {
+    return this.trainersService.getAdminTrainersList(query);
   }
 
   /**
