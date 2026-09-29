@@ -151,9 +151,9 @@ export class PackagesController {
    */
   @Get('trainer')
   @ApiOperation({
-    summary: 'Xem danh sách gói tập huấn luyện viên cá nhân (UC-49.1 - Admin/Manager/Staff)',
+    summary: 'Xem danh sách gói tập huấn luyện viên cá nhân',
     description:
-      'Duyệt danh mục các gói tập PT trong hệ thống, hỗ trợ tìm kiếm theo tên, lọc theo cấp bậc HLV (trainerTier), lọc theo trạng thái mở bán và phân trang.',
+      'Duyệt danh mục các gói tập PT trong hệ thống, hỗ trợ tìm kiếm theo tên, lọc theo cấp bậc HLV, lọc theo trạng thái mở bán và phân trang.',
   })
   @ApiResponse({
     status: 200,
@@ -161,6 +161,44 @@ export class PackagesController {
   })
   async getTrainerPackages(@Query() query: TrainerPackageQueryDto) {
     return this.packagesService.getTrainerPackages(query);
+  }
+
+  /**
+   * UC-49.2: View Trainer Package Detail (Admin & Manager & Staff)
+   * Tra cứu thông số chi tiết, chính sách buổi tập, cấp bậc HLV và số liệu bán của gói PT
+   */
+  @Get('trainer/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN, Role.MANAGER, Role.STAFF)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Xem chi tiết gói tập huấn luyện viên',
+    description:
+      'Tra cứu toàn bộ thông số chi tiết của gói tập PT: đơn giá trọn gói, số buổi tập, đơn giá mỗi buổi, thời hạn, cấp bậc HLV áp dụng và số lượng hợp đồng đã bán.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID của gói tập huấn luyện viên',
+    example: 'c1f8a840-7e14-4e2b-bb48-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy thông tin chi tiết gói tập huấn luyện viên thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy gói tập huấn luyện viên',
+  })
+  async getTrainerPackageDetail(@Param('id') id: string) {
+    return this.packagesService.getTrainerPackageDetail(id);
   }
 
   /**
@@ -240,7 +278,7 @@ export class PackagesController {
   @Roles(Role.SYSTEM_ADMIN, Role.MANAGER, Role.STAFF)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Xem chi tiết gói thẻ hội viên quản trị (UC-53.2 - Admin/Staff)',
+    summary: 'Xem chi tiết gói thẻ hội viên quản trị',
     description:
       'Tra cứu toàn bộ thông số kỹ thuật, giá niêm yết, thời hạn sử dụng và số liệu phát hành của một gói thẻ hội viên cụ thể.',
   })
@@ -280,7 +318,7 @@ export class PackagesController {
   })
   @ApiParam({
     name: 'id',
-    description: 'Mã định danh gói tập (UUID)',
+    description: 'Mã định danh gói tập',
     example: '7b5c896e-5f77-4505-8bb3-43d5584bf415',
   })
   @ApiResponse({
@@ -290,7 +328,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Gói tập không tồn tại hoặc đã ngừng mở bán (EX-01).',
+    description: 'Gói tập không tồn tại hoặc đã ngừng mở bán',
   })
   async getPackageDetail(
     @Param('id') id: string,

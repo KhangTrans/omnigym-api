@@ -580,4 +580,50 @@ export class PackagesService {
       },
     };
   }
+
+  /**
+   * UC-49.2: View Trainer Package Detail (Admin & Manager & Staff)
+   * EX-01: Trainer Package Not Found
+   */
+  async getTrainerPackageDetail(id: string) {
+    const pkg = await this.prisma.package.findFirst({
+      where: {
+        id,
+        type: package_type_enum.PT,
+      },
+      include: {
+        customer_packages: {
+          select: {
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!pkg) {
+      throw new NotFoundException(
+        `Không tìm thấy gói tập huấn luyện viên với mã định danh ID: ${id}`,
+      );
+    }
+
+    const soldCount = pkg.customer_packages?.length || 0;
+    const activeCount =
+      pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+    const priceNum = Number(pkg.price);
+    const pricePerSession =
+      pkg.totalSessions > 0 ? Math.round(priceNum / pkg.totalSessions) : 0;
+
+    const { customer_packages, ...rest } = pkg;
+
+    return {
+      statusCode: 200,
+      message: 'Lấy thông tin chi tiết gói tập huấn luyện viên thành công.',
+      data: {
+        ...rest,
+        pricePerSession,
+        soldCount,
+        activeCount,
+      },
+    };
+  }
 }
