@@ -59,6 +59,10 @@ export class PrismaService
     try {
       await this.$connect();
       this.logger.log('✅ Connected to database via Prisma successfully!');
+      // Tự động bảo đảm cột lock_reason tồn tại trong bảng accounts
+      await this.$executeRawUnsafe(
+        'ALTER TABLE accounts ADD COLUMN IF NOT EXISTS lock_reason VARCHAR(255);',
+      );
     } catch (error) {
       this.logger.error(`❌ Failed to connect to database: ${error.message}`);
       throw error;

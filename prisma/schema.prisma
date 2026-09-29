@@ -13,6 +13,7 @@ model Account {
   passwordHash  String              @map("password_hash") @db.VarChar(255)
   avatarUrl     String?             @map("avatar_url") @db.VarChar(255)
   status        account_status_enum @default(ACTIVE)
+  lockReason    String?             @map("lock_reason") @db.VarChar(255)
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   customers     Customer?
   exercises     Exercise[]

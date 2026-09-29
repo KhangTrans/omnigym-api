@@ -75,6 +75,13 @@ export class CustomerListItemDto {
   })
   status: account_status_enum;
 
+  @ApiPropertyOptional({
+    description: 'Lý do tài khoản bị khóa (lưu trong accounts.lock_reason)',
+    example: 'Vi phạm quy định sử dụng phòng gym',
+    nullable: true,
+  })
+  lockReason?: string | null;
+
   @ApiProperty({
     description: 'Ngày đăng ký tài khoản',
     example: '2026-01-10T08:00:00.000Z',

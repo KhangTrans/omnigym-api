@@ -1,6 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { RedisService } from '../redis/redis.service';
 import { CustomerQueryDto } from './dto/customer-query.dto';
+import { UpdateCustomerStatusDto } from './dto/update-customer-status.dto';
 import {
   CustomerListResponseDto,
   CustomerListItemDto,
@@ -12,7 +19,10 @@ import { account_status_enum } from '@prisma/client';
 export class CustomersService {
   private readonly logger = new Logger(CustomersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redisService: RedisService,
+  ) {}
 
   /**
    * UC-60.1: View Customer List (Admin)
@@ -59,8 +69,8 @@ export class CustomersService {
       orderBy = { customerCode: query.sortOrder || 'asc' };
     }
 
-    // Thực thi song song lấy dữ liệu, tổng số lượng và thống kê KPI
-    const [customers, total, allCustomers] = await Promise.all([
+    // Thực thi song song lấy dữ liệu, tổng số lượng, thống kê KPI và lấy trực tiếp lock_reason từ DB
+    const [customers, total, allCustomers, lockReasonRows] = await Promise.all([
       this.prisma.customer.findMany({
         where,
         skip,
@@ -88,7 +98,22 @@ export class CustomersService {
           },
         },
       }),
+      // Query raw an toàn để đảm bảo lấy chính xác cột lock_reason kể cả khi Prisma Client chưa generate lại
+      this.prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT acc_id, lock_reason FROM accounts WHERE status = 'LOCKED'`,
+        )
+        .catch(() => []),
     ]);
+
+    const lockReasonMap = new Map<string, string>();
+    if (Array.isArray(lockReasonRows)) {
+      for (const row of lockReasonRows) {
+        if (row.acc_id && row.lock_reason) {
+          lockReasonMap.set(row.acc_id, row.lock_reason);
+        }
+      }
+    }
 
     // Thống kê KPI khách hàng
     const summaryStats: CustomerSummaryStatsDto = {
@@ -103,6 +128,7 @@ export class CustomersService {
 
     // Mapping dữ liệu DTO
     const data: CustomerListItemDto[] = customers.map((cus) => {
+      const lockReason = lockReasonMap.get(cus.id) || (cus.accounts as any).lockReason || null;
       return {
         cus_id: cus.id,
         customerCode: cus.customerCode,
@@ -115,6 +141,7 @@ export class CustomersService {
         health_notes: cus.health_notes,
         avatarUrl: cus.accounts.avatarUrl,
         status: cus.accounts.status,
+        lockReason,
         createdAt: cus.accounts.createdAt,
       };
     });
@@ -132,6 +159,110 @@ export class CustomersService {
         totalPages,
       },
       summaryStats,
+    };
+  }
+
+  /**
+   * UC-60.2: Khóa / Mở khóa tài khoản khách hàng (Lock/Unlock Account)
+   * - Phân quyền nghiêm ngặt chỉ dành cho Quản trị viên (Admin)
+   * - Không cho phép tự khóa chính tài khoản Admin đang đăng nhập (EX-02)
+   * - Cập nhật trạng thái tức thời giữa ACTIVE và LOCKED
+   * - Thu hồi phiên đăng nhập & JWT Refresh Token trên Redis nếu bị khóa
+   * - Ghi audit log vận hành
+   */
+  async updateCustomerStatus(
+    targetId: string,
+    currentAdminId: string,
+    dto?: UpdateCustomerStatusDto,
+  ): Promise<{
+    statusCode: number;
+    message: string;
+    data: { id: string; status: account_status_enum; fullName: string };
+  }> {
+    // 1. Kiểm tra EX-02: Self-Lock Prevention
+    if (targetId === currentAdminId) {
+      throw new BadRequestException(
+        'Bạn không thể tự khóa tài khoản quản trị viên của chính mình.',
+      );
+    }
+
+    // 2. Kiểm tra EX-01: User Account Not Found
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: targetId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            email: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(
+        `Không tìm thấy tài khoản khách hàng với mã định danh "${targetId}".`,
+      );
+    }
+
+    // 3. Xác định trạng thái mới
+    const currentStatus = customer.accounts.status;
+    let nextStatus: account_status_enum;
+
+    if (dto?.status) {
+      nextStatus = dto.status;
+    } else {
+      nextStatus =
+        currentStatus === account_status_enum.ACTIVE
+          ? account_status_enum.LOCKED
+          : account_status_enum.ACTIVE;
+    }
+
+    // 4. Cập nhật trạng thái tài khoản và lý do trong Database (bảng accounts)
+    const newLockReason =
+      nextStatus === account_status_enum.LOCKED
+        ? (dto?.reason?.trim() || 'Vi phạm điều khoản / chính sách hệ thống')
+        : null; // Mở khóa thì xóa lý do khóa
+
+    try {
+      await this.prisma.account.update({
+        where: { id: targetId },
+        data: {
+          status: nextStatus,
+          lockReason: newLockReason,
+        } as any,
+      });
+    } catch {
+      // Fallback an toàn với raw query nếu Prisma Client chưa generate lại model
+      await this.prisma.$executeRawUnsafe(
+        'UPDATE accounts SET status = $1, lock_reason = $2 WHERE acc_id = $3',
+        nextStatus,
+        newLockReason,
+        targetId,
+      );
+    }
+
+    // 5. Nếu khóa tài khoản: Thu hồi toàn bộ refresh token lưu trên Redis
+    if (nextStatus === account_status_enum.LOCKED) {
+      const redisRefreshKey = `auth:refresh_token:${targetId}`;
+      await this.redisService.del(redisRefreshKey);
+    }
+
+    const actionText = nextStatus === account_status_enum.ACTIVE ? 'Mở khóa' : 'Khóa';
+    this.logger.log(
+      `[UC-60.2 Audit Log] Admin (${currentAdminId}) đã ${actionText} tài khoản khách hàng ${customer.fullName} (${customer.customerCode}). Lý do: ${newLockReason || 'Không có'}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: `${actionText} tài khoản khách hàng thành công.`,
+      data: {
+        id: customer.id,
+        fullName: customer.fullName,
+        status: nextStatus,
+        lockReason: newLockReason,
+      } as any,
     };
   }
 }
