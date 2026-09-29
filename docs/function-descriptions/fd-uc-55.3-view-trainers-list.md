@@ -23,12 +23,12 @@ Giao diện quản lý được tinh gọn, tập trung hiển thị các thông
   - *Chờ duyệt (PENDING)*
   - *Từ chối (REJECTED)*
 - **Bảng danh sách Huấn luyện viên (Data Table):**
-  - Cột *Huấn luyện viên*: Hiển thị ảnh đại diện (avatar), họ tên đầy đủ và số lượng chứng chỉ thể hình đã nộp.
-  - Cột *Thông tin liên hệ*: Hiển thị email và số điện thoại liên hệ trực tiếp.
+  - Cột *Huấn luyện viên*: Hiển thị ảnh đại diện (avatar), họ tên đầy đủ và thông tin liên hệ gộp gọn gàng (số điện thoại và email ngay dưới tên HLV).
   - Cột *Chuyên môn*: Hiển thị lĩnh vực đào tạo / thế mạnh chính.
-  - Cột *Kinh nghiệm*: Số năm kinh nghiệm huấn luyện.
-  - Cột *Đánh giá*: Điểm số đánh giá sao trung bình (thang điểm 5.0).
+  - Cột *Kinh nghiệm*: Số năm kinh nghiệm huấn luyện (căn giữa).
+  - Cột *Đánh giá*: Điểm số đánh giá sao trung bình (thang điểm 5.0, căn giữa).
   - Cột *Trạng thái hồ sơ*: Badge màu thể hiện trạng thái duyệt: Đã duyệt (xanh lá), Chờ duyệt (vàng), Từ chối (đỏ).
+  - Cột *Thao tác*: Nút bấm "Chi tiết" mở xem toàn bộ hồ sơ, bằng cấp và đánh giá học viên (UC-55.4).
 - **Thanh phân trang (Pagination Bar):** Nút chuyển trang trước/sau, hiển thị trang hiện tại trên tổng số trang và tổng số lượng HLV.
 
 ## 3.55.3.3 Function Details

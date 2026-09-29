@@ -222,6 +222,153 @@ export class TrainersService {
   }
 
   /**
+   * UC-55.4: View Trainers Detail (Manager, Admin)
+   * Primary Actor: Manager, Admin
+   * Business Rules: BR-011, BR-012 (Unmasked phone number for internal management)
+   * EX-01: Trainer profile not found -> NotFoundException
+   */
+  async getAdminTrainerDetail(
+    trainerId: string,
+  ): Promise<TrainerProfileResponseDto> {
+    this.logger.log(
+      `[UC-55.4] Admin/Manager fetching full trainer detail for ID: ${trainerId}`,
+    );
+
+    const [
+      trainer,
+      completedSessions,
+      activePackages,
+      rawPackages,
+      totalReviews,
+    ] = await Promise.all([
+      this.prisma.trainer.findUnique({
+        where: { id: trainerId },
+        include: {
+          accounts: {
+            select: {
+              id: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
+            },
+          },
+          certificates: {
+            where: { status: cert_status_enum.APPROVED },
+            orderBy: { issueDate: 'desc' },
+          },
+          reviews: {
+            include: {
+              customer: {
+                select: {
+                  fullName: true,
+                  accounts: {
+                    select: {
+                      avatarUrl: true,
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+      }),
+      this.prisma.workoutSession.count({
+        where: {
+          trn_id: trainerId,
+          status: session_status_enum.COMPLETED,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+      this.prisma.package.findMany({
+        where: {
+          type: package_type_enum.PT,
+          isActive: true,
+        },
+        orderBy: { price: 'asc' },
+      }),
+      this.prisma.trainerReview.count({
+        where: { trainerId },
+      }),
+    ]);
+
+    if (!trainer) {
+      throw new NotFoundException(
+        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' trong hệ thống (EX-01).`,
+      );
+    }
+
+    const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
+    const activeClientsCount = uniqueClients.size;
+
+    const packages: TrainerPackageDto[] = rawPackages.map((pkg) => ({
+      id: pkg.id,
+      name: pkg.name,
+      price: Number(pkg.price),
+      durationDays: pkg.durationDays,
+      totalSessions: pkg.totalSessions,
+    }));
+
+    const certificates: TrainerCertificateDto[] = trainer.certificates.map(
+      (cert) => ({
+        id: cert.id,
+        name: cert.certificate_name,
+        issuer: cert.issuingOrg,
+        certificateUrl: cert.certificate_url,
+        issueDate: cert.issueDate,
+        expiryDate: cert.expiryDate,
+        status: cert.status,
+      }),
+    );
+
+    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
+      id: rev.trev_id,
+      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
+      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+      rating: rev.rating,
+      comment: rev.comment,
+      replyComment: rev.reply_comment,
+      createdAt: rev.createdAt,
+    }));
+
+    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
+
+    return {
+      id: trainer.id,
+      fullName: trainer.fullName || 'Huấn luyện viên OmniGym',
+      email: trainer.accounts?.email || 'trainer@omnigym.vn',
+      // BR-012: Manager/Admin được quyền xem số điện thoại thực tế không che
+      phone: trainer.accounts?.phone || 'Chưa cập nhật',
+      avatarUrl: trainer.accounts?.avatarUrl || null,
+      specialization:
+        trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
+      experienceYears: trainer.experience_years ?? 0,
+      bio:
+        trainer.bio ||
+        'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
+      approvalStatus: trainer.approval_status,
+      ratingAvg: Math.round(ratingAvg * 10) / 10,
+      reviewCount: totalReviews || reviews.length,
+      completedSessions,
+      activeClients: activeClientsCount,
+      joinedDate: trainer.accounts?.createdAt || new Date(),
+      certificates,
+      packages,
+      reviews,
+    };
+  }
+
+  /**
    * UC-43.2: View Trainer Profile
    * BR-011: Verified badges, rating score, completed sessions
    * BR-012: Mask phone number, hide private address
@@ -550,7 +697,6 @@ export class TrainersService {
               phone: true,
               avatarUrl: true,
               status: true,
-              lockReason: true,
               createdAt: true,
             },
           },
@@ -622,7 +768,7 @@ export class TrainersService {
     }
 
     // 5. Chuẩn hóa dữ liệu trả về cho DTO
-    const trainerList: AdminTrainerItemDto[] = trainers.map((t) => {
+    const trainerList: AdminTrainerItemDto[] = (trainers as any[]).map((t) => {
       const activeClients = clientsMap.get(t.id)?.size || 0;
       const completedSessions = sessionsMap.get(t.id) || 0;
       const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
@@ -639,7 +785,7 @@ export class TrainersService {
         activeClients,
         completedSessions,
         accountStatus: t.accounts?.status || 'ACTIVE',
-        lockReason: (t.accounts as any)?.lockReason || null,
+        lockReason: null,
         approvalStatus: t.approval_status,
         verifiedCertificatesCount: t.certificates?.length || 0,
         joinedDate: t.accounts?.createdAt || new Date(),

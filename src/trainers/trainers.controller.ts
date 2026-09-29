@@ -101,6 +101,48 @@ export class TrainersController {
   }
 
   /**
+   * UC-55.4: View Trainers Detail (Manager, Admin)
+   * Primary Actor: Manager, Admin
+   * Business Rules: BR-011, BR-012
+   */
+  @Get('admin/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem chi tiết thành tích và hồ sơ Huấn luyện viên dành cho Quản lý (UC-55.4: View Trainers Detail)',
+    description:
+      'Cho phép Manager hoặc Admin xem đầy đủ hồ sơ của một HLV, bao gồm thông tin liên hệ không bị che, chứng chỉ đã duyệt, số học viên active, tổng ca dạy hoàn thành và danh sách đánh giá từ học viên.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của Huấn luyện viên (UUID)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (EX-01).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không đủ quyền hạn truy cập (chỉ dành cho Manager và Admin).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ huấn luyện viên (EX-01).',
+  })
+  async getAdminTrainerDetail(
+    @Param('id') id: string,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.getAdminTrainerDetail(id);
+  }
+
+  /**
    * UC-43.2: View Trainer Profile
    * Primary Actor: Trainer
    * Business Rules: BR-011, BR-012

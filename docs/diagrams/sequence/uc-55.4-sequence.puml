@@ -1,0 +1,73 @@
+@startuml uc_55_4_sequence
+title UC-55.4: View Trainers Detail - Sequence Diagram
+
+skinparam shadowing false
+skinparam monochrome false
+skinparam defaultFontName Arial
+skinparam roundcorner 8
+
+actor "Manager / Admin" as User
+boundary "AdminTrainersPage\n& DetailModal (UI)" as UI
+boundary "TrainersController\n(NestJS)" as Controller
+control "JwtAuthGuard &\nRolesGuard" as Guard
+control "TrainersService" as Service
+participant "TrainerRepository\n(Prisma)" as Repo
+participant "Trainer\n(Model)" as Model
+database "PostgreSQL\nDatabase" as DB
+
+User -> UI : 1. Nhấp nút "Chi tiết" của Huấn luyện viên
+activate UI
+
+UI -> Controller : 2. GET /api/trainers/admin/:id
+activate Controller
+
+Controller -> Guard : 3. canActivate(context)
+activate Guard
+
+alt Phiên đăng nhập không hợp lệ hoặc không có quyền (Invalid / Forbidden)
+    Guard --> Controller : 4. Ném lỗi 401 Unauthorized / 403 Forbidden
+    Controller --> UI : 5. Trả về mã lỗi 401 / 403
+    UI --> User : 6. Hiển thị thông báo lỗi quyền truy cập
+else Xác thực & Phân quyền thành công (Valid Session & Role MANAGER / SYSTEM_ADMIN)
+    Guard --> Controller : 7. Cho phép tiếp tục thực thi request
+    deactivate Guard
+
+    Controller -> Service : 8. getAdminTrainerDetail(trainerId)
+    activate Service
+
+    Service -> Repo : 9. findUnique(trainerId, includes) &\ncount(completedSessions, activeClients, reviews)
+    activate Repo
+
+    Repo -> Model : 10. Query trainer details with certificates, reviews, packages
+    activate Model
+
+    Model -> DB : 11. SELECT * FROM trainers JOIN accounts ...\nWHERE trn_id = trainerId
+    activate DB
+    DB --> Model : 12. Trả về bản ghi chi tiết HLV và dữ liệu liên kết
+    deactivate DB
+
+    alt Không tìm thấy hồ sơ HLV (Not Found)
+        Model --> Repo : 13. null
+        Repo --> Service : 14. null
+        Service --> Controller : 15. Ném ngoại lệ NotFoundException(EX-01)
+        Controller --> UI : 16. 404 Not Found
+        UI --> User : 17. Hiển thị thông báo "Không tìm thấy hồ sơ huấn luyện viên"
+    else Tìm thấy hồ sơ HLV
+        Model --> Repo : 18. Map Entity thành Trainer Aggregate Object
+        deactivate Model
+
+        Repo --> Service : 19. Trả về Trainer Aggregate Data
+        deactivate Repo
+
+        Service --> Controller : 20. Trả về TrainerProfileResponseDto\n(Unmasked phone number - BR-012)
+        deactivate Service
+
+        Controller --> UI : 21. 200 OK + JSON (TrainerProfileResponseDto)
+        deactivate Controller
+
+        UI --> User : 22. Hiển thị Modal chi tiết hồ sơ, bằng cấp và đánh giá học viên
+        deactivate UI
+    end
+end
+
+@enduml
