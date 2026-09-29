@@ -106,7 +106,8 @@ export class TrainerProfileResponseDto {
   identityNumber?: string | null;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_front.jpg',
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_front.jpg',
     nullable: true,
   })
   identityCardFront?: string | null;
