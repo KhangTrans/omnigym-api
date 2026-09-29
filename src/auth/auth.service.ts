@@ -85,13 +85,18 @@ export class AuthService {
 
   // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
   private async generateTokens(payload: JwtPayload) {
-    // Access token: 10 phút (ký bằng JWT_SECRET qua JwtModule mặc định)
-    const accessToken = await this.jwtService.signAsync(payload);
+    const accessExpiresIn = (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '10m') as any;
+    const refreshExpiresIn = (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d') as any;
+
+    // Access token (ký bằng JWT_SECRET)
+    const accessToken = await this.jwtService.signAsync(payload, {
+      expiresIn: accessExpiresIn,
+    });
 
     // Refresh token: 7 ngày (ký bằng JWT_REFRESH_SECRET riêng)
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-      expiresIn: '7d',
+      expiresIn: refreshExpiresIn,
     });
 
     return { accessToken, refreshToken };
