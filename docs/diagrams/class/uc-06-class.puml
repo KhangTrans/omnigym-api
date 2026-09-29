@@ -1,0 +1,196 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class CoachesPage {
+    -trainers: TrainerItem[]
+    -loading: boolean
+    -error: string | null
+    -searchQuery: string
+    -activeSpecialization: string
+    -sortBy: string
+    +fetchTrainers(): Promise<void>
+    +getInitials(name: string): string
+}
+
+class TrainerDetailPage {
+    -trainerId: string
+    -trainer: TrainerDetail | null
+    -loading: boolean
+    -error: string | null
+    -isNotFound: boolean
+    +fetchTrainerDetail(): Promise<void>
+    +scrollToTop(): void
+    +formatVND(amount: number): string
+    +getInitials(name: string): string
+}
+
+' --- NEXT.JS BFF ROUTERS ---
+class TrainersIdRouter {
+    +GET(request: NextRequest, params: { path: string[] }): Promise<NextResponse>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    +getPublicTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
+    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    +getPublicTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
+    +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -maskPhone(phone?: string | null): string
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +trainer: TrainerDelegate
+    +account: AccountDelegate
+    +trainerCertificate: TrainerCertificateDelegate
+    +trainerReview: TrainerReviewDelegate
+    +package: PackageDelegate
+    +workoutSession: WorkoutSessionDelegate
+    +customer_packages: CustomerPackagesDelegate
+}
+
+' --- MODELS ---
+class Trainer <<Model>> {
+    +id: string
+    +fullName: string
+    +specialization: string
+    +experience_years: number
+    +bio: string
+    +approval_status: trainer_status_enum
+    +ratingAvg: Decimal
+}
+
+class Account <<Model>> {
+    +id: string
+    +email: string
+    +phone: string
+    +avatarUrl: string
+    +status: account_status_enum
+}
+
+class TrainerCertificate <<Model>> {
+    +id: string
+    +trainerId: string
+    +certificate_name: string
+    +issuingOrg: string
+    +issueDate: Date
+    +status: cert_status_enum
+}
+
+class TrainerReview <<Model>> {
+    +trev_id: string
+    +trainerId: string
+    +customerId: string
+    +rating: number
+    +comment: string
+    +reply_comment: string
+}
+
+class Package <<Model>> {
+    +id: string
+    +name: string
+    +type: package_type_enum
+    +price: Decimal
+    +durationDays: number
+    +totalSessions: number
+}
+
+' --- DTOs ---
+class TrainerCertificateDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl: string | null
+    +issueDate: Date
+    +expiryDate: Date | null
+    +status: string
+}
+
+class TrainerReviewDto <<DTO>> {
+    +id: string
+    +customerName: string
+    +customerAvatar: string | null
+    +rating: number
+    +comment: string | null
+    +replyComment: string | null
+    +createdAt: Date
+}
+
+class TrainerPackageDto <<DTO>> {
+    +id: string
+    +name: string
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+}
+
+class TrainerProfileResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl: string | null
+    +specialization: string | null
+    +experienceYears: number
+    +bio: string | null
+    +approvalStatus: string
+    +ratingAvg: number
+    +reviewCount: number
+    +completedSessions: number
+    +activeClients: number
+    +joinedDate: Date
+    +certificates: TrainerCertificateDto[]
+    +packages: TrainerPackageDto[]
+    +reviews: TrainerReviewDto[]
+}
+
+' --- ENUMS ---
+enum trainer_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum cert_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+' --- RELATIONSHIPS ---
+CoachesPage ..> TrainerDetailPage : Navigates to /huan-luyen-vien/[id]
+TrainerDetailPage ..> TrainersIdRouter : Calls Next.js BFF GET /api/trainers/[id]
+TrainersIdRouter ..> TrainersController : Proxies to NestJS GET /api/trainers/:id
+TrainersController --> TrainersService : Injects
+TrainersService --> PrismaService : Injects
+
+PrismaService --> Trainer : Queries
+PrismaService --> Account : Joins
+PrismaService --> TrainerCertificate : Joins
+PrismaService --> TrainerReview : Joins
+PrismaService --> Package : Queries
+
+Trainer --> trainer_status_enum : Has
+TrainerCertificate --> cert_status_enum : Has
+
+TrainersController ..> TrainerProfileResponseDto : Returns
+TrainersService ..> TrainerProfileResponseDto : Maps & returns
+
+TrainerProfileResponseDto *-- "0..*" TrainerCertificateDto : Aggregates
+TrainerProfileResponseDto *-- "0..*" TrainerPackageDto : Aggregates
+TrainerProfileResponseDto *-- "0..*" TrainerReviewDto : Aggregates
+
+@enduml

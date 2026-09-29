@@ -72,11 +72,14 @@ export class AuthService {
       fullName,
       phone: account.phone || null,
       avatarUrl: account.avatarUrl || null,
+      status: account.status,
+      createdAt: account.createdAt,
       role: primaryRole,
       roles,
       customerCode: account.customers?.customerCode || null,
       staffCode: account.staff?.staffCode || null,
       managerCode: account.managers?.managerCode || null,
+      approvalStatus: account.trainers?.approval_status || null,
     };
   }
 
@@ -130,6 +133,16 @@ export class AuthService {
     );
     if (!isPasswordValid) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
+    }
+
+    // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
+    // Lưu ý: Huấn luyện viên PENDING được phép đăng nhập để xem thông tin hồ sơ và tiến độ xét duyệt (không vào Dashboard)
+    if (account.trainers) {
+      if (account.trainers.approval_status === 'REJECTED') {
+        throw new UnauthorizedException(
+          'Rất tiếc, hồ sơ đăng ký Huấn luyện viên của bạn đã bị từ chối.',
+        );
+      }
     }
 
     const userInfo = this.extractAccountInfo(account);
@@ -778,10 +791,91 @@ export class AuthService {
       throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
     }
 
+    if (account.status !== 'ACTIVE') {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+      );
+    }
+
     const baseInfo = this.extractAccountInfo(account);
 
     let specificData: Record<string, any> = {};
     if (account.customers) {
+      const recentMetrics = await this.prisma.bodyMetric.findMany({
+        where: { customerId: account.customers.id },
+        orderBy: [{ recordedDate: 'desc' }, { id: 'desc' }],
+        take: 2,
+      });
+
+      let latestBodyMetric: Record<string, any> | null = null;
+      if (recentMetrics.length > 0) {
+        const latest = recentMetrics[0];
+        const prev = recentMetrics.length > 1 ? recentMetrics[1] : null;
+
+        const weight = Number(latest.weightKg);
+        const height = Number(latest.heightCm);
+        const heightM = height / 100;
+        const bmi = latest.bmi
+          ? Number(latest.bmi)
+          : Math.round((weight / Math.pow(heightM, 2)) * 10) / 10;
+
+        let bmiCategory = 'Bình thường';
+        let bmiCategoryKey = 'normal';
+        if (bmi < 18.5) {
+          bmiCategory = 'Gầy (Thiếu cân)';
+          bmiCategoryKey = 'underweight';
+        } else if (bmi <= 24.9) {
+          bmiCategory = 'Bình thường (Lý tưởng)';
+          bmiCategoryKey = 'normal';
+        } else if (bmi <= 29.9) {
+          bmiCategory = 'Thừa cân';
+          bmiCategoryKey = 'overweight';
+        } else {
+          bmiCategory = 'Béo phì';
+          bmiCategoryKey = 'obese';
+        }
+
+        let age = 25;
+        if (account.customers.dob) {
+          const birthYear = new Date(account.customers.dob).getFullYear();
+          const currentYear = new Date().getFullYear();
+          age = Math.max(10, currentYear - birthYear);
+        }
+
+        const isMale = account.customers.gender === 'MALE';
+        const bmr = isMale
+          ? Math.round(10 * weight + 6.25 * height - 5 * age + 5)
+          : Math.round(10 * weight + 6.25 * height - 5 * age - 161);
+        const tdee = Math.round(bmr * 1.55);
+
+        latestBodyMetric = {
+          id: latest.id,
+          heightCm: height,
+          weightKg: weight,
+          bmi,
+          bmiCategory,
+          bmiCategoryKey,
+          bmr,
+          tdee,
+          bodyFatPercentage: latest.body_fat_percentage
+            ? Number(latest.body_fat_percentage)
+            : null,
+          muscleMassKg: latest.muscleMassKg
+            ? Number(latest.muscleMassKg)
+            : null,
+          recordedDate: latest.recordedDate
+            ? latest.recordedDate.toISOString().split('T')[0]
+            : null,
+          weightDiff: prev
+            ? Math.round((weight - Number(prev.weightKg)) * 10) / 10
+            : null,
+          bmiDiff:
+            prev && prev.bmi
+              ? Math.round((bmi - Number(prev.bmi)) * 10) / 10
+              : null,
+        };
+      }
+
       specificData = {
         gender: account.customers.gender,
         dob: account.customers.dob
@@ -790,6 +884,7 @@ export class AuthService {
         address: account.customers.address || null,
         health_notes: account.customers.health_notes || null,
         customerCode: account.customers.customerCode,
+        latestBodyMetric,
       };
     } else if (account.trainers) {
       specificData = {

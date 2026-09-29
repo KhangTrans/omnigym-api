@@ -1,0 +1,104 @@
+@startuml
+title UC-11: Register To Become A Trainer
+
+actor "Guest / Applicant" as User
+participant "TrainerRegistrationPage" as Boundary
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "MailService" as Mailer
+participant "PrismaService" as Repo
+participant "TrainerApplication" as AppModel
+participant "TrainerApplicationCertificate" as CertModel
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Submit Trainer Application (fullName, email, phone, bio, certs, experience)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate input fields & attached certificates (Client)
+activate Boundary
+deactivate Boundary
+opt Invalid Input / Missing Certificates
+    Boundary --> User : 1.2. Show validation error ("Vui lòng đính kèm tối thiểu 1 chứng chỉ")
+end
+
+Boundary -> Router : 2. POST /api/trainers/register (RegisterTrainerDto)
+activate Router
+
+Router -> Router : 2.1. Execute ValidationPipe (Validate RegisterTrainerDto)
+activate Router
+deactivate Router
+opt Invalid Request DTO
+    Router --> Boundary : 2.2. Return 400 Bad Request
+    Boundary --> User : 2.3. Display Input Validation Errors
+end
+
+Router -> Controller : 3. registerTrainer(dto)
+activate Controller
+
+Controller -> Service : 4. registerTrainer(dto)
+activate Service
+
+Service -> Repo : 5. trainerApplication.findFirst({ where: { OR: [{ email }, { phoneNumber }] } })
+activate Repo
+Repo -> AppModel : 5.1. Query Existing Application by Email / Phone
+activate AppModel
+AppModel -> DB : 5.1.1. Query Application Record
+activate DB
+DB --> AppModel : 5.1.2. Return Existing Record / Null
+deactivate DB
+AppModel --> Repo : 5.1.3. Return Model Instance
+deactivate AppModel
+Repo --> Service : 5.2. Return Application Entity / Null
+deactivate Repo
+
+alt Application Already Exists & In Progress
+    Service --> Controller : 5.3. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 5.4. Return 409 Conflict
+    Router --> Boundary : 5.5. Forward Error Response
+    Boundary --> User : 5.6. Display Error Alert "Đơn đăng ký của bạn đang được xử lý"
+else Eligible To Register
+    Service -> Repo : 6. trainerApplication.create({ data: { ...dto, status: 'PENDING' } })
+    activate Repo
+    Repo -> AppModel : 6.1. Instantiate & Insert Trainer Application
+    activate AppModel
+    AppModel -> DB : 6.1.1. Insert Trainer Application Record
+    activate DB
+    DB --> AppModel : 6.1.2. Return Created Application Record
+    deactivate DB
+    AppModel --> Repo : 6.1.3. Return Model Instance
+    deactivate AppModel
+    Repo --> Service : 6.2. Return Created Application Entity
+    deactivate Repo
+
+    Service -> Repo : 7. trainerApplicationCertificate.createMany({ data: certsData })
+    activate Repo
+    Repo -> CertModel : 7.1. Instantiate & Insert Certificate Records
+    activate CertModel
+    CertModel -> DB : 7.1.1. Insert Certificate Records
+    activate DB
+    DB --> CertModel : 7.1.2. Return Inserted Records
+    deactivate DB
+    CertModel --> Repo : 7.1.3. Return Model Instances
+    deactivate CertModel
+    Repo --> Service : 7.2. Return Saved Certificates
+    deactivate Repo
+
+    Service -> Mailer : 8. sendTrainerApplicationReceivedEmail(email, fullName)
+    activate Mailer
+    Mailer --> Service : 8.1. Email Queued / Sent
+    deactivate Mailer
+
+    Service --> Controller : 9. Return RegisterTrainerResponseDto (statusCode: 201, message: "Application submitted successfully")
+    deactivate Service
+    Controller --> Router : 10. Return 201 Created (RegisterTrainerResponseDto)
+    deactivate Controller
+    Router --> Boundary : 11. Forward JSON Response
+    deactivate Router
+
+    Boundary --> User : 12. Display Success Toast "Hồ sơ đăng ký HLV đã nộp thành công, vui lòng kiểm tra email"
+    deactivate Boundary
+    deactivate User
+end
+@enduml

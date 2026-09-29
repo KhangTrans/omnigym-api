@@ -1,0 +1,149 @@
+@startuml
+title UC-54.2: Update Staff
+
+actor "Manager / Admin" as Actor
+participant "StaffFormModal\n(/admin/staff)" as Boundary
+participant "StaffRouter\n(/api/staff/[id])" as Router
+participant "JwtAuthGuard" as JwtGuard
+participant "RolesGuard" as RolesGuard
+participant "ValidationPipe" as Pipe
+participant "StaffController" as Controller
+participant "StaffService" as Service
+participant "PrismaService" as Prisma
+database "Database\n(PostgreSQL)" as DB
+
+Actor -> Boundary : 1. Chọn nhân viên cần chỉnh sửa & cập nhật thông tin\nNhấn "Lưu thay đổi"
+activate Actor
+activate Boundary
+
+Boundary -> Router : 2. PUT /api/staff/:id (UpdateStaffDto)\n[Authorization: Bearer <token>]
+activate Router
+
+Router -> JwtGuard : 3. Xác thực JWT Access Token
+activate JwtGuard
+
+alt Token không hợp lệ / Hết hạn [EX-01]
+    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
+    Router --> Boundary : 3.2. Trả về mã lỗi 401
+    Boundary --> Actor : 3.3. Thông báo phiên hết hạn & Chuyển hướng /login
+else Token hợp lệ
+    JwtGuard --> Router : 3.4. Xác thực thành công (Inject User Context)
+    deactivate JwtGuard
+
+    Router -> RolesGuard : 4. Kiểm tra phân quyền vai trò (Role Check)
+    activate RolesGuard
+
+    alt Vai trò không phải MANAGER hoặc SYSTEM_ADMIN [EX-01]
+        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
+        Router --> Boundary : 4.2. Trả về mã lỗi 403
+        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền thực hiện thao tác này"
+    else Vai trò hợp lệ (MANAGER / SYSTEM_ADMIN)
+        RolesGuard --> Router : 4.4. Cấp quyền truy cập
+        deactivate RolesGuard
+
+        Router -> Pipe : 5. Kiểm tra định dạng dữ liệu đầu vào (ValidationPipe)
+        activate Pipe
+
+        alt Dữ liệu không hợp lệ [EX-02, EX-04]
+            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
+            Router --> Boundary : 5.2. Trả về thông báo lỗi kiểm tra dữ liệu
+            Boundary --> Actor : 5.3. Hiển thị lỗi trường dữ liệu trên biểu mẫu
+        else Dữ liệu hợp lệ
+            Pipe --> Router : 5.4. DTO hợp lệ đã chuẩn hóa
+            deactivate Pipe
+
+            Router -> Controller : 6. updateStaff(id, updateStaffDto)
+            activate Controller
+
+            Controller -> Service : 7. updateStaff(id, updateStaffDto)
+            activate Service
+
+            ' --- 7.1 Kiểm tra sự tồn tại của nhân viên ---
+            Service -> Prisma : 8. staff.findUnique({ where: { id }, include: { accounts: true } })
+            activate Prisma
+            Prisma -> DB : 8.1. SELECT * FROM staff JOIN accounts ON staff.id = accounts.id WHERE staff.id = ?
+            activate DB
+            DB --> Prisma : 8.2. Kết quả bản ghi
+            deactivate DB
+            Prisma --> Service : 8.3. StaffRecord / Null
+            deactivate Prisma
+
+            alt Nhân viên không tồn tại [EX-01]
+                Service --> Controller : 8.4. Ném lỗi 404 Not Found
+                Controller --> Router : 8.5. Trả về mã lỗi 404
+                Router --> Boundary : 8.6. Phản hồi lỗi không tìm thấy nhân viên
+                Boundary --> Actor : 8.7. Hiển thị thông báo lỗi
+            else Nhân viên tồn tại
+                ' --- 7.2 Kiểm tra trùng lặp Email (loại trừ chính bản thân) ---
+                Service -> Prisma : 9. account.findUnique({ where: { email } })
+                activate Prisma
+                Prisma -> DB : 9.1. SELECT * FROM accounts WHERE email = ?
+                activate DB
+                DB --> Prisma : 9.2. Duplicate Account / Null
+                deactivate DB
+                Prisma --> Service : 9.3. Account
+                deactivate Prisma
+
+                alt Email đã được tài khoản khác sử dụng [EX-03]
+                    Service --> Controller : 9.4. Ném lỗi 409 Conflict ("Email đã được sử dụng")
+                    Controller --> Router : 9.5. Trả về mã lỗi 409 Conflict
+                    Router --> Boundary : 9.6. Phản hồi lỗi trùng email
+                    Boundary --> Actor : 9.7. Hiển thị thông báo trùng email
+                else Email hợp lệ (hoặc không đổi)
+                    ' --- 7.3 Kiểm tra trùng lặp StaffCode (loại trừ chính bản thân) ---
+                    Service -> Prisma : 10. staff.findUnique({ where: { staffCode } })
+                    activate Prisma
+                    Prisma -> DB : 10.1. SELECT * FROM staff WHERE staff_code = ?
+                    activate DB
+                    DB --> Prisma : 10.2. Duplicate Staff / Null
+                    deactivate DB
+                    Prisma --> Service : 10.3. Staff
+                    deactivate Prisma
+
+                    alt Mã nhân viên đã được nhân sự khác sử dụng [EX-03]
+                        Service --> Controller : 10.4. Ném lỗi 409 Conflict ("Mã nhân viên đã tồn tại")
+                        Controller --> Router : 10.5. Trả về mã lỗi 409 Conflict
+                        Router --> Boundary : 10.6. Phản hồi lỗi trùng mã nhân viên
+                        Boundary --> Actor : 10.7. Hiển thị thông báo trùng mã nhân viên
+                    else Mã nhân viên hợp lệ (hoặc không đổi)
+                        ' --- 7.4 Băm mật khẩu mới (nếu có cung cấp) & Thực thi Transaction ---
+                        opt Có cung cấp mật khẩu mới
+                            Service -> Service : 11. bcrypt.hash(password, 10)
+                        end
+
+                        Service -> Prisma : 12. $transaction([tx.account.update, tx.staff.update])
+                        activate Prisma
+
+                        Prisma -> DB : 12.1. BEGIN TRANSACTION
+                        activate DB
+                        Prisma -> DB : 12.2. UPDATE accounts SET email = ?, phone = ?, status = ?, ... WHERE id = ?
+                        DB --> Prisma : 12.3. Trả về updatedAccount
+                        Prisma -> DB : 12.4. UPDATE staff SET full_name = ?, staff_code = ? WHERE id = ?
+                        DB --> Prisma : 12.5. Trả về updatedStaff
+                        Prisma -> DB : 12.6. COMMIT TRANSACTION
+                        deactivate DB
+
+                        Prisma --> Service : 12.7. Hoàn tất giao dịch ISA cập nhật đồng bộ
+                        deactivate Prisma
+
+                        Service --> Controller : 13. UpdateStaffResponseDto (Loại trừ passwordHash)
+                        deactivate Service
+
+                        Controller --> Router : 14. Phản hồi HTTP 200 OK
+                        deactivate Controller
+
+                        Router --> Boundary : 15. Trả về đối tượng JSON { statusCode: 200, data: updatedStaff }
+                        deactivate Router
+
+                        Boundary -> Boundary : 16. Đóng Modal & Cập nhật danh sách trên màn hình
+                        Boundary --> Actor : 17. Hiển thị Toast thông báo "Cập nhật thành công"
+                        deactivate Boundary
+                        deactivate Actor
+                    end
+                end
+            end
+        end
+    end
+end
+
+@enduml

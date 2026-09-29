@@ -263,7 +263,37 @@ Mỗi UC 1 Class Diagram riêng: `docs/diagrams/class/uc-[id]-class.puml`:
 
 ---
 
-## 11. Báo cáo hoàn thành
+## 10. Checklist Tự Kiểm Duyệt Bắt Buộc Trước Khi Hoàn Thành (Anti-Hallucination Audit)
+
+Trước khi đánh dấu Use Case là `COMPLETED` và xuất báo cáo, Agent **BẮT BUỘC** phải tự rà soát lại toàn bộ sản phẩm theo 4 nguyên tắc cấm kỵ sau:
+
+### 1. Kiểm duyệt Dữ liệu & UI (Nói KHÔNG với Mock Data):
+
+- **Cấm Mock Data:** Dữ liệu hiển thị lên giao diện hoặc xử lý ở Backend **phải truy vấn từ Database thật** (qua Repository/Service/API). Tuyệt đối không hardcode mảng dữ liệu mẫu (mock array) trong code production trừ khi được yêu cầu rõ ràng.
+- **Khớp Field:** Mọi ô nhập liệu, cột hiển thị trên UI phải map chính xác 1-1 với trường dữ liệu trong Database Schema và DTO. Nếu ảnh chụp UI gửi vào bị lệch field so với DB, phải điều chỉnh theo DB thật và ghi đề xuất ở Báo cáo.
+- **Vệ sinh giao diện (No Technical Codes):** Màn hình người dùng chỉ chứa ngôn ngữ tự nhiên. **Tuyệt đối cấm** render các mã như `BR-xxx`, `EX-xxx`, `UC-xx` lên label, placeholder, tooltip hay thông báo popup.
+
+### 2. Kiểm duyệt Sequence Diagram (Chống bịa Query & Tên bảng):
+
+- **Đúng 100% Schema DB:** Khi vẽ lệnh truy vấn DB (`SELECT`, `INSERT`, `UPDATE`), Agent **phải mở file Schema/Entities thực tế ra đối chiếu**:
+  - Tên bảng phải đúng chính xác (ví dụ: `memberships` chứ không được bịa `tbl_package` hay `gym_memberships`).
+  - Tên cột select/where phải có thật trong DB và có trên UI/DTO. **Tuyệt đối không bịa tên cột không tồn tại**.
+- **Thông điệp tự nhiên (Clean Messages):** Mũi tên trả về kết quả (Response) hoặc báo lỗi phải ghi nội dung nghiệp vụ thực tế (ví dụ: `400: Số điện thoại đã tồn tại`, `Return Package Details`), **tuyệt đối không ghi mã kỹ thuật** kiểu `Throw EX-01` hay `Violate BR-015`.
+- **Đúng Participant thực tế:** Chỉ vẽ các tầng có thật trong code của UC (Actor, Controller/Page, Service, Repository, Database).
+
+### 3. Kiểm duyệt Class Diagram & Phạm vi Single Gym (Chống bịa Class & Cấm dính Branch):
+
+- **Đúng Class thực tế:** Chỉ vẽ các Class/Interface/DTO/Entity thực tế được viết/dùng trong riêng Use Case này. Tuyệt đối không vẽ lan man toàn bộ hệ thống, không tự bịa thêm các phương thức hay thuộc tính không có trong code.
+- **Tuyệt đối Single Gym:** Kiểm tra toàn bộ Class Diagram, DTO và Code: **Tuyệt đối cấm** xuất hiện bất kỳ trường hay logic nào liên quan đến chi nhánh (`branchId`, `GymBranch`, `BranchManager`).
+
+### 4. Bảo toàn Tài liệu gốc & Nguyên tắc Sửa lỗi tức thì (Zero Overwrite & Self-Correction):
+
+- **Cấm sửa đè tài liệu gốc:** Tuyệt đối **KHÔNG ĐƯỢC CHỈNH SỬA** vào các file tài liệu gốc (`docs/use-cases/*`, `docs/business-rules.md`, `docs/danh-sach-use-case-and-role.md`). Mọi phát hiện tài liệu bị thiếu, DB thiếu trường hoặc đề xuất cải tiến UI chỉ được phép ghi vào mục _"Khác biệt so với đặc tả & Đề xuất cập nhật"_ trong Báo cáo hoàn thành.
+- **Sửa lỗi tức thì trước khi báo cáo:** Nếu trong quá trình tự rà soát theo 3 nguyên tắc trên mà phát hiện code, giao diện hoặc 2 file `.puml` có vi phạm (lỡ hardcode mock data, lỡ bịa query, lỡ để lọt mã `BR/EX`, lỡ sai tên bảng): **Agent phải tự giác sửa lại file ngay lập tức**, sau đó mới được xuất Báo cáo hoàn thành và đánh dấu `COMPLETED`.
+
+---
+
+## 12. Báo cáo hoàn thành
 
 Khi hoàn thành một Use Case, Agent phải trả về báo cáo đầy đủ theo mẫu sau:
 
@@ -345,7 +375,7 @@ _(Dành cho người dùng đối chiếu để cập nhật lên Docs chính th
 
 ---
 
-## 11. Quy tắc Git Commit (Mandatory Git Commit Rules)
+## 13. Quy tắc Git Commit (Mandatory Git Commit Rules)
 
 Khi tạo git commit cho các task Backend, Agent và Developer BẮT BUỘC tuân thủ quy chuẩn của OmniGym:
 

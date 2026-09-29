@@ -1,0 +1,116 @@
+@startuml
+title UC-59.1: Create Manager
+
+actor "Admin (SystemAdmin)" as Actor
+participant "CreateManagerModal\n(/admin/managers)" as Boundary
+participant "ManagersRouter\n(/api/managers)" as Router
+participant "JwtAuthGuard" as JwtGuard
+participant "RolesGuard" as RolesGuard
+participant "ValidationPipe" as Pipe
+participant "ManagersController" as Controller
+participant "ManagersService" as Service
+participant "MailService" as Mail
+participant "PrismaService" as Prisma
+database "Database\n(PostgreSQL)" as DB
+
+Actor -> Boundary : 1. Nhấn nút "+ Tạo tài khoản quản lý" và nhập thông tin (fullName, email, phone, gender, dob, hometown)
+activate Actor
+activate Boundary
+
+Boundary -> Router : 2. POST /api/managers\n[Authorization: Bearer <token>]\nBody: { fullName, email, phone, gender, dob, hometown }
+activate Router
+
+Router -> JwtGuard : 3. Xác thực JWT Access Token
+activate JwtGuard
+
+alt Token không hợp lệ / Hết hạn [EX-01]
+    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
+    Router --> Boundary : 3.2. Phản hồi HTTP 401
+    Boundary --> Actor : 3.3. Thông báo phiên hết hạn & Chuyển hướng /login
+else Token hợp lệ
+    JwtGuard --> Router : 3.4. Xác thực thành công
+    deactivate JwtGuard
+
+    Router -> RolesGuard : 4. Kiểm tra quyền hạn vai trò (Role Check)
+    activate RolesGuard
+
+    alt Vai trò không phải SYSTEM_ADMIN hoặc ADMIN [EX-01]
+        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
+        Router --> Boundary : 4.2. Phản hồi HTTP 403
+        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền thực hiện"
+    else Vai trò hợp lệ (SYSTEM_ADMIN / ADMIN)
+        RolesGuard --> Router : 4.4. Cấp quyền truy cập
+        deactivate RolesGuard
+
+        Router -> Pipe : 5. Kiểm tra định dạng dữ liệu (CreateManagerDto)
+        activate Pipe
+
+        alt Dữ liệu thiếu trường bắt buộc hoặc sai định dạng email/phone [EX-02]
+            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
+            Router --> Boundary : 5.2. Phản hồi HTTP 400 kèm thông báo lỗi
+            Boundary --> Actor : 5.3. Hiển thị lỗi nhập liệu trên form
+        else DTO hợp lệ
+            Pipe --> Router : 5.4. Dữ liệu chuẩn hóa
+            deactivate Pipe
+
+            Router -> Controller : 6. createManager(createManagerDto)
+            activate Controller
+
+            Controller -> Service : 7. createManager(createManagerDto)
+            activate Service
+
+            Service -> Prisma : 8. Kiểm tra tính duy nhất của Email và Phone (Account)
+            activate Prisma
+            Prisma -> DB : 8.1. SELECT * FROM accounts WHERE email = $1 OR phone = $2
+            activate DB
+            DB --> Prisma : 8.2. Kết quả kiểm tra
+            deactivate DB
+            Prisma --> Service : 8.3. Kết quả tài khoản
+
+            alt Email hoặc Số điện thoại đã tồn tại [EX-03]
+                Service --> Controller : 8.4. Ném lỗi 409 Conflict
+                Controller --> Router : 8.5. Phản hồi HTTP 409
+                Router --> Boundary : 8.6. Hiển thị cảnh báo trùng lặp thông tin
+                Boundary --> Actor : 8.7. Yêu cầu nhập email/số điện thoại khác
+            else Email và Số điện thoại duy nhất
+                Service -> Service : 9. Sinh mã quản lý MGR-YYYY-XXX\nvà sinh ngẫu nhiên mật khẩu bảo mật (>= 10 ký tự)
+
+                Service -> Service : 10. Băm mật khẩu ngẫu nhiên bằng bcrypt (saltRounds = 10)
+
+                Service -> Prisma : 11. Thực thi $transaction tạo Account và Manager
+                activate Prisma
+                Prisma -> DB : 11.1. INSERT INTO accounts (email, phone, password_hash, status)\nVALUES (...) RETURNING acc_id
+                activate DB
+                DB --> Prisma : 11.2. acc_id
+                deactivate DB
+
+                Prisma -> DB : 11.3. INSERT INTO managers (mgr_id, full_name, manager_code, gender, dob, hometown)\nVALUES (acc_id, fullName, managerCode, gender, dob, hometown)
+                activate DB
+                DB --> Prisma : 11.4. Thành công
+                deactivate DB
+                Prisma --> Service : 11.5. Transaction hoàn tất
+                deactivate Prisma
+
+                Service -> Mail : 12. Gửi email thông tin tài khoản & mật khẩu tạm (sendManagerAccountCreatedMail)
+                activate Mail
+                Mail --> Service : 12.1. Đã gửi email (async/safe)
+                deactivate Mail
+
+                Service --> Controller : 13. Trả về CreateManagerResponseDto (data đã loại bỏ passwordHash)
+                deactivate Service
+
+                Controller --> Router : 14. Phản hồi HTTP 201 Created
+                deactivate Controller
+
+                Router --> Boundary : 15. Dữ liệu quản lý mới
+                deactivate Router
+
+                Boundary --> Actor : 16. Đóng modal, hiển thị Toast thông báo thành công\nvà tự động làm mới danh sách quản lý
+                deactivate Boundary
+            end
+        end
+    end
+end
+
+deactivate Actor
+@enduml

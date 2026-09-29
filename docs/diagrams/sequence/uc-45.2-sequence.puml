@@ -1,0 +1,98 @@
+@startuml
+title UC-45.2: View Exercise Detail
+
+actor "Trainer / Manager" as User
+participant "ExerciseDetailPage" as Boundary
+participant "ExercisesRouter" as Router
+participant "ExercisesController" as Controller
+participant "ExercisesService" as Service
+participant "ExerciseRepository" as Repo
+participant "Exercise" as Model
+database "Database" as DB
+participant "Cloudinary CDN / Video Provider" as CDN
+
+User -> Boundary : 1. Click to view exercise detail (/exercises/:id)
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/exercises/{id}
+activate Router
+
+Router -> Router : 3. Execute ValidationPipe (ParseUUIDPipe)
+activate Router
+deactivate Router
+
+opt [Invalid UUID]
+    Router --> Boundary : 3.1. Return 400 Bad Request
+    Boundary --> User : 3.1.1. Display Invalid Parameter Error
+end
+
+Router -> Controller : 4. getExerciseById(id)
+activate Controller
+
+Controller -> Service : 5. getExerciseById(id)
+activate Service
+
+Service -> Service : 6. Validate UUID Format (uuidRegex)
+activate Service
+deactivate Service
+
+Service -> Repo : 7. findUnique({ where: { id }, include: { accounts: ... } })
+activate Repo
+
+Repo -> Model : 8. Query Exercise Detail By ID
+activate Model
+
+Model -> DB : 9. Execute SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id FROM exercises WHERE ex_id = :id LIMIT 1
+activate DB
+
+DB --> Model : 10. Return Exercise Record / Null
+deactivate DB
+
+Model --> Repo : 11. Return Exercise Entity / Null
+deactivate Model
+
+Repo --> Service : 12. Return Existing Exercise / Null
+deactivate Repo
+
+Service -> Service : 13. Check Exercise Existence (!exercise)
+activate Service
+deactivate Service
+
+alt [Exercise Not Found (EX-01)]
+    Service --> Controller : 13.1. Throw NotFoundException ("Không tìm thấy thông tin bài tập...")
+    deactivate Service
+    Controller --> Router : 13.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+    Router --> Boundary : 13.1.2. Forward 404 Error Response
+    deactivate Router
+    Boundary --> User : 13.1.3. Display "Không tìm thấy thông tin bài tập" & Provide Back Button (EX-01)
+    deactivate Boundary
+    deactivate User
+
+else [Exercise Exists]
+    Service --> Controller : 13.2. Return Exercise Entity
+    deactivate Service
+
+    Controller --> Router : 13.2.1. Return 200 OK (Exercise Detail Data)
+    deactivate Controller
+
+    Router --> Boundary : 13.2.2. Forward 200 OK JSON Data
+    deactivate Router
+
+    Boundary -> Boundary : 13.2.3. Parse Instructions (Stance, Breathing, Common Mistakes)
+    activate Boundary
+    deactivate Boundary
+
+    opt [Exercise Has Video URL]
+        Boundary -> CDN : 13.2.4. Request Video Stream
+        activate CDN
+        CDN --> Boundary : 13.2.4.1. Stream Video Content
+        deactivate CDN
+    end
+
+    Boundary --> User : 13.2.5. Render Exercise Detail Screen (Video Player, Tech Specs, Instructions, Actions)
+    deactivate Boundary
+    deactivate User
+end
+@enduml

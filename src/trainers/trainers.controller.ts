@@ -1,0 +1,324 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { TrainersService } from './trainers.service';
+import {
+  TrainerProfileResponseDto,
+  TrainerCertificateDto,
+} from './dto/trainer-profile-response.dto';
+import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
+import { TrainerQueryDto } from './dto/trainer-query.dto';
+import { RegisterTrainerDto } from './dto/register-trainer.dto';
+import { SendTrainerOtpDto } from './dto/send-trainer-otp.dto';
+import { VerifyTrainerOtpDto } from './dto/verify-trainer-otp.dto';
+import { UploadTrainerMediaDto } from './dto/upload-media.dto';
+import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
+import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../auth/enums/role.enum';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+
+@ApiTags('Trainers')
+@Controller('trainers')
+export class TrainersController {
+  constructor(private readonly trainersService: TrainersService) {}
+
+  /**
+   * UC-05: View Trainers List (Public - Guest & Customer)
+   * BR-009: Chỉ HLV Active và duyệt chứng chỉ mới hiển thị
+   * BR-010: Tìm kiếm theo tên/chuyên môn, sắp xếp theo rating/kinh nghiệm
+   * BR-012: Ẩn thông tin liên hệ riêng tư
+   */
+  @Get()
+  @ApiOperation({
+    summary:
+      'Xem danh sách Huấn luyện viên cá nhân (UC-05: View Trainers List - Public)',
+    description:
+      'Cho phép khách vãng lai và hội viên tra cứu danh mục đội ngũ Huấn luyện viên cá nhân (PT), tìm kiếm theo tên hoặc chuyên môn, và sắp xếp theo đánh giá hoặc số năm kinh nghiệm.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách huấn luyện viên thành công.',
+    type: [PublicTrainerResponseDto],
+  })
+  async getPublicTrainers(
+    @Query() query: TrainerQueryDto,
+  ): Promise<PublicTrainerResponseDto[]> {
+    return this.trainersService.getPublicTrainers(query);
+  }
+
+  /**
+   * UC-43.2: View Trainer Profile
+   * Primary Actor: Trainer
+   * Business Rules: BR-011, BR-012
+   */
+  @Get('profile')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem hồ sơ huấn luyện viên cá nhân (UC-43.2: View Trainer Profile)',
+    description:
+      'Cho phép Huấn luyện viên xem hồ sơ chuyên môn của chính mình dưới góc nhìn hội viên, bao gồm giới thiệu, bằng cấp đã duyệt, đánh giá và các gói tập PT mở bán.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất thông tin hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Phiên đăng nhập hết hạn hoặc không có quyền (EX-02).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ huấn luyện viên (EX-01).',
+  })
+  async getProfile(
+    @CurrentUser('sub') userId: string,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.getTrainerProfile(userId);
+  }
+
+  @Get('me/profile')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem hồ sơ HLV của người dùng hiện tại (UC-43.2: View Trainer Profile Alias)',
+  })
+  async getMyProfile(
+    @CurrentUser('sub') userId: string,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.getTrainerProfile(userId);
+  }
+
+  /**
+   * Cập nhật hồ sơ Huấn luyện viên (Thông tin, CCCD, Tiểu sử)
+   */
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật hồ sơ huấn luyện viên (Thông tin, CCCD, Tiểu sử)',
+    description:
+      'Cho phép HLV cập nhật thông tin cá nhân, CCCD mặt trước/sau. Nếu hồ sơ từng bị REJECTED, hệ thống sẽ tự động chuyển về PENDING để chờ duyệt lại.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  async updateProfile(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: UpdateTrainerProfileDto,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.updateTrainerProfile(userId, dto);
+  }
+
+  /**
+   * Bổ sung chứng chỉ chuyên môn
+   */
+  @Post('certificates')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Bổ sung chứng chỉ chuyên môn cho Huấn luyện viên',
+    description:
+      'Thêm chứng chỉ thể hình mới (trạng thái PENDING) để quản trị viên thẩm định.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Thêm chứng chỉ thành công.',
+    type: TrainerCertificateDto,
+  })
+  async addCertificate(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: AddTrainerCertificateDto,
+  ): Promise<TrainerCertificateDto> {
+    return this.trainersService.addCertificate(userId, dto);
+  }
+
+  /**
+   * Xóa chứng chỉ chưa duyệt hoặc bị từ chối
+   */
+  @Delete('certificates/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Xóa chứng chỉ (nếu đang chờ duyệt hoặc bị từ chối)',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh chứng chỉ (UUID)',
+  })
+  async deleteCertificate(
+    @CurrentUser('sub') userId: string,
+    @Param('id') certId: string,
+  ) {
+    return this.trainersService.deleteCertificate(userId, certId);
+  }
+
+  /**
+   * Nộp lại hồ sơ sau khi bị từ chối
+   */
+  @Post('resubmit')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Nộp lại hồ sơ Huấn luyện viên sau khi cập nhật thông tin bị từ chối',
+  })
+  async resubmitApplication(@CurrentUser('sub') userId: string) {
+    return this.trainersService.resubmitApplication(userId);
+  }
+
+  /**
+   * UC-06: View Trainer Profile (Public - Guest & Customer)
+   * BR-011: Verified badges, rating score, completed sessions
+   * BR-012: Mask phone number, hide private address
+   */
+  @Get(':id')
+  @ApiOperation({
+    summary:
+      'Xem chi tiết hồ sơ Huấn luyện viên cá nhân (UC-06: View Trainer Profile - Public)',
+    description:
+      'Cho phép khách vãng lai và hội viên xem đầy đủ tiểu sử, số năm kinh nghiệm, bằng cấp chứng chỉ đã kiểm duyệt, đánh giá học viên và các gói huấn luyện PT mở bán.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết hồ sơ HLV thành công.',
+    type: TrainerProfileResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy hồ sơ HLV hoặc HLV đã ngừng hoạt động (EX-01).',
+  })
+  async getPublicTrainerDetail(
+    @Param('id') id: string,
+  ): Promise<TrainerProfileResponseDto> {
+    return this.trainersService.getPublicTrainerDetail(id);
+  }
+
+  /**
+   * UC-11: Register To Become a Trainer
+   * Primary Actor: Guest
+   * Business Rules: BR-013, BR-014, BR-Email-01
+   */
+  /**
+   * Gửi mã OTP xác thực email đăng ký Huấn luyện viên
+   */
+  @Post('send-otp')
+  @ApiOperation({
+    summary: 'Gửi mã OTP xác thực email đăng ký Huấn luyện viên',
+    description:
+      'Gửi mã xác thực OTP 6 chữ số đến email của ứng viên Huấn luyện viên trước khi nộp hồ sơ.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Mã OTP đã được gửi thành công đến email ứng viên.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Định dạng email không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Email đã tồn tại trong hệ thống.',
+  })
+  async sendTrainerOtp(@Body() dto: SendTrainerOtpDto) {
+    return this.trainersService.sendTrainerOtp(dto.email);
+  }
+
+  /**
+   * Xác thực mã OTP email đăng ký Huấn luyện viên
+   */
+  @Post('verify-otp')
+  @ApiOperation({
+    summary: 'Xác thực mã OTP email đăng ký Huấn luyện viên',
+    description: 'Xác thực mã 6 chữ số được gửi tới email của Huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xác thực mã OTP thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Mã OTP không chính xác hoặc đã hết hạn.',
+  })
+  async verifyTrainerOtp(@Body() dto: VerifyTrainerOtpDto) {
+    return this.trainersService.verifyTrainerOtp(dto.email, dto.otp);
+  }
+
+  @Post('register')
+  @ApiOperation({
+    summary:
+      'Đăng ký trở thành Huấn luyện viên (UC-11: Register To Become a Trainer)',
+    description:
+      'Cho phép khách hàng/ứng viên tiềm năng nộp đơn đăng ký làm Personal Trainer tại OmniGym. Yêu cầu đính kèm tối thiểu 1 chứng chỉ hợp lệ. Hệ thống lưu hồ sơ trạng thái PENDING và gửi email xác nhận tự động.',
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'Hồ sơ đăng ký HLV đã được tiếp nhận thành công, email xác nhận đã được gửi.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu nhập không hợp lệ hoặc thiếu chứng chỉ thể hình bắt buộc (BR-013).',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Địa chỉ email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03).',
+  })
+  async registerTrainer(@Body() dto: RegisterTrainerDto) {
+    return this.trainersService.registerTrainer(dto);
+  }
+
+  /**
+   * Tải tệp hình ảnh từ thiết bị lên Cloudinary
+   */
+  @Post('upload')
+  @ApiOperation({
+    summary: 'Tải lên hình ảnh lên Cloudinary (Chân dung, CCCD, Bằng cấp)',
+    description:
+      'Nhận tệp ảnh dạng Base64 Data URI từ thiết bị và tải lên dịch vụ lưu trữ đám mây Cloudinary, trả về secure URL.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tải ảnh lên Cloudinary thành công.',
+  })
+  async uploadMedia(@Body() dto: UploadTrainerMediaDto) {
+    return this.trainersService.uploadTrainerMedia(dto.file, dto.folder);
+  }
+}

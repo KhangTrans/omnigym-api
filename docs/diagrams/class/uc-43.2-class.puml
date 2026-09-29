@@ -1,0 +1,247 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS PAGES ---
+class TrainerProfilePage {
+    +fetchTrainerProfile(): Promise<void>
+    +setProfile(data: TrainerProfileData): void
+}
+
+class TrainerProfile {
+    -profile: TrainerProfileData
+    -loading: boolean
+    -error: string
+    +render(): JSX.Element
+}
+
+' --- ROUTERS ---
+class TrainerRouter <<Router>> {
+    -trainersController: TrainersController
+    +getProfile(req: Request): Promise<TrainerProfileResponseDto>
+    +getMyProfile(req: Request): Promise<TrainerProfileResponseDto>
+}
+
+' --- GUARDS ---
+class JwtAuthGuard <<Guard>> {
+    -jwtService: JwtService
+    -configService: ConfigService
+    +canActivate(context: ExecutionContext): Promise<boolean>
+}
+
+class RolesGuard <<Guard>> {
+    -reflector: Reflector
+    +canActivate(context: ExecutionContext): boolean
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
+    +getMyProfile(userId: string): Promise<TrainerProfileResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -maskPhone(phone?: string): string
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -prisma: PrismaService
+    +findTrainerProfileById(id: string): Promise<Trainer | null>
+    +countCompletedSessions(trainerId: string): Promise<number>
+    +countActiveClients(trainerId: string): Promise<number>
+    +findActivePTPackages(): Promise<Package[]>
+}
+
+' --- MODELS ---
+class Account {
+    +id: string
+    +email: string
+    +phone: string
+    +passwordHash: string
+    +avatarUrl: string
+    +status: AccountStatus
+    +createdAt: Date
+}
+
+class Trainer {
+    +id: string
+    +fullName: string
+    +specialization: string
+    +experience_years: number
+    +bio: string
+    +approval_status: TrainerStatus
+    +ratingAvg: number
+}
+
+class TrainerCertificate {
+    +id: string
+    +trainerId: string
+    +certificate_name: string
+    +issuingOrg: string
+    +certificate_url: string
+    +issueDate: Date
+    +expiryDate: Date
+    +status: CertStatus
+    +mgr_id: string
+}
+
+class Package {
+    +id: string
+    +name: string
+    +type: PackageType
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+    +isActive: boolean
+}
+
+class CustomerPackage {
+    +id: string
+    +cus_id: string
+    +pkg_id: string
+    +trn_id: string
+    +startDate: Date
+    +endDate: Date
+    +status: CustomerPackageStatus
+    +sessionsRemaining: number
+    +pricePaid: number
+}
+
+class WorkoutSession {
+    +sess_id: string
+    +trn_id: string
+    +cus_id: string
+    +startTime: Date
+    +endTime: Date
+    +status: SessionStatus
+}
+
+' --- DTOs ---
+class TrainerProfileResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl: string
+    +specialization: string
+    +experienceYears: number
+    +bio: string
+    +approvalStatus: string
+    +ratingAvg: number
+    +completedSessions: number
+    +activeClients: number
+    +joinedDate: Date
+    +certificates: TrainerCertificateDto[]
+    +packages: TrainerPackageDto[]
+}
+
+class TrainerCertificateDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl: string
+    +issueDate: Date
+    +expiryDate: Date
+    +status: string
+}
+
+class TrainerPackageDto <<DTO>> {
+    +id: string
+    +name: string
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+}
+
+' --- ENUMS ---
+enum Role <<enumeration>> {
+    SYSTEM_ADMIN
+    MANAGER
+    STAFF
+    TRAINER
+    CUSTOMER
+}
+
+enum AccountStatus <<enumeration>> {
+    ACTIVE
+    LOCKED
+}
+
+enum TrainerStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum CertStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum PackageType <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+enum CustomerPackageStatus <<enumeration>> {
+    ACTIVE
+    EXPIRED
+    CANCELLED
+}
+
+enum SessionStatus <<enumeration>> {
+    SCHEDULED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+}
+
+' --- RELATIONSHIPS ---
+
+' === ASSOCIATION: Luồng gọi kiến trúc ===
+TrainerProfilePage --> TrainerProfile
+TrainerProfile --> TrainerRouter
+TrainerRouter --> JwtAuthGuard
+TrainerRouter --> RolesGuard
+TrainerRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+
+' === DEPENDENCY: Giao tiếp sử dụng DTOs ===
+TrainerRouter ..> TrainerProfileResponseDto
+TrainersController ..> TrainerProfileResponseDto
+TrainersService ..> TrainerProfileResponseDto
+TrainerProfileResponseDto *-- TrainerCertificateDto
+TrainerProfileResponseDto *-- TrainerPackageDto
+
+' === DEPENDENCY: Repository thao tác trên Entities ===
+TrainerRepository ..> Trainer
+TrainerRepository ..> Account
+TrainerRepository ..> TrainerCertificate
+TrainerRepository ..> Package
+TrainerRepository ..> CustomerPackage
+TrainerRepository ..> WorkoutSession
+
+' === ENTITY RELATIONSHIPS ===
+Account "1" -- "1" Trainer
+Trainer "1" *-- "0..*" TrainerCertificate
+Trainer "1" o-- "0..*" WorkoutSession
+Trainer "1" o-- "0..*" CustomerPackage
+RolesGuard ..> Role
+
+' === AGGREGATION: Entity tham chiếu Enum ===
+Account o-- AccountStatus
+Trainer o-- TrainerStatus
+TrainerCertificate o-- CertStatus
+Package o-- PackageType
+CustomerPackage o-- CustomerPackageStatus
+WorkoutSession o-- SessionStatus
+@enduml

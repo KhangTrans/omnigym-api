@@ -1,0 +1,107 @@
+@startuml uc-04-class
+skinparam backgroundColor #FFFFFF
+skinparam handwritten false
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+
+package "Packages Presentation Layer" {
+  class PackagesController {
+    - packagesService: PackagesService
+    + getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    + getPackageDetail(id: string): Promise<PackageDetailResponseDto>
+    + createMembershipPackage(dto: CreateMembershipPackageDto, adminId: string)
+    + getMembershipPackages(query: MembershipPackageQueryDto)
+    + getMembershipPackageDetail(id: string)
+  }
+
+  class PackageResponseDto {
+    + id: string
+    + name: string
+    + type: package_type_enum
+    + price: number
+    + durationDays: number
+    + totalSessions: number
+    + isActive: boolean
+    + durationDisplay?: string
+    + description?: string
+    + benefits?: string[]
+  }
+
+  class PackageDetailResponseDto {
+    + facilityPrivileges?: string[]
+    + termsAndPolicies?: PackagePolicyItemDto[]
+  }
+
+  class PackagePolicyItemDto {
+    + title: string
+    + content: string
+  }
+
+  PackageDetailResponseDto --|> PackageResponseDto
+  PackageDetailResponseDto *-- PackagePolicyItemDto
+  PackagesController ..> PackageDetailResponseDto : returns
+}
+
+package "Packages Business Service Layer" {
+  class PackagesService {
+    - prisma: PrismaService
+    - logger: Logger
+    - formatDuration(days: number): string
+    + getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    + getPackageById(id: string): Promise<PackageDetailResponseDto | null>
+    + createMembershipPackage(dto: CreateMembershipPackageDto, adminId: string)
+    + getMembershipPackages(query: MembershipPackageQueryDto)
+    + getMembershipPackageDetail(id: string)
+  }
+
+  PackagesController --> PackagesService : injects
+}
+
+package "Database & Persistence Layer (Prisma ORM)" {
+  class PrismaService {
+    + package: PackageModelDelegate
+  }
+
+  class Package {
+    + id: string
+    + name: string
+    + type: package_type_enum
+    + price: Decimal
+    + durationDays: number
+    + totalSessions: number
+    + description?: string
+    + benefits?: Json
+    + facilityPrivileges?: Json
+    + isActive: boolean
+    + createdAt: Date
+  }
+
+  PackagesService --> PrismaService : uses
+  PrismaService ..> Package : queries
+}
+
+package "Frontend Next.js Client Layer (/goi-tap)" {
+  class PackageListPage {
+    - membershipPackages: PackageItem[]
+    - loading: boolean
+    - error: string
+    + fetchMembershipPackages(): void
+    + formatVND(amount: number): string
+  }
+
+  class PackageDetailPage {
+    - pkg: PackageDetail
+    - loading: boolean
+    - error: string
+    - isNotFound: boolean
+    + fetchPackageDetail(): void
+    + handleActionClick(): void
+  }
+
+  PackageListPage ..> PackagesController : GET /api/packages
+  PackageDetailPage ..> PackagesController : GET /api/packages/:id
+}
+
+@enduml

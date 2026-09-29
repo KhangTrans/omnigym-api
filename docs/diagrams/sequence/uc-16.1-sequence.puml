@@ -13,7 +13,7 @@ participant "UserRepository" as Repo
 participant "User" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Submit Profile Form (UpdateProfileDto)
+User -> Boundary : 1. Submit Profile Form\n(UpdateProfileDto)
 activate User
 activate Boundary
 
@@ -21,57 +21,57 @@ Boundary -> Boundary : 2. Validate Form Data (Client)
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. PUT /api/auth/profile (UpdateProfileDto)
+Boundary -> Router : 3. PUT /api/auth/profile\n(UpdateProfileDto)
 activate Router
 
-Router -> Middleware : 4. Intercept & Verify Access Token
+Router -> Middleware : 4. Intercept & Verify\nAccess Token
 activate Middleware
-Middleware -> Middleware : 4.1. Validate Access Token Signature & Expiry
+Middleware -> Middleware : 4.1. Validate Access Token\nSignature & Expiry
 activate Middleware
 deactivate Middleware
 
 alt Invalid / Missing Token [Nhánh kết thúc sớm]
     Middleware --> Router : 4.2. Return 401 Unauthorized
     deactivate Middleware
-    Router --> Boundary : 4.2.1. Forward 401 Authentication Error
+    Router --> Boundary : 4.2.1. Forward 401\nAuthentication Error
     deactivate Router
-    Boundary --> User : 4.2.2. Show Error & Redirect To /login
+    Boundary --> User : 4.2.2. Show Error &\nRedirect To /login
     deactivate Boundary
     deactivate User
 
 else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp vụ]
-    Middleware --> Router : 4.3. Pass Guard (Inject Request User Context)
+    Middleware --> Router : 4.3. Pass Guard\n(Inject Request User Context)
     deactivate Middleware
 
     Router -> Pipe : 5. Validate UpdateProfileDto
     activate Pipe
-    Pipe -> Pipe : 5.1. Check Phone Format, MaxLength, Date & Enum
+    Pipe -> Pipe : 5.1. Check Phone Format,\nMaxLength, Date & Enum
     activate Pipe
     deactivate Pipe
 
     alt Invalid DTO Input [Nhánh kết thúc sớm]
-        Pipe --> Router : 5.2. Return 400 Bad Request (Validation Errors)
+        Pipe --> Router : 5.2. Return 400 Bad Request\n(Validation Errors)
         deactivate Pipe
-        Router --> Boundary : 5.2.1. Forward 400 Validation Error Response
+        Router --> Boundary : 5.2.1. Forward 400 Validation\nError Response
         deactivate Router
-        Boundary --> User : 5.2.2. Highlight Input Errors & Display Error Alert
+        Boundary --> User : 5.2.2. Highlight Input Errors\n& Display Error Alert
         deactivate Boundary
         deactivate User
 
     else Valid DTO [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp vụ]
-        Pipe --> Router : 5.3. Return Validated UpdateProfileDto
+        Pipe --> Router : 5.3. Return Validated\nUpdateProfileDto
         deactivate Pipe
 
-        Router -> Controller : 6. updateProfile (userId, UpdateProfileDto)
+        Router -> Controller : 6. updateProfile\n(userId, UpdateProfileDto)
         activate Controller
-        Controller -> Service : 7. updateProfile (userId, UpdateProfileDto)
+        Controller -> Service : 7. updateProfile\n(userId, UpdateProfileDto)
         activate Service
 
         Service -> Repo : 8. findById (userId)
         activate Repo
         Repo -> Model : 8.1. Query User With Role Details
         activate Model
-        Model -> DB : 8.1.1. Execute SELECT Account By ID (Include Relations)
+        Model -> DB : 8.1.1. Execute SELECT Account\nBy ID (Include Relations)
         activate DB
         DB --> Model : 8.1.2. Return User Record / Null
         deactivate DB
@@ -85,9 +85,9 @@ else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp v�
         deactivate Service
 
         alt User Not Found or Inactive [Nhánh kết thúc sớm]
-            Service --> Controller : 9.1. Throw NotFoundException / UnauthorizedException (Uncaught)
+            Service --> Controller : 9.1. Throw NotFoundException /\nUnauthorizedException (Uncaught)
             deactivate Service
-            Controller --> Router : 9.1.1. Propagate to NestJS Filter -> Return 404 Not Found / 401 Unauthorized
+            Controller --> Router : 9.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found / 401 Unauthorized
             deactivate Controller
             Router --> Boundary : 9.1.2. Forward Error Response
             deactivate Router
@@ -101,7 +101,7 @@ else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp v�
                 activate Repo
                 Repo -> Model : 10.1. Query User By Phone
                 activate Model
-                Model -> DB : 10.1.1. Execute SELECT Account By Phone
+                Model -> DB : 10.1.1. Execute SELECT\nAccount By Phone
                 activate DB
                 DB --> Model : 10.1.2. Return Existing Record / Null
                 deactivate DB
@@ -116,13 +116,13 @@ else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp v�
             deactivate Service
 
             alt Duplicate Phone Number [Nhánh kết thúc sớm]
-                Service --> Controller : 11.1. Throw BadRequestException (Phone In Use) (Uncaught)
+                Service --> Controller : 11.1. Throw BadRequestException\n(Phone In Use) (Uncaught)
                 deactivate Service
-                Controller --> Router : 11.1.1. Propagate to NestJS Filter -> Return 400 Bad Request
+                Controller --> Router : 11.1.1. Propagate to NestJS Filter\n-> Return 400 Bad Request
                 deactivate Controller
                 Router --> Boundary : 11.1.2. Forward 400 Error Response
                 deactivate Router
-                Boundary --> User : 11.1.3. Display Duplicate Phone Error Alert
+                Boundary --> User : 11.1.3. Display Duplicate Phone\nError Alert
                 deactivate Boundary
                 deactivate User
 
@@ -130,10 +130,10 @@ else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp v�
                 opt Avatar Provided as Base64 Data URI
                     Service -> Cloudinary : 12. uploadImage (avatarData)
                     activate Cloudinary
-                    Cloudinary -> Cloudinary : 12.1. Validate MIME (JPG/PNG/WEBP) & Size (<=5MB)
+                    Cloudinary -> Cloudinary : 12.1. Validate MIME (JPG/PNG/WEBP)\n& Size (<=5MB)
                     activate Cloudinary
                     deactivate Cloudinary
-                    Cloudinary -> Cloudinary : 12.2. Generate SHA-1 Signature & Upload
+                    Cloudinary -> Cloudinary : 12.2. Generate SHA-1\nSignature & Upload
                     activate Cloudinary
                     deactivate Cloudinary
                     Cloudinary --> Service : 12.3. Return secure_url
@@ -142,9 +142,9 @@ else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp v�
 
                 Service -> Repo : 13. update (userId, updateData)
                 activate Repo
-                Repo -> Model : 13.1. Execute Transaction (Account + Role Subtable: Customer, Staff, Manager, Admin)
+                Repo -> Model : 13.1. Execute Transaction (Account +\nRole Subtable: Customer, Staff, Manager, Admin)
                 activate Model
-                Model -> DB : 13.1.1. Execute UPDATE Query (Account & Role Table)
+                Model -> DB : 13.1.1. Execute UPDATE Query\n(Account & Role Table)
                 activate DB
                 DB --> Model : 13.1.2. Return Updated Record
                 deactivate DB
@@ -153,13 +153,13 @@ else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp v�
                 Repo --> Service : 13.2. Return Updated User Entity
                 deactivate Repo
 
-                Service --> Controller : 13.3. Return UpdateProfileResponseDto
+                Service --> Controller : 13.3. Return\nUpdateProfileResponseDto
                 deactivate Service
-                Controller --> Router : 13.3.1. Return 200 OK (UpdateProfileResponseDto)
+                Controller --> Router : 13.3.1. Return 200 OK\n(UpdateProfileResponseDto)
                 deactivate Controller
                 Router --> Boundary : 13.3.2. Forward 200 OK Response
                 deactivate Router
-                Boundary --> User : 13.3.3. Display Success Toast & Update View
+                Boundary --> User : 13.3.3. Display Success Toast\n& Update View
                 deactivate Boundary
                 deactivate User
             end

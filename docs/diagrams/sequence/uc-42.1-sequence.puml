@@ -1,0 +1,74 @@
+@startuml
+title UC-42.1: Add Gym Information
+
+actor "System Admin" as Admin
+participant "AdminGymSettingsPage" as Boundary
+participant "GymInfoRouter" as Router
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant "PrismaService" as Repo
+participant "GymInformation" as Model
+database "PostgreSQL Database" as DB
+
+Admin -> Boundary : 1. Fill Initial Gym Info Form & Click "Create / Initialize"
+activate Admin
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate Required Fields (name, address, hotline, email)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 2. POST /api/gym-info (CreateGymInfoDto)
+activate Router
+
+Router -> Router : 2.1. Execute ValidationPipe (Validate CreateGymInfoDto)
+activate Router
+deactivate Router
+opt Invalid Request Body DTO
+    Router --> Boundary : 2.2. Return 400 Bad Request
+    Boundary --> Admin : 2.3. Display Input Validation Errors
+end
+
+Router -> Controller : 3. createGymInfo(dto, userId, ip)
+activate Controller
+
+Controller -> Service : 4. createGymInfo(dto, userId, ip)
+activate Service
+
+Service -> Repo : 5. gymInformation.findFirst()
+activate Repo
+Repo -> Model : 5.1. Query First Gym Information Record
+activate Model
+Model -> DB : 5.1.1. Query GymInformation Record
+activate DB
+DB --> Model : 5.1.2. Return null (No record exists)
+deactivate DB
+Model --> Repo : 5.1.3. Return null
+deactivate Model
+Repo --> Service : 5.2. Return null
+deactivate Repo
+
+Service -> Repo : 6. gymInformation.create({ data: { ...dto, updatedBy: userId } })
+activate Repo
+Repo -> Model : 6.1. Instantiate & Insert New Gym Information
+activate Model
+Model -> DB : 6.1.1. Insert GymInformation Record
+activate DB
+DB --> Model : 6.1.2. Return Created Gym Record
+deactivate DB
+Model --> Repo : 6.1.3. Return Created Model Instance
+deactivate Model
+Repo --> Service : 6.2. Return Created Gym Information Entity
+deactivate Repo
+
+Service --> Controller : 7. Return GymInfoActionResponseDto (statusCode: 201, message: "Created")
+deactivate Service
+Controller --> Router : 8. Return 201 Created (GymInfoActionResponseDto)
+deactivate Controller
+Router --> Boundary : 9. Forward JSON Response
+deactivate Router
+
+Boundary --> Admin : 10. Display Success Toast "Initial Gym Information Created Successfully"
+deactivate Boundary
+deactivate Admin
+@enduml

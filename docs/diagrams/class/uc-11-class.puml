@@ -1,0 +1,126 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerRegistrationPage {
+    -formData: RegisterTrainerDto
+    -certificates: CertificateAttachmentDto[]
+    -isSubmitting: boolean
+    +handleSubmit(e: FormEvent): Promise<void>
+    +handleUploadCertificate(file: File): Promise<string>
+    +showToast(message: string): void
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -trainersController: TrainersController
+    +postRegisterTrainer(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    -mailService: MailService
+    -logger: Logger
+    +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+}
+
+class MailService <<Service>> {
+    +sendTrainerApplicationReceivedEmail(to: string, name: string): Promise<void>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +trainerApplication: TrainerApplicationDelegate
+    +trainerApplicationCertificate: TrainerApplicationCertificateDelegate
+}
+
+' --- MODELS ---
+class TrainerApplication <<Model>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phoneNumber: string
+    +dateOfBirth: Date
+    +gender: string
+    +bio: string
+    +specialization: string
+    +experienceYears: number
+    +status: trainer_application_status_enum
+    +createdAt: Date
+    +updatedAt: Date
+}
+
+class TrainerApplicationCertificate <<Model>> {
+    +id: string
+    +applicationId: string
+    +certificateName: string
+    +issuingOrganization: string
+    +issueDate: Date
+    +expiryDate: Date
+    +credentialUrl: string
+    +createdAt: Date
+}
+
+' --- DTOs ---
+class RegisterTrainerDto <<DTO>> {
+    +fullName: string
+    +email: string
+    +phoneNumber: string
+    +dateOfBirth?: string
+    +gender?: string
+    +bio: string
+    +specialization: string
+    +experienceYears: number
+    +certificates: CertificateAttachmentDto[]
+}
+
+class CertificateAttachmentDto <<DTO>> {
+    +certificateName: string
+    +issuingOrganization: string
+    +issueDate: string
+    +expiryDate?: string
+    +credentialUrl: string
+}
+
+class RegisterTrainerResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +applicationId: string
+}
+
+' --- ENUMS ---
+enum trainer_application_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+' --- RELATIONSHIPS ---
+TrainerRegistrationPage ..> TrainersRouter : invokes
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> PrismaService
+TrainersService --> MailService
+PrismaService ..> TrainerApplication
+PrismaService ..> TrainerApplicationCertificate
+TrainerApplication o-- trainer_application_status_enum
+TrainerApplication "1" *-- "1..*" TrainerApplicationCertificate
+
+TrainersRouter ..> RegisterTrainerDto
+TrainersController ..> RegisterTrainerDto
+TrainersService ..> RegisterTrainerDto
+TrainersController ..> RegisterTrainerResponseDto
+TrainersService ..> RegisterTrainerResponseDto
+RegisterTrainerDto *-- "1..*" CertificateAttachmentDto
+
+@enduml

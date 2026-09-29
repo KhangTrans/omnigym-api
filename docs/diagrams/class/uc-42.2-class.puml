@@ -1,0 +1,112 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class AdminGymSettingsPage {
+    -gymInfo: GymInformationForm
+    -isSaving: boolean
+    +handleSaveGymInfo(e: FormEvent): Promise<void>
+    +handleUpdateZones(zones: object[]): void
+    +showNotification(msg: string): void
+}
+
+' --- ROUTERS ---
+class GymInfoRouter <<Router>> {
+    -gymInfoController: GymInfoController
+    +putGymInfo(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    -gymInfoService: GymInfoService
+    +updateGymInfo(updateGymInfoDto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    -prisma: PrismaService
+    +updateGymInfo(dto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +gymInformation: GymInformationDelegate
+}
+
+' --- MODELS ---
+class GymInformation <<Model>> {
+    +id: string
+    +name: string
+    +slogan: string
+    +description: string
+    +logoUrl: string
+    +bannerUrl: string
+    +address: string
+    +mapEmbedUrl: string
+    +hotline: string
+    +phone: string
+    +email: string
+    +website: string
+    +facebook: string
+    +instagram: string
+    +totalArea: string
+    +establishedYear: number
+    +capacity: number
+    +operatingHours: Json
+    +amenities: Json
+    +gallery: Json
+    +workoutZones: Json
+    +rules: Json
+    +createdAt: Date
+    +updatedAt: Date
+    +updatedBy: string
+}
+
+' --- DTOs ---
+class UpdateGymInfoDto <<DTO>> {
+    +name?: string
+    +slogan?: string
+    +description?: string
+    +logoUrl?: string
+    +bannerUrl?: string
+    +address?: string
+    +mapEmbedUrl?: string
+    +hotline?: string
+    +phone?: string
+    +email?: string
+    +website?: string
+    +facebook?: string
+    +instagram?: string
+    +totalArea?: string
+    +establishedYear?: number
+    +capacity?: number
+    +operatingHours?: object
+    +amenities?: object[]
+    +gallery?: object[]
+    +workoutZones?: object[]
+    +rules?: object[]
+}
+
+class GymInfoActionResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: GymInformation
+}
+
+' --- RELATIONSHIPS ---
+AdminGymSettingsPage ..> GymInfoRouter : invokes
+GymInfoRouter --> GymInfoController
+GymInfoController --> GymInfoService
+GymInfoService --> PrismaService
+PrismaService ..> GymInformation
+
+GymInfoRouter ..> UpdateGymInfoDto
+GymInfoController ..> UpdateGymInfoDto
+GymInfoService ..> UpdateGymInfoDto
+GymInfoController ..> GymInfoActionResponseDto
+GymInfoService ..> GymInfoActionResponseDto
+
+@enduml
