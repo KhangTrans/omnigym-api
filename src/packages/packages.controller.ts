@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
+import { CreateTrainerPackageDto } from './dto/create-trainer-package.dto';
 import { UpdateMembershipPackageDto } from './dto/update-membership-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
 import {
@@ -96,6 +97,50 @@ export class PackagesController {
     @CurrentUser('sub') adminId: string,
   ) {
     return this.packagesService.createMembershipPackage(dto, adminId);
+  }
+
+  /**
+   * UC-49.3: Create Trainer Package (Admin)
+   * BR-026: PT session bundle (totalSessions >= 1) and duration in days
+   * BR-027: Session validity expiry window
+   * BR-072: Audit trail of administrative creation
+   * BR-073: Soft delete & active status integrity
+   * BR-077 & BR-097: Trainer tier commission and capacity qualification
+   * BR-085: Gym minimum pricing floor
+   * EX-01: Duplicate Trainer Package Name
+   * EX-02: Invalid Package Numeric Data
+   */
+  @Post('trainer')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo mới gói tập huấn luyện viên cá nhân',
+    description:
+      'Cho phép Quản trị viên khởi tạo và cấu hình gói tập PT mới, thiết lập số buổi, đơn giá, thời hạn tối đa, cấp bậc HLV áp dụng và các đặc quyền đi kèm.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo gói tập huấn luyện viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Trùng tên gói hoặc dữ liệu số buổi/giá/hạn không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập',
+  })
+  async createTrainerPackage(
+    @Body() dto: CreateTrainerPackageDto,
+    @CurrentUser('sub') adminId: string,
+  ) {
+    return this.packagesService.createTrainerPackage(dto, adminId);
   }
 
   /**

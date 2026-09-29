@@ -13,7 +13,8 @@ import {
   PackageQueryDto,
   PackageResponseDto,
 } from './dto/package-response.dto';
-import { package_type_enum } from '@prisma/client';
+import { CreateTrainerPackageDto } from './dto/create-trainer-package.dto';
+import { package_type_enum, trainer_tier_enum } from '@prisma/client';
 
 @Injectable()
 export class PackagesService {
@@ -429,6 +430,74 @@ export class PackagesService {
       statusCode: 200,
       message: 'Cập nhật gói thẻ hội viên thành công',
       data: updatedPackage,
+    };
+  }
+
+  /**
+   * UC-49.3: Create Trainer Package (Admin)
+   * BR-026: Session bundle count (totalSessions >= 1) and duration in days
+   * BR-027: Session validity expiry window
+   * BR-072: Audit trail of administrative creation
+   * BR-073: Soft delete & active status integrity
+   * BR-077 & BR-097: Trainer tier commission and capacity qualification
+   * BR-085: Conforms to gym minimum pricing floor (price > 0)
+   * EX-01: Duplicate Trainer Package Name
+   * EX-02: Invalid Input Data
+   */
+  async createTrainerPackage(dto: CreateTrainerPackageDto, adminId?: string) {
+    const trimmedName = dto.name.trim();
+
+    // EX-01: Kiểm tra trùng lặp tên gói tập PT (không phân biệt hoa/thường)
+    const existingPackage = await this.prisma.package.findFirst({
+      where: {
+        name: {
+          equals: trimmedName,
+          mode: 'insensitive',
+        },
+      },
+    });
+
+    if (existingPackage) {
+      throw new BadRequestException(
+        `Tên gói tập huấn luyện viên '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác (EX-01: Duplicate Package Name).`,
+      );
+    }
+
+    // EX-02: Kiểm tra số buổi bắt buộc >= 1 đối với gói PT (BR-026)
+    if (!dto.totalSessions || dto.totalSessions < 1) {
+      throw new BadRequestException(
+        'Gói tập Huấn luyện viên cá nhân bắt buộc phải có số lượng buổi tập lớn hơn hoặc bằng 1 (EX-02: Invalid Session Count).',
+      );
+    }
+
+    // Lưu bản ghi mới vào Database với type = PT và trainerTier
+    const newPackage = await this.prisma.package.create({
+      data: {
+        name: trimmedName,
+        type: package_type_enum.PT,
+        trainerTier: dto.trainerTier || trainer_tier_enum.ALL,
+        price: dto.price,
+        durationDays: dto.durationDays,
+        totalSessions: dto.totalSessions,
+        isActive: dto.isActive !== undefined ? dto.isActive : true,
+        description: dto.description?.trim() || null,
+        benefits: dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
+        facilityPrivileges:
+          dto.facilityPrivileges && dto.facilityPrivileges.length > 0
+            ? dto.facilityPrivileges
+            : undefined,
+      },
+    });
+
+    // BR-072: Ghi nhật ký Audit Trail
+    this.logger.log(
+      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa khởi tạo gói PT: "${newPackage.name}" (ID: ${newPackage.id}, Hạng HLV: ${newPackage.trainerTier}, ${newPackage.totalSessions} buổi, Giá: ${newPackage.price} VNĐ, Hạn: ${newPackage.durationDays} ngày).`,
+    );
+
+    return {
+      statusCode: 201,
+      message: 'Tạo gói tập huấn luyện viên thành công',
+      data: newPackage,
     };
   }
 }

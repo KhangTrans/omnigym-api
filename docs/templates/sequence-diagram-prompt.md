@@ -40,27 +40,27 @@ Ví dụ mẫu chuẩn:
 
 ```plantuml
 @startuml
-participant "AuthService" as Service
-participant "UserRepository" as Repo
-participant "User" as Model
+participant "PackagesService" as Service
+participant "PackageRepository" as Repo
+participant "Package" as Model
 database "Database" as DB
 
-Service -> Repo : 8. Find User By ID
+Service -> Repo : 8. findByName(trimmedName)
 activate Repo
-Repo -> Model : 8.1. Query User By ID
+Repo -> Model : 9. Query Package By Name
 activate Model
-Model -> DB : 8.1.1. Execute SELECT User By ID
+Model -> DB : 10. Execute SELECT id, name FROM packages WHERE LOWER(name) = LOWER(:name) LIMIT 1
 activate DB
-DB --> Model : 8.1.2. Return User Record / Null
+DB --> Model : 11. Return Matching Record / Null
 deactivate DB
-Model --> Repo : 8.1.3. Return User / Null
+Model --> Repo : 12. Return Package Record / Null
 deactivate Model
-Repo --> Service : 8.2. Return User / Null
+Repo --> Service : 13. Return Existing Package / Null
 deactivate Repo
 @enduml
 ```
 
-_(Lưu ý: Message return từ Repo về Service mang số `8.2` để nhất quán phân cấp, không nhảy cóc thành số nguyên `9.` khi chưa kết thúc chu kỳ của request cha)._
+_(Lưu ý: Khi chưa rẽ nhánh điều kiện `alt/else`, toàn bộ chuỗi gọi `Service → Repository → Model → Database` và các message return ngược về được đánh số nguyên tăng dần liên tục từ `8.` đến `13.`, đúng theo chuẩn thực tế của `UC-53.3`)._
 
 ### 2.2. Ý nghĩa chính xác của `User`
 
@@ -104,17 +104,17 @@ Message phải phản ánh operation thật:
 
 ```plantuml
 @startuml
-participant "UserRepository" as Repo
-participant "User" as Model
+participant "PackageRepository" as Repo
+participant "Package" as Model
 database "Database" as DB
 
-Repo -> Model : 10.1. Query User By Phone
+Repo -> Model : 9. Query Package By Name
 activate Model
-Model -> DB : 10.1.1. Execute SELECT User By Phone
+Model -> DB : 10. Execute SELECT id, name FROM packages WHERE LOWER(name) = LOWER(:name) LIMIT 1
 activate DB
-DB --> Model : 10.1.2. Return User Record / Null
+DB --> Model : 11. Return Matching Record / Null
 deactivate DB
-Model --> Repo : 10.1.3. Return User / Null
+Model --> Repo : 12. Return Package Record / Null
 deactivate Model
 @enduml
 ```
@@ -174,55 +174,105 @@ Khi dùng `activate`/`deactivate` thủ công:
 
 ---
 
-### 3.2. Mẫu nhánh kiểm tra Middleware đúng (Đã khắc phục lỗi ngắt cụt flow V6.1)
+### 3.2. Mẫu chuẩn theo UC-53.3 / UC-53.4 (Khắc phục hoàn toàn lỗi lifeline và đứt cụt flow)
 
-Trong V6.1, nhánh `Valid Token` trả response về User rồi deactivate sạch sẽ, khiến request bị đứt cụt ngay tại middleware. Trong V6.2, khi Token hợp lệ, Middleware cho phép request đi tiếp vào Controller/Service:
+Dưới đây là mẫu chuẩn thực tế được trích xuất từ `UC-53.4: Update Membership Package` và `UC-53.3: Create Membership Package`, minh họa đầy đủ:
+- Bỏ qua các bước xác thực JWT/Role vì đó là **Pre-conditions** của Use Case.
+- Giữ vững lifeline của `Boundary` và `User` không bị đóng sớm trong suốt quá trình.
+- Áp dụng cấu trúc 4 tầng chuẩn: `Service → Repository → Model → Database`.
+- **ValidationPipe**: Thực thi dưới dạng Self-call trên `Router` (`4. Execute ValidationPipe (...)`), xử lý lỗi bằng `opt [Invalid DTO]` (`4.1. Return 400 Bad Request`, `4.1.1. Highlight Errors & Display Alert`). Không tạo participant riêng cho ValidationPipe để giữ sơ đồ gọn gàng, thoáng mắt.
+- **Đánh số phân cấp chuẩn xác**:
+  - Các bước luồng chính: `1.`, `2.`, `3.`, `4.`, `5.`, `6.`, `7.`, `8.`, `9.`, `10.`, `11.`, `12.`, `13.`...
+  - Nhánh `alt` / `opt` tại bước `X`:
+    - Nhánh lỗi: `X.1`, `X.1.1`, `X.1.2`, `X.1.3`...
+    - Nhánh thành công: `X.2`, `X.2.1`, `X.2.2`, `X.2.3`... và `X.3`, `X.3.1`, `X.3.2`...
 
 ```plantuml
 @startuml
-actor "Customer" as User
-participant "ProfilePage" as Boundary
-participant "AuthRouter" as Router
-participant "AuthMiddleware" as Middleware
-participant "ProfileController" as Controller
-participant "ProfileService" as Service
+title UC-53.3: Create Membership Package
 
-User -> Boundary : 1. Click "Save Changes"
+actor "Admin" as User
+participant "CreateMembershipPackageModal" as Boundary
+participant "PackagesRouter" as Router
+participant "PackagesController" as Controller
+participant "PackagesService" as Service
+participant "PackageRepository" as Repo
+participant "Package" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Submit Create Membership Package Form
 activate User
 activate Boundary
-Boundary -> Router : 2. PUT /api/v1/profile
+
+Boundary -> Boundary : 2. Validate Form Data (Client)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. POST /api/packages/membership (CreateMembershipPackageDto)
 activate Router
-Router -> Middleware : 3. Intercept & Verify Access Token
-activate Middleware
-Middleware -> Middleware : 3.1. Validate Token Signature & Expiry
-activate Middleware
-deactivate Middleware
 
-alt Invalid / Missing Token [Nhánh kết thúc sớm]
-    Middleware --> Router : 3.2. Return 401 Unauthorized
-    deactivate Middleware
-    Router --> Boundary : 3.2.1. Forward 401 Authentication Error
-    deactivate Router
-    Boundary --> User : 3.2.2. Show Error & Redirect To Login
-    deactivate Boundary
-    deactivate User
+Router -> Router : 4. Execute ValidationPipe (CreateMembershipPackageDto)
+activate Router
+deactivate Router
 
-else Valid Token [Nhánh hợp lệ: Luồng tiếp tục thực thi nghiệp vụ]
-    Middleware --> Router : 3.3. Pass Guard (Inject Request User Context)
-    deactivate Middleware
+opt [Invalid DTO]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+end
 
-    Router -> Controller : 4. Update Profile (UpdateProfileDto)
-    activate Controller
-    Controller -> Service : 5. Process Update Profile
+Router -> Controller : 5. createMembershipPackage(dto, adminId)
+activate Controller
+Controller -> Service : 6. createMembershipPackage(dto, adminId)
+activate Service
+
+Service -> Repo : 7. findByName(trimmedName)
+activate Repo
+Repo -> Model : 8. Query Package By Name
+activate Model
+Model -> DB : 9. Execute Select Query
+activate DB
+DB --> Model : 10. Return Matching Record / Null
+deactivate DB
+Model --> Repo : 11. Return Package Record / Null
+deactivate Model
+Repo --> Service : 12. Return Existing Package / Null
+deactivate Repo
+
+Service -> Service : 13. Check Package Name Uniqueness
+activate Service
+deactivate Service
+
+alt [Duplicate Package Name]
+    Service --> Controller : 13.1. Throw BadRequestException ("Package name already exists")
+    Controller --> Router : 13.1.1. Return 400 Bad Request
+    Router --> Boundary : 13.1.2. Forward 400 Error Response
+    Boundary --> User : 13.1.3. Display Duplicate Name Error Toast
+
+else [Package Name Unique]
+    Service -> Repo : 13.2. create(newPackageData)
+    activate Repo
+    Repo -> Model : 13.2.1. Insert New Package Record
+    activate Model
+    Model -> DB : 13.2.2. Execute Insert Query
+    activate DB
+    DB --> Model : 13.2.3. Return Created Package Record
+    deactivate DB
+    Model --> Repo : 13.2.4. Return New Package Entity
+    deactivate Model
+    Repo --> Service : 13.2.5. Return New Package Entity
+    deactivate Repo
+
+    Service -> Service : 13.2.6. Logger.log
     activate Service
-
-    Service --> Controller : 5.1. Return Updated User DTO
     deactivate Service
-    Controller --> Router : 6. Return 200 OK (ProfileResponseDto)
+
+    Service --> Controller : 13.2.7. Return Package Response
+    deactivate Service
+    Controller --> Router : 13.2.8. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 7. Forward 200 OK Response
+    Router --> Boundary : 13.2.9. Forward 201 Created Response
     deactivate Router
-    Boundary --> User : 8. Display Success Toast & Update View
+    Boundary --> User : 13.2.10. Display Success Toast & Render New Package In Table
     deactivate Boundary
     deactivate User
 end
@@ -233,9 +283,7 @@ end
 
 ### 3.3. Thứ tự đóng activation & Xử lý Self-call
 
-Mẫu chuẩn thể hiện đầy đủ ngữ cảnh gọi từ Router $
-ightarrow$ Controller $
-ightarrow$ Service. Tránh lỗi gọi `deactivate` trên các participant chưa được `activate`, và minh họa rõ cơ chế đóng self-call:
+Mẫu chuẩn thể hiện đầy đủ ngữ cảnh gọi từ Router -> Controller -> Service. Tránh lỗi gọi `deactivate` trên các participant chưa được `activate`, và minh họa rõ cơ chế đóng self-call cũng như quy tắc đánh số phân cấp theo UC-53.3:
 
 ```plantuml
 @startuml
@@ -255,25 +303,34 @@ activate Controller
 Controller -> Service : 4. Update Profile (UserId, Dto)
 activate Service
 
-Service -> Service : 4.1. Evaluate User Status
+Service -> Service : 5. Evaluate User Status
 activate Service
 deactivate Service
 
-alt User Not Found [Early Return]
-    Service --> Controller : 4.2. Throw NotFoundException (Uncaught)
+alt EX-01: User Not Found [Early Return]
+    Service --> Controller : 5.1. Throw NotFoundException (Uncaught)
     deactivate Service
-    Controller --> Router : 4.2.1. Propagate to NestJS Filter -> Return 404 Not Found
+    Controller --> Router : 5.1.1. Propagate to NestJS Filter -> Return 404 Not Found
     deactivate Controller
-    Router --> Boundary : 4.2.2. Forward 404 Error Response
+    Router --> Boundary : 5.1.2. Forward 404 Error Response
     deactivate Router
-    Boundary --> User : 4.2.3. Display Account Error Toast
+    Boundary --> User : 5.1.3. Display Account Error Toast
     deactivate Boundary
     deactivate User
 
 else User Active & Success [Success Branch]
-    Service --> Controller : 4.3. Return Active User DTO
+    Service --> Controller : 5.2. Return Active User DTO
     deactivate Service
-    Controller --> Router : 4.3.1. Return 200 OK (UserResponseDto)
+    Controller --> Router : 5.2.1. Return 200 OK (UserResponseDto)
+    deactivate Controller
+    Router --> Boundary : 5.2.2. Forward Success Response
+    deactivate Router
+    Boundary --> User : 5.2.3. Render Updated Profile
+    deactivate Boundary
+    deactivate User
+end
+@enduml
+```
     deactivate Controller
     Router --> Boundary : 4.3.2. Forward Success Response
     deactivate Router
@@ -358,20 +415,36 @@ Nên tách sequence khi:
 
 ## 5. Quy tắc Đánh số Message (Hierarchical Numbering)
 
-Để đảm bảo tài liệu chuyên nghiệp và dễ đọc:
+Để đảm bảo tài liệu chuyên nghiệp, chuẩn xác, dễ đọc và nhất quán tuyệt đối giữa các sơ đồ:
 
-1. **Message chính cấp 1 (`1.`, `2.`, `3.`...)**: Dành riêng cho tương tác giữa các ranh giới lớn (User $
-ightarrow$ Boundary, Boundary $
-ightarrow$ Router, Router $
-ightarrow$ Controller).
-2. **Message con nội bộ (`x.1`, `x.2`, `x.3`...)**: Dành cho các lời gọi trong cùng một ngữ cảnh request (Controller $
-ightarrow$ Service, Service $
-ightarrow$ Repo, Repo $
-ightarrow$ Model).
-3. **Message truy vấn CSDL (`x.y.1`, `x.y.2`...)**: Dành cho lệnh SQL thực thi và dữ liệu trả về giữa Model và Database.
-4. **Quy tắc Message Return**:
-   - Message return phải mang số thứ tự phân cấp tiếp theo của nhánh xử lý hiện tại (ví dụ: gọi đi là `8.1.1`, DB trả về là `8.1.2`, Model trả về là `8.1.3`, Repo trả về Service là `8.2`).
-   - **Tuyệt đối không nhảy cóc**: Một message return không được tự ý nhảy lên số nguyên cấp 1 (như đang `8.1.3` không được nhảy thành `9.` cho return của cùng một hàm).
+1. **Các bước luồng chính tuần tự**:
+   - Các tương tác ngoài frame hoặc chuyển tiếp tuần tự được đánh số nguyên tăng dần liên tục:
+     - `1. Submit Form...`
+     - `2. Validate Form Data (Client)`
+     - `3. HTTP Request (POST/PUT/GET...)`
+     - `4. Execute ValidationPipe (Self-call trên Router)`
+     - `5. Dispatch Controller Method`
+     - `6. Dispatch Service Method`
+     - `7. Repo Method` $\rightarrow$ `8. Model Query` $\rightarrow$ `9. DB Execute` $\rightarrow$ `10. DB Return` $\rightarrow$ `11. Model Return` $\rightarrow$ `12. Repo Return`
+     - `13. Service Evaluation / Business Check`
+
+2. **Quy tắc phân cấp khi rẽ nhánh (`alt / opt / else`)**:
+   - Khi tại bước thứ `X` bắt đầu có rẽ nhánh (ví dụ sau bước `4. Execute ValidationPipe` hoặc bước `13. Check Existence / Uniqueness`):
+     - **Nhánh kiểm tra lỗi (Early Return / Exception Branch)**:
+       - Bước phản hồi / ném lỗi đầu tiên mang số phân nhánh: **`X.1.`** (ví dụ: `4.1. Return 400 Bad Request` hoặc `13.1. Throw NotFoundException`).
+       - Các bước lan truyền lỗi ngược ra ngoài tiếp theo: **`X.1.1.`**, **`X.1.2.`**, **`X.1.3.`**... (ví dụ: `13.1.1. Return 404 Not Found` -> `13.1.2. Forward 404 Error Response` -> `13.1.3. Display Alert`).
+     - **Nhánh luồng tiếp tục thành công (Happy Path)**:
+       - Nhánh xử lý tiếp theo mang số: **`X.2.`** (ví dụ: `13.2. findFirst(...)` khi check trùng tên, hoặc `13.3. update(...)` khi lưu DB).
+       - Mọi tương tác con bên trong nhánh thành công này đánh số phân cấp tuần tự:
+         - `X.2.1. Query...` $\rightarrow$ `X.2.2. Execute Query` $\rightarrow$ `X.2.3. Return Record` $\rightarrow$ `X.2.4. Return Result` $\rightarrow$ `X.2.5. Return Data` $\rightarrow$ `X.2.6. Check...`
+         - Nếu có nhánh lỗi bên trong khối lồng: `X.2.6.1. Throw Exception` $\rightarrow$ `X.2.6.1.1. Return 400` $\rightarrow$ `X.2.6.1.2. Forward 400` $\rightarrow$ `X.2.6.1.3. Display Toast`.
+       - Nhánh ghi dữ liệu DB tiếp theo mang số: **`X.3.`** (ví dụ: `13.3. update(...)` hoặc `13.2. create(...)`):
+         - `X.3.1. Update Record` $\rightarrow$ `X.3.2. Execute Query` $\rightarrow$ `X.3.3. Return Record` $\rightarrow$ `X.3.4. Return Package` $\rightarrow$ `X.3.5. Return Package` $\rightarrow$ `X.3.6. Logger.log` $\rightarrow$ `X.3.7. Return Response` $\rightarrow$ `X.3.8. Return 200 OK` $\rightarrow$ `X.3.9. Forward 200 OK` $\rightarrow$ `X.3.10. Display Toast & Update UI`.
+     - **Khi thoát hoàn toàn khỏi frame `alt/else` sang luồng tương tác mới**: Mới sử dụng số nguyên kế tiếp (`X + 1.`).
+
+3. **Quy tắc về Pre-conditions (Tiền điều kiện của Use Case)**:
+   - Các điều kiện tiền đề đã được thỏa mãn trước khi bắt đầu Use Case (như: Đã đăng nhập, Đã có quyền Admin / Staff...) là **Pre-conditions**, không vẽ các bước xác thực Token hay Role Guard trừ khi chính Use Case đó có Actor chưa đăng nhập hoặc yêu cầu đặc thù.
+   - Không tạo participant `ValidationPipe` riêng lẻ mà tích hợp gọn vào self-call của `Router` (`Execute ValidationPipe`) kèm khối `opt [Invalid DTO]` ngắt lỗi sớm, giúp sơ đồ tập trung 100% vào nghiệp vụ cốt lõi, giữ lifeline xuyên suốt và loại bỏ hoàn toàn các khung lồng nhau cồng kềnh.
 
 ---
 
@@ -383,9 +456,9 @@ ightarrow$ Model).
 2. **Khớp cơ chế NestJS Exception Filter (Không tự bịa try/catch ở Controller)**:
    - Trong NestJS, các method Controller thông thường **không dùng `try/catch`**. Khi Service ném `HttpException`, exception sẽ lan truyền (_bubble up / propagate_) qua Controller và được **NestJS Exception Filter** tự động bắt lấy để chuyển đổi thành HTTP Response (status code + response body).
    - Message trên sơ đồ phải phản ánh đúng cơ chế lan truyền này nhưng **vẫn phải đóng call-stack của cả hai tầng**:
-     - `Service --> Controller : 4.2. Throw NotFoundException (Uncaught)`
+     - `Service --> Controller : X.1. Throw NotFoundException (Uncaught)`
      - `deactivate Service`
-     - `Controller --> Router : 4.2.1. Propagate to NestJS Filter -> Return 404 Not Found`
+     - `Controller --> Router : X.1.1. Propagate to NestJS Filter -> Return 404 Not Found`
      - `deactivate Controller`
    - Chỉ vẽ Controller trực tiếp xử lý/format lỗi nếu trong source code của Controller thực sự có khối `try/catch` hoặc cơ chế xử lý lỗi cục bộ được xác nhận.
    - **Tuyệt đối không bỏ qua `deactivate Controller`**: Dù là Exception Filter xử lý, Controller vẫn phải được đóng activation trong PlantUML để phản ánh việc sập call-stack và tránh lỗi render treo thanh activation.
@@ -437,9 +510,7 @@ Mọi message gọi đi và message trả về trong Sequence Diagram BẮT BU�
 ### 2. Điều khoản Điều chỉnh Riêng cho Tầng Data Access (Prisma Model Abstraction)
 
 > **Quy định dung hòa học thuật:**
-> Riêng đối với tầng `Model` và `Database` tại Mục 2: Do quy ước học thuật của môn học bắt buộc phải thể hiện đủ chuỗi 4 tầng `Service → Repository → Model → Database`, các message `Query...` giữa Repository $
-ightarrow$ Model và `Execute SELECT/INSERT...` giữa Model $
-ightarrow$ Database được coi là **Đặc tả logic truy vấn dữ liệu (Data Access Logic Specification)** đại diện cho Prisma Query Engine.
+> Riêng đối với tầng `Model` và `Database` tại Mục 2: Do quy ước học thuật của môn học bắt buộc phải thể hiện đủ chuỗi 4 tầng `Service → Repository → Model → Database`, các message `Query...` giữa Repository → Model và `Execute SELECT/INSERT...` giữa Model → Database được coi là **Đặc tả logic truy vấn dữ liệu (Data Access Logic Specification)** đại diện cho Prisma Query Engine.
 >
 > **Ngoài trừ ngoại lệ mô hình hóa nêu trên**, TẤT CẢ các message và phân tầng còn lại (Boundary, Router, Middleware, Controller, Service, Repository, DTO, Entity, Exception, Status Code) BẮT BUỘC phải đối chiếu 1:1 với source code thực tế.
 
