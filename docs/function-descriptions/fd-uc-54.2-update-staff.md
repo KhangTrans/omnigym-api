@@ -12,10 +12,14 @@
   - Tiếp nhận dữ liệu từ Body yêu cầu thông qua `ValidationPipe` (`BR-STF-02`, `BR-STF-09`):
     - `fullName`: Chuỗi ký tự họ và tên đầy đủ mới (tùy chọn, tối đa 100 ký tự).
     - `email`: Địa chỉ email đăng nhập mới (tùy chọn, tối đa 100 ký tự).
-    - `phone`: Số điện thoại liên lạc mới (tùy chọn, tối đa 20 ký tự).
+    - `phone`: Số điện thoại liên lạc mới (tùy chọn, tối đa 20 ký tự, định dạng SĐT Việt Nam).
+    - `gender`: Giới tính nhân viên (`MALE` hoặc `FEMALE`, tùy chọn).
+    - `dob`: Ngày tháng năm sinh (tùy chọn, yêu cầu từ đủ 18 tuổi trở lên và dưới 65 tuổi).
+    - `hometown`: Quê quán (chọn từ danh sách 34 tỉnh thành, tùy chọn, tối đa 255 ký tự).
     - `staffCode`: Mã nhân viên công vụ mới (tùy chọn, tối đa 50 ký tự).
     - `password`: Mật khẩu đặt lại (tùy chọn, tối thiểu 8 ký tự nếu được cung cấp).
     - `status`: Trạng thái tài khoản công tác (`ACTIVE` hoặc `LOCKED`).
+  - Kiểm tra độ tuổi nếu có cập nhật ngày sinh (`BR-STF-09`): Ngày sinh phải hợp lệ và nhân viên phải từ đủ 18 tuổi trở lên và dưới 65 tuổi.
   - Kiểm tra tính duy nhất loại trừ chính bản thân (`BR-081`, `BR-STF-08`, `BR-STF-09`, `EX-03`):
     - Nếu `email` thay đổi: Kiểm tra trong bảng `accounts`. Nếu đã được dùng bởi tài khoản khác (`id != current_id`), ném ngoại lệ `409 Conflict`.
     - Nếu `phone` thay đổi: Kiểm tra trong bảng `accounts`. Nếu đã được dùng bởi tài khoản khác (`id != current_id`), ném ngoại lệ `409 Conflict`.
@@ -23,7 +27,7 @@
   - Băm mật khẩu bảo mật nếu có yêu cầu đặt lại mật khẩu mới (`BR-STF-10`): Sử dụng thuật toán `bcrypt` với 10 vòng sinh muối. Nếu trường này rỗng, bảo lưu mật khẩu hiện tại.
   - Thực thi giao dịch cập nhật cơ sở dữ liệu nguyên tử (`prisma.$transaction`) theo quan hệ kế thừa ISA (`BR-STF-03`):
     1. Cập nhật bản ghi thực thể cha trong bảng `accounts` (`email`, `phone`, `passwordHash`, `status`).
-    2. Cập nhật bản ghi thực thể con trong bảng `staff` (`fullName`, `staffCode`).
+    2. Cập nhật bản ghi thực thể con trong bảng `staff` (`fullName`, `staffCode`, `gender`, `dob`, `hometown`).
   - Che giấu dữ liệu nhạy cảm (`BR-STF-04`): Tuyệt đối không xuất trường `passwordHash` trong đối tượng phản hồi.
   - Trả về mã trạng thái HTTP `200 OK` kèm thông tin tài khoản nhân viên đã được cập nhật thành công (`UpdateStaffResponseDto`).
   - Ghi nhận nhật ký kiểm toán hệ thống (`BR-072`, `BR-STF-12`) lưu vết `actorId`, trường thông tin cập nhật, thời gian thực hiện và IP kết nối.
@@ -46,6 +50,9 @@ Cửa sổ pop-up biểu mẫu cập nhật thông tin nhân viên được thi�
   - **Mã nhân viên (staffCode):** Hiển thị mã hiện tại của nhân viên trong ô nhập liệu (font-mono). Cho phép cập nhật nếu cần điều chỉnh mã công vụ.
   - **Email (Account.email):** Hiển thị địa chỉ email đăng nhập hiện tại, cho phép thay đổi email với điều kiện chưa từng có ai sử dụng trong hệ thống.
   - **Số điện thoại (Account.phone):** Hiển thị số điện thoại di động hiện tại, hỗ trợ định dạng số di động Việt Nam (ví dụ: `0901 234 567`).
+  - **Giới tính (Staff.gender):** Hộp chọn dropdown gồm `Nam` (`MALE`) và `Nữ` (`FEMALE`).
+  - **Ngày sinh (Staff.dob):** Ô chọn ngày tháng năm sinh (`input type="date"`), yêu cầu nhân viên từ đủ 18 tuổi đến dưới 65 tuổi.
+  - **Quê quán (Staff.hometown):** Hộp chọn dropdown tùy chỉnh tích hợp ô tìm kiếm (`ProvinceSelect`) với danh mục 34 tỉnh, thành phố toàn quốc.
 
 - **Phần "Quyền truy cập & Tài khoản":**
   - **Trạng thái tài khoản (Account.status):** Hộp chọn dropdown gồm 2 trạng thái: `Đang làm việc` (`ACTIVE`) và `Đã nghỉ` (`LOCKED`).
@@ -67,6 +74,9 @@ Cửa sổ pop-up biểu mẫu cập nhật thông tin nhân viên được thi�
 | `fullName` | String | Optional, Regex chuẩn tên người, Max 100 ký tự | Họ và tên đầy đủ (chỉ chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không số, không ký tự đặc biệt) |
 | `email` | String | Optional, Email format, Unique excluding self | Địa chỉ email đăng nhập duy nhất trong hệ thống |
 | `phone` | String | Optional, Max 20 ký tự, Unique excluding self | Số điện thoại liên lạc của nhân viên (chuẩn số di động Việt Nam) |
+| `gender` | String (Enum) | Optional, Enum: `MALE`, `FEMALE` | Giới tính của nhân viên |
+| `dob` | String (Date) | Optional, Định dạng ngày YYYY-MM-DD, 18 <= Tuổi < 65 | Ngày tháng năm sinh của nhân viên |
+| `hometown` | String | Optional, Max 255 ký tự | Quê quán của nhân viên (34 tỉnh thành) |
 | `staffCode` | String | Optional, Max 50 ký tự, Unique excluding self | Mã công vụ của nhân viên |
 | `password` | String | Optional, Min 8 ký tự | Mật khẩu mới nếu muốn đặt lại (để trống nếu giữ nguyên) |
 | `status` | String (Enum) | Optional, Enum: `ACTIVE`, `LOCKED` | Trạng thái hoạt động của tài khoản |
@@ -81,6 +91,9 @@ Cửa sổ pop-up biểu mẫu cập nhật thông tin nhân viên được thi�
   - `fullName`: Nếu cung cấp, chỉ được phép chứa các chữ cái (hỗ trợ đầy đủ tiếng Việt có dấu và chữ cái quốc tế), giữa các từ chỉ được cách nhau bằng **đúng 1 khoảng trắng đơn**, tuyệt đối không chứa chữ số hoặc ký tự đặc biệt (`@Matches(/^[\p{L}]+( [\p{L}]+)*$/u)`), tối đa 100 ký tự.
   - `email`: Nếu cung cấp, đúng định dạng RFC 5322 (`@IsEmail()`), tối đa 100 ký tự.
   - `phone`: Nếu cung cấp, phải tuân thủ định dạng số di động Việt Nam hợp lệ: 10 chữ số bắt đầu bằng `03`, `05`, `07`, `08`, `09` hoặc tiền tố quốc tế `+84` (`@Matches(/^(0|\+84)[35789][0-9]{8}$/)`).
+  - `gender`: Nếu cung cấp, phải thuộc giá trị `MALE` hoặc `FEMALE`.
+  - `dob`: Nếu cung cấp, ngày sinh phải hợp lệ và nhân viên phải **từ đủ 18 tuổi trở lên và dưới 65 tuổi**.
+  - `hometown`: Nếu cung cấp, chuỗi văn bản thuộc danh mục 34 tỉnh thành, tối đa 255 ký tự.
   - `staffCode`: Nếu cung cấp, chỉ được chứa các ký tự chữ cái, số, gạch nối hoặc gạch dưới (`@Matches(/^[A-Za-z0-9_-]+$/)`), tối đa 50 ký tự.
   - `password`: Nếu cung cấp, độ dài tối thiểu 8 ký tự (`@MinLength(8)`, `EX-04`). Bỏ trống thì bỏ qua không cập nhật.
   - `status`: Nếu cung cấp, phải thuộc tập giá trị enum `['ACTIVE', 'LOCKED']`.
@@ -104,6 +117,9 @@ Cửa sổ pop-up biểu mẫu cập nhật thông tin nhân viên được thi�
 | `data.fullName` | String | Họ và tên đầy đủ sau khi cập nhật |
 | `data.email` | String | Địa chỉ email đăng nhập sau khi cập nhật |
 | `data.phone` | String / Null | Số điện thoại liên lạc sau khi cập nhật |
+| `data.gender` | String / Null | Giới tính của nhân viên sau khi cập nhật |
+| `data.dob` | String / Null | Ngày tháng năm sinh sau khi cập nhật |
+| `data.hometown` | String / Null | Quê quán sau khi cập nhật |
 | `data.avatarUrl` | String / Null | Đường dẫn ảnh đại diện của nhân sự |
 | `data.status` | Enum | Trạng thái tài khoản công tác (`ACTIVE` hoặc `LOCKED`) |
 | `data.createdAt` | ISO DateTime | Thời điểm tạo tài khoản ban đầu |

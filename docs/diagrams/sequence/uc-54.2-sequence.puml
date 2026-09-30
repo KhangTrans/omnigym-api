@@ -12,7 +12,7 @@ participant "StaffService" as Service
 participant "PrismaService" as Prisma
 database "Database\n(PostgreSQL)" as DB
 
-Actor -> Boundary : 1. Chọn nhân viên cần chỉnh sửa & cập nhật thông tin\nNhấn "Lưu thay đổi"
+Actor -> Boundary : 1. Chọn nhân viên cần chỉnh sửa & cập nhật thông tin\n(Họ tên, Email, SĐT, Giới tính, Ngày sinh, Quê quán, Trạng thái)\nNhấn "Lưu thay đổi"
 activate Actor
 activate Boundary
 
@@ -118,7 +118,7 @@ else Token hợp lệ
                         activate DB
                         Prisma -> DB : 12.2. UPDATE accounts SET email = ?, phone = ?, status = ?, ... WHERE id = ?
                         DB --> Prisma : 12.3. Trả về updatedAccount
-                        Prisma -> DB : 12.4. UPDATE staff SET full_name = ?, staff_code = ? WHERE id = ?
+                        Prisma -> DB : 12.4. UPDATE staff SET full_name = ?, staff_code = ?, gender = ?, dob = ?, hometown = ? WHERE id = ?
                         DB --> Prisma : 12.5. Trả về updatedStaff
                         Prisma -> DB : 12.6. COMMIT TRANSACTION
                         deactivate DB

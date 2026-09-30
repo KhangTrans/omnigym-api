@@ -61,6 +61,9 @@ class UpdateStaffDto <<DTO>> {
     +fullName?: string {regex: letters only, single space}
     +email?: string {email format}
     +phone?: string {regex: VN mobile phone}
+    +gender?: gender_enum
+    +dob?: string {18 <= age < 65}
+    +hometown?: string {max: 255}
     +staffCode?: string {alphanumeric, -, _}
     +password?: string {min 8 chars}
     +status?: account_status_enum
@@ -78,6 +81,9 @@ class StaffListItemDto <<DTO>> {
     +fullName: string
     +email: string
     +phone: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
     +avatarUrl: string
     +status: account_status_enum
     +createdAt: Date
@@ -120,6 +126,9 @@ class Staff <<Prisma Model>> {
     +id: UUID [PK, FK -> Account.id]
     +fullName: VARCHAR(100)
     +staffCode: VARCHAR(50) [UQ]
+    +gender: gender_enum
+    +dob: DATE
+    +hometown: VARCHAR(255)
 }
 
 Account "1" <|-- "1" Staff : ISA Inheritance (staff_id = acc_id)
