@@ -24,8 +24,8 @@ Khung "Văn bằng & Chứng chỉ chuyên môn" hiển thị danh sách các v�
 - **Section Header:** Tiêu đề khối "Văn bằng & Chứng chỉ chuyên môn" kèm số lượng chứng chỉ hiện có.
 - **Certificate Item Card:** Mỗi chứng chỉ hiển thị trong một thẻ gọn gàng:
   - **Certificate Thumbnail:** Khung ảnh thu nhỏ xem trước bản scan chứng chỉ. Khi rê chuột có hiệu ứng phóng to và biểu tượng kính lúp; bấm vào để mở xem ảnh kích thước lớn (Lightbox).
-  - **Certificate Title & Issuer:** Tên chứng chỉ in đậm rõ ràng (ví dụ: NASM Certified Personal Trainer) và tổ chức cấp bằng (ví dụ: National Academy of Sports Medicine).
-  - **Quick Actions:** Nút "Xem phóng to" (mở lightbox trực tiếp) và liên kết "Mở tab mới" để xem tệp gốc trên Cloudinary.
+  - **Certificate Title:** Tên chứng chỉ in đậm rõ ràng (ví dụ: NASM Certified Personal Trainer). Danh sách rút gọn không hiển thị nơi cấp bằng và ngày tháng để giữ giao diện thẻ trực quan và tinh gọn (chi tiết nơi cấp bằng và thời hạn được xem tại UC-44.2).
+  - **Quick Actions:** Nút "Xem chi tiết" (mở modal chi tiết UC-44.2), nút "Xem phóng to" (mở lightbox trực tiếp) và liên kết "Mở tab mới" để xem tệp gốc trên Cloudinary.
   - **Status Badge:** Huy hiệu hiển thị trạng thái thẩm định theo mã màu tiêu chuẩn:
     - Huy hiệu xanh lá "Đã xác thực" (`APPROVED`): Chứng chỉ đã được Quản trị viên duyệt và hiển thị công khai (BR-011).
     - Huy hiệu vàng "Đang thẩm định" (`PENDING`): Chứng chỉ đang chờ Quản lý kiểm định hồ sơ.
