@@ -4,6 +4,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
@@ -1452,6 +1453,49 @@ export class TrainersService {
       expiryDate: cert.expiryDate,
       status: cert.status,
     }));
+  }
+
+  /**
+   * UC-44.2: View Certificates Detail
+   * Lấy thông tin chi tiết một chứng chỉ chuyên môn của Huấn luyện viên
+   */
+  async getCertificateDetail(
+    userId: string,
+    certId: string,
+  ): Promise<TrainerCertificateDto> {
+    this.logger.log(
+      `[UC-44.2] Fetching certificate detail: ${certId} for user: ${userId}`,
+    );
+
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+      include: {
+        managers: {
+          select: { fullName: true },
+        },
+      },
+    });
+
+    if (!cert) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ yêu cầu (EX-01).');
+    }
+
+    if (cert.trainerId !== userId) {
+      throw new ForbiddenException(
+        'Bạn không có quyền truy cập thông tin chứng chỉ này (EX-02).',
+      );
+    }
+
+    return {
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+      reviewedBy: cert.managers?.fullName || null,
+    };
   }
 
   /**
