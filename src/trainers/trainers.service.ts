@@ -10,6 +10,7 @@ import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { RedisService } from '../redis/redis.service';
 import {
+  account_status_enum,
   cert_status_enum,
   trainer_status_enum,
   customer_package_status_enum,
@@ -43,6 +44,7 @@ import {
   AdminTrainerPaginationDto,
   AdminTrainerSummaryKpiDto,
 } from './dto/admin-trainer-response.dto';
+import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
 
 @Injectable()
 export class TrainersService {
@@ -368,6 +370,172 @@ export class TrainersService {
       packages,
       reviews,
     };
+  }
+
+  /**
+   * UC-55.1: Process Trainer Profile (Manager, Admin)
+   * Primary Actor: Manager
+   * Business Rules: BR-013, BR-014, BR-077
+   * Exceptions: EX-01, EX-02, EX-03, EX-04
+   */
+  async processTrainerApproval(
+    trainerId: string,
+    dto: ProcessTrainerApprovalDto,
+    managerUserId?: string,
+  ) {
+    this.logger.log(
+      `[UC-55.1] Processing trainer profile ID: ${trainerId} with decision: ${dto.status} by manager: ${managerUserId}`,
+    );
+
+    // 1. Kiểm tra tồn tại hồ sơ HLV (EX-01)
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerId },
+      include: {
+        accounts: true,
+        certificates: true,
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+      );
+    }
+
+    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa (EX-02)
+    if (trainer.approval_status !== trainer_status_enum.PENDING) {
+      throw new BadRequestException(
+        `Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: ${trainer.approval_status} (EX-02).`,
+      );
+    }
+
+    // 3. Xử lý theo từng quyết định (APPROVED hoặc REJECTED)
+    if (dto.status === 'REJECTED') {
+      // EX-03: Bắt buộc phải có lý do từ chối
+      if (!dto.reason || !dto.reason.trim()) {
+        throw new BadRequestException(
+          'Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên (EX-03).',
+        );
+      }
+
+      // Thực thi trong Database Transaction
+      await this.prisma.$transaction(async (tx) => {
+        // Cập nhật trạng thái HLV thành REJECTED
+        await tx.trainer.update({
+          where: { id: trainerId },
+          data: {
+            approval_status: trainer_status_enum.REJECTED,
+          },
+        });
+
+        // Cập nhật các chứng chỉ đang PENDING thành REJECTED
+        await tx.trainerCertificate.updateMany({
+          where: {
+            trainerId,
+            status: cert_status_enum.PENDING,
+          },
+          data: {
+            status: cert_status_enum.REJECTED,
+          },
+        });
+      });
+
+      // Gửi email thông báo từ chối đến ứng viên (AF-1)
+      if (trainer.accounts?.email) {
+        try {
+          await this.mailService.sendTrainerRejectionMail(
+            trainer.accounts.email,
+            trainer.fullName,
+            dto.reason.trim(),
+          );
+        } catch (mailError) {
+          this.logger.error(
+            `[UC-55.1] Lỗi gửi email từ chối cho ${trainer.accounts.email}: ${mailError.message}`,
+          );
+        }
+      }
+
+      return {
+        success: true,
+        message: 'Đã từ chối hồ sơ Huấn luyện viên.',
+        trainerId,
+        approvalStatus: 'REJECTED',
+        reason: dto.reason.trim(),
+      };
+    } else {
+      // Quyết định: APPROVED (Chấp nhận)
+      // BR-013: Bắt buộc phải có ít nhất 1 chứng chỉ thể hình đính kèm
+      if (!trainer.certificates || trainer.certificates.length === 0) {
+        throw new BadRequestException(
+          'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt (BR-013).',
+        );
+      }
+
+      // Xác minh mã Quản lý nếu có
+      let verifiedMgrId: string | undefined = undefined;
+      if (managerUserId) {
+        const managerRecord = await this.prisma.manager.findUnique({
+          where: { mgr_id: managerUserId },
+        });
+        if (managerRecord) {
+          verifiedMgrId = managerRecord.mgr_id;
+        }
+      }
+
+      // Thực thi kích hoạt trong Database Transaction (EX-04 / Data Integrity)
+      await this.prisma.$transaction(async (tx) => {
+        // Cập nhật trạng thái HLV thành APPROVED
+        await tx.trainer.update({
+          where: { id: trainerId },
+          data: {
+            approval_status: trainer_status_enum.APPROVED,
+          },
+        });
+
+        // Kích hoạt tài khoản Account thành ACTIVE
+        if (trainer.accounts && trainer.accounts.status !== account_status_enum.ACTIVE) {
+          await tx.account.update({
+            where: { id: trainerId },
+            data: {
+              status: account_status_enum.ACTIVE,
+            },
+          });
+        }
+
+        // BR-014: Tự động phê duyệt các chứng chỉ đính kèm đang ở trạng thái PENDING
+        await tx.trainerCertificate.updateMany({
+          where: {
+            trainerId,
+            status: cert_status_enum.PENDING,
+          },
+          data: {
+            status: cert_status_enum.APPROVED,
+            mgr_id: verifiedMgrId,
+          },
+        });
+      });
+
+      // Gửi email chúc mừng và kích hoạt tài khoản HLV (Step 10)
+      if (trainer.accounts?.email) {
+        try {
+          await this.mailService.sendTrainerApprovalMail(
+            trainer.accounts.email,
+            trainer.fullName,
+          );
+        } catch (mailError) {
+          this.logger.error(
+            `[UC-55.1] Lỗi gửi email chúc mừng cho ${trainer.accounts.email}: ${mailError.message}`,
+          );
+        }
+      }
+
+      return {
+        success: true,
+        message: 'Hồ sơ Huấn luyện viên đã được phê duyệt thành công!',
+        trainerId,
+        approvalStatus: 'APPROVED',
+      };
+    }
   }
 
   /**

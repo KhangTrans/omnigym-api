@@ -31,6 +31,7 @@ import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
 import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
 import { AdminTrainerQueryDto } from './dto/admin-trainer-query.dto';
 import { AdminTrainerListResponseDto } from './dto/admin-trainer-response.dto';
+import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -140,6 +141,55 @@ export class TrainersController {
     @Param('id') id: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getAdminTrainerDetail(id);
+  }
+
+  /**
+   * UC-55.1: Process Trainer Profile (Manager, Admin)
+   * Primary Actor: Manager, Admin
+   * Business Rules: BR-013, BR-014, BR-077
+   * Exceptions: EX-01, EX-02, EX-03, EX-04
+   */
+  @Patch('admin/:id/approval')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xét duyệt hồ sơ Huấn luyện viên (UC-55.1: Process Trainer Profile)',
+    description:
+      'Cho phép Manager hoặc Admin phê duyệt hoặc từ chối hồ sơ ứng viên Huấn luyện viên. Khi duyệt, kích hoạt tài khoản ACTIVE và tự động phê duyệt chứng chỉ thể hình đính kèm (BR-014).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của Huấn luyện viên (UUID)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xét duyệt hồ sơ Huấn luyện viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu không hợp lệ hoặc thiếu lý do từ chối (EX-03) hoặc hồ sơ đã được xử lý trước đó (EX-02).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (EX-01).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không đủ quyền hạn truy cập (chỉ dành cho Manager và Admin).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ huấn luyện viên (EX-01).',
+  })
+  async processTrainerApproval(
+    @Param('id') id: string,
+    @Body() dto: ProcessTrainerApprovalDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.processTrainerApproval(id, dto, userId);
   }
 
   /**
