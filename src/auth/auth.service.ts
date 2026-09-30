@@ -138,15 +138,7 @@ export class AuthService {
     }
 
     // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
-    // Lưu ý: Huấn luyện viên PENDING được phép đăng nhập để xem thông tin hồ sơ và tiến độ xét duyệt (không vào Dashboard)
-    if (account.trainers) {
-      if (account.trainers.approval_status === 'REJECTED') {
-        throw new UnauthorizedException(
-          'Rất tiếc, hồ sơ đăng ký Huấn luyện viên của bạn đã bị từ chối.',
-        );
-      }
-    }
-
+    // Lưu ý: Huấn luyện viên PENDING và REJECTED được phép đăng nhập để xem thông tin hồ sơ, kiểm tra lý do từ chối hoặc cập nhật nộp lại hồ sơ (điều hướng tới /trainer/profile thay vì Dashboard)
     const userInfo = this.extractAccountInfo(account);
 
     // 3. Tạo cặp token

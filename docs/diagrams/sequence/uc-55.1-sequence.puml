@@ -1,0 +1,149 @@
+@startuml uc_55_1_sequence
+title UC-55.1: Process Trainer Profile - Sequence Diagram
+
+skinparam shadowing false
+skinparam monochrome false
+skinparam defaultFontName Arial
+skinparam roundcorner 8
+
+actor "Manager / Admin" as User
+boundary "TrainerDetailModal\n(Next.js UI)" as UI
+boundary "TrainersController\n(NestJS)" as Controller
+control "JwtAuthGuard &\nRolesGuard" as Guard
+control "TrainersService" as Service
+control "MailService" as Mail
+participant "TrainerRepository\n(Prisma)" as Repo
+participant "Trainer & Certificates\n(Model)" as Model
+database "PostgreSQL\nDatabase" as DB
+
+User -> UI : 1. Xem chi tiết hồ sơ HLV chờ duyệt và nhấp "Chấp Nhận" hoặc "Từ chối"
+activate UI
+
+alt Nhấp "Chấp Nhận" (Normal Flow)
+    UI -> UI : 2a. Mở hộp thoại xác nhận phê duyệt hồ sơ
+    User -> UI : 3a. Nhấp "Xác nhận duyệt"
+else Nhấp "Từ chối" (AF-1)
+    UI -> UI : 2b. Mở hộp thoại từ chối, yêu cầu nhập lý do
+    User -> UI : 3b. Nhập lý do từ chối và nhấp "Xác nhận từ chối"
+end
+
+UI -> Controller : 4. PATCH /api/trainers/admin/:id/approval { status, reason }
+activate Controller
+
+Controller -> Guard : 5. canActivate(context)
+activate Guard
+
+alt Phiên đăng nhập không hợp lệ hoặc không có quyền (Invalid Session / Forbidden)
+    Guard --> Controller : 6. Ném lỗi 401 Unauthorized hoặc 403 Forbidden
+    Controller --> UI : 7. Trả về mã lỗi 401 / 403
+    UI --> User : 8. Hiển thị thông báo từ chối truy cập
+else Xác thực & Phân quyền thành công (Valid Session & Role MANAGER / SYSTEM_ADMIN)
+    Guard --> Controller : 9. Cho phép tiếp tục thực thi request
+    deactivate Guard
+
+    Controller -> Service : 10. processTrainerApproval(trainerId, dto, userId)
+    activate Service
+
+    Service -> Repo : 11. findUnique(trainerId, include: accounts, certificates)
+    activate Repo
+    Repo -> Model : 12. Query trainer with accounts and certificates
+    activate Model
+    Model -> DB : 13. SELECT * FROM trainers WHERE trn_id = trainerId
+    activate DB
+    DB --> Model : 14. Trả về bản ghi HLV và chứng chỉ
+    deactivate DB
+    Model --> Repo : 15. Trainer entity
+    deactivate Model
+    Repo --> Service : 16. Trainer record
+
+    alt Không tìm thấy hồ sơ HLV (EX-01)
+        Service --> Controller : 17. Ném lỗi 404 Không tìm thấy hồ sơ HLV
+        Controller --> UI : 18. Trả về 404 Not Found
+        UI --> User : 19. Thông báo hồ sơ không tồn tại
+    else Hồ sơ đã được xử lý trước đó (EX-02)
+        Service --> Controller : 20. Ném lỗi 400 Hồ sơ đã được xử lý trước đó
+        Controller --> UI : 21. Trả về 400 Bad Request
+        UI --> User : 22. Thông báo hồ sơ đã được duyệt hoặc từ chối trước đó
+    else Trạng thái là PENDING (Hợp lệ)
+        alt Quyết định: Từ chối (status == 'REJECTED')
+            alt Thiếu lý do từ chối (EX-03)
+                Service --> Controller : 23. Ném lỗi 400 Vui lòng cung cấp lý do từ chối
+                Controller --> UI : 24. Trả về 400 Bad Request
+                UI --> User : 25. Báo lỗi yêu cầu nhập lý do từ chối
+            else Đã có lý do từ chối
+                Service -> Repo : 26. $transaction(update trainer, certificates)
+                activate Repo
+                Repo -> Model : 27. UPDATE trainers SET approval_status = 'REJECTED'
+                activate Model
+                Model -> DB : 28. Cập nhật trạng thái HLV thành REJECTED
+                activate DB
+                DB --> Model : 29. OK
+                deactivate DB
+
+                Model -> DB : 30. UPDATE trainer_certificates SET status = 'REJECTED' WHERE trn_id = trainerId AND status = 'PENDING'
+                activate DB
+                DB --> Model : 31. OK
+                deactivate DB
+                deactivate Model
+                Repo --> Service : 32. Transaction committed thành công
+                deactivate Repo
+
+                opt Có email của HLV
+                    Service -> Mail : 33. sendTrainerRejectionMail(email, fullName, reason)
+                    activate Mail
+                    Mail --> Service : 34. Gửi email thông báo từ chối kèm lý do
+                    deactivate Mail
+                end
+
+                Service --> Controller : 35. Trả về kết quả từ chối thành công
+            end
+        else Quyết định: Chấp nhận (status == 'APPROVED')
+            alt Hồ sơ không có chứng chỉ thể hình nào (BR-013)
+                Service --> Controller : 36. Ném lỗi 400 Yêu cầu tối thiểu một chứng chỉ thể hình hợp lệ
+                Controller --> UI : 37. Trả về 400 Bad Request
+                UI --> User : 38. Báo lỗi hồ sơ chưa có chứng chỉ hợp lệ
+            else Đạt chuẩn chứng chỉ thể hình
+                Service -> Repo : 39. $transaction(update trainer, account, certificates)
+                activate Repo
+                Repo -> Model : 40. UPDATE trainers SET approval_status = 'APPROVED'
+                activate Model
+                Model -> DB : 41. Cập nhật trạng thái HLV thành APPROVED
+                activate DB
+                DB --> Model : 42. OK
+                deactivate DB
+
+                Model -> DB : 43. UPDATE accounts SET status = 'ACTIVE' WHERE id = trainerId
+                activate DB
+                DB --> Model : 44. OK
+                deactivate DB
+
+                Model -> DB : 45. UPDATE trainer_certificates SET status = 'APPROVED', mgr_id = verifiedMgrId WHERE trn_id = trainerId AND status = 'PENDING'
+                activate DB
+                DB --> Model : 46. OK
+                deactivate DB
+                deactivate Model
+                Repo --> Service : 47. Transaction committed thành công
+                deactivate Repo
+
+                opt Có email của HLV
+                    Service -> Mail : 48. sendTrainerApprovalMail(email, fullName)
+                    activate Mail
+                    Mail --> Service : 49. Gửi email chúc mừng và kích hoạt tài khoản
+                    deactivate Mail
+                end
+
+                Service --> Controller : 50. Trả về kết quả phê duyệt thành công
+            end
+        end
+
+        Controller --> UI : 51. Trả về 200 OK + JSON (kết quả xét duyệt)
+        deactivate Service
+        deactivate Controller
+
+        UI -> UI : 52. Cập nhật trạng thái HLV, ẩn 2 nút Chấp nhận/Từ chối, làm mới danh sách
+        UI --> User : 53. Hiển thị thông báo Toast thành công
+        deactivate UI
+    end
+end
+
+@enduml

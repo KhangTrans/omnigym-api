@@ -11,6 +11,7 @@ import { TrainersModule } from './trainers/trainers.module';
 import { PackagesModule } from './packages/packages.module';
 import { FitnessModule } from './fitness/fitness.module';
 import { ExercisesModule } from './exercises/exercises.module';
+import { KycModule } from './kyc/kyc.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ExercisesModule } from './exercises/exercises.module';
     PackagesModule,
     FitnessModule,
     ExercisesModule,
+    KycModule,
   ],
   controllers: [AppController],
   providers: [AppService],
