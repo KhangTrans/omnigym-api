@@ -143,7 +143,7 @@ export class ExercisesService {
       where.isCustom = query.isCustom === 'true';
     }
 
-    const [total, items] = await Promise.all([
+    const [total, items, standardCount, withVideoCount] = await Promise.all([
       this.prisma.exercise.count({ where }),
       this.prisma.exercise.findMany({
         where,
@@ -169,11 +169,25 @@ export class ExercisesService {
           },
         },
       }),
+      this.prisma.exercise.count({
+        where: {
+          ...where,
+          isCustom: false,
+        },
+      }),
+      this.prisma.exercise.count({
+        where: {
+          ...where,
+          videoUrl: { not: null },
+        },
+      }),
     ]);
 
     return {
       data: items,
       total,
+      standardCount,
+      withVideoCount,
       page,
       limit,
       totalPages: Math.ceil(total / limit),

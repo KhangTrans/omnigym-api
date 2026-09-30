@@ -11,7 +11,7 @@ participant "ExerciseRepository" as Repo
 participant "Exercise" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Access edit page (/admin/exercises/:id/edit)
+User -> Boundary : 1. Access Edit Page (/admin/exercises/:id/edit)
 activate User
 activate Boundary
 
@@ -24,36 +24,30 @@ deactivate Router
 
 Router -> Controller : 4. getExerciseById(id)
 activate Controller
-
 Controller -> Service : 5. getExerciseById(id)
 activate Service
 
-Service -> Repo : 6. findUnique({ where: { id }, include: { accounts: ... } })
+Service -> Repo : 6. findUnique({ where: { id } })
 activate Repo
-
 Repo -> Model : 7. Query Exercise By ID
 activate Model
-
-Model -> DB : 8. Execute SELECT ex_id, name, muscle_group, equipment, video_url, instruction, is_custom, acc_id FROM exercises WHERE ex_id = :id LIMIT 1
+Model -> DB : 8. Execute Select Query
 activate DB
-
 DB --> Model : 9. Return Exercise Record / Null
 deactivate DB
-
-Model --> Repo : 10. Return Exercise Entity / Null
+Model --> Repo : 10. Return Exercise Record / Null
 deactivate Model
-
 Repo --> Service : 11. Return Exercise Entity / Null
 deactivate Repo
 
-alt [Exercise Not Found (EX-01)]
-    Service --> Controller : 11.1. Throw NotFoundException ("Không tìm thấy thông tin bài tập...")
+alt [Exercise Not Found]
+    Service --> Controller : 11.1. Throw NotFoundException ("Exercise not found")
     deactivate Service
-    Controller --> Router : 11.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    Controller --> Router : 11.1.1. Return 404 Not Found
     deactivate Controller
     Router --> Boundary : 11.1.2. Forward 404 Error Response
     deactivate Router
-    Boundary --> User : 11.1.3. Display Error Alert & Redirect to List (EX-01)
+    Boundary --> User : 11.1.3. Display Error Alert & Redirect to List
     deactivate Boundary
     deactivate User
 
@@ -62,52 +56,47 @@ else [Exercise Exists]
     deactivate Service
     Controller --> Router : 11.2.1. Return 200 OK (Exercise Data)
     deactivate Controller
-    Router --> Boundary : 11.2.2. Forward 200 OK JSON Data
+    Router --> Boundary : 11.2.2. Forward 200 OK Response
     deactivate Router
-    Boundary --> User : 11.2.3. Populate Edit Form & Display Current Video
+    Boundary --> User : 11.2.3. Populate Edit Form & Display Video
     deactivate Boundary
     deactivate User
 end
 
 opt [Optional New Video Upload]
-    User -> Boundary : 12. Select new video file (MP4, WEBM, MOV <= 50MB)
+    User -> Boundary : 12. Select New Video File
     activate User
     activate Boundary
 
-    Boundary -> Boundary : 12.1. Validate video format & size (Client)
+    Boundary -> Boundary : 12.1. Validate Video Format & Size (Client)
     activate Boundary
     deactivate Boundary
 
-    Boundary -> Router : 13. POST /api/exercises/upload-video (file / Base64 video)
+    Boundary -> Router : 13. POST /api/exercises/upload-video (file)
     activate Router
 
-    Router -> Router : 14. Execute ValidationPipe (File / UploadExerciseVideoDto)
+    Router -> Router : 14. Execute ValidationPipe (UploadVideo)
     activate Router
     deactivate Router
 
-    Router -> Controller : 15. uploadVideo(file, dto)
+    Router -> Controller : 15. uploadVideo(file)
     activate Controller
-
     Controller -> Service : 16. uploadExerciseVideo(fileData, folder)
     activate Service
 
-    Service -> Cloudinary : 17. uploadVideo(fileData, 'omnigym/exercises/videos')
+    Service -> Cloudinary : 17. uploadVideo(fileData, folder)
     activate Cloudinary
-
-    Cloudinary -> Cloudinary : 17.1. Generate HMAC Signature & Call Cloudinary API
+    Cloudinary -> Cloudinary : 17.1. Generate Signature & Call API
     activate Cloudinary
     deactivate Cloudinary
-
-    Cloudinary --> Service : 17.2. Return Secure HTTPS URL (secure_url)
+    Cloudinary --> Service : 17.2. Return Secure URL
     deactivate Cloudinary
 
     Service --> Controller : 18. Return { videoUrl }
     deactivate Service
-
     Controller --> Router : 19. Return 201 Created { videoUrl }
     deactivate Controller
-
-    Router --> Boundary : 20. Forward 201 Created (videoUrl)
+    Router --> Boundary : 20. Forward 201 Created Response
     deactivate Router
 
     Boundary --> User : 21. Update Video Preview & Upload Success Toast
@@ -115,17 +104,13 @@ opt [Optional New Video Upload]
     deactivate User
 end
 
-User -> Boundary : 22. Edit exercise info & Submit "Lưu Thay Đổi"
+User -> Boundary : 22. Submit Update Exercise Form
 activate User
 activate Boundary
 
 Boundary -> Boundary : 23. Validate Form Data (Client)
 activate Boundary
 deactivate Boundary
-
-opt [Invalid Form Data]
-    Boundary --> User : 23.1. Highlight Errors & Display Alert
-end
 
 Boundary -> Router : 24. PATCH /api/exercises/{id} (UpdateExerciseDto)
 activate Router
@@ -141,100 +126,81 @@ end
 
 Router -> Controller : 26. updateExercise(id, dto, managerAccountId)
 activate Controller
-
 Controller -> Service : 27. updateExercise(id, dto, managerAccountId)
 activate Service
 
 Service -> Repo : 28. findUnique({ where: { id } })
 activate Repo
-
 Repo -> Model : 29. Query Exercise By ID
 activate Model
-
-Model -> DB : 30. Execute SELECT ex_id, name FROM exercises WHERE ex_id = :id LIMIT 1
+Model -> DB : 30. Execute Select Query
 activate DB
-
 DB --> Model : 31. Return Exercise Record / Null
 deactivate DB
-
-Model --> Repo : 32. Return Exercise Entity / Null
+Model --> Repo : 32. Return Exercise Record / Null
 deactivate Model
-
 Repo --> Service : 33. Return Existing Exercise / Null
 deactivate Repo
 
-alt [Exercise Not Found (EX-01)]
-    Service --> Controller : 33.1. Throw NotFoundException ("Không tìm thấy thông tin bài tập cần cập nhật.")
+alt [Exercise Not Found]
+    Service --> Controller : 33.1. Throw NotFoundException ("Exercise not found")
     deactivate Service
-    Controller --> Router : 33.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    Controller --> Router : 33.1.1. Return 404 Not Found
     deactivate Controller
     Router --> Boundary : 33.1.2. Forward 404 Error Response
     deactivate Router
-    Boundary --> User : 33.1.3. Display Error Alert (EX-01)
+    Boundary --> User : 33.1.3. Display Error Alert
     deactivate Boundary
     deactivate User
 
 else [Exercise Exists]
     opt [Exercise Name Changed]
-        Service -> Repo : 33.2. findFirst({ where: { id: { not: id }, name: trimmedName (insensitive) } })
+        Service -> Repo : 33.2. findDuplicateName(trimmedName, id)
         activate Repo
-
         Repo -> Model : 33.2.1. Query Duplicate Exercise Name
         activate Model
-
-        Model -> DB : 33.2.2. Execute SELECT ex_id, name FROM exercises WHERE ex_id != :id AND LOWER(name) = LOWER(:name) LIMIT 1
+        Model -> DB : 33.2.2. Execute Select Query
         activate DB
-
-        DB --> Model : 33.2.3. Return Duplicate Record / Null
+        DB --> Model : 33.2.3. Return Matching Record / Null
         deactivate DB
-
-        Model --> Repo : 33.2.4. Return Duplicate Entity / Null
+        Model --> Repo : 33.2.4. Return Duplicate Record / Null
         deactivate Model
-
         Repo --> Service : 33.2.5. Return Duplicate Exercise / Null
         deactivate Repo
     end
 
-    alt [Duplicate Exercise Name (EX-03)]
-        Service --> Controller : 33.3. Throw ConflictException ("Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.")
+    alt [Duplicate Exercise Name]
+        Service --> Controller : 33.3. Throw ConflictException ("Tên bài tập đã tồn tại")
         deactivate Service
-        Controller --> Router : 33.3.1. Propagate to NestJS Filter -> Return 409 Conflict
+        Controller --> Router : 33.3.1. Return 409 Conflict
         deactivate Controller
         Router --> Boundary : 33.3.2. Forward 409 Conflict Response
         deactivate Router
-        Boundary --> User : 33.3.3. Display Duplicate Name Alert (Keep Form Data)
+        Boundary --> User : 33.3.3. Display Duplicate Name Alert
         deactivate Boundary
         deactivate User
 
-    else [Valid Data & Name Unique]
-        Service -> Repo : 33.4. update({ where: { id }, data: updateData })
+    else [Exercise Name Unique & Valid]
+        Service -> Repo : 33.4. update(id, updateData)
         activate Repo
-
         Repo -> Model : 33.4.1. Update Exercise Record
         activate Model
-
-        Model -> DB : 33.4.2. Execute UPDATE exercises SET name = :name, muscle_group = :mg, equipment = :eq, video_url = :url, instruction = :ins WHERE ex_id = :id
+        Model -> DB : 33.4.2. Execute Update Query
         activate DB
-
         DB --> Model : 33.4.3. Return Updated Record
         deactivate DB
-
         Model --> Repo : 33.4.4. Return Updated Exercise Entity
         deactivate Model
-
         Repo --> Service : 33.4.5. Return Updated Exercise Entity
         deactivate Repo
 
         Service --> Controller : 33.4.6. Return Updated Exercise Entity
         deactivate Service
-
         Controller --> Router : 33.4.7. Return 200 OK (Updated Exercise Data)
         deactivate Controller
-
         Router --> Boundary : 33.4.8. Forward 200 OK Response
         deactivate Router
-
-        Boundary --> User : 33.4.9. Display Success Toast & Redirect to /admin/exercises/:id
+        Boundary --> User : 33.4.9. Display Success Toast & Redirect to Detail
         deactivate Boundary
         deactivate User
     end
