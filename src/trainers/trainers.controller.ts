@@ -289,6 +289,35 @@ export class TrainersController {
   }
 
   /**
+   * UC-44.2: View Certificates Detail
+   * Xem thông tin chi tiết một chứng chỉ chuyên môn
+   */
+  @Get('certificates/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Xem chi tiết chứng chỉ của Huấn luyện viên (UC-44.2)',
+    description:
+      'Truy vấn thông tin chi tiết một văn bằng/chứng chỉ thể hình, bao gồm đơn vị cấp, ngày cấp, hạn dùng, trạng thái và người duyệt.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh chứng chỉ (UUID)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Chi tiết chứng chỉ của Huấn luyện viên.',
+    type: TrainerCertificateDto,
+  })
+  async getCertificateDetail(
+    @CurrentUser('sub') userId: string,
+    @Param('id') certId: string,
+  ): Promise<TrainerCertificateDto> {
+    return this.trainersService.getCertificateDetail(userId, certId);
+  }
+
+  /**
    * Bổ sung chứng chỉ chuyên môn
    */
   @Post('certificates')
