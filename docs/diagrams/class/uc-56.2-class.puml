@@ -1,0 +1,75 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class FacilityListPage {
+    -selectedFacilityId: string
+    -isDeleting: boolean
+    +handleConfirmDelete(id: string): Promise<void>
+    +showDeleteModal(id: string): void
+}
+
+' --- ROUTERS ---
+class FacilitiesRouter <<Router>> {
+    -facilitiesController: FacilitiesController
+    +deleteFacility(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class FacilitiesController <<Controller>> {
+    -facilitiesService: FacilitiesService
+    +deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
+}
+
+' --- SERVICES ---
+class FacilitiesService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +facility: FacilityDelegate
+}
+
+' --- MODELS ---
+class Facility <<Model>> {
+    +id: string
+    +name: string
+    +serialNumber: string
+    +status: facility_status_enum
+    +isDeleted: boolean
+    +mgrId: string
+    +updatedAt: Date
+}
+
+' --- DTOs ---
+class FacilityActionResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: Facility
+}
+
+' --- ENUMS ---
+enum facility_status_enum <<enumeration>> {
+    AVAILABLE
+    MAINT
+    DECOMMISSIONED
+}
+
+' --- RELATIONSHIPS ---
+FacilityListPage ..> FacilitiesRouter : invokes
+FacilitiesRouter --> FacilitiesController
+FacilitiesController --> FacilitiesService
+FacilitiesService --> PrismaService
+PrismaService ..> Facility
+Facility o-- facility_status_enum
+
+FacilitiesController ..> FacilityActionResponseDto
+FacilitiesService ..> FacilityActionResponseDto
+
+@enduml

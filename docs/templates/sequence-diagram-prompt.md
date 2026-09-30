@@ -177,6 +177,10 @@ Khi dùng `activate`/`deactivate` thủ công:
 ### 3.2. Mẫu chuẩn theo UC-53.3 / UC-53.4 (Khắc phục hoàn toàn lỗi lifeline và đứt cụt flow)
 
 Dưới đây là mẫu chuẩn thực tế được trích xuất từ `UC-53.4: Update Membership Package` và `UC-53.3: Create Membership Package`, minh họa đầy đủ:
+<<<<<<< HEAD
+=======
+
+>>>>>>> main
 - Bỏ qua các bước xác thực JWT/Role vì đó là **Pre-conditions** của Use Case.
 - Giữ vững lifeline của `Boundary` và `User` không bị đóng sớm trong suốt quá trình.
 - Áp dụng cấu trúc 4 tầng chuẩn: `Service → Repository → Model → Database`.
@@ -331,15 +335,21 @@ else User Active & Success [Success Branch]
 end
 @enduml
 ```
+<<<<<<< HEAD
+=======
+
+>>>>>>> main
     deactivate Controller
     Router --> Boundary : 4.3.2. Forward Success Response
     deactivate Router
     Boundary --> User : 4.3.3. Render Updated Profile
     deactivate Boundary
     deactivate User
+
 end
 @enduml
-```
+
+````
 
 ---
 
@@ -380,7 +390,7 @@ Ví dụ Page trực tiếp xử lý form:
 
 ```plantuml
 participant "ProfilePage" as Boundary
-```
+````
 
 Ví dụ form con mới thực sự xử lý sự kiện và gọi API:
 

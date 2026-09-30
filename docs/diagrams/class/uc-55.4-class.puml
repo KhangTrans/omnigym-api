@@ -1,0 +1,169 @@
+@startuml uc_55_4_class
+title UC-55.4: View Trainers Detail - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS UI COMPONENTS ---
+class AdminTrainersPage {
+  - trainers: AdminTrainerItem[]
+  - selectedTrainer: TrainerDetailData
+  - isDetailModalOpen: boolean
+  - isDetailLoading: boolean
+  + handleViewDetail(trainerId: string): Promise<void>
+}
+
+class TrainerDetailModal {
+  - activeTab: string
+  + trainer: TrainerDetailData
+  + isOpen: boolean
+  + onClose(): void
+  + formatDate(dateStr: string): string
+}
+
+' --- CONTROLLERS ---
+class TrainersController {
+  - trainersService: TrainersService
+  + getAdminTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
+}
+
+' --- GUARDS ---
+class JwtAuthGuard {
+  + canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard {
+  + canActivate(context: ExecutionContext): boolean
+}
+
+' --- SERVICES ---
+class TrainersService {
+  - prisma: PrismaService
+  + getAdminTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
+}
+
+' --- MODELS / ENTITIES ---
+class Trainer {
+  + id: String
+  + fullName: String
+  + specialization: String
+  + experience_years: Int
+  + bio: String
+  + identity_number: String
+  + identity_card_front: String
+  + identity_card_back: String
+  + ratingAvg: Decimal
+  + approval_status: trainer_status_enum
+}
+
+class Account {
+  + id: String
+  + email: String
+  + phone: String
+  + avatarUrl: String
+  + status: account_status_enum
+  + createdAt: DateTime
+}
+
+class TrainerCertificate {
+  + id: String
+  + trn_id: String
+  + certificate_name: String
+  + issuingOrg: String
+  + certificate_url: String
+  + issueDate: DateTime
+  + expiryDate: DateTime
+  + status: cert_status_enum
+}
+
+class TrainerReview {
+  + id: String
+  + trainerId: String
+  + customerId: String
+  + rating: Int
+  + comment: String
+  + reply_comment: String
+  + createdAt: DateTime
+}
+
+class WorkoutSession {
+  + id: String
+  + trn_id: String
+  + status: session_status_enum
+}
+
+class CustomerPackage {
+  + id: String
+  + trn_id: String
+  + cus_id: String
+  + status: customer_package_status_enum
+}
+
+' --- DTOs ---
+class TrainerProfileResponseDto {
+  + id: string
+  + fullName: string
+  + email: string
+  + phone: string
+  + avatarUrl: string
+  + specialization: string
+  + experienceYears: number
+  + bio: string
+  + approvalStatus: string
+  + ratingAvg: number
+  + reviewCount: number
+  + completedSessions: number
+  + activeClients: number
+  + joinedDate: Date
+  + certificates: TrainerCertificateDto[]
+  + packages: TrainerPackageDto[]
+  + reviews: TrainerReviewDto[]
+}
+
+class TrainerCertificateDto {
+  + id: string
+  + name: string
+  + issuer: string
+  + certificateUrl: string
+  + issueDate: Date
+  + expiryDate: Date
+  + status: string
+}
+
+class TrainerReviewDto {
+  + id: string
+  + customerName: string
+  + customerAvatar: string
+  + rating: number
+  + comment: string
+  + replyComment: string
+  + createdAt: Date
+}
+
+' --- RELATIONSHIPS ---
+AdminTrainersPage *-- TrainerDetailModal : "Embeds"
+AdminTrainersPage ..> TrainersController : "HTTP GET /api/trainers/admin/:id"
+TrainersController ..> JwtAuthGuard : "Guarded by"
+TrainersController ..> RolesGuard : "Guarded by"
+TrainersController --> TrainersService : "Invokes"
+TrainersController ..> TrainerProfileResponseDto : "Returns"
+TrainersService ..> TrainerProfileResponseDto : "Constructs"
+TrainersService ..> Trainer : "Queries"
+TrainersService ..> Account : "Queries"
+TrainersService ..> TrainerCertificate : "Queries"
+TrainersService ..> TrainerReview : "Queries"
+TrainersService ..> WorkoutSession : "Counts completed"
+TrainersService ..> CustomerPackage : "Counts active clients"
+
+Trainer "1" -- "1" Account : "Extends ISA"
+Trainer "1" -- "0..*" TrainerCertificate : "Has"
+Trainer "1" -- "0..*" TrainerReview : "Receives"
+Trainer "1" -- "0..*" WorkoutSession : "Conducts"
+Trainer "1" -- "0..*" CustomerPackage : "Assigned to"
+
+TrainerProfileResponseDto *-- "0..*" TrainerCertificateDto : "Contains"
+TrainerProfileResponseDto *-- "0..*" TrainerReviewDto : "Contains"
+
+@enduml

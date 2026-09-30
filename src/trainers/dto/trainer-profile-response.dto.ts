@@ -102,6 +102,22 @@ export class TrainerProfileResponseDto {
   @ApiProperty({ example: 'APPROVED' })
   approvalStatus: string;
 
+  @ApiPropertyOptional({ example: '001099012345', nullable: true })
+  identityNumber?: string | null;
+
+  @ApiPropertyOptional({
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_front.jpg',
+    nullable: true,
+  })
+  identityCardFront?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_back.jpg',
+    nullable: true,
+  })
+  identityCardBack?: string | null;
+
   @ApiProperty({
     example: 4.8,
     description: 'BR-011: Điểm đánh giá trung bình',

@@ -1,0 +1,182 @@
+@startuml uc_11_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES ---
+class RegisterTrainerPage {
+    -fullName: string
+    -email: string
+    -phone: string
+    -password: string
+    -avatarUrl: string
+    -identityNumber: string
+    -identityCardFront: string
+    -identityCardBack: string
+    -specialization: string
+    -experienceYears: number
+    -bio: string
+    -certificates: CertificateItem[]
+    -isEmailVerified: boolean
+    -isKycVerified: boolean
+    -loading: boolean
+    +handleSubmit(e: FormEvent): Promise<void>
+    +goToStep(step: number): void
+    +handleCertFile(id: string, e: ChangeEvent): Promise<void>
+    +uploadImage(file: File, folder: string): Promise<string>
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -trainersController: TrainersController
+    +postRegister(req: Request, res: Response): Promise<void>
+}
+
+' --- PIPES ---
+class ValidationPipe <<Pipe>> {
+    +transform(value: any, metadata: ArgumentMetadata): Promise<any>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +registerTrainer(dto: RegisterTrainerDto): Promise<any>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    -mailService: MailService
+    -redisService: RedisService
+    -cloudinaryService: CloudinaryService
+    -logger: Logger
+    +registerTrainer(dto: RegisterTrainerDto): Promise<any>
+}
+
+class MailService <<Service>> {
+    +sendTrainerApplicationConfirmationMail(email: string, fullName: string): Promise<void>
+}
+
+class RedisService <<Service>> {
+    +get(key: string): Promise<any>
+    +set(key: string, value: any, ttl?: number): Promise<void>
+    +del(key: string): Promise<void>
+}
+
+class CloudinaryService <<Service>> {
+    +uploadImage(fileData: string, folder: string): Promise<string>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    +account: AccountDelegate
+    +trainer: TrainerDelegate
+    +trainerCertificate: TrainerCertificateDelegate
+    +$transaction(fn: Function): Promise<any>
+}
+
+' --- MODELS ---
+class Account <<Model>> {
+    +id: string
+    +email: string
+    +phone: string
+    +passwordHash: string
+    +avatarUrl: string
+    +status: account_status_enum
+    +createdAt: Date
+    +updatedAt: Date
+}
+
+class Trainer <<Model>> {
+    +id: string
+    +fullName: string
+    +specialization: string
+    +experience_years: number
+    +bio: string
+    +identity_number: string
+    +identity_card_front: string
+    +identity_card_back: string
+    +approval_status: trainer_status_enum
+    +ratingAvg: number
+}
+
+class TrainerCertificate <<Model>> {
+    +id: string
+    +trainerId: string
+    +certificate_name: string
+    +issuingOrg: string
+    +certificate_url: string
+    +issueDate: Date
+    +expiryDate: Date
+    +status: cert_status_enum
+}
+
+' --- DTOs ---
+class RegisterTrainerDto <<DTO>> {
+    +fullName: string
+    +email: string
+    +phone: string
+    +password: string
+    +otp?: string
+    +specialization?: string
+    +experience_years?: number
+    +bio?: string
+    +avatarUrl?: string
+    +identity_number?: string
+    +identity_card_front?: string
+    +identity_card_back?: string
+    +certificates: CreateTrainerCertificateDto[]
+}
+
+class CreateTrainerCertificateDto <<DTO>> {
+    +certificate_name: string
+    +issuingOrg: string
+    +certificate_url?: string
+    +issueDate: string
+    +expiryDate?: string
+}
+
+' --- ENUMS ---
+enum trainer_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum cert_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum account_status_enum <<enumeration>> {
+    ACTIVE
+    LOCKED
+}
+
+' --- RELATIONSHIPS ---
+RegisterTrainerPage ..> TrainersRouter : calls /api/trainers/register
+TrainersRouter --> ValidationPipe : validates DTO
+TrainersRouter --> TrainersController : invokes
+TrainersController --> TrainersService : delegates
+TrainersService --> PrismaService : reads/writes DB
+TrainersService --> MailService : dispatches confirmation email
+TrainersService --> RedisService : reads eKYC cached data
+TrainersService --> CloudinaryService : uploads images
+PrismaService ..> Account : manages
+PrismaService ..> Trainer : manages
+PrismaService ..> TrainerCertificate : manages
+
+Account "1" -- "1" Trainer : 1-to-1 relation (id = trn_id)
+Trainer "1" *-- "1..*" TrainerCertificate : has certificates
+Trainer o-- trainer_status_enum : approval_status
+TrainerCertificate o-- cert_status_enum : status
+Account o-- account_status_enum : status
+
+TrainersRouter ..> RegisterTrainerDto
+TrainersController ..> RegisterTrainerDto
+TrainersService ..> RegisterTrainerDto
+RegisterTrainerDto *-- "1..*" CreateTrainerCertificateDto
+
+@enduml

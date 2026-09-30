@@ -14,6 +14,7 @@ import {
   PackageResponseDto,
 } from './dto/package-response.dto';
 import { CreateTrainerPackageDto } from './dto/create-trainer-package.dto';
+import { UpdateTrainerPackageDto } from './dto/update-trainer-package.dto';
 import { TrainerPackageQueryDto } from './dto/trainer-package-query.dto';
 import { package_type_enum, trainer_tier_enum } from '@prisma/client';
 
@@ -37,7 +38,9 @@ export class PackagesService {
     if (days >= 30) {
       const months = Math.floor(days / 30);
       const remainingDays = days % 30;
-      return remainingDays > 0 ? `${months} tháng ${remainingDays} ngày` : `${months} tháng`;
+      return remainingDays > 0
+        ? `${months} tháng ${remainingDays} ngày`
+        : `${months} tháng`;
     }
     return `${days} ngày`;
   }
@@ -46,7 +49,9 @@ export class PackagesService {
    * UC-03: View Package List (Public - Guest & Customer)
    * Lấy danh sách tất cả các gói tập/thẻ hội viên đang mở bán (isActive = true)
    */
-  async getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]> {
+  async getActivePackages(
+    query: PackageQueryDto,
+  ): Promise<PackageResponseDto[]> {
     this.logger.log(
       `[UC-03] Tra cứu danh mục gói tập đang hoạt động - Filter type: ${query.type || 'ALL'}, search: ${query.search || 'NONE'}`,
     );
@@ -105,7 +110,9 @@ export class PackagesService {
 
     // 100% dữ liệu thực tế từ Database do Admin quản lý - Tuyệt đối không dùng dữ liệu cứng (fallback)
     const description = pkg.description?.trim() || undefined;
-    const benefits = Array.isArray(pkg.benefits) ? (pkg.benefits as string[]) : [];
+    const benefits = Array.isArray(pkg.benefits)
+      ? (pkg.benefits as string[])
+      : [];
     const facilityPrivileges = Array.isArray(pkg.facilityPrivileges)
       ? (pkg.facilityPrivileges as string[])
       : [];
@@ -192,7 +199,8 @@ export class PackagesService {
         totalSessions: dto.totalSessions ?? 0,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
         description: dto.description?.trim() || null,
-        benefits: dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
+        benefits:
+          dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
         facilityPrivileges:
           dto.facilityPrivileges && dto.facilityPrivileges.length > 0
             ? dto.facilityPrivileges
@@ -201,7 +209,7 @@ export class PackagesService {
     });
 
     this.logger.log(
-      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa tạo gói thẻ hội viên: "${newPackage.name}" (ID: ${newPackage.id}, Giá: ${newPackage.price} VND, Thời hạn: ${newPackage.durationDays} ngày).`,
+      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa tạo gói thẻ hội viên: "${newPackage.name}" (ID: ${newPackage.id}, Giá: ${newPackage.price.toString()} VND, Thời hạn: ${newPackage.durationDays} ngày).`,
     );
 
     return {
@@ -259,7 +267,9 @@ export class PackagesService {
     const items = rawItems.map((pkg) => {
       const soldCount = pkg.customer_packages?.length || 0;
       const activeCount =
-        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length ||
+        0;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { customer_packages, ...rest } = pkg;
       return {
         ...rest,
@@ -309,6 +319,7 @@ export class PackagesService {
     const soldCount = pkg.customer_packages?.length || 0;
     const activeCount =
       pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { customer_packages, ...rest } = pkg;
 
     return {
@@ -356,7 +367,9 @@ export class PackagesService {
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
-        throw new BadRequestException('Tên gói thẻ hội viên không được để trống.');
+        throw new BadRequestException(
+          'Tên gói thẻ hội viên không được để trống.',
+        );
       }
 
       const duplicate = await this.prisma.package.findFirst({
@@ -624,6 +637,126 @@ export class PackagesService {
         soldCount,
         activeCount,
       },
+    };
+  }
+
+  /**
+   * UC-49.4: Update Trainer Package (Admin)
+   * BR-026: PT session count (totalSessions >= 1) and duration in days (durationDays >= 1)
+   * BR-027: Session validity expiry window
+   * BR-072: Audit trail of administrative modifications
+   * BR-073: Soft delete & active status integrity
+   * BR-077 & BR-097: Trainer tier qualification
+   * BR-084: Updates apply to new registrations without altering active contracts
+   * BR-085: Gym minimum pricing floor (price > 0)
+   * EX-01: Invalid Modified Values / Duplicate Name
+   * EX-02: Trainer Package Not Found
+   */
+  async updateTrainerPackage(
+    id: string,
+    dto: UpdateTrainerPackageDto,
+    adminId?: string,
+  ) {
+    const existingPackage = await this.prisma.package.findFirst({
+      where: {
+        id,
+        type: package_type_enum.PT,
+      },
+    });
+
+    if (!existingPackage) {
+      throw new NotFoundException(
+        `Không tìm thấy gói tập huấn luyện viên với mã ID: ${id}`,
+      );
+    }
+
+    const updateData: any = {};
+
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Tên gói tập huấn luyện viên không được để trống.');
+      }
+
+      const duplicate = await this.prisma.package.findFirst({
+        where: {
+          name: {
+            equals: trimmedName,
+            mode: 'insensitive',
+          },
+          id: {
+            not: id,
+          },
+        },
+      });
+
+      if (duplicate) {
+        throw new BadRequestException(
+          `Tên gói tập huấn luyện viên '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác`,
+        );
+      }
+
+      updateData.name = trimmedName;
+    }
+
+    if (dto.price !== undefined) {
+      if (Number(dto.price) <= 0) {
+        throw new BadRequestException('Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ');
+      }
+      updateData.price = dto.price;
+    }
+
+    if (dto.totalSessions !== undefined) {
+      if (Number(dto.totalSessions) < 1) {
+        throw new BadRequestException('Số buổi tập của gói PT tối thiểu phải là 1 buổi');
+      }
+      updateData.totalSessions = dto.totalSessions;
+    }
+
+    if (dto.durationDays !== undefined) {
+      if (Number(dto.durationDays) < 1) {
+        throw new BadRequestException('Thời hạn sử dụng gói tối thiểu là 1 ngày');
+      }
+      updateData.durationDays = dto.durationDays;
+    }
+
+    if (dto.trainerTier !== undefined) {
+      updateData.trainerTier = dto.trainerTier;
+    }
+
+    if (dto.isActive !== undefined) {
+      updateData.isActive = dto.isActive;
+    }
+
+    if (dto.description !== undefined) {
+      updateData.description = dto.description?.trim() || null;
+    }
+
+    if (dto.benefits !== undefined) {
+      updateData.benefits =
+        dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined;
+    }
+
+    if (dto.facilityPrivileges !== undefined) {
+      updateData.facilityPrivileges =
+        dto.facilityPrivileges && dto.facilityPrivileges.length > 0
+          ? dto.facilityPrivileges
+          : undefined;
+    }
+
+    const updatedPackage = await this.prisma.package.update({
+      where: { id },
+      data: updateData,
+    });
+
+    this.logger.log(
+      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa cập nhật gói PT "${updatedPackage.name}" (ID: ${updatedPackage.id}).`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật gói tập huấn luyện viên thành công',
+      data: updatedPackage,
     };
   }
 }

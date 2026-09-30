@@ -53,13 +53,15 @@ export class PackageResponseDto {
   durationDisplay?: string;
 
   @ApiPropertyOptional({
-    description: 'Mô tả tổng quan giá trị và đối tượng phù hợp của gói thẻ hội viên',
+    description:
+      'Mô tả tổng quan giá trị và đối tượng phù hợp của gói thẻ hội viên',
     example: 'Phù hợp với sinh viên và người mới bắt đầu',
   })
   description?: string;
 
   @ApiPropertyOptional({
-    description: 'Danh sách các quyền lợi và đặc quyền hội viên chi tiết cấu hình từ hệ thống',
+    description:
+      'Danh sách các quyền lợi và đặc quyền hội viên chi tiết cấu hình từ hệ thống',
     type: [String],
     example: [
       'Khu tạ tự do (Free Weights)',
@@ -78,14 +80,16 @@ export class PackagePolicyItemDto {
 
   @ApiProperty({
     description: 'Nội dung chi tiết quy định',
-    example: 'Gói thẻ tự động kích hoạt ngay trong lần check-in đầu tiên hoặc sau 07 ngày kể từ khi thanh toán.',
+    example:
+      'Gói thẻ tự động kích hoạt ngay trong lần check-in đầu tiên hoặc sau 07 ngày kể từ khi thanh toán.',
   })
   content!: string;
 }
 
 export class PackageDetailResponseDto extends PackageResponseDto {
   @ApiPropertyOptional({
-    description: 'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
+    description:
+      'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
     type: [String],
     example: [
       'Khu tạ tự do (Free Weights Zone)',

@@ -131,4 +131,78 @@ export class MailService {
     `;
     return this.sendMail(to, subject, html);
   }
+
+  async sendTrainerApprovalMail(
+    to: string,
+    fullName: string,
+  ): Promise<boolean> {
+    const subject =
+      'OmniGym - Chúc mừng! Hồ sơ Huấn luyện viên đã được phê duyệt';
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background-color: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #10B981; margin: 0; font-size: 26px;">OmniGym</h2>
+          <p style="color: #777777; font-size: 14px; margin: 6px 0 0 0;">Hệ thống Quản lý Phòng tập & Đào tạo Thể hình</p>
+        </div>
+        <hr style="border: 0; border-top: 1px solid #eeeeee; margin-bottom: 24px;" />
+        <p style="font-size: 16px; color: #333333;">Kính gửi <strong>${fullName}</strong>,</p>
+        <p style="font-size: 15px; color: #555555; line-height: 1.6;">
+          Chúc mừng bạn! Hồ sơ đăng ký gia nhập đội ngũ <strong>Huấn luyện viên Cá nhân (Personal Trainer)</strong> của bạn tại <strong>OmniGym</strong> đã được Ban Quản lý <strong>chính thức phê duyệt</strong>.
+        </p>
+        <div style="background-color: #ecfdf5; border-left: 4px solid #10B981; padding: 16px; border-radius: 6px; margin: 24px 0;">
+          <h4 style="margin: 0 0 8px 0; color: #065f46; font-size: 15px;">🎉 Tài khoản Huấn luyện viên đã được kích hoạt:</h4>
+          <p style="margin: 0; font-size: 14px; color: #047857;">
+            • <strong>Trạng thái:</strong> <span style="background-color: #d1fae5; color: #065f46; padding: 3px 8px; border-radius: 4px; font-weight: bold;">ĐÃ DUYỆT (APPROVED)</span><br/>
+            • <strong>Tài khoản:</strong> Đã được kích hoạt, sẵn sàng hoạt động.<br/>
+            • <strong>Chứng chỉ:</strong> Các chứng chỉ chuyên môn của bạn đã được kiểm duyệt và xác thực.
+          </p>
+        </div>
+        <p style="font-size: 14px; color: #555555; line-height: 1.6;">
+          Bây giờ bạn có thể đăng nhập vào hệ thống OmniGym bằng tài khoản đã đăng ký để bắt đầu tiếp nhận học viên và quản lý lịch huấn luyện.
+        </p>
+        <hr style="border: 0; border-top: 1px solid #eeeeee; margin-top: 24px; margin-bottom: 20px;" />
+        <p style="color: #999999; font-size: 12px; text-align: center; margin: 0;">
+          Đây là email tự động từ hệ thống OmniGym. Vui lòng không phản hồi trực tiếp vào địa chỉ này.
+        </p>
+      </div>
+    `;
+    return this.sendMail(to, subject, html);
+  }
+
+  async sendTrainerRejectionMail(
+    to: string,
+    fullName: string,
+    reason?: string,
+  ): Promise<boolean> {
+    const subject =
+      'OmniGym - Thông báo về hồ sơ đăng ký Huấn luyện viên';
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background-color: #ffffff;">
+        <div style="text-align: center; margin-bottom: 24px;">
+          <h2 style="color: #EF4444; margin: 0; font-size: 26px;">OmniGym</h2>
+          <p style="color: #777777; font-size: 14px; margin: 6px 0 0 0;">Hệ thống Quản lý Phòng tập & Đào tạo Thể hình</p>
+        </div>
+        <hr style="border: 0; border-top: 1px solid #eeeeee; margin-bottom: 24px;" />
+        <p style="font-size: 16px; color: #333333;">Kính gửi <strong>${fullName}</strong>,</p>
+        <p style="font-size: 15px; color: #555555; line-height: 1.6;">
+          Cảm ơn bạn đã quan tâm và nộp hồ sơ đăng ký gia nhập đội ngũ Huấn luyện viên tại <strong>OmniGym</strong>.
+        </p>
+        <div style="background-color: #fef2f2; border-left: 4px solid #ef4444; padding: 16px; border-radius: 6px; margin: 24px 0;">
+          <h4 style="margin: 0 0 8px 0; color: #991b1b; font-size: 15px;">Kết quả thẩm định hồ sơ:</h4>
+          <p style="margin: 0; font-size: 14px; color: #b91c1c;">
+            • <strong>Trạng thái:</strong> <span style="background-color: #fee2e2; color: #991b1b; padding: 3px 8px; border-radius: 4px; font-weight: bold;">TỪ CHỐI (REJECTED)</span><br/>
+            ${reason ? `• <strong>Lý do:</strong> ${reason}` : '• <strong>Lý do:</strong> Hồ sơ chưa đáp ứng đầy đủ tiêu chuẩn chuyên môn hiện hành của hệ thống.'}
+          </p>
+        </div>
+        <p style="font-size: 14px; color: #555555; line-height: 1.6;">
+          Bạn có thể đăng nhập để cập nhật lại thông tin cá nhân, bổ sung hình ảnh CCCD hoặc chứng chỉ hợp lệ và gửi lại yêu cầu xét duyệt.
+        </p>
+        <hr style="border: 0; border-top: 1px solid #eeeeee; margin-top: 24px; margin-bottom: 20px;" />
+        <p style="color: #999999; font-size: 12px; text-align: center; margin: 0;">
+          Đây là email tự động từ hệ thống OmniGym. Vui lòng không phản hồi trực tiếp vào địa chỉ này.
+        </p>
+      </div>
+    `;
+    return this.sendMail(to, subject, html);
+  }
 }
