@@ -1,0 +1,73 @@
+@startuml uc_44_1_sequence
+title UC-44.1: View Certificates List
+
+actor "Trainer" as User
+participant "TrainerProfilePage" as Boundary
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "PrismaService" as Repo
+participant "TrainerCertificate" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Access Profile & Certificates Section
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/trainers/certificates
+activate Router
+
+Router -> Controller : 3. getCertificates(userId)
+activate Controller
+
+Controller -> Service : 4. getTrainerCertificates(userId)
+activate Service
+
+Service -> Repo : 5. trainer.findUnique({ where: { id: userId } })
+activate Repo
+Repo -> DB : 6. SELECT trn_id FROM trainers WHERE trn_id = :userId
+activate DB
+DB --> Repo : 7. Return Trainer Record / Null
+deactivate DB
+Repo --> Service : 8. Return Existing Trainer / Null
+deactivate Repo
+
+alt Trainer Profile Not Found
+    Service --> Controller : 9.1. Throw NotFoundException ("Không tìm thấy thông tin huấn luyện viên")
+    Controller --> Router : 9.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    Router --> Boundary : 9.1.2. Return 404 Not Found
+    Boundary --> User : 9.1.3. Display Error Message ("Không tìm thấy thông tin huấn luyện viên")
+
+else Trainer Profile Found
+    Service -> Repo : 9.2. trainerCertificate.findMany({ where: { trainerId: userId }, orderBy: { issueDate: 'desc' } })
+    activate Repo
+    Repo -> Model : 9.3. Query Certificate Entities
+    activate Model
+    Model -> DB : 9.4. SELECT cert_id, trn_id, certificate_name, issuing_org, certificate_url, issue_date, expiry_date, status FROM trainer_certificates WHERE trn_id = :userId ORDER BY issue_date DESC
+    activate DB
+    DB --> Model : 9.5. Return Certificate Records
+    deactivate DB
+    Model --> Repo : 9.6. Return Certificate Entity List
+    deactivate Model
+    Repo --> Service : 9.7. Return Certificate Records
+    deactivate Repo
+
+    Service -> Service : 9.8. Map to TrainerCertificateDto[] (id, name, issuer, certificateUrl, issueDate, expiryDate, status)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 9.9. Return TrainerCertificateDto[]
+    deactivate Service
+
+    Controller --> Router : 9.10. Return 200 OK (TrainerCertificateDto[])
+    deactivate Controller
+
+    Router --> Boundary : 9.11. Forward 200 OK Response
+    deactivate Router
+
+    Boundary --> User : 9.12. Render Certificates List with Badges (APPROVED, PENDING, REJECTED) & Scanned Thumbnails
+    deactivate Boundary
+end
+
+deactivate User
+@enduml

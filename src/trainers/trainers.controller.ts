@@ -265,6 +265,30 @@ export class TrainersController {
   }
 
   /**
+   * UC-44.1: View Certificates List
+   * Lấy danh sách chứng chỉ và trạng thái thẩm định của Huấn luyện viên
+   */
+  @Get('certificates')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Lấy danh sách chứng chỉ của Huấn luyện viên (UC-44.1)',
+    description:
+      'Truy vấn danh sách văn bằng, chứng chỉ kèm hình ảnh scan và trạng thái thẩm định (PENDING, APPROVED, REJECTED).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Danh sách chứng chỉ của Huấn luyện viên.',
+    type: [TrainerCertificateDto],
+  })
+  async getCertificates(
+    @CurrentUser('sub') userId: string,
+  ): Promise<TrainerCertificateDto[]> {
+    return this.trainersService.getTrainerCertificates(userId);
+  }
+
+  /**
    * Bổ sung chứng chỉ chuyên môn
    */
   @Post('certificates')

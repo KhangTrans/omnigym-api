@@ -1420,6 +1420,41 @@ export class TrainersService {
   }
 
   /**
+   * UC-44.1: View Certificates List
+   * Lấy danh sách chứng chỉ và trạng thái thẩm định của Huấn luyện viên
+   */
+  async getTrainerCertificates(
+    userId: string,
+  ): Promise<TrainerCertificateDto[]> {
+    this.logger.log(
+      `[UC-44.1] Fetching certificates list for trainer user: ${userId}`,
+    );
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    const certificates = await this.prisma.trainerCertificate.findMany({
+      where: { trainerId: userId },
+      orderBy: { issueDate: 'desc' },
+    });
+
+    return certificates.map((cert) => ({
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+    }));
+  }
+
+  /**
    * Bổ sung chứng chỉ cho hồ sơ HLV
    */
   async addCertificate(
