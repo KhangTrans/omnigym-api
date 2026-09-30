@@ -7,6 +7,9 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { GymInfoModule } from './gym-info/gym-info.module';
 import { FacilitiesModule } from './facilities/facilities.module';
+import { StaffModule } from './staff/staff.module';
+import { ManagersModule } from './managers/managers.module';
+import { CustomersModule } from './customers/customers.module';
 import { TrainersModule } from './trainers/trainers.module';
 import { PackagesModule } from './packages/packages.module';
 import { FitnessModule } from './fitness/fitness.module';
@@ -24,6 +27,9 @@ import { KycModule } from './kyc/kyc.module';
     AuthModule,
     GymInfoModule,
     FacilitiesModule,
+    StaffModule,
+    ManagersModule,
+    CustomersModule,
     TrainersModule,
     PackagesModule,
     FitnessModule,

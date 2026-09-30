@@ -13,6 +13,7 @@ model Account {
   passwordHash  String              @map("password_hash") @db.VarChar(255)
   avatarUrl     String?             @map("avatar_url") @db.VarChar(255)
   status        account_status_enum @default(ACTIVE)
+  lockReason    String?             @map("lock_reason") @db.VarChar(255)
   createdAt     DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   customers     Customer?
   exercises     Exercise[]
@@ -39,6 +40,9 @@ model Manager {
   mgr_id               String               @id @db.Uuid
   fullName             String               @map("full_name") @db.VarChar(100)
   managerCode          String               @unique @map("manager_code") @db.VarChar(50)
+  gender               gender_enum?
+  dob                  DateTime?            @db.Date
+  hometown             String?              @db.VarChar(255)
   facilities           Facility[]
   accounts             Account              @relation(fields: [mgr_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   trainer_certificates TrainerCertificate[]
@@ -50,6 +54,9 @@ model Staff {
   id          String       @id @map("staff_id") @db.Uuid
   fullName    String       @map("full_name") @db.VarChar(100)
   staffCode   String       @unique @map("staff_code") @db.VarChar(50)
+  gender      gender_enum?
+  dob         DateTime?    @db.Date
+  hometown    String?      @db.VarChar(255)
   checkInLogs CheckInLog[]
   accounts    Account      @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 

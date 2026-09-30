@@ -123,8 +123,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -722,8 +725,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -924,8 +930,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -1082,8 +1091,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
