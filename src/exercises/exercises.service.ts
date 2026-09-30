@@ -150,24 +150,6 @@ export class ExercisesService {
         skip,
         take: limit,
         orderBy: [{ name: 'asc' }, { id: 'desc' }],
-        include: {
-          accounts: {
-            select: {
-              id: true,
-              email: true,
-              managers: {
-                select: {
-                  fullName: true,
-                },
-              },
-              trainers: {
-                select: {
-                  fullName: true,
-                },
-              },
-            },
-          },
-        },
       }),
       this.prisma.exercise.count({
         where: {
@@ -208,30 +190,6 @@ export class ExercisesService {
 
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
-      include: {
-        accounts: {
-          select: {
-            id: true,
-            email: true,
-            managers: {
-              select: {
-                fullName: true,
-                managerCode: true,
-              },
-            },
-            trainers: {
-              select: {
-                fullName: true,
-              },
-            },
-            system_admins: {
-              select: {
-                fullName: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     if (!exercise) {
