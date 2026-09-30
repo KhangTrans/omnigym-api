@@ -1391,35 +1391,10 @@ export class TrainersService {
     if (dto.specialization !== undefined) {
       trainerUpdateData.specialization = dto.specialization.trim();
     }
-    if (dto.experienceYears !== undefined) {
-      trainerUpdateData.experience_years = Number(dto.experienceYears);
-    }
     if (dto.bio !== undefined) {
       trainerUpdateData.bio = dto.bio.trim();
     }
-    if (dto.identityNumber !== undefined) {
-      trainerUpdateData.identity_number = dto.identityNumber.trim();
-    }
-    if (dto.identityCardFront !== undefined) {
-      let frontUrl = dto.identityCardFront.trim();
-      if (frontUrl.startsWith('data:image/')) {
-        frontUrl = await this.cloudinaryService.uploadImage(
-          frontUrl,
-          'omnigym/trainers/identity',
-        );
-      }
-      trainerUpdateData.identity_card_front = frontUrl;
-    }
-    if (dto.identityCardBack !== undefined) {
-      let backUrl = dto.identityCardBack.trim();
-      if (backUrl.startsWith('data:image/')) {
-        backUrl = await this.cloudinaryService.uploadImage(
-          backUrl,
-          'omnigym/trainers/identity',
-        );
-      }
-      trainerUpdateData.identity_card_back = backUrl;
-    }
+    // Số năm kinh nghiệm (experience_years) và thông tin định danh CCCD bị khóa chỉnh sửa tự do (BR-015)
 
     // Nếu hồ sơ trước đó bị REJECTED, tự động chuyển về PENDING khi HLV sửa thông tin
     if (trainer.approval_status === trainer_status_enum.REJECTED) {
