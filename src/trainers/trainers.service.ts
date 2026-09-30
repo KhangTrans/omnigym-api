@@ -1017,14 +1017,38 @@ export class TrainersService {
       throw new BadRequestException('Định dạng email không hợp lệ.');
     }
 
+    // Kiểm tra xem email đã tồn tại trong bảng Account chưa
     const checkAccount = await this.prisma.account.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true },
+      include: {
+        trainers: true,
+      },
     });
+
     if (checkAccount) {
-      throw new ConflictException(
-        'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
-      );
+      if (
+        checkAccount.trainers?.approval_status === trainer_status_enum.REJECTED
+      ) {
+        throw new ConflictException(
+          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ xét duyệt.',
+        );
+      } else if (
+        checkAccount.trainers?.approval_status === trainer_status_enum.PENDING
+      ) {
+        throw new ConflictException(
+          'Hồ sơ đăng ký Huấn luyện viên của bạn đang trong quá trình xét duyệt. Vui lòng đăng nhập để theo dõi tiến độ.',
+        );
+      } else if (
+        checkAccount.trainers?.approval_status === trainer_status_enum.APPROVED
+      ) {
+        throw new ConflictException(
+          'Tài khoản Huấn luyện viên của bạn đã được phê duyệt và kích hoạt. Vui lòng đăng nhập.',
+        );
+      } else {
+        throw new ConflictException(
+          'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+        );
+      }
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -1116,8 +1140,17 @@ export class TrainersService {
     // 1. Kiểm tra trùng lặp email (EX-03)
     const existingAccountByEmail = await this.prisma.account.findUnique({
       where: { email: dto.email.trim().toLowerCase() },
+      include: { trainers: true },
     });
     if (existingAccountByEmail) {
+      if (
+        existingAccountByEmail.trainers?.approval_status ===
+        trainer_status_enum.REJECTED
+      ) {
+        throw new ConflictException(
+          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ.',
+        );
+      }
       throw new ConflictException(
         'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
       );
@@ -1132,6 +1165,11 @@ export class TrainersService {
       throw new ConflictException(
         'Số điện thoại này đã được sử dụng trong hệ thống. Vui lòng sử dụng số điện thoại khác.',
       );
+    }
+
+    // 2.1 Kiểm tra mật khẩu
+    if (!dto.password || dto.password.trim().length < 6) {
+      throw new BadRequestException('Mật khẩu phải có ít nhất 6 ký tự.');
     }
 
     // 3. Kiểm tra số lượng chứng chỉ (BR-013)
@@ -1188,12 +1226,11 @@ export class TrainersService {
       }),
     );
 
-    // 5. Mã hóa mật khẩu
+    // 5. Thực thi Transaction lưu Account, Trainer và TrainerCertificate
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    // 6. Thực thi Transaction lưu Account, Trainer và TrainerCertificate
     const result = await this.prisma.$transaction(async (tx) => {
-      // 6.1 Tạo Account
+      // 5.1 Tạo Account
       const account = await tx.account.create({
         data: {
           email: dto.email.trim().toLowerCase(),
@@ -1204,7 +1241,7 @@ export class TrainersService {
         },
       });
 
-      // 6.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
+      // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
       const trainer = await tx.trainer.create({
         data: {
           id: account.id,
@@ -1222,7 +1259,7 @@ export class TrainersService {
         },
       });
 
-      // 6.3 Tạo danh sách chứng chỉ với trạng thái PENDING (BR-014)
+      // 5.3 Tạo danh sách chứng chỉ với trạng thái PENDING (BR-014)
       const certRecords = processedCertificates.map((cert) => ({
         trainerId: account.id,
         certificate_name: cert.certificate_name.trim(),
@@ -1240,7 +1277,7 @@ export class TrainersService {
       return { account, trainer, certificatesCount: certRecords.length };
     });
 
-    // 7. Gửi email xác nhận tiếp nhận hồ sơ cho ứng viên Trainer (BR-Email-01)
+    // 6. Gửi email xác nhận tiếp nhận hồ sơ cho ứng viên Trainer (BR-Email-01)
     try {
       await this.mailService.sendTrainerApplicationConfirmationMail(
         dto.email.trim().toLowerCase(),
