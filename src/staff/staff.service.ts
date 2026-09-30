@@ -97,17 +97,20 @@ export class StaffService {
     }
 
     const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
+    const currentYear = today.getFullYear();
+    const minBirthYear = currentYear - 65 + 1;
+    const maxBirthYear = currentYear - 18;
+
+    let age = currentYear - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
     if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
       age--;
     }
 
-    if (age < 18) {
-      throw new BadRequestException('Nhân viên phải từ đủ 18 tuổi trở lên.');
-    }
-    if (age >= 65) {
-      throw new BadRequestException('Độ tuổi nhân viên phải nhỏ hơn 65 tuổi.');
+    if (age < 18 || age >= 65) {
+      throw new BadRequestException(
+        `Năm sinh của nhân viên phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+      );
     }
 
     // 1. Kiểm tra email duy nhất toàn hệ thống (BR-081, EX-03)
@@ -145,7 +148,6 @@ export class StaffService {
       }
     } else {
       // Tự động sinh mã nhân viên chuẩn STF-YYYY-XXX
-      const currentYear = new Date().getFullYear();
       const totalStaff = await this.prisma.staff.count();
       staffCode = `STF-${currentYear}-${String(totalStaff + 1).padStart(3, '0')}`;
 
@@ -272,17 +274,20 @@ export class StaffService {
       }
 
       const today = new Date();
-      let age = today.getFullYear() - birthDate.getFullYear();
+      const currentYear = today.getFullYear();
+      const minBirthYear = currentYear - 65 + 1;
+      const maxBirthYear = currentYear - 18;
+
+      let age = currentYear - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
       if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
         age--;
       }
 
-      if (age < 18) {
-        throw new BadRequestException('Nhân viên phải từ đủ 18 tuổi trở lên.');
-      }
-      if (age >= 65) {
-        throw new BadRequestException('Độ tuổi nhân viên phải nhỏ hơn 65 tuổi.');
+      if (age < 18 || age >= 65) {
+        throw new BadRequestException(
+          `Năm sinh của nhân viên phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+        );
       }
     }
 
