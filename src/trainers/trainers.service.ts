@@ -1391,35 +1391,10 @@ export class TrainersService {
     if (dto.specialization !== undefined) {
       trainerUpdateData.specialization = dto.specialization.trim();
     }
-    if (dto.experienceYears !== undefined) {
-      trainerUpdateData.experience_years = Number(dto.experienceYears);
-    }
     if (dto.bio !== undefined) {
       trainerUpdateData.bio = dto.bio.trim();
     }
-    if (dto.identityNumber !== undefined) {
-      trainerUpdateData.identity_number = dto.identityNumber.trim();
-    }
-    if (dto.identityCardFront !== undefined) {
-      let frontUrl = dto.identityCardFront.trim();
-      if (frontUrl.startsWith('data:image/')) {
-        frontUrl = await this.cloudinaryService.uploadImage(
-          frontUrl,
-          'omnigym/trainers/identity',
-        );
-      }
-      trainerUpdateData.identity_card_front = frontUrl;
-    }
-    if (dto.identityCardBack !== undefined) {
-      let backUrl = dto.identityCardBack.trim();
-      if (backUrl.startsWith('data:image/')) {
-        backUrl = await this.cloudinaryService.uploadImage(
-          backUrl,
-          'omnigym/trainers/identity',
-        );
-      }
-      trainerUpdateData.identity_card_back = backUrl;
-    }
+    // Số năm kinh nghiệm (experience_years) và thông tin định danh CCCD bị khóa chỉnh sửa tự do (BR-015)
 
     // Nếu hồ sơ trước đó bị REJECTED, tự động chuyển về PENDING khi HLV sửa thông tin
     if (trainer.approval_status === trainer_status_enum.REJECTED) {
@@ -1442,6 +1417,41 @@ export class TrainersService {
     });
 
     return this.getTrainerProfile(userId);
+  }
+
+  /**
+   * UC-44.1: View Certificates List
+   * Lấy danh sách chứng chỉ và trạng thái thẩm định của Huấn luyện viên
+   */
+  async getTrainerCertificates(
+    userId: string,
+  ): Promise<TrainerCertificateDto[]> {
+    this.logger.log(
+      `[UC-44.1] Fetching certificates list for trainer user: ${userId}`,
+    );
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    const certificates = await this.prisma.trainerCertificate.findMany({
+      where: { trainerId: userId },
+      orderBy: { issueDate: 'desc' },
+    });
+
+    return certificates.map((cert) => ({
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+    }));
   }
 
   /**

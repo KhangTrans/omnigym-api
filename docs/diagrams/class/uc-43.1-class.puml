@@ -1,0 +1,147 @@
+@startuml uc_43_1_class
+title UC-43.1: Update Trainer Profile - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS UI PAGES ---
+class TrainerProfileEdit {
+    -fullName: string
+    -phone: string
+    -experienceYears: number
+    -specialization: string
+    -bio: string
+    -identityNumber: string
+    -identityCardFront: string
+    -identityCardBack: string
+    -avatarUrl: string
+    -isUploadingAvatar: boolean
+    -loading: boolean
+    -submitting: boolean
+    +handleSubmit(e: FormEvent): Promise<void>
+    +handleAvatarFile(e: ChangeEvent): Promise<void>
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -trainersController: TrainersController
+    +patchProfile(req: Request, res: Response): Promise<void>
+}
+
+' --- PIPES ---
+class ValidationPipe <<Pipe>> {
+    +transform(value: any, metadata: ArgumentMetadata): Promise<any>
+}
+
+' --- GUARDS ---
+class JwtAuthGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    -cloudinaryService: CloudinaryService
+    -logger: Logger
+    +updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+}
+
+class CloudinaryService <<Service>> {
+    +uploadImage(fileData: string, folder: string): Promise<string>
+}
+
+class PrismaService <<Service>> {
+    +trainer: TrainerDelegate
+    +account: AccountDelegate
+    +$transaction(fn: Function): Promise<any>
+}
+
+' --- DTOs ---
+class UpdateTrainerProfileDto <<DTO>> {
+    +fullName: String
+    +phone: String
+    +avatarUrl: String
+    +specialization: String
+    +bio: String
+}
+
+class TrainerProfileResponseDto <<DTO>> {
+    +id: String
+    +fullName: String
+    +email: String
+    +phone: String
+    +avatarUrl: String
+    +specialization: String
+    +experienceYears: Int
+    +bio: String
+    +ratingAvg: Decimal
+    +completedSessions: Int
+    +activeClients: Int
+    +approvalStatus: String
+    +certificates: Object[]
+}
+
+' --- MODELS ---
+class Trainer <<Model>> {
+    +id: String
+    +fullName: String
+    +specialization: String
+    +experience_years: Int
+    +bio: String
+    +identity_number: String
+    +identity_card_front: String
+    +identity_card_back: String
+    +approval_status: trainer_status_enum
+    +ratingAvg: Decimal
+}
+
+class Account <<Model>> {
+    +id: String
+    +email: String
+    +phone: String
+    +passwordHash: String
+    +avatarUrl: String
+    +status: account_status_enum
+}
+
+enum trainer_status_enum {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum account_status_enum {
+    ACTIVE
+    LOCKED
+}
+
+' --- RELATIONSHIPS ---
+TrainerProfileEdit ..> TrainersRouter : "gửi PATCH /api/trainers/profile"
+TrainersRouter ..> ValidationPipe : "kiểm tra dữ liệu"
+TrainersRouter ..> JwtAuthGuard : "xác thực token"
+TrainersRouter ..> RolesGuard : "kiểm tra quyền TRAINER"
+TrainersRouter --> TrainersController : "chuyển tiếp request"
+TrainersController ..> UpdateTrainerProfileDto : "nhận payload"
+TrainersController --> TrainersService : "gọi nghiệp vụ"
+TrainersService --> CloudinaryService : "tải ảnh đại diện"
+TrainersService --> PrismaService : "thực thi giao dịch"
+PrismaService --> Trainer : "cập nhật thông tin HLV"
+PrismaService --> Account : "cập nhật thông tin tài khoản"
+
+Trainer "1" -- "1" Account : "quan hệ 1-1"
+Trainer --> trainer_status_enum
+Account --> account_status_enum
+
+@enduml
