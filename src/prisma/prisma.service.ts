@@ -63,6 +63,12 @@ export class PrismaService
       await this.$executeRawUnsafe(
         'ALTER TABLE accounts ADD COLUMN IF NOT EXISTS lock_reason VARCHAR(255);',
       );
+      // Tự động bảo đảm các cột gender, dob, hometown tồn tại trong bảng staff
+      await this.$executeRawUnsafe(`
+        ALTER TABLE staff ADD COLUMN IF NOT EXISTS gender gender_enum;
+        ALTER TABLE staff ADD COLUMN IF NOT EXISTS dob DATE;
+        ALTER TABLE staff ADD COLUMN IF NOT EXISTS hometown VARCHAR(255);
+      `);
     } catch (error) {
       this.logger.error(`❌ Failed to connect to database: ${error.message}`);
       throw error;

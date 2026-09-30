@@ -77,6 +77,39 @@ export class StaffService {
     const phone = dto.phone ? dto.phone.trim() : null;
     const fullName = dto.fullName.trim();
 
+    if (!phone) {
+      throw new BadRequestException('Vui lòng nhập số điện thoại liên lạc.');
+    }
+    if (!dto.gender) {
+      throw new BadRequestException('Vui lòng chọn giới tính.');
+    }
+    if (!dto.dob || !dto.dob.trim()) {
+      throw new BadRequestException('Vui lòng chọn ngày tháng năm sinh.');
+    }
+    if (!dto.hometown || !dto.hometown.trim()) {
+      throw new BadRequestException('Vui lòng chọn quê quán.');
+    }
+
+    // 0. Kiểm tra độ tuổi hợp lệ (18 tuổi <= Tuổi < 65 tuổi)
+    const birthDate = new Date(dto.dob.trim());
+    if (isNaN(birthDate.getTime())) {
+      throw new BadRequestException('Ngày sinh không hợp lệ.');
+    }
+
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+
+    if (age < 18) {
+      throw new BadRequestException('Nhân viên phải từ đủ 18 tuổi trở lên.');
+    }
+    if (age >= 65) {
+      throw new BadRequestException('Độ tuổi nhân viên phải nhỏ hơn 65 tuổi.');
+    }
+
     // 1. Kiểm tra email duy nhất toàn hệ thống (BR-081, EX-03)
     const existingEmail = await this.prisma.account.findUnique({
       where: { email },
@@ -142,15 +175,29 @@ export class StaffService {
           },
         });
 
-        const stf = await tx.staff.create({
-          data: {
-            id: acc.id, // ISA inheritance: Staff.id = Account.id
+        // Insert vào bảng staff kèm gender, dob, hometown bằng executeRawUnsafe để tương thích DB 100%
+        await tx.$executeRawUnsafe(
+          `INSERT INTO staff (staff_id, full_name, staff_code, gender, dob, hometown)
+           VALUES ($1::uuid, $2, $3, $4::gender_enum, $5::date, $6)`,
+          acc.id,
+          fullName,
+          staffCode,
+          dto.gender || null,
+          dto.dob ? dto.dob.trim() : null,
+          dto.hometown ? dto.hometown.trim() : null,
+        );
+
+        return [
+          acc,
+          {
+            id: acc.id,
             fullName,
             staffCode,
+            gender: dto.gender || null,
+            dob: dto.dob ? dto.dob.trim() : null,
+            hometown: dto.hometown ? dto.hometown.trim() : null,
           },
-        });
-
-        return [acc, stf];
+        ];
       },
     );
 
@@ -191,6 +238,9 @@ export class StaffService {
         fullName: newStaff.fullName,
         email: newAccount.email,
         phone: newAccount.phone,
+        gender: (newStaff as any).gender || null,
+        dob: (newStaff as any).dob || null,
+        hometown: (newStaff as any).hometown || null,
         avatarUrl: newAccount.avatarUrl,
         status: newAccount.status,
         createdAt: newAccount.createdAt,
@@ -214,6 +264,28 @@ export class StaffService {
     id: string,
     dto: UpdateStaffDto,
   ): Promise<UpdateStaffResponseDto> {
+    // 0. Kiểm tra độ tuổi hợp lệ nếu có cập nhật ngày sinh (18 <= Tuổi < 65)
+    if (dto.dob && dto.dob.trim()) {
+      const birthDate = new Date(dto.dob.trim());
+      if (isNaN(birthDate.getTime())) {
+        throw new BadRequestException('Ngày sinh không hợp lệ.');
+      }
+
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const monthDiff = today.getMonth() - birthDate.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+
+      if (age < 18) {
+        throw new BadRequestException('Nhân viên phải từ đủ 18 tuổi trở lên.');
+      }
+      if (age >= 65) {
+        throw new BadRequestException('Độ tuổi nhân viên phải nhỏ hơn 65 tuổi.');
+      }
+    }
+
     // 1. Kiểm tra sự tồn tại của nhân viên (EX-01: Staff Not Found)
     const existingStaff = await this.prisma.staff.findUnique({
       where: { id },
@@ -304,6 +376,13 @@ export class StaffService {
             ...(dto.staffCode
               ? { staffCode: dto.staffCode.trim().toUpperCase() }
               : {}),
+            ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
+            ...(dto.dob !== undefined
+              ? { dob: dto.dob ? new Date(dto.dob) : null }
+              : {}),
+            ...(dto.hometown !== undefined
+              ? { hometown: dto.hometown ? dto.hometown.trim() : null }
+              : {}),
           },
         });
 
@@ -316,6 +395,14 @@ export class StaffService {
     );
 
     // 7. Trả về đối tượng phản hồi loại bỏ passwordHash (BR-STF-04)
+    const rawStaffData = await this.prisma
+      .$queryRawUnsafe<any[]>(
+        `SELECT gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff WHERE staff_id = $1::uuid`,
+        updatedStaff.id,
+      )
+      .catch(() => []);
+    const staffProfile = (rawStaffData && rawStaffData[0]) || {};
+
     return {
       statusCode: 200,
       message: 'Cập nhật thông tin nhân viên thành công.',
@@ -325,6 +412,9 @@ export class StaffService {
         fullName: updatedStaff.fullName,
         email: updatedAccount.email,
         phone: updatedAccount.phone,
+        gender: staffProfile.gender ?? (updatedStaff as any).gender ?? null,
+        dob: staffProfile.dob ?? ((updatedStaff as any).dob ? new Date((updatedStaff as any).dob).toISOString().split('T')[0] : null),
+        hometown: staffProfile.hometown ?? (updatedStaff as any).hometown ?? null,
         avatarUrl: updatedAccount.avatarUrl,
         status: updatedAccount.status,
         createdAt: updatedAccount.createdAt,
@@ -371,6 +461,14 @@ export class StaffService {
       );
     }
 
+    const rawStaffData = await this.prisma
+      .$queryRawUnsafe<any[]>(
+        `SELECT gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff WHERE staff_id = $1::uuid`,
+        id,
+      )
+      .catch(() => []);
+    const staffProfile = (rawStaffData && rawStaffData[0]) || {};
+
     return {
       statusCode: 200,
       message: 'Truy xuất thông tin chi tiết nhân viên thành công.',
@@ -380,6 +478,9 @@ export class StaffService {
         fullName: staff.fullName,
         email: staff.accounts.email,
         phone: staff.accounts.phone,
+        gender: staffProfile.gender ?? (staff as any).gender ?? null,
+        dob: staffProfile.dob ?? ((staff as any).dob ? new Date((staff as any).dob).toISOString().split('T')[0] : null),
+        hometown: staffProfile.hometown ?? (staff as any).hometown ?? null,
         avatarUrl: staff.accounts.avatarUrl,
         status: staff.accounts.status,
         createdAt: staff.accounts.createdAt,
@@ -488,7 +589,7 @@ export class StaffService {
     }
 
     // Parallel fetch: staff records with ISA Account & CheckInLog counts, plus overall summary counts
-    const [staffRecords, totalCount, allStaffAccounts] = await Promise.all([
+    const [staffRecords, totalCount, allStaffAccounts, rawStaffProfiles] = await Promise.all([
       this.prisma.staff.findMany({
         where,
         skip,
@@ -523,7 +624,21 @@ export class StaffService {
           },
         },
       }),
+      this.prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT staff_id, gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff`,
+        )
+        .catch(() => []),
     ]);
+
+    const staffProfileMap = new Map<string, any>();
+    if (Array.isArray(rawStaffProfiles)) {
+      for (const p of rawStaffProfiles) {
+        if (p && p.staff_id) {
+          staffProfileMap.set(String(p.staff_id).toLowerCase(), p);
+        }
+      }
+    }
 
     // Calculate Summary Stats (BR-STF-05)
     // Synchronized with account_status_enum (ACTIVE, LOCKED)
@@ -535,12 +650,16 @@ export class StaffService {
 
     // Format list items
     const items: StaffListItemDto[] = staffRecords.map((s, index) => {
+      const p = staffProfileMap.get(String(s.id).toLowerCase()) || {};
       return {
         staff_id: s.id,
         staffCode: s.staffCode,
         fullName: s.fullName,
         email: s.accounts.email,
         phone: s.accounts.phone,
+        gender: p.gender ?? (s as any).gender ?? null,
+        dob: p.dob ?? ((s as any).dob ? new Date((s as any).dob).toISOString().split('T')[0] : null),
+        hometown: p.hometown ?? (s as any).hometown ?? null,
         avatarUrl: s.accounts.avatarUrl,
         status: s.accounts.status,
         createdAt: s.accounts.createdAt,

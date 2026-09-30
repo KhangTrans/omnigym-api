@@ -8,7 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { account_status_enum } from '@prisma/client';
+import { account_status_enum, gender_enum } from '@prisma/client';
 
 export class UpdateStaffDto {
   @ApiPropertyOptional({
@@ -49,6 +49,33 @@ export class UpdateStaffDto {
       'Số điện thoại không đúng định dạng số di động Việt Nam (Ví dụ: 0901234567 hoặc +84901234567).',
   })
   phone?: string;
+
+  @ApiPropertyOptional({
+    description: 'Giới tính của nhân viên (MALE, FEMALE)',
+    enum: gender_enum,
+    example: gender_enum.MALE,
+  })
+  @IsOptional()
+  @IsEnum(gender_enum, { message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).' })
+  gender?: gender_enum;
+
+  @ApiPropertyOptional({
+    description: 'Ngày tháng năm sinh của nhân viên (định dạng YYYY-MM-DD)',
+    example: '1998-05-15',
+  })
+  @IsOptional()
+  @IsString({ message: 'Ngày sinh phải là chuỗi ngày hợp lệ.' })
+  dob?: string;
+
+  @ApiPropertyOptional({
+    description: 'Quê quán của nhân viên (chọn từ danh sách 34 tỉnh thành)',
+    example: 'Thành phố Hà Nội',
+    maxLength: 255,
+  })
+  @IsOptional()
+  @IsString({ message: 'Quê quán phải là chuỗi ký tự.' })
+  @MaxLength(255, { message: 'Quê quán không được vượt quá 255 ký tự.' })
+  hometown?: string;
 
   @ApiPropertyOptional({
     description: 'Mã định danh công vụ duy nhất của nhân viên (tối đa 50 ký tự)',

@@ -54,6 +54,9 @@ model Staff {
   id          String       @id @map("staff_id") @db.Uuid
   fullName    String       @map("full_name") @db.VarChar(100)
   staffCode   String       @unique @map("staff_code") @db.VarChar(50)
+  gender      gender_enum?
+  dob         DateTime?    @db.Date
+  hometown    String?      @db.VarChar(255)
   checkInLogs CheckInLog[]
   accounts    Account      @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 

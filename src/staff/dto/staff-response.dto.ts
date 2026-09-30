@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { account_status_enum } from '@prisma/client';
+import { account_status_enum, gender_enum } from '@prisma/client';
 
 export class StaffListItemDto {
   @ApiProperty({
@@ -31,6 +31,28 @@ export class StaffListItemDto {
     example: '0901234567',
   })
   phone: string | null;
+
+  @ApiProperty({
+    description: 'Giới tính của nhân viên',
+    enum: gender_enum,
+    example: 'MALE',
+    nullable: true,
+  })
+  gender?: gender_enum | null;
+
+  @ApiProperty({
+    description: 'Ngày sinh của nhân viên',
+    example: '1998-05-15',
+    nullable: true,
+  })
+  dob?: string | null;
+
+  @ApiProperty({
+    description: 'Quê quán của nhân viên',
+    example: 'Thành phố Hà Nội',
+    nullable: true,
+  })
+  hometown?: string | null;
 
   @ApiProperty({
     description: 'Đường dẫn ảnh đại diện',

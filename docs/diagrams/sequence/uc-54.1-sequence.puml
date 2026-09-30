@@ -13,7 +13,7 @@ participant "MailService" as Mail
 participant "PrismaService" as Prisma
 database "Database\n(PostgreSQL)" as DB
 
-Actor -> Boundary : 1. Mở biểu mẫu và nhập thông tin nhân viên (Họ tên, Email, SĐT)\nNhấn "Tạo nhân viên mới"
+Actor -> Boundary : 1. Mở biểu mẫu và nhập thông tin nhân viên\n(Họ tên, Email, SĐT, Giới tính, Ngày sinh, Quê quán)\nNhấn "Tạo nhân viên mới"
 activate Actor
 activate Boundary
 
@@ -101,7 +101,7 @@ else Token hợp lệ
                     activate DB
                     Prisma -> DB : 11.2. INSERT INTO accounts (email, phone, password_hash, status) VALUES (...)
                     DB --> Prisma : 11.3. Trả về newAccount (acc_id)
-                    Prisma -> DB : 11.4. INSERT INTO staff (staff_id, full_name, staff_code) VALUES (acc_id, ...)
+                    Prisma -> DB : 11.4. INSERT INTO staff (staff_id, full_name, staff_code, gender, dob, hometown)\nVALUES (acc_id, fullName, staffCode, gender, dob, hometown)
                     DB --> Prisma : 11.5. Trả về newStaff
                     Prisma -> DB : 11.6. COMMIT TRANSACTION
                     deactivate DB

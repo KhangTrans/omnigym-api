@@ -11,10 +11,13 @@
   - Tiếp nhận dữ liệu từ Body yêu cầu thông qua `ValidationPipe` (`BR-STF-02`, `BR-STF-09`):
     - `fullName`: Chuỗi ký tự họ và tên đầy đủ (bắt buộc, tối đa 100 ký tự).
     - `email`: Địa chỉ email đăng nhập hợp lệ (bắt buộc, tối đa 100 ký tự).
-    - `phone`: Số điện thoại liên lạc (tùy chọn, tối đa 20 ký tự).
+    - `phone`: Số điện thoại liên lạc (bắt buộc, tối đa 20 ký tự, định dạng SĐT Việt Nam).
+    - `gender`: Giới tính nhân viên (`MALE` hoặc `FEMALE`, bắt buộc).
+    - `dob`: Ngày tháng năm sinh (bắt buộc, từ đủ 18 tuổi trở lên và dưới 65 tuổi).
+    - `hometown`: Quê quán (bắt buộc, chọn từ danh sách 34 tỉnh thành, tối đa 255 ký tự).
     - `staffCode`: Mã nhân viên công vụ (tùy chọn, tối đa 50 ký tự; nếu không truyền hệ thống tự sinh mã `STF-YYYY-XXX`).
     - `status`: Trạng thái tài khoản ban đầu (`ACTIVE` hoặc `LOCKED`, mặc định `ACTIVE`).
-    *(Lưu ý: Admin/Manager không nhập mật khẩu; hệ thống hoàn toàn tự động sinh mật khẩu ngẫu nhiên an toàn và gửi đến email của nhân viên).*
+    *(Lưu ý: Tất cả các trường thông tin nhân viên khi tạo đều bắt buộc không được bỏ trống ngoại trừ staffCode được tự động sinh. Admin/Manager không nhập mật khẩu; hệ thống hoàn toàn tự động sinh mật khẩu ngẫu nhiên an toàn và gửi đến email của nhân viên).*
   - Kiểm tra tính duy nhất của dữ liệu tài khoản (`BR-081`, `BR-STF-08`, `EX-03`):
     - Kiểm tra địa chỉ `email` trong bảng `accounts`. Nếu đã tồn tại, ném ngoại lệ `409 Conflict`.
     - Nếu có cung cấp `phone`, kiểm tra trong bảng `accounts`. Nếu đã tồn tại, ném ngoại lệ `409 Conflict`.
@@ -52,7 +55,16 @@ Cửa sổ pop-up biểu mẫu tạo tài khoản nhân viên được thiết k
   - Ô nhập địa chỉ email định dạng chuẩn dùng để đăng nhập hệ thống và nhận mật khẩu khởi tạo tự động.
 
 - **Số điện thoại (Account.phone):**
-  - Ô nhập số điện thoại liên lạc của nhân sự (phông mono).
+  - Ô nhập số điện thoại liên lạc của nhân sự (phông mono), nhãn hiển thị kèm dấu sao đỏ bắt buộc.
+
+- **Giới tính (Staff.gender):**
+  - Hộp chọn dropdown gồm `Nam` (`MALE`) và `Nữ` (`FEMALE`), bắt buộc chọn.
+
+- **Ngày sinh (Staff.dob):**
+  - Ô chọn ngày tháng năm sinh (`input type="date"`), bắt buộc chọn, yêu cầu nhân viên từ đủ 18 tuổi đến dưới 65 tuổi.
+
+- **Quê quán (Staff.hometown):**
+  - Hộp chọn dropdown tùy chỉnh tích hợp ô tìm kiếm (`ProvinceSelect`) với danh mục 34 tỉnh, thành phố toàn quốc, bắt buộc chọn.
 
 - **Thông báo cấp phát mật khẩu tự động qua Email (Notice Box):**
   - Khung màu xanh ngọc nhạt hiển thị biểu tượng lá thư (`Mail`): *"Cấp phát mật khẩu tự động qua Email: Mật khẩu khởi tạo sẽ được hệ thống sinh ngẫu nhiên an toàn và gửi trực tiếp đến địa chỉ email của nhân viên ngay sau khi tạo tài khoản."*
@@ -81,7 +93,10 @@ Cửa sổ pop-up biểu mẫu tạo tài khoản nhân viên được thiết k
 | :--- | :--- | :--- | :--- |
 | `fullName` | String | Mandatory, Regex chuẩn tên người, Max 100 ký tự | Họ và tên đầy đủ của nhân sự quầy (chỉ chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không số, không ký tự đặc biệt) |
 | `email` | String | Mandatory, Email format, Unique | Địa chỉ email đăng nhập duy nhất trong hệ thống và nhận mật khẩu khởi tạo tự động |
-| `phone` | String | Optional, Max 20 ký tự, Unique | Số điện thoại liên lạc của nhân viên |
+| `phone` | String | Mandatory, Max 20 ký tự, Unique | Số điện thoại di động liên lạc của nhân viên (bắt buộc) |
+| `gender` | String (Enum) | Mandatory, Enum: `MALE`, `FEMALE` | Giới tính của nhân viên (bắt buộc) |
+| `dob` | String (Date) | Mandatory, Định dạng ngày YYYY-MM-DD, 18 <= Tuổi < 65 | Ngày tháng năm sinh của nhân viên (bắt buộc) |
+| `hometown` | String | Mandatory, Max 255 ký tự | Quê quán của nhân viên (chọn từ danh sách 34 tỉnh thành, bắt buộc) |
 | `staffCode` | String | Optional, Max 50 ký tự, Unique | Mã định danh công vụ (tự sinh định dạng `STF-YYYY-XXX` nếu để trống) |
 | `status` | String (Enum) | Optional, Enum: `ACTIVE`, `LOCKED`, Default: `ACTIVE` | Trạng thái hoạt động ban đầu của tài khoản |
 
@@ -93,13 +108,17 @@ Cửa sổ pop-up biểu mẫu tạo tài khoản nhân viên được thiết k
 - **Quy tắc kiểm tra định dạng dữ liệu đầu vào (ValidationPipe, EX-02):**
   - `fullName`: Bắt buộc nhập, tối đa 100 ký tự. Chỉ được phép chứa các chữ cái (hỗ trợ đầy đủ tiếng Việt có dấu và chữ cái quốc tế), giữa các từ chỉ được cách nhau bằng **đúng 1 khoảng trắng đơn**, tuyệt đối không chứa chữ số hoặc ký tự đặc biệt (`@Matches(/^[\p{L}]+( [\p{L}]+)*$/u)`).
   - `email`: Bắt buộc nhập, đúng định dạng RFC 5322 (`@IsEmail()`), tối đa 100 ký tự.
-  - `phone`: Nếu có nhập, phải tuân thủ định dạng số di động Việt Nam hợp lệ: 10 chữ số bắt đầu bằng `03`, `05`, `07`, `08`, `09` hoặc tiền tố quốc tế `+84` (`@Matches(/^(0|\+84)[35789][0-9]{8}$/)`).
-  - `staffCode`: Nếu có nhập, chỉ được chứa các ký tự chữ cái, số, gạch nối hoặc gạch dưới (`@Matches(/^[A-Za-z0-9_-]+$/)`), tối đa 50 ký tự.
+  - `phone`: Bắt buộc nhập, phải tuân thủ định dạng số di động Việt Nam hợp lệ: 10 chữ số bắt đầu bằng `03`, `05`, `07`, `08`, `09` hoặc tiền tố quốc tế `+84` (`@Matches(/^(0|\+84)[35789][0-9]{8}$/)`).
+  - `gender`: Bắt buộc chọn, phải thuộc giá trị `MALE` hoặc `FEMALE`.
+  - `dob`: Bắt buộc chọn, ngày sinh phải hợp lệ và nhân viên phải **từ đủ 18 tuổi trở lên và dưới 65 tuổi**.
+  - `hometown`: Bắt buộc chọn, chuỗi văn bản thuộc danh mục 34 tỉnh thành, tối đa 255 ký tự.
+  - `staffCode`: Nếu có nhập, chỉ được chứa các ký tự chữ cái, số, gạch nối hoặc gạch dưới (`@Matches(/^[A-Za-z0-9_-]+$/)`), tối đa 50 ký tự (nếu để trống hệ thống tự động sinh).
   - `status`: Nếu có truyền, phải thuộc tập giá trị enum `['ACTIVE', 'LOCKED']`.
+- **Quy tắc bắt buộc dữ liệu khi tạo (BR-STF-09):** Tất cả các trường thông tin nhân viên (Họ và tên, Email, Số điện thoại, Giới tính, Ngày sinh, Quê quán) khi tạo mới đều là bắt buộc không được phép bỏ trống.
 - **Quy tắc sinh mật khẩu ngẫu nhiên an toàn (BR-STF-10, BR-STF-12):** Quản trị viên không được phép nhập mật khẩu thủ công khi tạo nhân viên mới. Hệ thống luôn tự động tạo mật khẩu ngẫu nhiên đạt độ phức tạp bảo mật cao (chữ hoa, chữ thường, chữ số, ký tự đặc biệt, độ dài >= 10 ký tự) và gửi qua email cho nhân viên. Mật khẩu thô không được lưu trữ trong DB và không được trả về trong API response.
 - **Quy tắc tính duy nhất của thông tin định danh (BR-081, BR-089, EX-03):** 
   - `email` không được trùng với bất kỳ tài khoản nào đã có trong bảng `accounts`. Nếu trùng, trả về lỗi `409 Conflict`.
-  - `phone` (nếu có nhập) không được trùng với bất kỳ tài khoản nào trong bảng `accounts`. Nếu trùng, trả về lỗi `409 Conflict`.
+  - `phone` không được trùng với bất kỳ tài khoản nào trong bảng `accounts`. Nếu trùng, trả về lỗi `409 Conflict`.
   - `staffCode` không được trùng với bất kỳ nhân viên nào trong bảng `staff`. Nếu trùng, trả về lỗi `409 Conflict`.
 - **Quy tắc bảo mật thông tin (BR-STF-04, BR-STF-10):** Mật khẩu bắt buộc phải được băm bảo mật bằng thuật toán `bcrypt` trước khi ghi vào cơ sở dữ liệu; tuyệt đối không xuất mật khẩu băm ở dữ liệu phản hồi.
 - **Quy tắc toàn vẹn kế thừa ISA (BR-STF-03):** Bản ghi `Account` và `Staff` phải được tạo đồng thời trong cùng một Transaction (`staff_id = acc_id`).
