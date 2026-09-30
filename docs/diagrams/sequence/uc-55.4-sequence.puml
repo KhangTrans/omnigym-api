@@ -59,13 +59,13 @@ else Xác thực & Phân quyền thành công (Valid Session & Role MANAGER / SY
         Repo --> Service : 19. Trả về Trainer Aggregate Data
         deactivate Repo
 
-        Service --> Controller : 20. Trả về TrainerProfileResponseDto\n(Unmasked phone number - BR-012)
+        Service --> Controller : 20. Trả về TrainerProfileResponseDto\n(CCCD, certificates, unmasked phone - BR-012)
         deactivate Service
 
         Controller --> UI : 21. 200 OK + JSON (TrainerProfileResponseDto)
         deactivate Controller
 
-        UI --> User : 22. Hiển thị Modal chi tiết hồ sơ, bằng cấp và đánh giá học viên
+        UI --> User : 22. Hiển thị Modal chi tiết hồ sơ, ảnh CCCD, danh sách bằng cấp và nút hành động
         deactivate UI
     end
 end

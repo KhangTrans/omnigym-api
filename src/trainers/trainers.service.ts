@@ -255,7 +255,6 @@ export class TrainersService {
             },
           },
           certificates: {
-            where: { status: cert_status_enum.APPROVED },
             orderBy: { issueDate: 'desc' },
           },
           reviews: {
@@ -350,6 +349,9 @@ export class TrainersService {
       // BR-012: Manager/Admin được quyền xem số điện thoại thực tế không che
       phone: trainer.accounts?.phone || 'Chưa cập nhật',
       avatarUrl: trainer.accounts?.avatarUrl || null,
+      identityNumber: trainer.identity_number || null,
+      identityCardFront: trainer.identity_card_front || null,
+      identityCardBack: trainer.identity_card_back || null,
       specialization:
         trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
       experienceYears: trainer.experience_years ?? 0,

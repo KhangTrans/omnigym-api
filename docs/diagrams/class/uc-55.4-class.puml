@@ -51,6 +51,9 @@ class Trainer {
   + specialization: String
   + experience_years: Int
   + bio: String
+  + identity_number: String
+  + identity_card_front: String
+  + identity_card_back: String
   + ratingAvg: Decimal
   + approval_status: trainer_status_enum
 }
