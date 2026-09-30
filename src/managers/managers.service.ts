@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  BadRequestException,
   ConflictException,
   NotFoundException,
   InternalServerErrorException,
@@ -77,6 +78,42 @@ export class ManagersService {
     const dob = dto.dob ? dto.dob.trim() : null;
     const hometown = dto.hometown ? dto.hometown.trim() : null;
 
+    if (!phone) {
+      throw new BadRequestException('Vui lòng nhập số điện thoại liên lạc.');
+    }
+    if (!gender) {
+      throw new BadRequestException('Vui lòng chọn giới tính.');
+    }
+    if (!dob) {
+      throw new BadRequestException('Vui lòng chọn ngày tháng năm sinh.');
+    }
+    if (!hometown) {
+      throw new BadRequestException('Vui lòng chọn quê quán.');
+    }
+
+    // 0. Kiểm tra độ tuổi hợp lệ (18 tuổi <= Tuổi < 65 tuổi)
+    const birthDate = new Date(dob);
+    if (isNaN(birthDate.getTime())) {
+      throw new BadRequestException('Ngày sinh không hợp lệ.');
+    }
+
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const minBirthYear = currentYear - 65 + 1;
+    const maxBirthYear = currentYear - 18;
+
+    let age = currentYear - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+
+    if (age < 18 || age >= 65) {
+      throw new BadRequestException(
+        `Năm sinh của quản lý phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+      );
+    }
+
     // 1. Kiểm tra tính duy nhất của Email toàn hệ thống (BR-002, EX-03)
     const existingEmail = await this.prisma.account.findUnique({
       where: { email },
@@ -96,7 +133,6 @@ export class ManagersService {
     }
 
     // 3. Tự động sinh mã quản lý định dạng MGR-YYYY-XXX
-    const currentYear = new Date().getFullYear();
     const totalManagers = await this.prisma.manager.count();
     let managerCode = `MGR-${currentYear}-${String(totalManagers + 1).padStart(3, '0')}`;
     const checkDup = await this.prisma.manager.findUnique({
@@ -401,6 +437,31 @@ export class ManagersService {
     id: string,
     dto: UpdateManagerDto,
   ): Promise<UpdateManagerResponseDto> {
+    // 0. Kiểm tra độ tuổi hợp lệ nếu có cập nhật ngày sinh (18 <= Tuổi < 65)
+    if (dto.dob && dto.dob.trim()) {
+      const birthDate = new Date(dto.dob.trim());
+      if (isNaN(birthDate.getTime())) {
+        throw new BadRequestException('Ngày sinh không hợp lệ.');
+      }
+
+      const today = new Date();
+      const currentYear = today.getFullYear();
+      const minBirthYear = currentYear - 65 + 1;
+      const maxBirthYear = currentYear - 18;
+
+      let age = currentYear - birthDate.getFullYear();
+      const monthDiff = today.getMonth() - birthDate.getMonth();
+      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+
+      if (age < 18 || age >= 65) {
+        throw new BadRequestException(
+          `Năm sinh của quản lý phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+        );
+      }
+    }
+
     // 1. Kiểm tra sự tồn tại của tài khoản Quản lý (EX-01: Manager Not Found)
     const existingManager = await this.prisma.manager.findUnique({
       where: { mgr_id: id },
