@@ -73,6 +73,7 @@ class Exercise <<Model>> {
     +name: string
     +muscle_group: string
     +equipment: string | null
+    +level: string | null
     +videoUrl: string | null
     +instruction: string | null
     +isCustom: boolean

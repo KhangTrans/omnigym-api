@@ -14,7 +14,7 @@ class TrainerExercises {
     -search: string
     -selectedMuscle: string
     -selectedEquipment: string
-    -selectedSource: string
+    -selectedLevel: string
     -refreshKey: number
     +fetchExercises(): Promise<void>
 }
@@ -25,6 +25,7 @@ class AdminExercisesPage {
     -search: string
     -selectedMuscle: string
     -selectedEquipment: string
+    -selectedLevel: string
     -currentPage: number
     -totalPages: number
     -totalCount: number
@@ -74,6 +75,7 @@ class Exercise <<Model>> {
     +name: string
     +muscle_group: string
     +equipment: string | null
+    +level: string | null
     +videoUrl: string | null
     +instruction: string | null
     +isCustom: boolean
@@ -85,6 +87,7 @@ class ExerciseQueryDto <<DTO>> {
     +search?: string
     +muscle_group?: string
     +equipment?: string
+    +level?: string
     +isCustom?: string
     +page?: number
     +limit?: number
@@ -95,6 +98,7 @@ class ExerciseItem <<DTO>> {
     +name: string
     +muscle_group: string
     +equipment: string | null
+    +level?: string | null
     +videoUrl: string | null
     +instruction: string | null
     +isCustom: boolean
