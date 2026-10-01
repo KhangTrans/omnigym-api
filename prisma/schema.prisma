@@ -280,6 +280,7 @@ model Exercise {
   name                 String                 @db.VarChar(100)
   muscle_group         String                 @db.VarChar(50)
   equipment            String?                @db.VarChar(50)
+  level                String?                @default("Mới bắt đầu") @db.VarChar(50)
   videoUrl             String?                @map("video_url") @db.VarChar(255)
   instruction          String?
   isCustom             Boolean                @default(false) @map("is_custom")
