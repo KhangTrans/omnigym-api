@@ -2,39 +2,30 @@
 
 ## 3.43.2.1 Function Description
 
-- **Interface:** Web Portal - Trainer Management Dashboard (`/trainer/profile`)
+- **Interface:** Trainer Profile Page (`/trainer/profile`) — Web Page.
 - **Data Processing Overview:**
-  - Nhận yêu cầu xem trang hồ sơ chuyên môn cá nhân từ Huấn luyện viên (Trainer) đã đăng nhập hệ thống.
-  - Trích xuất định danh người dùng (`sub` / `userId`) từ JWT Access Token thông qua `JwtAuthGuard` và kiểm tra quyền hạn `RolesGuard` (`Role.TRAINER`).
-  - Truy vấn thông tin tài khoản cơ sở (`Account`) và hồ sơ huấn luyện viên (`Trainer`) từ cơ sở dữ liệu quan hệ PostgreSQL theo mô hình kế thừa ISA:
-    - Lấy thông tin cá nhân: Họ tên, email, số điện thoại, ảnh đại diện, chuyên môn (`specialization`), số năm kinh nghiệm (`experience_years`), tiểu sử tóm tắt (`bio`), trạng thái duyệt (`approval_status`), điểm đánh giá (`ratingAvg`).
-    - Lấy danh sách chứng chỉ thể hình đã được quản lý phê duyệt (`TrainerCertificate` với `status = APPROVED`) và gắn huy hiệu xác thực bằng cấp theo **BR-011**.
-    - Đếm tổng số buổi dạy thực tế đã hoàn thành (`WorkoutSession` với `status = COMPLETED`) theo **BR-011**.
-    - Đếm số lượng học viên đang hướng dẫn hoạt động (`customer_packages` với `status = ACTIVE`).
-    - Truy vấn danh sách các gói tập PT kèm riêng đang mở bán của phòng gym (`Package` với `type = PT`, `isActive = true`).
-  - Áp dụng quy tắc bảo mật dữ liệu cá nhân theo **BR-012**: Che giấu số điện thoại cá nhân (chỉ hiển thị định dạng ẩn như `***`) và ẩn địa chỉ riêng của Huấn luyện viên trên giao diện xem trước.
-  - Đóng gói dữ liệu vào `TrainerProfileResponseDto` và trả về mã phản hồi `200 OK`.
-  - Frontend render toàn bộ các khối nội dung ở chế độ chỉ xem (View-Only), không hỗ trợ thao tác chỉnh sửa trực tiếp trên màn hình này.
+  - Retrieve: Receive the request to view the Trainer profile (`GET /api/trainers/profile`) along with the JWT Bearer Token in the `Authorization` header.
+  - Validate: Verify the active session via `JwtAuthGuard`, check role permissions via `RolesGuard` (`TRAINER`, `MANAGER`, `SYSTEM_ADMIN`), and extract `userId`.
+  - Retrieve: Query the `trainers` table, linked account (`accounts`), and certificates list (`certificates`). If not found, return HTTP 404 `NotFoundException`.
+  - Calculate: Count total completed coaching sessions (`status = COMPLETED` in `workoutSession`), count active clients, and fetch available PT packages (`type = PT`, `isActive = true`).
+  - Filter: Round average rating `ratingAvg`, and format trainer contact and credential information for preview presentation.
+  - Return: Encapsulate data into `TrainerProfileResponseDto` and return HTTP 200 OK response.
+  - Render: Client interface renders comprehensive professional profile details in preview mode (View-Only).
 
 ## 3.43.2.2 Screen Layout
 
-*Figure 43.2: Trainer Profile View Screen*
+[Insert UI screenshot here]
 
-Giao diện hiển thị hồ sơ cá nhân huấn luyện viên dưới góc nhìn công khai (như khách hàng nhìn thấy), tuân thủ thiết kế GymCore Dark Theme với 2 phân vùng cột chính:
-- **Cột trái (Tổng quan định danh & Chỉ số hoàn thành):** Thẻ thông tin cá nhân gồm Avatar lớn, Họ tên HLV, Chuyên môn, Điểm đánh giá sao, Nhãn trạng thái tài khoản, Hộp thống kê nổi bật số lượng "Tổng buổi đã hoàn thành" thực tế và số học viên đang hoạt động.
-- **Cột phải (Chi tiết chuyên môn & Dịch vụ):**
-  - Khối **Thông tin chung:** Bảng danh sách thông tin liên lạc gồm Email, Số điện thoại (đã che giấu bảo mật theo BR-012), Kinh nghiệm thực tế, Ngày gia nhập, Học viên hiện tại, Buổi dạy hoàn thành.
-  - Khối **Giới thiệu:** Đoạn văn giới thiệu triết lý tập luyện và kinh nghiệm chuyên môn của HLV (lấy từ cột `bio`).
-  - Khối **Chứng chỉ đã duyệt:** Danh sách chứng chỉ kèm tên bằng cấp, đơn vị cấp, ngày cấp, ngày hết hạn và Huy hiệu xác thực "Đã xác thực" (BR-011).
-  - Khối **Gói tập PT mở bán:** Danh mục thẻ các gói huấn luyện 1:1 kèm số buổi, thời hạn và đơn giá niêm yết.
+*Figure xx: View Trainer Profile Screen*
 
-- **Avatar HLV:** Hiển thị ảnh đại diện của HLV hoặc avatar chữ cái viết tắt nếu chưa tải ảnh.
-- **Họ tên & Chuyên môn:** Hiển thị tên hiển thị và các mảng chuyên môn (Tăng cơ, Giảm mỡ, Phục hồi chức năng...).
-- **Đánh giá sao:** Điểm số trung bình (thang điểm 5) lấy trực tiếp từ cột `rating_avg` trên bảng `trainers`.
-- **Hộp thống kê buổi hoàn thành:** Thống kê tổng số buổi dạy thực tế đã hoàn thành và số học viên đang theo học.
-- **Thông tin liên lạc & Công tác:** Email, Số điện thoại che giấu, Số năm kinh nghiệm, Ngày bắt đầu làm việc.
-- **Danh sách chứng chỉ xác thực:** Danh sách chứng chỉ kèm huy hiệu "Đã xác thực" màu xanh ngọc.
-- **Danh sách gói PT:** Các gói tập mở bán kèm đơn giá định dạng VNĐ.
+- **Approval Status Banner:** Alert and guidance bar displayed at the top when the profile is pending review (`PENDING`) or rejected (`REJECTED`).
+- **Trainer Profile Card:** Card displaying the trainer avatar with initials, full name, primary specialization, star rating score (5 / 5.0), account approval status badge ("Đã duyệt"), edit profile button, and a highlighted stat box for "Total Completed Sessions" and "Active Trainees".
+- **Citizen Identification (CCCD) Panel:** Section displaying national identity number status, preview frames for front and back images of the ID card, and an upload advisory alert.
+- **Personal & Contact Info Panel:** Information grid displaying Email, Phone number, Practical experience years, Profile submission date, Active trainees count, and Completed sessions count.
+- **About Me & Specialization Panel:** Text section displaying primary training specializations and a narrative summary of coaching background and philosophy.
+- **Certificates & Credentials Panel:** List of professional credentials showing certificate name, issuing authority, validity period, "Đã xác thực" (Verified) badge, and scan file view link.
+- **Available PT Packages Panel:** Grid of published 1-on-1 personal training packages open for booking, including session count, duration, and listed price.
+- **Loading State:** Loading spinner indicator displayed while awaiting data response from the server.
 
 ## 3.43.2.3 Function Details
 
@@ -42,33 +33,37 @@ Giao diện hiển thị hồ sơ cá nhân huấn luyện viên dưới góc nh
 
 | Data Name | Description |
 | :--- | :--- |
-| `Authorization` (Header) | Chuỗi JWT Bearer Access Token của Huấn luyện viên đã đăng nhập |
+| `Authorization` | JWT Bearer Token provided in the HTTP Request Header to authenticate the active session. |
+| `userId` | Unique user identifier (`sub`), extracted from the validated JWT Access Token payload. |
 
 ### Validation Rules
 
-- **Xác thực phiên (Authentication):** Yêu cầu Access Token hợp lệ, chưa hết hạn; nếu không hợp lệ hoặc thiếu token, hệ thống trả về mã lỗi `401 Unauthorized` (EX-02).
-- **Kiểm tra phân quyền (Authorization):** Chỉ người dùng sở hữu vai trò `TRAINER` (hoặc cấp quản lý `SYSTEM_ADMIN`, `MANAGER` phục vụ đối soát) mới được phép gọi API; các vai trò khác bị từ chối với mã lỗi `403 Forbidden`.
-- **Tồn tại hồ sơ (Record Existence):** Hồ sơ Huấn luyện viên phải tồn tại trong bảng `trainers`; nếu không tìm thấy dữ liệu, trả về mã lỗi `404 Not Found` (EX-01).
-- **Quy tắc BR-011 (Huy hiệu & Số liệu thực tế):** Chỉ hiển thị các chứng chỉ có trạng thái `APPROVED` kèm nhãn xác thực; hiển thị điểm đánh giá sao và đếm tổng số ca tập có trạng thái `COMPLETED`.
-- **Quy tắc BR-012 (Bảo mật thông tin liên lạc):** Che giấu số điện thoại cá nhân (chỉ hiển thị định dạng ẩn `***`), ẩn hoàn toàn địa chỉ nhà riêng của HLV.
-- **Chế độ xem tĩnh (View-Only):** Tuyệt đối không chứa nút bấm chỉnh sửa hoặc gửi yêu cầu cập nhật dữ liệu từ màn hình này.
+- Must provide a valid, well-formed, and unexpired JWT Bearer Access Token.
+- The authenticated session must belong to the `TRAINER` role (or management roles `MANAGER`, `SYSTEM_ADMIN` for auditing purposes).
+- The trainer profile record corresponding to `userId` must exist in the database. If not found, the system throws an HTTP 404 error: `"Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01)."`.
+- Only certificates with `APPROVED` status are displayed with the "Verified" badge on the public interface.
+- Completed sessions metric (`completedSessions`) must be counted exclusively from workout sessions with `COMPLETED` status.
+- Passwords (`passwordHash`) and sensitive authentication credentials must never be included in the response payload.
 
 ### Output Data
 
 | Data Name | Description |
 | :--- | :--- |
-| `id` | Mã định danh duy nhất (UUID) của Huấn luyện viên |
-| `fullName` | Họ và tên đầy đủ của Huấn luyện viên |
-| `email` | Địa chỉ email liên hệ |
-| `phone` | Số điện thoại đã được che giấu bảo mật (BR-012) |
-| `avatarUrl` | Đường dẫn ảnh đại diện (Cloudinary URL hoặc null) |
-| `specialization` | Chuyên môn thế mạnh của Huấn luyện viên |
-| `experienceYears` | Số năm kinh nghiệm huấn luyện thực tế |
-| `bio` | Tiểu sử giới thiệu bản thân và triết lý đào tạo |
-| `approvalStatus` | Trạng thái phê duyệt hồ sơ huấn luyện viên (`APPROVED`) |
-| `ratingAvg` | Điểm đánh giá trung bình từ cột `rating_avg` (BR-011) |
-| `completedSessions`| Tổng số buổi tập thực tế HLV đã hoàn thành (BR-011) |
-| `activeClients` | Số lượng học viên hiện đang có hợp đồng PT kích hoạt |
-| `joinedDate` | Ngày tài khoản HLV được khởi tạo trong hệ thống |
-| `certificates` | Danh sách chứng chỉ đã duyệt (status = APPROVED theo BR-011) |
-| `packages` | Danh mục gói tập PT kèm riêng đang mở bán |
+| `id` | Unique identifier (UUID) of the Trainer. |
+| `fullName` | Full name of the Trainer. |
+| `email` | Contact email address. |
+| `phone` | Contact phone number of the Trainer. |
+| `avatarUrl` | Cloud storage URL of the profile avatar (or null). |
+| `identityNumber` | National citizen identification number (or null). |
+| `identityCardFront` | Cloud storage URL of the front ID card image (or null). |
+| `identityCardBack` | Cloud storage URL of the back ID card image (or null). |
+| `specialization` | Primary training specialization fields. |
+| `experienceYears` | Number of years of practical coaching experience. |
+| `bio` | Biographical narrative detailing personal background and training philosophy. |
+| `approvalStatus` | Profile verification status (`PENDING`, `APPROVED`, `REJECTED`). |
+| `ratingAvg` | Aggregate customer rating score on a 5.0 scale. |
+| `completedSessions` | Total count of successfully completed coaching sessions. |
+| `activeClients` | Number of trainees with currently active PT contracts. |
+| `joinedDate` | Timestamp when the Trainer account was provisioned in the system. |
+| `certificates` | List of professional credential objects (including `id`, `name`, `issuer`, `certificateUrl`, `issueDate`, `expiryDate`, `status`). |
+| `packages` | Catalog of published PT packages open for booking (including `id`, `name`, `price`, `durationDays`, `totalSessions`). |

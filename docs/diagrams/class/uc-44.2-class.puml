@@ -1,0 +1,104 @@
+@startuml uc_44_2_class
+title UC-44.2: View Certificates Detail - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS UI PAGES & COMPONENTS ---
+class TrainerProfileView {
+    -profile: TrainerProfileData
+    -selectedCert: TrainerCertificateDto
+    -loading: boolean
+    -error: string
+    -lightboxImage: Object
+    +handleViewCertDetail(cert: TrainerCertificateDto): void
+    +closeCertModal(): void
+    +setLightboxImage(image: Object): void
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -trainersController: TrainersController
+    +getCertificateDetail(req: Request, res: Response): Promise<void>
+}
+
+' --- GUARDS ---
+class JwtAuthGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+}
+
+class PrismaService <<Service>> {
+    +trainerCertificate: TrainerCertificateDelegate
+}
+
+' --- DTOs ---
+class TrainerCertificateDto <<DTO>> {
+    +id: String
+    +name: String
+    +issuer: String
+    +certificateUrl: String
+    +issueDate: Date
+    +expiryDate: Date
+    +status: String
+    +reviewedBy: String
+}
+
+' --- MODELS ---
+class TrainerCertificate <<Model>> {
+    +id: String
+    +trainerId: String
+    +certificate_name: String
+    +issuingOrg: String
+    +certificate_url: String
+    +issueDate: DateTime
+    +expiryDate: DateTime
+    +status: cert_status_enum
+    +reviewedBy: String
+}
+
+class Manager <<Model>> {
+    +id: String
+    +fullName: String
+    +phone: String
+}
+
+enum cert_status_enum {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+' --- RELATIONSHIPS ---
+TrainerProfileView ..> TrainersRouter : "gửi GET /api/trainers/certificates/:id"
+TrainersRouter ..> JwtAuthGuard : "xác thực token"
+TrainersRouter ..> RolesGuard : "kiểm tra quyền TRAINER/MANAGER/ADMIN"
+TrainersRouter --> TrainersController : "chuyển tiếp request"
+TrainersController --> TrainersService : "gọi nghiệp vụ"
+TrainersService --> PrismaService : "truy vấn cơ sở dữ liệu"
+PrismaService --> TrainerCertificate : "tìm bản ghi theo certId"
+PrismaService --> Manager : "lấy họ tên người phê duyệt"
+TrainersService ..> TrainerCertificateDto : "đóng gói kết quả chi tiết"
+
+TrainerCertificate "0..*" --> "0..1" Manager : "được xét duyệt bởi"
+TrainerCertificate --> cert_status_enum
+
+@enduml

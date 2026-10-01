@@ -85,13 +85,18 @@ export class AuthService {
 
   // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
   private async generateTokens(payload: JwtPayload) {
-    // Access token: 10 phút (ký bằng JWT_SECRET qua JwtModule mặc định)
-    const accessToken = await this.jwtService.signAsync(payload);
+    const accessExpiresIn = (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '10m') as any;
+    const refreshExpiresIn = (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d') as any;
+
+    // Access token (ký bằng JWT_SECRET)
+    const accessToken = await this.jwtService.signAsync(payload, {
+      expiresIn: accessExpiresIn,
+    });
 
     // Refresh token: 7 ngày (ký bằng JWT_REFRESH_SECRET riêng)
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-      expiresIn: '7d',
+      expiresIn: refreshExpiresIn,
     });
 
     return { accessToken, refreshToken };
@@ -118,8 +123,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -133,15 +141,7 @@ export class AuthService {
     }
 
     // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
-    // Lưu ý: Huấn luyện viên PENDING được phép đăng nhập để xem thông tin hồ sơ và tiến độ xét duyệt (không vào Dashboard)
-    if (account.trainers) {
-      if (account.trainers.approval_status === 'REJECTED') {
-        throw new UnauthorizedException(
-          'Rất tiếc, hồ sơ đăng ký Huấn luyện viên của bạn đã bị từ chối.',
-        );
-      }
-    }
-
+    // Lưu ý: Huấn luyện viên PENDING và REJECTED được phép đăng nhập để xem thông tin hồ sơ, kiểm tra lý do từ chối hoặc cập nhật nộp lại hồ sơ (điều hướng tới /trainer/profile thay vì Dashboard)
     const userInfo = this.extractAccountInfo(account);
 
     // 3. Tạo cặp token
@@ -725,8 +725,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -927,8 +930,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -1085,8 +1091,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 

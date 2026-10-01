@@ -1,0 +1,114 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
+class ManagerDetailModal <<Next.js Component>> {
+    -formatDate(dateStr?: string | Date | null): string
+    +onClose(): void
+    +onEdit(manager: Manager): void
+}
+
+class AdminManagersPage <<Next.js Page>> {
+    -managerList: Manager[]
+    -isDetailOpen: boolean
+    -selectedManagerDetail: Manager | null
+    +fetchManagerList(silent: boolean): Promise<void>
+}
+
+AdminManagersPage *-- ManagerDetailModal
+
+' --- API CONTROLLER & ROUTER LAYER ---
+class ManagersController <<Controller>> {
+    -managersService: ManagersService
+    +getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
+}
+
+class JwtAuthGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+ManagerDetailModal ..> ManagersController : sends HTTP GET /api/managers/:id
+ManagersController ..> JwtAuthGuard : guarded by
+ManagersController ..> RolesGuard : guarded by
+
+' --- DTO LAYER ---
+class ManagerListItemDto <<DTO>> {
+    +mgr_id: string
+    +managerCode: string
+    +fullName: string
+    +email: string
+    +phone: string | null
+    +gender?: gender_enum | null
+    +dob?: Date | string | null
+    +hometown?: string | null
+    +avatarUrl: string | null
+    +scope: string
+    +status: account_status_enum
+    +createdAt: Date
+}
+
+class ManagerDetailResponseDto <<DTO>> {
+    +statusCode: number = 200
+    +message: string
+    +data: ManagerListItemDto
+}
+
+ManagerDetailResponseDto *-- ManagerListItemDto
+ManagersController ..> ManagerDetailResponseDto : returns
+
+' --- SERVICE & DATABASE LAYER ---
+class ManagersService <<Injectable Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
+}
+
+class PrismaService <<Service>> {
+    +manager: Object
+    +account: Object
+    +$queryRawUnsafe(query: string, ...values: any[]): Promise<any>
+}
+
+class Account <<Prisma Model>> {
+    +id: UUID [PK]
+    +email: VARCHAR(100) [UQ]
+    +phone: VARCHAR(20) [UQ]
+    +passwordHash: VARCHAR(255)
+    +avatarUrl: VARCHAR(255)
+    +status: account_status_enum
+    +createdAt: DateTime
+}
+
+class Manager <<Prisma Model>> {
+    +mgr_id: UUID [PK, FK -> Account.id]
+    +fullName: VARCHAR(100)
+    +managerCode: VARCHAR(50) [UQ]
+    +gender: gender_enum
+    +dob: DATE
+    +hometown: VARCHAR(255)
+}
+
+enum gender_enum {
+    MALE
+    FEMALE
+}
+
+enum account_status_enum {
+    ACTIVE
+    LOCKED
+}
+
+Account "1" <|-- "1" Manager : ISA Inheritance (mgr_id = acc_id)
+ManagersController --> ManagersService : calls
+ManagersService --> PrismaService : injects
+PrismaService ..> Account : manages
+PrismaService ..> Manager : manages
+
+@enduml

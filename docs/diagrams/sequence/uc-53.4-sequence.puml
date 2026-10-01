@@ -1,130 +1,115 @@
 @startuml
-skinparam handwritten false
-skinparam monochrome false
-skinparam shadowing false
-skinparam defaultFontName Arial
-skinparam defaultFontSize 12
-skinparam roundCorner 8
-autonumber "0."
-
 title UC-53.4: Update Membership Package
 
-actor "Admin" as Admin
-participant "EditMembershipPackageModal\n(Next.js UI)" as UI
-participant "RouteHandler\n(/api/packages/membership/[id])" as Proxy
-participant "JwtAuthGuard" as Guard
-participant "RolesGuard" as RolesGuard
+actor "Admin" as User
+participant "UpdateMembershipPackageModal" as Boundary
+participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
-participant "PackageRepository\n(PrismaService)" as Repo
-participant "Package\n(Prisma Model)" as Model
-database "PostgreSQL\n(Database)" as DB
+participant "PackageRepository" as Repo
+participant "Package" as Model
+database "Database" as DB
 
-activate Admin
-Admin -> UI : 1. Sửa thông tin gói & bấm "Lưu thay đổi"
-activate UI
+User -> Boundary : 1. Submit Update Membership Package Form
+activate User
+activate Boundary
 
-UI -> UI : 2. Validate form Client\n(name != empty, price > 0, durationDays >= 1)
+Boundary -> Boundary : 2. Validate Form Data (Client)
+activate Boundary
+deactivate Boundary
 
-alt Dữ liệu Client không hợp lệ
-    UI --> Admin : 2.1. Hiển thị thông báo lỗi trên form
-else Dữ liệu Client hợp lệ
-    UI -> Proxy : 3. PUT /api/packages/membership/:id\n(Body: UpdateMembershipPackageDto, Bearer Token)
-    activate Proxy
+Boundary -> Router : 3. PUT /api/packages/membership/:id (UpdateMembershipPackageDto)
+activate Router
 
-    Proxy -> Guard : 4. Forward PUT request\n(Headers + Body)
-    activate Guard
+Router -> Router : 4. Execute ValidationPipe (UpdateMembershipPackageDto)
+activate Router
+deactivate Router
 
-    Guard -> Guard : 4.1. Xác thực JWT Access Token
-    alt Token không hợp lệ / Hết hạn (401)
-        Guard --> Proxy : 4.2. Return 401 Unauthorized
-        Proxy --> UI : 4.3. Return 401 Unauthorized
-        UI --> Admin : 4.4. Hiển thị thông báo phiên đăng nhập hết hạn
-    else Token hợp lệ
-        Guard -> RolesGuard : 5. Kiểm tra quyền Role (SYSTEM_ADMIN)
-        activate RolesGuard
-
-        alt Không có quyền SYSTEM_ADMIN (403)
-            RolesGuard --> Proxy : 5.1. Return 403 Forbidden
-            Proxy --> UI : 5.2. Return 403 Forbidden
-            UI --> Admin : 5.3. Hiển thị thông báo không có quyền
-        else Quyền hợp lệ (SYSTEM_ADMIN)
-            RolesGuard -> Controller : 6. updateMembershipPackage(id, dto, adminId)
-            activate Controller
-
-            Controller -> Service : 7. updateMembershipPackage(id, dto, adminId)
-            activate Service
-
-            Service -> Repo : 8. findFirst(id, type = MEMBERSHIP)
-            activate Repo
-            Repo -> Model : 8.1. Query Package By ID
-            activate Model
-            Model -> DB : 8.1.1. Execute SELECT * FROM packages WHERE id = :id AND type = 'MEMBERSHIP'
-            activate DB
-            DB --> Model : 8.1.2. Return Package Record / Null
-            deactivate DB
-            Model --> Repo : 8.1.3. Return Package Entity / Null
-            deactivate Model
-            Repo --> Service : 8.2. Return Existing Package / Null
-            deactivate Repo
-
-            alt EX-02: Package Not Found (!existingPackage)
-                Service --> Controller : 9. Throw NotFoundException (404)
-                Controller --> Proxy : 9.1. Return 404 Not Found
-                Proxy --> UI : 9.2. Return 404 Not Found
-                UI --> Admin : 9.3. Hiển thị cảnh báo không tìm thấy gói tập
-            else Package tồn tại
-                opt Nếu thay đổi tên gói tập (dto.name != undefined)
-                    Service -> Repo : 10. findFirst(name = trimmedName, id != currentId)
-                    activate Repo
-                    Repo -> Model : 10.1. Query Duplicate Package Name
-                    activate Model
-                    Model -> DB : 10.1.1. Execute SELECT id FROM packages WHERE LOWER(name) = LOWER(:name) AND id != :id
-                    activate DB
-                    DB --> Model : 10.1.2. Return Matching Record / Null
-                    deactivate DB
-                    Model --> Repo : 10.1.3. Return Duplicate Result
-                    deactivate Model
-                    Repo --> Service : 10.2. Return Duplicate Package / Null
-                    deactivate Repo
-
-                    alt EX-01: Tên gói bị trùng lặp (duplicate != null)
-                        Service --> Controller : 11. Throw BadRequestException (400)
-                        Controller --> Proxy : 11.1. Return 400 Bad Request
-                        Proxy --> UI : 11.2. Return 400 Bad Request
-                        UI --> Admin : 11.3. Hiển thị lỗi tên gói đã tồn tại
-                    end
-                end
-
-                Service -> Repo : 12. update(id, updateData)
-                activate Repo
-                Repo -> Model : 12.1. Update Package Data
-                activate Model
-                Model -> DB : 12.1.1. Execute UPDATE packages SET ... WHERE id = :id
-                activate DB
-                DB --> Model : 12.1.2. Return Updated Record
-                deactivate DB
-                Model --> Repo : 12.1.3. Return Updated Package
-                deactivate Model
-                Repo --> Service : 12.2. Return Updated Package
-                deactivate Repo
-
-                Service -> Service : 13. Logger.log (BR-072: Audit Trail)
-
-                Service --> Controller : 14. Return { statusCode: 200, message, data }
-                deactivate Service
-                Controller --> Proxy : 15. Return 200 OK + Updated Package
-                deactivate Controller
-                Proxy --> UI : 16. Return 200 OK + JSON data
-                deactivate Proxy
-                UI -> UI : 17. Đóng Modal & showToast.success()
-                UI --> Admin : 18. Cập nhật dòng dữ liệu gói trên bảng quản trị
-            end
-        end
-        deactivate RolesGuard
-    end
-    deactivate Guard
+opt [Invalid DTO]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
 end
-deactivate UI
-deactivate Admin
+
+Router -> Controller : 5. updateMembershipPackage(id, dto, adminId)
+activate Controller
+Controller -> Service : 6. updateMembershipPackage(id, dto, adminId)
+activate Service
+
+Service -> Repo : 7. findFirst(id, type = MEMBERSHIP)
+activate Repo
+Repo -> Model : 8. Query Package By ID
+activate Model
+Model -> DB : 9. Execute Select Query
+activate DB
+DB --> Model : 10. Return Package Record / Null
+deactivate DB
+Model --> Repo : 11. Return Package Entity / Null
+deactivate Model
+Repo --> Service : 12. Return Existing Package / Null
+deactivate Repo
+
+Service -> Service : 13. Evaluate Package Existence
+activate Service
+deactivate Service
+
+alt [Package not exist]
+    Service --> Controller : 13.1. Throw NotFoundException ("Package not found")
+    Controller --> Router : 13.1.1. Return 404 Not Found
+    Router --> Boundary : 13.1.2. Forward 404 Error Response
+    Boundary --> User : 13.1.3. Display Package Not Found Alert
+
+else [Package Exists]
+    opt [Package Name Changed]
+        Service -> Repo : 13.2. findFirst(name = trimmedName, id != currentId)
+        activate Repo
+        Repo -> Model : 13.2.1. Query Duplicate Package Name
+        activate Model
+        Model -> DB : 13.2.2. Execute Select Query
+        activate DB
+        DB --> Model : 13.2.3. Return Matching Record / Null
+        deactivate DB
+        Model --> Repo : 13.2.4. Return Duplicate Result
+        deactivate Model
+        Repo --> Service : 13.2.5. Return Duplicate Package / Null
+        deactivate Repo
+
+        Service -> Service : 13.2.6. Check Package Name Uniqueness
+        activate Service
+        deactivate Service
+
+        alt [Duplicate Package Name]
+            Service --> Controller : 13.2.6.1. Throw BadRequestException ("Name already exists")
+            Controller --> Router : 13.2.6.1.1. Return 400 Bad Request
+            Router --> Boundary : 13.2.6.1.2. Forward 400 Error Response
+            Boundary --> User : 13.2.6.1.3. Display Duplicate Name Error Toast
+        end
+    end
+
+    Service -> Repo : 13.3. update(id, updateData)
+    activate Repo
+    Repo -> Model : 13.3.1. Update Package Record
+    activate Model
+    Model -> DB : 13.3.2. Execute Update Query
+    activate DB
+    DB --> Model : 13.3.3. Return Updated Record
+    deactivate DB
+    Model --> Repo : 13.3.4. Return Updated Package
+    deactivate Model
+    Repo --> Service : 13.3.5. Return Updated Package
+    deactivate Repo
+
+    Service -> Service : 13.3.6. Logger.log
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 13.3.7. Return Package Response
+    deactivate Service
+    Controller --> Router : 13.3.8. Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 13.3.9. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 13.3.10. Display Success Toast & Update Table Row
+    deactivate Boundary
+    deactivate User
+end
 @enduml
