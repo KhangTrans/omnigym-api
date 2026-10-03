@@ -1,0 +1,93 @@
+@startuml uc_01_sequence
+title UC-01: Register Account
+
+actor "Guest" as User
+participant "RegisterPage" as Boundary
+participant "AuthRouter" as Router
+participant "RegisterDto" as DTO
+participant "AuthController" as Controller
+participant "AuthService" as Service
+participant ":AccountRepository" as Repo
+database "PostgreSQL Database" as DB
+participant "MailService" as Mailer
+
+User -> Boundary : 1. Submit Registration Form (email, password, fullName, phone)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate input fields (format, match)
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error message
+end
+
+Boundary -> Router : 2. POST /api/auth/register
+activate Router
+
+Router -> DTO : 2.1. Bind & Validate DTO
+activate DTO
+
+alt Invalid DTO
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.5. Validated RegisterDto
+    deactivate DTO
+
+    Router -> Controller : 3. register(RegisterDto)
+    activate Controller
+
+    Controller -> Service : 4. register(RegisterDto)
+    activate Service
+
+    ' Kiểm tra trùng lặp email / phone
+    Service -> Repo : 5. findAccountByEmailOrPhone(email, phone)
+    activate Repo
+    Repo -> DB : 5.1. Check Duplicate Account
+    activate DB
+    DB --> Repo : 5.2. Return Account / Null
+    deactivate DB
+    Repo --> Service : 5.3. Return Existing Account / Null
+    deactivate Repo
+
+    alt Email or Phone Already Exists
+        Service --> Controller : 5.4. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
+        Controller --> Router : 5.5. Return 409 Conflict
+        Router --> Boundary : 5.6. Display Duplicate Conflict Alert
+    else Eligible To Register
+        Service -> Service : 6. Hash Password with bcrypt
+        activate Service
+        deactivate Service
+
+        ' Lưu Account và Customer
+        Service -> Repo : 7. createAccountWithCustomer(accountData, customerData)
+        activate Repo
+        Repo -> DB : 7.1. Save Account & Customer Record
+        activate DB
+        DB --> Repo : 7.2. Return Created Account
+        deactivate DB
+        Repo --> Service : 7.3. Return Result
+        deactivate Repo
+
+        Service -> Mailer : 8. sendWelcomeEmail(email, fullName)
+        activate Mailer
+        Mailer --> Service : 8.1. Email Sent
+        deactivate Mailer
+
+        Service --> Controller : 9. Return RegisterResponseDto (statusCode: 201)
+        deactivate Service
+        Controller --> Router : 10. Return 201 Created
+        deactivate Controller
+        Router --> Boundary : 11. Forward JSON Response
+        deactivate Router
+
+        Boundary --> User : 12. Display Success Toast & Redirect to Login
+        deactivate Boundary
+        deactivate User
+    end
+end
+@enduml

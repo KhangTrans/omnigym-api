@@ -1,81 +1,69 @@
-@startuml
+@startuml uc_56_4_sequence
 title UC-56.4: Update Gym Facility
 
 actor "Manager" as User
 participant "EditFacilityModal" as Boundary
 participant "FacilitiesRouter" as Router
+participant "UpdateFacilityDto" as DTO
 participant "FacilitiesController" as Controller
 participant "FacilitiesService" as Service
-participant "PrismaService" as Repo
-participant "Facility" as Model
+participant ":FacilityRepository" as Repo
 database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Modify Equipment Details / Status (MAINT, AVAILABLE) & Click "Update"
+User -> Boundary : 1. Modify Equipment Details & Click "Update"
 activate User
 activate Boundary
 
-Boundary -> Boundary : 1.1. Validate Input Form Fields (Client)
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 2. PUT /api/facilities/:id (UpdateFacilityDto)
+Boundary -> Router : 2. PUT /api/facilities/:id
 activate Router
 
-Router -> Router : 2.1. Execute ValidationPipe (Validate UpdateFacilityDto)
-activate Router
-deactivate Router
-opt Invalid Request DTO
-    Router --> Boundary : 2.2. Return 400 Bad Request
-    Boundary --> User : 2.3. Display Input Validation Errors
-end
+Router -> DTO : 2.1. Bind & Validate DTO
+activate DTO
 
-Router -> Controller : 3. updateFacility(id, dto, userId)
-activate Controller
+alt Invalid DTO
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.5. Validated UpdateFacilityDto
+    deactivate DTO
 
-Controller -> Service : 4. updateFacility(id, dto, userId)
-activate Service
+    Router -> Controller : 3. updateFacility(id, UpdateFacilityDto, userId)
+    activate Controller
 
-Service -> Repo : 5. facility.findUnique({ where: { id } })
-activate Repo
-Repo -> Model : 5.1. Query Facility by ID
-activate Model
-Model -> DB : 5.1.1. Query Facility Record
-activate DB
-DB --> Model : 5.1.2. Return Existing Record
-deactivate DB
-Model --> Repo : 5.1.3. Return Model Instance
-deactivate Model
-Repo --> Service : 5.2. Return Facility Entity / Null
-deactivate Repo
+    Controller -> Service : 4. updateFacility(id, UpdateFacilityDto, userId)
+    activate Service
 
-alt Facility Not Found
-    Service --> Controller : 5.3. Throw NotFoundException ("Thiết bị không tồn tại")
-    Controller --> Router : 5.4. Return 404 Not Found
-    Router --> Boundary : 5.5. Forward Error Response
-    Boundary --> User : 5.6. Display Error Alert
-else Facility Found
-    Service -> Repo : 6. facility.update({ where: { id }, data: { ...dto } })
+    Service -> Repo : 5. update(id, dto)
     activate Repo
-    Repo -> Model : 6.1. Update Facility Attributes
-    activate Model
-    Model -> DB : 6.1.1. Update Facility Record
+    Repo -> DB : 5.1. Update Facility Record
     activate DB
-    DB --> Model : 6.1.2. Success
+    DB --> Repo : 5.2. Return Updated Record / Null
     deactivate DB
-    Model --> Repo : 6.1.3. Return Updated Model Instance
-    deactivate Model
-    Repo --> Service : 6.2. Return Updated Facility Entity
+    Repo --> Service : 5.3. Return Result
     deactivate Repo
 
-    Service --> Controller : 7. Return FacilityActionResponseDto (statusCode: 200, message: "Updated")
-    deactivate Service
-    Controller --> Router : 8. Return 200 OK (FacilityActionResponseDto)
-    deactivate Controller
-    Router --> Boundary : 9. Forward JSON Response
-    deactivate Router
+    alt Facility Not Found or Update Failed
+        Service --> Controller : 5.4. Throw NotFoundException ("Thiết bị không tồn tại")
+        Controller --> Router : 5.5. Return 404 Not Found
+        Router --> Boundary : 5.6. Forward Error Response
+        Boundary --> User : 5.7. Display Error Alert
+    else Facility Updated Successfully
+        Service --> Controller : 6. Return FacilityActionResponseDto
+        deactivate Service
+        Controller --> Router : 7. Return 200 OK
+        deactivate Controller
+        Router --> Boundary : 8. Forward JSON Response
+        deactivate Router
 
-    Boundary --> User : 10. Display Success Toast "Cập nhật thiết bị thành công" & Refresh Table
-    deactivate Boundary
-    deactivate User
+        Boundary --> User : 9. Display Success Toast
+        deactivate Boundary
+        deactivate User
+    end
 end
 @enduml

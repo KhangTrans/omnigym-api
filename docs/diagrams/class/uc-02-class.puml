@@ -1,0 +1,95 @@
+@startuml uc_02_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+
+' --- NEXT.JS CLIENT PAGES ---
+class ForgotPasswordPage {
+    -email: string
+    -otp: string
+    -newPassword: string
+    -confirmPassword: string
+    -step: number
+    -isLoading: boolean
+    +handleRequestOtp(e: FormEvent): Promise<void>
+    +handleResetPassword(e: FormEvent): Promise<void>
+    +showToast(message: string, type: string): void
+}
+
+' --- ROUTERS ---
+class AuthRouter <<Router>> {
+    -_authController: AuthController
+    +postForgotPassword(req: Request, res: Response): Promise<void>
+    +postResetPassword(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class AuthController <<Controller>> {
+    -_authService: AuthService
+    +forgotPassword(dto: ForgotPasswordDto): Promise<ApiResponseDto>
+    +resetPassword(dto: ResetPasswordDto): Promise<ApiResponseDto>
+}
+
+' --- SERVICES ---
+class AuthService <<Service>> {
+    -_accountRepository: AccountRepository
+    -_redisService: RedisService
+    -_mailService: MailService
+    +forgotPassword(dto: ForgotPasswordDto): Promise<ApiResponseDto>
+    +resetPassword(dto: ResetPasswordDto): Promise<ApiResponseDto>
+}
+
+class RedisService <<Service>> {
+    +get(key: string): Promise<any>
+    +set(key: string, value: any, ttl?: number): Promise<void>
+    +del(key: string): Promise<void>
+}
+
+class MailService <<Service>> {
+    +sendResetPasswordOtpMail(email: string, otp: string): Promise<void>
+}
+
+' --- REPOSITORIES ---
+class AccountRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findAccountByEmail(email: string): Promise<any>
+    +updatePasswordByEmail(email: string, passwordHash: string): Promise<boolean>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class ForgotPasswordDto <<DTO>> {
+    +email: string
+}
+
+class ResetPasswordDto <<DTO>> {
+    +email: string
+    +otp: string
+    +newPassword: string
+}
+
+class ApiResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+}
+
+' --- RELATIONSHIPS ---
+ForgotPasswordPage ..> AuthRouter : invokes /api/auth/forgot-password & /reset-password
+AuthRouter --> AuthController : invokes
+AuthController --> AuthService : delegates
+AuthService --> AccountRepository : persists data
+AuthService --> RedisService : manages OTP cache
+AuthService --> MailService : sends reset OTP email
+
+AuthRouter ..> ForgotPasswordDto
+AuthRouter ..> ResetPasswordDto
+AuthController ..> ForgotPasswordDto
+AuthController ..> ResetPasswordDto
+AuthController ..> ApiResponseDto
+AuthService ..> ForgotPasswordDto
+AuthService ..> ResetPasswordDto
+AuthService ..> ApiResponseDto
+
+@enduml
