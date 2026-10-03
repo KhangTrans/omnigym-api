@@ -1,4 +1,6 @@
-@startuml
+@startuml uc_16_2_class
+title UC-16.2: View Profile - Class Diagram
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -21,11 +23,6 @@ class AuthRouter <<Router>> {
     +getProfile(userId: string): Promise<ProfileResponseDto>
 }
 
-' --- MIDDLEWARES ---
-class AuthMiddleware <<Middleware>> {
-    +use(req: Request, res: Response, next: NextFunction): void
-}
-
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
     -authService: AuthService
@@ -34,14 +31,14 @@ class AuthController <<Controller>> {
 
 ' --- SERVICES ---
 class AuthService <<Service>> {
-    -prisma: PrismaService
+    -userRepository: UserRepository
     +getProfile(userId: string): Promise<ProfileResponseDto>
     -extractAccountInfo(account: object): object
 }
 
 ' --- REPOSITORIES ---
 class UserRepository <<Repository>> {
-    -prisma: PrismaService
+    -user: User
     +findById(id: string): Promise<User | null>
 }
 
@@ -119,7 +116,6 @@ enum Gender <<enumeration>> {
 ' --- RELATIONSHIPS ---
 ProfilePage --> AuthRouter
 StaffAdminProfilePage --> AuthRouter
-AuthRouter --> AuthMiddleware
 AuthRouter --> AuthController
 AuthController --> AuthService
 AuthService --> UserRepository
@@ -131,6 +127,8 @@ AuthService ..> ProfileResponseDto
 ProfileResponseDto ..> UserResponseDto
 User ..> UserRole
 User ..> AccountStatus
+User ..> Gender
 UserResponseDto ..> UserRole
 UserResponseDto ..> AccountStatus
+UserResponseDto ..> Gender
 @enduml

@@ -7,7 +7,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 
 ' --- NEXT.JS UI PAGES ---
-class TrainerProfileView {
+class TrainerProfilePage {
     -profile: TrainerProfileData
     -loading: boolean
     -error: string
@@ -19,16 +19,7 @@ class TrainerProfileView {
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
     -trainersController: TrainersController
-    +getCertificates(req: Request, res: Response): Promise<void>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    +getCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
 ' --- CONTROLLERS ---
@@ -39,14 +30,16 @@ class TrainersController <<Controller>> {
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -prisma: PrismaService
+    -trainerRepository: TrainerRepository
     -logger: Logger
     +getTrainerCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
-class PrismaService <<Service>> {
-    +trainer: TrainerDelegate
-    +trainerCertificate: TrainerCertificateDelegate
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -prisma: PrismaService
+    +findById(id: string): Promise<Trainer | null>
+    +findCertificatesByTrainerId(trainerId: string): Promise<TrainerCertificate[]>
 }
 
 ' --- DTOs ---
@@ -64,7 +57,6 @@ class TrainerCertificateDto <<DTO>> {
 class Trainer <<Model>> {
     +id: String
     +fullName: String
-    +approval_status: trainer_status_enum
 }
 
 class TrainerCertificate <<Model>> {
@@ -84,25 +76,19 @@ enum cert_status_enum {
     REJECTED
 }
 
-enum trainer_status_enum {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
 ' --- RELATIONSHIPS ---
-TrainerProfileView ..> TrainersRouter : "gửi GET /api/trainers/certificates"
-TrainersRouter ..> JwtAuthGuard : "xác thực token"
-TrainersRouter ..> RolesGuard : "kiểm tra quyền TRAINER"
-TrainersRouter --> TrainersController : "chuyển tiếp request"
-TrainersController --> TrainersService : "gọi nghiệp vụ"
-TrainersService --> PrismaService : "truy vấn cơ sở dữ liệu"
-PrismaService --> Trainer : "kiểm tra HLV tồn tại"
-PrismaService --> TrainerCertificate : "lấy danh sách chứng chỉ"
-TrainersService ..> TrainerCertificateDto : "đóng gói kết quả"
+TrainerProfilePage --> TrainersRouter
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+TrainerRepository --> Trainer
+TrainerRepository --> TrainerCertificate
 
-Trainer "1" -- "0..*" TrainerCertificate : "sở hữu chứng chỉ"
-TrainerCertificate --> cert_status_enum
-Trainer --> trainer_status_enum
+Trainer "1" -- "0..*" TrainerCertificate
+TrainerCertificate ..> cert_status_enum
+
+TrainersRouter ..> TrainerCertificateDto
+TrainersController ..> TrainerCertificateDto
+TrainersService ..> TrainerCertificateDto
 
 @enduml

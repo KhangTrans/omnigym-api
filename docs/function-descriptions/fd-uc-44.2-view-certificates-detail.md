@@ -4,37 +4,35 @@
 
 - **Interface:** Web Page (`/trainer/profile`) — Certificate Detail Modal.
 - **Data Processing Overview:**
-  - Receive: Tiếp nhận yêu cầu xem chi tiết một chứng chỉ chuyên môn (`GET /api/trainers/certificates/:id`) kèm JWT Bearer Token trong `Authorization` header và tham số đường dẫn `id` (`certId`).
-  - Validate: Xác thực phiên đăng nhập qua `JwtAuthGuard`, kiểm tra phân quyền `RolesGuard` (`TRAINER`, `MANAGER`, `SYSTEM_ADMIN`), trích xuất mã người dùng `userId` (`sub`) từ token payload.
-  - Check Existence: Truy vấn bảng `trainer_certificates` theo khóa chính `id = :certId` kèm thông tin liên kết `managers`. Nếu không tìm thấy, trả về mã lỗi HTTP 404 `NotFoundException` (EX-01).
-  - Check Ownership: Xác thực quyền sở hữu `cert.trainerId === userId` (hoặc tài khoản có quyền Quản lý). Nếu chứng chỉ thuộc HLV khác, trả về lỗi HTTP 403 `ForbiddenException` (EX-02).
-  - Map & Format: Đóng gói dữ liệu chứng chỉ gồm tên văn bằng (`name`), đơn vị cấp (`issuer`), ảnh scan (`certificateUrl`), ngày cấp (`issueDate`), ngày hết hạn (`expiryDate`), trạng thái kiểm định (`status`) và người phê duyệt (`reviewedBy`) tuân thủ `BR-013` và `BR-014`.
-  - Return: Trả về đối tượng `TrainerCertificateDto` với mã phản hồi HTTP 200 OK.
+  - Receive: Accept request to view details of a professional certificate (`GET /api/trainers/certificates/:id`) along with JWT Bearer Token in `Authorization` header and path parameter `id` (`certId`).
+  - Validate: Authenticate active session via `JwtAuthGuard`, check role permissions via `RolesGuard` (`TRAINER`, `MANAGER`, `SYSTEM_ADMIN`), and extract user identifier `userId` (`sub`) from token payload.
+  - Check Existence: Query `trainer_certificates` table by primary key `id = :certId` including linked `managers` relation. If not found, return HTTP 404 `NotFoundException` (EX-01).
+  - Check Ownership: Verify credential ownership `cert.trainerId === userId` (or verify requester holds Manager privileges). If the certificate belongs to another trainer, return HTTP 403 `ForbiddenException` (EX-02).
+  - Map & Format: Package certificate data including credential title (`name`), issuing organization (`issuer`), scan image URL (`certificateUrl`), issue date (`issueDate`), expiration date (`expiryDate`), review status (`status`), and evaluator details (`reviewedBy`) conforming to `BR-013` and `BR-014`.
+  - Return: Return `TrainerCertificateDto` object with HTTP 200 OK response.
 
 ---
 
 ## 3.44.2.2 Screen Layout
 
-[Insert UI screenshot here]
+*Figure 44.2: Certificate Detail Modal*
 
-*Figure xx: Certificate Detail Modal*
+The modal window provides a comprehensive view of the credential metadata and full-resolution document scan:
 
-Hộp thoại chi tiết hiển thị toàn diện thông tin văn bằng và bản scan chứng chỉ:
-
-- **Modal Header:** Tiêu đề "Chi tiết văn bằng & Chứng chỉ" kèm nút icon đóng (X).
-- **Certificate Document Preview Panel (Cột trái):**
-  - Khung hiển thị bản scan chứng chỉ chuyên nghiệp, giữ nguyên tỷ lệ ảnh thực tế.
-  - Hiệu ứng rê chuột: Nút "Phóng to" (mở ảnh toàn màn hình qua Lightbox) và nút "Mở ảnh gốc" (mở tab mới trên Cloudinary).
-  - Trạng thái rỗng: Nếu chưa có tệp ảnh đính kèm, hiển thị khung placeholder báo chưa có tệp.
-- **Certificate Metadata & Verification Panel (Cột phải):**
-  - **Tên chứng chỉ / Văn bằng (`name`):** Hiển thị nổi bật tên chứng chỉ (ví dụ: NASM Certified Personal Trainer).
-  - **Đơn vị cấp bằng (`issuer`):** Tên tổ chức uy tín cấp chứng nhận (ví dụ: National Academy of Sports Medicine).
-  - **Ngày cấp (`issueDate`) & Thời hạn (`expiryDate`):** Hiển thị rõ ràng ngày cấp và ngày hết hiệu lực (hoặc "Vô thời hạn").
-  - **Khung thông tin trạng thái kiểm định:**
-    - Trạng thái `APPROVED`: Khung nền xanh lá với huy hiệu "Đã xác thực & Công nhận" (BR-011). Kèm thông tin người duyệt nếu có.
-    - Trạng thái `PENDING`: Khung nền vàng với huy hiệu "Đang chờ xét duyệt" (BR-014) — thông báo chứng chỉ đang trong quá trình đối soát chuyên môn bởi Quản lý phòng gym.
-    - Trạng thái `REJECTED`: Khung nền đỏ với huy hiệu "Không đạt yêu cầu" (BR-013) — thông báo hình ảnh scan chưa rõ nét hoặc chứng chỉ chưa đáp ứng tiêu chuẩn kiểm định.
-- **Modal Footer:** Nút "Đóng" để quay lại danh sách hồ sơ cá nhân.
+- **Modal Header:** Title "Certificate & Credential Details" with close icon button (X).
+- **Certificate Document Preview Panel (Left Column):**
+  - High-resolution preview frame displaying the document scan while preserving original aspect ratio.
+  - Hover actions: "Enlarge" button (opens full-screen Lightbox) and "Open Original" button (opens original file in new Cloudinary tab).
+  - Empty state: Displays document placeholder if no file is attached.
+- **Certificate Metadata & Verification Panel (Right Column):**
+  - **Certificate Title (`name`):** Prominently displays credential title (e.g., NASM Certified Personal Trainer).
+  - **Issuing Body (`issuer`):** Accredited organization granting the certificate (e.g., National Academy of Sports Medicine).
+  - **Issue Date (`issueDate`) & Validity (`expiryDate`):** Clear display of issue date and expiration date (or "No Expiration").
+  - **Verification Status Box:**
+    - `APPROVED` Status: Emerald green panel with "Verified & Accredited" badge (BR-011) along with reviewer information.
+    - `PENDING` Status: Amber panel with "Awaiting Evaluation" badge (BR-014) — advising that the credential is under review by gym management.
+    - `REJECTED` Status: Red panel with "Does Not Meet Standards" badge (BR-013) — advising that scan clarity was insufficient or credential did not meet accreditation criteria.
+- **Modal Footer:** "Close" button to dismiss dialog and return to trainer profile view.
 
 ---
 
@@ -44,26 +42,26 @@ Hộp thoại chi tiết hiển thị toàn diện thông tin văn bằng và b�
 
 | Data Name | Description |
 | :--- | :--- |
-| `Authorization` | JWT Bearer Token cung cấp trong HTTP Request Header để xác thực phiên đăng nhập của HLV. |
-| `id` | Mã định danh duy nhất của chứng chỉ cần xem chi tiết (UUID). |
+| `Authorization` | JWT Bearer Token provided in HTTP Request Header for trainer session authentication. |
+| `id` | Unique UUID of the certificate requested for inspection. |
 
 ### Validation Rules
 
-- **Xác thực phiên làm việc:** Yêu cầu JWT Bearer Token hợp lệ, chưa hết hạn và thuộc quyền của `TRAINER` (hoặc `MANAGER`, `SYSTEM_ADMIN`).
-- **Kiểm tra tồn tại chứng chỉ (EX-01):** Bản ghi chứng chỉ tương ứng với `certId` phải tồn tại trong bảng `trainer_certificates`.
-- **Ràng buộc quyền sở hữu (EX-02):** Huấn luyện viên chỉ được phép xem chi tiết chứng chỉ thuộc về chính tài khoản của mình.
-- **Tiêu chuẩn văn bằng (BR-013):** Chứng chỉ phải thuộc các tổ chức chuyên môn uy tín để được hội đồng xem xét công nhận.
-- **Nguyên tắc thẩm định Quản lý (BR-014):** Chứng chỉ luôn ở trạng thái `PENDING` cho đến khi Quản lý phòng gym trực tiếp đối soát và phê duyệt.
+- **Active Session:** Must provide a valid, unexpired JWT Bearer Token belonging to `TRAINER` (or `MANAGER`, `SYSTEM_ADMIN`).
+- **Certificate Existence (EX-01):** The certificate record corresponding to `certId` must exist in `trainer_certificates`.
+- **Ownership Constraint (EX-02):** Trainers can only inspect detailed certificate records belonging to their own account.
+- **Accreditation Criteria (BR-013):** Certificates must originate from recognized professional bodies to be approved.
+- **Management Verification Policy (BR-014):** Newly added certificates remain `PENDING` until evaluated directly by gym management.
 
 ### Output Data
 
 | Data Name | Description |
 | :--- | :--- |
-| `id` | Mã định danh duy nhất của chứng chỉ (UUID). |
-| `name` | Tên chứng chỉ / bằng cấp chuyên môn (`certificate_name`). |
-| `issuer` | Đơn vị / tổ chức cấp bằng (`issuing_org`). |
-| `certificateUrl` | Đường dẫn tệp ảnh / scan chứng chỉ đã lưu trữ trên đám mây. |
-| `issueDate` | Ngày cấp chứng chỉ. |
-| `expiryDate` | Ngày hết hạn của chứng chỉ (null nếu vô thời hạn). |
-| `status` | Trạng thái thẩm định (`PENDING`, `APPROVED`, `REJECTED`). |
-| `reviewedBy` | Họ tên Quản lý đã thực hiện phê duyệt chứng chỉ (nếu có). |
+| `id` | Unique UUID of the certificate. |
+| `name` | Title of the professional credential (`certificate_name`). |
+| `issuer` | Name of issuing accredited organization (`issuing_org`). |
+| `certificateUrl` | Cloud storage URL of the uploaded image/scan file. |
+| `issueDate` | Official issuance date. |
+| `expiryDate` | Expiration date of the certificate (null if perpetual). |
+| `status` | Review status (`PENDING`, `APPROVED`, `REJECTED`). |
+| `reviewedBy` | Full name of the Manager who evaluated and approved the certificate (if available). |

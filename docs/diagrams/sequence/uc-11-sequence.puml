@@ -8,34 +8,34 @@ participant "TrainersController" as Controller
 participant "TrainersService" as Service
 participant "RedisService" as Redis
 participant "CloudinaryService" as Cloudinary
+participant "MailService" as Mailer
 participant "PrismaService" as Repo
 participant "Account" as AccountModel
 participant "Trainer" as TrainerModel
 participant "TrainerCertificate" as CertModel
 database "PostgreSQL Database" as DB
-participant "MailService" as Mailer
 
-User -> Boundary : 1. Submit Trainer Application (fullName, email, phone, password, identity, certificates)
+User -> Boundary : 1. Click "Nộp Hồ Sơ Đăng Ký"\n(RegisterTrainerDto)
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate input fields & certificates (min 1 cert, valid issue/expiry dates)
+Boundary -> Boundary : 2. Validate Form Data & Certificates\n(min 1 cert, valid issue/expiry dates)
 activate Boundary
 deactivate Boundary
 
 opt Client Validation Failed
-    Boundary --> User : 2.1. Show validation error message
+    Boundary --> User : 2.1. Display Validation Error Message
 end
 
-Boundary -> Router : 3. POST /api/trainers/register (RegisterTrainerDto)
+Boundary -> Router : 3. POST /api/trainers/register\n(RegisterTrainerDto)
 activate Router
 
-Router -> Router : 4. Execute ValidationPipe (Validate RegisterTrainerDto)
+Router -> Router : 4. Execute ValidationPipe\n(Validate RegisterTrainerDto)
 activate Router
 deactivate Router
 
 opt Invalid Request DTO
-    Router --> Boundary : 4.1. Return 400 Bad Request (Validation Errors)
+    Router --> Boundary : 4.1. Return 400 Bad Request\n(Validation Errors)
     Boundary --> User : 4.1.1. Display Input Validation Errors
 end
 
@@ -45,32 +45,37 @@ activate Controller
 Controller -> Service : 6. registerTrainer(dto)
 activate Service
 
-Service -> Repo : 7. account.findFirst({ where: { OR: [{ email }, { phone }] } })
+Service -> Repo : 7. findExistingAccount\n(email, phone)
 activate Repo
-Repo -> AccountModel : 8. Query Existing Account By Email / Phone
+
+Repo -> AccountModel : 8. Query Existing Account\nBy Email / Phone
 activate AccountModel
-AccountModel -> DB : 9. Execute SELECT id, email, phone FROM accounts WHERE email = :email OR phone = :phone LIMIT 1
+
+AccountModel -> DB : 9. Execute SELECT Query
 activate DB
 DB --> AccountModel : 10. Return Matching Record / Null
 deactivate DB
+
 AccountModel --> Repo : 11. Return Account Entity / Null
 deactivate AccountModel
+
 Repo --> Service : 12. Return Existing Account / Null
 deactivate Repo
 
 alt Account Already Exists
-    Service --> Controller : 12.1. Throw BadRequestException ("Email hoặc số điện thoại đã tồn tại")
-    Controller --> Router : 12.1.1. Return 400 Bad Request
-    Router --> Boundary : 12.1.2. Forward Error Response
-    Boundary --> User : 12.1.3. Display Alert "Email hoặc số điện thoại đã được đăng ký"
+    Service --> Controller : 12.1. Throw BadRequestException\n("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 12.1.1. Propagate to NestJS Filter\n-> Return 400 Bad Request
+    Router --> Boundary : 12.1.2. Forward 400 Error Response
+    Boundary --> User : 12.1.3. Display Alert\n("Email hoặc SĐT đã được đăng ký")
+
 else Eligible To Register
-    Service -> Service : 13. Validate Certificates (at least 1 cert, issueDate <= today, expiryDate > issueDate)
+    Service -> Service : 13. Validate Certificates\n(at least 1 cert, valid issue/expiry dates)
     activate Service
     deactivate Service
 
-    Service -> Redis : 14. get("kyc:status:" + email)
+    Service -> Redis : 14. Check Email Verification Status\n(get "trainer:register:verified:" + email)
     activate Redis
-    Redis --> Service : 15. Return Cached eKYC Data / Null
+    Redis --> Service : 15. Return Verified Status / Null
     deactivate Redis
 
     opt Has New Photos / Certificates (Base64)
@@ -80,56 +85,64 @@ else Eligible To Register
         deactivate Cloudinary
     end
 
-    Service -> Service : 18. Hash Password with bcrypt (saltRounds = 10)
+    Service -> Service : 18. Hash Password with bcrypt\n(saltRounds = 10)
     activate Service
     deactivate Service
 
-    Service -> Repo : 19. $transaction(async (tx) => { create account, trainer, certificates })
+    Service -> Repo : 19. $transaction\n(create account, trainer, certificates)
     activate Repo
 
-    Repo -> AccountModel : 20. Create Account Record (status: 'ACTIVE')
+    Repo -> AccountModel : 20. Create Account Record\n(status: 'ACTIVE')
     activate AccountModel
-    AccountModel -> DB : 21. Execute INSERT INTO accounts (email, phone, password_hash, status) VALUES (...)
+
+    AccountModel -> DB : 21. Execute INSERT Query
     activate DB
     DB --> AccountModel : 22. Return Created Account
     deactivate DB
+
     AccountModel --> Repo : 23. Return Account Entity
     deactivate AccountModel
 
-    Repo -> TrainerModel : 24. Create Trainer Record (approval_status: 'PENDING')
+    Repo -> TrainerModel : 24. Create Trainer Record\n(approval_status: 'PENDING')
     activate TrainerModel
-    TrainerModel -> DB : 25. Execute INSERT INTO trainers (trn_id, full_name, identity_number, approval_status) VALUES (...)
+
+    TrainerModel -> DB : 25. Execute INSERT Query
     activate DB
     DB --> TrainerModel : 26. Return Created Trainer
     deactivate DB
+
     TrainerModel --> Repo : 27. Return Trainer Entity
     deactivate TrainerModel
 
-    Repo -> CertModel : 28. CreateMany Certificates (status: 'PENDING')
+    Repo -> CertModel : 28. CreateMany Certificates\n(status: 'PENDING')
     activate CertModel
-    CertModel -> DB : 29. Execute INSERT INTO trainer_certificates (trn_id, certificate_name, status) VALUES (...)
+
+    CertModel -> DB : 29. Execute INSERT Query
     activate DB
     DB --> CertModel : 30. Return Inserted Certificates
     deactivate DB
+
     CertModel --> Repo : 31. Return Certificate Entities
     deactivate CertModel
 
-    Repo --> Service : 32. Commit Transaction & Return Created Records
+    Repo --> Service : 32. Commit Transaction\n& Return Created Records
     deactivate Repo
 
-    Service -> Mailer : 33. sendTrainerApplicationConfirmationMail(email, fullName)
+    Service -> Mailer : 33. sendConfirmationMail\n(email, fullName)
     activate Mailer
-    Mailer --> Service : 34. Application Confirmation Email Dispatched
+    Mailer --> Service : 34. Confirmation Email Dispatched
     deactivate Mailer
 
-    Service --> Controller : 35. Return { success: true, message: "Hồ sơ đã được gửi thành công" }
+    Service --> Controller : 35. Return RegisterResponseDto\n("Hồ sơ đã được gửi thành công")
     deactivate Service
-    Controller --> Router : 36. Return 201 Created (Success Response)
+
+    Controller --> Router : 36. Return 201 Created\n(RegisterResponseDto)
     deactivate Controller
-    Router --> Boundary : 37. Forward JSON Response
+
+    Router --> Boundary : 37. Forward 201 Created Response
     deactivate Router
 
-    Boundary --> User : 38. Display Success Notification "Hồ sơ đăng ký HLV đã được gửi thành công"
+    Boundary --> User : 38. Display Success Notification\n& Confirmation Dialog
     deactivate Boundary
     deactivate User
 end

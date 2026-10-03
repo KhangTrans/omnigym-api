@@ -7,7 +7,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 
 ' --- NEXT.JS UI PAGES & COMPONENTS ---
-class TrainerProfileView {
+class TrainerProfilePage {
     -profile: TrainerProfileData
     -selectedCert: TrainerCertificateDto
     -loading: boolean
@@ -21,16 +21,7 @@ class TrainerProfileView {
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
     -trainersController: TrainersController
-    +getCertificateDetail(req: Request, res: Response): Promise<void>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
 }
 
 ' --- CONTROLLERS ---
@@ -41,13 +32,15 @@ class TrainersController <<Controller>> {
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -prisma: PrismaService
+    -trainerRepository: TrainerRepository
     -logger: Logger
     +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
 }
 
-class PrismaService <<Service>> {
-    +trainerCertificate: TrainerCertificateDelegate
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -prisma: PrismaService
+    +findCertificateById(certId: string): Promise<TrainerCertificate | null>
 }
 
 ' --- DTOs ---
@@ -63,6 +56,11 @@ class TrainerCertificateDto <<DTO>> {
 }
 
 ' --- MODELS ---
+class Trainer <<Model>> {
+    +id: String
+    +fullName: String
+}
+
 class TrainerCertificate <<Model>> {
     +id: String
     +trainerId: String
@@ -88,17 +86,20 @@ enum cert_status_enum {
 }
 
 ' --- RELATIONSHIPS ---
-TrainerProfileView ..> TrainersRouter : "gửi GET /api/trainers/certificates/:id"
-TrainersRouter ..> JwtAuthGuard : "xác thực token"
-TrainersRouter ..> RolesGuard : "kiểm tra quyền TRAINER/MANAGER/ADMIN"
-TrainersRouter --> TrainersController : "chuyển tiếp request"
-TrainersController --> TrainersService : "gọi nghiệp vụ"
-TrainersService --> PrismaService : "truy vấn cơ sở dữ liệu"
-PrismaService --> TrainerCertificate : "tìm bản ghi theo certId"
-PrismaService --> Manager : "lấy họ tên người phê duyệt"
-TrainersService ..> TrainerCertificateDto : "đóng gói kết quả chi tiết"
+TrainerProfilePage --> TrainersRouter
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+TrainerRepository --> TrainerCertificate
+TrainerRepository --> Manager
 
-TrainerCertificate "0..*" --> "0..1" Manager : "được xét duyệt bởi"
-TrainerCertificate --> cert_status_enum
+Trainer "1" -- "0..*" TrainerCertificate
+TrainerCertificate "0..*" -- "0..1" Manager
+
+TrainerCertificate ..> cert_status_enum
+
+TrainersRouter ..> TrainerCertificateDto
+TrainersController ..> TrainerCertificateDto
+TrainersService ..> TrainerCertificateDto
 
 @enduml

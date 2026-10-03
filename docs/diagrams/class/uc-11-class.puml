@@ -1,4 +1,6 @@
 @startuml uc_11_class
+title UC-11: Register To Become A Trainer - Class Diagram
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -156,23 +158,23 @@ enum account_status_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-RegisterTrainerPage ..> TrainersRouter : calls /api/trainers/register
-TrainersRouter --> ValidationPipe : validates DTO
-TrainersRouter --> TrainersController : invokes
-TrainersController --> TrainersService : delegates
-TrainersService --> PrismaService : reads/writes DB
-TrainersService --> MailService : dispatches confirmation email
-TrainersService --> RedisService : reads eKYC cached data
-TrainersService --> CloudinaryService : uploads images
-PrismaService ..> Account : manages
-PrismaService ..> Trainer : manages
-PrismaService ..> TrainerCertificate : manages
+RegisterTrainerPage --> TrainersRouter
+TrainersRouter --> ValidationPipe
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> PrismaService
+TrainersService --> MailService
+TrainersService --> RedisService
+TrainersService --> CloudinaryService
+PrismaService ..> Account
+PrismaService ..> Trainer
+PrismaService ..> TrainerCertificate
 
-Account "1" -- "1" Trainer : 1-to-1 relation (id = trn_id)
-Trainer "1" *-- "1..*" TrainerCertificate : has certificates
-Trainer o-- trainer_status_enum : approval_status
-TrainerCertificate o-- cert_status_enum : status
-Account o-- account_status_enum : status
+Account "1" -- "1" Trainer
+Trainer "1" *-- "1..*" TrainerCertificate
+Trainer ..> trainer_status_enum
+TrainerCertificate ..> cert_status_enum
+Account ..> account_status_enum
 
 TrainersRouter ..> RegisterTrainerDto
 TrainersController ..> RegisterTrainerDto
