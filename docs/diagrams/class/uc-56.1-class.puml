@@ -1,8 +1,10 @@
-@startuml
+@startuml uc_56_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityListPage {
@@ -17,48 +19,30 @@ class FacilityListPage {
 
 ' --- ROUTERS ---
 class FacilitiesRouter <<Router>> {
-    -facilitiesController: FacilitiesController
+    -_facilitiesController: FacilitiesController
     +getFacilities(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class FacilitiesController <<Controller>> {
-    -facilitiesService: FacilitiesService
+    -_facilitiesService: FacilitiesService
     +getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
 }
 
 ' --- SERVICES ---
 class FacilitiesService <<Service>> {
-    -prisma: PrismaService
-    -logger: Logger
+    -_facilityRepository: FacilityRepository
     +getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +facility: FacilityDelegate
+' --- REPOSITORIES ---
+class FacilityRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findMany(options: object): Promise<any>
+    +count(where: object): Promise<number>
 }
 
-' --- MODELS ---
-class Facility <<Model>> {
-    +id: string
-    +name: string
-    +category: string
-    +serialNumber: string
-    +manufacturer: string
-    +purchaseDate: Date
-    +warrantyExpiration: Date
-    +maintenanceInterval: number
-    +lastMaintenanceDate: Date
-    +nextMaintenanceDate: Date
-    +location: string
-    +status: facility_status_enum
-    +isDeleted: boolean
-    +mgrId: string
-    +createdAt: Date
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class FacilityQueryDto <<DTO>> {
     +search?: string
     +category?: string
@@ -69,8 +53,18 @@ class FacilityQueryDto <<DTO>> {
     +sortOrder?: string
 }
 
+class FacilityItemDto <<DTO>> {
+    +id: string
+    +name: string
+    +category: string
+    +serialNumber: string
+    +status: string
+    +location: string
+    +nextMaintenanceDate: Date
+}
+
 class FacilityListResponseDto <<DTO>> {
-    +items: Facility[]
+    +items: FacilityItemDto[]
     +total: number
     +page: number
     +limit: number
@@ -78,24 +72,32 @@ class FacilityListResponseDto <<DTO>> {
 }
 
 ' --- ENUMS ---
-enum facility_status_enum <<enumeration>> {
+enum FacilityCategory <<enumeration>> {
+    CARDIO
+    STRENGTH
+    FREE_WEIGHT
+    RECOVERY
+    FUNCTIONAL
+    ACCESSORY
+}
+
+enum FacilityStatus <<enumeration>> {
     AVAILABLE
     MAINT
     DECOMMISSIONED
 }
 
 ' --- RELATIONSHIPS ---
-FacilityListPage ..> FacilitiesRouter : invokes
-FacilitiesRouter --> FacilitiesController
-FacilitiesController --> FacilitiesService
-FacilitiesService --> PrismaService
-PrismaService ..> Facility
-Facility o-- facility_status_enum
+FacilityListPage ..> FacilitiesRouter : calls GET /api/facilities
+FacilitiesRouter --> FacilitiesController : invokes
+FacilitiesController --> FacilitiesService : delegates
+FacilitiesService --> FacilityRepository : queries DB
 
 FacilitiesRouter ..> FacilityQueryDto
 FacilitiesController ..> FacilityQueryDto
-FacilitiesService ..> FacilityQueryDto
 FacilitiesController ..> FacilityListResponseDto
+FacilitiesService ..> FacilityQueryDto
 FacilitiesService ..> FacilityListResponseDto
+FacilityListResponseDto *-- "0..*" FacilityItemDto
 
 @enduml

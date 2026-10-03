@@ -1,8 +1,10 @@
-@startuml
+@startuml uc_42_2_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminGymSettingsPage {
@@ -15,57 +17,30 @@ class AdminGymSettingsPage {
 
 ' --- ROUTERS ---
 class GymInfoRouter <<Router>> {
-    -gymInfoController: GymInfoController
+    -_gymInfoController: GymInfoController
     +putGymInfo(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -gymInfoService: GymInfoService
+    -_gymInfoService: GymInfoService
     +updateGymInfo(updateGymInfoDto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -prisma: PrismaService
+    -_gymInfoRepository: GymInfoRepository
     +updateGymInfo(dto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +gymInformation: GymInformationDelegate
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findFirstGymInfo(): Promise<any>
+    +updateGymInfo(id: string, data: any): Promise<any>
 }
 
-' --- MODELS ---
-class GymInformation <<Model>> {
-    +id: string
-    +name: string
-    +slogan: string
-    +description: string
-    +logoUrl: string
-    +bannerUrl: string
-    +address: string
-    +mapEmbedUrl: string
-    +hotline: string
-    +phone: string
-    +email: string
-    +website: string
-    +facebook: string
-    +instagram: string
-    +totalArea: string
-    +establishedYear: number
-    +capacity: number
-    +operatingHours: Json
-    +amenities: Json
-    +gallery: Json
-    +workoutZones: Json
-    +rules: Json
-    +createdAt: Date
-    +updatedAt: Date
-    +updatedBy: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class UpdateGymInfoDto <<DTO>> {
     +name?: string
     +slogan?: string
@@ -93,20 +68,19 @@ class UpdateGymInfoDto <<DTO>> {
 class GymInfoActionResponseDto <<DTO>> {
     +statusCode: number
     +message: string
-    +data: GymInformation
+    +data: object
 }
 
 ' --- RELATIONSHIPS ---
-AdminGymSettingsPage ..> GymInfoRouter : invokes
-GymInfoRouter --> GymInfoController
-GymInfoController --> GymInfoService
-GymInfoService --> PrismaService
-PrismaService ..> GymInformation
+AdminGymSettingsPage ..> GymInfoRouter : calls PUT /api/gym-info
+GymInfoRouter --> GymInfoController : invokes
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : persists data
 
 GymInfoRouter ..> UpdateGymInfoDto
 GymInfoController ..> UpdateGymInfoDto
-GymInfoService ..> UpdateGymInfoDto
 GymInfoController ..> GymInfoActionResponseDto
+GymInfoService ..> UpdateGymInfoDto
 GymInfoService ..> GymInfoActionResponseDto
 
 @enduml

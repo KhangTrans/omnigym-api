@@ -1,8 +1,10 @@
-@startuml
+@startuml uc_42_3_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class GymInformationPage {
@@ -14,31 +16,30 @@ class GymInformationPage {
 
 ' --- ROUTERS ---
 class GymInfoRouter <<Router>> {
-    -gymInfoController: GymInfoController
+    -_gymInfoController: GymInfoController
     +getGymInfo(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -gymInfoService: GymInfoService
+    -_gymInfoService: GymInfoService
     +getGymInfo(): Promise<GymInfoResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -prisma: PrismaService
+    -_gymInfoRepository: GymInfoRepository
     +getGymInfo(): Promise<GymInfoResponseDto>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +gymInformation: GymInformationDelegate
-    +trainer: TrainerDelegate
-    +gymReview: GymReviewDelegate
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findGymInfoWithRelations(): Promise<any>
 }
 
-' --- MODELS ---
-class GymInformation <<Model>> {
+' --- DTOs (Data Transfer Objects) ---
+class GymInfoResponseDto <<DTO>> {
     +id: string
     +name: string
     +slogan: string
@@ -51,24 +52,25 @@ class GymInformation <<Model>> {
     +phone: string
     +email: string
     +website: string
-    +operatingHours: Json
-    +amenities: Json
-    +gallery: Json
-    +workoutZones: Json
-    +rules: Json
+    +operatingHours: object
+    +amenities: object[]
+    +gallery: object[]
+    +workoutZones: object[]
+    +rules: object[]
+    +trainers: TrainerSummaryDto[]
+    +reviews: GymReviewSummaryDto[]
 }
 
-class Trainer <<Model>> {
+class TrainerSummaryDto <<DTO>> {
     +id: string
     +fullName: string
     +specialization: string
     +experienceYears: number
     +ratingAvg: number
-    +bio: string
-    +approvalStatus: string
+    +avatarUrl: string
 }
 
-class GymReview <<Model>> {
+class GymReviewSummaryDto <<DTO>> {
     +id: string
     +rating: number
     +comment: string
@@ -76,36 +78,15 @@ class GymReview <<Model>> {
     +createdAt: Date
 }
 
-' --- DTOs ---
-class GymInfoResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +slogan: string
-    +description: string
-    +logoUrl: string
-    +bannerUrl: string
-    +address: string
-    +mapEmbedUrl: string
-    +hotline: string
-    +operatingHours: object
-    +amenities: object[]
-    +gallery: object[]
-    +workoutZones: object[]
-    +rules: object[]
-    +trainers: object[]
-    +reviews: object[]
-}
-
 ' --- RELATIONSHIPS ---
-GymInformationPage ..> GymInfoRouter : invokes
-GymInfoRouter --> GymInfoController
-GymInfoController --> GymInfoService
-GymInfoService --> PrismaService
-PrismaService ..> GymInformation
-PrismaService ..> Trainer
-PrismaService ..> GymReview
+GymInformationPage ..> GymInfoRouter : calls GET /api/gym-info
+GymInfoRouter --> GymInfoController : invokes
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : reads DB
 
 GymInfoController ..> GymInfoResponseDto
 GymInfoService ..> GymInfoResponseDto
+GymInfoResponseDto *-- "0..*" TrainerSummaryDto
+GymInfoResponseDto *-- "0..*" GymReviewSummaryDto
 
 @enduml
