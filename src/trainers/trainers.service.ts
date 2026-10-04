@@ -46,6 +46,18 @@ import {
   AdminTrainerSummaryKpiDto,
 } from './dto/admin-trainer-response.dto';
 import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
+import {
+  AdminTrainerScheduleQueryDto,
+  TrainerScheduleTimeSlotFilter,
+} from './dto/admin-trainer-schedule-query.dto';
+import {
+  AdminTrainerScheduleResponseDto,
+  HeatmapSlotDto,
+  TrainerDayOffItemDto,
+  TrainerScheduleItemDto,
+  TrainerScheduleKpiDto,
+  TrainerWorkloadSummaryDto,
+} from './dto/admin-trainer-schedule-response.dto';
 
 @Injectable()
 export class TrainersService {
@@ -1625,4 +1637,496 @@ export class TrainersService {
         'Hồ sơ của bạn đã được gửi lại thành công. Quản trị viên sẽ tiến hành thẩm định lại.',
     };
   }
+
+  /**
+   * UC-55.5: View Trainer Schedules (Manager, Admin)
+   * Quản lý tra cứu lịch làm việc và thời khóa biểu dạy học của toàn bộ đội ngũ PT.
+   * Hệ thống trực quan hóa lịch dạy tổng thể trên bảng lịch giúp Quản lý nắm bắt mật độ ca dạy và sắp xếp nhân lực hợp lý.
+   *
+   * Business Rules: BR-021, BR-066, BR-081
+   * Exceptions: EX-01 (Invalid date range), EX-02 (Unauthorized), EX-03 (Trainer not found)
+   */
+  async getTrainerSchedules(
+    query: AdminTrainerScheduleQueryDto,
+  ): Promise<AdminTrainerScheduleResponseDto> {
+    const now = new Date();
+
+    // 1. Xác định và kiểm tra tính hợp lệ của khoảng thời gian
+    let start: Date;
+    let end: Date;
+
+    if (query.startDate) {
+      start = new Date(query.startDate);
+      if (isNaN(start.getTime())) {
+        throw new BadRequestException('Định dạng startDate không hợp lệ.');
+      }
+      if (query.startDate.length <= 10) {
+        start.setHours(0, 0, 0, 0);
+      }
+    } else {
+      // Mặc định: Thứ Hai đầu tuần hiện tại
+      const day = now.getDay();
+      const diffToMonday = (day === 0 ? -6 : 1) - day;
+      start = new Date(now);
+      start.setDate(now.getDate() + diffToMonday);
+      start.setHours(0, 0, 0, 0);
+    }
+
+    if (query.endDate) {
+      end = new Date(query.endDate);
+      if (isNaN(end.getTime())) {
+        throw new BadRequestException('Định dạng endDate không hợp lệ.');
+      }
+      if (query.endDate.length <= 10) {
+        end.setHours(23, 59, 59, 999);
+      }
+    } else {
+      // Mặc định: Chủ Nhật cuối tuần hiện tại
+      end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+    }
+
+    // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
+    if (start.getTime() > end.getTime()) {
+      throw new BadRequestException(
+        'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+      );
+    }
+
+    // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
+    const maxDays = 90;
+    const diffDays =
+      (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+    if (diffDays > maxDays) {
+      throw new BadRequestException(
+        `Khoảng thời gian tra cứu không được vượt quá ${maxDays} ngày.`,
+      );
+    }
+
+    // 2. Xác thực HLV nếu truyền trainerId (EX-03)
+    if (query.trainerId) {
+      const trainer = await this.prisma.trainer.findUnique({
+        where: { id: query.trainerId },
+      });
+      if (!trainer) {
+        throw new NotFoundException(
+          'Không tìm thấy thông tin Huấn luyện viên.',
+        );
+      }
+    }
+
+    // 3. Xây dựng điều kiện lọc Prisma
+    const where: any = {
+      startTime: {
+        gte: start,
+        lte: end,
+      },
+    };
+
+    if (query.trainerId) {
+      where.trn_id = query.trainerId;
+    }
+
+    if (query.status && query.status !== 'ALL') {
+      const validStatuses = Object.values(session_status_enum);
+      if (validStatuses.includes(query.status as session_status_enum)) {
+        where.status = query.status as session_status_enum;
+      }
+    }
+
+    if (query.search && query.search.trim()) {
+      const s = query.search.trim();
+      where.OR = [
+        {
+          trainers: {
+            fullName: { contains: s, mode: 'insensitive' },
+          },
+        },
+        {
+          customers: {
+            fullName: { contains: s, mode: 'insensitive' },
+          },
+        },
+        {
+          customer_packages: {
+            packages: {
+              name: { contains: s, mode: 'insensitive' },
+            },
+          },
+        },
+      ];
+    }
+
+    // 4. Truy vấn các buổi tập và ngày nghỉ của HLV
+    const [rawSessions, rawDayOffs] = await Promise.all([
+      this.prisma.workoutSession.findMany({
+        where,
+        include: {
+          trainers: {
+            select: {
+              id: true,
+              fullName: true,
+              specialization: true,
+              ratingAvg: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                  email: true,
+                },
+              },
+            },
+          },
+          customers: {
+            select: {
+              id: true,
+              fullName: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                  email: true,
+                },
+              },
+            },
+          },
+          customer_packages: {
+            select: {
+              cpkg_id: true,
+              remaining_sessions: true,
+              total_sessions: true,
+              packages: {
+                select: {
+                  id: true,
+                  name: true,
+                  type: true,
+                },
+              },
+            },
+          },
+          workout_plans: {
+            select: {
+              id: true,
+              plan_name: true,
+            },
+          },
+        },
+        orderBy: {
+          startTime: 'asc',
+        },
+      }),
+      this.prisma.trainerDayOff.findMany({
+        where: query.trainerId
+          ? {
+              trainerId: query.trainerId,
+              status: 'APPROVED',
+            }
+          : {
+              status: 'APPROVED',
+            },
+        include: {
+          trainer: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    // 5. Lọc theo khung giờ (timeSlot) nếu có
+    let sessions = rawSessions;
+    if (query.timeSlot && query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL) {
+      sessions = rawSessions.filter((sess) => {
+        const hours = new Date(sess.startTime).getHours();
+        if (query.timeSlot === TrainerScheduleTimeSlotFilter.MORNING) {
+          return hours >= 6 && hours < 12;
+        }
+        if (query.timeSlot === TrainerScheduleTimeSlotFilter.AFTERNOON) {
+          return hours >= 12 && hours < 17;
+        }
+        if (query.timeSlot === TrainerScheduleTimeSlotFilter.EVENING) {
+          return hours >= 17 && hours < 22;
+        }
+        return true;
+      });
+    }
+
+    // 6. Định dạng danh sách ca dạy
+    const mappedSessions: TrainerScheduleItemDto[] = sessions.map((sess) => ({
+      sessionId: sess.sess_id,
+      startTime: sess.startTime,
+      endTime: sess.endTime,
+      status: sess.status,
+      rescheduleTime: sess.reschedule_time,
+      rescheduleReason: sess.reschedule_reason,
+      sessionNotes: sess.session_notes,
+      rpeScore: sess.rpe_score,
+      trainer: {
+        id: sess.trainers.id,
+        fullName: sess.trainers.fullName,
+        avatarUrl: sess.trainers.accounts?.avatarUrl || null,
+        specialization: sess.trainers.specialization || null,
+        phone: sess.trainers.accounts?.phone || null,
+        ratingAvg: Number(sess.trainers.ratingAvg) || 5.0,
+      },
+      customer: {
+        id: sess.customers.id,
+        fullName: sess.customers.fullName,
+        avatarUrl: sess.customers.accounts?.avatarUrl || null,
+        phone: sess.customers.accounts?.phone || null,
+      },
+      package: {
+        id: sess.customer_packages.cpkg_id,
+        name: sess.customer_packages.packages.name,
+        remainingSessions: sess.customer_packages.remaining_sessions,
+        totalSessions: sess.customer_packages.total_sessions,
+      },
+      workoutPlanTitle: sess.workout_plans?.plan_name || null,
+    }));
+
+    // 7. Lọc và định dạng ngày nghỉ HLV liên quan
+    const mappedDayOffs: TrainerDayOffItemDto[] = rawDayOffs
+      .filter((d) => {
+        if (d.off_date) {
+          const offTime = new Date(d.off_date).getTime();
+          return offTime >= start.getTime() && offTime <= end.getTime();
+        }
+        return d.dayOfWeek !== null && d.dayOfWeek !== undefined;
+      })
+      .map((d) => ({
+        id: d.tdo_id,
+        trainerId: d.trainerId,
+        trainerName: d.trainer.fullName,
+        offDate: d.off_date,
+        dayOfWeek: d.dayOfWeek,
+        reason: d.reason,
+        status: d.status,
+      }));
+
+    // 8. Tính toán chỉ số KPI
+    let scheduledCount = 0;
+    let completedCount = 0;
+    let rescheduledCount = 0;
+    let cancelledCount = 0;
+    let totalTeachingMs = 0;
+    const activeTrainerIds = new Set<string>();
+    const hourHistogram: Record<number, number> = {};
+
+    sessions.forEach((sess) => {
+      activeTrainerIds.add(sess.trn_id);
+
+      if (sess.status === session_status_enum.SCHEDULED) {
+        scheduledCount++;
+      } else if (sess.status === session_status_enum.COMPLETED) {
+        completedCount++;
+      } else if (sess.status === session_status_enum.RESCHEDULED) {
+        rescheduledCount++;
+      } else if (sess.status === session_status_enum.CANCELLED) {
+        cancelledCount++;
+      }
+
+      if (sess.status !== session_status_enum.CANCELLED) {
+        const duration =
+          new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
+        if (duration > 0) {
+          totalTeachingMs += duration;
+        }
+
+        const startHour = new Date(sess.startTime).getHours();
+        hourHistogram[startHour] = (hourHistogram[startHour] || 0) + 1;
+      }
+    });
+
+    const totalTeachingHours =
+      Math.round((totalTeachingMs / (1000 * 60 * 60)) * 10) / 10;
+
+    let peakHourStr: string | null = null;
+    let maxSessionsInHour = 0;
+    for (const [hour, count] of Object.entries(hourHistogram)) {
+      if (count > maxSessionsInHour) {
+        maxSessionsInHour = count;
+        const h = Number(hour);
+        const nextH = h + 1;
+        const formatH = (val: number) =>
+          val < 10 ? `0${val}:00` : `${val}:00`;
+        peakHourStr = `${formatH(h)} - ${formatH(nextH)} (${count} ca)`;
+      }
+    }
+
+    const kpi: TrainerScheduleKpiDto = {
+      totalSessions: sessions.length,
+      scheduledSessions: scheduledCount,
+      completedSessions: completedCount,
+      rescheduledSessions: rescheduledCount,
+      cancelledSessions: cancelledCount,
+      totalTeachingHours,
+      activeTrainersCount: activeTrainerIds.size,
+      peakHour: peakHourStr,
+    };
+
+    // 9. Sinh Heatmap mật độ ca dạy theo khung giờ 2 tiếng
+    const slotDefinitions = [
+      { label: '06:00 - 08:00', startHour: 6, endHour: 8 },
+      { label: '08:00 - 10:00', startHour: 8, endHour: 10 },
+      { label: '10:00 - 12:00', startHour: 10, endHour: 12 },
+      { label: '12:00 - 14:00', startHour: 12, endHour: 14 },
+      { label: '14:00 - 16:00', startHour: 14, endHour: 16 },
+      { label: '16:00 - 18:00', startHour: 16, endHour: 18 },
+      { label: '18:00 - 20:00', startHour: 18, endHour: 20 },
+      { label: '20:00 - 22:00', startHour: 20, endHour: 22 },
+    ];
+
+    const densityMap: Record<
+      string,
+      Record<
+        string,
+        { sessionCount: number; trainers: Set<string>; dayOfWeek: number }
+      >
+    > = {};
+
+    const formatDateKey = (d: Date) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    const curDate = new Date(start);
+    while (curDate.getTime() <= end.getTime()) {
+      const dateStr = formatDateKey(curDate);
+      const dow = curDate.getDay();
+      densityMap[dateStr] = {};
+      for (const slot of slotDefinitions) {
+        densityMap[dateStr][slot.label] = {
+          sessionCount: 0,
+          trainers: new Set<string>(),
+          dayOfWeek: dow,
+        };
+      }
+      curDate.setDate(curDate.getDate() + 1);
+    }
+
+    sessions.forEach((sess) => {
+      const sessDate = new Date(sess.startTime);
+      const dateStr = formatDateKey(sessDate);
+      const hour = sessDate.getHours();
+
+      if (densityMap[dateStr]) {
+        for (const slot of slotDefinitions) {
+          if (hour >= slot.startHour && hour < slot.endHour) {
+            densityMap[dateStr][slot.label].sessionCount++;
+            densityMap[dateStr][slot.label].trainers.add(sess.trn_id);
+            break;
+          }
+        }
+      }
+    });
+
+    const densityHeatmap: HeatmapSlotDto[] = [];
+    for (const [dateStr, slots] of Object.entries(densityMap)) {
+      for (const [timeSlot, data] of Object.entries(slots)) {
+        let densityLevel = 'LOW';
+        if (data.sessionCount >= 9) {
+          densityLevel = 'PEAK';
+        } else if (data.sessionCount >= 6) {
+          densityLevel = 'HIGH';
+        } else if (data.sessionCount >= 3) {
+          densityLevel = 'MEDIUM';
+        }
+
+        densityHeatmap.push({
+          date: dateStr,
+          dayOfWeek: data.dayOfWeek,
+          timeSlot,
+          sessionCount: data.sessionCount,
+          trainerCount: data.trainers.size,
+          densityLevel,
+        });
+      }
+    }
+
+    // 10. Thống kê khối lượng công việc từng HLV (Workload)
+    const workloadsMap = new Map<
+      string,
+      {
+        trainerId: string;
+        fullName: string;
+        avatarUrl: string | null;
+        specialization: string | null;
+        sessionCount: number;
+        totalTeachingMs: number;
+        completedCount: number;
+        scheduledCount: number;
+        clients: Set<string>;
+      }
+    >();
+
+    sessions.forEach((sess) => {
+      const tId = sess.trainers.id;
+      let w = workloadsMap.get(tId);
+      if (!w) {
+        w = {
+          trainerId: tId,
+          fullName: sess.trainers.fullName,
+          avatarUrl: sess.trainers.accounts?.avatarUrl || null,
+          specialization: sess.trainers.specialization || null,
+          sessionCount: 0,
+          totalTeachingMs: 0,
+          completedCount: 0,
+          scheduledCount: 0,
+          clients: new Set<string>(),
+        };
+        workloadsMap.set(tId, w);
+      }
+
+      w.sessionCount++;
+      w.clients.add(sess.cus_id);
+      if (sess.status === session_status_enum.COMPLETED) {
+        w.completedCount++;
+      } else if (sess.status === session_status_enum.SCHEDULED) {
+        w.scheduledCount++;
+      }
+
+      if (sess.status !== session_status_enum.CANCELLED) {
+        const duration =
+          new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
+        if (duration > 0) {
+          w.totalTeachingMs += duration;
+        }
+      }
+    });
+
+    const trainerWorkloads: TrainerWorkloadSummaryDto[] = Array.from(
+      workloadsMap.values(),
+    )
+      .map((w) => ({
+        trainerId: w.trainerId,
+        fullName: w.fullName,
+        avatarUrl: w.avatarUrl,
+        specialization: w.specialization,
+        sessionCount: w.sessionCount,
+        totalHours:
+          Math.round((w.totalTeachingMs / (1000 * 60 * 60)) * 10) / 10,
+        completedCount: w.completedCount,
+        scheduledCount: w.scheduledCount,
+        activeClientsCount: w.clients.size,
+      }))
+      .sort((a, b) => b.sessionCount - a.sessionCount);
+
+    return {
+      timeRange: {
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+      },
+      kpi,
+      densityHeatmap,
+      trainerWorkloads,
+      sessions: mappedSessions,
+      dayOffs: mappedDayOffs,
+    };
+  }
 }
+

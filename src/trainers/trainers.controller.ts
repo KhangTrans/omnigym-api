@@ -32,6 +32,8 @@ import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
 import { AdminTrainerQueryDto } from './dto/admin-trainer-query.dto';
 import { AdminTrainerListResponseDto } from './dto/admin-trainer-response.dto';
 import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
+import { AdminTrainerScheduleQueryDto } from './dto/admin-trainer-schedule-query.dto';
+import { AdminTrainerScheduleResponseDto } from './dto/admin-trainer-schedule-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -99,6 +101,52 @@ export class TrainersController {
     @Query() query: AdminTrainerQueryDto,
   ): Promise<AdminTrainerListResponseDto> {
     return this.trainersService.getAdminTrainersList(query);
+  }
+
+  /**
+   * UC-55.5: View Trainer Schedules (Manager, Admin)
+   * Primary Actor: Manager, Admin
+   * Business Rules: BR-021, BR-066, BR-081
+   * Exceptions: EX-01 (Invalid date range), EX-02 (Unauthorized), EX-03 (Trainer not found)
+   */
+  @Get('admin/schedules')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Tra cứu lịch làm việc và thời khóa biểu dạy học của đội ngũ PT (UC-55.5: View Trainer Schedules)',
+    description:
+      'Cho phép Manager và Admin tra cứu lịch làm việc, ca tập dạy học của toàn bộ hoặc từng HLV theo khoảng thời gian, xem bản đồ nhiệt mật độ ca dạy (Heatmap), tổng hợp chỉ số KPI ca tập và khối lượng công việc của từng PT.',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Truy xuất thời khóa biểu và mật độ ca dạy của HLV thành công.',
+    type: AdminTrainerScheduleResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Khoảng thời gian không hợp lệ hoặc vượt quá 90 ngày cho phép (EX-01).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc phiên đăng nhập hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không đủ quyền hạn truy cập (chỉ dành cho Manager và Admin).',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy thông tin Huấn luyện viên khi lọc theo ID (EX-03).',
+  })
+  async getTrainerSchedules(
+    @Query() query: AdminTrainerScheduleQueryDto,
+  ): Promise<AdminTrainerScheduleResponseDto> {
+    return this.trainersService.getTrainerSchedules(query);
   }
 
   /**
