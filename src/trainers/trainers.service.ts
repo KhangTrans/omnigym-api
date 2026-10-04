@@ -506,7 +506,10 @@ export class TrainersService {
         });
 
         // Kích hoạt tài khoản Account thành ACTIVE
-        if (trainer.accounts && trainer.accounts.status !== account_status_enum.ACTIVE) {
+        if (
+          trainer.accounts &&
+          trainer.accounts.status !== account_status_enum.ACTIVE
+        ) {
           await tx.account.update({
             where: { id: trainerId },
             data: {
@@ -853,7 +856,8 @@ export class TrainersService {
 
     // 2. Định nghĩa thứ tự sắp xếp
     let orderBy: any = { accounts: { createdAt: 'desc' } };
-    const direction = query.sortOrder === AdminTrainerSortOrder.ASC ? 'asc' : 'desc';
+    const direction =
+      query.sortOrder === AdminTrainerSortOrder.ASC ? 'asc' : 'desc';
 
     if (query.sortBy === AdminTrainerSortBy.RATING) {
       orderBy = { ratingAvg: direction };
@@ -1532,14 +1536,18 @@ export class TrainersService {
     today.setHours(23, 59, 59, 999);
     const parsedIssueDate = new Date(dto.issueDate);
     if (parsedIssueDate > today) {
-      throw new BadRequestException('Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).');
+      throw new BadRequestException(
+        'Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).',
+      );
     }
 
     // Validate ngày hết hạn phải sau ngày cấp
     if (dto.expiryDate) {
       const parsedExpiryDate = new Date(dto.expiryDate);
       if (parsedExpiryDate <= parsedIssueDate) {
-        throw new BadRequestException('Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).');
+        throw new BadRequestException(
+          'Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).',
+        );
       }
     }
 
@@ -1597,11 +1605,21 @@ export class TrainersService {
         'Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.',
       );
     }
-
+    //UC-44.3 Delete Certificate
     if (cert.status === cert_status_enum.APPROVED) {
-      throw new BadRequestException(
-        'Không thể xóa chứng chỉ đã được Quản trị viên duyệt xác thực.',
-      );
+      //Đếm tổng số chứng chỉ đã Approved của HLV này
+      const approvedCount = await this.prisma.trainerCertificate.count({
+        where: {
+          trainerId: userId,
+          status: cert_status_enum.APPROVED,
+        },
+      });
+
+      if (approvedCount <= 1) {
+        throw new BadRequestException(
+          'Không thể xóa chứng chỉ này. Huấn luyện viên bắt buộc phải duy trì ít nhất 1 chứng chỉ chuyên môn đã được xác thực trên hồ sơ.',
+        );
+      }
     }
 
     await this.prisma.trainerCertificate.delete({
@@ -1712,8 +1730,7 @@ export class TrainersService {
 
     // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
     const maxDays = 90;
-    const diffDays =
-      (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+    const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > maxDays) {
       throw new BadRequestException(
         `Khoảng thời gian tra cứu không được vượt quá ${maxDays} ngày.`,
@@ -1854,7 +1871,10 @@ export class TrainersService {
 
     // 5. Lọc theo khung giờ (timeSlot) nếu có
     let sessions = rawSessions;
-    if (query.timeSlot && query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL) {
+    if (
+      query.timeSlot &&
+      query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL
+    ) {
       sessions = rawSessions.filter((sess) => {
         const hours = new Date(sess.startTime).getHours();
         if (query.timeSlot === TrainerScheduleTimeSlotFilter.MORNING) {
@@ -2174,7 +2194,8 @@ export class TrainersService {
 
         if (sess.status !== session_status_enum.CANCELLED) {
           const duration =
-            new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
+            new Date(sess.endTime).getTime() -
+            new Date(sess.startTime).getTime();
           if (duration > 0) {
             w.totalTeachingMs += duration;
           }
@@ -2212,4 +2233,3 @@ export class TrainersService {
     };
   }
 }
-
