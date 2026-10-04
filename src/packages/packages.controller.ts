@@ -20,8 +20,11 @@ import {
 } from '@nestjs/swagger';
 import { PackagesService } from './packages.service';
 import { CreateMembershipPackageDto } from './dto/create-membership-package.dto';
+import { CreateTrainerPackageDto } from './dto/create-trainer-package.dto';
 import { UpdateMembershipPackageDto } from './dto/update-membership-package.dto';
+import { UpdateTrainerPackageDto } from './dto/update-trainer-package.dto';
 import { MembershipPackageQueryDto } from './dto/membership-package-query.dto';
+import { TrainerPackageQueryDto } from './dto/trainer-package-query.dto';
 import {
   PackageDetailResponseDto,
   PackageQueryDto,
@@ -99,6 +102,107 @@ export class PackagesController {
   }
 
   /**
+   * UC-49.3: Create Trainer Package (Admin)
+   * BR-026: PT session bundle (totalSessions >= 1) and duration in days
+   * BR-027: Session validity expiry window
+   * BR-072: Audit trail of administrative creation
+   * BR-073: Soft delete & active status integrity
+   * BR-077 & BR-097: Trainer tier commission and capacity qualification
+   * BR-085: Gym minimum pricing floor
+   * EX-01: Duplicate Trainer Package Name
+   * EX-02: Invalid Package Numeric Data
+   */
+  @Post('trainer')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo mới gói tập huấn luyện viên cá nhân',
+    description:
+      'Cho phép Quản trị viên khởi tạo và cấu hình gói tập PT mới, thiết lập số buổi, đơn giá, thời hạn tối đa, cấp bậc HLV áp dụng và các đặc quyền đi kèm.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo gói tập huấn luyện viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Trùng tên gói hoặc dữ liệu số buổi/giá/hạn không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập',
+  })
+  async createTrainerPackage(
+    @Body() dto: CreateTrainerPackageDto,
+    @CurrentUser('sub') adminId: string,
+  ) {
+    return this.packagesService.createTrainerPackage(dto, adminId);
+  }
+
+  /**
+   * UC-49.1: View Trainer Package List (Admin & Manager & Staff)
+   * Duyệt danh mục các gói tập huấn luyện viên cá nhân, hỗ trợ tìm kiếm,
+   * lọc theo cấp bậc HLV, lọc trạng thái kinh doanh và phân trang.
+   */
+  @Get('trainer')
+  @ApiOperation({
+    summary: 'Xem danh sách gói tập huấn luyện viên cá nhân',
+    description:
+      'Duyệt danh mục các gói tập PT trong hệ thống, hỗ trợ tìm kiếm theo tên, lọc theo cấp bậc HLV, lọc theo trạng thái mở bán và phân trang.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách gói tập huấn luyện viên thành công.',
+  })
+  async getTrainerPackages(@Query() query: TrainerPackageQueryDto) {
+    return this.packagesService.getTrainerPackages(query);
+  }
+
+  /**
+   * UC-49.2: View Trainer Package Detail (Admin & Manager & Staff)
+   * Tra cứu thông số chi tiết, chính sách buổi tập, cấp bậc HLV và số liệu bán của gói PT
+   */
+  @Get('trainer/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN, Role.MANAGER, Role.STAFF)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Xem chi tiết gói tập huấn luyện viên',
+    description:
+      'Tra cứu toàn bộ thông số chi tiết của gói tập PT: đơn giá trọn gói, số buổi tập, đơn giá mỗi buổi, thời hạn, cấp bậc HLV áp dụng và số lượng hợp đồng đã bán.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID của gói tập huấn luyện viên',
+    example: 'c1f8a840-7e14-4e2b-bb48-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy thông tin chi tiết gói tập huấn luyện viên thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy gói tập huấn luyện viên',
+  })
+  async getTrainerPackageDetail(@Param('id') id: string) {
+    return this.packagesService.getTrainerPackageDetail(id);
+  }
+
+  /**
    * UC-53.4: Update Membership Package (Admin)
    * BR-024: Package validity duration in days
    * BR-072: Audit trail of administrative modifications
@@ -150,6 +254,60 @@ export class PackagesController {
   }
 
   /**
+   * UC-49.4: Update Trainer Package (Admin)
+   * BR-026: PT session bundle (totalSessions >= 1) and duration in days (durationDays >= 1)
+   * BR-027: Session validity expiry window
+   * BR-072: Audit trail of administrative modifications
+   * BR-073: Soft delete & active status integrity
+   * BR-077 & BR-097: Trainer tier qualification
+   * BR-084: Updates apply to new registrations without altering active contracts
+   * BR-085: Gym minimum pricing floor (price > 0)
+   * EX-01: Invalid Update Data / Duplicate Name
+   * EX-02: Trainer Package Not Found
+   */
+  @Put('trainer/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật thông tin gói tập huấn luyện viên',
+    description:
+      'Cho phép Quản trị viên cập nhật đơn giá, số buổi tập, thời hạn, cấp bậc HLV, mô tả, đặc quyền và trạng thái phát hành của gói PT.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID của gói tập huấn luyện viên',
+    example: 'c1f8a840-7e14-4e2b-bb48-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật gói tập huấn luyện viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu cập nhật không hợp lệ hoặc trùng tên gói',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy gói tập huấn luyện viên cần cập nhật',
+  })
+  async updateTrainerPackage(
+    @Param('id') id: string,
+    @Body() dto: UpdateTrainerPackageDto,
+    @CurrentUser('sub') adminId: string,
+  ) {
+    return this.packagesService.updateTrainerPackage(id, dto, adminId);
+  }
+
+  /**
    * UC-53.1: View Membership Package List (Admin & Manafer & Staff)
    */
   @Get('membership')
@@ -175,7 +333,7 @@ export class PackagesController {
   @Roles(Role.SYSTEM_ADMIN, Role.MANAGER, Role.STAFF)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Xem chi tiết gói thẻ hội viên quản trị (UC-53.2 - Admin/Staff)',
+    summary: 'Xem chi tiết gói thẻ hội viên quản trị',
     description:
       'Tra cứu toàn bộ thông số kỹ thuật, giá niêm yết, thời hạn sử dụng và số liệu phát hành của một gói thẻ hội viên cụ thể.',
   })
@@ -209,14 +367,13 @@ export class PackagesController {
    */
   @Get(':id')
   @ApiOperation({
-    summary:
-      'Xem chi tiết gói thẻ hội viên (UC-04: View Package Detail - Public)',
+    summary: 'Xem chi tiết gói thẻ hội viên',
     description:
       'Cho phép khách vãng lai và hội viên xem thông tin chi tiết đầy đủ của một gói tập cụ thể.',
   })
   @ApiParam({
     name: 'id',
-    description: 'Mã định danh gói tập (UUID)',
+    description: 'Mã định danh gói tập',
     example: '7b5c896e-5f77-4505-8bb3-43d5584bf415',
   })
   @ApiResponse({
@@ -226,7 +383,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Gói tập không tồn tại hoặc đã ngừng mở bán (EX-01).',
+    description: 'Gói tập không tồn tại hoặc đã ngừng mở bán',
   })
   async getPackageDetail(
     @Param('id') id: string,

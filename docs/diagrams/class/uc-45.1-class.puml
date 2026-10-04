@@ -4,10 +4,18 @@ skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS PAGES & COMPONENTS (FRONTEND) ---
 class TrainerExercises {
     -exercises: ExerciseItem[]
     -isLoading: boolean
+    -totalCount: number
+    -standardCount: number
+    -withVideoCount: number
+    -search: string
+    -selectedMuscle: string
+    -selectedEquipment: string
+    -selectedLevel: string
+    -refreshKey: number
     +fetchExercises(): Promise<void>
 }
 
@@ -17,13 +25,15 @@ class AdminExercisesPage {
     -search: string
     -selectedMuscle: string
     -selectedEquipment: string
+    -selectedLevel: string
     -currentPage: number
     -totalPages: number
     -totalCount: number
+    -standardCount: number
+    -withVideoCount: number
     -viewMode: string
-    +fetchExercises(): Promise<void>
-    +handleOpenDetail(exercise: ExerciseItem): void
-    +handleCloseDetail(): void
+    -refreshKey: number
+    +fetchExercises(): void
 }
 
 class TrainerExerciseDetail {
@@ -42,7 +52,7 @@ class ExercisesRouter <<Router>> {
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
     -exercisesService: ExercisesService
-    +getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; page: number; limit: number; totalPages: number }>
+    +getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; standardCount: number; withVideoCount: number; page: number; limit: number; totalPages: number }>
     +getExerciseById(id: string): Promise<Exercise>
 }
 
@@ -50,14 +60,13 @@ class ExercisesController <<Controller>> {
 class ExercisesService <<Service>> {
     -prisma: PrismaService
     -logger: Logger
-    +getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; page: number; limit: number; totalPages: number }>
+    +getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; standardCount: number; withVideoCount: number; page: number; limit: number; totalPages: number }>
     +getExerciseById(id: string): Promise<Exercise>
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class PrismaService <<Service>> {
     +exercise: ExerciseDelegate
-    +account: AccountDelegate
 }
 
 ' --- MODELS ---
@@ -65,18 +74,12 @@ class Exercise <<Model>> {
     +id: string
     +name: string
     +muscle_group: string
-    +equipment: string
-    +videoUrl: string
-    +instruction: string
+    +equipment: string | null
+    +level: string | null
+    +videoUrl: string | null
+    +instruction: string | null
     +isCustom: boolean
-    +acc_id: string
-}
-
-class Account <<Model>> {
-    +id: string
-    +email: string
-    +phone: string
-    +status: account_status_enum
+    +acc_id: string | null
 }
 
 ' --- DTOs ---
@@ -84,6 +87,7 @@ class ExerciseQueryDto <<DTO>> {
     +search?: string
     +muscle_group?: string
     +equipment?: string
+    +level?: string
     +isCustom?: string
     +page?: number
     +limit?: number
@@ -93,11 +97,12 @@ class ExerciseItem <<DTO>> {
     +id: string
     +name: string
     +muscle_group: string
-    +equipment: string
-    +videoUrl: string
-    +instruction: string
+    +equipment: string | null
+    +level?: string | null
+    +videoUrl: string | null
+    +instruction: string | null
     +isCustom: boolean
-    +acc_id: string
+    +acc_id: string | null
 }
 
 ' --- RELATIONSHIPS ---
@@ -119,7 +124,5 @@ ExercisesService ..> ExerciseQueryDto
 ExercisesService ..> Exercise
 
 PrismaService ..> Exercise
-PrismaService ..> Account
-Exercise --> Account : "belongs to (acc_id)"
 
 @enduml

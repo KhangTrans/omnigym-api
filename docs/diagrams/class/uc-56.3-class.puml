@@ -1,8 +1,10 @@
-@startuml
+@startuml uc_56_3_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityFormModal {
@@ -15,52 +17,33 @@ class FacilityFormModal {
 
 ' --- ROUTERS ---
 class FacilitiesRouter <<Router>> {
-    -facilitiesController: FacilitiesController
+    -_facilitiesController: FacilitiesController
     +postFacility(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class FacilitiesController <<Controller>> {
-    -facilitiesService: FacilitiesService
+    -_facilitiesService: FacilitiesService
     +createFacility(dto: CreateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- SERVICES ---
 class FacilitiesService <<Service>> {
-    -prisma: PrismaService
-    -logger: Logger
+    -_facilityRepository: FacilityRepository
     +createFacility(dto: CreateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +facility: FacilityDelegate
-    +manager: ManagerDelegate
+' --- REPOSITORIES ---
+class FacilityRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findBySerialNumber(serialNumber: string): Promise<any>
+    +create(data: object): Promise<any>
 }
 
-' --- MODELS ---
-class Facility <<Model>> {
-    +id: string
-    +name: string
-    +category: string
-    +serialNumber: string
-    +manufacturer: string
-    +purchaseDate: Date
-    +warrantyExpiration: Date
-    +maintenanceInterval: number
-    +lastMaintenanceDate: Date
-    +nextMaintenanceDate: Date
-    +location: string
-    +status: facility_status_enum
-    +isDeleted: boolean
-    +mgrId: string
-    +createdAt: Date
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CreateFacilityDto <<DTO>> {
     +name: string
-    +category: string
+    +category: FacilityCategory
     +serialNumber?: string
     +manufacturer?: string
     +purchaseDate?: string
@@ -72,34 +55,44 @@ class CreateFacilityDto <<DTO>> {
     +location?: string
     +description?: string
     +imageUrl?: string
-    +status?: facility_status_enum
+    +status?: FacilityStatus
 }
 
 class FacilityActionResponseDto <<DTO>> {
     +statusCode: number
     +message: string
-    +data: Facility
+    +data: object
 }
 
 ' --- ENUMS ---
-enum facility_status_enum <<enumeration>> {
+enum FacilityCategory <<enumeration>> {
+    CARDIO
+    STRENGTH
+    FREE_WEIGHT
+    RECOVERY
+    FUNCTIONAL
+    ACCESSORY
+}
+
+enum FacilityStatus <<enumeration>> {
     AVAILABLE
     MAINT
     DECOMMISSIONED
 }
 
 ' --- RELATIONSHIPS ---
-FacilityFormModal ..> FacilitiesRouter : invokes
-FacilitiesRouter --> FacilitiesController
-FacilitiesController --> FacilitiesService
-FacilitiesService --> PrismaService
-PrismaService ..> Facility
-Facility o-- facility_status_enum
+FacilityFormModal ..> FacilitiesRouter : calls POST /api/facilities
+FacilitiesRouter --> FacilitiesController : invokes
+FacilitiesController --> FacilitiesService : delegates
+FacilitiesService --> FacilityRepository : persists data
 
 FacilitiesRouter ..> CreateFacilityDto
 FacilitiesController ..> CreateFacilityDto
-FacilitiesService ..> CreateFacilityDto
 FacilitiesController ..> FacilityActionResponseDto
+FacilitiesService ..> CreateFacilityDto
 FacilitiesService ..> FacilityActionResponseDto
+
+CreateFacilityDto o-- FacilityCategory
+CreateFacilityDto o-- FacilityStatus
 
 @enduml

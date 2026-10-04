@@ -17,7 +17,8 @@ class AdminExerciseDetailPage {
     -id: string
     -exercise: ExerciseDetailData
     -isLoading: boolean
-    +fetchDetail(): Promise<void>
+    -loadError: string | null
+    +loadData(): Promise<void>
 }
 
 class ExerciseVideoPlayer {
@@ -43,9 +44,9 @@ interface ExerciseDetailData <<DTO>> {
     +equipment: string | null
     +videoUrl: string | null
     +instruction: string | null
+    +level?: string | null
     +isCustom: boolean
     +acc_id: string | null
-    +accounts?: CreatorAccountInfo | null
 }
 
 ' --- CONTROLLERS & ROUTERS ---
@@ -64,7 +65,6 @@ class ExercisesService <<Service>> {
 ' --- DATA LAYER ---
 class PrismaService <<Service>> {
     +exercise: ExerciseDelegate
-    +account: AccountDelegate
 }
 
 ' --- MODELS & ENTITIES ---
@@ -73,41 +73,18 @@ class Exercise <<Model>> {
     +name: string
     +muscle_group: string
     +equipment: string | null
+    +level: string | null
     +videoUrl: string | null
     +instruction: string | null
     +isCustom: boolean
     +acc_id: string | null
 }
 
-class Account <<Model>> {
-    +id: string
-    +email: string
-    +phone: string | null
-    +status: account_status_enum
-}
-
-class Manager <<Model>> {
-    +mgr_id: string
-    +fullName: string
-    +managerCode: string
-}
-
-class Trainer <<Model>> {
-    +id: string
-    +fullName: string
-    +specialization: string | null
-    +experience_years: number | null
-}
-
-class SystemAdmin <<Model>> {
-    +id: string
-    +fullName: string
-}
-
 ' --- RELATIONSHIPS ---
 TrainerExerciseDetail ..> ExerciseDetailData
 TrainerExerciseDetail --> ExerciseVideoPlayer
 TrainerExerciseDetail --> ExerciseTechnicalGuidance
+AdminExerciseDetailPage ..> ExerciseDetailData
 AdminExerciseDetailPage --> ExerciseVideoPlayer
 AdminExerciseDetailPage --> ExerciseTechnicalGuidance
 ExerciseTechnicalGuidance ..> ParsedInstruction
@@ -116,9 +93,6 @@ ExercisesController --> ExercisesService : delegates to
 ExercisesService --> PrismaService : queries DB
 ExercisesService ..> Exercise : returns
 
-Exercise --> Account : acc_id
-Account "1" *-- "0..1" Manager : has
-Account "1" *-- "0..1" Trainer : has
-Account "1" *-- "0..1" SystemAdmin : has
+PrismaService ..> Exercise
 
 @enduml

@@ -12,44 +12,39 @@ participant "Exercise" as Model
 database "Database" as DB
 
 opt [Optional Video Upload]
-    User -> Boundary : 1. Select video file (MP4, WEBM, MOV <= 50MB)
+    User -> Boundary : 1. Select Video File
     activate User
     activate Boundary
 
-    Boundary -> Boundary : 1.1. Validate video format & size (Client)
+    Boundary -> Boundary : 1.1. Validate Video Format & Size (Client)
     activate Boundary
     deactivate Boundary
 
-    Boundary -> Router : 2. POST /api/exercises/upload-video (file / Base64 video)
+    Boundary -> Router : 2. POST /api/exercises/upload-video (file)
     activate Router
 
-    Router -> Router : 3. Execute ValidationPipe (File / UploadExerciseVideoDto)
+    Router -> Router : 3. Execute ValidationPipe (UploadVideo)
     activate Router
     deactivate Router
 
-    Router -> Controller : 4. uploadVideo(file, dto)
+    Router -> Controller : 4. uploadVideo(file)
     activate Controller
-
     Controller -> Service : 5. uploadExerciseVideo(fileData, folder)
     activate Service
 
-    Service -> Cloudinary : 6. uploadVideo(fileData, 'omnigym/exercises/videos')
+    Service -> Cloudinary : 6. uploadVideo(fileData, folder)
     activate Cloudinary
-
-    Cloudinary -> Cloudinary : 6.1. Generate HMAC Signature & Call Cloudinary API
+    Cloudinary -> Cloudinary : 6.1. Generate Signature & Call API
     activate Cloudinary
     deactivate Cloudinary
-
-    Cloudinary --> Service : 6.2. Return Secure HTTPS URL (secure_url)
+    Cloudinary --> Service : 6.2. Return Secure URL
     deactivate Cloudinary
 
     Service --> Controller : 7. Return { videoUrl }
     deactivate Service
-
     Controller --> Router : 8. Return 201 Created { videoUrl }
     deactivate Controller
-
-    Router --> Boundary : 9. Forward 201 Created (videoUrl)
+    Router --> Boundary : 9. Forward 201 Created Response
     deactivate Router
 
     Boundary --> User : 10. Display Video Preview & Upload Success Toast
@@ -57,7 +52,7 @@ opt [Optional Video Upload]
     deactivate User
 end
 
-User -> Boundary : 11. Enter exercise info (Name, Muscle Group, Equipment, Instruction) & Submit
+User -> Boundary : 11. Submit Create Exercise Form
 activate User
 activate Boundary
 
@@ -79,25 +74,19 @@ end
 
 Router -> Controller : 15. createExercise(dto, managerAccountId)
 activate Controller
-
 Controller -> Service : 16. createExercise(dto, managerAccountId)
 activate Service
 
-Service -> Repo : 17. findFirst({ where: { name: trimmedName (insensitive) } })
+Service -> Repo : 17. findByName(trimmedName)
 activate Repo
-
 Repo -> Model : 18. Query Exercise By Name
 activate Model
-
-Model -> DB : 19. Execute SELECT ex_id, name FROM exercises WHERE LOWER(name) = LOWER(:name) LIMIT 1
+Model -> DB : 19. Execute Select Query
 activate DB
-
 DB --> Model : 20. Return Matching Record / Null
 deactivate DB
-
-Model --> Repo : 21. Return Exercise Entity / Null
+Model --> Repo : 21. Return Exercise Record / Null
 deactivate Model
-
 Repo --> Service : 22. Return Existing Exercise / Null
 deactivate Repo
 
@@ -106,32 +95,27 @@ activate Service
 deactivate Service
 
 alt [Duplicate Exercise Name]
-    Service --> Controller : 23.1. Throw ConflictException ("Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống")
+    Service --> Controller : 23.1. Throw ConflictException ("Tên bài tập đã tồn tại")
     deactivate Service
-    Controller --> Router : 23.1.1. Propagate to NestJS Filter -> Return 409 Conflict
+    Controller --> Router : 23.1.1. Return 409 Conflict
     deactivate Controller
     Router --> Boundary : 23.1.2. Forward 409 Conflict Response
     deactivate Router
-    Boundary --> User : 23.1.3. Display Duplicate Name Alert (Keep Form Data)
+    Boundary --> User : 23.1.3. Display Duplicate Name Error Alert
     deactivate Boundary
     deactivate User
 
 else [Exercise Name Unique]
     Service -> Repo : 23.2. create(newExerciseData)
     activate Repo
-
     Repo -> Model : 23.2.1. Insert New Exercise Record
     activate Model
-
-    Model -> DB : 23.2.2. Execute INSERT INTO exercises (name, muscle_group, equipment, video_url, instruction, is_custom, acc_id) VALUES (...)
+    Model -> DB : 23.2.2. Execute Insert Query
     activate DB
-
-    DB --> Model : 23.2.3. Return Created Exercise Record
+    DB --> Model : 23.2.3. Return Created Record
     deactivate DB
-
     Model --> Repo : 23.2.4. Return New Exercise Entity
     deactivate Model
-
     Repo --> Service : 23.2.5. Return New Exercise Entity
     deactivate Repo
 
@@ -141,14 +125,11 @@ else [Exercise Name Unique]
 
     Service --> Controller : 23.2.7. Return Created Exercise Entity
     deactivate Service
-
     Controller --> Router : 23.2.8. Return 201 Created (Exercise Data)
     deactivate Controller
-
     Router --> Boundary : 23.2.9. Forward 201 Created Response
     deactivate Router
-
-    Boundary --> User : 23.2.10. Display Success Toast & Redirect to /admin/exercises
+    Boundary --> User : 23.2.10. Display Success Toast & Redirect to List
     deactivate Boundary
     deactivate User
 end

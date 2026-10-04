@@ -1,10 +1,10 @@
 @startuml uc_11_class
-title UC-11: Register To Become A Trainer - Class Diagram
-
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class RegisterTrainerPage {
@@ -12,10 +12,6 @@ class RegisterTrainerPage {
     -email: string
     -phone: string
     -password: string
-    -avatarUrl: string
-    -identityNumber: string
-    -identityCardFront: string
-    -identityCardBack: string
     -specialization: string
     -experienceYears: number
     -bio: string
@@ -30,30 +26,26 @@ class RegisterTrainerPage {
 }
 
 ' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
+class TrainerRouter <<Router>> {
+    -_trainerController: TrainersController
     +postRegister(req: Request, res: Response): Promise<void>
-}
-
-' --- PIPES ---
-class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): Promise<any>
+    +postSendOtp(req: Request, res: Response): Promise<void>
+    +postVerifyOtp(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
-    +registerTrainer(dto: RegisterTrainerDto): Promise<any>
+    -_trainersService: TrainersService
+    +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -prisma: PrismaService
-    -mailService: MailService
-    -redisService: RedisService
-    -cloudinaryService: CloudinaryService
-    -logger: Logger
-    +registerTrainer(dto: RegisterTrainerDto): Promise<any>
+    -_trainerRepository: TrainerRepository
+    -_mailService: MailService
+    -_redisService: RedisService
+    -_cloudinaryService: CloudinaryService
+    +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
 }
 
 class MailService <<Service>> {
@@ -70,51 +62,15 @@ class CloudinaryService <<Service>> {
     +uploadImage(fileData: string, folder: string): Promise<string>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +account: AccountDelegate
-    +trainer: TrainerDelegate
-    +trainerCertificate: TrainerCertificateDelegate
-    +$transaction(fn: Function): Promise<any>
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findAccountByEmail(email: string): Promise<any>
+    +findAccountByPhone(phone: string): Promise<any>
+    +createTrainerAccountTransaction(accountData: any, trainerData: any, certsData: any[]): Promise<any>
 }
 
-' --- MODELS ---
-class Account <<Model>> {
-    +id: string
-    +email: string
-    +phone: string
-    +passwordHash: string
-    +avatarUrl: string
-    +status: account_status_enum
-    +createdAt: Date
-    +updatedAt: Date
-}
-
-class Trainer <<Model>> {
-    +id: string
-    +fullName: string
-    +specialization: string
-    +experience_years: number
-    +bio: string
-    +identity_number: string
-    +identity_card_front: string
-    +identity_card_back: string
-    +approval_status: trainer_status_enum
-    +ratingAvg: number
-}
-
-class TrainerCertificate <<Model>> {
-    +id: string
-    +trainerId: string
-    +certificate_name: string
-    +issuingOrg: string
-    +certificate_url: string
-    +issueDate: Date
-    +expiryDate: Date
-    +status: cert_status_enum
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class RegisterTrainerDto <<DTO>> {
     +fullName: string
     +email: string
@@ -139,46 +95,45 @@ class CreateTrainerCertificateDto <<DTO>> {
     +expiryDate?: string
 }
 
+class RegisterTrainerResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: object
+}
+
 ' --- ENUMS ---
-enum trainer_status_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
-enum cert_status_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
-enum account_status_enum <<enumeration>> {
+enum AccountStatus <<enumeration>> {
+    UNVERIFIED
     ACTIVE
     LOCKED
 }
 
+enum TrainerApprovalStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum CertificateStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
 ' --- RELATIONSHIPS ---
-RegisterTrainerPage --> TrainersRouter
-TrainersRouter --> ValidationPipe
-TrainersRouter --> TrainersController
-TrainersController --> TrainersService
-TrainersService --> PrismaService
-TrainersService --> MailService
-TrainersService --> RedisService
-TrainersService --> CloudinaryService
-PrismaService ..> Account
-PrismaService ..> Trainer
-PrismaService ..> TrainerCertificate
+RegisterTrainerPage ..> TrainerRouter : calls POST /api/trainers/register
+TrainerRouter --> TrainersController : invokes
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainerRepository : persists data
+TrainersService --> MailService : dispatches confirmation email
+TrainersService --> RedisService : verifies OTP & cache
+TrainersService --> CloudinaryService : uploads images
 
-Account "1" -- "1" Trainer
-Trainer "1" *-- "1..*" TrainerCertificate
-Trainer ..> trainer_status_enum
-TrainerCertificate ..> cert_status_enum
-Account ..> account_status_enum
-
-TrainersRouter ..> RegisterTrainerDto
+TrainerRouter ..> RegisterTrainerDto
 TrainersController ..> RegisterTrainerDto
+TrainersController ..> RegisterTrainerResponseDto
 TrainersService ..> RegisterTrainerDto
+TrainersService ..> RegisterTrainerResponseDto
 RegisterTrainerDto *-- "1..*" CreateTrainerCertificateDto
 
 @enduml

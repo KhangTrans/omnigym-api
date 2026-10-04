@@ -1,8 +1,10 @@
-@startuml
+@startuml uc_42_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminGymSettingsPage {
@@ -16,57 +18,30 @@ class AdminGymSettingsPage {
 
 ' --- ROUTERS ---
 class GymInfoRouter <<Router>> {
-    -gymInfoController: GymInfoController
+    -_gymInfoController: GymInfoController
     +postGymInfo(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -gymInfoService: GymInfoService
+    -_gymInfoService: GymInfoService
     +createGymInfo(createGymInfoDto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -prisma: PrismaService
+    -_gymInfoRepository: GymInfoRepository
     +createGymInfo(dto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +gymInformation: GymInformationDelegate
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findFirstGymInfo(): Promise<any>
+    +createGymInfo(data: any): Promise<any>
 }
 
-' --- MODELS ---
-class GymInformation <<Model>> {
-    +id: string
-    +name: string
-    +slogan: string
-    +description: string
-    +logoUrl: string
-    +bannerUrl: string
-    +address: string
-    +mapEmbedUrl: string
-    +hotline: string
-    +phone: string
-    +email: string
-    +website: string
-    +facebook: string
-    +instagram: string
-    +totalArea: string
-    +establishedYear: number
-    +capacity: number
-    +operatingHours: Json
-    +amenities: Json
-    +gallery: Json
-    +workoutZones: Json
-    +rules: Json
-    +createdAt: Date
-    +updatedAt: Date
-    +updatedBy: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CreateGymInfoDto <<DTO>> {
     +name: string
     +slogan?: string
@@ -94,20 +69,19 @@ class CreateGymInfoDto <<DTO>> {
 class GymInfoActionResponseDto <<DTO>> {
     +statusCode: number
     +message: string
-    +data: GymInformation
+    +data: object
 }
 
 ' --- RELATIONSHIPS ---
-AdminGymSettingsPage ..> GymInfoRouter : invokes
-GymInfoRouter --> GymInfoController
-GymInfoController --> GymInfoService
-GymInfoService --> PrismaService
-PrismaService ..> GymInformation
+AdminGymSettingsPage ..> GymInfoRouter : calls POST /api/gym-info
+GymInfoRouter --> GymInfoController : invokes
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : persists data
 
 GymInfoRouter ..> CreateGymInfoDto
 GymInfoController ..> CreateGymInfoDto
-GymInfoService ..> CreateGymInfoDto
 GymInfoController ..> GymInfoActionResponseDto
+GymInfoService ..> CreateGymInfoDto
 GymInfoService ..> GymInfoActionResponseDto
 
 @enduml

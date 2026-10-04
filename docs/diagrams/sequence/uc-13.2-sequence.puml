@@ -1,0 +1,91 @@
+@startuml uc_13_2_sequence
+title UC-13.2: Login by Google OAuth
+
+actor "Guest / Member" as User
+participant "LoginPage" as Boundary
+participant "AuthRouter" as Router
+participant "GoogleLoginDto" as DTO
+participant "AuthController" as Controller
+participant "AuthService" as Service
+participant "Google OAuth API" as GoogleAPI
+participant ":AccountRepository" as Repo
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Click "Sign in with Google" & Authorize
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Receive Google idToken from Google SDK
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 2. POST /api/auth/google (GoogleLoginDto)
+activate Router
+
+Router -> DTO : 2.1. Bind & Validate DTO
+activate DTO
+
+alt Invalid DTO
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.5. Validated GoogleLoginDto
+    deactivate DTO
+
+    Router -> Controller : 3. googleLogin(GoogleLoginDto)
+    activate Controller
+
+    Controller -> Service : 4. googleLogin(GoogleLoginDto)
+    activate Service
+
+    ' Xác thực Google ID Token
+    Service -> GoogleAPI : 5. verifyIdToken(idToken)
+    activate GoogleAPI
+    GoogleAPI --> Service : 5.1. Return Payload (email, name) / Null
+    deactivate GoogleAPI
+
+    alt Token Invalid or Expired
+        Service --> Controller : 5.2. Throw UnauthorizedException ("Token Google không hợp lệ")
+        Controller --> Router : 5.3. Return 401 Unauthorized
+        Router --> Boundary : 5.4. Forward Error Response
+        Boundary --> User : 5.5. Display Google Auth Error Alert
+    else Token Valid
+        Service -> Repo : 6. findAccountByEmail(email)
+        activate Repo
+        Repo -> DB : 6.1. Query Account by Email
+        activate DB
+        DB --> Repo : 6.2. Return Account / Null
+        deactivate DB
+        Repo --> Service : 6.3. Return Result
+        deactivate Repo
+
+        alt Account Not Found (Auto-Register New Google Account)
+            Service -> Repo : 7. createGoogleAccountTransaction(email, fullName)
+            activate Repo
+            Repo -> DB : 7.1. Insert Account & Customer
+            activate DB
+            DB --> Repo : 7.2. Account Created
+            deactivate DB
+            Repo --> Service : 7.3. Return New Account Profile
+            deactivate Repo
+        end
+
+        Service -> Service : 8. Generate JWT AccessToken & RefreshToken
+        activate Service
+        deactivate Service
+
+        Service --> Controller : 9. Return LoginResponseDto (tokens, user)
+        deactivate Service
+        Controller --> Router : 10. Return 200 OK (LoginResponseDto)
+        deactivate Controller
+        Router --> Boundary : 11. Forward JSON Response
+        deactivate Router
+
+        Boundary --> User : 12. Store Tokens & Redirect to Dashboard
+        deactivate Boundary
+        deactivate User
+    end
+end
+@enduml

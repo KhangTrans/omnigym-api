@@ -6,94 +6,72 @@ participant "CoachesPage" as Boundary
 participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant "PrismaService" as Repo
+participant "TrainerRepository" as Repo
 participant "Trainer" as Model
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
-User -> Boundary : 1. Navigate to /huan-luyen-vien\n(or apply search / specialization / sort filter)
+User -> Boundary : 1. Submit Filter / Access Trainers Page
 activate User
 activate Boundary
 
-Boundary -> Boundary : 1.1. Parse query params\n(search, specialization, sortBy, sortOrder)
+Boundary -> Boundary : 2. Parse Query Parameters (Client)
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 2. GET /api/trainers?search={query}&specialization={spec}&sortBy={sort}&sortOrder={order}
+Boundary -> Router : 3. GET /api/trainers (TrainerQueryDto)
 activate Router
 
-Router -> Controller : 3. getPublicTrainers(queryDto)
-activate Controller
+Router -> Router : 4. Execute ValidationPipe (TrainerQueryDto)
+activate Router
+deactivate Router
 
-Controller -> Service : 4. getPublicTrainers(queryDto)
+opt [Invalid DTO]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+end
+
+Router -> Controller : 5. getPublicTrainers(queryDto)
+activate Controller
+Controller -> Service : 6. getPublicTrainers(queryDto)
 activate Service
 
-Service -> Repo : 5. trainer.findMany({ where: { approval_status: 'APPROVED', accounts: { status: 'ACTIVE' }, certificates: { some: { status: 'APPROVED' } }, ... } })
+Service -> Repo : 7. findMany(whereClause, orderByClause)
 activate Repo
-
-Repo -> Model : 5.1. Query Active Approved Trainers With Verified Certs
+Repo -> Model : 8. Query Active Approved Trainers
 activate Model
-
-Model -> DB : 5.1.1. Execute SELECT trainers JOIN accounts JOIN certificates\nWHERE status = 'ACTIVE' AND approval_status = 'APPROVED'\nORDER BY {sortField} {direction}
+Model -> DB : 9. Execute Select Query
 activate DB
+DB --> Model : 10. Return Matching Records / Null
+deactivate DB
+Model --> Repo : 11. Return Trainer Records / Null
+deactivate Model
+Repo --> Service : 12. Return Trainer List / Null
+deactivate Repo
 
-alt EX-02: Database Connection / Server Error [Nhánh lỗi hệ thống]
-    DB --> Model : 5.1.2. Throw Connection / Query Error
-    deactivate DB
-    Model --> Repo : 5.1.3. Propagate Database Error
-    deactivate Model
-    Repo --> Service : 5.2. Propagate Error
-    deactivate Repo
-    Service --> Controller : 5.3. Throw InternalServerErrorException
+Service -> Service : 13. Map to PublicTrainerResponseDto[] & Mask Phone
+activate Service
+deactivate Service
+
+alt [No Trainers Found]
+    Service --> Controller : 13.1. Return Empty List
     deactivate Service
-    Controller --> Router : 5.4. Return HTTP 500 Server Error
+    Controller --> Router : 13.1.1. Return 200 OK (Empty Array)
     deactivate Controller
-    Router --> Boundary : 5.5. Return HTTP 500
+    Router --> Boundary : 13.1.2. Forward 200 OK Response
     deactivate Router
-    Boundary --> User : 5.6. Display Error Alert & Retry Button (EX-02)
+    Boundary --> User : 13.1.3. Display Empty State "Không tìm thấy huấn luyện viên phù hợp"
     deactivate Boundary
     deactivate User
 
-else Normal Query Success [Tiếp tục luồng xử lý]
-    activate User
-    activate Boundary
-    activate Router
-    activate Controller
-    activate Service
-    activate Repo
-    activate Model
-    activate DB
-
-    DB --> Model : 5.1.2. Return Trainer Records
-    deactivate DB
-    Model --> Repo : 5.1.3. Return Trainer Entities With Accounts & Certificates
-    deactivate Model
-    Repo --> Service : 5.2. Return Trainer List
-    deactivate Repo
-
-    Service -> Service : 6. Map to PublicTrainerResponseDto[]\n(Apply BR-012 masking: exclude phone/address, round ratingAvg)
-    activate Service
+else [Trainers Found]
+    Service --> Controller : 13.2. Return PublicTrainerResponseDto[]
     deactivate Service
-
-    Service --> Controller : 7. Return PublicTrainerResponseDto[]
-    deactivate Service
-
-    Controller --> Router : 8. Return HTTP 200 OK (PublicTrainerResponseDto[])
+    Controller --> Router : 13.2.1. Return 200 OK (PublicTrainerResponseDto[])
     deactivate Controller
-
-    Router --> Boundary : 9. Forward HTTP 200 OK JSON Data
+    Router --> Boundary : 13.2.2. Forward 200 OK Response
     deactivate Router
-
-    alt EX-01: No Trainers Match Filter (trainers.length == 0)
-        Boundary --> User : 10.1. Display Empty State "Không tìm thấy huấn luyện viên phù hợp" & Reset Button (EX-01)
-        deactivate Boundary
-        deactivate User
-    else Has Trainers Data
-        activate User
-        activate Boundary
-        Boundary --> User : 10.2. Render Trainers Grid (Avatar, Name, Rating Badge, Verified Badge, Certs & Action Buttons)
-        deactivate Boundary
-        deactivate User
-    end
+    Boundary --> User : 13.2.3. Render Trainers Grid
+    deactivate Boundary
+    deactivate User
 end
-
 @enduml

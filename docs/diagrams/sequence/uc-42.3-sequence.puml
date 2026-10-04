@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_42_3_sequence
 title UC-42.3: View Gym Information
 
 actor "Guest / Member" as User
@@ -6,13 +6,10 @@ participant "GymInformationPage" as Boundary
 participant "GymInfoRouter" as Router
 participant "GymInfoController" as Controller
 participant "GymInfoService" as Service
-participant "PrismaService" as Repo
-participant "GymInformation" as GymModel
-participant "Trainer" as TrainerModel
-participant "GymReview" as ReviewModel
+participant ":GymInfoRepository" as Repo
 database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Access Gym Information page (/phong-gym)
+User -> Boundary : 1. Access Gym Information Page
 activate User
 activate Boundary
 
@@ -25,74 +22,27 @@ activate Controller
 Controller -> Service : 4. getGymInfo()
 activate Service
 
-' 1. Lấy thông tin phòng gym
-Service -> Repo : 5. gymInformation.findFirst()
+Service -> Repo : 5. findGymInfoWithRelations()
 activate Repo
-Repo -> GymModel : 5.1. Query Gym Information Record
-activate GymModel
-GymModel -> DB : 5.1.1. Query GymInformation Record
+Repo -> DB : 5.1. Fetch Gym Info, Trainers & Reviews
 activate DB
-DB --> GymModel : 5.1.2. Return GymInformation Record
+DB --> Repo : 5.2. Return Aggregated Data
 deactivate DB
-GymModel --> Repo : 5.1.3. Return Model Instance
-deactivate GymModel
-Repo --> Service : 5.2. Return Gym Information Entity
+Repo --> Service : 5.3. Return Data
 deactivate Repo
 
-' 2. Lấy danh sách HLV hoạt động
-Service -> Repo : 6. trainer.findMany({ where: { approval_status: 'APPROVED' }, take: 20 })
-activate Repo
-Repo -> TrainerModel : 6.1. Query Approved Trainers & Certificates
-activate TrainerModel
-TrainerModel -> DB : 6.1.1. Query Approved Trainer Records
-activate DB
-DB --> TrainerModel : 6.1.2. Return Trainer Records
-deactivate DB
-TrainerModel --> Repo : 6.1.3. Return Model Instances
-deactivate TrainerModel
-Repo --> Service : 6.2. Return Trainer Entities List
-deactivate Repo
-
-' 3. Lấy đánh giá phòng gym mới nhất
-Service -> Repo : 7. gymReview.findMany({ take: 10, orderBy: { createdAt: 'desc' } })
-activate Repo
-Repo -> ReviewModel : 7.1. Query Reviews with Customer Info
-activate ReviewModel
-ReviewModel -> DB : 7.1.1. Query Gym Review Records
-activate DB
-DB --> ReviewModel : 7.1.2. Return Gym Review Records
-deactivate DB
-ReviewModel --> Repo : 7.1.3. Return Model Instances
-deactivate ReviewModel
-Repo --> Service : 7.2. Return Review Entities List
-deactivate Repo
-
-Service -> Service : 8. Aggregate & Map Entities to GymInfoResponseDto
+Service -> Service : 6. Format Gym Profile & Reviews
 activate Service
 deactivate Service
 
-alt Gym Info Not Found
-    Service --> Controller : 8.1. Return Empty Response (data: null)
-    Controller --> Router : 8.2. Return 200 OK (data: null)
-    Router --> Boundary : 8.3. Forward JSON Response
-    Boundary --> User : 8.4. Display "No Gym Information Found"
-else Gym Info Found
-    Service --> Controller : 8.5. Return GymInfoResponseDto
-    deactivate Service
-    Controller --> Router : 9. Return 200 OK (GymInfoResponseDto)
-    deactivate Controller
-    Router --> Boundary : 10. Forward JSON Payload
-    deactivate Router
+Service --> Controller : 7. Return GymInfoResponseDto
+deactivate Service
+Controller --> Router : 8. Return 200 OK (GymInfoResponseDto)
+deactivate Controller
+Router --> Boundary : 9. Forward JSON Payload
+deactivate Router
 
-    Boundary -> Boundary : 10.1. Render Hero Banner, Slideshow Carousel & Operating Hours
-    activate Boundary
-    deactivate Boundary
-    Boundary -> Boundary : 10.2. Render Workout Zones Grid, Amenities, Coaches & Reviews
-    activate Boundary
-    deactivate Boundary
-
-    Boundary --> User : 11. Display Gym Information Interface
-    deactivate Boundary
-    deactivate User
-end
+Boundary --> User : 10. Render Public Gym Info & Gallery
+deactivate Boundary
+deactivate User
 @enduml

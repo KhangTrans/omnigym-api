@@ -54,24 +54,11 @@ export class ExercisesService {
         name: trimmedName,
         muscle_group: dto.muscle_group.trim(),
         equipment: dto.equipment?.trim() || null,
+        level: dto.level?.trim() || 'Mới bắt đầu',
         videoUrl: dto.videoUrl?.trim() || null,
         instruction: dto.instruction.trim(),
         isCustom: false,
         acc_id: managerAccountId,
-      },
-      include: {
-        accounts: {
-          select: {
-            id: true,
-            email: true,
-            managers: {
-              select: {
-                fullName: true,
-                managerCode: true,
-              },
-            },
-          },
-        },
       },
     });
 
@@ -139,34 +126,35 @@ export class ExercisesService {
       };
     }
 
+    if (query.level && query.level.trim() && query.level !== 'Tất cả') {
+      where.level = {
+        contains: query.level.trim(),
+        mode: 'insensitive',
+      };
+    }
+
     if (query.isCustom !== undefined && query.isCustom !== '') {
       where.isCustom = query.isCustom === 'true';
     }
 
-    const [total, items] = await Promise.all([
+    const [total, items, standardCount, withVideoCount] = await Promise.all([
       this.prisma.exercise.count({ where }),
       this.prisma.exercise.findMany({
         where,
         skip,
         take: limit,
         orderBy: [{ name: 'asc' }, { id: 'desc' }],
-        include: {
-          accounts: {
-            select: {
-              id: true,
-              email: true,
-              managers: {
-                select: {
-                  fullName: true,
-                },
-              },
-              trainers: {
-                select: {
-                  fullName: true,
-                },
-              },
-            },
-          },
+      }),
+      this.prisma.exercise.count({
+        where: {
+          ...where,
+          isCustom: false,
+        },
+      }),
+      this.prisma.exercise.count({
+        where: {
+          ...where,
+          videoUrl: { not: null },
         },
       }),
     ]);
@@ -174,6 +162,8 @@ export class ExercisesService {
     return {
       data: items,
       total,
+      standardCount,
+      withVideoCount,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
@@ -194,30 +184,6 @@ export class ExercisesService {
 
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
-      include: {
-        accounts: {
-          select: {
-            id: true,
-            email: true,
-            managers: {
-              select: {
-                fullName: true,
-                managerCode: true,
-              },
-            },
-            trainers: {
-              select: {
-                fullName: true,
-              },
-            },
-            system_admins: {
-              select: {
-                fullName: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     if (!exercise) {
@@ -295,6 +261,7 @@ export class ExercisesService {
       name?: string;
       muscle_group?: string;
       equipment?: string | null;
+      level?: string | null;
       videoUrl?: string | null;
       instruction?: string;
     } = {};
@@ -308,6 +275,9 @@ export class ExercisesService {
     if (dto.equipment !== undefined) {
       updateData.equipment = dto.equipment ? dto.equipment.trim() : null;
     }
+    if (dto.level !== undefined) {
+      updateData.level = dto.level ? dto.level.trim() : 'Mới bắt đầu';
+    }
     if (dto.videoUrl !== undefined) {
       updateData.videoUrl = dto.videoUrl ? dto.videoUrl.trim() : null;
     }
@@ -319,30 +289,6 @@ export class ExercisesService {
     const updatedExercise = await this.prisma.exercise.update({
       where: { id },
       data: updateData,
-      include: {
-        accounts: {
-          select: {
-            id: true,
-            email: true,
-            managers: {
-              select: {
-                fullName: true,
-                managerCode: true,
-              },
-            },
-            trainers: {
-              select: {
-                fullName: true,
-              },
-            },
-            system_admins: {
-              select: {
-                fullName: true,
-              },
-            },
-          },
-        },
-      },
     });
 
     this.logger.log(

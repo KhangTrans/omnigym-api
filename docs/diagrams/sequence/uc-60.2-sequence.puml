@@ -1,0 +1,122 @@
+@startuml
+title UC-60.2: Lock/Unlock Account
+
+actor "Admin" as Actor
+participant "AdminCustomersPage\n(/admin/customers)" as Boundary
+participant "CustomerStatusModal" as Modal
+participant "CustomersRouter\n(/api/customers/:id/status)" as Router
+participant "JwtAuthGuard" as JwtGuard
+participant "RolesGuard" as RolesGuard
+participant "ValidationPipe" as Pipe
+participant "CustomersController" as Controller
+participant "CustomersService" as Service
+participant "PrismaService" as Prisma
+participant "RedisService" as Redis
+database "Database\n(PostgreSQL)" as DB
+
+Actor -> Boundary : 1. Nhấn nút Khóa/Mở khóa trên hàng khách hàng
+activate Actor
+activate Boundary
+
+Boundary -> Modal : 2. Mở CustomerStatusModal (hiển thị thông tin & cảnh báo)
+activate Modal
+
+Actor -> Modal : 3. Nhập lý do khóa (nếu khóa) & Nhấn xác nhận
+Modal -> Boundary : 3.1. Đóng modal & kích hoạt Optimistic UI Update
+deactivate Modal
+
+Boundary -> Router : 4. PUT /api/customers/:id/status\n[Body: { status, reason }, Authorization: Bearer <token>]
+activate Router
+
+Router -> JwtGuard : 5. Xác thực JWT Access Token
+activate JwtGuard
+
+alt Token không hợp lệ / Hết hạn [EX-01]
+    JwtGuard --> Router : 5.1. Ném lỗi 401 Unauthorized
+    Router --> Boundary : 5.2. Trả về mã lỗi 401
+    Boundary --> Actor : 5.3. Thông báo phiên hết hạn & Chuyển hướng /login
+else Token hợp lệ
+    JwtGuard --> Router : 5.4. Xác thực thành công (Inject Admin Context)
+    deactivate JwtGuard
+
+    Router -> RolesGuard : 6. Kiểm tra quyền Admin (Roles: SYSTEM_ADMIN, ADMIN)
+    activate RolesGuard
+
+    alt Không có quyền Admin [EX-03]
+        RolesGuard --> Router : 6.1. Ném lỗi 403 Forbidden
+        Router --> Boundary : 6.2. Trả về mã lỗi 403
+        Boundary --> Actor : 6.3. Thông báo "Bạn không có quyền thực hiện thao tác này"
+    else Vai trò hợp lệ (Admin)
+        RolesGuard --> Router : 6.4. Cấp quyền truy cập
+        deactivate RolesGuard
+
+        Router -> Pipe : 7. Kiểm tra dữ liệu đầu vào (UpdateCustomerStatusDto)
+        activate Pipe
+        Pipe --> Router : 7.1. DTO hợp lệ
+        deactivate Pipe
+
+        Router -> Controller : 8. updateCustomerStatus(id, dto, adminId)
+        activate Controller
+
+        Controller -> Service : 9. updateCustomerStatus(id, adminId, dto)
+        activate Service
+
+        alt Admin tự khóa chính mình (targetId == adminId) [EX-02]
+            Service --> Controller : 9.1. Ném lỗi 400 Bad Request ("Không thể tự khóa tài khoản")
+            Controller --> Router : 9.2. Phản hồi 400
+            Router --> Boundary : 9.3. Trả về thông báo lỗi
+            Boundary --> Actor : 9.4. Hiển thị thông báo lỗi & Hoàn tác giao diện
+        else Hợp lệ
+            Service -> Prisma : 10. Tìm tài khoản khách hàng theo ID
+            activate Prisma
+            Prisma -> DB : 10.1. SELECT * FROM customers WHERE cus_id = $1
+            activate DB
+            DB --> Prisma : 10.2. Bản ghi khách hàng hoặc rỗng
+            deactivate DB
+            Prisma --> Service : 10.3. Kết quả truy vấn
+            deactivate Prisma
+
+            alt Không tìm thấy khách hàng [EX-01]
+                Service --> Controller : 10.4. Ném lỗi 404 NotFoundException
+                Controller --> Router : 10.5. Phản hồi 404
+                Router --> Boundary : 10.6. Trả về thông báo lỗi
+                Boundary --> Actor : 10.7. Hiển thị thông báo "Không tìm thấy khách hàng"
+            else Tìm thấy khách hàng
+                Service -> Prisma : 11. UPDATE accounts SET status = $status, lock_reason = $reason WHERE acc_id = $1
+                activate Prisma
+                Prisma -> DB : 11.1. Cập nhật trạng thái và lý do khóa (hoặc NULL nếu mở)
+                activate DB
+                DB --> Prisma : 11.2. Cập nhật thành công
+                deactivate DB
+                Prisma --> Service : 11.3. Xác nhận cập nhật
+                deactivate Prisma
+
+                alt Trường hợp Khóa tài khoản (status == 'LOCKED')
+                    Service -> Redis : 12. Thu hồi session: DEL auth:refresh_token:<targetId>
+                    activate Redis
+                    Redis --> Service : 12.1. Đã xóa token phiên làm việc
+                    deactivate Redis
+                end
+
+                Service -> Service : 13. Ghi nhật ký Audit Log vận hành
+                activate Service
+                deactivate Service
+
+                Service --> Controller : 14. Phản hồi kết quả thành công (statusCode: 200, data)
+                deactivate Service
+
+                Controller --> Router : 15. HTTP 200 OK
+                deactivate Controller
+
+                Router --> Boundary : 16. JSON thông báo thành công
+                deactivate Router
+
+                Boundary --> Actor : 17. Hiển thị thông báo Toast thành công & đồng bộ số liệu KPI
+            end
+        end
+    end
+end
+
+deactivate Boundary
+deactivate Actor
+@enduml
