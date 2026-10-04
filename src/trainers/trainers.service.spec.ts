@@ -81,6 +81,7 @@ describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
   const mockPrisma = {
     trainer: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
     },
     workoutSession: {
       findMany: jest.fn(),
@@ -108,6 +109,7 @@ describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
     service = module.get<TrainersService>(TrainersService);
     prisma = module.get<PrismaService>(PrismaService);
     jest.clearAllMocks();
+    mockPrisma.trainer.findMany.mockResolvedValue([mockTrainer]);
   });
 
   describe('getTrainerSchedules (UC-55.5)', () => {

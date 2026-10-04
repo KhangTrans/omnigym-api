@@ -2049,6 +2049,54 @@ export class TrainersService {
     }
 
     // 10. Thống kê khối lượng công việc từng HLV (Workload)
+    // Lấy toàn bộ danh sách HLV đã được phê duyệt trong hệ thống để quản trị viên luôn thấy đầy đủ
+    const approvedTrainers = await this.prisma.trainer.findMany({
+      where: {
+        approval_status: trainer_status_enum.APPROVED,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        specialization: true,
+        accounts: {
+          select: {
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: {
+        fullName: 'asc',
+      },
+    });
+
+    // Nếu query có lọc theo trainerId, ta vẫn truy vấn session trong kỳ [start, end]
+    // để tính workload cho toàn thể đội ngũ HLV (tránh việc khi lọc 1 HLV thì dropdown và bảng workload biến mất các HLV khác)
+    let workloadSessions: any[] = sessions;
+    if (query.trainerId) {
+      workloadSessions = await this.prisma.workoutSession.findMany({
+        where: {
+          startTime: {
+            gte: start,
+            lte: end,
+          },
+        },
+        include: {
+          trainers: {
+            select: {
+              id: true,
+              fullName: true,
+              specialization: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
     const workloadsMap = new Map<
       string,
       {
@@ -2064,10 +2112,27 @@ export class TrainersService {
       }
     >();
 
-    sessions.forEach((sess) => {
-      const tId = sess.trainers.id;
+    // Khởi tạo trước cho tất cả HLV đã duyệt (kể cả HLV chưa có ca nào trong kỳ: 0 ca)
+    if (approvedTrainers && approvedTrainers.length > 0) {
+      approvedTrainers.forEach((t) => {
+        workloadsMap.set(t.id, {
+          trainerId: t.id,
+          fullName: t.fullName,
+          avatarUrl: t.accounts?.avatarUrl || null,
+          specialization: t.specialization || null,
+          sessionCount: 0,
+          totalTeachingMs: 0,
+          completedCount: 0,
+          scheduledCount: 0,
+          clients: new Set<string>(),
+        });
+      });
+    }
+
+    workloadSessions.forEach((sess) => {
+      const tId = sess.trainers?.id || sess.trn_id;
       let w = workloadsMap.get(tId);
-      if (!w) {
+      if (!w && sess.trainers) {
         w = {
           trainerId: tId,
           fullName: sess.trainers.fullName,
@@ -2082,19 +2147,21 @@ export class TrainersService {
         workloadsMap.set(tId, w);
       }
 
-      w.sessionCount++;
-      w.clients.add(sess.cus_id);
-      if (sess.status === session_status_enum.COMPLETED) {
-        w.completedCount++;
-      } else if (sess.status === session_status_enum.SCHEDULED) {
-        w.scheduledCount++;
-      }
+      if (w) {
+        w.sessionCount++;
+        if (sess.cus_id) w.clients.add(sess.cus_id);
+        if (sess.status === session_status_enum.COMPLETED) {
+          w.completedCount++;
+        } else if (sess.status === session_status_enum.SCHEDULED) {
+          w.scheduledCount++;
+        }
 
-      if (sess.status !== session_status_enum.CANCELLED) {
-        const duration =
-          new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
-        if (duration > 0) {
-          w.totalTeachingMs += duration;
+        if (sess.status !== session_status_enum.CANCELLED) {
+          const duration =
+            new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
+          if (duration > 0) {
+            w.totalTeachingMs += duration;
+          }
         }
       }
     });
