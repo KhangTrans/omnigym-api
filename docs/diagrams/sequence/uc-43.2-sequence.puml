@@ -1,4 +1,4 @@
-@startuml uc-43.2-sequence
+@startuml uc_43_2_sequence
 title UC-43.2: View Trainer Profile
 
 actor "Trainer" as User
@@ -10,14 +10,14 @@ participant "TrainerRepository" as Repo
 participant "Trainer" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Navigate to Trainer Profile Page
+User -> Boundary : 1. Click "Hồ sơ của tôi"
 activate User
 activate Boundary
 
 Boundary -> Router : 2. GET /api/trainers/profile
 activate Router
 
-Router -> Controller : 3. getProfile(currentUserId from token)
+Router -> Controller : 3. getProfile(currentUserId)
 activate Controller
 
 Controller -> Service : 4. getTrainerProfile(currentUserId)
@@ -29,7 +29,7 @@ activate Repo
 Repo -> Model : 6. Query Current Trainer With\nAccounts & Approved Certificates
 activate Model
 
-Model -> DB : 7. Execute SELECT FROM trainers JOIN accounts\nJOIN certificates WHERE trn_id = :currentUserId
+Model -> DB : 7. Execute SELECT Query
 activate DB
 
 DB --> Model : 8. Return Matching Record / Null
@@ -41,24 +41,24 @@ deactivate Model
 Repo --> Service : 10. Return Existing Trainer Entity / Null
 deactivate Repo
 
-Service -> Service : 11. Check Trainer Profile Existence (EX-01)
+Service -> Service : 11. Check Trainer Profile Existence
 activate Service
 deactivate Service
 
-alt EX-01: Trainer Profile Not Found [Early Return]
-    Service --> Controller : 11.1. Throw NotFoundException\n("Không tìm thấy thông tin hồ sơ HLV (EX-01)")
+alt EX-01: Trainer Profile Not Found
+    Service --> Controller : 11.1. Throw NotFoundException\n("Không tìm thấy thông tin hồ sơ HLV")
     Controller --> Router : 11.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
     Router --> Boundary : 11.1.2. Forward 404 Not Found Response
     Boundary --> User : 11.1.3. Display Error Alert\n("Không tìm thấy thông tin hồ sơ HLV")
 
-else Trainer Profile Found [Happy Path]
-    Service -> Repo : 11.2. findTrainerMetricsAndPackages(currentUserId)
+else Success: Trainer Profile Found
+    Service -> Repo : 11.2. findTrainerMetricsAndPackages\n(currentUserId)
     activate Repo
 
     Repo -> Model : 11.2.1. Query Completed Sessions,\nActive Clients & PT Packages
     activate Model
 
-    Model -> DB : 11.2.2. Execute COUNT(sessions), SELECT\ncustomer_packages & packages WHERE type = 'PT'
+    Model -> DB : 11.2.2. Execute SELECT Query
     activate DB
 
     DB --> Model : 11.2.3. Return Session Count,\nActive Packages & PT Packages
@@ -67,10 +67,10 @@ else Trainer Profile Found [Happy Path]
     Model --> Repo : 11.2.4. Return Metrics & Package Entities
     deactivate Model
 
-    Repo --> Service : 11.2.5. Return Aggregates & PT Packages Data
+    Repo --> Service : 11.2.5. Return Aggregates\n& PT Packages Data
     deactivate Repo
 
-    Service -> Service : 11.2.6. Mask Phone (BR-012)\n& Map Verified Certificates (BR-011)
+    Service -> Service : 11.2.6. Mask Phone (BR-012)\n& Map Verified Certs (BR-011)
     activate Service
     deactivate Service
 

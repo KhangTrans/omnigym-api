@@ -1527,6 +1527,22 @@ export class TrainersService {
       throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
     }
 
+    // Validate ngày cấp không được là ngày trong tương lai
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    const parsedIssueDate = new Date(dto.issueDate);
+    if (parsedIssueDate > today) {
+      throw new BadRequestException('Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).');
+    }
+
+    // Validate ngày hết hạn phải sau ngày cấp
+    if (dto.expiryDate) {
+      const parsedExpiryDate = new Date(dto.expiryDate);
+      if (parsedExpiryDate <= parsedIssueDate) {
+        throw new BadRequestException('Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).');
+      }
+    }
+
     let fileUrl = dto.certificateUrl.trim();
     if (fileUrl.startsWith('data:image/')) {
       fileUrl = await this.cloudinaryService.uploadImage(
