@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -186,7 +187,7 @@ export class TrainersController {
     description: 'Không tìm thấy hồ sơ huấn luyện viên (EX-01).',
   })
   async getAdminTrainerDetail(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getAdminTrainerDetail(id);
   }
@@ -233,7 +234,7 @@ export class TrainersController {
     description: 'Không tìm thấy hồ sơ huấn luyện viên (EX-01).',
   })
   async processTrainerApproval(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ProcessTrainerApprovalDto,
     @CurrentUser('sub') userId: string,
   ) {
@@ -453,7 +454,7 @@ export class TrainersController {
       'Không tìm thấy hồ sơ HLV hoặc HLV đã ngừng hoạt động (EX-01).',
   })
   async getPublicTrainerDetail(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getPublicTrainerDetail(id);
   }
