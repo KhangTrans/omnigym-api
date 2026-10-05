@@ -1,8 +1,13 @@
-# Hiệu chỉnh Rule Sequence V6.3 — OmniGym
+# Hiệu chỉnh Rule Sequence V6.4 — OmniGym
 
-_(Bản Chuẩn hóa Toàn diện: Khắc phục lỗi luồng, đồng bộ chuẩn xác NestJS Exception Filter & Tối ưu PlantUML)_
+_(Bản Chuẩn hóa Toàn diện: Tiếp thu Đóng góp Mentor, Đồng bộ Lifecycle DTO, Chuẩn hóa CSDL & Tối ưu Luồng Nghiệp vụ)_
 
-Tài liệu này hiệu chỉnh và nâng cấp bộ quy tắc **V6.1**, giải quyết dứt điểm các lỗi logic luồng (nhánh Valid Token), mâu thuẫn giữa quy ước học thuật và source code, lỗi activation PlantUML và sự thiếu nhất quán trong cách đánh số.
+Tài liệu này hiệu chỉnh và nâng cấp bộ quy tắc **V6.3**, giải quyết dứt điểm các lỗi logic luồng, mâu thuẫn giữa quy ước học thuật và source code, lỗi activation PlantUML và tích hợp trọn vẹn 5 nhóm nhận xét từ **Mentor**:
+1. **DTO Lifecycle**: Khởi tạo object trước rồi mới thực hiện validate (`new XDto(data)` -> `validate()`).
+2. **Database Return Result**: CSDL chỉ trả về kết quả query thô (`Return Result`), không tự suy diễn logic `Record / Null`.
+3. **Loại bỏ truy vấn tồn tại thừa thãi (Pre-conditions)**: Trên màn hình Update/Delete, dữ liệu/ID đã có sẵn từ thao tác View, không gọi `findFirst` và không vẽ nhánh lỗi 404 Not Found.
+4. **Ưu tiên luồng chính (Happy Path)**: Luồng nghiệp vụ chính chạy trực tiếp, ưu tiên cao nhất, không bị lồng hoặc đẩy xuống sau nhánh lỗi.
+5. **Client Validation**: Bổ sung khối `opt Client Validation Failed` ngay sau bước kiểm tra input phía Boundary.
 
 Các quy tắc nền tảng của OmniGym vẫn giữ nguyên:
 
@@ -15,13 +20,18 @@ Các quy tắc nền tảng của OmniGym vẫn giữ nguyên:
 
 ---
 
-## 1. Kết luận đối với góp ý
+## 1. Kết luận đối với góp ý của Giảng viên & Mentor
 
-| Góp ý                          | Kết luận V6.1                                               | Hiệu chỉnh & Chuẩn hóa V6.2                                                                                                                                                                                                                                                                                                               |
-| :----------------------------- | :---------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Model khi dùng Prisma**      | Hợp lý một phần                                             | Vẫn giữ `User` giữa Repository và Database theo yêu cầu giảng viên, nhưng ghi rõ đây là **lifeline khái niệm đại diện cho Prisma schema model delegate & data-mapping layer**. Bổ sung điều khoản dung hòa tại Mục XI để không xung đột với nguyên tắc trace code 100%.                                                                   |
-| **Activation trong `alt/opt`** | Hợp lý nhưng câu “return hoặc deactivate” chưa đủ chính xác | **Sửa lỗi logic luồng V6.1**: Nhánh hợp lệ (`Valid Token`) không được ngắt cụt mà phải tiếp tục chuyển quyền điều khiển vào Controller/Service để hoàn tất nghiệp vụ. Nhánh lỗi/kết thúc sớm (_early return_) phải có response phù hợp **và** `deactivate` lần lượt từ tầng trong ra ngoài. Không thêm `activate` hàng loạt ở đầu `else`. |
-| **Boundary phía Next.js**      | Hợp lý có điều kiện                                         | Participant phải là component thực sự nhận thao tác và gửi request qua mạng. Tránh chia nhỏ vụn vặt: ưu tiên component gửi request (ví dụ `ProfileForm`), nhưng cho phép dùng tên `Page` đại diện nếu màn hình là một thể thống nhất và việc chia component chỉ mang tính tổ chức file UI.                                                |
+| Góp ý | Kết luận cũ | Hiệu chỉnh & Chuẩn hóa V6.4 (Mentor Review) |
+| :--- | :--- | :--- |
+| **Model khi dùng Prisma** | Hợp lý một phần | Vẫn giữ `User` giữa Repository và Database theo yêu cầu giảng viên, nhưng ghi rõ đây là **lifeline khái niệm đại diện cho Prisma schema model delegate & data-mapping layer**. Bổ sung điều khoản dung hòa tại Mục XI để không xung đột với nguyên tắc trace code 100%. |
+| **Activation trong `alt/opt`** | Hợp lý nhưng câu “return hoặc deactivate” chưa đủ chính xác | **Sửa lỗi logic luồng**: Nhánh hợp lệ không được ngắt cụt mà phải tiếp tục chuyển quyền điều khiển vào Controller/Service để hoàn tất nghiệp vụ. Nhánh lỗi/kết thúc sớm (_early return_) phải có response phù hợp **và** `deactivate` lần lượt từ tầng trong ra ngoài. Không thêm `activate` hàng loạt ở đầu `else`. |
+| **Boundary phía Next.js** | Hợp lý có điều kiện | Participant phải là component thực sự nhận thao tác và gửi request qua mạng. Tránh chia nhỏ vụn vặt: ưu tiên component gửi request (ví dụ `ProfileForm`), nhưng cho phép dùng tên `Page` đại diện nếu màn hình là một thể thống nhất. |
+| **Khởi tạo và kiểm tra DTO** | Chưa phân tách rõ lifecycle | **Tách bạch 2 bước**: Router khởi tạo object DTO trước (`2.1. new XDto(data)`), sau đó DTO mới tự thực thi kiểm tra dữ liệu (`2.2. validate()`). Khối `alt Invalid DTO` trả `400 Bad Request`, `else Valid DTO` tiếp tục luồng xử lý. |
+| **Phản hồi từ CSDL** | CSDL trả `Record / Null` là sai vai trò | **Database chỉ trả `Result`**: DBMS chỉ thực thi câu lệnh SQL và trả về kết quả truy vấn thô (`Execute Query` $\rightarrow$ `Return Result`). Việc kiểm tra rỗng/tồn tại (`null / not null`) thuộc về tầng Service/Repository của ứng dụng. |
+| **Bỏ query tìm kiếm thừa khi Update/Delete** | Query lại ID gây dư thừa | **Pre-conditions đã thỏa mãn**: Khi người dùng thao tác trên màn hình chỉnh sửa hoặc danh sách hiển thị (đã View từ trước), ID đối tượng đã có sẵn và hợp lệ. **Tuyệt đối không gọi query tìm kiếm kiểm tra tồn tại và không vẽ nhánh lỗi 404 Not Found** cho các trường hợp này. |
+| **Ưu tiên luồng chính (Happy Path)** | Bị đẩy xuống sau các nhánh lỗi | **Luồng chính chạy trực tiếp**: Thao tác cập nhật/xử lý chính là luồng nghiệp vụ cốt lõi (ưu tiên cao nhất), chạy trực tiếp thông suốt từ Service $\rightarrow$ Repo $\rightarrow$ DB và trả về `200 OK`. |
+| **Client Validation** | Thiếu khối phản hồi lỗi giao diện | **Bổ sung khối `opt Client Validation Failed`**: Ngay sau bước `1.1. Validate input fields`, nếu dữ liệu không hợp lệ ở Client, Boundary phản hồi ngay `1.2. Show validation error message` trước khi gửi request mạng. |
 
 ---
 
@@ -177,10 +187,6 @@ Khi dùng `activate`/`deactivate` thủ công:
 ### 3.2. Mẫu chuẩn theo UC-53.3 / UC-53.4 (Khắc phục hoàn toàn lỗi lifeline và đứt cụt flow)
 
 Dưới đây là mẫu chuẩn thực tế được trích xuất từ `UC-53.4: Update Membership Package` và `UC-53.3: Create Membership Package`, minh họa đầy đủ:
-<<<<<<< HEAD
-=======
-
->>>>>>> main
 - Bỏ qua các bước xác thực JWT/Role vì đó là **Pre-conditions** của Use Case.
 - Giữ vững lifeline của `Boundary` và `User` không bị đóng sớm trong suốt quá trình.
 - Áp dụng cấu trúc 4 tầng chuẩn: `Service → Repository → Model → Database`.
@@ -335,25 +341,93 @@ else User Active & Success [Success Branch]
 end
 @enduml
 ```
-<<<<<<< HEAD
-=======
-
->>>>>>> main
-    deactivate Controller
-    Router --> Boundary : 4.3.2. Forward Success Response
-    deactivate Router
-    Boundary --> User : 4.3.3. Render Updated Profile
-    deactivate Boundary
-    deactivate User
-
-end
-@enduml
-
-````
 
 ---
 
-### 3.4. Checklist theo từng nhánh
+### 3.4. Mẫu chuẩn cập nhật dữ liệu (Update Flow) — Chuẩn hóa theo Mentor Review (UC-42.2 / UC-56.4)
+
+Mẫu chuẩn áp dụng trọn vẹn nhận xét của Mentor:
+1. **Client Validation**: Boundary kiểm tra form trước khi gửi request (`1.1. Validate input fields`), có khối `opt Client Validation Failed` (`1.2. Show validation error message`).
+2. **Khởi tạo & Kiểm tra DTO**: Tách bạch rõ 2 bước: `Router -> DTO : 2.1. new UpdateGymInfoDto(data)` rồi `DTO -> DTO : 2.2. validate()`.
+3. **Loại bỏ tìm kiếm tồn tại thừa**: Vì form cập nhật mở ra sau thao tác xem (View), ID phòng tập/thiết bị đã có sẵn và hợp lệ theo Pre-conditions. **Không gọi `findFirst` và không vẽ nhánh 404**.
+4. **Database chỉ trả Result**: `DB --> Repo : 5.2. Return Result`, Repo trả `5.3. Return Updated Record`.
+5. **Luồng chính ưu tiên chạy thẳng**: Thực thi trực tiếp và phản hồi `200 OK` ra Boundary hiển thị Toast thành công.
+
+```plantuml
+@startuml
+title UC-42.2: Update Gym Information
+
+actor "System Admin" as Admin
+participant "AdminGymSettingsPage" as Boundary
+participant "GymInfoRouter" as Router
+participant "UpdateGymInfoDto" as DTO
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "PostgreSQL Database" as DB
+
+Admin -> Boundary : 1. Modify Gym Info & Click "Save"
+activate Admin
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> Admin : 1.2. Show validation error message
+end
+
+Boundary -> Router : 2. PUT /api/gym-info
+activate Router
+
+Router -> DTO : 2.1. new UpdateGymInfoDto(data)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
+
+alt Invalid DTO
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> Admin : 2.5. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
+
+    Router -> Controller : 3. updateGymInfo(UpdateGymInfoDto, userId, ip)
+    activate Controller
+
+    Controller -> Service : 4. updateGymInfo(UpdateGymInfoDto, userId, ip)
+    activate Service
+
+    Service -> Repo : 5. updateGymInfo(id, data)
+    activate Repo
+    Repo -> DB : 5.1. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 5.2. Return Result
+    deactivate DB
+    Repo --> Service : 5.3. Return Updated Record
+    deactivate Repo
+
+    Service --> Controller : 6. Return GymInfoActionResponseDto
+    deactivate Service
+    Controller --> Router : 7. Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 8. Forward JSON Payload
+    deactivate Router
+
+    Boundary --> Admin : 9. Display Success Toast
+    deactivate Boundary
+    deactivate Admin
+end
+@enduml
+```
+
+---
+
+### 3.5. Checklist theo từng nhánh
 
 Trước khi kết thúc mỗi `alt/else`:
 
