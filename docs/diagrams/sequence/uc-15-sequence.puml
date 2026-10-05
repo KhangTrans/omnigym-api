@@ -24,16 +24,19 @@ end
 Boundary -> Router : 2. PUT /api/auth/change-password
 activate Router
 
-Router -> DTO : 2.1. Bind & Validate DTO
+Router -> DTO : 2.1. new ChangePasswordDto(data)
 activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
 alt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
+    DTO --> Router : 2.3. Return Validation Errors
     deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> User : 2.4. Display Input Validation Errors
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
 else Valid DTO
-    DTO --> Router : 2.5. Validated ChangePasswordDto
+    DTO --> Router : 2.6. Return Validated DTO
     deactivate DTO
 
     Router -> Controller : 3. changePassword(ChangePasswordDto, userId)

@@ -24,28 +24,21 @@ activate Service
 
 Service -> Repo : 5. softDelete(id, userId)
 activate Repo
-Repo -> DB : 5.1. Soft-Delete Facility Record
+Repo -> DB : 5.1. Execute UPDATE Query (Soft Delete)
 activate DB
 DB --> Repo : 5.2. Return Result
 deactivate DB
 Repo --> Service : 5.3. Return Result
 deactivate Repo
 
-alt Facility Not Found or Already Deleted
-    Service --> Controller : 5.4. Throw NotFoundException ("Thiết bị không tồn tại hoặc đã bị xóa")
-    Controller --> Router : 5.5. Return 404 Not Found
-    Router --> Boundary : 5.6. Forward Error Response
-    Boundary --> User : 5.7. Display Error Alert
-else Facility Deleted Successfully
-    Service --> Controller : 6. Return FacilityActionResponseDto
-    deactivate Service
-    Controller --> Router : 7. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 8. Forward JSON Response
-    deactivate Router
+Service --> Controller : 6. Return FacilityActionResponseDto
+deactivate Service
+Controller --> Router : 7. Return 200 OK
+deactivate Controller
+Router --> Boundary : 8. Forward JSON Response
+deactivate Router
 
-    Boundary --> User : 9. Display Success Toast & Remove Item
-    deactivate Boundary
-    deactivate User
-end
+Boundary --> User : 9. Display Success Toast & Remove Item
+deactivate Boundary
+deactivate User
 @enduml
