@@ -26,7 +26,7 @@ Service -> Repo : 5. findGymInfoWithRelations()
 activate Repo
 Repo -> DB : 5.1. Fetch Gym Info, Trainers & Reviews
 activate DB
-DB --> Repo : 5.2. Return Aggregated Data
+DB --> Repo : 5.2. Return Result
 deactivate DB
 Repo --> Service : 5.3. Return Data
 deactivate Repo

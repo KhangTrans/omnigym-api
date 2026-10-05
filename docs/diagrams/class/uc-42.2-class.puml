@@ -36,7 +36,6 @@ class GymInfoService <<Service>> {
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
     -_prisma: PrismaService
-    +findFirstGymInfo(): Promise<any>
     +updateGymInfo(id: string, data: any): Promise<any>
 }
 

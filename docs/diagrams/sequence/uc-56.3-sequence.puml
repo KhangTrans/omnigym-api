@@ -24,16 +24,19 @@ end
 Boundary -> Router : 2. POST /api/facilities
 activate Router
 
-Router -> DTO : 2.1. Bind & Validate DTO
+Router -> DTO : 2.1. new CreateFacilityDto(data)
 activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
 alt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
+    DTO --> Router : 2.3. Return Validation Errors
     deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> User : 2.4. Display Input Validation Errors
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
 else Valid DTO
-    DTO --> Router : 2.5. Validated CreateFacilityDto
+    DTO --> Router : 2.6. Return Validated DTO
     deactivate DTO
 
     Router -> Controller : 3. createFacility(CreateFacilityDto, userId)
@@ -46,7 +49,7 @@ else Valid DTO
     activate Repo
     Repo -> DB : 5.1. Check Duplicate Serial Number
     activate DB
-    DB --> Repo : 5.2. Return Record / Null
+    DB --> Repo : 5.2. Return Result
     deactivate DB
     Repo --> Service : 5.3. Return Result
     deactivate Repo
@@ -61,9 +64,9 @@ else Valid DTO
         activate Repo
         Repo -> DB : 6.1. Insert Facility Record
         activate DB
-        DB --> Repo : 6.2. Return Created Record
+        DB --> Repo : 6.2. Return Result
         deactivate DB
-        Repo --> Service : 6.3. Return Result
+        Repo --> Service : 6.3. Return Created Facility
         deactivate Repo
 
         Service --> Controller : 7. Return FacilityActionResponseDto

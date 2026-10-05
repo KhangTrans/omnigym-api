@@ -26,16 +26,19 @@ end
 Boundary -> Router : 2. POST /api/auth/register
 activate Router
 
-Router -> DTO : 2.1. Bind & Validate DTO
+Router -> DTO : 2.1. new RegisterDto(data)
 activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
 alt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
+    DTO --> Router : 2.3. Return Validation Errors
     deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> User : 2.4. Display Input Validation Errors
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
 else Valid DTO
-    DTO --> Router : 2.5. Validated RegisterDto
+    DTO --> Router : 2.6. Return Validated DTO
     deactivate DTO
 
     Router -> Controller : 3. register(RegisterDto)
@@ -49,7 +52,7 @@ else Valid DTO
     activate Repo
     Repo -> DB : 5.1. Check Duplicate Account
     activate DB
-    DB --> Repo : 5.2. Return Account / Null
+    DB --> Repo : 5.2. Return Result
     deactivate DB
     Repo --> Service : 5.3. Return Existing Account / Null
     deactivate Repo
@@ -68,9 +71,9 @@ else Valid DTO
         activate Repo
         Repo -> DB : 7.1. Save Account & Customer Record
         activate DB
-        DB --> Repo : 7.2. Return Created Account
+        DB --> Repo : 7.2. Return Result
         deactivate DB
-        Repo --> Service : 7.3. Return Result
+        Repo --> Service : 7.3. Return Created Account
         deactivate Repo
 
         Service -> Mailer : 8. sendWelcomeEmail(email, fullName)

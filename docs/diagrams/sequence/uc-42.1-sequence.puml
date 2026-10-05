@@ -18,19 +18,26 @@ Boundary -> Boundary : 1.1. Validate required fields
 activate Boundary
 deactivate Boundary
 
+opt Client Validation Failed
+    Boundary --> Admin : 1.2. Show validation error message
+end
+
 Boundary -> Router : 2. POST /api/gym-info
 activate Router
 
-Router -> DTO : 2.1. Bind & Validate DTO
+Router -> DTO : 2.1. new CreateGymInfoDto(data)
 activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
 alt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
+    DTO --> Router : 2.3. Return Validation Errors
     deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> Admin : 2.4. Display Input Validation Errors
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> Admin : 2.5. Display Input Validation Errors
 else Valid DTO
-    DTO --> Router : 2.5. Validated CreateGymInfoDto
+    DTO --> Router : 2.6. Return Validated DTO
     deactivate DTO
 
     Router -> Controller : 3. createGymInfo(CreateGymInfoDto, userId, ip)
@@ -43,18 +50,18 @@ else Valid DTO
     activate Repo
     Repo -> DB : 5.1. Check Existing Gym Record
     activate DB
-    DB --> Repo : 5.2. Return null
+    DB --> Repo : 5.2. Return Result
     deactivate DB
-    Repo --> Service : 5.3. Return null
+    Repo --> Service : 5.3. Return Result
     deactivate Repo
 
     Service -> Repo : 6. createGymInfo(data)
     activate Repo
     Repo -> DB : 6.1. Insert Gym Information
     activate DB
-    DB --> Repo : 6.2. Return Created Record
+    DB --> Repo : 6.2. Return Result
     deactivate DB
-    Repo --> Service : 6.3. Return Result
+    Repo --> Service : 6.3. Return Created Record
     deactivate Repo
 
     Service --> Controller : 7. Return GymInfoActionResponseDto
