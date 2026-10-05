@@ -146,9 +146,11 @@ export class PaymentService {
 
     // 5. Gọi API PayOS tạo payment link
     const cancelUrl =
+      dto.cancelUrl ||
       this.configService.get<string>('PAYOS_CANCEL_URL') ||
       'http://localhost:3000/payment/cancel';
     const returnUrl =
+      dto.returnUrl ||
       this.configService.get<string>('PAYOS_RETURN_URL') ||
       'http://localhost:3000/payment/success';
 

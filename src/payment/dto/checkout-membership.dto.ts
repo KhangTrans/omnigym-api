@@ -1,5 +1,5 @@
-import { IsNotEmpty, IsUUID } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CheckoutMembershipDto {
   @ApiProperty({
@@ -9,4 +9,20 @@ export class CheckoutMembershipDto {
   @IsNotEmpty({ message: 'Vui lòng cung cấp mã gói tập' })
   @IsUUID('all', { message: 'Mã gói tập phải là chuỗi UUID hợp lệ' })
   packageId: string;
+
+  @ApiPropertyOptional({
+    description: 'URL chuyển hướng khi thanh toán thành công (tùy chọn)',
+    example: 'http://localhost:3000/payment/success',
+  })
+  @IsOptional()
+  @IsString()
+  returnUrl?: string;
+
+  @ApiPropertyOptional({
+    description: 'URL chuyển hướng khi hủy thanh toán (tùy chọn)',
+    example: 'http://localhost:3000/payment/cancel',
+  })
+  @IsOptional()
+  @IsString()
+  cancelUrl?: string;
 }
