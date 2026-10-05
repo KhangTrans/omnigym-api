@@ -1,13 +1,13 @@
 # Danh Sách Toàn Bộ Quy Tắc Nghiệp Vụ (Business Rules Specifications)
 
-Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-099)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
+Tài liệu này tổng hợp và đặc tả toàn bộ **100 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-100)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
 
 ## Thông Tin Tài Liệu (Document Information)
 
 | Thuộc tính | Giá trị chi tiết |
 | :--- | :--- |
 | **Tên hệ thống** | Gym & Personal Trainer Management Platform |
-| **Tổng số Business Rules** | **99 Quy tắc** (Từ `BR-001` đến `BR-099`) |
+| **Tổng số Business Rules** | **100 Quy tắc** (Từ `BR-001` đến `BR-100`) |
 | **Phân loại nhóm nghiệp vụ** | **12 Nhóm chức năng cốt lõi** |
 | **Ngôn ngữ đặc tả** | Song ngữ: Tiếng Việt (Chi tiết quy định) & Tiếng Anh (Technical Constraints) |
 | **Trạng thái phê duyệt** | Chính thức (Approved & Enforced) |
@@ -16,7 +16,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 ## Mục Lục Phân Nhóm Nghiệp Vụ (Table of Contents)
 
 - [1. Xác Thực, Truy Cập & Quản Lý Phiên (Authentication & Access)](#module-1) *(10 quy tắc: `BR-001` - `BR-093`)*
-- [2. Quản Lý Huấn Luyện Viên & Năng Lực Tiếp Nhận Học Viên (Trainer Management & Capacity)](#module-2) *(13 quy tắc: `BR-009` - `BR-099`)*
+- [2. Quản Lý Huấn Luyện Viên & Năng Lực Tiếp Nhận Học Viên (Trainer Management & Capacity)](#module-2) *(14 quy tắc: `BR-009` - `BR-100`)*
 - [3. Hồ Sơ Hội Viên, Khảo Sát Sức Khỏe & Đo Chỉ Số Cơ Thể (Member Profile, Medical Survey & InBody)](#module-3) *(11 quy tắc: `BR-015` - `BR-083`)*
 - [4. Quản Lý Gói Tập & Chính Sách Giá (Membership Packages & Pricing)](#module-4) *(6 quy tắc: `BR-024` - `BR-085`)*
 - [5. Thanh Toán, Giao Dịch POS & Chính Sách Hoàn Tiền (Payment, POS & Refund Processing)](#module-5) *(9 quy tắc: `BR-028` - `BR-066`)*
@@ -27,7 +27,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 - [10. Vận Hành Cơ Sở, Quản Lý Ca Trực & Thiết Bị (Operations, Equipment & Staff Rostering)](#module-10) *(4 quy tắc: `BR-074` - `BR-079`)*
 - [11. Kế Toán Kép, Báo Cáo Doanh Thu & Kiểm Toán Tài Chính (Accounting, Audit & Financial Reporting)](#module-11) *(5 quy tắc: `BR-067` - `BR-090`)*
 - [12. Quản Trị Hệ Thống, Phân Quyền & Lưu Vết Nhật Ký (System Governance, RBAC & Audit Trail)](#module-12) *(6 quy tắc: `BR-072` - `BR-088`)*
-- [13. Bảng Tra Cứu Toàn Bộ 99 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-099)*
+- [13. Bảng Tra Cứu Toàn Bộ 100 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-100)*
 
 ---
 
@@ -71,6 +71,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 | **BR-097** | Trainer Capacity Limit | Một PT chỉ được phép kèm tối đa một số lượng học viên active cùng lúc (max_active_clients). Hạn mức mặc định theo cấp bậc: Junior PT: Tối đa 10 học viên; Senior PT: Tối đa 14 học viên; Master PT: Tối đa 18 học viên. Điều kiện Active: Học viên có hợp đồng gói PT còn hiệu lực và số buổi còn lại > 0. | Each Trainer is restricted to a maximum concurrent active client capacity (max_active_clients) based on rank: Junior PT: max 10 clients; Senior PT: max 14 clients; Master PT: max 18 clients. Active condition: Client possesses a valid PT contract and remaining sessions > 0. |
 | **BR-098** | Booking Capacity Enforcement | Khi số lượng học viên active đạt mức tối đa (active_clients >= max_active_clients), hệ thống tự động chuyển trạng thái PT sang FULLY_BOOKED. Hệ thống vô hiệu hóa (disable) nút "Mua gói PT" trên trang cá nhân của PT (UC-06, UC-19). | When active clients reach maximum quota (active_clients >= max_active_clients), system automatically sets Trainer status to FULLY_BOOKED and disables the "Book Personal Trainer Package" button on PT profile and checkout screens (UC-06, UC-19). |
 | **BR-099** | Schedule Saturation Warning | Nếu tổng số giờ đã được lên lịch cứng trong tuần của PT đạt >= 85% tổng số giờ làm việc đăng ký (UC-40.1), hệ thống sẽ hiển thị nhãn cảnh báo vàng: "Lịch tập tuần của HLV gần như đã kín, vui lòng cân nhắc trước khi mua". | If Trainer's committed weekly schedule hours reach >= 85% of registered available work hours (UC-40.1), system displays a yellow warning badge: "Trainer's weekly schedule is almost fully booked, please consider carefully before purchasing". |
+| **BR-100** | Application Confirmation Notification | Ngay sau khi lưu đơn đăng ký thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên HLV với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến. | Immediately upon successful trainer application creation, system must automatically dispatch a confirmation acknowledgment email to the applicant's email address indicating that the application has been received and is pending evaluation by Gym Management. |
 
 ---
 
@@ -251,9 +252,9 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 ---
 
 <a id="master-reference-table"></a>
-## 13. Bảng Tra Cứu Toàn Bộ 99 Business Rules (Master Reference Table)
+## 13. Bảng Tra Cứu Toàn Bộ 100 Business Rules (Master Reference Table)
 
-Bảng dưới đây tổng hợp tuần tự toàn bộ 99 quy tắc từ `BR-001` đến `BR-099` theo dữ liệu nguyên bản để thuận tiện tra cứu nhanh theo mã định danh:
+Bảng dưới đây tổng hợp tuần tự toàn bộ 100 quy tắc từ `BR-001` đến `BR-100` theo dữ liệu nguyên bản để thuận tiện tra cứu nhanh theo mã định danh:
 
 | STT | Mã BR | Phân Nhóm Nghiệp Vụ | Điều Kiện & Ràng Buộc Nghiệp Vụ (Tiếng Việt Chi Tiết) | Conditions / Constraints (Tiếng Anh) |
 | :---: | :---: | :--- | :--- | :--- |
@@ -356,3 +357,4 @@ Bảng dưới đây tổng hợp tuần tự toàn bộ 99 quy tắc từ `BR-0
 | 97 | **BR-097** | Trainer Capacity Limit | Một PT chỉ được phép kèm tối đa một số lượng học viên active cùng lúc (max_active_clients). Hạn mức mặc định theo cấp bậc: Junior PT: Tối đa 10 học viên; Senior PT: Tối đa 14 học viên; Master PT: Tối đa 18 học viên. Điều kiện Active: Học viên có hợp đồng gói PT còn hiệu lực và số buổi còn lại > 0. | Each Trainer is restricted to a maximum concurrent active client capacity (max_active_clients) based on rank: Junior PT: max 10 clients; Senior PT: max 14 clients; Master PT: max 18 clients. Active condition: Client possesses a valid PT contract and remaining sessions > 0. |
 | 98 | **BR-098** | Booking Capacity Enforcement | Khi số lượng học viên active đạt mức tối đa (active_clients >= max_active_clients), hệ thống tự động chuyển trạng thái PT sang FULLY_BOOKED. Hệ thống vô hiệu hóa (disable) nút "Mua gói PT" trên trang cá nhân của PT (UC-06, UC-19). | When active clients reach maximum quota (active_clients >= max_active_clients), system automatically sets Trainer status to FULLY_BOOKED and disables the "Book Personal Trainer Package" button on PT profile and checkout screens (UC-06, UC-19). |
 | 99 | **BR-099** | Schedule Saturation Warning | Nếu tổng số giờ đã được lên lịch cứng trong tuần của PT đạt >= 85% tổng số giờ làm việc đăng ký (UC-40.1), hệ thống sẽ hiển thị nhãn cảnh báo vàng: "Lịch tập tuần của HLV gần như đã kín, vui lòng cân nhắc trước khi mua". | If Trainer's committed weekly schedule hours reach >= 85% of registered available work hours (UC-40.1), system displays a yellow warning badge: "Trainer's weekly schedule is almost fully booked, please consider carefully before purchasing". |
+| 100 | **BR-100** | Application Confirmation Notification | Ngay sau khi lưu đơn đăng ký thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên HLV với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến. | Immediately upon successful trainer application creation, system must automatically dispatch a confirmation acknowledgment email to the applicant's email address indicating that the application has been received and is pending evaluation by Gym Management. |

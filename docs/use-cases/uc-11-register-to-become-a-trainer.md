@@ -60,7 +60,7 @@ Occasional (Low)
 **Business Rules:**  
 - **BR-013 (Trainer Onboarding):** Ứng viên PT bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ do các tổ chức uy tín cấp (NASM, ACE, FISAF hoặc tương đương) / Trainer applicant must upload at least one valid accredited fitness certificate.
 - **BR-014 (Certificate Verification):** Chứng chỉ tải lên luôn ở trạng thái 'Chờ duyệt' (Pending), chỉ có hiệu lực khi Quản lý phòng gym trực tiếp kiểm tra và bấm phê duyệt / Uploaded certificates remain in 'Pending' status until approved by Gym Manager.
-- **BR-Email-01 (Application Confirmation Notification):** Ngay sau khi lưu đơn thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến.
+- **BR-100 (Application Confirmation Notification):** Ngay sau khi lưu đơn thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến / Immediately upon successful application creation, the system must automatically dispatch a confirmation email to the applicant's email address indicating that the application has been received and is pending review by Gym Management.
 
 **Other Information:**  
 - Security: Uploaded certificate files must be inspected for malicious content before permanent storage.

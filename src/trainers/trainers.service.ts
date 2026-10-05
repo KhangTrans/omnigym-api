@@ -58,6 +58,7 @@ import {
   TrainerScheduleKpiDto,
   TrainerWorkloadSummaryDto,
 } from './dto/admin-trainer-schedule-response.dto';
+import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 
 @Injectable()
 export class TrainersService {
@@ -506,7 +507,10 @@ export class TrainersService {
         });
 
         // Kích hoạt tài khoản Account thành ACTIVE
-        if (trainer.accounts && trainer.accounts.status !== account_status_enum.ACTIVE) {
+        if (
+          trainer.accounts &&
+          trainer.accounts.status !== account_status_enum.ACTIVE
+        ) {
           await tx.account.update({
             where: { id: trainerId },
             data: {
@@ -549,6 +553,156 @@ export class TrainersService {
         approvalStatus: 'APPROVED',
       };
     }
+  }
+
+  /**
+   * UC-55.2: Lấy danh sách chứng chỉ đang chờ Quản lý duyệt
+   */
+
+  async getPendingCertificates() {
+    this.logger.log('[UC-55.2] Fetching pending certificates list');
+    const certs = await this.prisma.trainerCertificate.findMany({
+      where: {
+        status: cert_status_enum.PENDING,
+        trainer: {
+          approval_status: trainer_status_enum.APPROVED, //
+        },
+      },
+      include: {
+        trainer: {
+          select: {
+            id: true,
+            fullName: true,
+            specialization: true,
+            accounts: {
+              select: {
+                email: true,
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        issueDate: 'desc',
+      },
+    });
+    return certs.map((c) => ({
+      id: c.id,
+      certificateName: c.certificate_name,
+      issuingOrg: c.issuingOrg,
+      certificateUrl: c.certificate_url,
+      issueDate: c.issueDate,
+      expiryDate: c.expiryDate,
+      status: c.status,
+      trainer: {
+        id: c.trainer.id,
+        fullName: c.trainer.fullName,
+        email: c.trainer.accounts?.email,
+        phone: c.trainer.accounts?.phone,
+        avatarUrl: c.trainer.accounts?.avatarUrl,
+        specialization: c.trainer.specialization,
+      },
+    }));
+  }
+  /**
+   * UC-55.2: Quản lý phê duyệt hoặc từ chối một chứng chỉ cụ thể
+   */
+  async verifyCertificate(
+    certId: string,
+    dto: VerifyCertificateDto,
+    managerUserId: string,
+  ) {
+    this.logger.log(
+      `[UC-55.2] Verifying certificate ${certId} with status ${dto.status} by manager ${managerUserId}`,
+    );
+
+    //1. Kiểm tra chứng chỉ có tồn tại không
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+      include: {
+        trainer: {
+          include: {
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    if (!cert) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ chuyên môn này.');
+    }
+    if (cert.status !== cert_status_enum.PENDING) {
+      throw new BadRequestException(
+        `Chứng chỉ này đã được xử lý trước đó với trạng thái: ${cert.status}.`,
+      );
+    }
+
+    //2. Validate lý do nếu từ chối
+    if (dto.status === 'REJECTED' && (!dto.reason || !dto.reason.trim())) {
+      throw new BadRequestException(
+        'Vui lòng cung cấp lý do từ chối chứng chỉ.',
+      );
+    }
+
+    //3. Tìm mgr_id của quán lý nếu có
+    let verifiedMgrId: string | undefined = undefined;
+    if (managerUserId) {
+      const managerRecord = await this.prisma.manager.findUnique({
+        where: { mgr_id: managerUserId },
+      });
+      if (managerRecord) {
+        verifiedMgrId = managerRecord.mgr_id;
+      }
+    }
+
+    // 4. Cập nhật trạng thái chứng chỉ trong database
+    const updatedCert = await this.prisma.trainerCertificate.update({
+      where: { id: certId },
+      data: {
+        status:
+          dto.status === 'APPROVED'
+            ? cert_status_enum.APPROVED
+            : cert_status_enum.REJECTED,
+        mgr_id: verifiedMgrId,
+      },
+    });
+
+    // 5. Gửi email thông báo cho HLV
+    if (cert.trainer?.accounts?.email) {
+      try {
+        const email = cert.trainer.accounts.email;
+        const name = cert.trainer.fullName;
+        if (dto.status === 'APPROVED') {
+          await this.mailService.sendMail(
+            email,
+            'OmniGym - Chứng chỉ chuyên môn của bạn đã được phê duyệt',
+            `<p>Xin chào <strong>${name}</strong>,</p>
+             <p>Chứng chỉ <strong>${cert.certificate_name}</strong> của bạn đã được Quản lý phê duyệt thành công và đã được kích hoạt trên hồ sơ cá nhân.</p>`,
+          );
+        } else {
+          await this.mailService.sendMail(
+            email,
+            'OmniGym - Thông báo từ chối chứng chỉ chuyên môn',
+            `<p>Xin chào <strong>${name}</strong>,</p>
+             <p>Rất tiếc, chứng chỉ <strong>${cert.certificate_name}</strong> của bạn chưa được phê duyệt.</p>
+             <p><strong>Lý do:</strong> ${dto.reason}</p>`,
+          );
+        }
+      } catch (err: any) {
+        this.logger.error(`[UC-55.2] Lỗi gửi email: ${err.message}`);
+      }
+    }
+    return {
+      success: true,
+      message:
+        dto.status === 'APPROVED'
+          ? 'Đã phê duyệt chứng chỉ thành công.'
+          : 'Đã từ chối chứng chỉ.',
+      certificateId: updatedCert.id,
+      status: updatedCert.status,
+    };
   }
 
   /**
@@ -853,7 +1007,8 @@ export class TrainersService {
 
     // 2. Định nghĩa thứ tự sắp xếp
     let orderBy: any = { accounts: { createdAt: 'desc' } };
-    const direction = query.sortOrder === AdminTrainerSortOrder.ASC ? 'asc' : 'desc';
+    const direction =
+      query.sortOrder === AdminTrainerSortOrder.ASC ? 'asc' : 'desc';
 
     if (query.sortBy === AdminTrainerSortBy.RATING) {
       orderBy = { ratingAvg: direction };
@@ -1532,14 +1687,18 @@ export class TrainersService {
     today.setHours(23, 59, 59, 999);
     const parsedIssueDate = new Date(dto.issueDate);
     if (parsedIssueDate > today) {
-      throw new BadRequestException('Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).');
+      throw new BadRequestException(
+        'Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).',
+      );
     }
 
     // Validate ngày hết hạn phải sau ngày cấp
     if (dto.expiryDate) {
       const parsedExpiryDate = new Date(dto.expiryDate);
       if (parsedExpiryDate <= parsedIssueDate) {
-        throw new BadRequestException('Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).');
+        throw new BadRequestException(
+          'Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).',
+        );
       }
     }
 
@@ -1597,11 +1756,21 @@ export class TrainersService {
         'Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.',
       );
     }
-
+    //UC-44.3 Delete Certificate
     if (cert.status === cert_status_enum.APPROVED) {
-      throw new BadRequestException(
-        'Không thể xóa chứng chỉ đã được Quản trị viên duyệt xác thực.',
-      );
+      //Đếm tổng số chứng chỉ đã Approved của HLV này
+      const approvedCount = await this.prisma.trainerCertificate.count({
+        where: {
+          trainerId: userId,
+          status: cert_status_enum.APPROVED,
+        },
+      });
+
+      if (approvedCount <= 1) {
+        throw new BadRequestException(
+          'Không thể xóa chứng chỉ này. Huấn luyện viên bắt buộc phải duy trì ít nhất 1 chứng chỉ chuyên môn đã được xác thực trên hồ sơ.',
+        );
+      }
     }
 
     await this.prisma.trainerCertificate.delete({
@@ -1712,8 +1881,7 @@ export class TrainersService {
 
     // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
     const maxDays = 90;
-    const diffDays =
-      (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+    const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > maxDays) {
       throw new BadRequestException(
         `Khoảng thời gian tra cứu không được vượt quá ${maxDays} ngày.`,
@@ -1854,7 +2022,10 @@ export class TrainersService {
 
     // 5. Lọc theo khung giờ (timeSlot) nếu có
     let sessions = rawSessions;
-    if (query.timeSlot && query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL) {
+    if (
+      query.timeSlot &&
+      query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL
+    ) {
       sessions = rawSessions.filter((sess) => {
         const hours = new Date(sess.startTime).getHours();
         if (query.timeSlot === TrainerScheduleTimeSlotFilter.MORNING) {
@@ -2174,7 +2345,8 @@ export class TrainersService {
 
         if (sess.status !== session_status_enum.CANCELLED) {
           const duration =
-            new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
+            new Date(sess.endTime).getTime() -
+            new Date(sess.startTime).getTime();
           if (duration > 0) {
             w.totalTeachingMs += duration;
           }
@@ -2212,4 +2384,3 @@ export class TrainersService {
     };
   }
 }
-
