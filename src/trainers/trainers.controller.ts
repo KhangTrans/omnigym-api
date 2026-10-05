@@ -40,6 +40,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -77,7 +78,7 @@ export class TrainersController {
    */
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @Roles(Role.MANAGER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -87,7 +88,8 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất danh sách huấn luyện viên cho quản trị viên thành công.',
+    description:
+      'Truy xuất danh sách huấn luyện viên cho quản trị viên thành công.',
     type: AdminTrainerListResponseDto,
   })
   @ApiResponse({
@@ -112,7 +114,7 @@ export class TrainersController {
    */
   @Get('admin/schedules')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @Roles(Role.MANAGER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -157,7 +159,7 @@ export class TrainersController {
    */
   @Get('admin/:id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @Roles(Role.MANAGER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -200,7 +202,7 @@ export class TrainersController {
    */
   @Patch('admin/:id/approval')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @Roles(Role.MANAGER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -550,5 +552,38 @@ export class TrainersController {
   })
   async uploadMedia(@Body() dto: UploadTrainerMediaDto) {
     return this.trainersService.uploadTrainerMedia(dto.file, dto.folder);
+  }
+
+  /**
+   * UC-55.2: Lấy danh sách chứng chỉ HLV đang chờ duyệt
+   */
+  @Get('admin/certificates/pending')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Lấy danh sách chứng chỉ đang chờ duyệt (UC-55.2: Verify Trainer Certificates)',
+  })
+  async getPendingCertificates() {
+    return this.trainersService.getPendingCertificates();
+  }
+  /**
+   * UC-55.2: Thẩm định (Duyệt hoặc Từ chối) chứng chỉ HLV
+   */
+  @Patch('admin/certificates/:certId/verify')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Duyệt hoặc từ chối chứng chỉ HLV (UC-55.2: Verify Trainer Certificates)',
+  })
+  async verifyCertificate(
+    @Param('certId', ParseUUIDPipe) certId: string,
+    @Body() dto: VerifyCertificateDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.verifyCertificate(certId, dto, userId);
   }
 }

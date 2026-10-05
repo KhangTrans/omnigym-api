@@ -58,6 +58,7 @@ import {
   TrainerScheduleKpiDto,
   TrainerWorkloadSummaryDto,
 } from './dto/admin-trainer-schedule-response.dto';
+import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 
 @Injectable()
 export class TrainersService {
@@ -552,6 +553,156 @@ export class TrainersService {
         approvalStatus: 'APPROVED',
       };
     }
+  }
+
+  /**
+   * UC-55.2: Lấy danh sách chứng chỉ đang chờ Quản lý duyệt
+   */
+
+  async getPendingCertificates() {
+    this.logger.log('[UC-55.2] Fetching pending certificates list');
+    const certs = await this.prisma.trainerCertificate.findMany({
+      where: {
+        status: cert_status_enum.PENDING,
+        trainer: {
+          approval_status: trainer_status_enum.APPROVED, //
+        },
+      },
+      include: {
+        trainer: {
+          select: {
+            id: true,
+            fullName: true,
+            specialization: true,
+            accounts: {
+              select: {
+                email: true,
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        issueDate: 'desc',
+      },
+    });
+    return certs.map((c) => ({
+      id: c.id,
+      certificateName: c.certificate_name,
+      issuingOrg: c.issuingOrg,
+      certificateUrl: c.certificate_url,
+      issueDate: c.issueDate,
+      expiryDate: c.expiryDate,
+      status: c.status,
+      trainer: {
+        id: c.trainer.id,
+        fullName: c.trainer.fullName,
+        email: c.trainer.accounts?.email,
+        phone: c.trainer.accounts?.phone,
+        avatarUrl: c.trainer.accounts?.avatarUrl,
+        specialization: c.trainer.specialization,
+      },
+    }));
+  }
+  /**
+   * UC-55.2: Quản lý phê duyệt hoặc từ chối một chứng chỉ cụ thể
+   */
+  async verifyCertificate(
+    certId: string,
+    dto: VerifyCertificateDto,
+    managerUserId: string,
+  ) {
+    this.logger.log(
+      `[UC-55.2] Verifying certificate ${certId} with status ${dto.status} by manager ${managerUserId}`,
+    );
+
+    //1. Kiểm tra chứng chỉ có tồn tại không
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+      include: {
+        trainer: {
+          include: {
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    if (!cert) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ chuyên môn này.');
+    }
+    if (cert.status !== cert_status_enum.PENDING) {
+      throw new BadRequestException(
+        `Chứng chỉ này đã được xử lý trước đó với trạng thái: ${cert.status}.`,
+      );
+    }
+
+    //2. Validate lý do nếu từ chối
+    if (dto.status === 'REJECTED' && (!dto.reason || !dto.reason.trim())) {
+      throw new BadRequestException(
+        'Vui lòng cung cấp lý do từ chối chứng chỉ.',
+      );
+    }
+
+    //3. Tìm mgr_id của quán lý nếu có
+    let verifiedMgrId: string | undefined = undefined;
+    if (managerUserId) {
+      const managerRecord = await this.prisma.manager.findUnique({
+        where: { mgr_id: managerUserId },
+      });
+      if (managerRecord) {
+        verifiedMgrId = managerRecord.mgr_id;
+      }
+    }
+
+    // 4. Cập nhật trạng thái chứng chỉ trong database
+    const updatedCert = await this.prisma.trainerCertificate.update({
+      where: { id: certId },
+      data: {
+        status:
+          dto.status === 'APPROVED'
+            ? cert_status_enum.APPROVED
+            : cert_status_enum.REJECTED,
+        mgr_id: verifiedMgrId,
+      },
+    });
+
+    // 5. Gửi email thông báo cho HLV
+    if (cert.trainer?.accounts?.email) {
+      try {
+        const email = cert.trainer.accounts.email;
+        const name = cert.trainer.fullName;
+        if (dto.status === 'APPROVED') {
+          await this.mailService.sendMail(
+            email,
+            'OmniGym - Chứng chỉ chuyên môn của bạn đã được phê duyệt',
+            `<p>Xin chào <strong>${name}</strong>,</p>
+             <p>Chứng chỉ <strong>${cert.certificate_name}</strong> của bạn đã được Quản lý phê duyệt thành công và đã được kích hoạt trên hồ sơ cá nhân.</p>`,
+          );
+        } else {
+          await this.mailService.sendMail(
+            email,
+            'OmniGym - Thông báo từ chối chứng chỉ chuyên môn',
+            `<p>Xin chào <strong>${name}</strong>,</p>
+             <p>Rất tiếc, chứng chỉ <strong>${cert.certificate_name}</strong> của bạn chưa được phê duyệt.</p>
+             <p><strong>Lý do:</strong> ${dto.reason}</p>`,
+          );
+        }
+      } catch (err: any) {
+        this.logger.error(`[UC-55.2] Lỗi gửi email: ${err.message}`);
+      }
+    }
+    return {
+      success: true,
+      message:
+        dto.status === 'APPROVED'
+          ? 'Đã phê duyệt chứng chỉ thành công.'
+          : 'Đã từ chối chứng chỉ.',
+      certificateId: updatedCert.id,
+      status: updatedCert.status,
+    };
   }
 
   /**
