@@ -4,150 +4,134 @@ skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-' --- NEXT.JS UI COMPONENTS ---
-class AdminStaffPage <<React Page>> {
-    -staffList: Staff[]
-    -isFormOpen: boolean
-    -staffToEdit: Staff | null
-    +handleOpenEdit(staff: Staff): void
-    +handleSaveStaff(staffData: Staff, isEdit: boolean): void
+' --- NEXT.JS PAGES ---
+class AdminStaffPage {
+    + handleOpenEdit(staff: Staff): void
+    + handleSaveStaff(staffData: Staff, isEdit: boolean): void
 }
 
-class StaffFormModal <<React Component>> {
-    -formData: Object
-    -showPassword: boolean
-    -isSubmitting: boolean
-    -formError: string
-    -isEdit: boolean
-    +generateRandomPassword(): void
-    +handleSubmit(e: FormEvent): Promise<void>
+' --- BOUNDARY MODALS ---
+class StaffFormModal {
+    - formData: object
+    - isSubmitting: boolean
+    - formError: string
+    - isEdit: boolean
+    + handleResetPassword(): Promise<void>
+    + handleSubmit(e: FormEvent): Promise<void>
 }
 
-AdminStaffPage ..> StaffFormModal : opens for edit
-
-' --- NEXT.JS PROXY ROUTE ---
-class StaffDynamicRouter <<Route Handler>> {
-    +PUT(request: Request, context: { params: { id: string } }): Promise<NextResponse>
+' --- ROUTERS ---
+class StaffRouter <<Router>> {
+    - staffController: StaffController
+    + updateStaff(req: Request, res: Response): Promise<void> // PUT /api/staff/:id
 }
 
-StaffFormModal ..> StaffDynamicRouter : sends HTTP PUT /api/staff/:id
-
-' --- GUARDS & PIPES ---
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
-}
-
-' --- CONTROLLER LAYER ---
+' --- CONTROLLERS ---
 class StaffController <<Controller>> {
-    -staffService: StaffService
-    +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    - staffService: StaffService
+    + updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
 }
 
-StaffDynamicRouter ..> StaffController : forwards to
-StaffController ..> JwtAuthGuard : guarded by
-StaffController ..> RolesGuard : guarded by
-StaffController ..> ValidationPipe : validates input
+' --- SERVICES ---
+class StaffService <<Service>> {
+    - staffRepository: StaffRepository
+    - logger: Logger
+    + updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+}
 
-' --- DTO LAYER ---
+' --- REPOSITORIES ---
+class StaffRepository <<Repository>> {
+    - repository: Repository<Staff>
+    + findById(id: string): Promise<Staff | null>
+    + findAccountByEmail(email: string): Promise<Account | null>
+    + findAccountByPhone(phone: string): Promise<Account | null>
+    + findStaffByCode(staffCode: string): Promise<Staff | null>
+    + updateStaffTransaction(id: string, accountData: object, staffData: object): Promise<Staff>
+}
+
+' --- MODELS ---
+class Account {
+    + id: string
+    + email: string
+    + phone: string
+    + passwordHash: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
+    + updatedAt: Date
+}
+
+class Staff {
+    + id: string
+    + fullName: string
+    + staffCode: string
+    + gender: gender_enum
+    + dob: Date
+    + hometown: string
+}
+
+' --- DTOs ---
 class UpdateStaffDto <<DTO>> {
-    +fullName?: string {regex: letters only, single space}
-    +email?: string {email format}
-    +phone?: string {regex: VN mobile phone}
-    +gender?: gender_enum
-    +dob?: string {18 <= age < 65}
-    +hometown?: string {max: 255}
-    +staffCode?: string {alphanumeric, -, _}
-    +password?: string {min 8 chars}
-    +status?: account_status_enum
+    + fullName?: string
+    + email?: string
+    + phone?: string
+    + gender?: gender_enum
+    + dob?: string
+    + hometown?: string
+    + staffCode?: string
+    + status?: account_status_enum
 }
 
 class UpdateStaffResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: StaffListItemDto
+    + statusCode: number
+    + message: string
+    + data: StaffListItemDto
 }
 
 class StaffListItemDto <<DTO>> {
-    +staff_id: string
-    +staffCode: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +gender?: gender_enum
-    +dob?: string
-    +hometown?: string
-    +avatarUrl: string
-    +status: account_status_enum
-    +createdAt: Date
-    +currentShift: string
-    +checkInCount: number
+    + staff_id: string
+    + staffCode: string
+    + fullName: string
+    + email: string
+    + phone: string
+    + gender?: gender_enum
+    + dob?: string
+    + hometown?: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
 }
-
-UpdateStaffResponseDto *-- StaffListItemDto
-StaffController ..> UpdateStaffDto : receives
-StaffController ..> UpdateStaffResponseDto : returns
-
-' --- SERVICE LAYER ---
-class StaffService <<Injectable Service>> {
-    -prisma: PrismaService
-    -logger: Logger
-    +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
-}
-
-class PrismaService <<Service>> {
-    +account: Object
-    +staff: Object
-    +$transaction(fn: Function): Promise<any>
-}
-
-StaffController --> StaffService : calls
-StaffService --> PrismaService : injects
-
-' --- MODEL / DATABASE LAYER (ISA INHERITANCE) ---
-class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +phone: VARCHAR(20) [UQ]
-    +passwordHash: VARCHAR(255)
-    +avatarUrl: VARCHAR(255)
-    +status: account_status_enum
-    +createdAt: DateTime
-}
-
-class Staff <<Prisma Model>> {
-    +id: UUID [PK, FK -> Account.id]
-    +fullName: VARCHAR(100)
-    +staffCode: VARCHAR(50) [UQ]
-    +gender: gender_enum
-    +dob: DATE
-    +hometown: VARCHAR(255)
-}
-
-Account "1" <|-- "1" Staff : ISA Inheritance (staff_id = acc_id)
-PrismaService ..> Account : manages
-PrismaService ..> Staff : manages
 
 ' --- ENUMS ---
-enum account_status_enum {
+enum account_status_enum <<enumeration>> {
     ACTIVE
     LOCKED
 }
 
-enum Role {
-    SYSTEM_ADMIN
-    MANAGER
-    STAFF
-    TRAINER
-    CUSTOMER
-    GUEST
+enum gender_enum <<enumeration>> {
+    MALE
+    FEMALE
 }
+
+' --- RELATIONSHIPS ---
+AdminStaffPage --> StaffFormModal
+StaffFormModal --> StaffRouter
+StaffRouter --> StaffController
+StaffController --> StaffService
+StaffService --> StaffRepository
+StaffRepository --> Staff
+StaffRepository --> Account
+
+Account "1" <|-- "1" Staff : ISA Inheritance
+Account --> account_status_enum
+Staff --> gender_enum
+
+StaffRouter ..> UpdateStaffDto
+StaffRouter ..> UpdateStaffResponseDto
+StaffController ..> UpdateStaffDto
+StaffController ..> UpdateStaffResponseDto
+StaffService ..> UpdateStaffDto
+StaffService ..> UpdateStaffResponseDto
+UpdateStaffResponseDto *-- StaffListItemDto
 
 @enduml

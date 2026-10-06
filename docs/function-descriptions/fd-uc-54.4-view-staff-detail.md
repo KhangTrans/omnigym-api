@@ -2,42 +2,34 @@
 
 ## 3.54.4.1 Function Description
 
-- **Primary Actor:** Manager, Admin (SystemAdmin)
-- **Interface:** 
-  - Giao diện Quản trị OmniGym Management (`/admin/staff`): Nút biểu tượng con mắt (`Eye`) tại mỗi dòng bản ghi trong danh sách nhân viên mở cửa sổ xem chi tiết (`StaffDetailModal`) được thiết kế đồng bộ theo phong cách của pixel-perfect-replica, hiển thị hồ sơ cá nhân và phân quyền vận hành của nhân viên quầy.
+- **Interface:** Web Page (/admin/staff) — Staff Management Screen (StaffDetailModal dialog)
 - **Data Processing Overview:**
-  - Tiếp nhận và giải mã Access Token (JWT Bearer Token) trong `Authorization` header của yêu cầu từ người dùng thông qua `JwtAuthGuard`.
-  - Phân quyền người dùng bằng `RolesGuard` và `@Roles(Role.MANAGER, Role.SYSTEM_ADMIN)`: Kiểm tra vai trò của người yêu cầu (`BR-074`: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống; `BR-STF-01`). Nếu không hợp lệ, trả về lỗi `403 Forbidden` (`EX-01`).
-  - Kiểm tra sự tồn tại của nhân sự (`BR-STF-05`, `EX-01`): Tìm kiếm nhân viên theo mã định danh `id` (UUID) trong bảng `staff` kèm thông tin tài khoản cha trong bảng `accounts`. Nếu không tìm thấy, trả về lỗi `404 Not Found`.
-  - Che giấu dữ liệu nhạy cảm (`BR-STF-04`): Tuyệt đối không xuất trường `passwordHash`.
-  - Trả về mã trạng thái HTTP `200 OK` kèm thông tin hồ sơ nhân viên (`StaffDetailResponseDto`).
+  - Receive staff identifier parameter (`id`) from route URL.
+  - Validate UUID format and check existence of the staff entity in the database.
+  - Retrieve detailed staff profile, demographic attributes, and linked account data from PostgreSQL.
+  - Map demographic attributes (gender, date of birth formatted as vi-VN, province hometown) and account timestamps.
+  - Redact sensitive security fields (password hashes) from the response data object.
+  - Return HTTP 200 OK response containing the complete staff profile.
 
 ---
 
 ## 3.54.4.2 Screen Layout
 
-*Figure 54.4: Cửa sổ Xem Chi Tiết Nhân Viên (Staff Detail Modal)*
+*Figure 54.4: Staff Detail Modal Screen*
 
-Cửa sổ xem chi tiết được thiết kế đồng bộ 100% theo phong cách cấu trúc phẳng của modal Cập nhật nhân viên (`pixel-perfect-replica` style, nền tối `#0b1329`, viền `#1e293b`, ô hiển thị dữ liệu `#0f172a`):
-
-- **Tiêu đề cửa sổ (Modal Header):**
-  - Tiêu đề chính: *"Chi tiết nhân viên"*.
-  - Tiêu đề phụ (màu xanh ngọc lục bảo): Họ và tên của nhân viên (ví dụ: *"Lâm Quốc Việt"*).
-  - Nút đóng nhanh (`X`) ở góc phải trên cùng.
-
-- **Phần "Thông tin nhân viên":**
-  - **Họ và tên:** Ô hiển thị tên nhân viên.
-  - **Mã nhân viên:** Ô hiển thị mã công vụ chữ xanh ngọc font-mono (`staffCode`).
-  - **Email:** Ô hiển thị email đăng nhập.
-  - **Số điện thoại:** Ô hiển thị số điện thoại di động liên lạc (hoặc "—" nếu chưa cập nhật).
-
-- **Phần "Quyền truy cập & Tài khoản":**
-  - **Ngày bắt đầu:** Ô hiển thị ngày khởi tạo hồ sơ / ngày vào làm (định dạng DD/MM/YYYY).
-  - **Trạng thái tài khoản:** Ô hiển thị trạng thái làm việc với dấu chấm tròn màu tương ứng (`Đang làm việc` màu xanh lá hoặc `Đã nghỉ` màu xám).
-
-- **Chân trang (Modal Footer):**
-  - Nút *"Đóng"* (nền xám tối `#0f172a`, viền `#1e293b`).
-  - Nút *"Chỉnh sửa thông tin"* (`Pencil`), màu xanh ngọc lục bảo `emerald-500`, kích hoạt chuyển thẳng sang modal cập nhật thông tin nhân viên (`StaffFormModal`).
+- **Header Panel:** Dialog title ("Chi tiết nhân viên"), staff full name display in emerald highlight, and close button (`X`).
+- **Group 1: Thông tin nhân viên (Personal Information):**
+  - **Họ và tên:** Ô hiển thị văn bản tĩnh nền tối (`bg-[#0f172a]`), chữ trắng font-medium.
+  - **Mã nhân viên:** Ô hiển thị mã công vụ font-mono màu xanh ngọc (`text-emerald-400 font-mono font-medium`).
+  - **Email:** Ô hiển thị địa chỉ email đăng nhập.
+  - **Số điện thoại:** Ô hiển thị số điện thoại liên lạc font-mono (hoặc `—` nếu chưa có).
+  - **Giới tính:** Ô hiển thị giới tính (`Nam`, `Nữ`, hoặc `Chưa cập nhật`).
+  - **Ngày sinh:** Ô hiển thị ngày tháng năm sinh (định dạng `DD/MM/YYYY` theo chuẩn vi-VN hoặc `Chưa cập nhật`).
+  - **Quê quán:** Ô hiển thị tỉnh/thành phố quê quán (chiếm full 2 cột).
+- **Group 2: Quyền truy cập & Tài khoản (Access & Account):**
+  - **Ngày bắt đầu:** Thời điểm tạo tài khoản trên hệ thống (định dạng `DD/MM/YYYY`).
+  - **Trạng thái tài khoản:** Huy hiệu tròn có chấm LED hiển thị `Đang làm việc` (chấm và chữ màu xanh ngọc) hoặc `Đã nghỉ` (chấm và chữ xám).
+- **Footer Actions:** Nút **"Đóng"** (Close) và nút **"Chỉnh sửa thông tin"** (icon cây bút chì `Pencil`) màu xanh ngọc lục bảo để chuyển nhanh sang form cập nhật nhân viên.
 
 ---
 
@@ -45,26 +37,29 @@ Cửa sổ xem chi tiết được thiết kế đồng bộ 100% theo phong cá
 
 ### Input Data
 
-| Data Name | Type | Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `id` (Param) | String (UUID) | Mandatory, Existing Staff ID | Khóa chính của nhân viên cần xem chi tiết (`staff.id` / `accounts.id`) |
+| Data Name | Description |
+| :--- | :--- |
+| `id` | Mã định danh duy nhất của nhân viên cần xem chi tiết (route parameter, UUID) |
 
----
+### Validation Rules
+
+- `id`: Bắt buộc hợp lệ và phải tồn tại trong cơ sở dữ liệu. Lỗi: 404 Not Found — *"Không tìm thấy nhân viên với mã định danh \"{id}\".*".
+- Quyền truy cập: Yêu cầu JWT token hợp lệ của tài khoản mang vai trò `MANAGER` hoặc `SYSTEM_ADMIN`. Lỗi: 401 Unauthorized nếu thiếu/hết hạn token; 403 Forbidden nếu không đủ thẩm quyền.
 
 ### Output Data
 
-| Data Name | Type | Description |
-| :--- | :--- | :--- |
-| `statusCode` | Integer | Mã trạng thái HTTP phản hồi (chuẩn `200 OK`) |
-| `message` | String | Thông báo kết quả: *"Truy xuất thông tin chi tiết nhân viên thành công."* |
-| `data.staff_id` | UUID | Khóa chính của nhân viên (`staff.id` / `accounts.id`) |
-| `data.staffCode` | String | Mã công vụ của nhân viên (ví dụ: `STF-2026-001`) |
-| `data.fullName` | String | Họ và tên đầy đủ của nhân sự |
-| `data.email` | String | Địa chỉ email đăng nhập |
-| `data.phone` | String / Null | Số điện thoại liên lạc |
-| `data.avatarUrl` | String / Null | Đường dẫn ảnh đại diện |
-| `data.status` | Enum | Trạng thái tài khoản (`ACTIVE` hoặc `LOCKED`) |
-| `data.createdAt` | ISO DateTime | Ngày tạo tài khoản |
-| `data.currentShift` | String | Ca trực làm việc tiêu chuẩn |
-| `data.checkInCount` | Integer | Số lượt điểm danh đã ghi nhận |
-
+| Data Name | Description |
+| :--- | :--- |
+| `statusCode` | Mã trạng thái HTTP (200 OK) |
+| `message` | Thông báo kết quả: *"Truy xuất thông tin chi tiết nhân viên thành công."* |
+| `data.staff_id` | Khóa chính của nhân viên (UUID) |
+| `data.staffCode` | Mã công vụ của nhân viên (ví dụ: `STF-2026-001`) |
+| `data.fullName` | Họ và tên đầy đủ |
+| `data.email` | Địa chỉ email đăng nhập |
+| `data.phone` | Số điện thoại liên lạc |
+| `data.gender` | Giới tính nhân viên (`MALE` / `FEMALE`) |
+| `data.dob` | Ngày tháng năm sinh (`YYYY-MM-DD`) |
+| `data.hometown` | Quê quán |
+| `data.avatarUrl` | Đường dẫn ảnh đại diện |
+| `data.status` | Trạng thái tài khoản (`ACTIVE` / `LOCKED`) |
+| `data.createdAt` | Thời điểm tạo tài khoản |

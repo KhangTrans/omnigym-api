@@ -1,137 +1,110 @@
 @startuml
 title UC-54.1: Create Staff
 
-actor "Manager / Admin" as Actor
-participant "StaffFormModal\n(/admin/staff)" as Boundary
-participant "StaffRouter\n(/api/staff)" as Router
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
-participant "ValidationPipe" as Pipe
+actor "Manager / Admin" as User
+participant "StaffFormModal" as Boundary
+participant "StaffRouter" as Router
 participant "StaffController" as Controller
 participant "StaffService" as Service
+participant "StaffRepository" as Repo
+participant "Staff" as Model
 participant "MailService" as Mail
-participant "PrismaService" as Prisma
-database "Database\n(PostgreSQL)" as DB
+database "Database" as DB
 
-Actor -> Boundary : 1. Mở biểu mẫu và nhập thông tin nhân viên\n(Họ tên, Email, SĐT, Giới tính, Ngày sinh, Quê quán)\nNhấn "Tạo nhân viên mới"
-activate Actor
+User -> Boundary : 1. Submit Form
+activate User
 activate Boundary
 
-Boundary -> Router : 2. POST /api/staff (CreateStaffDto)\n[Authorization: Bearer <token>]
+Boundary -> Boundary : 2. Validate Form Data
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. POST /api/staff (CreateStaffDto)
 activate Router
 
-Router -> JwtGuard : 3. Xác thực JWT Access Token
-activate JwtGuard
+Router -> Router : 4. Execute ValidationPipe (CreateStaffDto)
+activate Router
+deactivate Router
 
-alt Token không hợp lệ / Hết hạn [EX-01]
-    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
-    Router --> Boundary : 3.2. Trả về mã lỗi 401
-    Boundary --> Actor : 3.3. Thông báo phiên hết hạn & Chuyển hướng /login
-else Token hợp lệ
-    JwtGuard --> Router : 3.4. Xác thực thành công (Inject User Context)
-    deactivate JwtGuard
-
-    Router -> RolesGuard : 4. Kiểm tra phân quyền vai trò (Role Check)
-    activate RolesGuard
-
-    alt Vai trò không phải MANAGER hoặc SYSTEM_ADMIN [EX-01]
-        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
-        Router --> Boundary : 4.2. Trả về mã lỗi 403
-        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền thực hiện thao tác này"
-    else Vai trò hợp lệ (MANAGER / SYSTEM_ADMIN)
-        RolesGuard --> Router : 4.4. Cấp quyền truy cập
-        deactivate RolesGuard
-
-        Router -> Pipe : 5. Kiểm tra dữ liệu đầu vào (ValidationPipe)
-        activate Pipe
-
-        alt Dữ liệu thiếu hoặc sai định dạng [EX-02]
-            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
-            Router --> Boundary : 5.2. Trả về thông báo lỗi kiểm tra dữ liệu
-            Boundary --> Actor : 5.3. Hiển thị lỗi trường dữ liệu trên biểu mẫu
-        else Dữ liệu hợp lệ
-            Pipe --> Router : 5.4. DTO hợp lệ đã chuẩn hóa
-            deactivate Pipe
-
-            Router -> Controller : 6. createStaff(createStaffDto)
-            activate Controller
-
-            Controller -> Service : 7. createStaff(createStaffDto)
-            activate Service
-
-            ' --- 7.1 Kiểm tra trùng lặp email ---
-            Service -> Prisma : 8. account.findUnique({ where: { email } })
-            activate Prisma
-            Prisma -> DB : 8.1. SELECT * FROM accounts WHERE email = ?
-            activate DB
-            DB --> Prisma : 8.2. Kết quả bản ghi tài khoản
-            deactivate DB
-            Prisma --> Service : 8.3. Account / Null
-            deactivate Prisma
-
-            alt Email đã tồn tại [EX-03]
-                Service --> Controller : 8.4. Ném lỗi 409 Conflict ("Email đã tồn tại")
-                Controller --> Router : 8.5. Trả về mã lỗi 409 Conflict
-                Router --> Boundary : 8.6. Phản hồi lỗi trùng email
-                Boundary --> Actor : 8.7. Hiển thị thông báo: "Địa chỉ email này đã được sử dụng"
-            else Email hợp lệ (Chưa tồn tại)
-                ' --- 7.2 Kiểm tra trùng lặp staffCode ---
-                Service -> Prisma : 9. staff.findUnique({ where: { staffCode } })
-                activate Prisma
-                Prisma -> DB : 9.1. SELECT * FROM staff WHERE staff_code = ?
-                activate DB
-                DB --> Prisma : 9.2. Kết quả bản ghi nhân viên
-                deactivate DB
-                Prisma --> Service : 9.3. Staff / Null
-                deactivate Prisma
-
-                alt Mã nhân viên đã tồn tại [EX-03]
-                    Service --> Controller : 9.4. Ném lỗi 409 Conflict ("Mã nhân viên đã tồn tại")
-                    Controller --> Router : 9.5. Trả về mã lỗi 409 Conflict
-                    Router --> Boundary : 9.6. Phản hồi lỗi trùng mã nhân viên
-                    Boundary --> Actor : 9.7. Hiển thị thông báo lỗi trùng mã nhân viên
-                else Mã nhân viên hợp lệ
-                    ' --- 7.3 Sinh mật khẩu ngẫu nhiên an toàn & Băm bcrypt ---
-                    Service -> Service : 10. generateSecureRandomPassword() -> rawPassword\nbcrypt.hash(rawPassword, 10) -> passwordHash
-
-                    Service -> Prisma : 11. $transaction([tx.account.create, tx.staff.create])
-                    activate Prisma
-
-                    Prisma -> DB : 11.1. BEGIN TRANSACTION
-                    activate DB
-                    Prisma -> DB : 11.2. INSERT INTO accounts (email, phone, password_hash, status) VALUES (...)
-                    DB --> Prisma : 11.3. Trả về newAccount (acc_id)
-                    Prisma -> DB : 11.4. INSERT INTO staff (staff_id, full_name, staff_code, gender, dob, hometown)\nVALUES (acc_id, fullName, staffCode, gender, dob, hometown)
-                    DB --> Prisma : 11.5. Trả về newStaff
-                    Prisma -> DB : 11.6. COMMIT TRANSACTION
-                    deactivate DB
-
-                    Prisma --> Service : 11.7. Hoàn tất giao dịch ISA [newAccount, newStaff]
-                    deactivate Prisma
-
-                    ' --- 7.4 Gửi email thông tin tài khoản và mật khẩu khởi tạo ---
-                    Service -> Mail : 12. sendStaffAccountCreatedMail(email, fullName, staffCode, rawPassword)
-                    activate Mail
-                    Mail --> Service : 12.1. Email dispatched (Async)
-                    deactivate Mail
-
-                    Service --> Controller : 13. CreateStaffResponseDto (Loại trừ passwordHash)
-                    deactivate Service
-
-                    Controller --> Router : 14. Phản hồi HTTP 201 Created
-                    deactivate Controller
-
-                    Router --> Boundary : 15. Trả về đối tượng JSON { statusCode: 201, data: newStaff }
-                    deactivate Router
-
-                    Boundary -> Boundary : 16. Đóng Modal & Cập nhật danh sách nhân viên
-                    Boundary --> Actor : 17. Hiển thị Toast: "Tạo nhân viên thành công. Mật khẩu đã gửi về email."
-                    deactivate Boundary
-                    deactivate Actor
-                end
-            end
-        end
-    end
+opt [Invalid DTO / Age Out of Range]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Display Validation Error
 end
 
+Router -> Controller : 5. createStaff(dto)
+activate Controller
+Controller -> Service : 6. createStaff(dto)
+activate Service
+
+Service -> Repo : 7. findAccountByEmail(email)
+activate Repo
+Repo -> Model : 8. Query Account By Email
+activate Model
+Model -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Model : 10. Return Account / Null
+deactivate DB
+Model --> Repo : 11. Return Account / Null
+deactivate Model
+Repo --> Service : 12. Return Existing Account / Null
+deactivate Repo
+
+alt [Email Already Exists]
+    Service --> Controller : 12.1. Throw 409 ConflictException
+    Controller --> Router : 12.1.1. Return 409 Conflict
+    Router --> Boundary : 12.1.2. Forward 409 Conflict
+    Boundary --> User : 12.1.3. Display Duplicate Email Toast
+else [Email Unique]
+    Service -> Repo : 12.2. findStaffByCode(staffCode)
+    activate Repo
+    Repo -> Model : 12.2.1. Query Staff By Code
+    activate Model
+    Model -> DB : 12.2.2. Execute SELECT Query
+    activate DB
+    DB --> Model : 12.2.3. Return Staff / Null
+    deactivate DB
+    Model --> Repo : 12.2.4. Return Staff / Null
+    deactivate Model
+    Repo --> Service : 12.2.5. Return Existing Staff / Null
+    deactivate Repo
+
+    alt [Staff Code Already Exists]
+        Service --> Controller : 12.2.6. Throw 409 ConflictException
+        Controller --> Router : 12.2.6.1. Return 409 Conflict
+        Router --> Boundary : 12.2.6.2. Forward 409 Conflict
+        Boundary --> User : 12.2.6.3. Display Duplicate Code Toast
+    else [Staff Code Valid]
+        Service -> Service : 12.2.7. generatePassword() & hash()
+        activate Service
+        deactivate Service
+
+        Service -> Repo : 12.2.8. createStaffTransaction(accountData, staffData)
+        activate Repo
+        Repo -> Model : 12.2.8.1. Insert Account & Staff
+        activate Model
+        Model -> DB : 12.2.8.2. Execute INSERT Transaction
+        activate DB
+        DB --> Model : 12.2.8.3. Return Created Records
+        deactivate DB
+        Model --> Repo : 12.2.8.4. Return New Staff Entity
+        deactivate Model
+        Repo --> Service : 12.2.8.5. Return New Staff Entity
+        deactivate Repo
+
+        Service -> Mail : 12.2.9. sendStaffAccountCreatedMail()
+        activate Mail
+        Mail --> Service : 12.2.9.1. Email Dispatched
+        deactivate Mail
+
+        Service --> Controller : 12.2.10. Return CreateStaffResponseDto
+        deactivate Service
+        Controller --> Router : 12.2.11. Return 201 Created
+        deactivate Controller
+        Router --> Boundary : 12.2.12. Forward 201 Created
+        deactivate Router
+        Boundary --> User : 12.2.13. Display Success Toast & Close
+        deactivate Boundary
+        deactivate User
+    end
+end
 @enduml

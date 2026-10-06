@@ -1,80 +1,59 @@
 @startuml
 title UC-54.4: View Staff Detail
 
-actor "Manager / Admin" as Actor
-participant "StaffDetailModal\n(/admin/staff)" as Boundary
-participant "StaffRouter\n(/api/staff/[id])" as Router
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
+actor "Manager / Admin" as User
+participant "StaffDetailModal" as Boundary
+participant "StaffRouter" as Router
 participant "StaffController" as Controller
 participant "StaffService" as Service
-participant "PrismaService" as Prisma
-database "Database\n(PostgreSQL)" as DB
+participant "StaffRepository" as Repo
+participant "Staff" as Model
+database "Database" as DB
 
-Actor -> Boundary : 1. Nhấn nút "Xem chi tiết" (Icon Eye) tại một nhân viên
-activate Actor
+User -> Boundary : 1. Click "Chi tiết" Button
+activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/staff/:id\n[Authorization: Bearer <token>]
+Boundary -> Router : 2. GET /api/staff/:id
 activate Router
 
-Router -> JwtGuard : 3. Xác thực JWT Access Token
-activate JwtGuard
+Router -> Controller : 3. getStaffDetail(id)
+activate Controller
+Controller -> Service : 4. getStaffDetail(id)
+activate Service
 
-alt Token không hợp lệ / Hết hạn [EX-01]
-    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
-    Router --> Boundary : 3.2. Trả về mã lỗi 401
-    Boundary --> Actor : 3.3. Thông báo phiên làm việc hết hạn
-else Token hợp lệ
-    JwtGuard --> Router : 3.4. Xác thực thành công (Inject User Context)
-    deactivate JwtGuard
+Service -> Repo : 5. findStaffDetailById(id)
+activate Repo
+Repo -> Model : 6. Query Staff By ID
+activate Model
+Model -> DB : 7. Execute SELECT Query
+activate DB
+DB --> Model : 8. Return Record / Null
+deactivate DB
+Model --> Repo : 9. Return Entity / Null
+deactivate Model
+Repo --> Service : 10. Return Profile / Null
+deactivate Repo
 
-    Router -> RolesGuard : 4. Kiểm tra phân quyền vai trò (Role Check)
-    activate RolesGuard
+alt [Staff Not Found]
+    Service --> Controller : 10.1. Throw 404 NotFoundException
+    Controller --> Router : 10.1.1. Return 404 Not Found
+    Router --> Boundary : 10.1.2. Forward 404 Not Found
+    Boundary --> User : 10.1.3. Display Error Toast
+else [Staff Found]
+    Service -> Service : 10.2. Map Demographic & Shift Data
+    activate Service
+    deactivate Service
 
-    alt Vai trò không phải MANAGER hoặc SYSTEM_ADMIN [EX-01]
-        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
-        Router --> Boundary : 4.2. Trả về mã lỗi 403
-        Boundary --> Actor : 4.3. Hiển thị thông báo "Không có quyền truy cập"
-    else Vai trò hợp lệ (MANAGER / SYSTEM_ADMIN)
-        RolesGuard --> Router : 4.4. Cấp quyền truy cập
-        deactivate RolesGuard
-
-        Router -> Controller : 5. getStaffDetail(id)
-        activate Controller
-
-        Controller -> Service : 6. getStaffDetail(id)
-        activate Service
-
-        Service -> Prisma : 7. staff.findUnique({ where: { id }, include: { accounts: true, checkInLogs: true } })
-        activate Prisma
-        Prisma -> DB : 7.1. SELECT * FROM staff JOIN accounts ON staff.id = accounts.id WHERE staff.id = ?
-        activate DB
-        DB --> Prisma : 7.2. Kết quả bản ghi
-        deactivate DB
-        Prisma --> Service : 7.3. StaffRecord / Null
-        deactivate Prisma
-
-        alt Nhân viên không tồn tại [EX-01]
-            Service --> Controller : 8.1. Ném lỗi 404 Not Found
-            Controller --> Router : 8.2. Trả về mã lỗi 404
-            Router --> Boundary : 8.3. Phản hồi lỗi
-            Boundary --> Actor : 8.4. Hiển thị thông báo "Không tìm thấy nhân viên"
-        else Nhân viên tồn tại
-            Service --> Controller : 9. StaffDetailResponseDto (Loại trừ passwordHash)
-            deactivate Service
-
-            Controller --> Router : 10. Phản hồi HTTP 200 OK
-            deactivate Controller
-
-            Router --> Boundary : 11. Trả về JSON thông tin chi tiết nhân viên
-            deactivate Router
-
-            Boundary --> Actor : 12. Hiển thị Modal chi tiết hồ sơ nhân sự
-            deactivate Boundary
-            deactivate Actor
-        end
-    end
+    Service --> Controller : 10.3. Return StaffDetailResponseDto
+    deactivate Service
+    Controller --> Router : 10.4. Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 10.5. Forward 200 OK
+    deactivate Router
+    Boundary --> User : 10.6. Render Staff Detail Modal
+    deactivate Boundary
+    deactivate User
 end
 
 @enduml

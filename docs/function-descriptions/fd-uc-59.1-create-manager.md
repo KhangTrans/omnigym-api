@@ -2,62 +2,33 @@
 
 ## 3.59.1.1 Function Description
 
-- **Primary Actor:** Admin (SystemAdmin)
-- **Interface:** Web Management Interface (`/admin/managers` -> Modal Tạo tài khoản quản lý)
+- **Interface:** Web Page (/admin/managers) — Manager Management Screen (CreateManagerModal dialog)
 - **Data Processing Overview:**
-  - Tiếp nhận và giải mã Access Token (JWT Bearer Token) trong `Authorization` header của yêu cầu từ người dùng thông qua `JwtAuthGuard`.
-  - Phân quyền người dùng bằng `RolesGuard` và `@Roles(Role.SYSTEM_ADMIN, 'ADMIN')`: Kiểm tra vai trò của người thực hiện (`BR-081`, `BR-082`: Chỉ Quản trị viên hệ thống có thẩm quyền khởi tạo tài khoản cấp quản lý). Mọi vai trò khác bị từ chối với mã lỗi `403 Forbidden` (`EX-01`).
-  - Tiếp nhận và xác thực dữ liệu đầu vào qua `ValidationPipe` theo `CreateManagerDto`:
-    - `fullName`: Chuỗi ký tự họ và tên không rỗng, tối đa 100 ký tự.
-    - `email`: Định dạng email hợp lệ, tối đa 100 ký tự.
-    - `phone`: Số điện thoại di động Việt Nam hợp lệ (không bắt buộc).
-    - `gender`: Giới tính (`MALE` hoặc `FEMALE`, không bắt buộc).
-    - `dob`: Ngày tháng năm sinh định dạng ngày hợp lệ (không bắt buộc).
-    - `hometown`: Quê quán của Quản lý, tối đa 255 ký tự (không bắt buộc).
-  - Kiểm tra tính duy nhất của dữ liệu trên toàn bộ hệ thống (`BR-002`, `EX-03`):
-    - Kiểm tra `email` không được trùng với bất kỳ tài khoản nào trong bảng `Account`.
-    - Kiểm tra `phone` không được trùng với bất kỳ tài khoản nào trong bảng `Account` nếu được cung cấp.
-  - Tự động sinh mã định danh quản lý (`managerCode`) theo định dạng chuẩn hóa `MGR-YYYY-XXX` (đảm bảo không trùng lặp).
-  - **Sinh mật khẩu ngẫu nhiên an toàn trên máy chủ (Server-Side Password Generation):**
-    - Hệ thống tự động sinh chuỗi mật khẩu ngẫu nhiên có độ dài tối thiểu 10 ký tự, kết hợp đầy đủ chữ hoa, chữ thường, chữ số và ký tự đặc biệt theo chuẩn an toàn (`BR-003`, `BR-STF-10`).
-    - Tuyệt đối không cho phép Admin tự nhập mật khẩu trên giao diện để tránh rủi ro lộ lọt hoặc thiên vị thông tin xác thực.
-    - Mã hóa mật khẩu ngẫu nhiên bằng thuật toán `bcrypt` với `saltRounds = 10`.
-  - **Thực thi Transaction đồng bộ cơ sở dữ liệu theo quan hệ kế thừa ISA (`BR-STF-03`):**
-    - Khởi tạo bản ghi trong bảng `Account` (`acc_id`, `email`, `phone`, `password_hash`, `status = ACTIVE`).
-    - Khởi tạo bản ghi tương ứng trong bảng `Manager` (`mgr_id = acc_id`, `fullName`, `managerCode`, `gender`, `dob`, `hometown`).
-  - **Gửi thông tin đăng nhập tự động qua Email (`MailService`):**
-    - Gửi email giao dịch qua Nodemailer chứa tài khoản đăng nhập, mã công vụ và mật khẩu tạm thời được cấp phát tới địa chỉ email của quản lý mới.
-  - Kiểm soát an toàn và che giấu dữ liệu nhạy cảm (`BR-083`, `BR-STF-04`): TUYỆT ĐỐI KHÔNG xuất trường `passwordHash` trong đối tượng phản hồi.
-  - Trả về mã phản hồi `201 Created` kèm thông báo thành công và dữ liệu hồ sơ quản lý vừa tạo.
+  - Receive manager registration payload from client request body.
+  - Validate input formatting, mandatory constraints, and age eligibility (18 <= age < 65).
+  - Verify uniqueness of email and phone number in the database.
+  - Generate cryptographically secure random password and compute salted bcrypt hash.
+  - Auto-generate standardized manager code (`MGR-YYYY-XXX`).
+  - Execute database transaction inserting synchronized records into `accounts` and `managers` tables.
+  - Dispatch account onboarding email containing generated credentials via mail service.
+  - Return HTTP 201 Created response containing newly created manager details excluding sensitive password hashes.
 
 ---
 
 ## 3.59.1.2 Screen Layout
 
-*Figure 59.1: Màn hình Tạo tài khoản quản lý (Create Manager Modal)*
+*Figure 59.1: Create Manager Modal Screen*
 
-Giao diện cửa sổ nổi (Modal Popup) căn giữa màn hình với nền mờ tối (`backdrop-blur`), đóng khung trong card tối màu đồng nhất với hệ thống quản trị OmniGym (`#0b1329` card, `#0f172a` field boxes, `#1e293b` borders):
-
-- **Tiêu đề Modal (Modal Header):**
-  - **Tiêu đề chính:** *"Tạo tài khoản quản lý"*.
-  - **Nút Đóng (Close Button):** Biểu tượng chữ `X` ở góc trên bên phải để hủy bỏ thao tác và đóng modal.
-  - **Nhãn phân mục phụ:** *"Thông tin tài khoản"*.
-
-- **Khu vực các ô nhập liệu (Form Fields):**
-  - **Họ và tên:** Ô nhập văn bản dạng đơn hàng (có viền sáng màu ngọc lục bảo khi active), đánh dấu hoa thị đỏ bắt buộc (`*`), placeholder: *"Nhập họ và tên..."*.
-  - **Email:** Ô nhập email công vụ, đánh dấu hoa thị đỏ bắt buộc (`*`), placeholder: *"email@omnigym.com"*.
-  - **Số điện thoại:** Ô nhập số điện thoại liên lạc của quản lý, placeholder: *"0901234567"*.
-  - **Giới tính:** Hộp chọn thả xuống (Dropdown Select) gồm `Nam` (`MALE`) và `Nữ` (`FEMALE`).
-  - **Ngày sinh:** Ô chọn ngày tháng năm sinh (`input type="date"`).
-  - **Quê quán:** Hộp chọn thả xuống (Dropdown Select) danh mục 34 tỉnh, thành phố (Thành phố Hà Nội, Tỉnh Cao Bằng, Thành phố Hải Phòng, Thành phố Huế, Thành phố Đà Nẵng, Thành phố Hồ Chí Minh, Thành phố Cần Thơ...).
-  - *(Lưu ý: Đã loại bỏ hoàn toàn trường "Phạm vi phụ trách" theo yêu cầu để tinh giản và đồng nhất với kiến trúc Single Gym Facility).*
-
-- **Dòng thông báo nghiệp vụ dưới form (Bottom Security Note):**
-  - Dòng chữ ghi chú xám nhạt: *"Mật khẩu tạm được gửi qua email. Tài khoản ở trạng thái “Chưa xác minh” cho tới khi quản lý kích hoạt."*
-
-- **Cụm nút điều khiển hành động (Modal Actions Footer):**
-  - **Nút "Huỷ" (Cancel Button):** Nền viền xám tối, chữ trắng xám, bấm để đóng modal và hủy thao tác.
-  - **Nút "Tạo tài khoản" (Submit Button):** Nút màu xanh ngọc lục bảo nổi bật (`bg-emerald-500 hover:bg-emerald-600`), chữ đậm màu tối (`text-zinc-950 font-bold`), hiển thị trạng thái xoay loading khi đang xử lý.
+- **Header Panel:** Dialog title ("Tạo tài khoản quản lý"), contextual sub-label ("Thông tin tài khoản"), and close button (`X`).
+- **Form Fields Grid:**
+  - **Họ và tên:** Ô nhập họ tên, viền xanh ngọc khi active, đánh dấu hoa thị đỏ (`*`), placeholder: *"Nhập họ và tên..."*.
+  - **Email:** Ô nhập email công vụ, đánh dấu hoa thị đỏ (`*`), placeholder: *"email@omnigym.com"*.
+  - **Số điện thoại:** Ô nhập số điện thoại liên lạc, đánh dấu hoa thị đỏ (`*`), placeholder: *"0901234567"*.
+  - **Giới tính:** Hộp chọn thả xuống (dropdown) gồm `Nam` (`MALE`) và `Nữ` (`FEMALE`), đánh dấu hoa thị đỏ (`*`).
+  - **Ngày sinh:** Ô chọn ngày tháng năm sinh (`input type="date"`), đánh dấu hoa thị đỏ (`*`).
+  - **Quê quán:** Hộp chọn tìm kiếm tỉnh/thành phố (danh mục 34 tỉnh thành Việt Nam), đánh dấu hoa thị đỏ (`*`).
+- **Security Notice Note:** Dòng ghi chú nhỏ phía dưới form: *"Mật khẩu tạm được gửi qua email. Tài khoản ở trạng thái “Chưa xác minh” cho tới khi quản lý kích hoạt."*.
+- **Footer Actions:** Nút **"Huỷ"** (Cancel) và nút **"Tạo tài khoản"** (Submit) màu xanh ngọc lục bảo kèm hiệu ứng quay spinner khi đang xử lý.
 
 ---
 
@@ -65,43 +36,40 @@ Giao diện cửa sổ nổi (Modal Popup) căn giữa màn hình với nền m�
 
 ### Input Data
 
-| Data Name | Type | Constraint | Description |
-| :--- | :--- | :--- | :--- |
-| `fullName` | String | Bắt buộc, tối đa 100 ký tự | Họ và tên đầy đủ của Quản lý mới |
-| `email` | String | Bắt buộc, định dạng email, tối đa 100 ký tự | Địa chỉ email công vụ dùng làm tài khoản đăng nhập |
-| `phone` | String | Bắt buộc, định dạng di động VN (10 số, đầu 03/05/07/08/09) | Số điện thoại liên lạc của Quản lý |
-| `gender` | Enum | Bắt buộc, Enum: `MALE`, `FEMALE` | Giới tính của Quản lý (Nam/Nữ) |
-| `dob` | Date / String | Bắt buộc, định dạng ngày `YYYY-MM-DD` | Ngày tháng năm sinh của Quản lý |
-| `hometown` | String | Bắt buộc, chọn từ 34 tỉnh thành | Quê quán / nguyên quán của Quản lý |
-
----
+| Data Name | Description |
+| :--- | :--- |
+| `fullName` | Họ và tên đầy đủ của Quản lý mới (request body) |
+| `email` | Địa chỉ email đăng nhập duy nhất (request body) |
+| `phone` | Số điện thoại di động liên lạc (request body) |
+| `gender` | Giới tính quản lý: `MALE` hoặc `FEMALE` (request body) |
+| `dob` | Ngày tháng năm sinh định dạng YYYY-MM-DD (request body) |
+| `hometown` | Quê quán thuộc danh mục 34 tỉnh thành (request body) |
 
 ### Validation Rules
 
-- **Quy tắc kiểm tra Họ và tên:** Chỉ được chứa chữ cái tiếng Việt hoặc quốc tế, mỗi từ cách nhau đúng 1 khoảng trắng, tuyệt đối không chứa số hoặc ký tự đặc biệt (Regex: `/^[\p{L}]+( [\p{L}]+)*$/u`).
-- **Quy tắc phân quyền khởi tạo (BR-081, BR-082):** Chỉ duy nhất tài khoản mang vai trò `SYSTEM_ADMIN` hoặc `ADMIN` mới có quyền khởi tạo tài khoản Quản lý. Mọi vai trò khác bị từ chối với mã lỗi `403 Forbidden` (`EX-01`).
-- **Quy tắc tính duy nhất (BR-002, EX-03):** Email và Số điện thoại phải là duy nhất trên toàn bộ cơ sở dữ liệu người dùng, không được phép trùng lặp giữa các tài khoản.
-- **Quy tắc tự động sinh mật khẩu máy chủ (Server-Side Password Generation):** Mật khẩu được sinh ngẫu nhiên trên backend với độ dài >= 10 ký tự, có đủ chữ hoa, chữ thường, số và ký tự đặc biệt (`BR-003`). Admin không nhập mật khẩu trên form để triệt tiêu nguy cơ lộ mật khẩu.
-- **Quy tắc bảo mật thông tin (BR-083, BR-STF-04):** Trường mật khẩu băm `passwordHash` bắt buộc phải được loại bỏ khỏi đối tượng trả về trước khi phản hồi về Client.
-- **Quy tắc mô hình Single Gym:** Quản lý được phân quyền điều hành chung cho cơ sở độc lập duy nhất của OmniGym.
-
----
+- `fullName`: Bắt buộc nhập, tối đa 100 ký tự. Chỉ chứa chữ cái và một khoảng trắng giữa các từ. Lỗi: 400 Bad Request — *"Vui lòng nhập họ và tên quản lý."* hoặc *"Họ và tên chỉ được chứa chữ cái, mỗi từ chỉ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt."*.
+- `email`: Bắt buộc nhập, đúng định dạng RFC 5322, tối đa 100 ký tự. Lỗi: 400 Bad Request — *"Vui lòng nhập địa chỉ email công vụ."* hoặc *"Định dạng email không hợp lệ."*.
+- `phone`: Bắt buộc nhập, đúng định dạng di động Việt Nam 10 số. Lỗi: 400 Bad Request — *"Vui lòng nhập số điện thoại liên lạc."* hoặc *"Số điện thoại không đúng định dạng số di động Việt Nam (Ví dụ: 0901234567 hoặc +84901234567)."*.
+- `gender`: Bắt buộc chọn giá trị `MALE` hoặc `FEMALE`. Lỗi: 400 Bad Request — *"Vui lòng chọn giới tính."* hoặc *"Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE)."*.
+- `dob`: Bắt buộc chọn, tuổi từ đủ 18 đến dưới 65. Lỗi: 400 Bad Request — *"Vui lòng chọn ngày tháng năm sinh."*, *"Ngày sinh không hợp lệ."*, hoặc *"Năm sinh của quản lý phải từ năm {minBirthYear} đến năm {maxBirthYear} (từ 18 đến dưới 65 tuổi)."*.
+- `hometown`: Bắt buộc chọn, chuỗi ký tự tối đa 255 ký tự. Lỗi: 400 Bad Request — *"Vui lòng chọn quê quán."*.
+- `email` uniqueness: Không được trùng với tài khoản đã có trong bảng `accounts`. Lỗi: 409 Conflict — *"Địa chỉ email này đã được sử dụng trong hệ thống."*.
+- `phone` uniqueness: Không được trùng với tài khoản đã có trong bảng `accounts`. Lỗi: 409 Conflict — *"Số điện thoại này đã được sử dụng trong hệ thống."*.
+- Quyền truy cập: Yêu cầu JWT token hợp lệ của tài khoản mang vai trò `SYSTEM_ADMIN` hoặc `ADMIN`. Lỗi: 401 Unauthorized nếu thiếu/hết hạn token; 403 Forbidden nếu không đủ thẩm quyền.
 
 ### Output Data
 
-| Data Name | Type | Description |
-| :--- | :--- | :--- |
-| `statusCode` | Integer | Mã trạng thái HTTP phản hồi (chuẩn `201 Created`) |
-| `message` | String | Thông báo kết quả khởi tạo (ví dụ: *"Tạo tài khoản quản lý thành công. Mật khẩu tạm đã được gửi đến email."*) |
-| `data.mgr_id` | UUID | Khóa chính của quản lý trong bảng `Manager` (đồng thời là `Account.acc_id`) |
-| `data.managerCode` | String | Mã định danh công vụ tự động sinh (ví dụ: `MGR-2026-001`) |
-| `data.fullName` | String | Họ và tên đầy đủ của quản lý |
-| `data.email` | String | Địa chỉ email công vụ của quản lý |
-| `data.phone` | String / Null | Số điện thoại liên lạc của quản lý |
-| `data.gender` | Enum / Null | Giới tính của quản lý (`MALE`, `FEMALE`) |
-| `data.dob` | Date / Null | Ngày tháng năm sinh của quản lý |
-| `data.hometown` | String / Null | Quê quán của quản lý |
-| `data.avatarUrl` | String / Null | Đường dẫn hình ảnh đại diện mặc định |
-| `data.scope` | String | Phạm vi phụ trách công việc |
-| `data.status` | Enum | Trạng thái tài khoản (`ACTIVE`) |
-| `data.createdAt` | ISO DateTime | Ngày giờ khởi tạo tài khoản |
+| Data Name | Description |
+| :--- | :--- |
+| `statusCode` | Mã trạng thái HTTP (201 Created) |
+| `message` | Thông báo kết quả: *"Tạo tài khoản quản lý thành công. Mật khẩu tạm đã được gửi đến email."* |
+| `data.mgr_id` | Khóa chính của quản lý mới (UUID) |
+| `data.managerCode` | Mã định danh công vụ (ví dụ: `MGR-2026-001`) |
+| `data.fullName` | Họ và tên quản lý |
+| `data.email` | Địa chỉ email đăng nhập |
+| `data.phone` | Số điện thoại liên lạc |
+| `data.gender` | Giới tính quản lý (`MALE` / `FEMALE`) |
+| `data.dob` | Ngày tháng năm sinh (`YYYY-MM-DD`) |
+| `data.hometown` | Quê quán |
+| `data.status` | Trạng thái tài khoản ban đầu (`ACTIVE`) |
+| `data.createdAt` | Thời điểm tạo tài khoản |

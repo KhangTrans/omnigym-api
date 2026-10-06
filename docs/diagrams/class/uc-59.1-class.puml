@@ -4,135 +4,137 @@ skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
-class CreateManagerModal <<Next.js Component>> {
-    -formData: Object
-    -isSubmitting: boolean
-    -formError: string | null
-    +handleSubmit(e: React.FormEvent): Promise<void>
-    +onClose(): void
-    +onSuccess(newManager: Manager): void
+' --- NEXT.JS PAGES ---
+class AdminManagersPage {
+    - managerList: Manager[]
+    - isCreateOpen: boolean
+    + fetchManagerList(silent: boolean): Promise<void>
 }
 
-class AdminManagersPage <<Next.js Page>> {
-    -managerList: Manager[]
-    -isCreateOpen: boolean
-    +fetchManagerList(silent: boolean): Promise<void>
+' --- BOUNDARY MODALS ---
+class CreateManagerModal {
+    - formData: object
+    - isSubmitting: boolean
+    - formError: string | null
+    + handleSubmit(e: FormEvent): Promise<void>
+    + onClose(): void
 }
 
-AdminManagersPage *-- CreateManagerModal
+' --- ROUTERS ---
+class ManagersRouter <<Router>> {
+    - managersController: ManagersController
+    + createManager(req: Request, res: Response): Promise<void> // POST /api/managers
+}
 
-' --- API CONTROLLER & ROUTER LAYER ---
+' --- CONTROLLERS ---
 class ManagersController <<Controller>> {
-    -managersService: ManagersService
-    +createManager(createManagerDto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    - managersService: ManagersService
+    + createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
 }
 
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
-}
-
-CreateManagerModal ..> ManagersController : sends HTTP POST /api/managers
-ManagersController ..> JwtAuthGuard : guarded by
-ManagersController ..> RolesGuard : guarded by
-ManagersController ..> ValidationPipe : validates input
-
-' --- DTO LAYER ---
-class CreateManagerDto <<DTO>> {
-    +fullName: string
-    +email: string
-    +phone: string
-    +gender: gender_enum
-    +dob: string
-    +hometown: string
-}
-
-class ManagerListItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +gender?: gender_enum | null
-    +dob?: Date | string | null
-    +hometown?: string | null
-    +avatarUrl: string | null
-    +scope: string
-    +status: account_status_enum
-    +createdAt: Date
-}
-
-class CreateManagerResponseDto <<DTO>> {
-    +statusCode: number = 201
-    +message: string
-    +data: ManagerListItemDto
-}
-
-CreateManagerResponseDto *-- ManagerListItemDto
-ManagersController ..> CreateManagerDto : receives
-ManagersController ..> CreateManagerResponseDto : returns
-
-' --- SERVICE & DATABASE LAYER ---
-class ManagersService <<Injectable Service>> {
-    -prisma: PrismaService
-    -mailService: MailService
-    -logger: Logger
-    -generateSecureRandomPassword(): string
-    +createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+' --- SERVICES ---
+class ManagersService <<Service>> {
+    - managerRepository: ManagerRepository
+    - mailService: MailService
+    - logger: Logger
+    + createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    - generateSecureRandomPassword(): string
 }
 
 class MailService <<Service>> {
-    +sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
+    + sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
 }
 
-class PrismaService <<Service>> {
-    +manager: Object
-    +account: Object
-    +$transaction(fn: Function): Promise<any>
+' --- REPOSITORIES ---
+class ManagerRepository <<Repository>> {
+    - repository: Repository<Manager>
+    + findAccountByEmail(email: string): Promise<Account | null>
+    + findAccountByPhone(phone: string): Promise<Account | null>
+    + createManagerTransaction(accountData: object, managerData: object): Promise<Manager>
 }
 
-class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +phone: VARCHAR(20) [UQ]
-    +passwordHash: VARCHAR(255)
-    +avatarUrl: VARCHAR(255)
-    +status: account_status_enum
-    +createdAt: DateTime
+' --- MODELS ---
+class Account {
+    + id: string
+    + email: string
+    + phone: string
+    + passwordHash: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
+    + updatedAt: Date
 }
 
-class Manager <<Prisma Model>> {
-    +mgr_id: UUID [PK, FK -> Account.id]
-    +fullName: VARCHAR(100)
-    +managerCode: VARCHAR(50) [UQ]
-    +gender: gender_enum
-    +dob: DATE
-    +hometown: VARCHAR(255)
+class Manager {
+    + id: string
+    + fullName: string
+    + managerCode: string
+    + gender: gender_enum
+    + dob: Date
+    + hometown: string
 }
 
-enum gender_enum {
+' --- DTOs ---
+class CreateManagerDto <<DTO>> {
+    + fullName: string
+    + email: string
+    + phone: string
+    + gender: gender_enum
+    + dob: string
+    + hometown: string
+}
+
+class CreateManagerResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: ManagerListItemDto
+}
+
+class ManagerListItemDto <<DTO>> {
+    + mgr_id: string
+    + managerCode: string
+    + fullName: string
+    + email: string
+    + phone: string
+    + gender: gender_enum
+    + dob: string
+    + hometown: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
+}
+
+' --- ENUMS ---
+enum account_status_enum <<enumeration>> {
+    ACTIVE
+    LOCKED
+}
+
+enum gender_enum <<enumeration>> {
     MALE
     FEMALE
 }
 
-Account "1" <|-- "1" Manager : ISA Inheritance (mgr_id = acc_id)
-ManagersController --> ManagersService : calls
-ManagersService --> PrismaService : injects
-ManagersService --> MailService : injects
-PrismaService ..> Account : manages
-PrismaService ..> Manager : manages
+' --- RELATIONSHIPS ---
+AdminManagersPage --> CreateManagerModal
+CreateManagerModal --> ManagersRouter
+ManagersRouter --> ManagersController
+ManagersController --> ManagersService
+ManagersService --> ManagerRepository
+ManagersService --> MailService
+ManagerRepository --> Manager
+ManagerRepository --> Account
 
-enum account_status_enum {
-    ACTIVE
-    LOCKED
-}
+Account "1" <|-- "1" Manager : ISA Inheritance
+Account --> account_status_enum
+Manager --> gender_enum
+
+ManagersRouter ..> CreateManagerDto
+ManagersRouter ..> CreateManagerResponseDto
+ManagersController ..> CreateManagerDto
+ManagersController ..> CreateManagerResponseDto
+ManagersService ..> CreateManagerDto
+ManagersService ..> CreateManagerResponseDto
+CreateManagerResponseDto *-- ManagerListItemDto
 
 @enduml

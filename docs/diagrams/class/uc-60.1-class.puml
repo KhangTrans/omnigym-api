@@ -4,132 +4,139 @@ skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
-class AdminCustomersPage <<Next.js Page>> {
-    -customerList: Customer[]
-    -isInitialLoading: boolean
-    -isFetching: boolean
-    -search: string
-    -debouncedSearch: string
-    -statusFilter: string
-    -currentPage: number
-    -totalPages: number
-    -totalCount: number
-    -summaryStats: CustomerStats
-    +fetchCustomerList(silent: boolean): Promise<void>
+' --- NEXT.JS PAGES ---
+class AdminCustomersPage {
+    - customerList: CustomerListItemDto[]
+    - totalPages: number
+    - totalCount: number
+    + fetchCustomerList(silent?: boolean): Promise<void>
+    + handleOpenDetail(customer: CustomerListItemDto): void
+    + handleConfirmToggleStatus(): Promise<void>
 }
 
-' --- API CONTROLLER & ROUTER LAYER ---
+' --- ROUTERS ---
+class CustomersRouter <<Router>> {
+    - customersController: CustomersController
+    + getCustomerList(req: Request, res: Response): Promise<void> // GET /api/customers
+}
+
+' --- CONTROLLERS ---
 class CustomersController <<Controller>> {
-    -customersService: CustomersService
-    +getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
+    - customersService: CustomersService
+    + getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
 }
 
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+' --- SERVICES ---
+class CustomersService <<Service>> {
+    - customerRepository: CustomerRepository
+    - logger: Logger
+    + getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
 }
 
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+' --- REPOSITORIES ---
+class CustomerRepository <<Repository>> {
+    - repository: Repository<Customer>
+    + findAndCountAll(where: object, skip: number, limit: number): Promise<[Customer[], number]>
 }
 
-class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
+' --- MODELS ---
+class Account {
+    + id: string
+    + email: string
+    + phone: string
+    + passwordHash: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
+    + updatedAt: Date
 }
 
-AdminCustomersPage ..> CustomersController : sends HTTP GET /api/customers
-CustomersController ..> JwtAuthGuard : guarded by
-CustomersController ..> RolesGuard : guarded by
-CustomersController ..> ValidationPipe : validates input
+class Customer {
+    + id: string
+    + fullName: string
+    + customerCode: string
+    + gender: gender_enum
+    + dob: Date
+    + address: string
+    + healthNotes?: string
+}
 
-' --- DTO LAYER ---
+' --- DTOs ---
 class CustomerQueryDto <<DTO>> {
-    +page?: number = 1
-    +limit?: number = 10
-    +search?: string
-    +status?: string = "ALL"
-    +sortBy?: string = "createdAt"
-    +sortOrder?: "asc" | "desc" = "desc"
-}
-
-class CustomerListItemDto <<DTO>> {
-    +cus_id: string
-    +customerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +gender: gender_enum
-    +dob?: Date | string | null
-    +address?: string | null
-    +health_notes?: string | null
-    +avatarUrl: string | null
-    +status: account_status_enum
-    +createdAt: Date
-}
-
-class PaginationMetaDto <<DTO>> {
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
-}
-
-class CustomerSummaryStatsDto <<DTO>> {
-    +total: number
-    +active: number
-    +locked: number
+    + page?: number = 1
+    + limit?: number = 10
+    + search?: string
+    + status?: string
+    + sortBy?: string
+    + sortOrder?: string
 }
 
 class CustomerListResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: CustomerListItemDto[]
-    +meta: PaginationMetaDto
-    +summaryStats: CustomerSummaryStatsDto
+    + statusCode: number
+    + message: string
+    + data: CustomerListItemDto[]
+    + meta: PaginationMetaDto
+    + summaryStats: CustomerSummaryStatsDto
 }
 
+class CustomerListItemDto <<DTO>> {
+    + cus_id: string
+    + customerCode: string
+    + fullName: string
+    + email: string
+    + phone: string
+    + gender: gender_enum
+    + dob?: string
+    + address?: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
+}
+
+class PaginationMetaDto <<DTO>> {
+    + total: number
+    + page: number
+    + limit: number
+    + totalPages: number
+}
+
+class CustomerSummaryStatsDto <<DTO>> {
+    + total: number
+    + active: number
+    + locked: number
+}
+
+' --- ENUMS ---
+enum account_status_enum <<enumeration>> {
+    ACTIVE
+    LOCKED
+}
+
+enum gender_enum <<enumeration>> {
+    MALE
+    FEMALE
+}
+
+' --- RELATIONSHIPS ---
+AdminCustomersPage --> CustomersRouter
+CustomersRouter --> CustomersController
+CustomersController --> CustomersService
+CustomersService --> CustomerRepository
+CustomerRepository --> Customer
+CustomerRepository --> Account
+
+Account "1" <|-- "1" Customer : ISA Inheritance
+Account --> account_status_enum
+Customer --> gender_enum
+
+CustomersRouter ..> CustomerQueryDto
+CustomersRouter ..> CustomerListResponseDto
+CustomersController ..> CustomerQueryDto
+CustomersController ..> CustomerListResponseDto
+CustomersService ..> CustomerQueryDto
+CustomersService ..> CustomerListResponseDto
 CustomerListResponseDto *-- CustomerListItemDto
 CustomerListResponseDto *-- PaginationMetaDto
 CustomerListResponseDto *-- CustomerSummaryStatsDto
-CustomersController ..> CustomerQueryDto : receives
-CustomersController ..> CustomerListResponseDto : returns
-
-' --- SERVICE & DATABASE LAYER ---
-class CustomersService <<Injectable Service>> {
-    -prisma: PrismaService
-    -logger: Logger
-    +getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
-}
-
-class PrismaService <<Service>> {
-    +customer: Object
-    +account: Object
-}
-
-class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +phone: VARCHAR(20) [UQ]
-    +passwordHash: VARCHAR(255)
-    +avatarUrl: VARCHAR(255)
-    +status: account_status_enum
-    +createdAt: DateTime
-}
-
-class Customer <<Prisma Model>> {
-    +id: UUID [PK, FK -> Account.id]
-    +customerCode: VARCHAR(50) [UQ]
-    +fullName: VARCHAR(100)
-    +gender: gender_enum
-    +dob: DateTime
-    +address: VARCHAR(255)
-    +health_notes: TEXT
-}
-
-Account "1" <|-- "1" Customer : ISA Inheritance (cus_id = acc_id)
-CustomersController --> CustomersService : injects
-CustomersService --> PrismaService : uses
-PrismaService --> Account : queries
-PrismaService --> Customer : queries
 
 @enduml
