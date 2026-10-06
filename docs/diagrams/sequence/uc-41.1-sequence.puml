@@ -1,0 +1,70 @@
+@startuml
+title UC-41.1: View Lesson Plan List
+
+actor "Trainer" as User
+participant "TrainerLessonPlans" as Boundary
+participant "WorkoutPlansRouter" as Router
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant "WorkoutPlansRepository" as Repo
+participant "WorkoutPlan" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Access Lesson Plans Page
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Initialize Query Parameters
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. GET /api/workout-plans/my-plans (WorkoutPlanQueryDto)
+activate Router
+
+Router -> Router : 4. Execute ValidationPipe (WorkoutPlanQueryDto)
+activate Router
+deactivate Router
+
+opt [Invalid Query Parameters]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Display Validation Error Notice
+end
+
+Router -> Controller : 5. getMyLessonPlans(trainerId, query)
+activate Controller
+Controller -> Service : 6. getMyLessonPlans(trainerId, query)
+activate Service
+
+Service -> Repo : 7. findAndCountPlans(trainerId, query)
+activate Repo
+Repo -> Model : 8. Query Workout Plans by Trainer ID
+activate Model
+Model -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Model : 10. Return Plans and Total Count
+deactivate DB
+Model --> Repo : 11. Return Entity List and Count
+deactivate Model
+Repo --> Service : 12. Return Data and Total Count
+deactivate Repo
+
+Service -> Service : 13. Map Entity to WorkoutPlanListItemDto
+activate Service
+deactivate Service
+
+Service --> Controller : 14. Return WorkoutPlanListResponseDto
+deactivate Service
+Controller --> Router : 15. Return 200 OK Response
+deactivate Controller
+Router --> Boundary : 16. Forward Response Data
+deactivate Router
+
+Boundary -> Boundary : 17. Render Data Table & Filters
+activate Boundary
+deactivate Boundary
+
+Boundary --> User : 18. Display Lesson Plans Table
+deactivate Boundary
+deactivate User
+
+@enduml

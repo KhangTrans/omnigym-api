@@ -16,6 +16,7 @@ import { FitnessModule } from './fitness/fitness.module';
 import { ExercisesModule } from './exercises/exercises.module';
 import { KycModule } from './kyc/kyc.module';
 import { PaymentModule } from './payment/payment.module';
+import { WorkoutPlansModule } from './workout-plans/workout-plans.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { PaymentModule } from './payment/payment.module';
     ExercisesModule,
     KycModule,
     PaymentModule,
+    WorkoutPlansModule,
   ],
   controllers: [AppController],
   providers: [AppService],
