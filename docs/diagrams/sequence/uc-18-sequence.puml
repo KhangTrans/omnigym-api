@@ -4,10 +4,10 @@ title UC-18: Purchase Membership Package (Customer)
 actor "Customer" as User
 participant "PackageDetailPage" as Boundary
 participant "PaymentRouter" as Router
+participant "CheckoutMembershipDto" as DTO
 participant "PaymentController" as Controller
 participant "PaymentService" as Service
-participant ":PackageRepository" as PkgRepo
-participant ":PaymentRepository" as PayRepo
+participant ":PaymentRepository" as Repo
 participant "PayOS API" as PayOS
 database "PostgreSQL Database" as DB
 
@@ -15,7 +15,7 @@ User -> Boundary : 1. Click "Đăng ký mua gói ngay" & confirm "Tiến hành t
 activate User
 activate Boundary
 
-Boundary -> Boundary : 1.1. Validate Client Input
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
@@ -26,73 +26,68 @@ end
 Boundary -> Router : 2. POST /api/payments/checkout-membership (CheckoutMembershipDto)
 activate Router
 
-Router -> Router : 3. Execute ValidationPipe (CheckoutMembershipDto)
-activate Router
-deactivate Router
+Router -> DTO : 2.1. new CheckoutMembershipDto(data)
+activate DTO
 
-opt Invalid DTO
-    Router --> Boundary : 3.1. Return 400 Bad Request
-    Boundary --> User : 3.1.1. Display Validation Error Alert
-end
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-Router -> Controller : 4. checkoutMembership(userId, CheckoutMembershipDto)
-activate Controller
+alt Valid DTO (Luồng thành công ưu tiên trước)
+    DTO --> Router : 3. Return Validated DTO
+    deactivate DTO
 
-Controller -> Service : 5. checkoutMembership(userId, CheckoutMembershipDto)
-activate Service
+    Router -> Controller : 4. checkoutMembership(userId, CheckoutMembershipDto)
+    activate Controller
 
-Service -> PkgRepo : 6. findUnique(packageId)
-activate PkgRepo
-PkgRepo -> DB : 7. Execute SELECT Query
-activate DB
-DB --> PkgRepo : 8. Return Result
-deactivate DB
-PkgRepo --> Service : 9. Return Package Record
-deactivate PkgRepo
+    Controller -> Service : 5. checkoutMembership(userId, CheckoutMembershipDto)
+    activate Service
 
-alt [Package Valid & Active] (Luồng thành công ưu tiên trước)
-    Service -> Service : 10. Generate Unique Order Code
+    Service -> Service : 6. Generate Unique Order Code
     activate Service
     deactivate Service
 
-    Service -> PayRepo : 11. createCustomerPackageAndTransaction(PENDING)
-    activate PayRepo
-    PayRepo -> DB : 12. Execute INSERT customer_packages & payment_transactions
+    Service -> Repo : 7. createCustomerPackageAndTransaction(PENDING)
+    activate Repo
+    Repo -> DB : 7.1. Execute INSERT customer_packages & payment_transactions
     activate DB
-    DB --> PayRepo : 13. Return Result
+    DB --> Repo : 7.2. Return Result
     deactivate DB
-    PayRepo --> Service : 14. Return Created Records
-    deactivate PayRepo
+    Repo --> Service : 7.3. Return Created Records
+    deactivate Repo
 
-    Service -> PayOS : 15. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
+    Service -> PayOS : 8. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
     activate PayOS
-    PayOS --> Service : 16. Return Payment Link Details (checkoutUrl, paymentLinkId)
+    PayOS --> Service : 8.1. Return Payment Link Details (checkoutUrl, paymentLinkId)
     deactivate PayOS
 
-    Service -> PayRepo : 17. updateTransactionRef(pay_id, paymentLinkId)
-    activate PayRepo
-    PayRepo -> DB : 18. Execute UPDATE payment_transactions
+    Service -> Repo : 9. updateTransactionRef(pay_id, paymentLinkId)
+    activate Repo
+    Repo -> DB : 9.1. Execute UPDATE payment_transactions
     activate DB
-    DB --> PayRepo : 19. Return Result
+    DB --> Repo : 9.2. Return Result
     deactivate DB
-    PayRepo --> Service : 20. Return Updated Transaction
-    deactivate PayRepo
+    Repo --> Service : 9.3. Return Updated Transaction
+    deactivate Repo
 
-    Service --> Controller : 21. Return CheckoutResponseDto (checkoutUrl, orderCode)
+    Service --> Controller : 10. Return CheckoutResponseDto (checkoutUrl, orderCode)
     deactivate Service
-    Controller --> Router : 22. Return 201 Created (CheckoutResponseDto)
+    Controller --> Router : 11. Return 201 Created (CheckoutResponseDto)
     deactivate Controller
-    Router --> Boundary : 23. Forward 201 Created JSON Response
+    Router --> Boundary : 12. Forward 201 Created JSON Response
     deactivate Router
-    Boundary --> User : 24. Redirect Browser to PayOS VietQR Checkout Gateway
+    Boundary --> User : 13. Redirect Browser to PayOS VietQR Checkout Gateway
     deactivate Boundary
     deactivate User
 
-else [Package Inactive or Not Found] (Luồng thất bại xử lý sau)
-    Service --> Controller : 10.1. Throw NotFoundException / BadRequestException
-    Controller --> Router : 10.2. Return 400 Bad Request / 404 Not Found
-    Router --> Boundary : 10.3. Forward Error Response
-    Boundary --> User : 10.4. Display Error Alert Message
+else Invalid DTO (Luồng thất bại xử lý sau)
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    deactivate Router
+    Boundary --> User : 2.5. Display Input Validation Errors
+    deactivate Boundary
+    deactivate User
 end
 
 @enduml

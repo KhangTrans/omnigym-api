@@ -180,6 +180,7 @@ PaymentTransaction --> payment_method_enum
 PaymentTransaction --> payment_status_enum
 Package --> package_type_enum
 
+PaymentRouter ..> CheckoutMembershipDto
 PaymentController ..> CheckoutMembershipDto
 PaymentController ..> CheckoutResponseDto
 PaymentService ..> CheckoutMembershipDto
