@@ -8,137 +8,132 @@ skinparam shadowing false
 
 ' --- NEXT.JS UI COMPONENTS ---
 class TrainerDetailModal {
-  - activeTab: string
-  - previewImage: object
-  - isApproveOpen: boolean
-  - isRejectOpen: boolean
-  - rejectReason: string
-  - rejectError: string
-  - isSubmitting: boolean
-  + trainer: TrainerDetailData
-  + isOpen: boolean
-  + onClose(): void
-  + onActionSuccess(): void
-  + handleApproveConfirm(): Promise<void>
-  + handleRejectConfirm(): Promise<void>
+    -activeTab: string
+    -previewImage: object
+    -isApproveOpen: boolean
+    -isRejectOpen: boolean
+    -rejectReason: string
+    -rejectError: string
+    -isSubmitting: boolean
+    +handleApproveConfirm(): Promise<void>
+    +handleRejectConfirm(): Promise<void>
 }
 
-class AdminTrainersPage {
-  - trainers: AdminTrainerItem[]
-  - selectedTrainer: TrainerDetailData
-  - isDetailModalOpen: boolean
-  - isDetailLoading: boolean
-  + fetchTrainers(): Promise<void>
-  + handleViewDetail(trainerId: string): Promise<void>
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -trainersController: TrainersController
+    +patchApproval(id: string, dto: ProcessTrainerApprovalDto): Promise<object>
 }
 
 ' --- CONTROLLERS ---
-class TrainersController {
-  - trainersService: TrainersService
-  + processTrainerApproval(id: string, dto: ProcessTrainerApprovalDto, userId: string): Promise<object>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard {
-  + canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard {
-  + canActivate(context: ExecutionContext): boolean
-}
-
-' --- DTOs ---
-class ProcessTrainerApprovalDto {
-  + status: String
-  + reason: String
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +processTrainerApproval(id: string, dto: ProcessTrainerApprovalDto, userId: string): Promise<object>
 }
 
 ' --- SERVICES ---
-class TrainersService {
-  - prisma: PrismaService
-  - mailService: MailService
-  + processTrainerApproval(trainerId: string, dto: ProcessTrainerApprovalDto, managerUserId: string): Promise<object>
+class TrainersService <<Service>> {
+    -trainerRepository: TrainerRepository
+    -mailService: MailService
+    +processTrainerApproval(trainerId: string, dto: ProcessTrainerApprovalDto, managerUserId: string): Promise<object>
 }
 
-class MailService {
-  + sendTrainerApprovalMail(to: string, fullName: string): Promise<boolean>
-  + sendTrainerRejectionMail(to: string, fullName: string, reason: string): Promise<boolean>
+class MailService <<Service>> {
+    +sendTrainerApprovalMail(to: string, fullName: string): Promise<boolean>
+    +sendTrainerRejectionMail(to: string, fullName: string, reason: string): Promise<boolean>
 }
 
-' --- MODELS / ENTITIES (Prisma) ---
-class Trainer {
-  + id: String
-  + fullName: String
-  + specialization: String
-  + experience_years: Int
-  + bio: String
-  + identity_number: String
-  + identity_card_front: String
-  + identity_card_back: String
-  + approval_status: trainer_status_enum
-  + ratingAvg: Decimal
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -prisma: PrismaService
+    +findById(trainerId: string): Promise<Trainer | null>
+    +rejectTrainerTransaction(trainerId: string, reason: string): Promise<object>
+    +approveTrainerTransaction(trainerId: string, verifiedMgrId: string): Promise<object>
 }
 
-class TrainerCertificate {
-  + id: String
-  + trainerId: String
-  + certificate_name: String
-  + issuingOrg: String
-  + certificate_url: String
-  + issueDate: DateTime
-  + expiryDate: DateTime
-  + status: cert_status_enum
-  + mgr_id: String
+' --- DTOs ---
+class ProcessTrainerApprovalDto <<DTO>> {
+    +status: String
+    +reason: String
 }
 
-class Account {
-  + id: String
-  + email: String
-  + phone: String
-  + status: account_status_enum
+' --- MODELS ---
+class Trainer <<Model>> {
+    +id: String
+    +fullName: String
+    +specialization: String
+    +experience_years: Int
+    +bio: String
+    +identity_number: String
+    +identity_card_front: String
+    +identity_card_back: String
+    +approval_status: trainer_status_enum
+    +ratingAvg: Decimal
 }
 
-class Manager {
-  + mgr_id: String
-  + fullName: String
-  + managerCode: String
+class TrainerCertificate <<Model>> {
+    +id: String
+    +trainerId: String
+    +certificate_name: String
+    +issuingOrg: String
+    +certificate_url: String
+    +issueDate: DateTime
+    +expiryDate: DateTime
+    +status: cert_status_enum
+    +mgr_id: String
+}
+
+class Account <<Model>> {
+    +id: String
+    +email: String
+    +phone: String
+    +status: account_status_enum
+}
+
+class Manager <<Model>> {
+    +mgr_id: String
+    +fullName: String
+    +managerCode: String
 }
 
 enum trainer_status_enum {
-  PENDING
-  APPROVED
-  REJECTED
+    PENDING
+    APPROVED
+    REJECTED
 }
 
 enum cert_status_enum {
-  PENDING
-  APPROVED
-  REJECTED
+    PENDING
+    APPROVED
+    REJECTED
 }
 
 enum account_status_enum {
-  ACTIVE
-  LOCKED
+    ACTIVE
+    LOCKED
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage --> TrainerDetailModal : "mở modal chi tiết"
-TrainerDetailModal ..> TrainersController : "gửi PATCH /api/trainers/admin/:id/approval"
-TrainersController ..> JwtAuthGuard : "bảo vệ bởi"
-TrainersController ..> RolesGuard : "kiểm tra vai trò"
-TrainersController ..> ProcessTrainerApprovalDto : "nhận payload"
-TrainersController --> TrainersService : "gọi nghiệp vụ"
-TrainersService --> MailService : "gửi thông báo email"
-TrainersService --> Trainer : "cập nhật trạng thái"
-TrainersService --> TrainerCertificate : "phê duyệt chứng chỉ"
-TrainersService --> Account : "kích hoạt tài khoản"
-TrainersService ..> Manager : "đối soát mã quản lý"
+TrainerDetailModal --> TrainersRouter
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> MailService
+TrainersService --> TrainerRepository
 
-Trainer "1" *-- "many" TrainerCertificate : "sở hữu"
-Account "1" -- "1" Trainer : "quan hệ 1-1"
+TrainerRepository --> Trainer
+TrainerRepository --> TrainerCertificate
+TrainerRepository --> Account
+TrainerRepository ..> Manager
 
-Trainer --> trainer_status_enum
-TrainerCertificate --> cert_status_enum
-Account --> account_status_enum
+Trainer "1" *-- "0..*" TrainerCertificate
+Account "1" -- "1" Trainer
+
+Trainer ..> trainer_status_enum
+TrainerCertificate ..> cert_status_enum
+Account ..> account_status_enum
+
+TrainersRouter ..> ProcessTrainerApprovalDto
+TrainersController ..> ProcessTrainerApprovalDto
+TrainersService ..> ProcessTrainerApprovalDto
 
 @enduml
