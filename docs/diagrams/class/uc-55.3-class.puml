@@ -1,6 +1,4 @@
-@startuml uc_55_3_class
-title UC-55.3: View Trainers List - Class Diagram
-
+@startuml
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -8,99 +6,126 @@ skinparam shadowing false
 
 ' --- NEXT.JS PAGES ---
 class AdminTrainersPage {
-  - trainers: AdminTrainerItem[]
-  - isLoading: boolean
-  - search: string
-  - approvalFilter: string
-  - currentPage: number
-  + fetchTrainers(): Promise<void>
-  + handleRefresh(): void
+    - trainers: TrainerListItemDto[]
+    - totalCount: number
+    - totalPages: number
+    + fetchTrainers(): Promise<void>
+    + handleOpenDetail(trainer: TrainerListItemDto): void
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    - trainersController: TrainersController
+    + getTrainers(req: Request, res: Response): Promise<void> // GET /api/trainers
 }
 
 ' --- CONTROLLERS ---
-class TrainersController {
-  - trainersService: TrainersService
-  + getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard {
-  + canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard {
-  + canActivate(context: ExecutionContext): boolean
+class TrainersController <<Controller>> {
+    - trainersService: TrainersService
+    + getTrainers(query: TrainerQueryDto): Promise<TrainerListResponseDto>
 }
 
 ' --- SERVICES ---
-class TrainersService {
-  - prisma: PrismaService
-  + getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+class TrainersService <<Service>> {
+    - trainerRepository: TrainerRepository
+    - logger: Logger
+    + getTrainers(query: TrainerQueryDto): Promise<TrainerListResponseDto>
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    - repository: Repository<Trainer>
+    + findAndCountAll(where: object, skip: number, limit: number): Promise<[Trainer[], number]>
 }
 
 ' --- MODELS ---
-class Trainer {
-  + id: String
-  + fullName: String
-  + specialization: String
-  + experience_years: Int
-  + bio: String
-  + ratingAvg: Decimal
-  + approval_status: trainer_status_enum
+class Account {
+    + id: string
+    + email: string
+    + phone: string
+    + passwordHash: string
+    + avatarUrl?: string
+    + status: account_status_enum
+    + createdAt: Date
+    + updatedAt: Date
 }
 
-class Account {
-  + id: String
-  + email: String
-  + phone: String
-  + avatarUrl: String
-  + status: account_status_enum
-  + createdAt: DateTime
+class Trainer {
+    + id: string
+    + fullName: string
+    + specialization: string
+    + experienceYears: number
+    + ratingAvg: Decimal
+    + approvalStatus: trainer_approval_enum
+    + bio?: string
 }
 
 ' --- DTOs ---
-class AdminTrainerQueryDto {
-  + search: string
-  + approvalStatus: string
-  + page: number
-  + limit: number
+class TrainerQueryDto <<DTO>> {
+    + page?: number = 1
+    + limit?: number = 10
+    + search?: string
+    + approvalStatus?: string
 }
 
-class AdminTrainerListResponseDto {
-  + trainers: AdminTrainerItemDto[]
-  + pagination: AdminTrainerPaginationDto
+class TrainerListResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: TrainerListItemDto[]
+    + meta: PaginationMetaDto
 }
 
-class AdminTrainerItemDto {
-  + id: string
-  + fullName: string
-  + email: string
-  + phone: string
-  + avatarUrl: string
-  + specialization: string
-  + experienceYears: number
-  + ratingAvg: number
-  + approvalStatus: string
-  + verifiedCertificatesCount: number
+class TrainerListItemDto <<DTO>> {
+    + id: string
+    + fullName: string
+    + email: string
+    + phone: string
+    + avatarUrl?: string
+    + specialization: string
+    + experienceYears: number
+    + ratingAvg: number
+    + approvalStatus: trainer_approval_enum
+    + verifiedCertificatesCount: number
 }
 
-class AdminTrainerPaginationDto {
-  + page: number
-  + limit: number
-  + totalItems: number
-  + totalPages: number
+class PaginationMetaDto <<DTO>> {
+    + total: number
+    + page: number
+    + limit: number
+    + totalPages: number
+}
+
+' --- ENUMS ---
+enum account_status_enum <<enumeration>> {
+    ACTIVE
+    LOCKED
+}
+
+enum trainer_approval_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage ..> TrainersController : "HTTP GET /api/trainers/admin"
-TrainersController ..> JwtAuthGuard : "Guarded by"
-TrainersController ..> RolesGuard : "Guarded by"
-TrainersController --> TrainersService : "Invokes"
-TrainersController ..> AdminTrainerQueryDto : "Receives"
-TrainersController ..> AdminTrainerListResponseDto : "Returns"
-TrainersService ..> AdminTrainerListResponseDto : "Constructs"
-TrainersService ..> Trainer : "Queries"
-TrainersService ..> Account : "Queries"
-Trainer "1" -- "1" Account : "Extends ISA"
+AdminTrainersPage --> TrainersRouter
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+TrainerRepository --> Trainer
+TrainerRepository --> Account
+
+Account "1" <|-- "1" Trainer : ISA Inheritance
+Account --> account_status_enum
+Trainer --> trainer_approval_enum
+
+TrainersRouter ..> TrainerQueryDto
+TrainersRouter ..> TrainerListResponseDto
+TrainersController ..> TrainerQueryDto
+TrainersController ..> TrainerListResponseDto
+TrainersService ..> TrainerQueryDto
+TrainersService ..> TrainerListResponseDto
+TrainerListResponseDto *-- TrainerListItemDto
+TrainerListResponseDto *-- PaginationMetaDto
 
 @enduml
