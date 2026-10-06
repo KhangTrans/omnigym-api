@@ -15,79 +15,70 @@ User -> Boundary : 1. Click "Đăng ký mua gói ngay" & confirm "Tiến hành t
 activate User
 activate Boundary
 
-Boundary -> Boundary : 1.1. Validate input fields
-activate Boundary
-deactivate Boundary
-
-opt Client Validation Failed
-    Boundary --> User : 1.2. Show validation error message
-end
-
-Boundary -> Router : 2. POST /api/payments/checkout-membership (CheckoutMembershipDto)
+Boundary -> Router : 2. POST /api/payments/checkout-membership (packageId)
 activate Router
 
-Router -> DTO : 2.1. new CheckoutMembershipDto(data)
+Router -> DTO : 3. new CheckoutMembershipDto(data)
 activate DTO
 
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 3.1. validate()
 activate DTO
 deactivate DTO
 
-alt Valid DTO (Luồng thành công ưu tiên trước)
-    DTO --> Router : 3. Return Validated DTO
+opt [Invalid DTO]
+    DTO --> Router : 3.2. Return Validation Errors
     deactivate DTO
-
-    Router -> Controller : 4. checkoutMembership(userId, CheckoutMembershipDto)
-    activate Controller
-
-    Controller -> Service : 5. checkoutMembership(userId, CheckoutMembershipDto)
-    activate Service
-
-    Service -> Service : 6. Generate Unique Order Code
-    activate Service
-    deactivate Service
-
-    Service -> Repo : 7. createCustomerPackageAndTransaction(PENDING)
-    activate Repo
-    Repo -> DB : 7.1. Execute INSERT customer_packages & payment_transactions
-    activate DB
-    DB --> Repo : 7.2. Return Result
-    deactivate DB
-    Repo --> Service : 7.3. Return Created Records
-    deactivate Repo
-
-    Service -> PayOS : 8. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
-    activate PayOS
-    PayOS --> Service : 8.1. Return Payment Link Details (checkoutUrl, paymentLinkId)
-    deactivate PayOS
-
-    Service -> Repo : 9. updateTransactionRef(pay_id, paymentLinkId)
-    activate Repo
-    Repo -> DB : 9.1. Execute UPDATE payment_transactions
-    activate DB
-    DB --> Repo : 9.2. Return Result
-    deactivate DB
-    Repo --> Service : 9.3. Return Updated Transaction
-    deactivate Repo
-
-    Service --> Controller : 10. Return CheckoutResponseDto (checkoutUrl, orderCode)
-    deactivate Service
-    Controller --> Router : 11. Return 201 Created (CheckoutResponseDto)
-    deactivate Controller
-    Router --> Boundary : 12. Forward 201 Created JSON Response
+    Router --> Boundary : 3.3. Return 400 Bad Request
     deactivate Router
-    Boundary --> User : 13. Redirect Browser to PayOS VietQR Checkout Gateway
-    deactivate Boundary
-    deactivate User
-
-else Invalid DTO (Luồng thất bại xử lý sau)
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    deactivate Router
-    Boundary --> User : 2.5. Display Input Validation Errors
+    Boundary --> User : 3.4. Display Validation Error Alert
     deactivate Boundary
     deactivate User
 end
+
+DTO --> Router : 4. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 5. checkoutMembership(userId, CheckoutMembershipDto)
+activate Controller
+
+Controller -> Service : 6. checkoutMembership(userId, CheckoutMembershipDto)
+activate Service
+
+Service -> Service : 7. Generate Unique Order Code
+activate Service
+deactivate Service
+
+Service -> Repo : 8. createCustomerPackageAndTransaction(PENDING)
+activate Repo
+Repo -> DB : 8.1. Execute INSERT customer_packages & payment_transactions
+activate DB
+DB --> Repo : 8.2. Return Result
+deactivate DB
+Repo --> Service : 8.3. Return Created Records
+deactivate Repo
+
+Service -> PayOS : 9. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
+activate PayOS
+PayOS --> Service : 9.1. Return Payment Link Details (checkoutUrl, paymentLinkId)
+deactivate PayOS
+
+Service -> Repo : 10. updateTransactionRef(pay_id, paymentLinkId)
+activate Repo
+Repo -> DB : 10.1. Execute UPDATE payment_transactions
+activate DB
+DB --> Repo : 10.2. Return Result
+deactivate DB
+Repo --> Service : 10.3. Return Updated Transaction
+deactivate Repo
+
+Service --> Controller : 11. Return CheckoutResponseDto (checkoutUrl, orderCode)
+deactivate Service
+Controller --> Router : 12. Return 201 Created (CheckoutResponseDto)
+deactivate Controller
+Router --> Boundary : 13. Forward 201 Created JSON Response
+deactivate Router
+Boundary --> User : 14. Redirect Browser to PayOS VietQR Checkout Gateway
+deactivate Boundary
+deactivate User
 
 @enduml
