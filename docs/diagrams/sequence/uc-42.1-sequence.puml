@@ -48,30 +48,30 @@ activate Service
 
 Service -> Repo : 8. findFirstGymInfo()
 activate Repo
-Repo -> DB : 8.1. Check Existing Gym Record
+Repo -> DB : 9. Check Existing Gym Record
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Result
+Repo --> Service : 11. Return Result
 deactivate Repo
 
-Service -> Repo : 9. createGymInfo(data)
+Service -> Repo : 12. createGymInfo(data)
 activate Repo
-Repo -> DB : 9.1. Insert Gym Information
+Repo -> DB : 13. Insert Gym Information
 activate DB
-DB --> Repo : 9.2. Return Result
+DB --> Repo : 14. Return Result
 deactivate DB
-Repo --> Service : 9.3. Return Created Record
+Repo --> Service : 15. Return Created Record
 deactivate Repo
 
-Service --> Controller : 10. Return GymInfoActionResponseDto
+Service --> Controller : 16. Return GymInfoActionResponseDto
 deactivate Service
-Controller --> Router : 11. Return 201 Created
+Controller --> Router : 17. Return 201 Created
 deactivate Controller
-Router --> Boundary : 12. Forward JSON Response
+Router --> Boundary : 18. Forward JSON Response
 deactivate Router
 
-Boundary --> Admin : 13. Display Success Toast
+Boundary --> Admin : 19. Display Success Toast
 deactivate Boundary
 deactivate Admin
 

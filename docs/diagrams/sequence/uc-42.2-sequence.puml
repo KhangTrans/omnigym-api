@@ -48,21 +48,21 @@ activate Service
 
 Service -> Repo : 8. updateGymInfo(id, data)
 activate Repo
-Repo -> DB : 8.1. Execute UPDATE Query
+Repo -> DB : 9. Execute UPDATE Query
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Updated Record
+Repo --> Service : 11. Return Updated Record
 deactivate Repo
 
-Service --> Controller : 9. Return GymInfoActionResponseDto
+Service --> Controller : 12. Return GymInfoActionResponseDto
 deactivate Service
-Controller --> Router : 10. Return 200 OK
+Controller --> Router : 13. Return 200 OK
 deactivate Controller
-Router --> Boundary : 11. Forward JSON Payload
+Router --> Boundary : 14. Forward JSON Payload
 deactivate Router
 
-Boundary --> Admin : 12. Display Success Toast
+Boundary --> Admin : 15. Display Success Toast
 deactivate Boundary
 deactivate Admin
 

@@ -48,41 +48,41 @@ activate Service
 
 Service -> Repo : 8. findAccountByEmail(email)
 activate Repo
-Repo -> DB : 8.1. Query Account by Email
+Repo -> DB : 9. Query Account by Email
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Result
+Repo --> Service : 11. Return Result
 deactivate Repo
 
 alt Account Not Found or Status Not Active
-    Service --> Controller : 8.4. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
-    Controller --> Router : 8.5. Return 401 Unauthorized
-    Router --> Boundary : 8.6. Forward Error Response
-    Boundary --> User : 8.7. Display Login Error Alert
+    Service --> Controller : 11.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
+    Controller --> Router : 11.2. Return 401 Unauthorized
+    Router --> Boundary : 11.3. Forward Error Response
+    Boundary --> User : 11.4. Display Login Error Alert
 else Account Found & Active
-    Service -> Service : 9. Compare Password with bcrypt
+    Service -> Service : 12. Compare Password with bcrypt
     activate Service
     deactivate Service
 
     alt Password Incorrect
-        Service --> Controller : 9.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
-        Controller --> Router : 9.2. Return 401 Unauthorized
-        Router --> Boundary : 9.3. Forward Error Response
-        Boundary --> User : 9.4. Display Login Error Alert
+        Service --> Controller : 12.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
+        Controller --> Router : 12.2. Return 401 Unauthorized
+        Router --> Boundary : 12.3. Forward Error Response
+        Boundary --> User : 12.4. Display Login Error Alert
     else Password Matches
-        Service -> Service : 10. Generate JWT AccessToken & RefreshToken
+        Service -> Service : 13. Generate JWT AccessToken & RefreshToken
         activate Service
         deactivate Service
 
-        Service --> Controller : 11. Return LoginResponseDto (accessToken, refreshToken, user)
+        Service --> Controller : 14. Return LoginResponseDto (accessToken, refreshToken, user)
         deactivate Service
-        Controller --> Router : 12. Return 200 OK (Tokens & User Profile)
+        Controller --> Router : 15. Return 200 OK (Tokens & User Profile)
         deactivate Controller
-        Router --> Boundary : 13. Forward JSON Response
+        Router --> Boundary : 16. Forward JSON Response
         deactivate Router
 
-        Boundary --> User : 14. Store Tokens in LocalStorage / Cookie & Redirect to Dashboard
+        Boundary --> User : 17. Store Tokens in LocalStorage / Cookie & Redirect to Dashboard
         deactivate Boundary
         deactivate User
     end

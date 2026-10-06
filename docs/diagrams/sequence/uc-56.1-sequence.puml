@@ -40,25 +40,25 @@ activate Service
 
 Service -> Repo : 8. findMany(options) & count(where)
 activate Repo
-Repo -> DB : 8.1. Query Facilities & Total Count
+Repo -> DB : 9. Query Facilities & Total Count
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Facilities List & Total Count
+Repo --> Service : 11. Return Facilities List & Total Count
 deactivate Repo
 
-Service -> Service : 9. Format Pagination & Equipment Stats
+Service -> Service : 12. Format Pagination & Equipment Stats
 activate Service
 deactivate Service
 
-Service --> Controller : 10. Return FacilityListResponseDto
+Service --> Controller : 13. Return FacilityListResponseDto
 deactivate Service
-Controller --> Router : 11. Return 200 OK (FacilityListResponseDto)
+Controller --> Router : 14. Return 200 OK (FacilityListResponseDto)
 deactivate Controller
-Router --> Boundary : 12. Forward JSON Payload
+Router --> Boundary : 15. Forward JSON Payload
 deactivate Router
 
-Boundary --> User : 13. Render Equipment Data Table
+Boundary --> User : 16. Render Equipment Data Table
 deactivate Boundary
 deactivate User
 

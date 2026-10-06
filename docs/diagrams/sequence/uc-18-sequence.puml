@@ -45,54 +45,54 @@ deactivate Service
 
 Service -> Repo : 9. createCustomerPackageAndTransaction(PENDING)
 activate Repo
-Repo -> DB : 9.1. Execute INSERT customer_packages & payment_transactions
+Repo -> DB : 10. Execute INSERT customer_packages & payment_transactions
 activate DB
-DB --> Repo : 9.2. Return Result
+DB --> Repo : 11. Return Result
 deactivate DB
-Repo --> Service : 9.3. Return Created Records
+Repo --> Service : 12. Return Created Records
 deactivate Repo
 
-Service -> PayOS : 10. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
+Service -> PayOS : 13. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
 activate PayOS
 
 alt PayOS Gateway Error / Timeout
-    PayOS --> Service : 10.1. Return Error / Connection Timeout
+    PayOS --> Service : 13.1. Return Error / Connection Timeout
     deactivate PayOS
 
-    Service -> Repo : 10.2. cancelCustomerPackageAndTransaction(CANCELLED)
+    Service -> Repo : 13.2. cancelCustomerPackageAndTransaction(CANCELLED)
     activate Repo
-    Repo -> DB : 10.2.1. Execute UPDATE status = CANCELLED
+    Repo -> DB : 13.3. Execute UPDATE status = CANCELLED
     activate DB
-    DB --> Repo : 10.2.2. Return Result
+    DB --> Repo : 13.4. Return Result
     deactivate DB
-    Repo --> Service : 10.2.3. Return Cancelled Records
+    Repo --> Service : 13.5. Return Cancelled Records
     deactivate Repo
 
-    Service --> Controller : 10.3. Throw BadRequestException ("Không thể tạo liên kết thanh toán PayOS")
-    Controller --> Router : 10.4. Return 400 Bad Request
-    Router --> Boundary : 10.5. Forward Error Response
-    Boundary --> User : 10.6. Display Payment Gateway Error Alert
+    Service --> Controller : 13.6. Throw BadRequestException ("Không thể tạo liên kết thanh toán PayOS")
+    Controller --> Router : 13.7. Return 400 Bad Request
+    Router --> Boundary : 13.8. Forward Error Response
+    Boundary --> User : 13.9. Display Payment Gateway Error Alert
 
 else PayOS Link Generated Successfully
-    PayOS --> Service : 11. Return Payment Link Details (checkoutUrl, paymentLinkId)
+    PayOS --> Service : 14. Return Payment Link Details (checkoutUrl, paymentLinkId)
     deactivate PayOS
 
-    Service -> Repo : 12. updateTransactionRef(pay_id, paymentLinkId)
+    Service -> Repo : 15. updateTransactionRef(pay_id, paymentLinkId)
     activate Repo
-    Repo -> DB : 12.1. Execute UPDATE payment_transactions
+    Repo -> DB : 16. Execute UPDATE payment_transactions
     activate DB
-    DB --> Repo : 12.2. Return Result
+    DB --> Repo : 17. Return Result
     deactivate DB
-    Repo --> Service : 12.3. Return Updated Transaction
+    Repo --> Service : 18. Return Updated Transaction
     deactivate Repo
 
-    Service --> Controller : 13. Return CheckoutResponseDto (checkoutUrl, orderCode)
+    Service --> Controller : 19. Return CheckoutResponseDto (checkoutUrl, orderCode)
     deactivate Service
-    Controller --> Router : 14. Return 201 Created (CheckoutResponseDto)
+    Controller --> Router : 20. Return 201 Created (CheckoutResponseDto)
     deactivate Controller
-    Router --> Boundary : 15. Forward 201 Created JSON Response
+    Router --> Boundary : 21. Forward 201 Created JSON Response
     deactivate Router
-    Boundary --> User : 16. Redirect Browser to PayOS VietQR Checkout Gateway
+    Boundary --> User : 22. Redirect Browser to PayOS VietQR Checkout Gateway
     deactivate Boundary
     deactivate User
 end

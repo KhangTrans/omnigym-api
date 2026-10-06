@@ -50,45 +50,45 @@ activate Service
 ' Kiểm tra trùng lặp email / phone
 Service -> Repo : 8. findAccountByEmailOrPhone(email, phone)
 activate Repo
-Repo -> DB : 8.1. Check Duplicate Account
+Repo -> DB : 9. Check Duplicate Account
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Existing Account / Null
+Repo --> Service : 11. Return Existing Account / Null
 deactivate Repo
 
 alt Email or Phone Already Exists
-    Service --> Controller : 8.4. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
-    Controller --> Router : 8.5. Return 409 Conflict
-    Router --> Boundary : 8.6. Display Duplicate Conflict Alert
+    Service --> Controller : 11.1. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 11.2. Return 409 Conflict
+    Router --> Boundary : 11.3. Display Duplicate Conflict Alert
 else Eligible To Register
-    Service -> Service : 9. Hash Password with bcrypt
+    Service -> Service : 12. Hash Password with bcrypt
     activate Service
     deactivate Service
 
     ' Lưu Account và Customer
-    Service -> Repo : 10. createAccountWithCustomer(accountData, customerData)
+    Service -> Repo : 13. createAccountWithCustomer(accountData, customerData)
     activate Repo
-    Repo -> DB : 10.1. Save Account & Customer Record
+    Repo -> DB : 14. Save Account & Customer Record
     activate DB
-    DB --> Repo : 10.2. Return Result
+    DB --> Repo : 15. Return Result
     deactivate DB
-    Repo --> Service : 10.3. Return Created Account
+    Repo --> Service : 16. Return Created Account
     deactivate Repo
 
-    Service -> Mailer : 11. sendWelcomeEmail(email, fullName)
+    Service -> Mailer : 17. sendWelcomeEmail(email, fullName)
     activate Mailer
-    Mailer --> Service : 11.1. Email Sent
+    Mailer --> Service : 18. Email Sent
     deactivate Mailer
 
-    Service --> Controller : 12. Return RegisterResponseDto (statusCode: 201)
+    Service --> Controller : 19. Return RegisterResponseDto (statusCode: 201)
     deactivate Service
-    Controller --> Router : 13. Return 201 Created
+    Controller --> Router : 20. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 14. Forward JSON Response
+    Router --> Boundary : 21. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 15. Display Success Toast & Redirect to Login
+    Boundary --> User : 22. Display Success Toast & Redirect to Login
     deactivate Boundary
     deactivate User
 end

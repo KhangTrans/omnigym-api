@@ -46,47 +46,47 @@ activate Service
 ' Xác thực Google ID Token
 Service -> GoogleAPI : 8. verifyIdToken(idToken)
 activate GoogleAPI
-GoogleAPI --> Service : 8.1. Return Payload (email, name) / Null
+GoogleAPI --> Service : 9. Return Payload (email, name) / Null
 deactivate GoogleAPI
 
 alt Token Invalid or Expired
-    Service --> Controller : 8.2. Throw UnauthorizedException ("Token Google không hợp lệ")
-    Controller --> Router : 8.3. Return 401 Unauthorized
-    Router --> Boundary : 8.4. Forward Error Response
-    Boundary --> User : 8.5. Display Google Auth Error Alert
+    Service --> Controller : 9.1. Throw UnauthorizedException ("Token Google không hợp lệ")
+    Controller --> Router : 9.2. Return 401 Unauthorized
+    Router --> Boundary : 9.3. Forward Error Response
+    Boundary --> User : 9.4. Display Google Auth Error Alert
 else Token Valid
-    Service -> Repo : 9. findAccountByEmail(email)
+    Service -> Repo : 10. findAccountByEmail(email)
     activate Repo
-    Repo -> DB : 9.1. Query Account by Email
+    Repo -> DB : 11. Query Account by Email
     activate DB
-    DB --> Repo : 9.2. Return Result
+    DB --> Repo : 12. Return Result
     deactivate DB
-    Repo --> Service : 9.3. Return Result
+    Repo --> Service : 13. Return Result
     deactivate Repo
 
     alt Account Not Found (Auto-Register New Google Account)
-        Service -> Repo : 10. createGoogleAccountTransaction(email, fullName)
+        Service -> Repo : 14. createGoogleAccountTransaction(email, fullName)
         activate Repo
-        Repo -> DB : 10.1. Insert Account & Customer
+        Repo -> DB : 15. Insert Account & Customer
         activate DB
-        DB --> Repo : 10.2. Account Created
+        DB --> Repo : 16. Account Created
         deactivate DB
-        Repo --> Service : 10.3. Return New Account Profile
+        Repo --> Service : 17. Return New Account Profile
         deactivate Repo
     end
 
-    Service -> Service : 11. Generate JWT AccessToken & RefreshToken
+    Service -> Service : 18. Generate JWT AccessToken & RefreshToken
     activate Service
     deactivate Service
 
-    Service --> Controller : 12. Return LoginResponseDto (tokens, user)
+    Service --> Controller : 19. Return LoginResponseDto (tokens, user)
     deactivate Service
-    Controller --> Router : 13. Return 200 OK (LoginResponseDto)
+    Controller --> Router : 20. Return 200 OK (LoginResponseDto)
     deactivate Controller
-    Router --> Boundary : 14. Forward JSON Response
+    Router --> Boundary : 21. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 15. Store Tokens & Redirect to Dashboard
+    Boundary --> User : 22. Store Tokens & Redirect to Dashboard
     deactivate Boundary
     deactivate User
 end

@@ -51,26 +51,26 @@ deactivate Service
 
 Service -> Repo : 9. updatePassword(userId, oldPassword, newPasswordHash)
 activate Repo
-Repo -> DB : 9.1. Update Account Password
+Repo -> DB : 10. Update Account Password
 activate DB
-DB --> Repo : 9.2. Return Result
+DB --> Repo : 11. Return Result
 deactivate DB
-Repo --> Service : 9.3. Return Result
+Repo --> Service : 12. Return Result
 deactivate Repo
 
 alt Password Update Failed (Mật khẩu cũ không đúng)
-    Service --> Controller : 9.4. Throw BadRequestException ("Mật khẩu hiện tại không chính xác")
-    Controller --> Router : 9.5. Return 400 Bad Request
-    Router --> Boundary : 9.6. Forward Error Response
-    Boundary --> User : 9.7. Display Error Alert
+    Service --> Controller : 12.1. Throw BadRequestException ("Mật khẩu hiện tại không chính xác")
+    Controller --> Router : 12.2. Return 400 Bad Request
+    Router --> Boundary : 12.3. Forward Error Response
+    Boundary --> User : 12.4. Display Error Alert
 else Password Updated Successfully
-    Service --> Controller : 10. Return ApiResponseDto ("Đổi mật khẩu thành công")
+    Service --> Controller : 13. Return ApiResponseDto ("Đổi mật khẩu thành công")
     deactivate Service
-    Controller --> Router : 11. Return 200 OK (ApiResponseDto)
+    Controller --> Router : 14. Return 200 OK (ApiResponseDto)
     deactivate Controller
-    Router --> Boundary : 12. Forward JSON Response
+    Router --> Boundary : 15. Forward JSON Response
     deactivate Router
-    Boundary --> User : 13. Show Success Toast & Require Relogin
+    Boundary --> User : 16. Show Success Toast & Require Relogin
     deactivate Boundary
     deactivate User
 end

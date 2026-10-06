@@ -50,41 +50,41 @@ activate Service
 
 Service -> Repo : 8. findAccountByEmail(email)
 activate Repo
-Repo -> DB : 8.1. Query Account by Email
+Repo -> DB : 9. Query Account by Email
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Result
+Repo --> Service : 11. Return Result
 deactivate Repo
 
 alt Account Not Found
-    Service --> Controller : 8.4. Throw NotFoundException ("Email không tồn tại trong hệ thống")
-    Controller --> Router : 8.5. Return 404 Not Found
-    Router --> Boundary : 8.6. Forward Error Response
-    Boundary --> User : 8.7. Display Error Alert
+    Service --> Controller : 11.1. Throw NotFoundException ("Email không tồn tại trong hệ thống")
+    Controller --> Router : 11.2. Return 404 Not Found
+    Router --> Boundary : 11.3. Forward Error Response
+    Boundary --> User : 11.4. Display Error Alert
 else Account Found
-    Service -> Service : 9. Generate 6-Digit OTP Code
+    Service -> Service : 12. Generate 6-Digit OTP Code
     activate Service
     deactivate Service
 
-    Service -> Redis : 10. set(`forgot_otp:${email}`, otp, ttl=600)
+    Service -> Redis : 13. set(`forgot_otp:${email}`, otp, ttl=600)
     activate Redis
-    Redis --> Service : 10.1. OTP Saved
+    Redis --> Service : 14. OTP Saved
     deactivate Redis
 
-    Service -> Mailer : 11. sendResetPasswordOtpMail(email, otp)
+    Service -> Mailer : 15. sendResetPasswordOtpMail(email, otp)
     activate Mailer
-    Mailer --> Service : 11.1. Email Sent
+    Mailer --> Service : 16. Email Sent
     deactivate Mailer
 
-    Service --> Controller : 12. Return ApiResponseDto ("Mã OTP đã được gửi đến email")
+    Service --> Controller : 17. Return ApiResponseDto ("Mã OTP đã được gửi đến email")
     deactivate Service
-    Controller --> Router : 13. Return 200 OK
+    Controller --> Router : 18. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 14. Forward JSON Response
+    Router --> Boundary : 19. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 15. Display OTP Input Form & Start Countdown
+    Boundary --> User : 20. Display OTP Input Form & Start Countdown
     deactivate Boundary
     deactivate User
 end
