@@ -1,59 +1,59 @@
 # 3.11 Function: Register To Become a Trainer (UC-11)
 
 ## 3.11.1 Function Description
-- **Primary Actor:** Guest (Khách vãng lai / Ứng viên Huấn luyện viên)
-- **Secondary Actor:** Manager (Quản lý phòng gym duyệt hồ sơ - UC-55.1)
-- **Interface:** Web Portal Tuyển dụng Huấn luyện viên (`/dang-ky-pt` hoặc `/become-trainer`)
+- **Primary Actor:** Guest (Prospective Trainer Applicant)
+- **Secondary Actor:** Manager (Gym Manager reviewing application - UC-55.1)
+- **Interface:** Web Portal Trainer Application Screen (`/dang-ky-pt` or `/become-trainer`)
 - **Data Processing Overview:**
-  - Tiếp nhận thông tin hồ sơ ứng tuyển từ phía người dùng gửi lên (`POST /api/trainers/register`), bao gồm: Họ và tên (`fullName`), Địa chỉ email (`email`), Số điện thoại (`phone`), Mật khẩu khởi tạo (`password`), Ảnh chân dung/gương mặt (`avatarUrl`), Số CCCD/CMND (`identity_number`), Ảnh mặt trước CCCD (`identity_card_front`), Ảnh mặt sau CCCD (`identity_card_back`), Chuyên môn thế mạnh (`specialization`), Số năm kinh nghiệm (`experience_years`), Tiểu sử giới thiệu (`bio`), và danh sách các chứng chỉ / bằng cấp chuyên môn đính kèm (`certificates`).
-  - Kiểm tra tính hợp lệ dữ liệu đầu vào (ValidationPipe): định dạng email chuẩn RFC, định dạng số điện thoại Việt Nam (`/^(0|\+84)[3|5|7|8|9][0-9]{8}$/`), mật khẩu tối thiểu 6 ký tự, số năm kinh nghiệm không âm.
-  - Kiểm tra quy tắc nghiệp vụ tuyển dụng (Business Rules):
-    - **BR-013 (Trainer Onboarding):** Bắt buộc ứng viên phải tải lên tối thiểu 1 chứng chỉ thể hình hợp lệ (`certificates.length >= 1`).
-    - **BR-014 (Certificate Verification):** Mọi chứng chỉ mới gửi đều được thiết lập trạng thái ban đầu là `PENDING` (Chờ duyệt).
-    - **BR-Email-01 (Application Confirmation Notification):** Hệ thống tự động gửi email xác nhận đã tiếp nhận đơn đến email của ứng viên.
-  - Kiểm tra ràng buộc duy nhất (EX-03): Truy vấn kiểm tra email và số điện thoại đã tồn tại trên bất kỳ tài khoản nào trong cơ sở dữ liệu hay chưa. Nếu đã tồn tại, từ chối nộp đơn và ném lỗi `ConflictException`.
-  - Thực thi giao dịch cơ sở dữ liệu đồng bộ (Database Transaction):
-    - Mã hóa mật khẩu an toàn bằng `bcryptjs` (salt rounds = 10).
-    - Tạo bản ghi trên bảng `Account` với thông tin `email`, `phone`, `passwordHash`, `avatarUrl`, `status = ACTIVE`.
-    - Tạo bản ghi tương ứng trên bảng `Trainer` với `id = account.id`, `fullName`, `specialization`, `experience_years`, `bio`, `identity_number`, `identity_card_front`, `identity_card_back`, `approval_status = PENDING`.
-    - Tạo danh sách các bản ghi trên bảng `TrainerCertificate` với `trainerId = account.id`, `status = PENDING`.
-  - Gửi email xác nhận tiếp nhận hồ sơ tự động qua `MailService` tới địa chỉ email của ứng viên, thông báo hồ sơ đang ở trạng thái `PENDING` và thời gian phản hồi thẩm định dự kiến (3 - 5 ngày làm việc).
-  - Trả về thông báo thành công và dữ liệu hồ sơ vừa tạo cho phía Client.
+  - Receive application profile submission from the client (`POST /api/trainers/register`), including: Full Name (`fullName`), Email Address (`email`), Phone Number (`phone`), Initial Password (`password`), Portrait Avatar URL (`avatarUrl`), Citizen ID Number (`identity_number`), Front Citizen ID Image (`identity_card_front`), Back Citizen ID Image (`identity_card_back`), Specialization (`specialization`), Practical Experience Years (`experience_years`), Bio Narrative (`bio`), and Attached Professional Fitness Certificates (`certificates`).
+  - Validate input payload data integrity (ValidationPipe): standard RFC email format, valid Vietnamese phone number format (`/^(0|\+84)[3|5|7|8|9][0-9]{8}$/`), minimum password length of 6 characters, and non-negative experience years.
+  - Enforce business rules and onboarding policies:
+    - **BR-013 (Trainer Onboarding):** The applicant must attach at least one valid accredited fitness certificate (`certificates.length >= 1`).
+    - **BR-014 (Certificate Verification):** All newly submitted certificates are assigned an initial `PENDING` status awaiting review.
+    - **BR-100 (Application Confirmation Notification):** System automatically sends an application acknowledgment confirmation email to the applicant's email address.
+  - Enforce unique identifier constraints (EX-03): Query the database to verify whether the submitted email address or phone number already exists on any active account. If duplicate records exist, reject the submission and throw `ConflictException`.
+  - Execute atomic database transaction (`prisma.$transaction`):
+    - Hash the account password securely using `bcryptjs` (salt rounds = 10).
+    - Provision an `Account` record with `email`, `phone`, `passwordHash`, `avatarUrl`, and `status = ACTIVE`.
+    - Provision a linked `Trainer` record with `id = account.id`, `fullName`, `specialization`, `experience_years`, `bio`, `identity_number`, `identity_card_front`, `identity_card_back`, and `approval_status = PENDING`.
+    - Batch insert credential records into the `TrainerCertificate` table with `trainerId = account.id` and `status = PENDING`.
+  - Dispatch automated application confirmation notification email via `MailService` to the applicant's registered email, stating that the application is under `PENDING` review with an estimated response timeframe (3 - 5 business days).
+  - Return HTTP 201 Created response along with the newly created applicant record and confirmation message to the client.
 
 ---
 
 ## 3.11.2 Screen Layout
 
-*Figure 11: Màn hình Đăng ký Trở thành Huấn luyện viên (Trainer Application Page)*
+*Figure 11: Register To Become a Trainer Screen (Trainer Application Page)*
 
-Giao diện gồm banner tiêu đề giới thiệu cơ hội nghề nghiệp tại OmniGym cùng biểu mẫu đăng ký hồ sơ gồm 4 khu vực thông tin trực quan:
+The interface features an introductory career banner followed by a structured application form organized into four intuitive sections:
 
-- **Banner Giới thiệu (Hero Header):** Tiêu đề "Gia nhập đội ngũ Huấn luyện viên chuyên nghiệp OmniGym", mô tả ngắn gọn quyền lợi, môi trường làm việc và quy trình xét duyệt.
-- **Phần 1 - Thông tin cá nhân & Tài khoản:**
-  - Họ và tên: ô nhập văn bản bắt buộc (`fullName`).
-  - Email liên hệ & đăng nhập: ô nhập email bắt buộc (`email`), kiểm tra định dạng và cảnh báo trùng lặp.
-  - Số điện thoại: ô nhập số điện thoại bắt buộc (`phone`).
-  - Mật khẩu khởi tạo: ô nhập mật khẩu (`password`) kèm nút ẩn/hiện, tối thiểu 6 ký tự.
-  - Ảnh chân dung gương mặt (`avatarUrl`): ô tải/nhập đường dẫn ảnh chụp rõ mặt trực diện của ứng viên.
-- **Phần 2 - Xác thực định danh Căn cước công dân (CCCD):**
-  - Số CCCD/CMND: ô nhập số định danh cá nhân 12 chữ số (`identity_number`).
-  - Ảnh CCCD mặt trước: khung tải lên ảnh chụp mặt trước thẻ CCCD (`identity_card_front`).
-  - Ảnh CCCD mặt sau: khung tải lên ảnh chụp mặt sau thẻ CCCD (`identity_card_back`).
-- **Phần 3 - Chuyên môn & Kinh nghiệm:**
-  - Chuyên môn / Lĩnh vực huấn luyện: ô nhập chuyên môn (`specialization`).
-  - Số năm kinh nghiệm: ô nhập số nguyên (`experience_years`), tối thiểu 0.
-  - Tiểu sử / Giới thiệu bản thân: ô nhập nhiều dòng (`bio`).
-- **Phần 4 - Bằng cấp & Chứng chỉ thể hình (BR-013):**
-  - Khung tải lên tệp tin hỗ trợ kéo thả (drag & drop) hoặc chọn tệp (hỗ trợ JPG, PNG, WEBP, PDF, tối đa 5 MB).
-  - Với mỗi chứng chỉ thêm vào:
-    - Ô nhập Tên chứng chỉ (`certificate_name`): ví dụ "NASM Certified Personal Trainer".
-    - Ô nhập Tổ chức cấp (`issuingOrg`): ví dụ "National Academy of Sports Medicine".
-    - Ô chọn Ngày cấp (`issueDate`): date picker.
-    - Ô chọn Ngày hết hạn (`expiryDate`): date picker (tùy chọn).
-    - Nút "Xóa chứng chỉ": cho phép loại bỏ chứng chỉ đã chọn trước khi nộp.
-  - Nút "+ Thêm chứng chỉ khác": cho phép đính kèm thêm các bằng cấp khác.
-- **Nút "Nộp Hồ Sơ Đăng Ký":** Nút bấm chính (primary button) kích hoạt gửi toàn bộ hồ sơ, hiển thị trạng thái đang xử lý (loading spinner) khi đang tải dữ liệu lên máy chủ.
-- **Hộp thoại / Thông báo thành công (Modal / Alert):** Hiển thị sau khi nộp đơn thành công, chúc mừng ứng viên và nhắc nhở kiểm tra email để theo dõi tiến trình xét duyệt.
+- **Hero Header Banner:** Header displaying "Join OmniGym's Professional Personal Trainer Team", briefly summarizing career benefits, work environment, and application review process.
+- **Section 1 - Personal & Account Credentials:**
+  - Full Name: Required text input field (`fullName`).
+  - Email Address: Required email input field (`email`), validating format and checking duplicates.
+  - Phone Number: Required telephone input field (`phone`).
+  - Account Password: Required password input field (`password`) with show/hide toggle button, minimum 6 characters.
+  - Portrait Photo (`avatarUrl`): Upload frame or direct input field for applicant's clear front-facing portrait photograph.
+- **Section 2 - Citizen Identification (CCCD / ID Card):**
+  - Citizen ID Number: 12-digit national identification number input field (`identity_number`).
+  - Front ID Card Photo: Upload frame for the front side of the national citizen ID card (`identity_card_front`).
+  - Back ID Card Photo: Upload frame for the back side of the national citizen ID card (`identity_card_back`).
+- **Section 3 - Professional Background & Coaching Experience:**
+  - Coaching Specialization: Text input for key training specialties (`specialization`).
+  - Experience Years: Integer numeric input field (`experience_years`), minimum value 0.
+  - Biography / Self Introduction: Multiline text area (`bio`) for coaching philosophy, background, and achievements.
+- **Section 4 - Credentials & Fitness Certificates (BR-013):**
+  - Drag-and-drop or file picker upload container supporting JPG, PNG, WEBP, and PDF up to 5 MB per file.
+  - For each certificate added:
+    - Certificate Name (`certificate_name`): e.g., "NASM Certified Personal Trainer".
+    - Issuing Organization (`issuingOrg`): e.g., "National Academy of Sports Medicine".
+    - Issue Date (`issueDate`): Date picker.
+    - Expiry Date (`expiryDate`): Date picker (optional).
+    - "Remove Certificate" button: Allows removing an attached credential before final submission.
+  - "+ Add Another Certificate" button: Enables attaching multiple credential files.
+- **"Submit Application" Button:** Primary submission button triggering application upload, automatically showing a loading spinner while processing.
+- **Success Notification Modal / Alert:** Displayed upon successful submission, congratulating the candidate and advising them to check their email for review updates.
 
 ---
 
@@ -61,37 +61,37 @@ Giao diện gồm banner tiêu đề giới thiệu cơ hội nghề nghiệp t�
 
 ### Input Data
 
-| Data Name | Type | Required | Description |
-| :--- | :--- | :---: | :--- |
-| `fullName` | String | Có | Họ và tên đầy đủ của ứng viên Huấn luyện viên. |
-| `email` | String | Có | Địa chỉ email liên hệ và dùng làm tài khoản đăng nhập. |
-| `phone` | String | Có | Số điện thoại liên lạc cá nhân của ứng viên. |
-| `password` | String | Có | Mật khẩu tài khoản (tối thiểu 6 ký tự). |
-| `specialization` | String | Không | Chuyên môn thế mạnh huấn luyện (Gym, Giảm cân, Thể hình...). |
-| `experience_years` | Number | Không | Số năm kinh nghiệm làm huấn luyện viên thực tế (mặc định 0). |
-| `bio` | String | Không | Đoạn giới thiệu bản thân, phương pháp và thành tích huấn luyện. |
-| `certificates` | Array | Có | Danh sách chứng chỉ thể hình đính kèm (tối thiểu 1 chứng chỉ). |
-| `certificates[].certificate_name` | String | Có | Tên văn bằng / chứng chỉ thể hình. |
-| `certificates[].issuingOrg` | String | Có | Tổ chức uy tín cấp chứng chỉ (NASM, ACE, FISAF...). |
-| `certificates[].certificate_url` | String | Không | Đường dẫn ảnh / bản scan chứng chỉ đã tải lên lưu trữ. |
-| `certificates[].issueDate` | Date/String | Có | Ngày cấp bằng / chứng chỉ (YYYY-MM-DD). |
-| `certificates[].expiryDate` | Date/String | Không | Ngày hết hạn của chứng chỉ nếu có (YYYY-MM-DD). |
+| Data Name | Description |
+| :--- | :--- |
+| `fullName` | Full legal name of the Trainer applicant. |
+| `email` | Contact email address used as primary account login identifier. |
+| `phone` | Personal contact phone number of the applicant. |
+| `password` | Account authentication password (minimum 6 characters). |
+| `specialization` | Primary training specialization fields (Weight Loss, Hypertrophy, Calisthenics...). |
+| `experience_years` | Practical personal training experience in years (default 0). |
+| `bio` | Narrative bio summarizing coaching philosophy, background, and achievements. |
+| `certificates` | List of attached fitness credentials (minimum 1 valid certificate). |
+| `certificates[].certificate_name` | Title/Name of the fitness credential or certificate. |
+| `certificates[].issuingOrg` | Accredited institution issuing the credential (NASM, ACE, FISAF...). |
+| `certificates[].certificate_url` | Cloud storage URL of the uploaded certificate image/document scan. |
+| `certificates[].issueDate` | Official credential issuance date (YYYY-MM-DD). |
+| `certificates[].expiryDate` | Credential expiration date if applicable (YYYY-MM-DD). |
 
 ### Validation Rules
-- **BR-013:** Trường `certificates` phải là một danh sách chứa ít nhất 1 chứng chỉ hợp lệ.
-- **Định dạng Email:** Chuỗi email phải đúng định dạng chuẩn.
-- **Định dạng Số điện thoại:** Số điện thoại phải đúng chuẩn Việt Nam (`10 số, bắt đầu bằng 0 hoặc +84`).
-- **Độ dài Mật khẩu:** Mật khẩu tối thiểu 6 ký tự.
-- **Ràng buộc duy nhất (EX-03):** Email và Số điện thoại chưa từng tồn tại trong bảng `Account`.
+- **BR-013 (Accredited Certificate Constraint):** The `certificates` array must contain at least 1 valid certificate.
+- **Email Format:** Email must conform to standard RFC email format.
+- **Phone Number Format:** Phone number must conform to valid Vietnamese mobile standard (`10 digits, starting with 0 or +84`).
+- **Password Length:** Password must be at least 6 characters in length.
+- **Unique Constraint (EX-03):** Email address and phone number must not already exist in the `Account` table.
 
 ### Output Data
 
-| Data Name | Type | Description |
-| :--- | :--- | :--- |
-| `message` | String | Thông báo kết quả tiếp nhận hồ sơ thành công và nhắc nhở kiểm tra email. |
-| `data.trainerId` | UUID | Mã định danh tài khoản HLV vừa được tạo. |
-| `data.fullName` | String | Họ và tên HLV. |
-| `data.email` | String | Email HLV đã đăng ký. |
-| `data.phone` | String | Số điện thoại liên lạc. |
-| `data.approval_status` | String | Trạng thái xét duyệt ban đầu (`PENDING`). |
-| `data.certificatesCount` | Number | Số lượng chứng chỉ đã tiếp nhận đính kèm hồ sơ. |
+| Data Name | Description |
+| :--- | :--- |
+| `message` | Confirmation message stating application receipt and advising applicant to check email. |
+| `data.trainerId` | Unique identifier of the newly provisioned Trainer account. |
+| `data.fullName` | Full name of the applicant. |
+| `data.email` | Registered applicant email address. |
+| `data.phone` | Registered applicant phone number. |
+| `data.approval_status` | Initial application review status (`PENDING`). |
+| `data.certificatesCount` | Total count of certificates successfully received with the application. |

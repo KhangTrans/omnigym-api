@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_56_5_sequence
 title UC-56.5: View Gym Facility Detail
 
 actor "Manager" as User
@@ -6,11 +6,10 @@ participant "FacilityDetailPage" as Boundary
 participant "FacilitiesRouter" as Router
 participant "FacilitiesController" as Controller
 participant "FacilitiesService" as Service
-participant "PrismaService" as Repo
-participant "Facility" as Model
+participant ":FacilityRepository" as Repo
 database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Click on Equipment Item from Inventory List
+User -> Boundary : 1. Select Equipment from List
 activate User
 activate Boundary
 
@@ -23,33 +22,29 @@ activate Controller
 Controller -> Service : 4. getFacilityDetail(id)
 activate Service
 
-Service -> Repo : 5. facility.findUnique({ where: { id }, include: { managers: true } })
+Service -> Repo : 5. findFacilityDetail(id)
 activate Repo
-Repo -> Model : 5.1. Query Facility by ID with Manager Info
-activate Model
-Model -> DB : 5.1.1. Query Facility Record
+Repo -> DB : 5.1. Fetch Facility Details & Manager
 activate DB
-DB --> Model : 5.1.2. Return Record / Null
+DB --> Repo : 5.2. Return Result
 deactivate DB
-Model --> Repo : 5.1.3. Return Model Instance
-deactivate Model
-Repo --> Service : 5.2. Return Facility Entity / Null
+Repo --> Service : 5.3. Return Result
 deactivate Repo
 
-alt Facility Not Found or Soft-Deleted
-    Service --> Controller : 5.3. Throw NotFoundException ("Không tìm thấy thiết bị hoặc đã bị xóa")
-    Controller --> Router : 5.4. Return 404 Not Found
-    Router --> Boundary : 5.5. Forward Error Response
-    Boundary --> User : 5.6. Display Error Alert & Redirect to List
+alt Facility Not Found or Deleted
+    Service --> Controller : 5.4. Throw NotFoundException ("Không tìm thấy thiết bị hoặc đã bị xóa")
+    Controller --> Router : 5.5. Return 404 Not Found
+    Router --> Boundary : 5.6. Forward Error Response
+    Boundary --> User : 5.7. Display Error Alert
 else Facility Found
-    Service --> Controller : 6. Return FacilityDetailResponseDto (statusCode: 200, data: facility)
+    Service --> Controller : 6. Return FacilityDetailResponseDto
     deactivate Service
     Controller --> Router : 7. Return 200 OK (FacilityDetailResponseDto)
     deactivate Controller
     Router --> Boundary : 8. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 9. Render Equipment Profile, Technical Specs & Maintenance Schedule
+    Boundary --> User : 9. Render Equipment Specs & Schedule
     deactivate Boundary
     deactivate User
 end

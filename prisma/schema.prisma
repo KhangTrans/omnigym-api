@@ -139,6 +139,7 @@ model Package {
   id                 String              @id @default(dbgenerated("gen_random_uuid()")) @map("pkg_id") @db.Uuid
   name               String              @db.VarChar(100)
   type               package_type_enum
+  trainerTier        trainer_tier_enum?  @default(ALL) @map("trainer_tier")
   price              Decimal             @db.Decimal(12, 2)
   durationDays       Int                 @map("duration_days")
   totalSessions      Int                 @default(0) @map("total_sessions")
@@ -279,6 +280,7 @@ model Exercise {
   name                 String                 @db.VarChar(100)
   muscle_group         String                 @db.VarChar(50)
   equipment            String?                @db.VarChar(50)
+  level                String?                @default("Mới bắt đầu") @db.VarChar(50)
   videoUrl             String?                @map("video_url") @db.VarChar(255)
   instruction          String?
   isCustom             Boolean                @default(false) @map("is_custom")
@@ -626,6 +628,13 @@ enum gender_enum {
 enum package_type_enum {
   MEMBERSHIP
   PT
+}
+
+enum trainer_tier_enum {
+  ALL
+  JUNIOR
+  SENIOR
+  MASTER
 }
 
 enum payment_method_enum {
