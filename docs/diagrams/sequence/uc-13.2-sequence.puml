@@ -28,67 +28,66 @@ DTO -> DTO : 2.2. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
+opt Invalid DTO
     DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
     Router --> Boundary : 2.4. Return 400 Bad Request
     Boundary --> User : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
+end
 
-    Router -> Controller : 3. googleLogin(GoogleLoginDto)
-    activate Controller
+DTO --> Router : 2.6. Return Validated DTO
+deactivate DTO
 
-    Controller -> Service : 4. googleLogin(GoogleLoginDto)
-    activate Service
+Router -> Controller : 3. googleLogin(GoogleLoginDto)
+activate Controller
 
-    ' Xác thực Google ID Token
-    Service -> GoogleAPI : 5. verifyIdToken(idToken)
-    activate GoogleAPI
-    GoogleAPI --> Service : 5.1. Return Payload (email, name) / Null
-    deactivate GoogleAPI
+Controller -> Service : 4. googleLogin(GoogleLoginDto)
+activate Service
 
-    alt Token Invalid or Expired
-        Service --> Controller : 5.2. Throw UnauthorizedException ("Token Google không hợp lệ")
-        Controller --> Router : 5.3. Return 401 Unauthorized
-        Router --> Boundary : 5.4. Forward Error Response
-        Boundary --> User : 5.5. Display Google Auth Error Alert
-    else Token Valid
-        Service -> Repo : 6. findAccountByEmail(email)
+' Xác thực Google ID Token
+Service -> GoogleAPI : 5. verifyIdToken(idToken)
+activate GoogleAPI
+GoogleAPI --> Service : 5.1. Return Payload (email, name) / Null
+deactivate GoogleAPI
+
+alt Token Invalid or Expired
+    Service --> Controller : 5.2. Throw UnauthorizedException ("Token Google không hợp lệ")
+    Controller --> Router : 5.3. Return 401 Unauthorized
+    Router --> Boundary : 5.4. Forward Error Response
+    Boundary --> User : 5.5. Display Google Auth Error Alert
+else Token Valid
+    Service -> Repo : 6. findAccountByEmail(email)
+    activate Repo
+    Repo -> DB : 6.1. Query Account by Email
+    activate DB
+    DB --> Repo : 6.2. Return Result
+    deactivate DB
+    Repo --> Service : 6.3. Return Result
+    deactivate Repo
+
+    alt Account Not Found (Auto-Register New Google Account)
+        Service -> Repo : 7. createGoogleAccountTransaction(email, fullName)
         activate Repo
-        Repo -> DB : 6.1. Query Account by Email
+        Repo -> DB : 7.1. Insert Account & Customer
         activate DB
-        DB --> Repo : 6.2. Return Result
+        DB --> Repo : 7.2. Account Created
         deactivate DB
-        Repo --> Service : 6.3. Return Result
+        Repo --> Service : 7.3. Return New Account Profile
         deactivate Repo
-
-        alt Account Not Found (Auto-Register New Google Account)
-            Service -> Repo : 7. createGoogleAccountTransaction(email, fullName)
-            activate Repo
-            Repo -> DB : 7.1. Insert Account & Customer
-            activate DB
-            DB --> Repo : 7.2. Account Created
-            deactivate DB
-            Repo --> Service : 7.3. Return New Account Profile
-            deactivate Repo
-        end
-
-        Service -> Service : 8. Generate JWT AccessToken & RefreshToken
-        activate Service
-        deactivate Service
-
-        Service --> Controller : 9. Return LoginResponseDto (tokens, user)
-        deactivate Service
-        Controller --> Router : 10. Return 200 OK (LoginResponseDto)
-        deactivate Controller
-        Router --> Boundary : 11. Forward JSON Response
-        deactivate Router
-
-        Boundary --> User : 12. Store Tokens & Redirect to Dashboard
-        deactivate Boundary
-        deactivate User
     end
+
+    Service -> Service : 8. Generate JWT AccessToken & RefreshToken
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 9. Return LoginResponseDto (tokens, user)
+    deactivate Service
+    Controller --> Router : 10. Return 200 OK (LoginResponseDto)
+    deactivate Controller
+    Router --> Boundary : 11. Forward JSON Response
+    deactivate Router
+
+    Boundary --> User : 12. Store Tokens & Redirect to Dashboard
+    deactivate Boundary
+    deactivate User
 end
 @enduml

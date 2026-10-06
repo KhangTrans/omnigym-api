@@ -31,49 +31,48 @@ DTO -> DTO : 2.2. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
+opt Invalid DTO
     DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
     Router --> Boundary : 2.4. Return 400 Bad Request
     Boundary --> Admin : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. createGymInfo(CreateGymInfoDto, userId, ip)
-    activate Controller
-
-    Controller -> Service : 4. createGymInfo(CreateGymInfoDto, userId, ip)
-    activate Service
-
-    Service -> Repo : 5. findFirstGymInfo()
-    activate Repo
-    Repo -> DB : 5.1. Check Existing Gym Record
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Result
-    deactivate Repo
-
-    Service -> Repo : 6. createGymInfo(data)
-    activate Repo
-    Repo -> DB : 6.1. Insert Gym Information
-    activate DB
-    DB --> Repo : 6.2. Return Result
-    deactivate DB
-    Repo --> Service : 6.3. Return Created Record
-    deactivate Repo
-
-    Service --> Controller : 7. Return GymInfoActionResponseDto
-    deactivate Service
-    Controller --> Router : 8. Return 201 Created
-    deactivate Controller
-    Router --> Boundary : 9. Forward JSON Response
-    deactivate Router
-
-    Boundary --> Admin : 10. Display Success Toast
-    deactivate Boundary
-    deactivate Admin
 end
+
+DTO --> Router : 2.6. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 3. createGymInfo(CreateGymInfoDto, userId, ip)
+activate Controller
+
+Controller -> Service : 4. createGymInfo(CreateGymInfoDto, userId, ip)
+activate Service
+
+Service -> Repo : 5. findFirstGymInfo()
+activate Repo
+Repo -> DB : 5.1. Check Existing Gym Record
+activate DB
+DB --> Repo : 5.2. Return Result
+deactivate DB
+Repo --> Service : 5.3. Return Result
+deactivate Repo
+
+Service -> Repo : 6. createGymInfo(data)
+activate Repo
+Repo -> DB : 6.1. Insert Gym Information
+activate DB
+DB --> Repo : 6.2. Return Result
+deactivate DB
+Repo --> Service : 6.3. Return Created Record
+deactivate Repo
+
+Service --> Controller : 7. Return GymInfoActionResponseDto
+deactivate Service
+Controller --> Router : 8. Return 201 Created
+deactivate Controller
+Router --> Boundary : 9. Forward JSON Response
+deactivate Router
+
+Boundary --> Admin : 10. Display Success Toast
+deactivate Boundary
+deactivate Admin
 
 @enduml

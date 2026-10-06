@@ -28,88 +28,90 @@ end
 Boundary -> Router : 2. POST /api/trainers/register
 activate Router
 
-Router -> DTO : 2.1. Bind & Validate DTO
+Router -> DTO : 2.1. new RegisterTrainerDto(data)
 activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-alt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> User : 2.4. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.5. Validated RegisterTrainerDto
-    deactivate DTO
+opt Invalid DTO
+    DTO --> Router : 2.3. Return Validation Errors
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
+end
 
-    Router -> Controller : 3. registerTrainer(RegisterTrainerDto)
-    activate Controller
+DTO --> Router : 2.6. Return Validated DTO
+deactivate DTO
 
-    Controller -> Service : 4. registerTrainer(RegisterTrainerDto)
-    activate Service
+Router -> Controller : 3. registerTrainer(RegisterTrainerDto)
+activate Controller
 
-    ' Kiểm tra OTP email
-    Service -> Redis : 5. Get Cached OTP
-    activate Redis
-    Redis --> Service : 5.1. Return OTP
-    deactivate Redis
+Controller -> Service : 4. registerTrainer(RegisterTrainerDto)
+activate Service
 
-    alt OTP Invalid or Expired
-        Service --> Controller : 5.2. Throw BadRequestException ("Mã OTP không hợp lệ")
-        Controller --> Router : 5.3. Return 400 Bad Request
-        Router --> Boundary : 5.4. Display OTP Error Alert
+' Kiểm tra OTP email
+Service -> Redis : 5. Get Cached OTP
+activate Redis
+Redis --> Service : 5.1. Return OTP
+deactivate Redis
+
+alt OTP Invalid or Expired
+    Service --> Controller : 5.2. Throw BadRequestException ("Mã OTP không hợp lệ")
+    Controller --> Router : 5.3. Return 400 Bad Request
+    Router --> Boundary : 5.4. Display OTP Error Alert
+end
+
+' Kiểm tra trùng lặp email / phone
+Service -> Repo : 6. findAccountByEmailOrPhone(email, phone)
+activate Repo
+Repo -> DB : 6.1. Check Duplicate Account
+activate DB
+DB --> Repo : 6.2. Return Account / Null
+deactivate DB
+Repo --> Service : 6.3. Return Result
+deactivate Repo
+
+alt Email or Phone Already Exists
+    Service --> Controller : 6.4. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 6.5. Return 409 Conflict
+    Router --> Boundary : 6.6. Display Duplicate Conflict Alert
+else Eligible To Register
+    opt Has Base64 Images
+        Service -> Cloudinary : 7. uploadImage(base64, folder)
+        activate Cloudinary
+        Cloudinary --> Service : 7.1. Return Secure Image URLs
+        deactivate Cloudinary
     end
 
-    ' Kiểm tra trùng lặp email / phone
-    Service -> Repo : 6. findAccountByEmailOrPhone(email, phone)
+    Service -> Service : 8. Hash Password with bcrypt
+    activate Service
+    deactivate Service
+
+    ' Lưu Account, Trainer, Certificates
+    Service -> Repo : 9. createTrainerAccountTransaction(accountData, trainerData, certsData)
     activate Repo
-    Repo -> DB : 6.1. Check Duplicate Account
+    Repo -> DB : 9.1. Save Account, Trainer & Certificates
     activate DB
-    DB --> Repo : 6.2. Return Account / Null
+    DB --> Repo : 9.2. Transaction Success
     deactivate DB
-    Repo --> Service : 6.3. Return Result
+    Repo --> Service : 9.3. Return Created Profile
     deactivate Repo
 
-    alt Email or Phone Already Exists
-        Service --> Controller : 6.4. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
-        Controller --> Router : 6.5. Return 409 Conflict
-        Router --> Boundary : 6.6. Display Duplicate Conflict Alert
-    else Eligible To Register
-        opt Has Base64 Images
-            Service -> Cloudinary : 7. uploadImage(base64, folder)
-            activate Cloudinary
-            Cloudinary --> Service : 7.1. Return Secure Image URLs
-            deactivate Cloudinary
-        end
+    Service -> Mailer : 10. sendTrainerApplicationConfirmationMail(email, fullName)
+    activate Mailer
+    Mailer --> Service : 10.1. Email Dispatched
+    deactivate Mailer
 
-        Service -> Service : 8. Hash Password with bcrypt
-        activate Service
-        deactivate Service
+    Service --> Controller : 11. Return RegisterTrainerResponseDto
+    deactivate Service
+    Controller --> Router : 12. Return 201 Created
+    deactivate Controller
+    Router --> Boundary : 13. Forward JSON Response
+    deactivate Router
 
-        ' Lưu Account, Trainer, Certificates
-        Service -> Repo : 9. createTrainerAccountTransaction(accountData, trainerData, certsData)
-        activate Repo
-        Repo -> DB : 9.1. Save Account, Trainer & Certificates
-        activate DB
-        DB --> Repo : 9.2. Transaction Success
-        deactivate DB
-        Repo --> Service : 9.3. Return Created Profile
-        deactivate Repo
-
-        Service -> Mailer : 10. sendTrainerApplicationConfirmationMail(email, fullName)
-        activate Mailer
-        Mailer --> Service : 10.1. Email Dispatched
-        deactivate Mailer
-
-        Service --> Controller : 11. Return RegisterTrainerResponseDto
-        deactivate Service
-        Controller --> Router : 12. Return 201 Created
-        deactivate Controller
-        Router --> Boundary : 13. Forward JSON Response
-        deactivate Router
-
-        Boundary --> User : 14. Display Success Modal
-        deactivate Boundary
-        deactivate User
-    end
+    Boundary --> User : 14. Display Success Modal
+    deactivate Boundary
+    deactivate User
 end
 
 @enduml

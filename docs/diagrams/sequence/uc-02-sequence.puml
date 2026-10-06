@@ -33,60 +33,59 @@ DTO -> DTO : 2.2. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
+opt Invalid DTO
     DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
     Router --> Boundary : 2.4. Return 400 Bad Request
     Boundary --> User : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
+end
 
-    Router -> Controller : 3. forgotPassword(ForgotPasswordDto)
-    activate Controller
+DTO --> Router : 2.6. Return Validated DTO
+deactivate DTO
 
-    Controller -> Service : 4. forgotPassword(ForgotPasswordDto)
+Router -> Controller : 3. forgotPassword(ForgotPasswordDto)
+activate Controller
+
+Controller -> Service : 4. forgotPassword(ForgotPasswordDto)
+activate Service
+
+Service -> Repo : 5. findAccountByEmail(email)
+activate Repo
+Repo -> DB : 5.1. Query Account by Email
+activate DB
+DB --> Repo : 5.2. Return Result
+deactivate DB
+Repo --> Service : 5.3. Return Result
+deactivate Repo
+
+alt Account Not Found
+    Service --> Controller : 5.4. Throw NotFoundException ("Email không tồn tại trong hệ thống")
+    Controller --> Router : 5.5. Return 404 Not Found
+    Router --> Boundary : 5.6. Forward Error Response
+    Boundary --> User : 5.7. Display Error Alert
+else Account Found
+    Service -> Service : 6. Generate 6-Digit OTP Code
     activate Service
+    deactivate Service
 
-    Service -> Repo : 5. findAccountByEmail(email)
-    activate Repo
-    Repo -> DB : 5.1. Query Account by Email
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Result
-    deactivate Repo
+    Service -> Redis : 7. set(`forgot_otp:${email}`, otp, ttl=600)
+    activate Redis
+    Redis --> Service : 7.1. OTP Saved
+    deactivate Redis
 
-    alt Account Not Found
-        Service --> Controller : 5.4. Throw NotFoundException ("Email không tồn tại trong hệ thống")
-        Controller --> Router : 5.5. Return 404 Not Found
-        Router --> Boundary : 5.6. Forward Error Response
-        Boundary --> User : 5.7. Display Error Alert
-    else Account Found
-        Service -> Service : 6. Generate 6-Digit OTP Code
-        activate Service
-        deactivate Service
+    Service -> Mailer : 8. sendResetPasswordOtpMail(email, otp)
+    activate Mailer
+    Mailer --> Service : 8.1. Email Sent
+    deactivate Mailer
 
-        Service -> Redis : 7. set(`forgot_otp:${email}`, otp, ttl=600)
-        activate Redis
-        Redis --> Service : 7.1. OTP Saved
-        deactivate Redis
+    Service --> Controller : 9. Return ApiResponseDto ("Mã OTP đã được gửi đến email")
+    deactivate Service
+    Controller --> Router : 10. Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 11. Forward JSON Response
+    deactivate Router
 
-        Service -> Mailer : 8. sendResetPasswordOtpMail(email, otp)
-        activate Mailer
-        Mailer --> Service : 8.1. Email Sent
-        deactivate Mailer
-
-        Service --> Controller : 9. Return ApiResponseDto ("Mã OTP đã được gửi đến email")
-        deactivate Service
-        Controller --> Router : 10. Return 200 OK
-        deactivate Controller
-        Router --> Boundary : 11. Forward JSON Response
-        deactivate Router
-
-        Boundary --> User : 12. Display OTP Input Form & Start Countdown
-        deactivate Boundary
-        deactivate User
-    end
+    Boundary --> User : 12. Display OTP Input Form & Start Countdown
+    deactivate Boundary
+    deactivate User
 end
 @enduml
