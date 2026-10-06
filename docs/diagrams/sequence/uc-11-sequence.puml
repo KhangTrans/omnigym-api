@@ -28,88 +28,88 @@ end
 Boundary -> Router : 2. POST /api/trainers/register
 activate Router
 
-Router -> DTO : 2.1. new RegisterTrainerDto(data)
+Router -> DTO : 3. new RegisterTrainerDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
 opt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Input Validation Errors
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 2.6. Return Validated DTO
+DTO --> Router : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 3. registerTrainer(RegisterTrainerDto)
+Router -> Controller : 6. registerTrainer(RegisterTrainerDto)
 activate Controller
 
-Controller -> Service : 4. registerTrainer(RegisterTrainerDto)
+Controller -> Service : 7. registerTrainer(RegisterTrainerDto)
 activate Service
 
 ' Kiểm tra OTP email
-Service -> Redis : 5. Get Cached OTP
+Service -> Redis : 8. Get Cached OTP
 activate Redis
-Redis --> Service : 5.1. Return OTP
+Redis --> Service : 8.1. Return OTP
 deactivate Redis
 
 alt OTP Invalid or Expired
-    Service --> Controller : 5.2. Throw BadRequestException ("Mã OTP không hợp lệ")
-    Controller --> Router : 5.3. Return 400 Bad Request
-    Router --> Boundary : 5.4. Display OTP Error Alert
+    Service --> Controller : 8.2. Throw BadRequestException ("Mã OTP không hợp lệ")
+    Controller --> Router : 8.3. Return 400 Bad Request
+    Router --> Boundary : 8.4. Display OTP Error Alert
 end
 
 ' Kiểm tra trùng lặp email / phone
-Service -> Repo : 6. findAccountByEmailOrPhone(email, phone)
+Service -> Repo : 9. findAccountByEmailOrPhone(email, phone)
 activate Repo
-Repo -> DB : 6.1. Check Duplicate Account
+Repo -> DB : 9.1. Check Duplicate Account
 activate DB
-DB --> Repo : 6.2. Return Account / Null
+DB --> Repo : 9.2. Return Account / Null
 deactivate DB
-Repo --> Service : 6.3. Return Result
+Repo --> Service : 9.3. Return Result
 deactivate Repo
 
 alt Email or Phone Already Exists
-    Service --> Controller : 6.4. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
-    Controller --> Router : 6.5. Return 409 Conflict
-    Router --> Boundary : 6.6. Display Duplicate Conflict Alert
+    Service --> Controller : 9.4. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 9.5. Return 409 Conflict
+    Router --> Boundary : 9.6. Display Duplicate Conflict Alert
 else Eligible To Register
     opt Has Base64 Images
-        Service -> Cloudinary : 7. uploadImage(base64, folder)
+        Service -> Cloudinary : 10. uploadImage(base64, folder)
         activate Cloudinary
-        Cloudinary --> Service : 7.1. Return Secure Image URLs
+        Cloudinary --> Service : 10.1. Return Secure Image URLs
         deactivate Cloudinary
     end
 
-    Service -> Service : 8. Hash Password with bcrypt
+    Service -> Service : 11. Hash Password with bcrypt
     activate Service
     deactivate Service
 
     ' Lưu Account, Trainer, Certificates
-    Service -> Repo : 9. createTrainerAccountTransaction(accountData, trainerData, certsData)
+    Service -> Repo : 12. createTrainerAccountTransaction(accountData, trainerData, certsData)
     activate Repo
-    Repo -> DB : 9.1. Save Account, Trainer & Certificates
+    Repo -> DB : 12.1. Save Account, Trainer & Certificates
     activate DB
-    DB --> Repo : 9.2. Transaction Success
+    DB --> Repo : 12.2. Transaction Success
     deactivate DB
-    Repo --> Service : 9.3. Return Created Profile
+    Repo --> Service : 12.3. Return Created Profile
     deactivate Repo
 
-    Service -> Mailer : 10. sendTrainerApplicationConfirmationMail(email, fullName)
+    Service -> Mailer : 13. sendTrainerApplicationConfirmationMail(email, fullName)
     activate Mailer
-    Mailer --> Service : 10.1. Email Dispatched
+    Mailer --> Service : 13.1. Email Dispatched
     deactivate Mailer
 
-    Service --> Controller : 11. Return RegisterTrainerResponseDto
+    Service --> Controller : 14. Return RegisterTrainerResponseDto
     deactivate Service
-    Controller --> Router : 12. Return 201 Created
+    Controller --> Router : 15. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 13. Forward JSON Response
+    Router --> Boundary : 16. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 14. Display Success Modal
+    Boundary --> User : 17. Display Success Modal
     deactivate Boundary
     deactivate User
 end

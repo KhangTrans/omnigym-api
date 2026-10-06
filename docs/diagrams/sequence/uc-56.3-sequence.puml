@@ -24,59 +24,59 @@ end
 Boundary -> Router : 2. POST /api/facilities
 activate Router
 
-Router -> DTO : 2.1. new CreateFacilityDto(data)
+Router -> DTO : 3. new CreateFacilityDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
 opt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Input Validation Errors
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 2.6. Return Validated DTO
+DTO --> Router : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 3. createFacility(CreateFacilityDto, userId)
+Router -> Controller : 6. createFacility(CreateFacilityDto, userId)
 activate Controller
 
-Controller -> Service : 4. createFacility(CreateFacilityDto, userId)
+Controller -> Service : 7. createFacility(CreateFacilityDto, userId)
 activate Service
 
-Service -> Repo : 5. findBySerialNumber(serialNumber)
+Service -> Repo : 8. findBySerialNumber(serialNumber)
 activate Repo
-Repo -> DB : 5.1. Check Duplicate Serial Number
+Repo -> DB : 8.1. Check Duplicate Serial Number
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 8.2. Return Result
 deactivate DB
-Repo --> Service : 5.3. Return Result
+Repo --> Service : 8.3. Return Result
 deactivate Repo
 
 alt Serial Number Already Exists
-    Service --> Controller : 5.4. Throw BadRequestException ("Mã sê-ri thiết bị đã tồn tại")
-    Controller --> Router : 5.5. Return 400 Bad Request
-    Router --> Boundary : 5.6. Forward Error Response
-    Boundary --> User : 5.7. Display Duplicate Serial Alert
+    Service --> Controller : 8.4. Throw BadRequestException ("Mã sê-ri thiết bị đã tồn tại")
+    Controller --> Router : 8.5. Return 400 Bad Request
+    Router --> Boundary : 8.6. Forward Error Response
+    Boundary --> User : 8.7. Display Duplicate Serial Alert
 else Serial Number Unique
-    Service -> Repo : 6. create(data)
+    Service -> Repo : 9. create(data)
     activate Repo
-    Repo -> DB : 6.1. Insert Facility Record
+    Repo -> DB : 9.1. Insert Facility Record
     activate DB
-    DB --> Repo : 6.2. Return Result
+    DB --> Repo : 9.2. Return Result
     deactivate DB
-    Repo --> Service : 6.3. Return Created Facility
+    Repo --> Service : 9.3. Return Created Facility
     deactivate Repo
 
-    Service --> Controller : 7. Return FacilityActionResponseDto
+    Service --> Controller : 10. Return FacilityActionResponseDto
     deactivate Service
-    Controller --> Router : 8. Return 201 Created
+    Controller --> Router : 11. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 9. Forward JSON Response
+    Router --> Boundary : 12. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 10. Display Success Toast & Refresh Table
+    Boundary --> User : 13. Display Success Toast & Refresh Table
     deactivate Boundary
     deactivate User
 end

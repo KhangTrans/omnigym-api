@@ -24,53 +24,53 @@ end
 Boundary -> Router : 2. PUT /api/auth/change-password
 activate Router
 
-Router -> DTO : 2.1. new ChangePasswordDto(data)
+Router -> DTO : 3. new ChangePasswordDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
 opt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Input Validation Errors
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 2.6. Return Validated DTO
+DTO --> Router : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 3. changePassword(ChangePasswordDto, userId)
+Router -> Controller : 6. changePassword(ChangePasswordDto, userId)
 activate Controller
 
-Controller -> Service : 4. changePassword(userId, ChangePasswordDto)
+Controller -> Service : 7. changePassword(userId, ChangePasswordDto)
 activate Service
 
-Service -> Service : 5. Validate & Hash New Password
+Service -> Service : 8. Validate & Hash New Password
 activate Service
 deactivate Service
 
-Service -> Repo : 6. updatePassword(userId, oldPassword, newPasswordHash)
+Service -> Repo : 9. updatePassword(userId, oldPassword, newPasswordHash)
 activate Repo
-Repo -> DB : 6.1. Update Account Password
+Repo -> DB : 9.1. Update Account Password
 activate DB
-DB --> Repo : 6.2. Return Result
+DB --> Repo : 9.2. Return Result
 deactivate DB
-Repo --> Service : 6.3. Return Result
+Repo --> Service : 9.3. Return Result
 deactivate Repo
 
 alt Password Update Failed (Mật khẩu cũ không đúng)
-    Service --> Controller : 6.4. Throw BadRequestException ("Mật khẩu hiện tại không chính xác")
-    Controller --> Router : 6.5. Return 400 Bad Request
-    Router --> Boundary : 6.6. Forward Error Response
-    Boundary --> User : 6.7. Display Error Alert
+    Service --> Controller : 9.4. Throw BadRequestException ("Mật khẩu hiện tại không chính xác")
+    Controller --> Router : 9.5. Return 400 Bad Request
+    Router --> Boundary : 9.6. Forward Error Response
+    Boundary --> User : 9.7. Display Error Alert
 else Password Updated Successfully
-    Service --> Controller : 7. Return ApiResponseDto ("Đổi mật khẩu thành công")
+    Service --> Controller : 10. Return ApiResponseDto ("Đổi mật khẩu thành công")
     deactivate Service
-    Controller --> Router : 8. Return 200 OK (ApiResponseDto)
+    Controller --> Router : 11. Return 200 OK (ApiResponseDto)
     deactivate Controller
-    Router --> Boundary : 9. Forward JSON Response
+    Router --> Boundary : 12. Forward JSON Response
     deactivate Router
-    Boundary --> User : 10. Show Success Toast & Require Relogin
+    Boundary --> User : 13. Show Success Toast & Require Relogin
     deactivate Boundary
     deactivate User
 end
