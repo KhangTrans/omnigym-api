@@ -637,7 +637,7 @@ export class CheckInService {
       }
 
       const gateName = log.staff
-        ? `Quầy Lễ Tân (${log.staff.fullName})`
+        ? 'Quầy Lễ Tân'
         : 'Cổng Tự Động Turnstile #1';
 
       return {
