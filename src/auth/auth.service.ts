@@ -123,8 +123,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -340,8 +343,18 @@ export class AuthService {
 
     // 2. Kiểm tra refresh token có khớp với token đang lưu trong Redis không
     const redisKey = `auth:refresh_token:${payload.sub}`;
-    const storedToken = await this.redisService.get<string>(redisKey);
-    if (!storedToken || storedToken !== refreshToken) {
+    const prevRedisKey = `auth:prev_refresh_token:${payload.sub}`;
+    const [storedToken, prevStoredToken] = await Promise.all([
+      this.redisService.get<string>(redisKey),
+      this.redisService.get<string>(prevRedisKey),
+    ]);
+
+    // Hỗ trợ Grace Period: Chấp nhận cả refresh token hiện tại hoặc refresh token ngay trước đó (trong vòng 60s)
+    // nhằm giải quyết triệt để race condition khi nhiều API gọi refresh đồng thời lúc tab được mở lại
+    const isCurrentValid = storedToken && storedToken === refreshToken;
+    const isPrevGraceValid = prevStoredToken && prevStoredToken === refreshToken;
+
+    if (!isCurrentValid && !isPrevGraceValid) {
       throw new UnauthorizedException(
         'Refresh token đã bị thu hồi hoặc không hợp lệ.',
       );
@@ -358,7 +371,10 @@ export class AuthService {
     const { accessToken, refreshToken: newRefreshToken } =
       await this.generateTokens(newPayload);
 
-    // 4. Cập nhật refresh token mới vào Redis
+    // 4. Cập nhật refresh token mới vào Redis và lưu token cũ vào prev key (TTL 60s grace period)
+    if (storedToken) {
+      await this.redisService.set(prevRedisKey, storedToken, 60);
+    }
     await this.redisService.set(
       redisKey,
       newRefreshToken,
@@ -375,7 +391,11 @@ export class AuthService {
   // ─── Logout ──────────────────────────────────────────────────────────────────
   async logout(userId: string) {
     const redisKey = `auth:refresh_token:${userId}`;
-    await this.redisService.del(redisKey);
+    const prevRedisKey = `auth:prev_refresh_token:${userId}`;
+    await Promise.all([
+      this.redisService.del(redisKey),
+      this.redisService.del(prevRedisKey),
+    ]);
     return { message: 'Đăng xuất thành công!' };
   }
 
@@ -722,8 +742,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -924,8 +947,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -1082,8 +1108,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 

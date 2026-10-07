@@ -1,0 +1,79 @@
+@startuml uc_01_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+
+' --- NEXT.JS CLIENT PAGES ---
+class RegisterPage {
+    -email: string
+    -password: string
+    -confirmPassword: string
+    -fullName: string
+    -phoneNumber: string
+    -isLoading: boolean
+    +handleSubmit(e: FormEvent): Promise<void>
+    +validateForm(): boolean
+    +showToast(message: string, type: string): void
+}
+
+' --- ROUTERS ---
+class AuthRouter <<Router>> {
+    -_authController: AuthController
+    +postRegister(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class AuthController <<Controller>> {
+    -_authService: AuthService
+    +register(dto: RegisterDto): Promise<RegisterResponseDto>
+}
+
+' --- SERVICES ---
+class AuthService <<Service>> {
+    -_accountRepository: AccountRepository
+    -_mailService: MailService
+    +register(dto: RegisterDto): Promise<RegisterResponseDto>
+}
+
+class MailService <<Service>> {
+    +sendWelcomeEmail(email: string, fullName: string): Promise<void>
+}
+
+' --- REPOSITORIES ---
+class AccountRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findAccountByEmailOrPhone(email: string, phone: string): Promise<any>
+    +createAccountWithCustomer(accountData: any, customerData: any): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RegisterDto <<DTO>> {
+    +email: string
+    +password: string
+    +fullName?: string
+    +phoneNumber: string
+}
+
+class RegisterResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: object
+}
+
+' --- RELATIONSHIPS ---
+RegisterPage ..> AuthRouter : calls POST /api/auth/register
+AuthRouter --> AuthController : invokes
+AuthController --> AuthService : delegates
+AuthService --> AccountRepository : persists data
+AuthService --> MailService : sends welcome email
+
+AuthRouter ..> RegisterDto
+AuthController ..> RegisterDto
+AuthController ..> RegisterResponseDto
+AuthService ..> RegisterDto
+AuthService ..> RegisterResponseDto
+
+@enduml

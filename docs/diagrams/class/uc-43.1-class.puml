@@ -7,7 +7,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 
 ' --- NEXT.JS UI PAGES ---
-class TrainerProfileEdit {
+class TrainerProfileEditPage {
     -fullName: string
     -phone: string
     -experienceYears: number
@@ -22,26 +22,13 @@ class TrainerProfileEdit {
     -submitting: boolean
     +handleSubmit(e: FormEvent): Promise<void>
     +handleAvatarFile(e: ChangeEvent): Promise<void>
+    +triggerToast(msg: string): void
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
     -trainersController: TrainersController
-    +patchProfile(req: Request, res: Response): Promise<void>
-}
-
-' --- PIPES ---
-class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): Promise<any>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    +patchProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
 }
 
 ' --- CONTROLLERS ---
@@ -52,7 +39,7 @@ class TrainersController <<Controller>> {
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -prisma: PrismaService
+    -trainerRepository: TrainerRepository
     -cloudinaryService: CloudinaryService
     -logger: Logger
     +updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
@@ -62,10 +49,12 @@ class CloudinaryService <<Service>> {
     +uploadImage(fileData: string, folder: string): Promise<string>
 }
 
-class PrismaService <<Service>> {
-    +trainer: TrainerDelegate
-    +account: AccountDelegate
-    +$transaction(fn: Function): Promise<any>
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -prisma: PrismaService
+    +findById(id: string): Promise<Trainer | null>
+    +findByPhone(phone: string): Promise<Account | null>
+    +updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
 }
 
 ' --- DTOs ---
@@ -116,32 +105,35 @@ class Account <<Model>> {
     +status: account_status_enum
 }
 
-enum trainer_status_enum {
+enum trainer_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
 }
 
-enum account_status_enum {
+enum account_status_enum <<enumeration>> {
     ACTIVE
     LOCKED
 }
 
 ' --- RELATIONSHIPS ---
-TrainerProfileEdit ..> TrainersRouter : "gửi PATCH /api/trainers/profile"
-TrainersRouter ..> ValidationPipe : "kiểm tra dữ liệu"
-TrainersRouter ..> JwtAuthGuard : "xác thực token"
-TrainersRouter ..> RolesGuard : "kiểm tra quyền TRAINER"
-TrainersRouter --> TrainersController : "chuyển tiếp request"
-TrainersController ..> UpdateTrainerProfileDto : "nhận payload"
-TrainersController --> TrainersService : "gọi nghiệp vụ"
-TrainersService --> CloudinaryService : "tải ảnh đại diện"
-TrainersService --> PrismaService : "thực thi giao dịch"
-PrismaService --> Trainer : "cập nhật thông tin HLV"
-PrismaService --> Account : "cập nhật thông tin tài khoản"
+TrainerProfileEditPage --> TrainersRouter
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> CloudinaryService
+TrainersService --> TrainerRepository
+TrainerRepository --> Trainer
+TrainerRepository --> Account
 
-Trainer "1" -- "1" Account : "quan hệ 1-1"
-Trainer --> trainer_status_enum
-Account --> account_status_enum
+Trainer "1" -- "1" Account
+Trainer ..> trainer_status_enum
+Account ..> account_status_enum
+
+TrainersRouter ..> UpdateTrainerProfileDto
+TrainersRouter ..> TrainerProfileResponseDto
+TrainersController ..> UpdateTrainerProfileDto
+TrainersController ..> TrainerProfileResponseDto
+TrainersService ..> UpdateTrainerProfileDto
+TrainersService ..> TrainerProfileResponseDto
 
 @enduml

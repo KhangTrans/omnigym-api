@@ -1,8 +1,10 @@
-@startuml
+@startuml uc_15_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class ChangePasswordPage {
@@ -16,40 +18,33 @@ class ChangePasswordPage {
 
 ' --- ROUTERS ---
 class AuthRouter <<Router>> {
-    -authController: AuthController
+    -_authController: AuthController
     +putChangePassword(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
-    -authService: AuthService
+    -_authService: AuthService
     +changePassword(dto: ChangePasswordDto, userId: string): Promise<ApiResponseDto>
 }
 
 ' --- SERVICES ---
 class AuthService <<Service>> {
-    -prisma: PrismaService
+    -_accountRepository: AccountRepository
     +changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    +account: AccountDelegate
+' --- REPOSITORIES ---
+class AccountRepository <<Repository>> {
+    -_prisma: PrismaService
+    +updatePassword(userId: string, oldPassword: string, newPasswordHash: string): Promise<boolean>
 }
 
-' --- MODELS ---
-class Account <<Model>> {
-    +id: string
-    +email: string
-    +password: string
-    +status: account_status_enum
-    +updatedAt: Date
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class ChangePasswordDto <<DTO>> {
     +oldPassword: string
     +newPassword: string
+    +confirmPassword: string
 }
 
 class ApiResponseDto <<DTO>> {
@@ -57,25 +52,16 @@ class ApiResponseDto <<DTO>> {
     +message: string
 }
 
-' --- ENUMS ---
-enum account_status_enum <<enumeration>> {
-    ACTIVE
-    INACTIVE
-    LOCKED
-}
-
 ' --- RELATIONSHIPS ---
-ChangePasswordPage ..> AuthRouter : invokes
-AuthRouter --> AuthController
-AuthController --> AuthService
-AuthService --> PrismaService
-PrismaService ..> Account
-Account o-- account_status_enum
+ChangePasswordPage ..> AuthRouter : invokes PUT /api/auth/change-password
+AuthRouter --> AuthController : invokes
+AuthController --> AuthService : delegates
+AuthService --> AccountRepository : persists data
 
 AuthRouter ..> ChangePasswordDto
 AuthController ..> ChangePasswordDto
-AuthService ..> ChangePasswordDto
 AuthController ..> ApiResponseDto
+AuthService ..> ChangePasswordDto
 AuthService ..> ApiResponseDto
 
 @enduml

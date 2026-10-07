@@ -4,72 +4,72 @@
 
 - **Interface:** Management Dashboard Interface (Web Admin / Manager Portal)
 - **Data Processing Overview:**
-  - Xác thực phiên làm việc và kiểm tra phân quyền người dùng (chỉ cho phép các vai trò `MANAGER`, `SYSTEM_ADMIN`).
-  - Tiếp nhận mã định danh Huấn luyện viên (`id`) từ tham số đường dẫn URL và quyết định xét duyệt từ payload `PATCH /api/trainers/admin/:id/approval` (`status`: `APPROVED` hoặc `REJECTED`, cùng `reason` khi từ chối).
-  - Kiểm tra sự tồn tại của hồ sơ Huấn luyện viên trong cơ sở dữ liệu (`EX-01`). Nếu không tồn tại, kết thúc yêu cầu và ném lỗi `NotFoundException`.
-  - Kiểm tra trạng thái hiện tại của hồ sơ (`EX-02`). Nếu hồ sơ đã ở trạng thái khác `PENDING` (đã duyệt hoặc đã từ chối trước đó), ngăn chặn cập nhật trùng lặp và ném lỗi `BadRequestException`.
-  - **Trường hợp Từ chối (status = REJECTED - AF-1):**
-    - Kiểm tra bắt buộc phải có lý do từ chối giải thích cho ứng viên (`EX-03`). Nếu thiếu lý do, ném lỗi `BadRequestException`.
-    - Thực thi giao dịch cơ sở dữ liệu (`prisma.$transaction`):
-      - Cập nhật trạng thái HLV `approval_status = REJECTED` trong bảng `trainers`.
-      - Cập nhật các chứng chỉ đang ở trạng thái `PENDING` thành `REJECTED` trong bảng `trainer_certificates`.
-    - Gửi email thông báo tự động kết quả thẩm định và lý do từ chối đến ứng viên qua `MailService`.
-  - **Trường hợp Chấp nhận (status = APPROVED - Normal Flow):**
-    - Kiểm tra quy tắc nghiệp vụ tuyển dụng (`BR-013`): Hồ sơ HLV bắt buộc phải có tối thiểu 1 chứng chỉ thể hình hợp lệ đính kèm.
-    - Thực thi giao dịch cơ sở dữ liệu đồng bộ (`prisma.$transaction` / `EX-04`):
-      - Cập nhật trạng thái HLV `approval_status = APPROVED` trong bảng `trainers`.
-      - Kích hoạt tài khoản người dùng `status = ACTIVE` trong bảng `accounts`.
-      - Tự động phê duyệt các chứng chỉ thể hình đính kèm đang ở trạng thái `PENDING` thành `APPROVED` và ghi nhận mã Quản lý duyệt (`mgr_id`) trong bảng `trainer_certificates` (`BR-014`).
-    - Gửi email tự động chúc mừng và kích hoạt tài khoản Huấn luyện viên qua `MailService`.
-  - Trả về đối tượng phản hồi thành công, cập nhật giao diện Modal và làm mới danh sách HLV.
+  - Authenticate active session and verify managerial roles (only accounts with `MANAGER` or `SYSTEM_ADMIN` roles are authorized).
+  - Receive Trainer identifier (`id`) from URL path parameters and decision payload from `PATCH /api/trainers/admin/:id/approval` (`status`: `APPROVED` or `REJECTED`, along with `reason` when rejected).
+  - Verify existence of the Trainer profile in the database (`EX-01`). If not found, abort request and throw `NotFoundException`.
+  - Check current review status of the profile (`EX-02`). If the profile is no longer in `PENDING` status (already approved or rejected), prevent duplicate processing and throw `BadRequestException`.
+  - **Rejection Flow (status = REJECTED - AF-1):**
+    - Enforce mandatory rejection explanation for candidate (`EX-03`). If missing, throw `BadRequestException`.
+    - Execute database transaction (`prisma.$transaction`):
+      - Update trainer review state to `approval_status = REJECTED` in the `trainers` table.
+      - Update all attached pending credentials to `status = REJECTED` in `trainer_certificates`.
+    - Automatically dispatch formal evaluation notice email detailing rejection reasons to the candidate via `MailService`.
+  - **Approval Flow (status = APPROVED - Normal Flow):**
+    - Enforce onboarding business rules (`BR-013`): Trainer profile must contain at least 1 valid attached fitness certificate.
+    - Execute synchronous database transaction (`prisma.$transaction` / `EX-04`):
+      - Update trainer review state to `approval_status = APPROVED` in the `trainers` table.
+      - Activate user account to `status = ACTIVE` in the `accounts` table.
+      - Automatically approve attached pending fitness certificates to `status = APPROVED` and record evaluator manager identifier (`mgr_id`) in `trainer_certificates` (`BR-014`).
+    - Automatically dispatch congratulatory welcome and account activation email via `MailService`.
+  - Return success confirmation payload, update Modal UI state, and refresh trainer management data list.
 
 ## 3.55.1.2 Screen Layout
 
-_Figure 55.1: Màn hình thao tác xét duyệt hồ sơ Huấn luyện viên (Chấp Nhận và Từ chối)_
+*Figure 55.1: Process Trainer Profile Screen (Approval and Rejection Actions)*
 
-Giao diện xét duyệt hồ sơ được tích hợp trực tiếp trên cửa sổ Modal Chi tiết Hồ sơ Huấn luyện viên (`TrainerDetailModal`):
+The profile evaluation actions are integrated directly into the Trainer Details modal window (`TrainerDetailModal`):
 
-- **Khu vực chân Modal (Modal Footer):**
-  - *Chỉ hiển thị khi hồ sơ đang có trạng thái Chờ duyệt:*
-  - **Nút Từ chối (Reject Button):** Nút màu đỏ viền mềm, biểu tượng dấu chéo (`XCircle`), nhấp vào để mở hộp thoại nhập lý do từ chối và xác nhận.
-  - **Nút Chấp Nhận (Approve Button):** Nút màu xanh lục (Emerald), biểu tượng dấu tích (`CheckCircle2`), nhấp vào để mở hộp thoại xác nhận phê duyệt kích hoạt tài khoản.
-  - **Nút Đóng:** Đóng cửa sổ chi tiết.
-- **Hộp thoại xác nhận Phê duyệt hồ sơ (Approve Confirmation Modal):**
-  - Biểu tượng tích xanh nổi bật và tiêu đề "Phê duyệt hồ sơ Huấn luyện viên".
-  - Nội dung thông báo tóm tắt các hành động hệ thống: Kích hoạt tài khoản `ACTIVE`, tự động duyệt các chứng chỉ hợp lệ đính kèm, gửi email chúc mừng.
-  - Nút Hủy bỏ và Nút Xác nhận duyệt (kèm hiệu ứng loading xoay vòng khi đang xử lý).
-- **Hộp thoại xác nhận Từ chối hồ sơ (Reject Confirmation Modal):**
-  - Biểu tượng cảnh báo màu đỏ và tiêu đề "Từ chối hồ sơ Huấn luyện viên".
-  - Ô nhập văn bản nhiều dòng (Textarea) "Lý do từ chối": Bắt buộc nhập để giải thích nguyên nhân hồ sơ không đạt chuẩn cho ứng viên.
-  - Thông báo lỗi hiển thị tức thì nếu người dùng để trống lý do (`EX-03`).
-  - Nút Hủy bỏ và Nút Xác nhận từ chối.
+- **Modal Footer Actions Container:**
+  - *Only visible when profile is in Pending review status:*
+  - **Reject Button:** Soft-bordered red button with close icon (`XCircle`), clicking opens rejection reason dialog.
+  - **Approve Button:** Emerald green button with checkmark icon (`CheckCircle2`), clicking opens confirmation modal to approve and activate account.
+  - **Close Button:** Dismisses the modal window.
+- **Approve Confirmation Modal:**
+  - Distinct emerald checkmark icon with title "Approve Trainer Profile".
+  - Informational summary of automated system actions: Account activated to `ACTIVE`, attached credentials approved, congratulatory email dispatched.
+  - Cancel button and Confirm Approval button (with inline loading spinner during submission).
+- **Reject Confirmation Modal:**
+  - Amber warning icon with title "Reject Trainer Profile".
+  - Multiline text area "Rejection Reason": Mandatory input field providing explanation why the application did not meet standards.
+  - Immediate inline validation error if the user attempts to submit an empty reason (`EX-03`).
+  - Cancel button and Confirm Rejection button.
 
 ## 3.55.1.3 Function Details
 
 ### Input Data
 
-| Data Name | Type | Required | Description |
-| :--- | :--- | :---: | :--- |
-| `id` | `UUID` | Có | Mã định danh duy nhất của Huấn luyện viên cần xét duyệt |
-| `status` | `string` | Có | Quyết định thẩm định: `APPROVED` (Chấp nhận) hoặc `REJECTED` (Từ chối) |
-| `reason` | `string` | Bắt buộc khi từ chối | Lý do từ chối hồ sơ (bắt buộc khi `status` = `REJECTED` theo `EX-03`) |
+| Data Name | Description |
+| :--- | :--- |
+| `id` | Unique identifier of the Trainer under evaluation |
+| `status` | Review decision: `APPROVED` (Approve) or `REJECTED` (Reject) |
+| `reason` | Formal explanation for rejection (mandatory when `status` = `REJECTED` per `EX-03`) |
 
 ### Validation Rules
 
-- Người gửi yêu cầu phải có phiên đăng nhập hợp lệ với JWT Bearer Token.
-- Vai trò tài khoản người dùng phải là `Role.MANAGER` hoặc `Role.SYSTEM_ADMIN`.
-- Trường `status` bắt buộc phải là một trong hai giá trị hợp lệ: `APPROVED` hoặc `REJECTED`.
-- Ràng buộc tồn tại (`EX-01`): Hồ sơ Huấn luyện viên phải tồn tại trong cơ sở dữ liệu.
-- Ràng buộc chống trùng lặp (`EX-02`): Hồ sơ phải đang ở trạng thái `PENDING`. Nếu đã là `APPROVED` hoặc `REJECTED`, hệ thống từ chối cập nhật lại.
-- Ràng buộc lý do từ chối (`EX-03`): Khi `status` là `REJECTED`, trường `reason` bắt buộc phải có giá trị không rỗng.
-- Ràng buộc chứng chỉ tối thiểu (`BR-013`): Khi `status` là `APPROVED`, hồ sơ phải có ít nhất 1 chứng chỉ thể hình đính kèm.
+- Request must carry a valid, unexpired JWT Bearer Token.
+- User account role must be `Role.MANAGER` or `Role.SYSTEM_ADMIN`.
+- The `status` field must strictly match one of the two allowed values: `APPROVED` or `REJECTED`.
+- Existence constraint (`EX-01`): Trainer profile record must exist in the database.
+- State conflict constraint (`EX-02`): Profile must currently be in `PENDING` status. If already `APPROVED` or `REJECTED`, system rejects re-processing.
+- Rejection reason constraint (`EX-03`): When `status` is `REJECTED`, the `reason` field cannot be empty.
+- Minimum accreditation constraint (`BR-013`): When `status` is `APPROVED`, the profile must have at least 1 attached fitness certificate.
 
 ### Output Data
 
-| Data Name | Type | Description |
-| :--- | :--- | :--- |
-| `success` | `boolean` | Trạng thái thực thi thành công (`true`) |
-| `message` | `string` | Thông báo kết quả xử lý ("Phê duyệt hồ sơ Huấn luyện viên thành công!" hoặc "Đã từ chối hồ sơ Huấn luyện viên.") |
-| `trainerId` | `UUID` | Mã định danh của Huấn luyện viên vừa được xét duyệt |
-| `approvalStatus` | `string` | Trạng thái phê duyệt mới (`APPROVED` hoặc `REJECTED`) |
-| `reason` | `string \| null` | Lý do từ chối được lưu trữ (nếu là thao tác từ chối) |
+| Data Name | Description |
+| :--- | :--- |
+| `success` | Operation execution success status (`true`) |
+| `message` | Informational result message ("Trainer profile approved successfully!" or "Trainer profile rejected successfully.") |
+| `trainerId` | Unique identifier of the evaluated Trainer |
+| `approvalStatus` | New profile approval state (`APPROVED` or `REJECTED`) |
+| `reason` | Stored rejection reason (if rejected) |

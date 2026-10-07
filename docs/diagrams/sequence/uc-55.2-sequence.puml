@@ -1,0 +1,140 @@
+@startuml uc_55_2_sequence
+title UC-55.2: Verify Trainer Certificates
+
+actor "Manager" as User
+participant "VerifyCertificateModal" as UI
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "MailService" as Mail
+participant "TrainerRepository" as Repo
+participant "TrainerCertificate" as Model
+database "Database" as DB
+
+User -> UI : 1. Click "Phê Duyệt" hoặc "Từ Chối"\n(VerifyCertificateDto)
+activate User
+activate UI
+
+alt Nhấp "Phê Duyệt" (Normal Flow)
+    UI -> UI : 1.1. Chuẩn bị payload duyệt\n{status: "APPROVED"}
+else Nhấp "Từ Chối" (AF-1)
+    UI -> UI : 1.2. Mở khung nhập lý do từ chối
+    User -> UI : 1.3. Nhập lý do từ chối\nvà click "Xác Nhận Từ Chối"
+end
+
+UI -> Router : 2. PATCH /api/trainers/admin/certificates/:id/verify\n(VerifyCertificateDto)
+activate Router
+
+Router -> Controller : 3. verifyCertificate\n(certId, dto, managerUserId)
+activate Controller
+
+Controller -> Service : 4. verifyCertificate\n(certId, dto, managerUserId)
+activate Service
+
+Service -> Repo : 5. findUnique(certId,\ninclude: trainer)
+activate Repo
+
+Repo -> Model : 6. Query Certificate\nWith Trainer Profile
+activate Model
+
+Model -> DB : 7. Execute SELECT Query
+activate DB
+DB --> Model : 8. Return Certificate Record / Null
+deactivate DB
+
+Model --> Repo : 9. Return Certificate Entity / Null
+deactivate Model
+
+Repo --> Service : 10. Return Certificate Record / Null
+deactivate Repo
+
+alt EX-01: Certificate Record Not Found
+    Service --> Controller : 10.1. Throw NotFoundException\n("Không tìm thấy chứng chỉ chuyên môn")
+    Controller --> Router : 10.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
+    Router --> UI : 10.1.2. Forward 404 Error Response
+    UI --> User : 10.1.3. Display Error Alert\n("Chứng chỉ không tồn tại")
+
+else EX-02: Certificate Already Processed
+    Service --> Controller : 10.2. Throw BadRequestException\n("Chứng chỉ đã được xử lý trước đó")
+    Controller --> Router : 10.2.1. Propagate to NestJS Filter\n-> Return 400 Bad Request
+    Router --> UI : 10.2.2. Forward 400 Error Response
+    UI --> User : 10.2.3. Display Error Alert\n("Chứng chỉ đã được duyệt hoặc từ chối")
+
+else Valid Certificate Status (PENDING)
+    alt Decision: Reject (status == 'REJECTED')
+        alt EX-03: Missing Rejection Reason
+            Service --> Controller : 10.3. Throw BadRequestException\n("Vui lòng cung cấp lý do từ chối")
+            Controller --> Router : 10.3.1. Propagate to NestJS Filter\n-> Return 400 Bad Request
+            Router --> UI : 10.3.2. Forward 400 Error Response
+            UI --> User : 10.3.3. Display Error Alert\n("Yêu cầu nhập lý do từ chối")
+
+        else Rejection Reason Provided
+            Service -> Repo : 10.4. updateCertificateStatus\n(certId, 'REJECTED', null)
+            activate Repo
+
+            Repo -> Model : 10.4.1. Update Certificate Record\n(status: 'REJECTED')
+            activate Model
+
+            Model -> DB : 10.4.2. Execute UPDATE Query
+            activate DB
+            DB --> Model : 10.4.3. Return Updated Record
+            deactivate DB
+
+            Model --> Repo : 10.4.4. Return Updated Entity
+            deactivate Model
+
+            Repo --> Service : 10.4.5. Return Update Result
+            deactivate Repo
+
+            opt Has Trainer Email
+                Service -> Mail : 10.4.6. sendMail\n(email, subject, rejectionNotice)
+                activate Mail
+                Mail --> Service : 10.4.7. Rejection Notice Dispatched
+                deactivate Mail
+            end
+
+            Service --> Controller : 10.4.8. Return Rejection Result
+        end
+
+    else Decision: Approve (status == 'APPROVED')
+        Service -> Repo : 10.5. updateCertificateStatus\n(certId, 'APPROVED', verifiedMgrId)
+        activate Repo
+
+        Repo -> Model : 10.5.1. Update Certificate Record\n(status: 'APPROVED', mgr_id)
+        activate Model
+
+        Model -> DB : 10.5.2. Execute UPDATE Query
+        activate DB
+        DB --> Model : 10.5.3. Return Updated Record
+        deactivate DB
+
+        Model --> Repo : 10.5.4. Return Updated Entity
+        deactivate Model
+
+        Repo --> Service : 10.5.5. Return Update Result
+        deactivate Repo
+
+        opt Has Trainer Email
+            Service -> Mail : 10.5.6. sendMail\n(email, subject, approvalNotice)
+            activate Mail
+            Mail --> Service : 10.5.7. Approval Notice Dispatched
+            deactivate Mail
+        end
+
+        Service --> Controller : 10.5.8. Return Approval Result
+    end
+
+    Controller --> Router : 11. Return 200 OK\n(VerifyCertificateResponseDto)
+    deactivate Service
+    deactivate Controller
+
+    Router --> UI : 12. Forward 200 OK Response
+    deactivate Router
+
+    UI -> UI : 13. Close Modal &\nRefresh Pending Certs List
+    UI --> User : 14. Display Success Toast\n("Đã cập nhật trạng thái chứng chỉ")
+    deactivate UI
+    deactivate User
+end
+
+@enduml

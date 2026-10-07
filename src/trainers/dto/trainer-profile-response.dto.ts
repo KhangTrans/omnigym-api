@@ -24,6 +24,9 @@ export class TrainerCertificateDto {
 
   @ApiProperty({ example: 'APPROVED' })
   status: string;
+
+  @ApiPropertyOptional({ example: 'Nguyễn Hoàng Nam', nullable: true })
+  reviewedBy?: string | null;
 }
 
 export class TrainerReviewDto {

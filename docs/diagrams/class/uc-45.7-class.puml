@@ -4,10 +4,17 @@ skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-' --- NEXT.JS PAGES ---
-class AdminExerciseEditPage {
+' --- NEXT.JS PAGES & COMPONENTS (FRONTEND) ---
+class AdminExerciseEditPage <<Page>> {
     -id: string
-    -originalName: string
+    -exercise: ExerciseDetailResponse
+    -isLoading: boolean
+    -loadError: string | null
+    +loadData(): Promise<void>
+}
+
+class EditExerciseForm <<Component>> {
+    -initialExercise: ExerciseDetailResponse
     -name: string
     -muscleGroup: string
     -equipment: string
@@ -31,13 +38,13 @@ class AdminExerciseEditPage {
     +handleSubmit(e: FormEvent): Promise<void>
 }
 
-class AdminExerciseDetailPage {
+class AdminExerciseDetailPage <<Page>> {
     -id: string
     -exercise: ExerciseDetailData
     -isLoading: boolean
 }
 
-class AdminExercisesPage {
+class AdminExercisesPage <<Page>> {
     -exercises: ExerciseItem[]
     -isLoading: boolean
     -search: string
@@ -85,7 +92,6 @@ class CloudinaryService <<Service>> {
 ' --- REPOSITORIES / PRISMA ---
 class PrismaService <<Service>> {
     +exercise: ExerciseDelegate
-    +account: AccountDelegate
 }
 
 ' --- MODELS ---
@@ -94,24 +100,11 @@ class Exercise <<Model>> {
     +name: string
     +muscle_group: string
     +equipment: string
+    +level: string
     +videoUrl: string
     +instruction: string
     +isCustom: boolean
     +acc_id: string
-}
-
-class Account <<Model>> {
-    +id: string
-    +email: string
-    +phone: string
-    +role: Role
-}
-
-class Manager <<Model>> {
-    +id: string
-    +acc_id: string
-    +fullName: string
-    +managerCode: string
 }
 
 ' --- DTOs ---
@@ -127,6 +120,18 @@ class UpdateExerciseDto <<DTO>> {
 class UploadExerciseVideoDto <<DTO>> {
     +video?: string
     +folder?: string
+}
+
+interface ExerciseDetailResponse <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string | null
+    +level?: string | null
+    +videoUrl: string | null
+    +instruction: string | null
+    +isCustom: boolean
+    +acc_id: string | null
 }
 
 ' --- GUARDS & PIPES ---
@@ -154,7 +159,9 @@ enum Role {
 
 ' --- RELATIONSHIPS ---
 AdminExerciseDetailPage ..> AdminExerciseEditPage : navigates to
-AdminExerciseEditPage ..> ExercisesRouter : sends PATCH / GET / POST
+AdminExerciseEditPage --> EditExerciseForm : renders
+EditExerciseForm ..> ExercisesRouter : sends PATCH / GET / POST
+EditExerciseForm ..> ExerciseDetailResponse : consumes
 AdminExercisesPage ..> AdminExerciseDetailPage : navigates to
 
 ExercisesRouter ..> JwtAuthGuard : uses
@@ -171,10 +178,6 @@ ExercisesService --> CloudinaryService : uploads video via
 ExercisesService ..> UpdateExerciseDto : processes
 
 PrismaService --> Exercise : delegates
-PrismaService --> Account : delegates
-
-Exercise --> Account : acc_id
-Account --> Manager : has one
 
 RolesGuard ..> Role : checks
 @enduml
