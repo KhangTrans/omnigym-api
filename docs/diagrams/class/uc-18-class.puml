@@ -8,131 +8,131 @@ skinparam ranksep 70
 
 ' --- NEXT.JS PAGES ---
 class PackageDetailPage {
-    - packageId: string
-    - pkg: PackageDetail
-    - isCheckingOut: boolean
-    - checkoutError: string
-    - showCheckoutModal: boolean
-    + handleActionClick(): void
-    + handleProceedToPayment(): Promise<void>
-    + formatVND(amount: number): string
+    packageId: string
+    pkg: PackageDetail
+    isCheckingOut: boolean
+    checkoutError: string
+    showCheckoutModal: boolean
+    handleActionClick(): void
+    handleProceedToPayment(): Promise<void>
+    formatVND(amount: number): string
 }
 
 ' --- ROUTERS ---
 class PaymentRouter <<Router>> {
-    - paymentController: PaymentController
-    + postCheckoutMembership(req: Request, res: Response): Promise<void> // POST /api/payments/checkout-membership
-    + postWebhook(req: Request, res: Response): Promise<void>           // POST /api/payments/webhook
-    + getOrderStatus(req: Request, res: Response): Promise<void>        // GET /api/payments/status/:orderCode
-    + getMyTransactions(req: Request, res: Response): Promise<void>     // GET /api/payments/my-transactions
+    paymentController: PaymentController
+    postCheckoutMembership(req: Request, res: Response): Promise<void> // POST /api/payments/checkout-membership
+    postWebhook(req: Request, res: Response): Promise<void>           // POST /api/payments/webhook
+    getOrderStatus(req: Request, res: Response): Promise<void>        // GET /api/payments/status/:orderCode
+    getMyTransactions(req: Request, res: Response): Promise<void>     // GET /api/payments/my-transactions
 }
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    - paymentService: PaymentService
-    + checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
-    + handlePayOSWebhook(body: any): Promise<any>
-    + getOrderStatus(orderCode: number): Promise<any>
-    + getMyTransactions(userId: string): Promise<any>
+    paymentService: PaymentService
+    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    handlePayOSWebhook(body: any): Promise<any>
+    getOrderStatus(orderCode: number): Promise<any>
+    getMyTransactions(userId: string): Promise<any>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    - prisma: PrismaService
-    - configService: ConfigService
-    - payos: PayOS
-    - logger: Logger
-    + checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
-    + handleWebhook(body: any): Promise<any>
-    + activatePaidOrder(orderCode: number, paymentLinkId?: string): Promise<any>
-    + getOrderStatus(orderCode: number): Promise<any>
-    + getMyTransactions(userId: string): Promise<any>
+    prisma: PrismaService
+    configService: ConfigService
+    payos: PayOS
+    logger: Logger
+    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    handleWebhook(body: any): Promise<any>
+    activatePaidOrder(orderCode: number, paymentLinkId?: string): Promise<any>
+    getOrderStatus(orderCode: number): Promise<any>
+    getMyTransactions(userId: string): Promise<any>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    - prisma: PrismaService
-    + findUnique(id: string): Promise<Package | null>
+    prisma: PrismaService
+    findUnique(id: string): Promise<Package | null>
 }
 
 class PaymentRepository <<Repository>> {
-    - prisma: PrismaService
-    + createCustomerPackage(data: object): Promise<CustomerPackage>
-    + createTransaction(data: object): Promise<PaymentTransaction>
-    + updateTransaction(id: string, data: object): Promise<PaymentTransaction>
-    + updateCustomerPackage(id: string, data: object): Promise<CustomerPackage>
+    prisma: PrismaService
+    createCustomerPackage(data: object): Promise<CustomerPackage>
+    createTransaction(data: object): Promise<PaymentTransaction>
+    updateTransaction(id: string, data: object): Promise<PaymentTransaction>
+    updateCustomerPackage(id: string, data: object): Promise<CustomerPackage>
 }
 
 ' --- THIRD PARTY SERVICE ---
 class PayOS <<SDK>> {
-    + clientId: string
-    + apiKey: string
-    + checksumKey: string
-    + createPaymentLink(paymentData: object): Promise<any>
-    + verifyPaymentWebhookData(body: object): Promise<any>
-    + getPaymentLinkInformation(orderCode: number): Promise<any>
+    clientId: string
+    apiKey: string
+    checksumKey: string
+    createPaymentLink(paymentData: object): Promise<any>
+    verifyPaymentWebhookData(body: object): Promise<any>
+    getPaymentLinkInformation(orderCode: number): Promise<any>
 }
 
 ' --- MODELS ---
 class Package {
-    + id: string
-    + name: string
-    + type: package_type_enum
-    + price: Decimal
-    + durationDays: number
-    + totalSessions: number
-    + isActive: boolean
-    + description?: string
-    + benefits?: Json
-    + facilityPrivileges?: Json
+    id: string
+    name: string
+    type: package_type_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
 }
 
 class CustomerPackage {
-    + cpkg_id: string
-    + cus_id: string
-    + pkg_id: string
-    + trn_id?: string
-    + actual_price: Decimal
-    + start_date: Date
-    + end_date: Date
-    + total_sessions: number
-    + remaining_sessions: number
-    + status: customer_package_status_enum
+    cpkg_id: string
+    cus_id: string
+    pkg_id: string
+    trn_id?: string
+    actual_price: Decimal
+    start_date: Date
+    end_date: Date
+    total_sessions: number
+    remaining_sessions: number
+    status: customer_package_status_enum
 }
 
 class PaymentTransaction {
-    + pay_id: string
-    + cpkg_id: string
-    + invoice_code: string
-    + amount: Decimal
-    + payment_method: payment_method_enum
-    + status: payment_status_enum
-    + transaction_ref?: string
-    + refund_reason?: string
-    + payment_time: Date
+    pay_id: string
+    cpkg_id: string
+    invoice_code: string
+    amount: Decimal
+    payment_method: payment_method_enum
+    status: payment_status_enum
+    transaction_ref?: string
+    refund_reason?: string
+    payment_time: Date
 }
 
 ' --- DTOs ---
 class CheckoutMembershipDto <<DTO>> {
-    + packageId: string
-    + returnUrl?: string
-    + cancelUrl?: string
+    packageId: string
+    returnUrl?: string
+    cancelUrl?: string
 }
 
 class CheckoutResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: CheckoutDataDto
+    statusCode: number
+    message: string
+    data: CheckoutDataDto
 }
 
 class CheckoutDataDto <<DTO>> {
-    + checkoutUrl: string
-    + orderCode: number
-    + transactionId: string
-    + customerPackageId: string
-    + amount: number
-    + packageName: string
-    + durationDays: number
+    checkoutUrl: string
+    orderCode: number
+    transactionId: string
+    customerPackageId: string
+    amount: number
+    packageName: string
+    durationDays: number
 }
 
 ' --- ENUMS ---

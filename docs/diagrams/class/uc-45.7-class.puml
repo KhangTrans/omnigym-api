@@ -6,146 +6,146 @@ skinparam shadowing false
 
 ' --- NEXT.JS PAGES & COMPONENTS (FRONTEND) ---
 class AdminExerciseEditPage <<Page>> {
-    -id: string
-    -exercise: ExerciseDetailResponse
-    -isLoading: boolean
-    -loadError: string | null
-    +loadData(): Promise<void>
+    id: string
+    exercise: ExerciseDetailResponse
+    isLoading: boolean
+    loadError: string | null
+    loadData(): Promise<void>
 }
 
 class EditExerciseForm <<Component>> {
-    -initialExercise: ExerciseDetailResponse
-    -name: string
-    -muscleGroup: string
-    -equipment: string
-    -customEquipment: string
-    -level: string
-    -steps: string
-    -breathing: string
-    -commonErrors: string
-    -originalVideoUrl: string
-    -videoUrl: string
-    -videoFile: File
-    -videoPreviewUrl: string
-    -isUploadingVideo: boolean
-    -uploadProgress: number
-    -isSubmitting: boolean
-    -fieldErrors: Record<string, string>
-    +handleVideoSelect(e: ChangeEvent): Promise<void>
-    +handleRemoveVideo(): void
-    +handleRestoreOriginalVideo(): void
-    +validateForm(): boolean
-    +handleSubmit(e: FormEvent): Promise<void>
+    initialExercise: ExerciseDetailResponse
+    name: string
+    muscleGroup: string
+    equipment: string
+    customEquipment: string
+    level: string
+    steps: string
+    breathing: string
+    commonErrors: string
+    originalVideoUrl: string
+    videoUrl: string
+    videoFile: File
+    videoPreviewUrl: string
+    isUploadingVideo: boolean
+    uploadProgress: number
+    isSubmitting: boolean
+    fieldErrors: Record<string, string>
+    handleVideoSelect(e: ChangeEvent): Promise<void>
+    handleRemoveVideo(): void
+    handleRestoreOriginalVideo(): void
+    validateForm(): boolean
+    handleSubmit(e: FormEvent): Promise<void>
 }
 
 class AdminExerciseDetailPage <<Page>> {
-    -id: string
-    -exercise: ExerciseDetailData
-    -isLoading: boolean
+    id: string
+    exercise: ExerciseDetailData
+    isLoading: boolean
 }
 
 class AdminExercisesPage <<Page>> {
-    -exercises: ExerciseItem[]
-    -isLoading: boolean
-    -search: string
-    -selectedMuscle: string
-    -selectedEquipment: string
-    -currentPage: number
-    -totalPages: number
-    -totalCount: number
-    +fetchExercises(): Promise<void>
+    exercises: ExerciseItem[]
+    isLoading: boolean
+    search: string
+    selectedMuscle: string
+    selectedEquipment: string
+    currentPage: number
+    totalPages: number
+    totalCount: number
+    fetchExercises(): Promise<void>
 }
 
 ' --- ROUTERS ---
 class ExercisesRouter <<Router>> {
-    -exercisesController: ExercisesController
-    +patchExercise(req: Request, res: Response): Promise<void>   // PATCH /api/exercises/:id
-    +getExerciseById(req: Request, res: Response): Promise<void> // GET /api/exercises/:id
-    +postUploadVideo(req: Request, res: Response): Promise<void> // POST /api/exercises/upload-video
+    exercisesController: ExercisesController
+    patchExercise(req: Request, res: Response): Promise<void>   // PATCH /api/exercises/:id
+    getExerciseById(req: Request, res: Response): Promise<void> // GET /api/exercises/:id
+    postUploadVideo(req: Request, res: Response): Promise<void> // POST /api/exercises/upload-video
 }
 
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    -exercisesService: ExercisesService
-    +updateExercise(id: string, dto: UpdateExerciseDto, userId: string): Promise<Exercise>
-    +getExerciseById(id: string): Promise<Exercise>
-    +uploadVideo(file?: UploadedMulterFile, dto?: UploadExerciseVideoDto): Promise<{ videoUrl: string }>
+    exercisesService: ExercisesService
+    updateExercise(id: string, dto: UpdateExerciseDto, userId: string): Promise<Exercise>
+    getExerciseById(id: string): Promise<Exercise>
+    uploadVideo(file?: UploadedMulterFile, dto?: UploadExerciseVideoDto): Promise<{ videoUrl: string }>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    -prisma: PrismaService
-    -cloudinaryService: CloudinaryService
-    -logger: Logger
-    +updateExercise(id: string, dto: UpdateExerciseDto, managerAccountId?: string): Promise<Exercise>
-    +getExerciseById(id: string): Promise<Exercise>
-    +uploadExerciseVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<{ videoUrl: string }>
+    prisma: PrismaService
+    cloudinaryService: CloudinaryService
+    logger: Logger
+    updateExercise(id: string, dto: UpdateExerciseDto, managerAccountId?: string): Promise<Exercise>
+    getExerciseById(id: string): Promise<Exercise>
+    uploadExerciseVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<{ videoUrl: string }>
 }
 
 class CloudinaryService <<Service>> {
-    -configService: ConfigService
-    -logger: Logger
-    +uploadImage(fileData: string, folder?: string): Promise<string>
-    +uploadVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<string>
+    configService: ConfigService
+    logger: Logger
+    uploadImage(fileData: string, folder?: string): Promise<string>
+    uploadVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<string>
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class PrismaService <<Service>> {
-    +exercise: ExerciseDelegate
+    exercise: ExerciseDelegate
 }
 
 ' --- MODELS ---
 class Exercise <<Model>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment: string
-    +level: string
-    +videoUrl: string
-    +instruction: string
-    +isCustom: boolean
-    +acc_id: string
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string
+    level: string
+    videoUrl: string
+    instruction: string
+    isCustom: boolean
+    acc_id: string
 }
 
 ' --- DTOs ---
 class UpdateExerciseDto <<DTO>> {
-    +name?: string
-    +muscle_group?: string
-    +equipment?: string
-    +level?: string
-    +videoUrl?: string
-    +instruction?: string
+    name?: string
+    muscle_group?: string
+    equipment?: string
+    level?: string
+    videoUrl?: string
+    instruction?: string
 }
 
 class UploadExerciseVideoDto <<DTO>> {
-    +video?: string
-    +folder?: string
+    video?: string
+    folder?: string
 }
 
 interface ExerciseDetailResponse <<DTO>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment: string | null
-    +level?: string | null
-    +videoUrl: string | null
-    +instruction: string | null
-    +isCustom: boolean
-    +acc_id: string | null
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string | null
+    level?: string | null
+    videoUrl: string | null
+    instruction: string | null
+    isCustom: boolean
+    acc_id: string | null
 }
 
 ' --- GUARDS & PIPES ---
 class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard <<Guard>> {
-    -reflector: Reflector
-    +canActivate(context: ExecutionContext): boolean
+    reflector: Reflector
+    canActivate(context: ExecutionContext): boolean
 }
 
 class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): Promise<any>
+    transform(value: any, metadata: ArgumentMetadata): Promise<any>
 }
 
 ' --- ENUMS ---

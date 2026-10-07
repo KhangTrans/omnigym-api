@@ -8,59 +8,59 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class EditFacilityModal {
-    -facility: FacilityItem
-    -isUpdating: boolean
-    +handleUpdate(e: FormEvent): Promise<void>
-    +handleStatusChange(status: string): void
-    +closeModal(): void
+    facility: FacilityItem
+    isUpdating: boolean
+    handleUpdate(e: FormEvent): Promise<void>
+    handleStatusChange(status: string): void
+    closeModal(): void
 }
 
 ' --- ROUTERS ---
 class FacilitiesRouter <<Router>> {
-    -_facilitiesController: FacilitiesController
-    +putFacility(req: Request, res: Response): Promise<void>
+    _facilitiesController: FacilitiesController
+    putFacility(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class FacilitiesController <<Controller>> {
-    -_facilitiesService: FacilitiesService
-    +updateFacility(id: string, dto: UpdateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
+    _facilitiesService: FacilitiesService
+    updateFacility(id: string, dto: UpdateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- SERVICES ---
 class FacilitiesService <<Service>> {
-    -_facilityRepository: FacilityRepository
-    +updateFacility(id: string, dto: UpdateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
+    _facilityRepository: FacilityRepository
+    updateFacility(id: string, dto: UpdateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class FacilityRepository <<Repository>> {
-    -_prisma: PrismaService
-    +update(id: string, data: object): Promise<any>
+    _prisma: PrismaService
+    update(id: string, data: object): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class UpdateFacilityDto <<DTO>> {
-    +name?: string
-    +category?: FacilityCategory
-    +serialNumber?: string
-    +manufacturer?: string
-    +purchaseDate?: string
-    +warrantyExpiration?: string
-    +maintenanceInterval?: number
-    +lastMaintenanceDate?: string
-    +nextMaintenanceDate?: string
-    +maintenanceNotes?: string
-    +location?: string
-    +description?: string
-    +imageUrl?: string
-    +status?: FacilityStatus
+    name?: string
+    category?: FacilityCategory
+    serialNumber?: string
+    manufacturer?: string
+    purchaseDate?: string
+    warrantyExpiration?: string
+    maintenanceInterval?: number
+    lastMaintenanceDate?: string
+    nextMaintenanceDate?: string
+    maintenanceNotes?: string
+    location?: string
+    description?: string
+    imageUrl?: string
+    status?: FacilityStatus
 }
 
 class FacilityActionResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: object
+    statusCode: number
+    message: string
+    data: object
 }
 
 ' --- ENUMS ---

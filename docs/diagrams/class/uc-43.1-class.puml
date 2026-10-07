@@ -8,101 +8,101 @@ skinparam shadowing false
 
 ' --- NEXT.JS UI PAGES ---
 class TrainerProfileEditPage {
-    -fullName: string
-    -phone: string
-    -experienceYears: number
-    -specialization: string
-    -bio: string
-    -identityNumber: string
-    -identityCardFront: string
-    -identityCardBack: string
-    -avatarUrl: string
-    -isUploadingAvatar: boolean
-    -loading: boolean
-    -submitting: boolean
-    +handleSubmit(e: FormEvent): Promise<void>
-    +handleAvatarFile(e: ChangeEvent): Promise<void>
-    +triggerToast(msg: string): void
+    fullName: string
+    phone: string
+    experienceYears: number
+    specialization: string
+    bio: string
+    identityNumber: string
+    identityCardFront: string
+    identityCardBack: string
+    avatarUrl: string
+    isUploadingAvatar: boolean
+    loading: boolean
+    submitting: boolean
+    handleSubmit(e: FormEvent): Promise<void>
+    handleAvatarFile(e: ChangeEvent): Promise<void>
+    triggerToast(msg: string): void
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
-    +patchProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+    trainersController: TrainersController
+    patchProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
-    +updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+    trainersService: TrainersService
+    updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -trainerRepository: TrainerRepository
-    -cloudinaryService: CloudinaryService
-    -logger: Logger
-    +updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+    trainerRepository: TrainerRepository
+    cloudinaryService: CloudinaryService
+    logger: Logger
+    updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
 }
 
 class CloudinaryService <<Service>> {
-    +uploadImage(fileData: string, folder: string): Promise<string>
+    uploadImage(fileData: string, folder: string): Promise<string>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -prisma: PrismaService
-    +findById(id: string): Promise<Trainer | null>
-    +findByPhone(phone: string): Promise<Account | null>
-    +updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
+    prisma: PrismaService
+    findById(id: string): Promise<Trainer | null>
+    findByPhone(phone: string): Promise<Account | null>
+    updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
 }
 
 ' --- DTOs ---
 class UpdateTrainerProfileDto <<DTO>> {
-    +fullName: String
-    +phone: String
-    +avatarUrl: String
-    +specialization: String
-    +bio: String
+    fullName: String
+    phone: String
+    avatarUrl: String
+    specialization: String
+    bio: String
 }
 
 class TrainerProfileResponseDto <<DTO>> {
-    +id: String
-    +fullName: String
-    +email: String
-    +phone: String
-    +avatarUrl: String
-    +specialization: String
-    +experienceYears: Int
-    +bio: String
-    +ratingAvg: Decimal
-    +completedSessions: Int
-    +activeClients: Int
-    +approvalStatus: String
-    +certificates: Object[]
+    id: String
+    fullName: String
+    email: String
+    phone: String
+    avatarUrl: String
+    specialization: String
+    experienceYears: Int
+    bio: String
+    ratingAvg: Decimal
+    completedSessions: Int
+    activeClients: Int
+    approvalStatus: String
+    certificates: Object[]
 }
 
 ' --- MODELS ---
 class Trainer <<Model>> {
-    +id: String
-    +fullName: String
-    +specialization: String
-    +experience_years: Int
-    +bio: String
-    +identity_number: String
-    +identity_card_front: String
-    +identity_card_back: String
-    +approval_status: trainer_status_enum
-    +ratingAvg: Decimal
+    id: String
+    fullName: String
+    specialization: String
+    experience_years: Int
+    bio: String
+    identity_number: String
+    identity_card_front: String
+    identity_card_back: String
+    approval_status: trainer_status_enum
+    ratingAvg: Decimal
 }
 
 class Account <<Model>> {
-    +id: String
-    +email: String
-    +phone: String
-    +passwordHash: String
-    +avatarUrl: String
-    +status: account_status_enum
+    id: String
+    email: String
+    phone: String
+    passwordHash: String
+    avatarUrl: String
+    status: account_status_enum
 }
 
 enum trainer_status_enum <<enumeration>> {
