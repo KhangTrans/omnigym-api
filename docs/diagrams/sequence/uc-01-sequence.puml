@@ -5,15 +5,12 @@ actor "Guest" as User
 participant "RegisterPage" as Boundary
 participant "AuthRouter" as Router
 participant "RegisterDto" as DTO
-participant "VerifyOtpDto" as VerifyDTO
 participant "AuthController" as Controller
 participant "AuthService" as Service
 participant "RedisService" as Redis
 participant "MailService" as Mailer
 participant ":AccountRepository" as Repo
 database "PostgreSQL Database" as DB
-
-== Giai đoạn 1: Điền thông tin đăng ký & Gửi mã OTP xác thực ==
 
 User -> Boundary : 1. Submit Registration Form (email, password, fullName, phone)
 activate User
@@ -51,133 +48,52 @@ activate Controller
 Controller -> Service : 7. register(RegisterDto)
 activate Service
 
-' Kiểm tra trùng lặp email
-Service -> Repo : 8. findAccountByEmail(normalizedEmail)
+Service -> Service : 8. Hash Password with bcrypt
+activate Service
+deactivate Service
+
+Service -> Service : 9. Generate 6-Digit OTP Code
+activate Service
+deactivate Service
+
+Service -> Redis : 10. set(`auth:register:otp:${email}`, otp, ttl=300)
+activate Redis
+Redis --> Service : 11. OTP Saved
+deactivate Redis
+
+' Lưu tài khoản và hồ sơ khách hàng vào PostgreSQL (CSDL tự kiểm tra Unique Constraint)
+Service -> Repo : 12. createAccountWithCustomer(accountData, customerData)
 activate Repo
-Repo -> DB : 9. Check Existing Email
+Repo -> DB : 13. Execute INSERT account & customer
 activate DB
-DB --> Repo : 10. Return Result
-deactivate DB
-Repo --> Service : 11. Return Existing Account / Null
-deactivate Repo
 
-alt Email Already Registered
-    Service --> Controller : 11.1. Throw BadRequestException ("Email đã được đăng ký sử dụng trong hệ thống.")
-    Controller --> Router : 11.2. Return 400 Bad Request
-    Router --> Boundary : 11.3. Display Duplicate Email Alert
-end
+alt Duplicate Email or Phone (Unique Constraint Violation)
+    DB --> Repo : 13.1. Return Duplicate Constraint Error
+    Repo --> Service : 13.2. Propagate Duplicate Error
+    Service --> Controller : 13.3. Throw BadRequestException ("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 13.4. Return 400 Bad Request
+    Router --> Boundary : 13.5. Forward Error Response
+    Boundary --> User : 13.6. Display Duplicate Conflict Alert
 
-' Kiểm tra trùng lặp số điện thoại (nếu có cung cấp)
-opt Phone Number Provided
-    Service -> Repo : 12. findAccountByPhone(cleanPhone)
-    activate Repo
-    Repo -> DB : 13. Check Existing Phone
-    activate DB
+else Account Created Successfully
     DB --> Repo : 14. Return Result
     deactivate DB
-    Repo --> Service : 15. Return Existing Account / Null
+    Repo --> Service : 15. Return Created Account & Customer
     deactivate Repo
 
-    alt Phone Already Registered
-        Service --> Controller : 15.1. Throw BadRequestException ("Số điện thoại này đã được đăng ký cho một tài khoản khác.")
-        Controller --> Router : 15.2. Return 400 Bad Request
-        Router --> Boundary : 15.3. Display Duplicate Phone Alert
-    end
-end
+    Service -> Mailer : 16. sendOtpMail(email, otp)
+    activate Mailer
+    Mailer --> Service : 17. Email Sent
+    deactivate Mailer
 
-Service -> Service : 16. Hash Password with bcrypt
-activate Service
-deactivate Service
-
-Service -> Service : 17. Generate 6-Digit OTP Code
-activate Service
-deactivate Service
-
-' Lưu thông tin đăng ký tạm và OTP vào Redis (TTL 5 phút)
-Service -> Redis : 18. set(`auth:register:otp:${email}`, otpData, ttl=300)
-activate Redis
-Redis --> Service : 19. Return Saved Status
-deactivate Redis
-
-' Gửi email chứa mã OTP
-Service -> Mailer : 20. sendOtpMail(normalizedEmail, otp)
-activate Mailer
-Mailer --> Service : 21. Email Sent
-deactivate Mailer
-
-Service --> Controller : 22. Return ApiResponse ("Mã xác thực OTP đã được gửi đến email...")
-deactivate Service
-Controller --> Router : 23. Return 200 OK
-deactivate Controller
-Router --> Boundary : 24. Forward JSON Response
-deactivate Router
-
-Boundary --> User : 25. Display OTP Input Form & Start 60s Countdown
-deactivate Boundary
-
-== Giai đoạn 2: Nhập OTP & Kích hoạt tài khoản ==
-
-User -> Boundary : 26. Submit OTP Code (email, otp)
-activate Boundary
-
-Boundary -> Router : 27. POST /api/auth/verify-otp (VerifyOtpDto)
-activate Router
-
-Router -> VerifyDTO : 28. new VerifyOtpDto(data)
-activate VerifyDTO
-VerifyDTO -> VerifyDTO : 29. validate()
-activate VerifyDTO
-deactivate VerifyDTO
-
-opt Invalid OTP Format
-    VerifyDTO --> Router : 29.1. Return Validation Errors
-    Router --> Boundary : 29.2. Return 400 Bad Request
-    Boundary --> User : 29.3. Display OTP Validation Errors
-end
-
-VerifyDTO --> Router : 30. Return Validated DTO
-deactivate VerifyDTO
-
-Router -> Controller : 31. verifyOtp(VerifyOtpDto)
-activate Controller
-
-Controller -> Service : 32. verifyOtp(VerifyOtpDto)
-activate Service
-
-Service -> Redis : 33. get(`auth:register:otp:${email}`)
-activate Redis
-Redis --> Service : 34. Return Cached OtpData
-deactivate Redis
-
-alt OTP Invalid, Incorrect or Expired
-    Service --> Controller : 34.1. Throw BadRequestException ("Mã OTP không hợp lệ hoặc đã hết hạn.")
-    Controller --> Router : 34.2. Return 400 Bad Request
-    Router --> Boundary : 34.3. Display OTP Error Alert
-else OTP Valid
-    ' Giao dịch tạo Account và Customer
-    Service -> Repo : 35. createAccountAndCustomerTransaction(userData)
-    activate Repo
-    Repo -> DB : 36. Execute INSERT Account & Customer
-    activate DB
-    DB --> Repo : 37. Return Result
-    deactivate DB
-    Repo --> Service : 38. Return Created Records
-    deactivate Repo
-
-    ' Xóa OTP khỏi Redis
-    Service -> Redis : 39. del(`auth:register:otp:${email}`)
-    activate Redis
-    Redis --> Service : 40. Key Deleted
-    deactivate Redis
-
-    Service --> Controller : 41. Return ApiResponse ("Đăng ký tài khoản thành công!")
+    Service --> Controller : 18. Return RegisterResponseDto (statusCode: 201)
     deactivate Service
-    Controller --> Router : 42. Return 200 OK
+    Controller --> Router : 19. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 43. Forward JSON Response
+    Router --> Boundary : 20. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 44. Display Success Toast & Redirect to Login (/login)
+    Boundary --> User : 21. Display Success Toast & Prompt OTP Verification
     deactivate Boundary
     deactivate User
 end
