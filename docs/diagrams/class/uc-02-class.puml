@@ -49,7 +49,7 @@ class RedisService <<Service>> {
 }
 
 class MailService <<Service>> {
-    sendResetPasswordOtpMail(email: string, otp: string): Promise<void>
+    sendForgotPasswordMail(email: string, otp: string): Promise<boolean>
 }
 
 ' --- REPOSITORIES ---

@@ -1,5 +1,5 @@
 @startuml uc_02_sequence
-title UC-02: Forgot & Reset Password
+title UC-02: Forgot Password (Main Sequence - Request & Send OTP)
 
 actor "Guest / User" as User
 participant "ForgotPasswordPage" as Boundary
@@ -7,10 +7,10 @@ participant "AuthRouter" as Router
 participant "ForgotPasswordDto" as DTO
 participant "AuthController" as Controller
 participant "AuthService" as Service
-participant "RedisService" as Redis
-participant "MailService" as Mailer
 participant ":AccountRepository" as Repo
 database "PostgreSQL Database" as DB
+participant "RedisService" as Redis
+participant "MailService" as Mailer
 
 User -> Boundary : 1. Submit Forgot Password (email)
 activate User
@@ -57,35 +57,38 @@ deactivate DB
 Repo --> Service : 11. Return Result
 deactivate Repo
 
-alt Account Not Found
-    Service --> Controller : 11.1. Throw NotFoundException ("Email không tồn tại trong hệ thống")
-    Controller --> Router : 11.2. Return 404 Not Found
+alt Account Not Found or Inactive
+    Service --> Controller : 11.1. Throw BadRequestException ("Không tìm thấy tài khoản hoặc tài khoản bị khóa")
+    Controller --> Router : 11.2. Return 400 Bad Request
     Router --> Boundary : 11.3. Forward Error Response
     Boundary --> User : 11.4. Display Error Alert
-else Account Found
+else Account Found & Active
     Service -> Service : 12. Generate 6-Digit OTP Code
     activate Service
     deactivate Service
 
-    Service -> Redis : 13. set(`forgot_otp:${email}`, otp, ttl=600)
+    Service -> Redis : 13. set(`auth:forgot_password:otp:${email}`, otp, ttl=300)
     activate Redis
     Redis --> Service : 14. OTP Saved
     deactivate Redis
 
-    Service -> Mailer : 15. sendResetPasswordOtpMail(email, otp)
+    Service -> Mailer : 15. sendForgotPasswordMail(email, otp)
     activate Mailer
     Mailer --> Service : 16. Email Sent
     deactivate Mailer
 
-    Service --> Controller : 17. Return ApiResponseDto ("Mã OTP đã được gửi đến email")
+    Service --> Controller : 17. Return ApiResponse ("Mã OTP đã được gửi đến email")
     deactivate Service
     Controller --> Router : 18. Return 200 OK
     deactivate Controller
     Router --> Boundary : 19. Forward JSON Response
     deactivate Router
 
-    Boundary --> User : 20. Display OTP Input Form & Start Countdown
+    Boundary --> User : 20. Display Reset Password Form & Prompt Entry
     deactivate Boundary
+
+    ref over User, Boundary, Router, Controller, Service : UC-02 Sub-sequence: Verify OTP & Reset Password
     deactivate User
 end
+
 @enduml
