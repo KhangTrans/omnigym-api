@@ -6,10 +6,9 @@ skinparam shadowing false
 skinparam nodesep 70
 skinparam ranksep 70
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class PackageDetailPage {
     packageId: string
-    pkg: PackageDetail
     isCheckingOut: boolean
     checkoutError: string
     showCheckoutModal: boolean
@@ -20,16 +19,16 @@ class PackageDetailPage {
 
 ' --- ROUTERS ---
 class PaymentRouter <<Router>> {
-    paymentController: PaymentController
-    postCheckoutMembership(req: Request, res: Response): Promise<void> // POST /api/payments/checkout-membership
-    postWebhook(req: Request, res: Response): Promise<void>           // POST /api/payments/webhook
-    getOrderStatus(req: Request, res: Response): Promise<void>        // GET /api/payments/status/:orderCode
-    getMyTransactions(req: Request, res: Response): Promise<void>     // GET /api/payments/my-transactions
+    _paymentController: PaymentController
+    postCheckoutMembership(req: Request, res: Response): Promise<void>
+    postWebhook(req: Request, res: Response): Promise<void>
+    getOrderStatus(req: Request, res: Response): Promise<void>
+    getMyTransactions(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    paymentService: PaymentService
+    _paymentService: PaymentService
     checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
     handlePayOSWebhook(body: any): Promise<any>
     getOrderStatus(orderCode: number): Promise<any>
@@ -38,10 +37,8 @@ class PaymentController <<Controller>> {
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    prisma: PrismaService
-    configService: ConfigService
-    payos: PayOS
-    logger: Logger
+    _paymentRepository: PaymentRepository
+    _payOS: PayOS
     checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
     handleWebhook(body: any): Promise<any>
     activatePaidOrder(orderCode: number, paymentLinkId?: string): Promise<any>
@@ -50,17 +47,11 @@ class PaymentService <<Service>> {
 }
 
 ' --- REPOSITORIES ---
-class PackageRepository <<Repository>> {
-    prisma: PrismaService
-    findUnique(id: string): Promise<Package | null>
-}
-
 class PaymentRepository <<Repository>> {
-    prisma: PrismaService
-    createCustomerPackage(data: object): Promise<CustomerPackage>
-    createTransaction(data: object): Promise<PaymentTransaction>
-    updateTransaction(id: string, data: object): Promise<PaymentTransaction>
-    updateCustomerPackage(id: string, data: object): Promise<CustomerPackage>
+    _prisma: PrismaService
+    createCustomerPackageAndTransaction(data: any): Promise<any>
+    cancelCustomerPackageAndTransaction(orderCode: number): Promise<any>
+    updateTransactionRef(payId: string, paymentLinkId: string): Promise<any>
 }
 
 ' --- THIRD PARTY SERVICE ---
@@ -73,46 +64,7 @@ class PayOS <<SDK>> {
     getPaymentLinkInformation(orderCode: number): Promise<any>
 }
 
-' --- MODELS ---
-class Package {
-    id: string
-    name: string
-    type: package_type_enum
-    price: Decimal
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
-    description?: string
-    benefits?: Json
-    facilityPrivileges?: Json
-}
-
-class CustomerPackage {
-    cpkg_id: string
-    cus_id: string
-    pkg_id: string
-    trn_id?: string
-    actual_price: Decimal
-    start_date: Date
-    end_date: Date
-    total_sessions: number
-    remaining_sessions: number
-    status: customer_package_status_enum
-}
-
-class PaymentTransaction {
-    pay_id: string
-    cpkg_id: string
-    invoice_code: string
-    amount: Decimal
-    payment_method: payment_method_enum
-    status: payment_status_enum
-    transaction_ref?: string
-    refund_reason?: string
-    payment_time: Date
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CheckoutMembershipDto <<DTO>> {
     packageId: string
     returnUrl?: string
@@ -135,55 +87,18 @@ class CheckoutDataDto <<DTO>> {
     durationDays: number
 }
 
-' --- ENUMS ---
-enum package_type_enum <<enumeration>> {
-    MEMBERSHIP
-    PT
-}
-
-enum customer_package_status_enum <<enumeration>> {
-    PENDING
-    ACTIVE
-    EXPIRED
-    CANCELLED
-}
-
-enum payment_method_enum <<enumeration>> {
-    PAYOS
-    VNPAY
-    CASH
-}
-
-enum payment_status_enum <<enumeration>> {
-    PENDING
-    PAID
-    REFUNDED
-}
-
 ' --- RELATIONSHIPS ---
-PackageDetailPage ..> PaymentRouter : invokes POST /api/payments/checkout-membership
+PackageDetailPage ..> PaymentRouter : invokes /api/payments/checkout-membership
 PaymentRouter --> PaymentController : routes request
 PaymentController --> PaymentService : delegates business logic
-PaymentService --> PackageRepository : queries package
-PaymentService --> PaymentRepository : persists transaction & package
+PaymentService --> PaymentRepository : persists data
 PaymentService --> PayOS : integrates payment gateway
-
-PaymentRepository --> CustomerPackage : manages
-PaymentRepository --> PaymentTransaction : manages
-PackageRepository --> Package : queries
-
-CustomerPackage "1" *-- "0..*" PaymentTransaction : has
-Package "1" -- "0..*" CustomerPackage : instantiated into
-
-CustomerPackage --> customer_package_status_enum
-PaymentTransaction --> payment_method_enum
-PaymentTransaction --> payment_status_enum
-Package --> package_type_enum
 
 PaymentRouter ..> CheckoutMembershipDto
 PaymentController ..> CheckoutMembershipDto
 PaymentController ..> CheckoutResponseDto
 PaymentService ..> CheckoutMembershipDto
 PaymentService ..> CheckoutResponseDto
+CheckoutResponseDto *-- CheckoutDataDto
 
 @enduml
