@@ -8,11 +8,10 @@ participant "RegisterDto" as DTO
 participant "AuthController" as Controller
 participant "AuthService" as Service
 participant "RedisService" as Redis
-participant "MailService" as Mailer
 participant ":AccountRepository" as Repo
 database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Submit Registration Form (email, password, fullName, phone)
+User -> Boundary : 1. Submit Registration Form (email, password, fullName, phone, otp)
 activate User
 activate Boundary
 
@@ -48,54 +47,59 @@ activate Controller
 Controller -> Service : 7. register(RegisterDto)
 activate Service
 
-Service -> Service : 8. Hash Password with bcrypt
-activate Service
-deactivate Service
-
-Service -> Service : 9. Generate 6-Digit OTP Code
-activate Service
-deactivate Service
-
-Service -> Redis : 10. set(`auth:register:otp:${email}`, otp, ttl=300)
+' Kiểm tra mã OTP từ Redis
+Service -> Redis : 8. get(`auth:register:otp:${email}`)
 activate Redis
-Redis --> Service : 11. OTP Saved
+Redis --> Service : 9. Return Cached OTP
 deactivate Redis
 
-' Lưu tài khoản và hồ sơ khách hàng vào PostgreSQL (CSDL tự kiểm tra Unique Constraint)
-Service -> Repo : 12. createAccountWithCustomer(accountData, customerData)
-activate Repo
-Repo -> DB : 13. Execute INSERT account & customer
-activate DB
+alt OTP Invalid, Incorrect or Expired
+    Service --> Controller : 9.1. Throw BadRequestException ("Mã OTP không hợp lệ hoặc đã hết hạn")
+    Controller --> Router : 9.2. Return 400 Bad Request
+    Router --> Boundary : 9.3. Display OTP Error Alert
 
-alt Duplicate Email or Phone (Unique Constraint Violation)
-    DB --> Repo : 13.1. Return Duplicate Constraint Error
-    Repo --> Service : 13.2. Propagate Duplicate Error
-    Service --> Controller : 13.3. Throw BadRequestException ("Email hoặc số điện thoại đã tồn tại")
-    Controller --> Router : 13.4. Return 400 Bad Request
-    Router --> Boundary : 13.5. Forward Error Response
-    Boundary --> User : 13.6. Display Duplicate Conflict Alert
-
-else Account Created Successfully
-    DB --> Repo : 14. Return Result
-    deactivate DB
-    Repo --> Service : 15. Return Created Account & Customer
-    deactivate Repo
-
-    Service -> Mailer : 16. sendOtpMail(email, otp)
-    activate Mailer
-    Mailer --> Service : 17. Email Sent
-    deactivate Mailer
-
-    Service --> Controller : 18. Return RegisterResponseDto (statusCode: 201)
+else OTP Valid
+    Service -> Service : 10. Hash Password with bcrypt
+    activate Service
     deactivate Service
-    Controller --> Router : 19. Return 201 Created
-    deactivate Controller
-    Router --> Boundary : 20. Forward JSON Response
-    deactivate Router
 
-    Boundary --> User : 21. Display Success Toast & Prompt OTP Verification
-    deactivate Boundary
-    deactivate User
+    ' Lưu tài khoản và hồ sơ khách hàng vào PostgreSQL (CSDL tự kiểm tra Unique Constraint)
+    Service -> Repo : 11. createAccountWithCustomer(accountData, customerData)
+    activate Repo
+    Repo -> DB : 12. Execute INSERT account & customer
+    activate DB
+
+    alt Duplicate Email or Phone (Unique Constraint Violation)
+        DB --> Repo : 12.1. Return Duplicate Constraint Error
+        Repo --> Service : 12.2. Propagate Duplicate Error
+        Service --> Controller : 12.3. Throw BadRequestException ("Email hoặc số điện thoại đã tồn tại")
+        Controller --> Router : 12.4. Return 400 Bad Request
+        Router --> Boundary : 12.5. Forward Error Response
+        Boundary --> User : 12.6. Display Duplicate Conflict Alert
+
+    else Account Created Successfully
+        DB --> Repo : 13. Return Result
+        deactivate DB
+        Repo --> Service : 14. Return Created Account & Customer
+        deactivate Repo
+
+        ' Xóa OTP đã sử dụng khỏi Redis
+        Service -> Redis : 15. del(`auth:register:otp:${email}`)
+        activate Redis
+        Redis --> Service : 16. Key Deleted
+        deactivate Redis
+
+        Service --> Controller : 17. Return RegisterResponseDto (statusCode: 201)
+        deactivate Service
+        Controller --> Router : 18. Return 201 Created
+        deactivate Controller
+        Router --> Boundary : 19. Forward JSON Response
+        deactivate Router
+
+        Boundary --> User : 20. Display Success Toast & Redirect to Login (/login)
+        deactivate Boundary
+        deactivate User
+    end
 end
 
 @enduml

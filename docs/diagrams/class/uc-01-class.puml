@@ -39,6 +39,7 @@ class AuthService <<Service>> {
 class RedisService <<Service>> {
     set(key: string, value: any, ttl: number): Promise<boolean>
     get(key: string): Promise<any>
+    del(key: string): Promise<boolean>
 }
 
 class MailService <<Service>> {
@@ -57,6 +58,7 @@ class RegisterDto <<DTO>> {
     password: string
     fullName?: string
     phoneNumber: string
+    otp: string
 }
 
 class RegisterResponseDto <<DTO>> {
