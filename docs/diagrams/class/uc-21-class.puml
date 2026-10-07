@@ -1,0 +1,90 @@
+@startuml uc_21_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+
+' --- NEXT.JS CLIENT PAGES ---
+class CheckInQrCard {
+    qrData: CheckInQrData
+    loading: boolean
+    error: string
+    liveTime: string
+    fetchQr(): Promise<void>
+}
+
+' --- ROUTERS ---
+class CheckInRouter <<Router>> {
+    _checkInController: CheckInController
+    getDynamicQr(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class CheckInController <<Controller>> {
+    _checkInService: CheckInService
+    getDynamicQr(user: any): Promise<DynamicQrResponseDto>
+}
+
+' --- SERVICES ---
+class CheckInService <<Service>> {
+    _checkInRepository: CheckInRepository
+    generateDynamicQr(customerId: string): Promise<DynamicQrResponseDto>
+    calculateCooldown(customerId: string): Promise<CheckInCooldownDto>
+}
+
+' --- REPOSITORIES ---
+class CheckInRepository <<Repository>> {
+    _prisma: PrismaService
+    findCustomerWithActivePackages(customerId: string): Promise<any>
+    findTodayCheckIn(customerId: string, startOfDay: Date): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class DynamicQrResponseDto <<DTO>> {
+    qrPayload: string
+    qrCodeDataUrl: string
+    isStatic: boolean
+    customer: CustomerInfoDto
+    activePackage: ActivePackageInfoDto
+    cooldown: CheckInCooldownDto
+}
+
+class CustomerInfoDto <<DTO>> {
+    customerId: string
+    customerCode: string
+    fullName: string
+    avatarUrl: string | null
+}
+
+class ActivePackageInfoDto <<DTO>> {
+    hasActivePackage: boolean
+    packageName: string | null
+    tier: string | null
+    endDate: string | null
+    remainingDays: number | null
+}
+
+class CheckInCooldownDto <<DTO>> {
+    canCheckIn: boolean
+    todayCheckedIn?: boolean
+    remainingSeconds: number
+    lastCheckInTime: string | null
+    message: string
+}
+
+' --- RELATIONSHIPS ---
+CheckInQrCard ..> CheckInRouter : invokes /api/check-in/dynamic-qr
+CheckInRouter --> CheckInController : routes request
+CheckInController --> CheckInService : delegates business logic
+CheckInService --> CheckInRepository : queries data
+
+CheckInController ..> DynamicQrResponseDto
+CheckInService ..> DynamicQrResponseDto
+
+DynamicQrResponseDto *-- CustomerInfoDto
+DynamicQrResponseDto *-- ActivePackageInfoDto
+DynamicQrResponseDto *-- CheckInCooldownDto
+
+@enduml

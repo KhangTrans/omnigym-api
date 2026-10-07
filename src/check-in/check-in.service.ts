@@ -25,6 +25,7 @@ import {
 @Injectable()
 export class CheckInService {
   private readonly logger = new Logger(CheckInService.name);
+  private readonly activeProcessingLocks = new Set<string>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -72,7 +73,14 @@ export class CheckInService {
       );
     }
 
-    // 2. Kiểm tra gói tập thành viên hiện hữu (BR-032)
+    // 2. Kiểm tra gói tập hiện hữu (Hội viên hoặc PT)
+    const totalCheckIns = await this.prisma.checkInLog.count({
+      where: {
+        customerId: customer.id,
+        status: 'SUCCESS',
+      },
+    });
+
     const currentPkg = customer.customer_packages?.[0];
     let packageInfo = {
       hasActivePackage: false,
@@ -80,6 +88,7 @@ export class CheckInService {
       tier: null as string | null,
       endDate: null as string | null,
       remainingDays: null as number | null,
+      totalCheckIns,
     };
 
     if (currentPkg) {
@@ -91,21 +100,23 @@ export class CheckInService {
       );
       packageInfo = {
         hasActivePackage: true,
-        packageName: currentPkg.packages?.name || 'Gói Hội Viên',
-        tier: (currentPkg.packages?.type as string) || 'MEMBERSHIP',
+        packageName: currentPkg.packages?.name || (currentPkg.packages?.type === 'PT' ? 'Gói Huấn Luyện Viên (PT)' : 'Gói Hội Viên'),
+        tier: (currentPkg.packages?.type as string) || 'ACTIVE',
         endDate: currentPkg.end_date.toISOString().split('T')[0],
         remainingDays,
+        totalCheckIns,
       };
     }
 
-    // 3. Kiểm tra Cooldown chống quét hộ 5 phút (BR-033)
+    // 3. Kiểm tra điều kiện check-in trong ngày (mỗi tài khoản 1 lần/ngày)
     let cooldownInfo = await this.calculateCooldown(customer.id);
     if (!packageInfo.hasActivePackage) {
       cooldownInfo = {
         canCheckIn: false,
+        todayCheckedIn: cooldownInfo.todayCheckedIn,
         remainingSeconds: 0,
         lastCheckInTime: cooldownInfo.lastCheckInTime,
-        message: 'Bạn chưa có gói hội viên còn hiệu lực. Vui lòng đăng ký gói tập để vào phòng gym (BR-032).',
+        message: 'Bạn chưa có gói hội viên còn hiệu lực. Vui lòng đăng ký gói tập để vào phòng gym.',
       };
     }
 
@@ -138,9 +149,37 @@ export class CheckInService {
   }
 
   /**
-   * Tính toán thời gian Cooldown 5 phút theo quy định BR-033
+   * Tính toán điều kiện check-in trong ngày (mỗi tài khoản chỉ được check-in 1 lần mỗi ngày)
    */
   async calculateCooldown(customerId: string): Promise<CheckInCooldownDto> {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const todayCheckIn = await this.prisma.checkInLog.findFirst({
+      where: {
+        customerId,
+        status: 'SUCCESS',
+        checkInTime: { gte: startOfDay },
+      },
+      orderBy: {
+        checkInTime: 'desc',
+      },
+    });
+
+    if (todayCheckIn) {
+      const timeStr = new Date(todayCheckIn.checkInTime).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return {
+        canCheckIn: false,
+        todayCheckedIn: true,
+        remainingSeconds: 0,
+        lastCheckInTime: todayCheckIn.checkInTime.toISOString(),
+        message: `Hội viên đã điểm danh hôm nay lúc ${timeStr}. Mỗi tài khoản chỉ được phép check-in 1 lần mỗi ngày.`,
+      };
+    }
+
     const lastCheckIn = await this.prisma.checkInLog.findFirst({
       where: {
         customerId,
@@ -151,37 +190,12 @@ export class CheckInService {
       },
     });
 
-    if (!lastCheckIn) {
-      return {
-        canCheckIn: true,
-        remainingSeconds: 0,
-        lastCheckInTime: null,
-        message: 'Sẵn sàng check-in tại cổng hoặc quầy lễ tân',
-      };
-    }
-
-    const elapsedMs = Date.now() - new Date(lastCheckIn.checkInTime).getTime();
-    const cooldownMs = CHECK_IN_COOLDOWN_SECONDS * 1000;
-
-    if (elapsedMs < cooldownMs) {
-      const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
-      const min = Math.floor(remainingSeconds / 60);
-      const sec = remainingSeconds % 60;
-      return {
-        canCheckIn: false,
-        remainingSeconds,
-        lastCheckInTime: lastCheckIn.checkInTime.toISOString(),
-        message: `Đang trong thời gian giãn cách quét mã (BR-033). Vui lòng đợi ${
-          min > 0 ? `${min} phút ` : ''
-        }${sec} giây để check-in lượt tiếp theo.`,
-      };
-    }
-
     return {
       canCheckIn: true,
+      todayCheckedIn: false,
       remainingSeconds: 0,
-      lastCheckInTime: lastCheckIn.checkInTime.toISOString(),
-      message: 'Sẵn sàng check-in tại cổng hoặc quầy lễ tân',
+      lastCheckInTime: lastCheckIn ? lastCheckIn.checkInTime.toISOString() : null,
+      message: 'Sẵn sàng check-in tại cổng hoặc quầy lễ tân (1 lượt/ngày)',
     };
   }
 
@@ -212,13 +226,25 @@ export class CheckInService {
       }
     }
 
-    // 1. Tìm thông tin hội viên trong cơ sở dữ liệu theo mã cố định (BR-031)
+    // 1. Tìm thông tin hội viên trong cơ sở dữ liệu theo mã cố định (BR-031), ID, hoặc số điện thoại
+    const isUUID =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        extractedCode,
+      );
+
+    const orConditions: any[] = [
+      { customerCode: extractedCode },
+      { accounts: { phone: extractedCode } },
+      { accounts: { email: extractedCode } },
+    ];
+
+    if (isUUID) {
+      orConditions.push({ id: extractedCode });
+    }
+
     const customer = await this.prisma.customer.findFirst({
       where: {
-        OR: [
-          { customerCode: extractedCode },
-          { id: extractedCode },
-        ],
+        OR: orConditions,
       },
       include: {
         accounts: true,
@@ -238,7 +264,7 @@ export class CheckInService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Không tìm thấy hội viên với mã "${extractedCode}" trong hệ thống (EX-01).`,
+        `Không tìm thấy hội viên với mã hoặc SĐT "${extractedCode}" trong hệ thống (EX-01).`,
       );
     }
 
@@ -248,82 +274,225 @@ export class CheckInService {
       );
     }
 
-    // 2. Kiểm tra điều kiện gói tập thành viên (BR-032)
+    // 2. Kiểm tra điều kiện gói tập (Hội viên hoặc PT)
     const currentPkg = customer.customer_packages?.[0];
     if (!currentPkg) {
+      // Kiểm tra xem khách có gói tập nào nhưng đang PENDING hoặc EXPIRED không
+      const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customer.id,
+        },
+        include: { packages: true },
+        orderBy: { end_date: 'desc' },
+      });
+
+      if (pendingOrExpiredPkg) {
+        if (pendingOrExpiredPkg.status === 'PENDING') {
+          throw new BadRequestException(
+            `Cổng không mở: Gói tập (${pendingOrExpiredPkg.packages?.name}) của hội viên đang ở trạng thái CHỜ THANH TOÁN (PENDING). Vui lòng hoàn tất thanh toán trước khi vào tập.`,
+          );
+        }
+        if (
+          new Date(pendingOrExpiredPkg.end_date) < new Date() ||
+          pendingOrExpiredPkg.status === 'EXPIRED'
+        ) {
+          throw new BadRequestException(
+            `Cổng không mở: Gói tập (${pendingOrExpiredPkg.packages?.name}) đã hết hạn. Vui lòng gia hạn gói để tiếp tục vào tập.`,
+          );
+        }
+      }
+
       throw new BadRequestException(
-        'Cổng không mở (BR-032): Hội viên chưa sở hữu gói tập nào có hiệu lực. Vui lòng mua hoặc kích hoạt gói tập trước khi vào phòng gym.',
+        'Cổng không mở: Hội viên chưa sở hữu gói tập nào còn hiệu lực. Vui lòng đăng ký gói thành viên hoặc gói PT để vào phòng tập.',
       );
     }
 
-    // 3. Kiểm tra thời gian giãn cách quét mã 5 phút chống quét hộ (BR-033)
-    const now = Date.now();
-    const lastCheckIn = await this.prisma.checkInLog.findFirst({
-      where: {
-        customerId: customer.id,
-        status: 'SUCCESS',
-      },
-      orderBy: {
-        checkInTime: 'desc',
-      },
-    });
+    // Khóa tránh quét đúp đồng thời trong cùng tiến trình
+    if (this.activeProcessingLocks.has(customer.id)) {
+      throw new BadRequestException(
+        'Yêu cầu check-in đang được xử lý, vui lòng không quét liên tục.',
+      );
+    }
+    this.activeProcessingLocks.add(customer.id);
 
-    if (lastCheckIn) {
-      const elapsedMs = now - new Date(lastCheckIn.checkInTime).getTime();
-      const cooldownMs = CHECK_IN_COOLDOWN_SECONDS * 1000;
+    try {
+      // 3. Kiểm tra quy định: Mỗi tài khoản chỉ được check-in 1 lần mỗi ngày
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
 
-      if (elapsedMs < cooldownMs) {
-        const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
-        const min = Math.floor(remainingSeconds / 60);
-        const sec = remainingSeconds % 60;
+      const existingTodayCheckIn = await this.prisma.checkInLog.findFirst({
+        where: {
+          customerId: customer.id,
+          status: 'SUCCESS',
+          checkInTime: { gte: startOfDay },
+        },
+        orderBy: {
+          checkInTime: 'desc',
+        },
+      });
+
+      if (existingTodayCheckIn) {
+        const timeStr = new Date(existingTodayCheckIn.checkInTime).toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
         this.logger.warn(
-          `[BR-033 Cooldown] Khách hàng ${customer.customerCode} quét mã quá nhanh (${Math.round(
-            elapsedMs / 1000,
-          )}s sau lần quét trước). Cooldown yêu cầu 300s.`,
+          `Khách hàng ${customer.customerCode} đã điểm danh hôm nay lúc ${timeStr}. Từ chối check-in lần 2.`,
         );
         throw new BadRequestException(
-          `BR-033: Hai lần quét mã liên tiếp của cùng một tài khoản tại phòng gym phải cách nhau tối thiểu 5 phút để tránh quét hộ người khác. Vui lòng thử lại sau ${
-            min > 0 ? `${min} phút ` : ''
-          }${sec} giây.`,
+          `Hội viên đã điểm danh vào phòng tập hôm nay lúc ${timeStr}. Mỗi tài khoản chỉ được phép check-in 1 lần mỗi ngày.`,
         );
       }
+
+      // 4. Ghi nhận nhật ký Check-in thành công vào CSDL
+      let validStaffId: string | null = null;
+      if (scannerUserId) {
+        const isScannerUUID =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            scannerUserId,
+          );
+        if (isScannerUUID) {
+          const staffRecord = await this.prisma.staff.findUnique({
+            where: { id: scannerUserId },
+            select: { id: true },
+          });
+          if (staffRecord) {
+            validStaffId = staffRecord.id;
+          }
+        }
+      }
+
+      const checkInRecord = await this.prisma.checkInLog.create({
+        data: {
+          customerId: customer.id,
+          staffId: validStaffId,
+          method: 'QR',
+          status: 'SUCCESS',
+          checkInTime: new Date(),
+        },
+      });
+
+      const today = new Date();
+      const end = new Date(currentPkg.end_date);
+      const remainingDays = Math.max(
+        0,
+        Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+      );
+
+      this.logger.log(
+        `Điểm danh QR thành công cho ${customer.fullName} (${customer.customerCode}) lúc ${checkInRecord.checkInTime.toISOString()}`,
+      );
+
+      return {
+        success: true,
+        message:
+          'Điểm danh vào phòng tập thành công! Cổng turnstile đã mở. Chúc quý hội viên buổi tập tràn đầy năng lượng!',
+        checkInId: checkInRecord.chk_id,
+        checkInTime: checkInRecord.checkInTime.toISOString(),
+        customer: {
+          customerId: customer.id,
+          customerCode: customer.customerCode,
+          fullName: customer.fullName,
+          avatarUrl: customer.accounts?.avatarUrl || null,
+          phone: customer.accounts?.phone || null,
+        },
+        packageInfo: {
+          hasActivePackage: true,
+          packageName:
+            currentPkg.packages?.name ||
+            (currentPkg.packages?.type === 'PT'
+              ? 'Gói Huấn Luyện Viên (PT)'
+              : 'Gói Hội Viên Tiêu Chuẩn'),
+          endDate: currentPkg.end_date.toISOString().split('T')[0],
+          remainingDays,
+          tier: (currentPkg.packages?.type as string) || 'ACTIVE',
+        },
+        todayCheckInCount: 1,
+      };
+    } finally {
+      this.activeProcessingLocks.delete(customer.id);
     }
+  }
 
-    // 4. Ghi nhận nhật ký Check-in thành công vào CSDL
-    const checkInRecord = await this.prisma.checkInLog.create({
-      data: {
-        customerId: customer.id,
-        staffId: scannerUserId || null,
-        method: 'QR',
-        status: 'SUCCESS',
-        checkInTime: new Date(),
+  /**
+   * Lấy danh sách điểm danh hôm nay cho nhân viên quầy / quản lý (UC-23)
+   */
+  async getTodayLogs(limit: number = 50) {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const [totalToday, logs] = await Promise.all([
+      this.prisma.checkInLog.count({
+        where: {
+          checkInTime: { gte: startOfDay },
+          status: 'SUCCESS',
+        },
+      }),
+      this.prisma.checkInLog.findMany({
+        where: {
+          checkInTime: { gte: startOfDay },
+          status: 'SUCCESS',
+        },
+        include: {
+          customer: {
+            include: {
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                },
+              },
+              customer_packages: {
+                where: {
+                  status: 'ACTIVE',
+                  end_date: { gte: new Date() },
+                },
+                include: {
+                  packages: true,
+                },
+                orderBy: { end_date: 'desc' },
+                take: 1,
+              },
+            },
+          },
+          staff: {
+            select: {
+              fullName: true,
+              staffCode: true,
+            },
+          },
+        },
+        orderBy: { checkInTime: 'desc' },
+        take: limit,
+      }),
+    ]);
+
+    const uniqueCustomerIds = new Set(logs.map((l) => l.customerId));
+
+    const mappedLogs = logs.map((log) => ({
+      chkId: log.chk_id,
+      checkInTime: log.checkInTime.toISOString(),
+      method: log.method,
+      status: log.status,
+      customer: {
+        id: log.customer.id,
+        fullName: log.customer.fullName,
+        customerCode: log.customer.customerCode,
+        avatarUrl: log.customer.accounts?.avatarUrl || null,
+        phone: log.customer.accounts?.phone || null,
+        packageName: log.customer.customer_packages?.[0]?.packages?.name || 'Gói Hội Viên',
       },
-    });
-
-    const nextAllowed = new Date(
-      checkInRecord.checkInTime.getTime() + CHECK_IN_COOLDOWN_SECONDS * 1000,
-    );
-
-    this.logger.log(
-      `[UC-21/UC-23] Điểm danh QR thành công cho ${customer.fullName} (${customer.customerCode}) lúc ${checkInRecord.checkInTime.toISOString()}`,
-    );
+      staffName: log.staff
+        ? `${log.staff.fullName} (${log.staff.staffCode})`
+        : 'Cổng tự động',
+    }));
 
     return {
-      success: true,
-      message:
-        'Điểm danh vào phòng tập thành công! Cổng turnstile đã mở. Chúc quý hội viên buổi tập tràn đầy năng lượng!',
-      checkInId: checkInRecord.chk_id,
-      checkInTime: checkInRecord.checkInTime.toISOString(),
-      customer: {
-        customerId: customer.id,
-        customerCode: customer.customerCode,
-        fullName: customer.fullName,
+      stats: {
+        totalToday,
+        uniqueMembers: uniqueCustomerIds.size,
       },
-      packageInfo: {
-        hasActivePackage: true,
-        packageName: currentPkg.packages?.name || 'Gói Hội Viên Tiêu Chuẩn',
-      },
-      nextAllowedCheckInTime: nextAllowed.toISOString(),
+      logs: mappedLogs,
     };
   }
 

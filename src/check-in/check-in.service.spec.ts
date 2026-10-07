@@ -92,7 +92,7 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('BR-033: phải thông báo cooldown nếu vừa check-in dưới 5 phút trước', async () => {
+    it('phải thông báo từ chối nếu hội viên đã điểm danh hôm nay', async () => {
       mockPrismaService.customer.findUnique.mockResolvedValue(mockCustomer);
       const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
       mockPrismaService.checkInLog.findFirst.mockResolvedValue({
@@ -105,13 +105,12 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       const result = await service.generateDynamicQr(mockCustomer.id);
 
       expect(result.cooldown.canCheckIn).toBe(false);
-      expect(result.cooldown.remainingSeconds).toBeGreaterThan(150);
-      expect(result.cooldown.remainingSeconds).toBeLessThanOrEqual(180);
-      expect(result.cooldown.message).toContain('BR-033');
+      expect(result.cooldown.todayCheckedIn).toBe(true);
+      expect(result.cooldown.message).toContain('hôm nay');
     });
   });
 
-  describe('UC-23, BR-031, BR-032 & BR-033: verifyCheckIn', () => {
+  describe('UC-23, BR-031 & 1-check-in-per-day rule: verifyCheckIn', () => {
     it('phải xác thực thành công khi quét mã thẻ hội viên cố định', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
       mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
@@ -134,7 +133,7 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       expect(mockPrismaService.checkInLog.create).toHaveBeenCalledTimes(1);
     });
 
-    it('BR-032: phải từ chối nếu hội viên chưa mua gói tập hoặc gói hết hạn', async () => {
+    it('phải từ chối nếu hội viên chưa mua gói tập hoặc gói hết hạn', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue({
         ...mockCustomer,
         customer_packages: [],
@@ -142,36 +141,31 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
 
       await expect(
         service.verifyCheckIn({ qrPayload: mockCustomer.customerCode }),
-      ).rejects.toThrow(/BR-032/);
+      ).rejects.toThrow();
     });
 
-    it('BR-033: phải từ chối quét lần 2 nếu chưa qua thời gian cooldown 5 phút (300 giây)', async () => {
+    it('phải từ chối quét lần 2 nếu hội viên đã điểm danh trong ngày hôm nay', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
 
-      // Giả định khách hàng vừa check-in 1 phút trước
-      const oneMinuteAgo = new Date(Date.now() - 60 * 1000);
+      // Giả định khách hàng vừa check-in 1 tiếng trước trong ngày hôm nay
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       mockPrismaService.checkInLog.findFirst.mockResolvedValue({
         chk_id: 'chk-prev',
         customerId: mockCustomer.id,
-        checkInTime: oneMinuteAgo,
+        checkInTime: oneHourAgo,
         status: 'SUCCESS',
       });
 
       await expect(
         service.verifyCheckIn({ qrPayload: mockCustomer.customerCode }),
-      ).rejects.toThrow(/BR-033/);
+      ).rejects.toThrow(/hôm nay/);
     });
 
-    it('BR-033: cho phép check-in nếu lần check-in trước đã qua 5 phút', async () => {
+    it('cho phép check-in nếu lần check-in trước diễn ra vào ngày hôm qua', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
 
-      const sixMinutesAgo = new Date(Date.now() - 6 * 60 * 1000);
-      mockPrismaService.checkInLog.findFirst.mockResolvedValue({
-        chk_id: 'chk-old',
-        customerId: mockCustomer.id,
-        checkInTime: sixMinutesAgo,
-        status: 'SUCCESS',
-      });
+      // Giả định check-in hôm qua (findFirst với gte: startOfDay trả về null)
+      mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
 
       mockPrismaService.checkInLog.create.mockResolvedValue({
         chk_id: 'new-chk-456',

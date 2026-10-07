@@ -29,13 +29,19 @@ export class ActivePackageInfoDto {
 
   @ApiProperty({ example: 85, nullable: true, description: 'Số ngày hiệu lực còn lại' })
   remainingDays: number | null;
+
+  @ApiProperty({ example: 68, description: 'Tổng số buổi đã check-in thành công' })
+  totalCheckIns?: number;
 }
 
 export class CheckInCooldownDto {
   @ApiProperty({ example: true, description: 'True nếu hội viên đủ điều kiện quét mã check-in ngay bây giờ' })
   canCheckIn: boolean;
 
-  @ApiProperty({ example: 0, description: 'Số giây còn lại trong thời gian cooldown 5 phút (BR-033)' })
+  @ApiProperty({ example: false, required: false, description: 'True nếu hội viên đã điểm danh hôm nay (quy định 1 lần/ngày)' })
+  todayCheckedIn?: boolean;
+
+  @ApiProperty({ example: 0, description: 'Số giây còn lại trong thời gian cooldown' })
   remainingSeconds: number;
 
   @ApiProperty({ example: '2026-10-07T16:00:00.000Z', nullable: true, description: 'Thời điểm check-in thành công gần nhất' })

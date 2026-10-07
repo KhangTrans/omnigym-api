@@ -103,6 +103,20 @@ export class CheckInController {
   }
 
   /**
+   * UC-23: Lấy danh sách điểm danh hôm nay cho nhân viên lễ tân / quản lý
+   */
+  @Get('today-logs')
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Lấy nhật ký check-in trong ngày (UC-23: Staff Check-in)',
+    description: 'Truy xuất danh sách các lượt quét mã vào cổng hôm nay phục vụ nhân viên tiếp tân theo dõi.',
+  })
+  async getTodayLogs(@Query('limit') limit?: number) {
+    return this.checkInService.getTodayLogs(limit ? Number(limit) : 50);
+  }
+
+  /**
    * Xem trạng thái check-in & cooldown hiện tại (BR-033)
    */
   @Get('status')
