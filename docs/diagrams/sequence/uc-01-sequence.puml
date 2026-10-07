@@ -1,5 +1,5 @@
 @startuml uc_01_sequence
-title UC-01: Register Account
+title UC-01: Register Account (Main Sequence - Submit Form & Send OTP)
 
 actor "Guest" as User
 participant "RegisterPage" as Boundary
@@ -9,8 +9,6 @@ participant "AuthController" as Controller
 participant "AuthService" as Service
 participant "RedisService" as Redis
 participant "MailService" as Mailer
-participant ":AccountRepository" as Repo
-database "PostgreSQL Database" as DB
 
 User -> Boundary : 1. Submit Registration Form (email, password, fullName, phone)
 activate User
@@ -77,68 +75,7 @@ deactivate Router
 Boundary --> User : 17. Display OTP Input Modal & Prompt Entry
 deactivate Boundary
 
-' Người dùng nhập mã OTP nhận được từ email
-User -> Boundary : 18. Enter 6-Digit OTP & Confirm
-activate Boundary
-
-Boundary -> Router : 19. POST /api/auth/verify-otp (email, otp)
-activate Router
-
-Router -> Controller : 20. verifyOtp(email, otp)
-activate Controller
-
-Controller -> Service : 21. verifyOtp(email, otp)
-activate Service
-
-' Kiểm tra mã OTP từ Redis
-Service -> Redis : 22. get(`auth:register:otp:${email}`)
-activate Redis
-Redis --> Service : 23. Return Cached OTP
-deactivate Redis
-
-alt OTP Invalid, Incorrect or Expired
-    Service --> Controller : 23.1. Throw BadRequestException ("Mã OTP không hợp lệ hoặc đã hết hạn")
-    Controller --> Router : 23.2. Return 400 Bad Request
-    Router --> Boundary : 23.3. Display OTP Error Alert
-
-else OTP Valid
-    ' Lưu tài khoản và hồ sơ khách hàng vào PostgreSQL (CSDL tự kiểm tra Unique Constraint)
-    Service -> Repo : 24. createAccountWithCustomer(accountData, customerData)
-    activate Repo
-    Repo -> DB : 25. Execute INSERT account & customer
-    activate DB
-
-    alt Duplicate Email or Phone (PostgreSQL Unique Constraint Violation)
-        DB --> Repo : 25.1. Return Duplicate Constraint Error
-        Repo --> Service : 25.2. Propagate Duplicate Error
-        Service --> Controller : 25.3. Throw BadRequestException ("Email hoặc số điện thoại đã tồn tại")
-        Controller --> Router : 25.4. Return 400 Bad Request
-        Router --> Boundary : 25.5. Forward Error Response
-        Boundary --> User : 25.6. Display Duplicate Conflict Alert
-
-    else Account Created Successfully
-        DB --> Repo : 26. Return Result
-        deactivate DB
-        Repo --> Service : 27. Return Created Account & Customer
-        deactivate Repo
-
-        ' Xóa OTP đã sử dụng khỏi Redis
-        Service -> Redis : 28. del(`auth:register:otp:${email}`)
-        activate Redis
-        Redis --> Service : 29. Key Deleted
-        deactivate Redis
-
-        Service --> Controller : 30. Return ApiResponse ("Đăng ký tài khoản thành công")
-        deactivate Service
-        Controller --> Router : 31. Return 200 OK
-        deactivate Controller
-        Router --> Boundary : 32. Forward JSON Response
-        deactivate Router
-
-        Boundary --> User : 33. Display Success Toast & Redirect to Login (/login)
-        deactivate Boundary
-        deactivate User
-    end
-end
+ref over User, Boundary, Router, Controller, Service : UC-01 Sub-sequence: Verify OTP & Activate Account
+deactivate User
 
 @enduml
