@@ -4,7 +4,7 @@ export class CustomerInfoDto {
   @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000', description: 'Mã định danh khách hàng' })
   customerId: string;
 
-  @ApiProperty({ example: 'CUS-2026-001', description: 'Mã số hội viên' })
+  @ApiProperty({ example: 'CUS-2026-001', description: 'Mã số hội viên cố định' })
   customerCode: string;
 
   @ApiProperty({ example: 'Trần Duy Khang', description: 'Họ và tên hội viên' })
@@ -47,46 +47,22 @@ export class CheckInCooldownDto {
 
 export class DynamicQrResponseDto {
   @ApiProperty({
-    example: 'OGQR:v1:eyJ2IjoxLCJzdWIiOiIxMjM0NSIsImNvZGUiOiJDVVMtMDAxIiwiZXhwIjoxNzg5MDAwMDB9.abcdef123456',
-    description: 'Chuỗi mã định danh mã hóa HMAC động (BR-031)',
+    example: 'CUS-2026-001',
+    description: 'Mã định danh hội viên cố định theo gói thành viên (BR-031: không tự động đổi mới)',
   })
   qrPayload: string;
 
   @ApiProperty({
     example: 'data:image/png;base64,iVBORw0KGgoAAAANSUh...',
-    description: 'Ảnh mã QR dạng base64 Data URL để hiển thị trực tiếp trên giao diện (Động HMAC)',
+    description: 'Ảnh mã QR cố định dạng base64 Data URL chứa mã hội viên',
   })
   qrCodeDataUrl: string;
 
   @ApiProperty({
-    example: 'data:image/png;base64,iVBORw0KGgoAAAANSUh...',
-    description: 'Ảnh mã QR cố định chứa mã hội viên gắn liền với gói tập đã mua',
+    example: true,
+    description: 'Quy tắc BR-031: Mã QR cố định, không tự động đổi mới',
   })
-  fixedQrCodeDataUrl: string;
-
-  @ApiProperty({
-    example: 'CUS-2026-001',
-    description: 'Mã định danh hội viên cố định',
-  })
-  fixedCustomerCode: string;
-
-  @ApiProperty({
-    example: 1789000045000,
-    description: 'Thời điểm mã QR này hết hạn (Unix timestamp milliseconds)',
-  })
-  expiresAt: number;
-
-  @ApiProperty({
-    example: 45,
-    description: 'Số giây còn lại của mã QR hiện tại trước khi tự làm mới (BR-031)',
-  })
-  expiresInSeconds: number;
-
-  @ApiProperty({
-    example: 45,
-    description: 'Chu kỳ tự động đổi mới mã QR theo quy định nghiệp vụ BR-031 (mặc định 45 giây)',
-  })
-  refreshInterval: number;
+  isStatic: boolean;
 
   @ApiProperty({ type: CustomerInfoDto, description: 'Thông tin cá nhân hội viên' })
   customer: CustomerInfoDto;
@@ -94,6 +70,6 @@ export class DynamicQrResponseDto {
   @ApiProperty({ type: ActivePackageInfoDto, description: 'Thông tin thẻ hội viên đang sở hữu' })
   activePackage: ActivePackageInfoDto;
 
-  @ApiProperty({ type: CheckInCooldownDto, description: 'Trạng thái cooldown chống quét hộ (BR-033)' })
+  @ApiProperty({ type: CheckInCooldownDto, description: 'Trạng thái cooldown 5 phút chống quét hộ (BR-033)' })
   cooldown: CheckInCooldownDto;
 }

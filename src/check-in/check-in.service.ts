@@ -5,15 +5,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import * as crypto from 'crypto';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CHECK_IN_COOLDOWN_SECONDS,
-  QR_CLOCK_SKEW_TOLERANCE_SECONDS,
-  QR_CODE_PREFIX,
-  QR_EXPIRY_SECONDS,
+  IS_QR_STATIC,
 } from './check-in.constants';
 import {
   CheckInCooldownDto,
@@ -26,42 +22,19 @@ import {
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
 
-interface QrTokenPayload {
-  v: number;
-  sub: string;
-  code: string;
-  win: number;
-  exp: number;
-  nonce: string;
-}
-
 @Injectable()
 export class CheckInService {
   private readonly logger = new Logger(CheckInService.name);
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
-  ) {}
-
-  /**
-   * Secret key dùng cho HMAC-SHA256 mã hóa mã QR động
-   */
-  private getSecretKey(): string {
-    return (
-      this.configService.get<string>('QR_HMAC_SECRET') ||
-      this.configService.get<string>('JWT_SECRET') ||
-      'omnigym_default_qr_hmac_secret_key_2026_xyz'
-    );
-  }
+  constructor(private readonly prisma: PrismaService) {}
 
   /**
    * UC-21: Display Check-in QR (Customer)
-   * Sinh mã QR động mã hóa HMAC đổi mới mỗi 45s (BR-031)
-   * và tính toán thời gian cooldown 5 phút chống quét hộ (BR-033)
+   * BR-031: Mã QR vào cửa của hội viên CỐ ĐỊNH, không tự động đổi mới (mã thẻ theo gói thành viên đã mua)
+   * BR-033: Giãn cách hai lần quét mã liên tiếp tối thiểu 5 phút chống quét hộ
    */
   async generateDynamicQr(customerId: string): Promise<DynamicQrResponseDto> {
-    this.logger.log(`[UC-21] Khởi tạo mã QR động cho khách hàng ID: ${customerId}`);
+    this.logger.log(`[UC-21] Lấy mã QR cố định hội viên cho ID: ${customerId}`);
 
     // 1. Tìm thông tin hội viên & tài khoản
     const customer = await this.prisma.customer.findUnique({
@@ -99,59 +72,7 @@ export class CheckInService {
       );
     }
 
-    // 2. Kiểm tra Cooldown chống quét hộ 5 phút (BR-033)
-    const cooldownInfo = await this.calculateCooldown(customer.id);
-
-    // 3. Tạo mã QR động HMAC theo thời gian (BR-031)
-    const now = Date.now();
-    const windowMs = QR_EXPIRY_SECONDS * 1000; // 45 giây
-    const timeWindow = Math.floor(now / windowMs);
-    const expiresAt = (timeWindow + 1) * windowMs;
-    const expiresInSeconds = Math.max(1, Math.floor((expiresAt - now) / 1000));
-    const nonce = crypto.randomBytes(4).toString('hex');
-
-    const payloadObj: QrTokenPayload = {
-      v: 1,
-      sub: customer.id,
-      code: customer.customerCode,
-      win: timeWindow,
-      exp: expiresAt,
-      nonce,
-    };
-
-    const payloadBase64 = Buffer.from(JSON.stringify(payloadObj)).toString(
-      'base64url',
-    );
-    const signature = crypto
-      .createHmac('sha256', this.getSecretKey())
-      .update(payloadBase64)
-      .digest('base64url');
-
-    const qrPayload = `${QR_CODE_PREFIX}${payloadBase64}.${signature}`;
-
-    // 4. Tạo ảnh Data URL QR Code độ phân giải cao (Mã động HMAC - BR-031)
-    const qrCodeDataUrl = await QRCode.toDataURL(qrPayload, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 320,
-      color: {
-        dark: '#050b14',
-        light: '#ffffff',
-      },
-    });
-
-    // Tạo ảnh QR Code cố định theo mã định danh hội viên (gắn liền với gói tập đã mua)
-    const fixedQrCodeDataUrl = await QRCode.toDataURL(customer.customerCode, {
-      errorCorrectionLevel: 'H',
-      margin: 2,
-      width: 320,
-      color: {
-        dark: '#050b14',
-        light: '#ffffff',
-      },
-    });
-
-    // 5. Tổng hợp thông tin gói tập hiện hữu
+    // 2. Kiểm tra gói tập thành viên hiện hữu (BR-032)
     const currentPkg = customer.customer_packages?.[0];
     let packageInfo = {
       hasActivePackage: false,
@@ -170,21 +91,41 @@ export class CheckInService {
       );
       packageInfo = {
         hasActivePackage: true,
-        packageName: currentPkg.packages?.name || 'Gói Hội Viên Tiêu Chuẩn',
-        tier: (currentPkg.packages?.type as string) || 'STANDARD',
+        packageName: currentPkg.packages?.name || 'Gói Hội Viên',
+        tier: (currentPkg.packages?.type as string) || 'MEMBERSHIP',
         endDate: currentPkg.end_date.toISOString().split('T')[0],
         remainingDays,
       };
     }
 
+    // 3. Kiểm tra Cooldown chống quét hộ 5 phút (BR-033)
+    let cooldownInfo = await this.calculateCooldown(customer.id);
+    if (!packageInfo.hasActivePackage) {
+      cooldownInfo = {
+        canCheckIn: false,
+        remainingSeconds: 0,
+        lastCheckInTime: cooldownInfo.lastCheckInTime,
+        message: 'Bạn chưa có gói hội viên còn hiệu lực. Vui lòng đăng ký gói tập để vào phòng gym (BR-032).',
+      };
+    }
+
+    // 4. BR-031: Tạo mã QR CỐ ĐỊNH chứa mã định danh hội viên theo gói đã mua (customerCode)
+    const qrPayload = customer.customerCode;
+
+    const qrCodeDataUrl = await QRCode.toDataURL(qrPayload, {
+      errorCorrectionLevel: 'H',
+      margin: 2,
+      width: 320,
+      color: {
+        dark: '#050b14',
+        light: '#ffffff',
+      },
+    });
+
     return {
       qrPayload,
       qrCodeDataUrl,
-      fixedQrCodeDataUrl,
-      fixedCustomerCode: customer.customerCode,
-      expiresAt,
-      expiresInSeconds,
-      refreshInterval: QR_EXPIRY_SECONDS,
+      isStatic: IS_QR_STATIC,
       customer: {
         customerId: customer.id,
         customerCode: customer.customerCode,
@@ -246,96 +187,39 @@ export class CheckInService {
 
   /**
    * UC-23: Check-in / Verify QR Code
-   * Xác thực mã QR và ghi nhận nhật ký CheckInLog
-   * Nghiêm ngặt áp dụng BR-031 (HMAC 45s) và BR-033 (Cooldown 5 phút)
+   * Xác thực mã thẻ hội viên cố định (BR-031), kiểm tra gói tập (BR-032) và cooldown 5 phút (BR-033)
    */
   async verifyCheckIn(
     dto: VerifyCheckInDto,
     scannerUserId?: string,
   ): Promise<CheckInResultDto> {
     const { qrPayload } = dto;
-    const trimmedPayload = (qrPayload || '').trim();
+    const rawCode = (qrPayload || '').trim();
 
-    if (!trimmedPayload) {
+    if (!rawCode) {
       throw new BadRequestException('Mã QR không được để trống.');
     }
 
-    let customerId: string;
-    const now = Date.now();
-
-    if (trimmedPayload.startsWith(QR_CODE_PREFIX)) {
-      // 1. Kiểm tra tính toàn vẹn chữ ký số HMAC-SHA256 (BR-031)
-      const rawContent = trimmedPayload.substring(QR_CODE_PREFIX.length);
-      const dotIndex = rawContent.lastIndexOf('.');
-      if (dotIndex === -1) {
-        throw new BadRequestException('Cấu trúc mã QR không hợp lệ.');
-      }
-
-      const payloadBase64 = rawContent.substring(0, dotIndex);
-      const signature = rawContent.substring(dotIndex + 1);
-
-      const expectedSignature = crypto
-        .createHmac('sha256', this.getSecretKey())
-        .update(payloadBase64)
-        .digest('base64url');
-
-      const isValidSig =
-        signature.length === expectedSignature.length &&
-        crypto.timingSafeEqual(
-          Buffer.from(signature),
-          Buffer.from(expectedSignature),
-        );
-
-      if (!isValidSig) {
-        this.logger.warn(
-          `[BR-031 Violation] Phát hiện mã QR có chữ ký HMAC không hợp lệ hoặc đã bị can thiệp giả mạo.`,
-        );
-        throw new BadRequestException(
-          'Chữ ký bảo mật mã QR không hợp lệ hoặc mã đã bị can thiệp (BR-031).',
-        );
-      }
-
-      // 2. Giải mã Payload JSON
-      let tokenData: QrTokenPayload;
+    // Trích xuất mã khách hàng (hỗ trợ cả mã thuần CUS-... hoặc tiền tố OGQR cũ)
+    let extractedCode = rawCode;
+    if (rawCode.startsWith('OGQR:v1:')) {
       try {
-        const decodedJson = Buffer.from(payloadBase64, 'base64url').toString('utf8');
-        tokenData = JSON.parse(decodedJson);
+        const payloadBase64 = rawCode.substring('OGQR:v1:'.length).split('.')[0];
+        const json = JSON.parse(Buffer.from(payloadBase64, 'base64url').toString('utf8'));
+        if (json.code) extractedCode = json.code;
       } catch {
-        throw new BadRequestException('Dữ liệu mã QR bị lỗi giải mã JSON.');
+        // Fallback dùng nguyên chuỗi
       }
-
-      // 3. Kiểm tra thời hạn hiệu lực 45 giây (BR-031)
-      const toleranceMs = QR_CLOCK_SKEW_TOLERANCE_SECONDS * 1000;
-      if (now > tokenData.exp + toleranceMs) {
-        this.logger.warn(
-          `[BR-031 Timeout] Mã QR của hội viên ${tokenData.code} đã quá hạn (${Math.round(
-            (now - tokenData.exp) / 1000,
-          )}s trễ).`,
-        );
-        throw new BadRequestException(
-          'Mã QR đã hết hiệu lực. Theo quy định BR-031, mã QR tự động đổi mới sau mỗi 45 giây để chống chụp ảnh chia sẻ. Vui lòng mở lại ứng dụng để lấy mã mới nhất.',
-        );
-      }
-
-      customerId = tokenData.sub;
-    } else {
-      // 2. Quét mã thẻ hội viên cố định (CUS-XXXXXX)
-      const foundCustomer = await this.prisma.customer.findFirst({
-        where: { customerCode: trimmedPayload },
-        select: { id: true },
-      });
-
-      if (!foundCustomer) {
-        throw new BadRequestException(
-          'Mã QR không đúng định dạng của OmniGym hoặc mã hội viên không tồn tại (EX-02).',
-        );
-      }
-      customerId = foundCustomer.id;
     }
 
-    // 4. Kiểm tra tài khoản hội viên trong Database
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: customerId },
+    // 1. Tìm thông tin hội viên trong cơ sở dữ liệu theo mã cố định (BR-031)
+    const customer = await this.prisma.customer.findFirst({
+      where: {
+        OR: [
+          { customerCode: extractedCode },
+          { id: extractedCode },
+        ],
+      },
       include: {
         accounts: true,
         customer_packages: {
@@ -353,7 +237,9 @@ export class CheckInService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Hội viên không tồn tại trong hệ thống.');
+      throw new NotFoundException(
+        `Không tìm thấy hội viên với mã "${extractedCode}" trong hệ thống (EX-01).`,
+      );
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
@@ -362,7 +248,16 @@ export class CheckInService {
       );
     }
 
-    // 5. Kiểm tra thời gian giãn cách quét mã 5 phút (BR-033)
+    // 2. Kiểm tra điều kiện gói tập thành viên (BR-032)
+    const currentPkg = customer.customer_packages?.[0];
+    if (!currentPkg) {
+      throw new BadRequestException(
+        'Cổng không mở (BR-032): Hội viên chưa sở hữu gói tập nào có hiệu lực. Vui lòng mua hoặc kích hoạt gói tập trước khi vào phòng gym.',
+      );
+    }
+
+    // 3. Kiểm tra thời gian giãn cách quét mã 5 phút chống quét hộ (BR-033)
+    const now = Date.now();
     const lastCheckIn = await this.prisma.checkInLog.findFirst({
       where: {
         customerId: customer.id,
@@ -394,8 +289,7 @@ export class CheckInService {
       }
     }
 
-    // 6. Ghi nhận nhật ký Check-in thành công vào CSDL
-    const currentPkg = customer.customer_packages?.[0];
+    // 4. Ghi nhận nhật ký Check-in thành công vào CSDL
     const checkInRecord = await this.prisma.checkInLog.create({
       data: {
         customerId: customer.id,
@@ -426,8 +320,8 @@ export class CheckInService {
         fullName: customer.fullName,
       },
       packageInfo: {
-        hasActivePackage: !!currentPkg,
-        packageName: currentPkg?.packages?.name || 'Chưa đăng ký gói tập',
+        hasActivePackage: true,
+        packageName: currentPkg.packages?.name || 'Gói Hội Viên Tiêu Chuẩn',
       },
       nextAllowedCheckInTime: nextAllowed.toISOString(),
     };
@@ -439,7 +333,6 @@ export class CheckInService {
   async getCustomerStatus(customerId: string): Promise<CheckInStatusResponseDto> {
     const cooldown = await this.calculateCooldown(customerId);
 
-    // Đếm số lượt check-in hôm nay
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
