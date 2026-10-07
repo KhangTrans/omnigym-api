@@ -18,9 +18,11 @@ import {
 import { VerifyCheckInDto } from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
+  CheckInHistoryListResponseDto,
   CheckInLogItemDto,
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
+import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
 
 @Injectable()
 export class CheckInService {
@@ -523,35 +525,152 @@ export class CheckInService {
   }
 
   /**
-   * Lấy lịch sử các lần check-in của hội viên (UC-22)
+   * Lấy lịch sử các lần check-in của hội viên (UC-22: View Check-in History)
+   * Hệ thống kết xuất danh sách chi tiết gồm: ngày giờ vào/ra, cổng check-in, trạng thái và thống kê tổng hợp.
    */
   async getCustomerHistory(
     customerId: string,
-    limit: number = 20,
-  ): Promise<CheckInLogItemDto[]> {
-    const logs = await this.prisma.checkInLog.findMany({
-      where: { customerId },
-      include: {
-        staff: {
-          select: {
-            fullName: true,
-            staffCode: true,
+    query?: CheckInHistoryQueryDto,
+  ): Promise<CheckInHistoryListResponseDto> {
+    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
+    const skip = (page - 1) * limit;
+
+    const whereClause: any = {
+      customerId,
+    };
+
+    if (query?.startDate) {
+      const start = new Date(query.startDate);
+      start.setHours(0, 0, 0, 0);
+      whereClause.checkInTime = {
+        ...(whereClause.checkInTime || {}),
+        gte: start,
+      };
+    }
+
+    if (query?.endDate) {
+      const end = new Date(query.endDate);
+      end.setHours(23, 59, 59, 999);
+      whereClause.checkInTime = {
+        ...(whereClause.checkInTime || {}),
+        lte: end,
+      };
+    }
+
+    if (query?.method && query.method !== 'ALL') {
+      whereClause.method = query.method;
+    }
+
+    if (query?.status && query.status !== 'ALL') {
+      whereClause.status = query.status;
+    }
+
+    // Tính toán ngày mốc cho Summary KPI
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    // Bắt đầu tuần hiện tại (Thứ 2)
+    const currentDay = now.getDay();
+    const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() + diffToMonday);
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const [
+      totalMatching,
+      logs,
+      totalAllSuccess,
+      thisMonthCount,
+      thisWeekCount,
+      latestSuccessLog,
+    ] = await Promise.all([
+      this.prisma.checkInLog.count({ where: whereClause }),
+      this.prisma.checkInLog.findMany({
+        where: whereClause,
+        include: {
+          staff: {
+            select: {
+              fullName: true,
+              staffCode: true,
+            },
           },
         },
-      },
-      orderBy: { checkInTime: 'desc' },
-      take: limit,
+        orderBy: { checkInTime: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.checkInLog.count({
+        where: { customerId, status: 'SUCCESS' },
+      }),
+      this.prisma.checkInLog.count({
+        where: {
+          customerId,
+          status: 'SUCCESS',
+          checkInTime: { gte: startOfMonth },
+        },
+      }),
+      this.prisma.checkInLog.count({
+        where: {
+          customerId,
+          status: 'SUCCESS',
+          checkInTime: { gte: startOfWeek },
+        },
+      }),
+      this.prisma.checkInLog.findFirst({
+        where: { customerId, status: 'SUCCESS' },
+        orderBy: { checkInTime: 'desc' },
+        select: { checkInTime: true },
+      }),
+    ]);
+
+    const mappedLogs = logs.map((log) => {
+      let durationMinutes: number | null = null;
+      if (log.checkOutTime) {
+        durationMinutes = Math.max(
+          1,
+          Math.round(
+            (log.checkOutTime.getTime() - log.checkInTime.getTime()) /
+              (1000 * 60),
+          ),
+        );
+      }
+
+      const gateName = log.staff
+        ? `Quầy Lễ Tân (${log.staff.fullName})`
+        : 'Cổng Tự Động Turnstile #1';
+
+      return {
+        chkId: log.chk_id,
+        checkInTime: log.checkInTime.toISOString(),
+        checkOutTime: log.checkOutTime ? log.checkOutTime.toISOString() : null,
+        durationMinutes,
+        method: log.method,
+        status: log.status,
+        gateName,
+        staffName: log.staff
+          ? `${log.staff.fullName} (${log.staff.staffCode})`
+          : null,
+      };
     });
 
-    return logs.map((log) => ({
-      chkId: log.chk_id,
-      checkInTime: log.checkInTime.toISOString(),
-      checkOutTime: log.checkOutTime ? log.checkOutTime.toISOString() : null,
-      method: log.method,
-      status: log.status,
-      staffName: log.staff
-        ? `${log.staff.fullName} (${log.staff.staffCode})`
-        : null,
-    }));
+    const totalPages = Math.ceil(totalMatching / limit) || 1;
+
+    return {
+      summary: {
+        totalCheckIns: totalAllSuccess,
+        thisMonthCheckIns: thisMonthCount,
+        thisWeekCheckIns: thisWeekCount,
+        lastCheckInTime: latestSuccessLog?.checkInTime?.toISOString() || null,
+        currentStreakDays: thisWeekCount > 0 ? Math.min(thisWeekCount, 7) : 0,
+      },
+      logs: mappedLogs,
+      pagination: {
+        page,
+        limit,
+        total: totalMatching,
+        totalPages,
+      },
+    };
   }
 }

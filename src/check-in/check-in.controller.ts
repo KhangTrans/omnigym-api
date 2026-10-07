@@ -19,9 +19,11 @@ import { DynamicQrResponseDto } from './dto/dynamic-qr-response.dto';
 import { VerifyCheckInDto } from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
+  CheckInHistoryListResponseDto,
   CheckInLogItemDto,
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
+import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -140,23 +142,26 @@ export class CheckInController {
 
   /**
    * UC-22: View Check-in History (Customer)
+   * Khách hàng tra cứu lịch sử các lần đến phòng tập rèn luyện.
+   * Kết xuất danh sách chi tiết: ngày giờ vào/ra, cổng check-in, trạng thái và thống kê tổng hợp.
    */
   @Get('history')
   @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Xem lịch sử check-in của hội viên (UC-22: View Check-in History)',
-    description: 'Tra cứu danh sách các lần quét mã điểm danh vào phòng tập gần đây.',
+    description:
+      'Khách hàng tra cứu lịch sử các lần đến phòng tập rèn luyện. Hệ thống kết xuất danh sách chi tiết gồm ngày giờ điểm danh vào/ra, cổng check-in, nhân viên tiếp nhận và trạng thái ghi nhận hợp lệ kèm bộ lọc và phân trang.',
   })
   @ApiResponse({
     status: 200,
     description: 'Truy xuất lịch sử check-in thành công.',
-    type: [CheckInLogItemDto],
+    type: CheckInHistoryListResponseDto,
   })
   async getHistory(
     @CurrentUser('sub') userId: string,
-    @Query('limit') limit?: number,
-  ): Promise<CheckInLogItemDto[]> {
-    return this.checkInService.getCustomerHistory(userId, limit ? Number(limit) : 20);
+    @Query() query: CheckInHistoryQueryDto,
+  ): Promise<CheckInHistoryListResponseDto> {
+    return this.checkInService.getCustomerHistory(userId, query);
   }
 }
