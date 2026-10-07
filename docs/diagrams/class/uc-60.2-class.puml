@@ -1,92 +1,68 @@
-@startuml
+@startuml uc_60_2_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminCustomersPage {
-    - customerList: CustomerListItemDto[]
-    - isStatusModalOpen: boolean
-    - customerToToggle: CustomerListItemDto | null
-    + handleOpenToggleStatus(customer: CustomerListItemDto): void
-    + handleConfirmToggleStatus(reason?: string): Promise<void>
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class CustomerStatusModal {
-    - isSubmitting: boolean
-    - reason: string
-    + onClose(): void
-    + onConfirm(reason?: string): Promise<void>
+    -isSubmitting: boolean
+    -reason: string
+    -selectedStatus: account_status_enum
+    +onClose(): void
+    +onConfirm(reason?: string): Promise<void>
 }
 
 ' --- ROUTERS ---
 class CustomersRouter <<Router>> {
-    - customersController: CustomersController
-    + updateCustomerStatus(req: Request, res: Response): Promise<void> // PUT /api/customers/:id/status
+    -_customersController: CustomersController
+    +putCustomerStatus(req: Request, res: Response): Promise<void> // PUT /api/customers/:id/status
 }
 
 ' --- CONTROLLERS ---
 class CustomersController <<Controller>> {
-    - customersService: CustomersService
-    + updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto): Promise<CustomerStatusResponseDto>
+    -_customersService: CustomersService
+    +updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto, adminId: string): Promise<CustomerStatusResponseDto>
 }
 
 ' --- SERVICES ---
 class CustomersService <<Service>> {
-    - customerRepository: CustomerRepository
-    - logger: Logger
-    + updateCustomerStatus(id: string, adminId: string, dto: UpdateCustomerStatusDto): Promise<CustomerStatusResponseDto>
+    -_customerRepository: CustomerRepository
+    -_redisService: RedisService
+    -_logger: Logger
+    +updateCustomerStatus(targetId: string, currentAdminId: string, dto?: UpdateCustomerStatusDto): Promise<CustomerStatusResponseDto>
+}
+
+class RedisService <<Service>> {
+    +del(key: string): Promise<number>
 }
 
 ' --- REPOSITORIES ---
 class CustomerRepository <<Repository>> {
-    - repository: Repository<Customer>
-    + findById(id: string): Promise<Customer | null>
-    + updateAccountStatus(id: string, status: account_status_enum, reason?: string): Promise<Account>
+    -_prisma: PrismaService
+    +updateAccountStatus(id: string, status: account_status_enum, reason?: string): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + lockReason?: string
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Customer {
-    + id: string
-    + fullName: string
-    + customerCode: string
-    + gender: gender_enum
-    + dob: Date
-    + address: string
-    + healthNotes?: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class UpdateCustomerStatusDto <<DTO>> {
-    + status?: account_status_enum
-    + reason?: string
+    +status?: account_status_enum
+    +reason?: string
 }
 
 class CustomerStatusResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: CustomerStatusDataDto
+    +statusCode: number
+    +message: string
+    +data: CustomerStatusDataDto
 }
 
 class CustomerStatusDataDto <<DTO>> {
-    + id: string
-    + fullName: string
-    + status: account_status_enum
-    + lockReason?: string
+    +id: string
+    +fullName: string
+    +status: account_status_enum
+    +lockReason?: string
 }
 
 ' --- ENUMS ---
@@ -95,30 +71,21 @@ enum account_status_enum <<enumeration>> {
     LOCKED
 }
 
-enum gender_enum <<enumeration>> {
-    MALE
-    FEMALE
-}
-
 ' --- RELATIONSHIPS ---
-AdminCustomersPage --> CustomerStatusModal
-CustomerStatusModal --> CustomersRouter
-CustomersRouter --> CustomersController
-CustomersController --> CustomersService
-CustomersService --> CustomerRepository
-CustomerRepository --> Customer
-CustomerRepository --> Account
-
-Account "1" <|-- "1" Customer : ISA Inheritance
-Account --> account_status_enum
-Customer --> gender_enum
+CustomerStatusModal ..> CustomersRouter : calls PUT /api/customers/:id/status
+CustomersRouter --> CustomersController : invokes
+CustomersController --> CustomersService : delegates
+CustomersService --> CustomerRepository : persists status
+CustomersService --> RedisService : revokes session tokens
 
 CustomersRouter ..> UpdateCustomerStatusDto
-CustomersRouter ..> CustomerStatusResponseDto
 CustomersController ..> UpdateCustomerStatusDto
 CustomersController ..> CustomerStatusResponseDto
 CustomersService ..> UpdateCustomerStatusDto
 CustomersService ..> CustomerStatusResponseDto
 CustomerStatusResponseDto *-- CustomerStatusDataDto
+
+UpdateCustomerStatusDto o-- account_status_enum
+CustomerStatusDataDto o-- account_status_enum
 
 @enduml

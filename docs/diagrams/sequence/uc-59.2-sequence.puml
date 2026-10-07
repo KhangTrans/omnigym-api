@@ -1,100 +1,89 @@
-@startuml
+@startuml uc_59_2_sequence
 title UC-59.2: Update Manager
 
 actor "Admin" as User
 participant "UpdateManagerModal" as Boundary
 participant "ManagersRouter" as Router
+participant "UpdateManagerDto" as DTO
 participant "ManagersController" as Controller
 participant "ManagersService" as Service
-participant "ManagerRepository" as Repo
-participant "Manager" as Model
-database "Database" as DB
+participant ":ManagerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Submit Edit Form
+User -> Boundary : 1. Modify Manager Information & Submit Form
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Form Data
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. PUT /api/managers/:id (UpdateManagerDto)
-activate Router
-
-Router -> Router : 4. Execute ValidationPipe (UpdateManagerDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO / Age Out of Range]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Display Validation Error
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error message
 end
 
-Router -> Controller : 5. updateManager(id, dto)
-activate Controller
-Controller -> Service : 6. updateManager(id, dto)
-activate Service
+Boundary -> Router : 2. PUT /api/managers/:id
+activate Router
 
-Service -> Repo : 7. findById(id)
-activate Repo
-Repo -> Model : 8. Query Manager By ID
-activate Model
-Model -> DB : 9. Execute SELECT Query
-activate DB
-DB --> Model : 10. Return Record / Null
-deactivate DB
-Model --> Repo : 11. Return Record / Null
-deactivate Model
-Repo --> Service : 12. Return Existing Manager / Null
-deactivate Repo
+Router -> DTO : 2.1. new UpdateManagerDto(data)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-alt [Manager Not Found]
-    Service --> Controller : 12.1. Throw 404 NotFoundException
-    Controller --> Router : 12.1.1. Return 404 Not Found
-    Router --> Boundary : 12.1.2. Forward 404 Not Found
-    Boundary --> User : 12.1.3. Display Error Toast
-else [Manager Found]
-    Service -> Repo : 12.2. findAccountByEmail(email)
+alt Invalid DTO / Age Out of Range
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
+
+    Router -> Controller : 3. updateManager(id, UpdateManagerDto)
+    activate Controller
+
+    Controller -> Service : 4. updateManager(id, UpdateManagerDto)
+    activate Service
+
+    Service -> Repo : 5. findAccountByEmail(email)
     activate Repo
-    Repo -> Model : 12.2.1. Query Account By Email
-    activate Model
-    Model -> DB : 12.2.2. Execute SELECT Query
+    Repo -> DB : 5.1. Execute SELECT Query
     activate DB
-    DB --> Model : 12.2.3. Return Account / Null
+    DB --> Repo : 5.2. Return Result
     deactivate DB
-    Model --> Repo : 12.2.4. Return Account / Null
-    deactivate Model
-    Repo --> Service : 12.2.5. Return Account / Null
+    Repo --> Service : 5.3. Return Account / Null
     deactivate Repo
 
-    alt [Email In Use By Another]
-        Service --> Controller : 12.2.6. Throw 409 ConflictException
-        Controller --> Router : 12.2.6.1. Return 409 Conflict
-        Router --> Boundary : 12.2.6.2. Forward 409 Conflict
-        Boundary --> User : 12.2.6.3. Display Duplicate Email Toast
-    else [Email Valid]
-        Service -> Repo : 12.2.7. updateManagerTransaction(id, accountData, managerData)
+    alt Email In Use By Another Account
+        Service --> Controller : 5.4. Throw ConflictException ("Email đã tồn tại")
+        deactivate Service
+        Controller --> Router : 5.5. Return 409 Conflict
+        deactivate Controller
+        Router --> Boundary : 5.6. Forward Error Response
+        deactivate Router
+        Boundary --> User : 5.7. Display Duplicate Email Toast
+    else Email Valid
+        Service -> Repo : 6. updateManagerTransaction(id, accountData, managerData)
         activate Repo
-        Repo -> Model : 12.2.7.1. Update Account & Manager
-        activate Model
-        Model -> DB : 12.2.7.2. Execute UPDATE Transaction
+        Repo -> DB : 6.1. Execute UPDATE Transaction (Account & Manager)
         activate DB
-        DB --> Model : 12.2.7.3. Return Updated Records
+        DB --> Repo : 6.2. Return Result
         deactivate DB
-        Model --> Repo : 12.2.7.4. Return Updated Entity
-        deactivate Model
-        Repo --> Service : 12.2.7.5. Return Updated Entity
+        Repo --> Service : 6.3. Return Updated Manager Entity
         deactivate Repo
 
-        Service --> Controller : 12.2.8. Return UpdateManagerResponseDto
+        Service --> Controller : 7. Return UpdateManagerResponseDto
         deactivate Service
-        Controller --> Router : 12.2.9. Return 200 OK
+        Controller --> Router : 8. Return 200 OK
         deactivate Controller
-        Router --> Boundary : 12.2.10. Forward 200 OK
+        Router --> Boundary : 9. Forward JSON Response
         deactivate Router
-        Boundary --> User : 12.2.11. Display Success Toast & Close
+
+        Boundary --> User : 10. Display Success Toast & Close Modal
         deactivate Boundary
         deactivate User
     end
 end
+
 @enduml

@@ -1,107 +1,84 @@
-@startuml
+@startuml uc_59_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminManagersPage {
-    - managerList: Manager[]
-    - isCreateOpen: boolean
-    + fetchManagerList(silent: boolean): Promise<void>
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class CreateManagerModal {
-    - formData: object
-    - isSubmitting: boolean
-    - formError: string | null
-    + handleSubmit(e: FormEvent): Promise<void>
-    + onClose(): void
+    -formData: CreateManagerDto
+    -isSubmitting: boolean
+    -formError: string | null
+    +handleSubmit(e: FormEvent): Promise<void>
+    +handleInputChange(field: string, value: any): void
+    +closeModal(): void
 }
 
 ' --- ROUTERS ---
 class ManagersRouter <<Router>> {
-    - managersController: ManagersController
-    + createManager(req: Request, res: Response): Promise<void> // POST /api/managers
+    -_managersController: ManagersController
+    +postManager(req: Request, res: Response): Promise<void> // POST /api/managers
 }
 
 ' --- CONTROLLERS ---
 class ManagersController <<Controller>> {
-    - managersService: ManagersService
-    + createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    -_managersService: ManagersService
+    +createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
 }
 
 ' --- SERVICES ---
 class ManagersService <<Service>> {
-    - managerRepository: ManagerRepository
-    - mailService: MailService
-    - logger: Logger
-    + createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
-    - generateSecureRandomPassword(): string
+    -_managerRepository: ManagerRepository
+    -_mailService: MailService
+    -_logger: Logger
+    +createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    -generateSecureRandomPassword(): string
 }
 
 class MailService <<Service>> {
-    + sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
+    +sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
 }
 
 ' --- REPOSITORIES ---
 class ManagerRepository <<Repository>> {
-    - repository: Repository<Manager>
-    + findAccountByEmail(email: string): Promise<Account | null>
-    + findAccountByPhone(phone: string): Promise<Account | null>
-    + createManagerTransaction(accountData: object, managerData: object): Promise<Manager>
+    -_prisma: PrismaService
+    +findAccountByEmail(email: string): Promise<any>
+    +findAccountByPhone(phone: string): Promise<any>
+    +createManagerTransaction(accountData: object, managerData: object): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Manager {
-    + id: string
-    + fullName: string
-    + managerCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CreateManagerDto <<DTO>> {
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender: gender_enum
-    + dob: string
-    + hometown: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown: string
 }
 
 class CreateManagerResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: ManagerListItemDto
+    +statusCode: number
+    +message: string
+    +data: ManagerListItemDto
 }
 
 class ManagerListItemDto <<DTO>> {
-    + mgr_id: string
-    + managerCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender: gender_enum
-    + dob: string
-    + hometown: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
+    +mgr_id: string
+    +managerCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown: string
+    +avatarUrl?: string
+    +scope: string
+    +status: account_status_enum
+    +createdAt: Date
 }
 
 ' --- ENUMS ---
@@ -116,25 +93,21 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminManagersPage --> CreateManagerModal
-CreateManagerModal --> ManagersRouter
-ManagersRouter --> ManagersController
-ManagersController --> ManagersService
-ManagersService --> ManagerRepository
-ManagersService --> MailService
-ManagerRepository --> Manager
-ManagerRepository --> Account
-
-Account "1" <|-- "1" Manager : ISA Inheritance
-Account --> account_status_enum
-Manager --> gender_enum
+CreateManagerModal ..> ManagersRouter : calls POST /api/managers
+ManagersRouter --> ManagersController : invokes
+ManagersController --> ManagersService : delegates
+ManagersService --> ManagerRepository : persists data
+ManagersService --> MailService : dispatches email
 
 ManagersRouter ..> CreateManagerDto
-ManagersRouter ..> CreateManagerResponseDto
 ManagersController ..> CreateManagerDto
 ManagersController ..> CreateManagerResponseDto
 ManagersService ..> CreateManagerDto
 ManagersService ..> CreateManagerResponseDto
 CreateManagerResponseDto *-- ManagerListItemDto
+
+CreateManagerDto o-- gender_enum
+ManagerListItemDto o-- gender_enum
+ManagerListItemDto o-- account_status_enum
 
 @enduml

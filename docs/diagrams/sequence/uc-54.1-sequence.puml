@@ -1,110 +1,118 @@
-@startuml
+@startuml uc_54_1_sequence
 title UC-54.1: Create Staff
 
 actor "Manager / Admin" as User
 participant "StaffFormModal" as Boundary
 participant "StaffRouter" as Router
+participant "CreateStaffDto" as DTO
 participant "StaffController" as Controller
 participant "StaffService" as Service
-participant "StaffRepository" as Repo
-participant "Staff" as Model
 participant "MailService" as Mail
-database "Database" as DB
+participant ":StaffRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Submit Form
+User -> Boundary : 1. Fill Staff Information & Submit Form
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Form Data
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. POST /api/staff (CreateStaffDto)
-activate Router
-
-Router -> Router : 4. Execute ValidationPipe (CreateStaffDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO / Age Out of Range]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Display Validation Error
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error message
 end
 
-Router -> Controller : 5. createStaff(dto)
-activate Controller
-Controller -> Service : 6. createStaff(dto)
-activate Service
+Boundary -> Router : 2. POST /api/staff
+activate Router
 
-Service -> Repo : 7. findAccountByEmail(email)
-activate Repo
-Repo -> Model : 8. Query Account By Email
-activate Model
-Model -> DB : 9. Execute SELECT Query
-activate DB
-DB --> Model : 10. Return Account / Null
-deactivate DB
-Model --> Repo : 11. Return Account / Null
-deactivate Model
-Repo --> Service : 12. Return Existing Account / Null
-deactivate Repo
+Router -> DTO : 2.1. new CreateStaffDto(data)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-alt [Email Already Exists]
-    Service --> Controller : 12.1. Throw 409 ConflictException
-    Controller --> Router : 12.1.1. Return 409 Conflict
-    Router --> Boundary : 12.1.2. Forward 409 Conflict
-    Boundary --> User : 12.1.3. Display Duplicate Email Toast
-else [Email Unique]
-    Service -> Repo : 12.2. findStaffByCode(staffCode)
+alt Invalid DTO / Age Out of Range
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
+
+    Router -> Controller : 3. createStaff(CreateStaffDto)
+    activate Controller
+
+    Controller -> Service : 4. createStaff(CreateStaffDto)
+    activate Service
+
+    Service -> Repo : 5. findAccountByEmail(email)
     activate Repo
-    Repo -> Model : 12.2.1. Query Staff By Code
-    activate Model
-    Model -> DB : 12.2.2. Execute SELECT Query
+    Repo -> DB : 5.1. Execute SELECT Query
     activate DB
-    DB --> Model : 12.2.3. Return Staff / Null
+    DB --> Repo : 5.2. Return Result
     deactivate DB
-    Model --> Repo : 12.2.4. Return Staff / Null
-    deactivate Model
-    Repo --> Service : 12.2.5. Return Existing Staff / Null
+    Repo --> Service : 5.3. Return Existing Account / Null
     deactivate Repo
 
-    alt [Staff Code Already Exists]
-        Service --> Controller : 12.2.6. Throw 409 ConflictException
-        Controller --> Router : 12.2.6.1. Return 409 Conflict
-        Router --> Boundary : 12.2.6.2. Forward 409 Conflict
-        Boundary --> User : 12.2.6.3. Display Duplicate Code Toast
-    else [Staff Code Valid]
-        Service -> Service : 12.2.7. generatePassword() & hash()
-        activate Service
+    alt Email Already Exists
+        Service --> Controller : 5.4. Throw ConflictException ("Email đã được sử dụng")
         deactivate Service
-
-        Service -> Repo : 12.2.8. createStaffTransaction(accountData, staffData)
+        Controller --> Router : 5.5. Return 409 Conflict
+        deactivate Controller
+        Router --> Boundary : 5.6. Forward Error Response
+        deactivate Router
+        Boundary --> User : 5.7. Display Duplicate Email Toast
+    else Email Unique
+        Service -> Repo : 6. findAccountByPhone(phone)
         activate Repo
-        Repo -> Model : 12.2.8.1. Insert Account & Staff
-        activate Model
-        Model -> DB : 12.2.8.2. Execute INSERT Transaction
+        Repo -> DB : 6.1. Execute SELECT Query
         activate DB
-        DB --> Model : 12.2.8.3. Return Created Records
+        DB --> Repo : 6.2. Return Result
         deactivate DB
-        Model --> Repo : 12.2.8.4. Return New Staff Entity
-        deactivate Model
-        Repo --> Service : 12.2.8.5. Return New Staff Entity
+        Repo --> Service : 6.3. Return Existing Phone / Null
         deactivate Repo
 
-        Service -> Mail : 12.2.9. sendStaffAccountCreatedMail()
-        activate Mail
-        Mail --> Service : 12.2.9.1. Email Dispatched
-        deactivate Mail
+        alt Phone Already Exists
+            Service --> Controller : 6.4. Throw ConflictException ("Số điện thoại đã được sử dụng")
+            deactivate Service
+            Controller --> Router : 6.5. Return 409 Conflict
+            deactivate Controller
+            Router --> Boundary : 6.6. Forward Error Response
+            deactivate Router
+            Boundary --> User : 6.7. Display Duplicate Phone Toast
+        else Phone Unique
+            Service -> Service : 7. generateSecureRandomPassword() & hash()
+            activate Service
+            deactivate Service
 
-        Service --> Controller : 12.2.10. Return CreateStaffResponseDto
-        deactivate Service
-        Controller --> Router : 12.2.11. Return 201 Created
-        deactivate Controller
-        Router --> Boundary : 12.2.12. Forward 201 Created
-        deactivate Router
-        Boundary --> User : 12.2.13. Display Success Toast & Close
-        deactivate Boundary
-        deactivate User
+            Service -> Repo : 8. createStaffTransaction(accountData, staffData)
+            activate Repo
+            Repo -> DB : 8.1. Execute INSERT Transaction (Account & Staff)
+            activate DB
+            DB --> Repo : 8.2. Return Result
+            deactivate DB
+            Repo --> Service : 8.3. Return Created Staff Entity
+            deactivate Repo
+
+            Service -> Mail : 9. sendStaffAccountCreatedMail(email, fullName, password)
+            activate Mail
+            Mail --> Service : 9.1. Email Dispatched
+            deactivate Mail
+
+            Service --> Controller : 10. Return CreateStaffResponseDto
+            deactivate Service
+            Controller --> Router : 11. Return 201 Created
+            deactivate Controller
+            Router --> Boundary : 12. Forward JSON Response
+            deactivate Router
+
+            Boundary --> User : 13. Display Success Toast & Close Modal
+            deactivate Boundary
+            deactivate User
+        end
     end
 end
+
 @enduml

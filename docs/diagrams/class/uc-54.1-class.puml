@@ -1,109 +1,87 @@
-@startuml
+@startuml uc_54_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminStaffPage {
-    + handleOpenCreate(): void
-    + handleSaveStaff(staffData: Staff, isEdit: boolean): void
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class StaffFormModal {
-    - formData: object
-    - isSubmitting: boolean
-    - formError: string
-    + generateRandomStaffCode(): string
-    + handleSubmit(e: FormEvent): Promise<void>
+    -formData: CreateStaffDto
+    -isSubmitting: boolean
+    -formError: string
+    +handleSubmit(e: FormEvent): Promise<void>
+    +handleInputChange(field: string, value: any): void
+    +closeModal(): void
 }
 
 ' --- ROUTERS ---
 class StaffRouter <<Router>> {
-    - staffController: StaffController
-    + createStaff(req: Request, res: Response): Promise<void> // POST /api/staff
+    -_staffController: StaffController
+    +postStaff(req: Request, res: Response): Promise<void> // POST /api/staff
 }
 
 ' --- CONTROLLERS ---
 class StaffController <<Controller>> {
-    - staffService: StaffService
-    + createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
+    -_staffService: StaffService
+    +createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
 }
 
 ' --- SERVICES ---
 class StaffService <<Service>> {
-    - staffRepository: StaffRepository
-    - mailService: MailService
-    - logger: Logger
-    + createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
-    - generateSecureRandomPassword(): string
+    -_staffRepository: StaffRepository
+    -_mailService: MailService
+    -_logger: Logger
+    +createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
+    -generateSecureRandomPassword(): string
 }
 
 class MailService <<Service>> {
-    + sendStaffAccountCreatedMail(to: string, fullName: string, staffCode: string, rawPassword: string): Promise<boolean>
+    +sendStaffAccountCreatedMail(to: string, fullName: string, staffCode: string, rawPassword: string): Promise<boolean>
 }
 
 ' --- REPOSITORIES ---
 class StaffRepository <<Repository>> {
-    - repository: Repository<Staff>
-    + findAccountByEmail(email: string): Promise<Account | null>
-    + findAccountByPhone(phone: string): Promise<Account | null>
-    + findStaffByCode(staffCode: string): Promise<Staff | null>
-    + createStaffTransaction(accountData: object, staffData: object): Promise<Staff>
+    -_prisma: PrismaService
+    +findAccountByEmail(email: string): Promise<any>
+    +findAccountByPhone(phone: string): Promise<any>
+    +createStaffTransaction(accountData: object, staffData: object): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Staff {
-    + id: string
-    + fullName: string
-    + staffCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CreateStaffDto <<DTO>> {
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender: gender_enum
-    + dob: string
-    + hometown: string
-    + staffCode?: string
-    + status?: account_status_enum
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown: string
+    +staffCode?: string
+    +status?: account_status_enum
 }
 
 class CreateStaffResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: StaffListItemDto
+    +statusCode: number
+    +message: string
+    +data: StaffListItemDto
 }
 
 class StaffListItemDto <<DTO>> {
-    + staff_id: string
-    + staffCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender: gender_enum
-    + dob: string
-    + hometown: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
+    +staff_id: string
+    +staffCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
+    +avatarUrl?: string
+    +status: account_status_enum
+    +createdAt: Date
+    +currentShift: string
+    +checkInCount: number
 }
 
 ' --- ENUMS ---
@@ -118,25 +96,22 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminStaffPage --> StaffFormModal
-StaffFormModal --> StaffRouter
-StaffRouter --> StaffController
-StaffController --> StaffService
-StaffService --> StaffRepository
-StaffService --> MailService
-StaffRepository --> Staff
-StaffRepository --> Account
-
-Account "1" <|-- "1" Staff : ISA Inheritance
-Account --> account_status_enum
-Staff --> gender_enum
+StaffFormModal ..> StaffRouter : calls POST /api/staff
+StaffRouter --> StaffController : invokes
+StaffController --> StaffService : delegates
+StaffService --> StaffRepository : persists data
+StaffService --> MailService : dispatches email
 
 StaffRouter ..> CreateStaffDto
-StaffRouter ..> CreateStaffResponseDto
 StaffController ..> CreateStaffDto
 StaffController ..> CreateStaffResponseDto
 StaffService ..> CreateStaffDto
 StaffService ..> CreateStaffResponseDto
 CreateStaffResponseDto *-- StaffListItemDto
+
+CreateStaffDto o-- gender_enum
+CreateStaffDto o-- account_status_enum
+StaffListItemDto o-- gender_enum
+StaffListItemDto o-- account_status_enum
 
 @enduml

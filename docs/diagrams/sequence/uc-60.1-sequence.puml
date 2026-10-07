@@ -1,61 +1,66 @@
-@startuml
+@startuml uc_60_1_sequence
 title UC-60.1: View Customer List
 
 actor "Admin / Staff" as User
 participant "AdminCustomersPage" as Boundary
 participant "CustomersRouter" as Router
+participant "CustomerQueryDto" as DTO
 participant "CustomersController" as Controller
 participant "CustomersService" as Service
-participant "CustomerRepository" as Repo
-participant "Customer" as Model
-database "Database" as DB
+participant ":CustomerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Open Customers Page
+User -> Boundary : 1. Open Customers Management Page & Apply Filters
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/customers (CustomerQueryDto)
+Boundary -> Router : 2. GET /api/customers
 activate Router
 
-Router -> Router : 3. Execute ValidationPipe (CustomerQueryDto)
-activate Router
-deactivate Router
+Router -> DTO : 2.1. new CustomerQueryDto(params)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-opt [Invalid Query]
-    Router --> Boundary : 3.1. Return 400 Bad Request
-    Boundary --> User : 3.1.1. Display Error Toast
+alt Invalid Query Parameters
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Query Validation Errors
+else Valid Query Parameters
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
+
+    Router -> Controller : 3. getCustomerList(CustomerQueryDto)
+    activate Controller
+
+    Controller -> Service : 4. getCustomerList(CustomerQueryDto)
+    activate Service
+
+    Service -> Repo : 5. findMany(where, skip, take) & count(where)
+    activate Repo
+    Repo -> DB : 5.1. Execute SELECT Query (Customers & Accounts)
+    activate DB
+    DB --> Repo : 5.2. Return Result
+    deactivate DB
+    Repo --> Service : 5.3. Return Customer Records & Total Count
+    deactivate Repo
+
+    Service -> Service : 6. Format Pagination & Customer Summary Stats
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 7. Return CustomerListResponseDto
+    deactivate Service
+    Controller --> Router : 8. Return 200 OK (CustomerListResponseDto)
+    deactivate Controller
+    Router --> Boundary : 9. Forward JSON Payload
+    deactivate Router
+
+    Boundary --> User : 10. Render Customer Data Table & KPI Cards
+    deactivate Boundary
+    deactivate User
 end
-
-Router -> Controller : 4. getCustomerList(query)
-activate Controller
-Controller -> Service : 5. getCustomerList(query)
-activate Service
-
-Service -> Repo : 6. findAndCountAll(where, skip, limit)
-activate Repo
-Repo -> Model : 7. Query Customers With Accounts
-activate Model
-Model -> DB : 8. Execute SELECT Query
-activate DB
-DB --> Model : 9. Return Rows & Count
-deactivate DB
-Model --> Repo : 10. Return Entity List & Count
-deactivate Model
-Repo --> Service : 11. Return Raw Records & Count
-deactivate Repo
-
-Service -> Service : 12. Map Records & Summary Stats
-activate Service
-deactivate Service
-
-Service --> Controller : 13. Return CustomerListResponseDto
-deactivate Service
-Controller --> Router : 14. Return 200 OK
-deactivate Controller
-Router --> Boundary : 15. Forward 200 OK
-deactivate Router
-Boundary --> User : 16. Render Customer Table
-deactivate Boundary
-deactivate User
 
 @enduml

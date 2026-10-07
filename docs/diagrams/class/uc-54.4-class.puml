@@ -1,90 +1,66 @@
-@startuml
+@startuml uc_54_4_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminStaffPage {
-    - isDetailOpen: boolean
-    - selectedStaffForDetail: Staff | null
-    + handleOpenDetail(staff: Staff): void
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class StaffDetailModal {
-    - staff: Staff | null
-    - isOpen: boolean
-    + onClose(): void
+    -staff: StaffDetailDataDto | null
+    -isOpen: boolean
+    +onClose(): void
+    +handleEdit(): void
 }
 
 ' --- ROUTERS ---
 class StaffRouter <<Router>> {
-    - staffController: StaffController
-    + getStaffDetail(req: Request, res: Response): Promise<void> // GET /api/staff/:id
+    -_staffController: StaffController
+    +getStaffDetail(req: Request, res: Response): Promise<void> // GET /api/staff/:id
 }
 
 ' --- CONTROLLERS ---
 class StaffController <<Controller>> {
-    - staffService: StaffService
-    + getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    -_staffService: StaffService
+    +getStaffDetail(id: string): Promise<StaffDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class StaffService <<Service>> {
-    - staffRepository: StaffRepository
-    - logger: Logger
-    + getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    -_staffRepository: StaffRepository
+    -_logger: Logger
+    +getStaffDetail(id: string): Promise<StaffDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class StaffRepository <<Repository>> {
-    - repository: Repository<Staff>
-    + findStaffDetailById(id: string): Promise<Staff | null>
+    -_prisma: PrismaService
+    +findStaffDetailById(id: string): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Staff {
-    + id: string
-    + fullName: string
-    + staffCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class StaffDetailResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: StaffDetailDataDto
+    +statusCode: number
+    +message: string
+    +data: StaffDetailDataDto
 }
 
 class StaffDetailDataDto <<DTO>> {
-    + staff_id: string
-    + staffCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + currentShift: string
-    + checkInCount: number
+    +staff_id: string
+    +staffCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
+    +avatarUrl?: string
+    +status: account_status_enum
+    +createdAt: Date
+    +currentShift: string
+    +checkInCount: number
 }
 
 ' --- ENUMS ---
@@ -99,21 +75,17 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminStaffPage --> StaffDetailModal
-StaffDetailModal --> StaffRouter
-StaffRouter --> StaffController
-StaffController --> StaffService
-StaffService --> StaffRepository
-StaffRepository --> Staff
-StaffRepository --> Account
-
-Account "1" <|-- "1" Staff : ISA Inheritance
-Account --> account_status_enum
-Staff --> gender_enum
+StaffDetailModal ..> StaffRouter : calls GET /api/staff/:id
+StaffRouter --> StaffController : invokes
+StaffController --> StaffService : delegates
+StaffService --> StaffRepository : queries DB
 
 StaffRouter ..> StaffDetailResponseDto
 StaffController ..> StaffDetailResponseDto
 StaffService ..> StaffDetailResponseDto
 StaffDetailResponseDto *-- StaffDetailDataDto
+
+StaffDetailDataDto o-- gender_enum
+StaffDetailDataDto o-- account_status_enum
 
 @enduml

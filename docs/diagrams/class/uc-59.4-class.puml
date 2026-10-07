@@ -1,90 +1,65 @@
-@startuml
+@startuml uc_59_4_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminManagersPage {
-    - isDetailOpen: boolean
-    - selectedManagerDetail: ManagerListItemDto | null
-    + fetchManagerList(silent: boolean): Promise<void>
-    + handleOpenDetail(manager: ManagerListItemDto): void
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class ManagerDetailModal {
-    - manager: ManagerListItemDto | null
-    + onClose(): void
-    + onEdit(manager: ManagerListItemDto): void
+    -manager: ManagerDetailDataDto | null
+    -isOpen: boolean
+    +onClose(): void
+    +handleEdit(): void
 }
 
 ' --- ROUTERS ---
 class ManagersRouter <<Router>> {
-    - managersController: ManagersController
-    + getManagerDetail(req: Request, res: Response): Promise<void> // GET /api/managers/:id
+    -_managersController: ManagersController
+    +getManagerDetail(req: Request, res: Response): Promise<void> // GET /api/managers/:id
 }
 
 ' --- CONTROLLERS ---
 class ManagersController <<Controller>> {
-    - managersService: ManagersService
-    + getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
+    -_managersService: ManagersService
+    +getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class ManagersService <<Service>> {
-    - managerRepository: ManagerRepository
-    - logger: Logger
-    + getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
+    -_managerRepository: ManagerRepository
+    -_logger: Logger
+    +getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ManagerRepository <<Repository>> {
-    - repository: Repository<Manager>
-    + findManagerDetailById(id: string): Promise<Manager | null>
+    -_prisma: PrismaService
+    +findManagerDetailById(id: string): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Manager {
-    + id: string
-    + fullName: string
-    + managerCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class ManagerDetailResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: ManagerDetailDataDto
+    +statusCode: number
+    +message: string
+    +data: ManagerDetailDataDto
 }
 
 class ManagerDetailDataDto <<DTO>> {
-    + mgr_id: string
-    + managerCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + avatarUrl?: string
-    + scope: string
-    + status: account_status_enum
-    + createdAt: Date
+    +mgr_id: string
+    +managerCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown?: string
+    +avatarUrl?: string
+    +scope: string
+    +status: account_status_enum
+    +createdAt: Date
 }
 
 ' --- ENUMS ---
@@ -99,21 +74,17 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminManagersPage --> ManagerDetailModal
-ManagerDetailModal --> ManagersRouter
-ManagersRouter --> ManagersController
-ManagersController --> ManagersService
-ManagersService --> ManagerRepository
-ManagerRepository --> Manager
-ManagerRepository --> Account
-
-Account "1" <|-- "1" Manager : ISA Inheritance
-Account --> account_status_enum
-Manager --> gender_enum
+ManagerDetailModal ..> ManagersRouter : calls GET /api/managers/:id
+ManagersRouter --> ManagersController : invokes
+ManagersController --> ManagersService : delegates
+ManagersService --> ManagerRepository : queries DB
 
 ManagersRouter ..> ManagerDetailResponseDto
 ManagersController ..> ManagerDetailResponseDto
 ManagersService ..> ManagerDetailResponseDto
 ManagerDetailResponseDto *-- ManagerDetailDataDto
+
+ManagerDetailDataDto o-- gender_enum
+ManagerDetailDataDto o-- account_status_enum
 
 @enduml

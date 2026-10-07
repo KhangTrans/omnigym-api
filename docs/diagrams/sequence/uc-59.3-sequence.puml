@@ -1,61 +1,66 @@
-@startuml
+@startuml uc_59_3_sequence
 title UC-59.3: View Manager List
 
 actor "Admin" as User
 participant "AdminManagersPage" as Boundary
 participant "ManagersRouter" as Router
+participant "ManagerQueryDto" as DTO
 participant "ManagersController" as Controller
 participant "ManagersService" as Service
-participant "ManagerRepository" as Repo
-participant "Manager" as Model
-database "Database" as DB
+participant ":ManagerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Open Managers Page
+User -> Boundary : 1. Open Managers Management Page & Apply Filters
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/managers (ManagerQueryDto)
+Boundary -> Router : 2. GET /api/managers
 activate Router
 
-Router -> Router : 3. Execute ValidationPipe (ManagerQueryDto)
-activate Router
-deactivate Router
+Router -> DTO : 2.1. new ManagerQueryDto(params)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-opt [Invalid Query]
-    Router --> Boundary : 3.1. Return 400 Bad Request
-    Boundary --> User : 3.1.1. Display Error Toast
+alt Invalid Query Parameters
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Query Validation Errors
+else Valid Query Parameters
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
+
+    Router -> Controller : 3. getManagerList(ManagerQueryDto)
+    activate Controller
+
+    Controller -> Service : 4. getManagerList(ManagerQueryDto)
+    activate Service
+
+    Service -> Repo : 5. findMany(where, skip, take) & count(where)
+    activate Repo
+    Repo -> DB : 5.1. Execute SELECT Query (Managers & Accounts)
+    activate DB
+    DB --> Repo : 5.2. Return Result
+    deactivate DB
+    Repo --> Service : 5.3. Return Manager Records & Total Count
+    deactivate Repo
+
+    Service -> Service : 6. Format Pagination & Manager Summary Stats
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 7. Return ManagerListResponseDto
+    deactivate Service
+    Controller --> Router : 8. Return 200 OK (ManagerListResponseDto)
+    deactivate Controller
+    Router --> Boundary : 9. Forward JSON Payload
+    deactivate Router
+
+    Boundary --> User : 10. Render Manager Data Table & KPI Cards
+    deactivate Boundary
+    deactivate User
 end
-
-Router -> Controller : 4. getManagerList(query)
-activate Controller
-Controller -> Service : 5. getManagerList(query)
-activate Service
-
-Service -> Repo : 6. findAndCountAll(where, skip, limit)
-activate Repo
-Repo -> Model : 7. Query Managers With Accounts
-activate Model
-Model -> DB : 8. Execute SELECT Query
-activate DB
-DB --> Model : 9. Return Rows & Count
-deactivate DB
-Model --> Repo : 10. Return Entity List & Count
-deactivate Model
-Repo --> Service : 11. Return Raw Records & Count
-deactivate Repo
-
-Service -> Service : 12. Map Records & Summary Stats
-activate Service
-deactivate Service
-
-Service --> Controller : 13. Return ManagerListResponseDto
-deactivate Service
-Controller --> Router : 14. Return 200 OK
-deactivate Controller
-Router --> Boundary : 15. Forward 200 OK
-deactivate Router
-Boundary --> User : 16. Render Manager Table
-deactivate Boundary
-deactivate User
 
 @enduml

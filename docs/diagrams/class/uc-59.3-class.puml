@@ -1,109 +1,95 @@
-@startuml
+@startuml uc_59_3_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class AdminManagersPage {
-    - managerList: ManagerListItemDto[]
-    - totalPages: number
-    - totalCount: number
-    + fetchManagerList(silent?: boolean): Promise<void>
-    + handleOpenDetail(manager: ManagerListItemDto): void
-    + handleOpenEdit(manager: ManagerListItemDto): void
+    -managerList: ManagerListItemDto[]
+    -totalCount: number
+    -selectedStatus: string
+    -searchQuery: string
+    +fetchManagerList(silent?: boolean): Promise<void>
+    +handleFilterChange(): void
+    +handlePageChange(page: number): void
+    +handleOpenDetail(manager: ManagerListItemDto): void
+    +handleOpenEdit(manager: ManagerListItemDto): void
 }
 
 ' --- ROUTERS ---
 class ManagersRouter <<Router>> {
-    - managersController: ManagersController
-    + getManagerList(req: Request, res: Response): Promise<void> // GET /api/managers
+    -_managersController: ManagersController
+    +getManagerList(req: Request, res: Response): Promise<void> // GET /api/managers
 }
 
 ' --- CONTROLLERS ---
 class ManagersController <<Controller>> {
-    - managersService: ManagersService
-    + getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    -_managersService: ManagersService
+    +getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
 ' --- SERVICES ---
 class ManagersService <<Service>> {
-    - managerRepository: ManagerRepository
-    - logger: Logger
-    + getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    -_managerRepository: ManagerRepository
+    -_logger: Logger
+    +getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ManagerRepository <<Repository>> {
-    - repository: Repository<Manager>
-    + findAndCountAll(where: object, skip: number, limit: number): Promise<[Manager[], number]>
+    -_prisma: PrismaService
+    +findMany(options: object): Promise<any>
+    +count(where: object): Promise<number>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Manager {
-    + id: string
-    + fullName: string
-    + managerCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class ManagerQueryDto <<DTO>> {
-    + page?: number = 1
-    + limit?: number = 10
-    + search?: string
-    + status?: string
-    + sortBy?: string
-    + sortOrder?: string
+    +page?: number = 1
+    +limit?: number = 10
+    +search?: string
+    +status?: string
+    +sortBy?: string
+    +sortOrder?: string
 }
 
 class ManagerListResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: ManagerListItemDto[]
-    + meta: PaginationMetaDto
-    + summaryStats: ManagerSummaryStatsDto
+    +statusCode: number
+    +message: string
+    +data: ManagerListItemDto[]
+    +meta: PaginationMetaDto
+    +summaryStats: ManagerSummaryStatsDto
 }
 
 class ManagerListItemDto <<DTO>> {
-    + mgr_id: string
-    + managerCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + avatarUrl?: string
-    + scope: string
-    + status: account_status_enum
-    + createdAt: Date
+    +mgr_id: string
+    +managerCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown?: string
+    +avatarUrl?: string
+    +scope: string
+    +status: account_status_enum
+    +createdAt: Date
 }
 
 class PaginationMetaDto <<DTO>> {
-    + total: number
-    + page: number
-    + limit: number
-    + totalPages: number
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
 }
 
 class ManagerSummaryStatsDto <<DTO>> {
-    + total: number
-    + active: number
-    + locked: number
+    +total: number
+    +active: number
+    +locked: number
 }
 
 ' --- ENUMS ---
@@ -118,25 +104,22 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminManagersPage --> ManagersRouter
-ManagersRouter --> ManagersController
-ManagersController --> ManagersService
-ManagersService --> ManagerRepository
-ManagerRepository --> Manager
-ManagerRepository --> Account
-
-Account "1" <|-- "1" Manager : ISA Inheritance
-Account --> account_status_enum
-Manager --> gender_enum
+AdminManagersPage ..> ManagersRouter : calls GET /api/managers
+ManagersRouter --> ManagersController : invokes
+ManagersController --> ManagersService : delegates
+ManagersService --> ManagerRepository : queries DB
 
 ManagersRouter ..> ManagerQueryDto
-ManagersRouter ..> ManagerListResponseDto
 ManagersController ..> ManagerQueryDto
 ManagersController ..> ManagerListResponseDto
 ManagersService ..> ManagerQueryDto
 ManagersService ..> ManagerListResponseDto
+
 ManagerListResponseDto *-- ManagerListItemDto
 ManagerListResponseDto *-- PaginationMetaDto
 ManagerListResponseDto *-- ManagerSummaryStatsDto
+
+ManagerListItemDto o-- gender_enum
+ManagerListItemDto o-- account_status_enum
 
 @enduml

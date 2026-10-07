@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_54_4_sequence
 title UC-54.4: View Staff Detail
 
 actor "Manager / Admin" as User
@@ -6,11 +6,10 @@ participant "StaffDetailModal" as Boundary
 participant "StaffRouter" as Router
 participant "StaffController" as Controller
 participant "StaffService" as Service
-participant "StaffRepository" as Repo
-participant "Staff" as Model
-database "Database" as DB
+participant ":StaffRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Click "Chi tiết" Button
+User -> Boundary : 1. Click "Chi tiết" Button on Staff Row
 activate User
 activate Boundary
 
@@ -19,41 +18,32 @@ activate Router
 
 Router -> Controller : 3. getStaffDetail(id)
 activate Controller
+
 Controller -> Service : 4. getStaffDetail(id)
 activate Service
 
 Service -> Repo : 5. findStaffDetailById(id)
 activate Repo
-Repo -> Model : 6. Query Staff By ID
-activate Model
-Model -> DB : 7. Execute SELECT Query
+Repo -> DB : 5.1. Execute SELECT Query (Staff, Account, CheckInLogs)
 activate DB
-DB --> Model : 8. Return Record / Null
+DB --> Repo : 5.2. Return Result
 deactivate DB
-Model --> Repo : 9. Return Entity / Null
-deactivate Model
-Repo --> Service : 10. Return Profile / Null
+Repo --> Service : 5.3. Return Staff Detail Record
 deactivate Repo
 
-alt [Staff Not Found]
-    Service --> Controller : 10.1. Throw 404 NotFoundException
-    Controller --> Router : 10.1.1. Return 404 Not Found
-    Router --> Boundary : 10.1.2. Forward 404 Not Found
-    Boundary --> User : 10.1.3. Display Error Toast
-else [Staff Found]
-    Service -> Service : 10.2. Map Demographic & Shift Data
-    activate Service
-    deactivate Service
+Service -> Service : 6. Format Profile, Shift & Check-in Stats
+activate Service
+deactivate Service
 
-    Service --> Controller : 10.3. Return StaffDetailResponseDto
-    deactivate Service
-    Controller --> Router : 10.4. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 10.5. Forward 200 OK
-    deactivate Router
-    Boundary --> User : 10.6. Render Staff Detail Modal
-    deactivate Boundary
-    deactivate User
-end
+Service --> Controller : 7. Return StaffDetailResponseDto
+deactivate Service
+Controller --> Router : 8. Return 200 OK (StaffDetailResponseDto)
+deactivate Controller
+Router --> Boundary : 9. Forward JSON Payload
+deactivate Router
+
+Boundary --> User : 10. Render Staff Detail Modal
+deactivate Boundary
+deactivate User
 
 @enduml

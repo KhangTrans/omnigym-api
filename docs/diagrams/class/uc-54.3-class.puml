@@ -1,107 +1,96 @@
-@startuml
+@startuml uc_54_3_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class AdminStaffPage {
-    - staffList: StaffListItemDto[]
-    - totalPages: number
-    - totalCount: number
-    + fetchStaffList(silent?: boolean): Promise<void>
-    + handleOpenDetail(staff: StaffListItemDto): void
-    + handleOpenEdit(staff: StaffListItemDto): void
-    + handleConfirmToggleStatus(): Promise<void>
+    -staffList: StaffListItemDto[]
+    -totalCount: number
+    -selectedStatus: string
+    -searchQuery: string
+    +fetchStaffList(silent?: boolean): Promise<void>
+    +handleFilterChange(): void
+    +handlePageChange(page: number): void
+    +handleOpenDetail(staff: StaffListItemDto): void
+    +handleOpenEdit(staff: StaffListItemDto): void
 }
 
 ' --- ROUTERS ---
 class StaffRouter <<Router>> {
-    - staffController: StaffController
-    + getStaffList(req: Request, res: Response): Promise<void> // GET /api/staff
+    -_staffController: StaffController
+    +getStaffList(req: Request, res: Response): Promise<void> // GET /api/staff
 }
 
 ' --- CONTROLLERS ---
 class StaffController <<Controller>> {
-    - staffService: StaffService
-    + getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+    -_staffService: StaffService
+    +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
 }
 
 ' --- SERVICES ---
 class StaffService <<Service>> {
-    - staffRepository: StaffRepository
-    - logger: Logger
-    + getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+    -_staffRepository: StaffRepository
+    -_logger: Logger
+    +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class StaffRepository <<Repository>> {
-    - repository: Repository<Staff>
-    + findAndCountAll(where: object, skip: number, limit: number): Promise<[Staff[], number]>
+    -_prisma: PrismaService
+    +findMany(options: object): Promise<any>
+    +count(where: object): Promise<number>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Staff {
-    + id: string
-    + fullName: string
-    + staffCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class StaffQueryDto <<DTO>> {
-    + page?: number = 1
-    + limit?: number = 10
-    + search?: string
-    + status?: string
+    +page?: number = 1
+    +limit?: number = 10
+    +search?: string
+    +status?: string
+    +sortBy?: string
+    +sortOrder?: string
 }
 
 class StaffListResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: StaffListItemDto[]
-    + meta: PaginationMetaDto
-    + summaryStats: StaffSummaryStatsDto
+    +statusCode: number
+    +message: string
+    +data: StaffListItemDto[]
+    +meta: PaginationMetaDto
+    +summaryStats: StaffSummaryStatsDto
 }
 
 class StaffListItemDto <<DTO>> {
-    + staff_id: string
-    + staffCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
+    +staff_id: string
+    +staffCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
+    +avatarUrl?: string
+    +status: account_status_enum
+    +createdAt: Date
+    +currentShift: string
+    +checkInCount: number
 }
 
 class PaginationMetaDto <<DTO>> {
-    + total: number
-    + page: number
-    + limit: number
-    + totalPages: number
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
 }
 
 class StaffSummaryStatsDto <<DTO>> {
-    + total: number
-    + active: number
-    + locked: number
+    +total: number
+    +active: number
+    +locked: number
 }
 
 ' --- ENUMS ---
@@ -116,25 +105,22 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminStaffPage --> StaffRouter
-StaffRouter --> StaffController
-StaffController --> StaffService
-StaffService --> StaffRepository
-StaffRepository --> Staff
-StaffRepository --> Account
-
-Account "1" <|-- "1" Staff : ISA Inheritance
-Account --> account_status_enum
-Staff --> gender_enum
+AdminStaffPage ..> StaffRouter : calls GET /api/staff
+StaffRouter --> StaffController : invokes
+StaffController --> StaffService : delegates
+StaffService --> StaffRepository : queries DB
 
 StaffRouter ..> StaffQueryDto
-StaffRouter ..> StaffListResponseDto
 StaffController ..> StaffQueryDto
 StaffController ..> StaffListResponseDto
 StaffService ..> StaffQueryDto
 StaffService ..> StaffListResponseDto
+
 StaffListResponseDto *-- StaffListItemDto
 StaffListResponseDto *-- PaginationMetaDto
 StaffListResponseDto *-- StaffSummaryStatsDto
+
+StaffListItemDto o-- gender_enum
+StaffListItemDto o-- account_status_enum
 
 @enduml

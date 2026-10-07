@@ -1,109 +1,95 @@
-@startuml
+@startuml uc_60_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class AdminCustomersPage {
-    - customerList: CustomerListItemDto[]
-    - totalPages: number
-    - totalCount: number
-    + fetchCustomerList(silent?: boolean): Promise<void>
-    + handleOpenDetail(customer: CustomerListItemDto): void
-    + handleConfirmToggleStatus(): Promise<void>
+    -customerList: CustomerListItemDto[]
+    -totalCount: number
+    -selectedStatus: string
+    -searchQuery: string
+    +fetchCustomerList(silent?: boolean): Promise<void>
+    +handleFilterChange(): void
+    +handlePageChange(page: number): void
+    +handleOpenDetail(customer: CustomerListItemDto): void
+    +handleOpenToggleStatus(customer: CustomerListItemDto): void
 }
 
 ' --- ROUTERS ---
 class CustomersRouter <<Router>> {
-    - customersController: CustomersController
-    + getCustomerList(req: Request, res: Response): Promise<void> // GET /api/customers
+    -_customersController: CustomersController
+    +getCustomerList(req: Request, res: Response): Promise<void> // GET /api/customers
 }
 
 ' --- CONTROLLERS ---
 class CustomersController <<Controller>> {
-    - customersService: CustomersService
-    + getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
+    -_customersService: CustomersService
+    +getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
 }
 
 ' --- SERVICES ---
 class CustomersService <<Service>> {
-    - customerRepository: CustomerRepository
-    - logger: Logger
-    + getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
+    -_customerRepository: CustomerRepository
+    -_logger: Logger
+    +getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class CustomerRepository <<Repository>> {
-    - repository: Repository<Customer>
-    + findAndCountAll(where: object, skip: number, limit: number): Promise<[Customer[], number]>
+    -_prisma: PrismaService
+    +findMany(options: object): Promise<any>
+    +count(where: object): Promise<number>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Customer {
-    + id: string
-    + fullName: string
-    + customerCode: string
-    + gender: gender_enum
-    + dob: Date
-    + address: string
-    + healthNotes?: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CustomerQueryDto <<DTO>> {
-    + page?: number = 1
-    + limit?: number = 10
-    + search?: string
-    + status?: string
-    + sortBy?: string
-    + sortOrder?: string
+    +page?: number = 1
+    +limit?: number = 10
+    +search?: string
+    +status?: string
+    +sortBy?: string
+    +sortOrder?: string
 }
 
 class CustomerListResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: CustomerListItemDto[]
-    + meta: PaginationMetaDto
-    + summaryStats: CustomerSummaryStatsDto
+    +statusCode: number
+    +message: string
+    +data: CustomerListItemDto[]
+    +meta: PaginationMetaDto
+    +summaryStats: CustomerSummaryStatsDto
 }
 
 class CustomerListItemDto <<DTO>> {
-    + cus_id: string
-    + customerCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender: gender_enum
-    + dob?: string
-    + address?: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
+    +cus_id: string
+    +customerCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob?: string
+    +address?: string
+    +avatarUrl?: string
+    +status: account_status_enum
+    +lockReason?: string
+    +createdAt: Date
 }
 
 class PaginationMetaDto <<DTO>> {
-    + total: number
-    + page: number
-    + limit: number
-    + totalPages: number
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
 }
 
 class CustomerSummaryStatsDto <<DTO>> {
-    + total: number
-    + active: number
-    + locked: number
+    +total: number
+    +active: number
+    +locked: number
 }
 
 ' --- ENUMS ---
@@ -118,25 +104,22 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminCustomersPage --> CustomersRouter
-CustomersRouter --> CustomersController
-CustomersController --> CustomersService
-CustomersService --> CustomerRepository
-CustomerRepository --> Customer
-CustomerRepository --> Account
-
-Account "1" <|-- "1" Customer : ISA Inheritance
-Account --> account_status_enum
-Customer --> gender_enum
+AdminCustomersPage ..> CustomersRouter : calls GET /api/customers
+CustomersRouter --> CustomersController : invokes
+CustomersController --> CustomersService : delegates
+CustomersService --> CustomerRepository : queries DB
 
 CustomersRouter ..> CustomerQueryDto
-CustomersRouter ..> CustomerListResponseDto
 CustomersController ..> CustomerQueryDto
 CustomersController ..> CustomerListResponseDto
 CustomersService ..> CustomerQueryDto
 CustomersService ..> CustomerListResponseDto
+
 CustomerListResponseDto *-- CustomerListItemDto
 CustomerListResponseDto *-- PaginationMetaDto
 CustomerListResponseDto *-- CustomerSummaryStatsDto
+
+CustomerListItemDto o-- gender_enum
+CustomerListItemDto o-- account_status_enum
 
 @enduml

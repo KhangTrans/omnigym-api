@@ -1,107 +1,81 @@
-@startuml
+@startuml uc_59_2_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminManagersPage {
-    - managerList: Manager[]
-    - isUpdateOpen: boolean
-    - selectedManagerToEdit: Manager | null
-    + fetchManagerList(silent: boolean): Promise<void>
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class UpdateManagerModal {
-    - formData: object
-    - isSubmitting: boolean
-    - isResettingPassword: boolean
-    - formError: string | null
-    + handleResetPassword(): Promise<void>
-    + handleSubmit(e: FormEvent): Promise<void>
-    + onClose(): void
+    -formData: UpdateManagerDto
+    -isSubmitting: boolean
+    -isResettingPassword: boolean
+    -formError: string | null
+    +handleSubmit(e: FormEvent): Promise<void>
+    +handleInputChange(field: string, value: any): void
+    +closeModal(): void
 }
 
 ' --- ROUTERS ---
 class ManagersRouter <<Router>> {
-    - managersController: ManagersController
-    + updateManager(req: Request, res: Response): Promise<void> // PUT /api/managers/:id
+    -_managersController: ManagersController
+    +putManager(req: Request, res: Response): Promise<void> // PUT /api/managers/:id
 }
 
 ' --- CONTROLLERS ---
 class ManagersController <<Controller>> {
-    - managersService: ManagersService
-    + updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
+    -_managersService: ManagersService
+    +updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
 }
 
 ' --- SERVICES ---
 class ManagersService <<Service>> {
-    - managerRepository: ManagerRepository
-    - logger: Logger
-    + updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
+    -_managerRepository: ManagerRepository
+    -_logger: Logger
+    +updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ManagerRepository <<Repository>> {
-    - repository: Repository<Manager>
-    + findById(id: string): Promise<Manager | null>
-    + findAccountByEmail(email: string): Promise<Account | null>
-    + findAccountByPhone(phone: string): Promise<Account | null>
-    + updateManagerTransaction(id: string, accountData: object, managerData: object): Promise<Manager>
+    -_prisma: PrismaService
+    +findAccountByEmail(email: string): Promise<any>
+    +findAccountByPhone(phone: string): Promise<any>
+    +updateManagerTransaction(id: string, accountData: object, managerData: object): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Manager {
-    + id: string
-    + fullName: string
-    + managerCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class UpdateManagerDto <<DTO>> {
-    + fullName?: string
-    + managerCode?: string
-    + email?: string
-    + phone?: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + status?: account_status_enum
+    +fullName?: string
+    +managerCode?: string
+    +email?: string
+    +phone?: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
+    +status?: account_status_enum
 }
 
 class UpdateManagerResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: ManagerListItemDto
+    +statusCode: number
+    +message: string
+    +data: ManagerListItemDto
 }
 
 class ManagerListItemDto <<DTO>> {
-    + mgr_id: string
-    + managerCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
+    +mgr_id: string
+    +managerCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown?: string
+    +avatarUrl?: string
+    +scope: string
+    +status: account_status_enum
+    +createdAt: Date
 }
 
 ' --- ENUMS ---
@@ -116,24 +90,21 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminManagersPage --> UpdateManagerModal
-UpdateManagerModal --> ManagersRouter
-ManagersRouter --> ManagersController
-ManagersController --> ManagersService
-ManagersService --> ManagerRepository
-ManagerRepository --> Manager
-ManagerRepository --> Account
-
-Account "1" <|-- "1" Manager : ISA Inheritance
-Account --> account_status_enum
-Manager --> gender_enum
+UpdateManagerModal ..> ManagersRouter : calls PUT /api/managers/:id
+ManagersRouter --> ManagersController : invokes
+ManagersController --> ManagersService : delegates
+ManagersService --> ManagerRepository : persists data
 
 ManagersRouter ..> UpdateManagerDto
-ManagersRouter ..> UpdateManagerResponseDto
 ManagersController ..> UpdateManagerDto
 ManagersController ..> UpdateManagerResponseDto
 ManagersService ..> UpdateManagerDto
 ManagersService ..> UpdateManagerResponseDto
 UpdateManagerResponseDto *-- ManagerListItemDto
+
+UpdateManagerDto o-- gender_enum
+UpdateManagerDto o-- account_status_enum
+ManagerListItemDto o-- gender_enum
+ManagerListItemDto o-- account_status_enum
 
 @enduml

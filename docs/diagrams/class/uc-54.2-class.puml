@@ -1,105 +1,82 @@
-@startuml
+@startuml uc_54_2_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
-class AdminStaffPage {
-    + handleOpenEdit(staff: Staff): void
-    + handleSaveStaff(staffData: Staff, isEdit: boolean): void
-}
-
-' --- BOUNDARY MODALS ---
+' --- NEXT.JS CLIENT PAGES ---
 class StaffFormModal {
-    - formData: object
-    - isSubmitting: boolean
-    - formError: string
-    - isEdit: boolean
-    + handleResetPassword(): Promise<void>
-    + handleSubmit(e: FormEvent): Promise<void>
+    -formData: UpdateStaffDto
+    -isSubmitting: boolean
+    -isEdit: boolean
+    -formError: string
+    +handleSubmit(e: FormEvent): Promise<void>
+    +handleInputChange(field: string, value: any): void
+    +closeModal(): void
 }
 
 ' --- ROUTERS ---
 class StaffRouter <<Router>> {
-    - staffController: StaffController
-    + updateStaff(req: Request, res: Response): Promise<void> // PUT /api/staff/:id
+    -_staffController: StaffController
+    +putStaff(req: Request, res: Response): Promise<void> // PUT /api/staff/:id
 }
 
 ' --- CONTROLLERS ---
 class StaffController <<Controller>> {
-    - staffService: StaffService
-    + updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    -_staffService: StaffService
+    +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
 }
 
 ' --- SERVICES ---
 class StaffService <<Service>> {
-    - staffRepository: StaffRepository
-    - logger: Logger
-    + updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    -_staffRepository: StaffRepository
+    -_logger: Logger
+    +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class StaffRepository <<Repository>> {
-    - repository: Repository<Staff>
-    + findById(id: string): Promise<Staff | null>
-    + findAccountByEmail(email: string): Promise<Account | null>
-    + findAccountByPhone(phone: string): Promise<Account | null>
-    + findStaffByCode(staffCode: string): Promise<Staff | null>
-    + updateStaffTransaction(id: string, accountData: object, staffData: object): Promise<Staff>
+    -_prisma: PrismaService
+    +findAccountByEmail(email: string): Promise<any>
+    +findAccountByPhone(phone: string): Promise<any>
+    +updateStaffTransaction(id: string, accountData: object, staffData: object): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
-}
-
-class Staff {
-    + id: string
-    + fullName: string
-    + staffCode: string
-    + gender: gender_enum
-    + dob: Date
-    + hometown: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class UpdateStaffDto <<DTO>> {
-    + fullName?: string
-    + email?: string
-    + phone?: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + staffCode?: string
-    + status?: account_status_enum
+    +fullName?: string
+    +email?: string
+    +phone?: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
+    +staffCode?: string
+    +status?: account_status_enum
 }
 
 class UpdateStaffResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: StaffListItemDto
+    +statusCode: number
+    +message: string
+    +data: StaffListItemDto
 }
 
 class StaffListItemDto <<DTO>> {
-    + staff_id: string
-    + staffCode: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + gender?: gender_enum
-    + dob?: string
-    + hometown?: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
+    +staff_id: string
+    +staffCode: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender?: gender_enum
+    +dob?: string
+    +hometown?: string
+    +avatarUrl?: string
+    +status: account_status_enum
+    +createdAt: Date
+    +currentShift: string
+    +checkInCount: number
 }
 
 ' --- ENUMS ---
@@ -114,24 +91,21 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminStaffPage --> StaffFormModal
-StaffFormModal --> StaffRouter
-StaffRouter --> StaffController
-StaffController --> StaffService
-StaffService --> StaffRepository
-StaffRepository --> Staff
-StaffRepository --> Account
-
-Account "1" <|-- "1" Staff : ISA Inheritance
-Account --> account_status_enum
-Staff --> gender_enum
+StaffFormModal ..> StaffRouter : calls PUT /api/staff/:id
+StaffRouter --> StaffController : invokes
+StaffController --> StaffService : delegates
+StaffService --> StaffRepository : persists data
 
 StaffRouter ..> UpdateStaffDto
-StaffRouter ..> UpdateStaffResponseDto
 StaffController ..> UpdateStaffDto
 StaffController ..> UpdateStaffResponseDto
 StaffService ..> UpdateStaffDto
 StaffService ..> UpdateStaffResponseDto
 UpdateStaffResponseDto *-- StaffListItemDto
+
+UpdateStaffDto o-- gender_enum
+UpdateStaffDto o-- account_status_enum
+StaffListItemDto o-- gender_enum
+StaffListItemDto o-- account_status_enum
 
 @enduml

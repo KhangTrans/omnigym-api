@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_59_4_sequence
 title UC-59.4: View Manager Detail
 
 actor "Admin" as User
@@ -6,11 +6,10 @@ participant "ManagerDetailModal" as Boundary
 participant "ManagersRouter" as Router
 participant "ManagersController" as Controller
 participant "ManagersService" as Service
-participant "ManagerRepository" as Repo
-participant "Manager" as Model
-database "Database" as DB
+participant ":ManagerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Click "Chi tiết" Button
+User -> Boundary : 1. Click "Chi tiết" Button on Manager Row
 activate User
 activate Boundary
 
@@ -19,41 +18,32 @@ activate Router
 
 Router -> Controller : 3. getManagerDetail(id)
 activate Controller
+
 Controller -> Service : 4. getManagerDetail(id)
 activate Service
 
 Service -> Repo : 5. findManagerDetailById(id)
 activate Repo
-Repo -> Model : 6. Query Manager By ID
-activate Model
-Model -> DB : 7. Execute SELECT Query
+Repo -> DB : 5.1. Execute SELECT Query (Manager & Account)
 activate DB
-DB --> Model : 8. Return Record / Null
+DB --> Repo : 5.2. Return Result
 deactivate DB
-Model --> Repo : 9. Return Entity / Null
-deactivate Model
-Repo --> Service : 10. Return Profile / Null
+Repo --> Service : 5.3. Return Manager Detail Record
 deactivate Repo
 
-alt [Manager Not Found]
-    Service --> Controller : 10.1. Throw 404 NotFoundException
-    Controller --> Router : 10.1.1. Return 404 Not Found
-    Router --> Boundary : 10.1.2. Forward 404 Not Found
-    Boundary --> User : 10.1.3. Display Error Toast
-else [Manager Found]
-    Service -> Service : 10.2. Map Demographic & Scope Data
-    activate Service
-    deactivate Service
+Service -> Service : 6. Format Profile & Management Scope
+activate Service
+deactivate Service
 
-    Service --> Controller : 10.3. Return ManagerDetailResponseDto
-    deactivate Service
-    Controller --> Router : 10.4. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 10.5. Forward 200 OK
-    deactivate Router
-    Boundary --> User : 10.6. Render Manager Detail Modal
-    deactivate Boundary
-    deactivate User
-end
+Service --> Controller : 7. Return ManagerDetailResponseDto
+deactivate Service
+Controller --> Router : 8. Return 200 OK (ManagerDetailResponseDto)
+deactivate Controller
+Router --> Boundary : 9. Forward JSON Payload
+deactivate Router
+
+Boundary --> User : 10. Render Manager Detail Modal
+deactivate Boundary
+deactivate User
 
 @enduml

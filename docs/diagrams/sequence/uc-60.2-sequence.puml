@@ -1,85 +1,85 @@
-@startuml
+@startuml uc_60_2_sequence
 title UC-60.2: Lock/Unlock Account
 
 actor "Admin" as User
 participant "CustomerStatusModal" as Boundary
 participant "CustomersRouter" as Router
+participant "UpdateCustomerStatusDto" as DTO
 participant "CustomersController" as Controller
 participant "CustomersService" as Service
-participant "CustomerRepository" as Repo
-participant "Customer" as Model
-database "Database" as DB
+participant "RedisService" as Redis
+participant ":CustomerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Confirm Status Change
+User -> Boundary : 1. Select Status / Enter Lock Reason & Click "Confirm"
 activate User
 activate Boundary
 
-Boundary -> Router : 2. PUT /api/customers/:id/status (UpdateCustomerStatusDto)
-activate Router
+Boundary -> Boundary : 1.1. Validate input fields
+activate Boundary
+deactivate Boundary
 
-Router -> Router : 3. Execute ValidationPipe (UpdateCustomerStatusDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO]
-    Router --> Boundary : 3.1. Return 400 Bad Request
-    Boundary --> User : 3.1.1. Display Validation Error
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error message
 end
 
-Router -> Controller : 4. updateCustomerStatus(id, dto, adminId)
-activate Controller
-Controller -> Service : 5. updateCustomerStatus(id, adminId, dto)
-activate Service
+Boundary -> Router : 2. PUT /api/customers/:id/status
+activate Router
 
-alt [Self-Lock Detected]
-    Service --> Controller : 5.1. Throw 400 BadRequestException
-    Controller --> Router : 5.1.1. Return 400 Bad Request
-    Router --> Boundary : 5.1.2. Forward 400 Bad Request
-    Boundary --> User : 5.1.3. Display Error Toast
-else [Target Not Self]
-    Service -> Repo : 5.2. findById(id)
-    activate Repo
-    Repo -> Model : 5.2.1. Query Customer By ID
-    activate Model
-    Model -> DB : 5.2.2. Execute SELECT Query
-    activate DB
-    DB --> Model : 5.2.3. Return Record / Null
-    deactivate DB
-    Model --> Repo : 5.2.4. Return Entity / Null
-    deactivate Model
-    Repo --> Service : 5.2.5. Return Existing Customer / Null
-    deactivate Repo
+Router -> DTO : 2.1. new UpdateCustomerStatusDto(data)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-    alt [Customer Not Found]
-        Service --> Controller : 5.2.6. Throw 404 NotFoundException
-        Controller --> Router : 5.2.6.1. Return 404 Not Found
-        Router --> Boundary : 5.2.6.2. Forward 404 Not Found
-        Boundary --> User : 5.2.6.3. Display Error Toast
-    else [Customer Found]
-        Service -> Repo : 5.2.7. updateAccountStatus(id, newStatus, lockReason)
+alt Invalid DTO
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Input Validation Errors
+else Valid DTO
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
+
+    Router -> Controller : 3. updateCustomerStatus(id, UpdateCustomerStatusDto, adminId)
+    activate Controller
+
+    Controller -> Service : 4. updateCustomerStatus(id, adminId, UpdateCustomerStatusDto)
+    activate Service
+
+    alt Self-Lock Detected (targetId == currentAdminId)
+        Service --> Controller : 4.1. Throw BadRequestException ("Không thể tự khóa tài khoản của chính mình")
+        deactivate Service
+        Controller --> Router : 4.2. Return 400 Bad Request
+        deactivate Controller
+        Router --> Boundary : 4.3. Forward Error Response
+        deactivate Router
+        Boundary --> User : 4.4. Display Self-Lock Error Alert
+    else Valid Target Account
+        Service -> Repo : 5. updateAccountStatus(targetId, nextStatus, lockReason)
         activate Repo
-        Repo -> Model : 5.2.7.1. Update Account In DB
-        activate Model
-        Model -> DB : 5.2.7.2. Execute UPDATE Query
+        Repo -> DB : 5.1. Execute UPDATE Query (accounts table)
         activate DB
-        DB --> Model : 5.2.7.3. Return Update Success
+        DB --> Repo : 5.2. Return Result
         deactivate DB
-        Model --> Repo : 5.2.7.4. Return Updated Entity
-        deactivate Model
-        Repo --> Service : 5.2.7.5. Return Updated Entity
+        Repo --> Service : 5.3. Return Updated Account Entity
         deactivate Repo
 
-        Service -> Service : 5.2.8. Invalidate Session & Log
-        activate Service
-        deactivate Service
+        opt Account Status Changed to LOCKED
+            Service -> Redis : 6. del(auth:refresh_token:targetId)
+            activate Redis
+            Redis --> Service : 6.1. Refresh Token Revoked
+            deactivate Redis
+        end
 
-        Service --> Controller : 5.2.9. Return StatusUpdateResponseDto
+        Service --> Controller : 7. Return CustomerStatusResponseDto
         deactivate Service
-        Controller --> Router : 5.2.10. Return 200 OK
+        Controller --> Router : 8. Return 200 OK
         deactivate Controller
-        Router --> Boundary : 5.2.11. Forward 200 OK
+        Router --> Boundary : 9. Forward JSON Response
         deactivate Router
-        Boundary --> User : 5.2.12. Display Success Toast & Update Row
+
+        Boundary --> User : 10. Display Success Toast & Update Status Badge
         deactivate Boundary
         deactivate User
     end
