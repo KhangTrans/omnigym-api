@@ -540,6 +540,21 @@ export class CheckInService {
       customerId,
     };
 
+    if (query?.startDate && query?.endDate) {
+      const start = new Date(query.startDate);
+      const end = new Date(query.endDate);
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        throw new BadRequestException(
+          'Định dạng ngày không hợp lệ. Vui lòng sử dụng định dạng YYYY-MM-DD.',
+        );
+      }
+      if (start > end) {
+        throw new BadRequestException(
+          'Ngày bắt đầu không được lớn hơn ngày kết thúc (startDate must be <= endDate).',
+        );
+      }
+    }
+
     if (query?.startDate) {
       const start = new Date(query.startDate);
       start.setHours(0, 0, 0, 0);
