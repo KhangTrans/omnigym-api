@@ -6,104 +6,104 @@ skinparam shadowing false
 
 ' --- CLIENT LAYER ---
 class CalculateFitnessPage {
-    -gender: string
-    -age: string
-    -heightCm: string
-    -weightKg: string
-    -activityLevel: string
-    -isCalculating: boolean
-    -isSaving: boolean
-    -hasSaved: boolean
-    -result: FitnessResponse | null
-    +handleCalculate(e: FormEvent): Promise<void>
-    +handleSaveToProfile(): Promise<void>
-    +getBmiPositionPercent(bmi: number): number
-    +getBmiCategoryBadge(categoryKey: string): object
+    gender: string
+    age: string
+    heightCm: string
+    weightKg: string
+    activityLevel: string
+    isCalculating: boolean
+    isSaving: boolean
+    hasSaved: boolean
+    result: FitnessResponse | null
+    handleCalculate(e: FormEvent): Promise<void>
+    handleSaveToProfile(): Promise<void>
+    getBmiPositionPercent(bmi: number): number
+    getBmiCategoryBadge(categoryKey: string): object
 }
 
 ' --- CONTROLLER ---
 class FitnessController <<Controller>> {
-    -fitnessService: FitnessService
-    +calculateFitness(dto: CalculateFitnessDto, req: Request): Promise<FitnessMetricResponseDto>
+    fitnessService: FitnessService
+    calculateFitness(dto: CalculateFitnessDto, req: Request): Promise<FitnessMetricResponseDto>
 }
 
 ' --- SERVICE ---
 class FitnessService <<Service>> {
-    -prisma: PrismaService
-    -jwtService: JwtService
-    -configService: ConfigService
-    -ACTIVITY_MULTIPLIERS: Record<string, number>
-    +calculateFitness(dto: CalculateFitnessDto, authHeader?: string): Promise<FitnessMetricResponseDto>
-    -calculateMacronutrients(tdee: number, category: string): MacronutrientsDto
-    -generateAdvice(category: string, gender: string, targets: CaloriesTargetDto): FitnessAdviceDto
-    -saveBodyMetricToProfile(authHeader: string, height: number, weight: number, bmi: number): Promise<object>
+    prisma: PrismaService
+    jwtService: JwtService
+    configService: ConfigService
+    ACTIVITY_MULTIPLIERS: Record<string, number>
+    calculateFitness(dto: CalculateFitnessDto, authHeader?: string): Promise<FitnessMetricResponseDto>
+    calculateMacronutrients(tdee: number, category: string): MacronutrientsDto
+    generateAdvice(category: string, gender: string, targets: CaloriesTargetDto): FitnessAdviceDto
+    saveBodyMetricToProfile(authHeader: string, height: number, weight: number, bmi: number): Promise<object>
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class PrismaService <<Service>> {
-    +customer: CustomerDelegate
-    +bodyMetric: BodyMetricDelegate
+    customer: CustomerDelegate
+    bodyMetric: BodyMetricDelegate
 }
 
 ' --- DATABASE MODELS ---
 class Customer <<Model>> {
-    +id: string
-    +fullName: string
-    +gender: gender_enum
-    +customerCode: string
+    id: string
+    fullName: string
+    gender: gender_enum
+    customerCode: string
 }
 
 class BodyMetric <<Model>> {
-    +id: string
-    +customerId: string
-    +heightCm: Decimal
-    +weightKg: Decimal
-    +bmi: Decimal
-    +recordedDate: DateTime
+    id: string
+    customerId: string
+    heightCm: Decimal
+    weightKg: Decimal
+    bmi: Decimal
+    recordedDate: DateTime
 }
 
 ' --- DTOs ---
 class CalculateFitnessDto <<DTO>> {
-    +gender: GenderType
-    +age: number
-    +heightCm: number
-    +weightKg: number
-    +activityLevel: ActivityLevelType
-    +saveToProfile?: boolean
+    gender: GenderType
+    age: number
+    heightCm: number
+    weightKg: number
+    activityLevel: ActivityLevelType
+    saveToProfile?: boolean
 }
 
 class FitnessMetricResponseDto <<DTO>> {
-    +bmi: number
-    +bmiCategory: string
-    +bmiCategoryKey: string
-    +bmr: number
-    +tdee: number
-    +activityMultiplier: number
-    +caloriesTarget: CaloriesTargetDto
-    +macronutrients: MacronutrientsDto
-    +advice: FitnessAdviceDto
-    +savedToProfile: boolean
-    +metricId?: string
-    +message: string
+    bmi: number
+    bmiCategory: string
+    bmiCategoryKey: string
+    bmr: number
+    tdee: number
+    activityMultiplier: number
+    caloriesTarget: CaloriesTargetDto
+    macronutrients: MacronutrientsDto
+    advice: FitnessAdviceDto
+    savedToProfile: boolean
+    metricId?: string
+    message: string
 }
 
 class CaloriesTargetDto <<DTO>> {
-    +maintain: number
-    +weightLoss: number
-    +muscleGain: number
+    maintain: number
+    weightLoss: number
+    muscleGain: number
 }
 
 class MacronutrientsDto <<DTO>> {
-    +proteinGrams: number
-    +carbGrams: number
-    +fatGrams: number
-    +ratio: string
+    proteinGrams: number
+    carbGrams: number
+    fatGrams: number
+    ratio: string
 }
 
 class FitnessAdviceDto <<DTO>> {
-    +nutrition: string
-    +workout: string
-    +summary: string
+    nutrition: string
+    workout: string
+    summary: string
 }
 
 ' --- ENUMS & TYPES ---

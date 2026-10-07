@@ -8,59 +8,59 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class LoginPage {
-    -email: string
-    -password: string
-    -isLoading: boolean
-    -errorMessage: string
-    +handleSubmit(e: FormEvent): Promise<void>
-    +handleGoogleLogin(): void
-    +showToast(message: string, type: string): void
+    email: string
+    password: string
+    isLoading: boolean
+    errorMessage: string
+    handleSubmit(e: FormEvent): Promise<void>
+    handleGoogleLogin(): void
+    showToast(message: string, type: string): void
 }
 
 ' --- ROUTERS ---
 class AuthRouter <<Router>> {
-    -_authController: AuthController
-    +postLogin(req: Request, res: Response): Promise<void>
+    _authController: AuthController
+    postLogin(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
-    -_authService: AuthService
-    +login(dto: LoginDto): Promise<LoginResponseDto>
+    _authService: AuthService
+    login(dto: LoginDto): Promise<LoginResponseDto>
 }
 
 ' --- SERVICES ---
 class AuthService <<Service>> {
-    -_accountRepository: AccountRepository
-    -_jwtService: JwtService
-    +login(dto: LoginDto): Promise<LoginResponseDto>
-    -generateTokens(userId: string, role: string): TokenPair
+    _accountRepository: AccountRepository
+    _jwtService: JwtService
+    login(dto: LoginDto): Promise<LoginResponseDto>
+    generateTokens(userId: string, role: string): TokenPair
 }
 
 ' --- REPOSITORIES ---
 class AccountRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findAccountByEmail(email: string): Promise<any>
+    _prisma: PrismaService
+    findAccountByEmail(email: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class LoginDto <<DTO>> {
-    +email: string
-    +password: string
+    email: string
+    password: string
 }
 
 class LoginResponseDto <<DTO>> {
-    +accessToken: string
-    +refreshToken: string
-    +user: UserSummaryDto
+    accessToken: string
+    refreshToken: string
+    user: UserSummaryDto
 }
 
 class UserSummaryDto <<DTO>> {
-    +id: string
-    +email: string
-    +fullName: string
-    +role: UserRole
-    +avatarUrl?: string
+    id: string
+    email: string
+    fullName: string
+    role: UserRole
+    avatarUrl?: string
 }
 
 ' --- ENUMS ---

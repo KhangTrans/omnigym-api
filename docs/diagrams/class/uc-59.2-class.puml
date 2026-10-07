@@ -6,42 +6,42 @@ skinparam shadowing false
 
 ' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
 class UpdateManagerModal <<Next.js Component>> {
-    -formData: Object
-    -isSubmitting: boolean
-    -isResettingPassword: boolean
-    -formError: string | null
-    +handleResetPassword(): Promise<void>
-    +handleSubmit(e: React.FormEvent): Promise<void>
-    +onClose(): void
-    +onSuccess(updatedManager: Manager): void
+    formData: Object
+    isSubmitting: boolean
+    isResettingPassword: boolean
+    formError: string | null
+    handleResetPassword(): Promise<void>
+    handleSubmit(e: React.FormEvent): Promise<void>
+    onClose(): void
+    onSuccess(updatedManager: Manager): void
 }
 
 class AdminManagersPage <<Next.js Page>> {
-    -managerList: Manager[]
-    -isUpdateOpen: boolean
-    -selectedManagerToEdit: Manager | null
-    +fetchManagerList(silent: boolean): Promise<void>
+    managerList: Manager[]
+    isUpdateOpen: boolean
+    selectedManagerToEdit: Manager | null
+    fetchManagerList(silent: boolean): Promise<void>
 }
 
 AdminManagersPage *-- UpdateManagerModal
 
 ' --- API CONTROLLER & ROUTER LAYER ---
 class ManagersController <<Controller>> {
-    -managersService: ManagersService
-    +updateManager(id: string, updateManagerDto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
-    +resetManagerPassword(id: string): Promise<{ statusCode: number, message: string }>
+    managersService: ManagersService
+    updateManager(id: string, updateManagerDto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
+    resetManagerPassword(id: string): Promise<{ statusCode: number, message: string }>
 }
 
 class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
+    transform(value: any, metadata: ArgumentMetadata): any
 }
 
 UpdateManagerModal ..> ManagersController : sends HTTP PUT /api/managers/:id
@@ -52,36 +52,36 @@ ManagersController ..> ValidationPipe : validates input
 
 ' --- DTO LAYER ---
 class UpdateManagerDto <<DTO>> {
-    +fullName?: string
-    +managerCode?: string
-    +email?: string
-    +phone?: string
-    +gender?: gender_enum
-    +dob?: string
-    +hometown?: string
-    +status?: account_status_enum
-    +password?: string
+    fullName?: string
+    managerCode?: string
+    email?: string
+    phone?: string
+    gender?: gender_enum
+    dob?: string
+    hometown?: string
+    status?: account_status_enum
+    password?: string
 }
 
 class ManagerListItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +gender?: gender_enum | null
-    +dob?: Date | string | null
-    +hometown?: string | null
-    +avatarUrl: string | null
-    +scope: string
-    +status: account_status_enum
-    +createdAt: Date
+    mgr_id: string
+    managerCode: string
+    fullName: string
+    email: string
+    phone: string | null
+    gender?: gender_enum | null
+    dob?: Date | string | null
+    hometown?: string | null
+    avatarUrl: string | null
+    scope: string
+    status: account_status_enum
+    createdAt: Date
 }
 
 class UpdateManagerResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: ManagerListItemDto
+    statusCode: number = 200
+    message: string
+    data: ManagerListItemDto
 }
 
 UpdateManagerResponseDto *-- ManagerListItemDto
@@ -90,41 +90,41 @@ ManagersController ..> UpdateManagerResponseDto : returns
 
 ' --- SERVICE & DATABASE LAYER ---
 class ManagersService <<Injectable Service>> {
-    -prisma: PrismaService
-    -mailService: MailService
-    -logger: Logger
-    -generateSecureRandomPassword(): string
-    +updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
-    +resetManagerPassword(id: string): Promise<{ statusCode: number, message: string }>
+    prisma: PrismaService
+    mailService: MailService
+    logger: Logger
+    generateSecureRandomPassword(): string
+    updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
+    resetManagerPassword(id: string): Promise<{ statusCode: number, message: string }>
 }
 
 class MailService <<Service>> {
-    +sendManagerPasswordResetMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
+    sendManagerPasswordResetMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
 }
 
 class PrismaService <<Service>> {
-    +manager: Object
-    +account: Object
-    +$transaction(fn: Function): Promise<any>
+    manager: Object
+    account: Object
+    $transaction(fn: Function): Promise<any>
 }
 
 class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +phone: VARCHAR(20) [UQ]
-    +passwordHash: VARCHAR(255)
-    +avatarUrl: VARCHAR(255)
-    +status: account_status_enum
-    +createdAt: DateTime
+    id: UUID [PK]
+    email: VARCHAR(100) [UQ]
+    phone: VARCHAR(20) [UQ]
+    passwordHash: VARCHAR(255)
+    avatarUrl: VARCHAR(255)
+    status: account_status_enum
+    createdAt: DateTime
 }
 
 class Manager <<Prisma Model>> {
-    +mgr_id: UUID [PK, FK -> Account.id]
-    +fullName: VARCHAR(100)
-    +managerCode: VARCHAR(50) [UQ]
-    +gender: gender_enum
-    +dob: DATE
-    +hometown: VARCHAR(255)
+    mgr_id: UUID [PK, FK -> Account.id]
+    fullName: VARCHAR(100)
+    managerCode: VARCHAR(50) [UQ]
+    gender: gender_enum
+    dob: DATE
+    hometown: VARCHAR(255)
 }
 
 enum gender_enum {

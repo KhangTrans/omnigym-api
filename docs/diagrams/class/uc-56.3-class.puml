@@ -8,60 +8,60 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityFormModal {
-    -formData: CreateFacilityDto
-    -isSubmitting: boolean
-    +handleSubmit(e: FormEvent): Promise<void>
-    +handleInputChange(field: string, value: any): void
-    +closeModal(): void
+    formData: CreateFacilityDto
+    isSubmitting: boolean
+    handleSubmit(e: FormEvent): Promise<void>
+    handleInputChange(field: string, value: any): void
+    closeModal(): void
 }
 
 ' --- ROUTERS ---
 class FacilitiesRouter <<Router>> {
-    -_facilitiesController: FacilitiesController
-    +postFacility(req: Request, res: Response): Promise<void>
+    _facilitiesController: FacilitiesController
+    postFacility(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class FacilitiesController <<Controller>> {
-    -_facilitiesService: FacilitiesService
-    +createFacility(dto: CreateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
+    _facilitiesService: FacilitiesService
+    createFacility(dto: CreateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- SERVICES ---
 class FacilitiesService <<Service>> {
-    -_facilityRepository: FacilityRepository
-    +createFacility(dto: CreateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
+    _facilityRepository: FacilityRepository
+    createFacility(dto: CreateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class FacilityRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findBySerialNumber(serialNumber: string): Promise<any>
-    +create(data: object): Promise<any>
+    _prisma: PrismaService
+    findBySerialNumber(serialNumber: string): Promise<any>
+    create(data: object): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CreateFacilityDto <<DTO>> {
-    +name: string
-    +category: FacilityCategory
-    +serialNumber?: string
-    +manufacturer?: string
-    +purchaseDate?: string
-    +warrantyExpiration?: string
-    +maintenanceInterval?: number
-    +lastMaintenanceDate?: string
-    +nextMaintenanceDate?: string
-    +maintenanceNotes?: string
-    +location?: string
-    +description?: string
-    +imageUrl?: string
-    +status?: FacilityStatus
+    name: string
+    category: FacilityCategory
+    serialNumber?: string
+    manufacturer?: string
+    purchaseDate?: string
+    warrantyExpiration?: string
+    maintenanceInterval?: number
+    lastMaintenanceDate?: string
+    nextMaintenanceDate?: string
+    maintenanceNotes?: string
+    location?: string
+    description?: string
+    imageUrl?: string
+    status?: FacilityStatus
 }
 
 class FacilityActionResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: object
+    statusCode: number
+    message: string
+    data: object
 }
 
 ' --- ENUMS ---

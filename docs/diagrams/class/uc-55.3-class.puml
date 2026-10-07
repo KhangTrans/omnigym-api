@@ -8,87 +8,87 @@ skinparam shadowing false
 
 ' --- NEXT.JS PAGES ---
 class AdminTrainersPage {
-  - trainers: AdminTrainerItem[]
-  - isLoading: boolean
-  - search: string
-  - approvalFilter: string
-  - currentPage: number
-  + fetchTrainers(): Promise<void>
-  + handleRefresh(): void
+  trainers: AdminTrainerItem[]
+  isLoading: boolean
+  search: string
+  approvalFilter: string
+  currentPage: number
+  fetchTrainers(): Promise<void>
+  handleRefresh(): void
 }
 
 ' --- CONTROLLERS ---
 class TrainersController {
-  - trainersService: TrainersService
-  + getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+  trainersService: TrainersService
+  getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
 }
 
 ' --- GUARDS ---
 class JwtAuthGuard {
-  + canActivate(context: ExecutionContext): boolean
+  canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard {
-  + canActivate(context: ExecutionContext): boolean
+  canActivate(context: ExecutionContext): boolean
 }
 
 ' --- SERVICES ---
 class TrainersService {
-  - prisma: PrismaService
-  + getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+  prisma: PrismaService
+  getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
 }
 
 ' --- MODELS ---
 class Trainer {
-  + id: String
-  + fullName: String
-  + specialization: String
-  + experience_years: Int
-  + bio: String
-  + ratingAvg: Decimal
-  + approval_status: trainer_status_enum
+  id: String
+  fullName: String
+  specialization: String
+  experience_years: Int
+  bio: String
+  ratingAvg: Decimal
+  approval_status: trainer_status_enum
 }
 
 class Account {
-  + id: String
-  + email: String
-  + phone: String
-  + avatarUrl: String
-  + status: account_status_enum
-  + createdAt: DateTime
+  id: String
+  email: String
+  phone: String
+  avatarUrl: String
+  status: account_status_enum
+  createdAt: DateTime
 }
 
 ' --- DTOs ---
 class AdminTrainerQueryDto {
-  + search: string
-  + approvalStatus: string
-  + page: number
-  + limit: number
+  search: string
+  approvalStatus: string
+  page: number
+  limit: number
 }
 
 class AdminTrainerListResponseDto {
-  + trainers: AdminTrainerItemDto[]
-  + pagination: AdminTrainerPaginationDto
+  trainers: AdminTrainerItemDto[]
+  pagination: AdminTrainerPaginationDto
 }
 
 class AdminTrainerItemDto {
-  + id: string
-  + fullName: string
-  + email: string
-  + phone: string
-  + avatarUrl: string
-  + specialization: string
-  + experienceYears: number
-  + ratingAvg: number
-  + approvalStatus: string
-  + verifiedCertificatesCount: number
+  id: string
+  fullName: string
+  email: string
+  phone: string
+  avatarUrl: string
+  specialization: string
+  experienceYears: number
+  ratingAvg: number
+  approvalStatus: string
+  verifiedCertificatesCount: number
 }
 
 class AdminTrainerPaginationDto {
-  + page: number
-  + limit: number
-  + totalItems: number
-  + totalPages: number
+  page: number
+  limit: number
+  totalItems: number
+  totalPages: number
 }
 
 ' --- RELATIONSHIPS ---

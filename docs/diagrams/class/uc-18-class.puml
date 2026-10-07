@@ -1,0 +1,104 @@
+@startuml uc_18_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+
+' --- NEXT.JS CLIENT PAGES ---
+class PackageDetailPage {
+    packageId: string
+    isCheckingOut: boolean
+    checkoutError: string
+    showCheckoutModal: boolean
+    handleActionClick(): void
+    handleProceedToPayment(): Promise<void>
+    formatVND(amount: number): string
+}
+
+' --- ROUTERS ---
+class PaymentRouter <<Router>> {
+    _paymentController: PaymentController
+    postCheckoutMembership(req: Request, res: Response): Promise<void>
+    postWebhook(req: Request, res: Response): Promise<void>
+    getOrderStatus(req: Request, res: Response): Promise<void>
+    getMyTransactions(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    _paymentService: PaymentService
+    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    handlePayOSWebhook(body: any): Promise<any>
+    getOrderStatus(orderCode: number): Promise<any>
+    getMyTransactions(userId: string): Promise<any>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    _paymentRepository: PaymentRepository
+    _payOS: PayOS
+    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    handleWebhook(body: any): Promise<any>
+    activatePaidOrder(orderCode: number, paymentLinkId?: string): Promise<any>
+    getOrderStatus(orderCode: number): Promise<any>
+    getMyTransactions(userId: string): Promise<any>
+}
+
+' --- REPOSITORIES ---
+class PaymentRepository <<Repository>> {
+    _prisma: PrismaService
+    createCustomerPackageAndTransaction(data: any): Promise<any>
+    cancelCustomerPackageAndTransaction(orderCode: number): Promise<any>
+    updateTransactionRef(payId: string, paymentLinkId: string): Promise<any>
+}
+
+' --- THIRD PARTY SERVICE ---
+class PayOS <<SDK>> {
+    clientId: string
+    apiKey: string
+    checksumKey: string
+    createPaymentLink(paymentData: object): Promise<any>
+    verifyPaymentWebhookData(body: object): Promise<any>
+    getPaymentLinkInformation(orderCode: number): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CheckoutMembershipDto <<DTO>> {
+    packageId: string
+    returnUrl?: string
+    cancelUrl?: string
+}
+
+class CheckoutResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: CheckoutDataDto
+}
+
+class CheckoutDataDto <<DTO>> {
+    checkoutUrl: string
+    orderCode: number
+    transactionId: string
+    customerPackageId: string
+    amount: number
+    packageName: string
+    durationDays: number
+}
+
+' --- RELATIONSHIPS ---
+PackageDetailPage ..> PaymentRouter : invokes /api/payments/checkout-membership
+PaymentRouter --> PaymentController : routes request
+PaymentController --> PaymentService : delegates business logic
+PaymentService --> PaymentRepository : persists data
+PaymentService --> PayOS : integrates payment gateway
+
+PaymentRouter ..> CheckoutMembershipDto
+PaymentController ..> CheckoutMembershipDto
+PaymentController ..> CheckoutResponseDto
+PaymentService ..> CheckoutMembershipDto
+PaymentService ..> CheckoutResponseDto
+CheckoutResponseDto *-- CheckoutDataDto
+
+@enduml

@@ -290,47 +290,46 @@ end
 Boundary -> Router : 2. PUT /api/gym-info
 activate Router
 
-Router -> DTO : 2.1. new UpdateGymInfoDto(data)
+Router -> DTO : 3. new UpdateGymInfoDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> Admin : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. updateGymInfo(UpdateGymInfoDto, userId, ip)
-    activate Controller
-
-    Controller -> Service : 4. updateGymInfo(UpdateGymInfoDto, userId, ip)
-    activate Service
-
-    Service -> Repo : 5. updateGymInfo(id, data)
-    activate Repo
-    Repo -> DB : 5.1. Execute UPDATE Query
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Updated Record
-    deactivate Repo
-
-    Service --> Controller : 6. Return GymInfoActionResponseDto
-    deactivate Service
-    Controller --> Router : 7. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 8. Forward JSON Payload
-    deactivate Router
-
-    Boundary --> Admin : 9. Display Success Toast
-    deactivate Boundary
-    deactivate Admin
+opt Invalid DTO
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Admin : 4.3. Display Input Validation Errors
 end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. updateGymInfo(UpdateGymInfoDto, userId, ip)
+activate Controller
+
+Controller -> Service : 7. updateGymInfo(UpdateGymInfoDto, userId, ip)
+activate Service
+
+Service -> Repo : 8. updateGymInfo(id, data)
+activate Repo
+Repo -> DB : 9. Execute UPDATE Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Updated Record
+deactivate Repo
+
+Service --> Controller : 12. Return GymInfoActionResponseDto
+deactivate Service
+Controller --> Router : 13. Return 200 OK
+deactivate Controller
+Router --> Boundary : 14. Forward JSON Payload
+deactivate Router
+
+Boundary --> Admin : 15. Display Success Toast
+deactivate Boundary
+deactivate Admin
 @enduml
 ```
 

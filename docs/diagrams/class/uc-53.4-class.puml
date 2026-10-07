@@ -6,62 +6,62 @@ skinparam shadowing false
 
 ' --- ROUTERS ---
 class PackagesRouter <<Router>> {
-    - packagesController: PackagesController
-    + updateMembershipPackage(req: Request, res: Response): Promise<void> // PUT /api/packages/membership/:id
+    packagesController: PackagesController
+    updateMembershipPackage(req: Request, res: Response): Promise<void> // PUT /api/packages/membership/:id
 }
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    - packagesService: PackagesService
-    + updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId: string): Promise<UpdateMembershipPackageResponseDto>
+    packagesService: PackagesService
+    updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId: string): Promise<UpdateMembershipPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    - prisma: PrismaService
-    - logger: Logger
-    + updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId?: string): Promise<UpdateMembershipPackageResponseDto>
+    prisma: PrismaService
+    logger: Logger
+    updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId?: string): Promise<UpdateMembershipPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    - repository: Repository<Package>
-    + findFirst(params: object): Promise<Package | null>
-    + update(id: string, data: object): Promise<Package>
+    repository: Repository<Package>
+    findFirst(params: object): Promise<Package | null>
+    update(id: string, data: object): Promise<Package>
 }
 
 ' --- MODELS ---
 class Package {
-    + id: string
-    + name: string
-    + type: package_type_enum
-    + price: Decimal
-    + durationDays: number
-    + totalSessions: number
-    + isActive: boolean
-    + description?: string
-    + benefits?: Json
-    + facilityPrivileges?: Json
-    + createdAt: Date
-    + updatedAt: Date
+    id: string
+    name: string
+    type: package_type_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
+    createdAt: Date
+    updatedAt: Date
 }
 
 ' --- DTOs ---
 class UpdateMembershipPackageDto <<DTO>> {
-    + name?: string
-    + price?: number
-    + durationDays?: number
-    + totalSessions?: number
-    + isActive?: boolean
-    + description?: string
-    + benefits?: string[]
-    + facilityPrivileges?: string[]
+    name?: string
+    price?: number
+    durationDays?: number
+    totalSessions?: number
+    isActive?: boolean
+    description?: string
+    benefits?: string[]
+    facilityPrivileges?: string[]
 }
 
 class UpdateMembershipPackageResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: Package
+    statusCode: number
+    message: string
+    data: Package
 }
 
 ' --- ENUMS ---

@@ -8,74 +8,74 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class GymInformationPage {
-    -gymInfo: GymInfoResponseDto | null
-    -isLoading: boolean
-    +fetchGymInfo(): Promise<void>
-    +handleTabChange(tab: string): void
+    gymInfo: GymInfoResponseDto | null
+    isLoading: boolean
+    fetchGymInfo(): Promise<void>
+    handleTabChange(tab: string): void
 }
 
 ' --- ROUTERS ---
 class GymInfoRouter <<Router>> {
-    -_gymInfoController: GymInfoController
-    +getGymInfo(req: Request, res: Response): Promise<void>
+    _gymInfoController: GymInfoController
+    getGymInfo(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -_gymInfoService: GymInfoService
-    +getGymInfo(): Promise<GymInfoResponseDto>
+    _gymInfoService: GymInfoService
+    getGymInfo(): Promise<GymInfoResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -_gymInfoRepository: GymInfoRepository
-    +getGymInfo(): Promise<GymInfoResponseDto>
+    _gymInfoRepository: GymInfoRepository
+    getGymInfo(): Promise<GymInfoResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findGymInfoWithRelations(): Promise<any>
+    _prisma: PrismaService
+    findGymInfoWithRelations(): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class GymInfoResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +slogan: string
-    +description: string
-    +logoUrl: string
-    +bannerUrl: string
-    +address: string
-    +mapEmbedUrl: string
-    +hotline: string
-    +phone: string
-    +email: string
-    +website: string
-    +operatingHours: object
-    +amenities: object[]
-    +gallery: object[]
-    +workoutZones: object[]
-    +rules: object[]
-    +trainers: TrainerSummaryDto[]
-    +reviews: GymReviewSummaryDto[]
+    id: string
+    name: string
+    slogan: string
+    description: string
+    logoUrl: string
+    bannerUrl: string
+    address: string
+    mapEmbedUrl: string
+    hotline: string
+    phone: string
+    email: string
+    website: string
+    operatingHours: object
+    amenities: object[]
+    gallery: object[]
+    workoutZones: object[]
+    rules: object[]
+    trainers: TrainerSummaryDto[]
+    reviews: GymReviewSummaryDto[]
 }
 
 class TrainerSummaryDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +specialization: string
-    +experienceYears: number
-    +ratingAvg: number
-    +avatarUrl: string
+    id: string
+    fullName: string
+    specialization: string
+    experienceYears: number
+    ratingAvg: number
+    avatarUrl: string
 }
 
 class GymReviewSummaryDto <<DTO>> {
-    +id: string
-    +rating: number
-    +comment: string
-    +replyComment: string
-    +createdAt: Date
+    id: string
+    rating: number
+    comment: string
+    replyComment: string
+    createdAt: Date
 }
 
 ' --- RELATIONSHIPS ---

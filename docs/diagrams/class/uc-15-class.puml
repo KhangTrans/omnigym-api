@@ -8,48 +8,48 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class ChangePasswordPage {
-    -oldPassword: string
-    -newPassword: string
-    -confirmPassword: string
-    +handleSubmit(e: FormEvent): Promise<void>
-    +validateForm(): boolean
-    +showToast(message: string, type: string): void
+    oldPassword: string
+    newPassword: string
+    confirmPassword: string
+    handleSubmit(e: FormEvent): Promise<void>
+    validateForm(): boolean
+    showToast(message: string, type: string): void
 }
 
 ' --- ROUTERS ---
 class AuthRouter <<Router>> {
-    -_authController: AuthController
-    +putChangePassword(req: Request, res: Response): Promise<void>
+    _authController: AuthController
+    putChangePassword(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
-    -_authService: AuthService
-    +changePassword(dto: ChangePasswordDto, userId: string): Promise<ApiResponseDto>
+    _authService: AuthService
+    changePassword(dto: ChangePasswordDto, userId: string): Promise<ApiResponseDto>
 }
 
 ' --- SERVICES ---
 class AuthService <<Service>> {
-    -_accountRepository: AccountRepository
-    +changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
+    _accountRepository: AccountRepository
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class AccountRepository <<Repository>> {
-    -_prisma: PrismaService
-    +updatePassword(userId: string, oldPassword: string, newPasswordHash: string): Promise<boolean>
+    _prisma: PrismaService
+    updatePassword(userId: string, oldPassword: string, newPasswordHash: string): Promise<boolean>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class ChangePasswordDto <<DTO>> {
-    +oldPassword: string
-    +newPassword: string
-    +confirmPassword: string
+    oldPassword: string
+    newPassword: string
+    confirmPassword: string
 }
 
 class ApiResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
+    statusCode: number
+    message: string
 }
 
 ' --- RELATIONSHIPS ---

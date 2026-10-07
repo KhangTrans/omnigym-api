@@ -6,38 +6,38 @@ skinparam shadowing false
 
 ' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
 class CreateManagerModal <<Next.js Component>> {
-    -formData: Object
-    -isSubmitting: boolean
-    -formError: string | null
-    +handleSubmit(e: React.FormEvent): Promise<void>
-    +onClose(): void
-    +onSuccess(newManager: Manager): void
+    formData: Object
+    isSubmitting: boolean
+    formError: string | null
+    handleSubmit(e: React.FormEvent): Promise<void>
+    onClose(): void
+    onSuccess(newManager: Manager): void
 }
 
 class AdminManagersPage <<Next.js Page>> {
-    -managerList: Manager[]
-    -isCreateOpen: boolean
-    +fetchManagerList(silent: boolean): Promise<void>
+    managerList: Manager[]
+    isCreateOpen: boolean
+    fetchManagerList(silent: boolean): Promise<void>
 }
 
 AdminManagersPage *-- CreateManagerModal
 
 ' --- API CONTROLLER & ROUTER LAYER ---
 class ManagersController <<Controller>> {
-    -managersService: ManagersService
-    +createManager(createManagerDto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    managersService: ManagersService
+    createManager(createManagerDto: CreateManagerDto): Promise<CreateManagerResponseDto>
 }
 
 class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
+    transform(value: any, metadata: ArgumentMetadata): any
 }
 
 CreateManagerModal ..> ManagersController : sends HTTP POST /api/managers
@@ -47,33 +47,33 @@ ManagersController ..> ValidationPipe : validates input
 
 ' --- DTO LAYER ---
 class CreateManagerDto <<DTO>> {
-    +fullName: string
-    +email: string
-    +phone: string
-    +gender: gender_enum
-    +dob: string
-    +hometown: string
+    fullName: string
+    email: string
+    phone: string
+    gender: gender_enum
+    dob: string
+    hometown: string
 }
 
 class ManagerListItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +gender?: gender_enum | null
-    +dob?: Date | string | null
-    +hometown?: string | null
-    +avatarUrl: string | null
-    +scope: string
-    +status: account_status_enum
-    +createdAt: Date
+    mgr_id: string
+    managerCode: string
+    fullName: string
+    email: string
+    phone: string | null
+    gender?: gender_enum | null
+    dob?: Date | string | null
+    hometown?: string | null
+    avatarUrl: string | null
+    scope: string
+    status: account_status_enum
+    createdAt: Date
 }
 
 class CreateManagerResponseDto <<DTO>> {
-    +statusCode: number = 201
-    +message: string
-    +data: ManagerListItemDto
+    statusCode: number = 201
+    message: string
+    data: ManagerListItemDto
 }
 
 CreateManagerResponseDto *-- ManagerListItemDto
@@ -82,40 +82,40 @@ ManagersController ..> CreateManagerResponseDto : returns
 
 ' --- SERVICE & DATABASE LAYER ---
 class ManagersService <<Injectable Service>> {
-    -prisma: PrismaService
-    -mailService: MailService
-    -logger: Logger
-    -generateSecureRandomPassword(): string
-    +createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    prisma: PrismaService
+    mailService: MailService
+    logger: Logger
+    generateSecureRandomPassword(): string
+    createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
 }
 
 class MailService <<Service>> {
-    +sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
+    sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
 }
 
 class PrismaService <<Service>> {
-    +manager: Object
-    +account: Object
-    +$transaction(fn: Function): Promise<any>
+    manager: Object
+    account: Object
+    $transaction(fn: Function): Promise<any>
 }
 
 class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +phone: VARCHAR(20) [UQ]
-    +passwordHash: VARCHAR(255)
-    +avatarUrl: VARCHAR(255)
-    +status: account_status_enum
-    +createdAt: DateTime
+    id: UUID [PK]
+    email: VARCHAR(100) [UQ]
+    phone: VARCHAR(20) [UQ]
+    passwordHash: VARCHAR(255)
+    avatarUrl: VARCHAR(255)
+    status: account_status_enum
+    createdAt: DateTime
 }
 
 class Manager <<Prisma Model>> {
-    +mgr_id: UUID [PK, FK -> Account.id]
-    +fullName: VARCHAR(100)
-    +managerCode: VARCHAR(50) [UQ]
-    +gender: gender_enum
-    +dob: DATE
-    +hometown: VARCHAR(255)
+    mgr_id: UUID [PK, FK -> Account.id]
+    fullName: VARCHAR(100)
+    managerCode: VARCHAR(50) [UQ]
+    gender: gender_enum
+    dob: DATE
+    hometown: VARCHAR(255)
 }
 
 enum gender_enum {

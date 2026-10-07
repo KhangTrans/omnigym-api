@@ -6,64 +6,64 @@ skinparam shadowing false
 
 ' --- ROUTERS ---
 class PackagesRouter <<Router>> {
-    - packagesController: PackagesController
-    + updateTrainerPackage(req: Request, res: Response): Promise<void> // PUT /api/packages/trainer/:id
+    packagesController: PackagesController
+    updateTrainerPackage(req: Request, res: Response): Promise<void> // PUT /api/packages/trainer/:id
 }
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    - packagesService: PackagesService
-    + updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId: string): Promise<UpdateTrainerPackageResponseDto>
+    packagesService: PackagesService
+    updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId: string): Promise<UpdateTrainerPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    - prisma: PrismaService
-    - logger: Logger
-    + updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId?: string): Promise<UpdateTrainerPackageResponseDto>
+    prisma: PrismaService
+    logger: Logger
+    updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId?: string): Promise<UpdateTrainerPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    - repository: Repository<Package>
-    + findFirst(params: object): Promise<Package | null>
-    + update(id: string, data: object): Promise<Package>
+    repository: Repository<Package>
+    findFirst(params: object): Promise<Package | null>
+    update(id: string, data: object): Promise<Package>
 }
 
 ' --- MODELS ---
 class Package {
-    + id: string
-    + name: string
-    + type: package_type_enum
-    + trainerTier?: trainer_tier_enum
-    + price: Decimal
-    + durationDays: number
-    + totalSessions: number
-    + isActive: boolean
-    + description?: string
-    + benefits?: Json
-    + facilityPrivileges?: Json
-    + createdAt: Date
-    + updatedAt: Date
+    id: string
+    name: string
+    type: package_type_enum
+    trainerTier?: trainer_tier_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
+    createdAt: Date
+    updatedAt: Date
 }
 
 ' --- DTOs ---
 class UpdateTrainerPackageDto <<DTO>> {
-    + name?: string
-    + price?: number
-    + totalSessions?: number
-    + durationDays?: number
-    + trainerTier?: trainer_tier_enum
-    + isActive?: boolean
-    + description?: string
-    + benefits?: string[]
-    + facilityPrivileges?: string[]
+    name?: string
+    price?: number
+    totalSessions?: number
+    durationDays?: number
+    trainerTier?: trainer_tier_enum
+    isActive?: boolean
+    description?: string
+    benefits?: string[]
+    facilityPrivileges?: string[]
 }
 
 class UpdateTrainerPackageResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: Package
+    statusCode: number
+    message: string
+    data: Package
 }
 
 ' --- ENUMS ---
