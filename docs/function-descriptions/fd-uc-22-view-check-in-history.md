@@ -34,7 +34,7 @@
 
 Giao diện hiển thị danh sách lịch sử điểm danh gồm các khối chức năng chính:
 - **Thanh tiêu đề & Nút thao tác nhanh (Header & Action):**
-  - Tiêu đề: *"Lịch Sử Điểm Danh Rèn Luyện (UC-22)"*.
+  - Tiêu đề: *"Lịch Sử Điểm Danh Rèn Luyện"*.
   - Chú thích: *"Theo dõi chi tiết các lần đến phòng tập rèn luyện thể chất, ngày giờ vào/ra, cổng check-in và trạng thái ghi nhận hợp lệ."*
   - Nút bấm *"Làm mới"* để cập nhật dữ liệu mới nhất theo thời gian thực.
   - Nút bấm *"Mở Mã Check-in"* mở nhanh thẻ QR điện tử để vào cửa.
