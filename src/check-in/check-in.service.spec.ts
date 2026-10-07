@@ -39,6 +39,7 @@ describe('CheckInService (UC-21, BR-031, BR-033)', () => {
   const mockPrismaService = {
     customer: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
     },
     checkInLog: {
       findFirst: jest.fn(),
@@ -216,6 +217,27 @@ describe('CheckInService (UC-21, BR-031, BR-033)', () => {
 
       expect(verifyRes.success).toBe(true);
       expect(mockPrismaService.checkInLog.create).toHaveBeenCalled();
+    });
+
+    it('phải hỗ trợ quét và xác thực bằng mã thẻ hội viên cố định (CUS-XXXXXX)', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValue({ id: mockCustomer.id });
+      mockPrismaService.customer.findUnique.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
+      mockPrismaService.checkInLog.create.mockResolvedValue({
+        chk_id: 'new-chk-fixed-789',
+        customerId: mockCustomer.id,
+        method: 'QR',
+        status: 'SUCCESS',
+        checkInTime: new Date(),
+      });
+
+      const verifyRes = await service.verifyCheckIn({
+        qrPayload: mockCustomer.customerCode,
+      });
+
+      expect(verifyRes.success).toBe(true);
+      expect(verifyRes.checkInId).toBe('new-chk-fixed-789');
+      expect(verifyRes.customer.customerCode).toBe('CUS-2026-001');
     });
   });
 });

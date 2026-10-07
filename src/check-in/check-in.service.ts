@@ -129,9 +129,20 @@ export class CheckInService {
 
     const qrPayload = `${QR_CODE_PREFIX}${payloadBase64}.${signature}`;
 
-    // 4. Tạo ảnh Data URL QR Code độ phân giải cao
+    // 4. Tạo ảnh Data URL QR Code độ phân giải cao (Mã động HMAC - BR-031)
     const qrCodeDataUrl = await QRCode.toDataURL(qrPayload, {
       errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 320,
+      color: {
+        dark: '#050b14',
+        light: '#ffffff',
+      },
+    });
+
+    // Tạo ảnh QR Code cố định theo mã định danh hội viên (gắn liền với gói tập đã mua)
+    const fixedQrCodeDataUrl = await QRCode.toDataURL(customer.customerCode, {
+      errorCorrectionLevel: 'H',
       margin: 2,
       width: 320,
       color: {
@@ -169,6 +180,8 @@ export class CheckInService {
     return {
       qrPayload,
       qrCodeDataUrl,
+      fixedQrCodeDataUrl,
+      fixedCustomerCode: customer.customerCode,
       expiresAt,
       expiresInSeconds,
       refreshInterval: QR_EXPIRY_SECONDS,
@@ -241,71 +254,88 @@ export class CheckInService {
     scannerUserId?: string,
   ): Promise<CheckInResultDto> {
     const { qrPayload } = dto;
+    const trimmedPayload = (qrPayload || '').trim();
 
-    if (!qrPayload || !qrPayload.startsWith(QR_CODE_PREFIX)) {
-      throw new BadRequestException(
-        'Mã QR không hợp lệ hoặc không thuộc hệ sinh thái OmniGym (EX-02).',
-      );
+    if (!trimmedPayload) {
+      throw new BadRequestException('Mã QR không được để trống.');
     }
 
-    // Tách phần payload và chữ ký HMAC
-    const rawContent = qrPayload.substring(QR_CODE_PREFIX.length);
-    const dotIndex = rawContent.lastIndexOf('.');
-    if (dotIndex === -1) {
-      throw new BadRequestException('Cấu trúc mã QR không hợp lệ.');
-    }
-
-    const payloadBase64 = rawContent.substring(0, dotIndex);
-    const signature = rawContent.substring(dotIndex + 1);
-
-    // 1. Kiểm tra tính toàn vẹn chữ ký số HMAC-SHA256 (BR-031)
-    const expectedSignature = crypto
-      .createHmac('sha256', this.getSecretKey())
-      .update(payloadBase64)
-      .digest('base64url');
-
-    const isValidSig =
-      signature.length === expectedSignature.length &&
-      crypto.timingSafeEqual(
-        Buffer.from(signature),
-        Buffer.from(expectedSignature),
-      );
-
-    if (!isValidSig) {
-      this.logger.warn(
-        `[BR-031 Violation] Phát hiện mã QR có chữ ký HMAC không hợp lệ hoặc đã bị can thiệp giả mạo.`,
-      );
-      throw new BadRequestException(
-        'Chữ ký bảo mật mã QR không hợp lệ hoặc mã đã bị can thiệp (BR-031).',
-      );
-    }
-
-    // 2. Giải mã Payload JSON
-    let tokenData: QrTokenPayload;
-    try {
-      const decodedJson = Buffer.from(payloadBase64, 'base64url').toString('utf8');
-      tokenData = JSON.parse(decodedJson);
-    } catch {
-      throw new BadRequestException('Dữ liệu mã QR bị lỗi giải mã JSON.');
-    }
-
-    // 3. Kiểm tra thời hạn hiệu lực 45 giây (BR-031)
+    let customerId: string;
     const now = Date.now();
-    const toleranceMs = QR_CLOCK_SKEW_TOLERANCE_SECONDS * 1000;
-    if (now > tokenData.exp + toleranceMs) {
-      this.logger.warn(
-        `[BR-031 Timeout] Mã QR của hội viên ${tokenData.code} đã quá hạn (${Math.round(
-          (now - tokenData.exp) / 1000,
-        )}s trễ).`,
-      );
-      throw new BadRequestException(
-        'Mã QR đã hết hiệu lực. Theo quy định BR-031, mã QR tự động đổi mới sau mỗi 45 giây để chống chụp ảnh chia sẻ. Vui lòng mở lại ứng dụng để lấy mã mới nhất.',
-      );
+
+    if (trimmedPayload.startsWith(QR_CODE_PREFIX)) {
+      // 1. Kiểm tra tính toàn vẹn chữ ký số HMAC-SHA256 (BR-031)
+      const rawContent = trimmedPayload.substring(QR_CODE_PREFIX.length);
+      const dotIndex = rawContent.lastIndexOf('.');
+      if (dotIndex === -1) {
+        throw new BadRequestException('Cấu trúc mã QR không hợp lệ.');
+      }
+
+      const payloadBase64 = rawContent.substring(0, dotIndex);
+      const signature = rawContent.substring(dotIndex + 1);
+
+      const expectedSignature = crypto
+        .createHmac('sha256', this.getSecretKey())
+        .update(payloadBase64)
+        .digest('base64url');
+
+      const isValidSig =
+        signature.length === expectedSignature.length &&
+        crypto.timingSafeEqual(
+          Buffer.from(signature),
+          Buffer.from(expectedSignature),
+        );
+
+      if (!isValidSig) {
+        this.logger.warn(
+          `[BR-031 Violation] Phát hiện mã QR có chữ ký HMAC không hợp lệ hoặc đã bị can thiệp giả mạo.`,
+        );
+        throw new BadRequestException(
+          'Chữ ký bảo mật mã QR không hợp lệ hoặc mã đã bị can thiệp (BR-031).',
+        );
+      }
+
+      // 2. Giải mã Payload JSON
+      let tokenData: QrTokenPayload;
+      try {
+        const decodedJson = Buffer.from(payloadBase64, 'base64url').toString('utf8');
+        tokenData = JSON.parse(decodedJson);
+      } catch {
+        throw new BadRequestException('Dữ liệu mã QR bị lỗi giải mã JSON.');
+      }
+
+      // 3. Kiểm tra thời hạn hiệu lực 45 giây (BR-031)
+      const toleranceMs = QR_CLOCK_SKEW_TOLERANCE_SECONDS * 1000;
+      if (now > tokenData.exp + toleranceMs) {
+        this.logger.warn(
+          `[BR-031 Timeout] Mã QR của hội viên ${tokenData.code} đã quá hạn (${Math.round(
+            (now - tokenData.exp) / 1000,
+          )}s trễ).`,
+        );
+        throw new BadRequestException(
+          'Mã QR đã hết hiệu lực. Theo quy định BR-031, mã QR tự động đổi mới sau mỗi 45 giây để chống chụp ảnh chia sẻ. Vui lòng mở lại ứng dụng để lấy mã mới nhất.',
+        );
+      }
+
+      customerId = tokenData.sub;
+    } else {
+      // 2. Quét mã thẻ hội viên cố định (CUS-XXXXXX)
+      const foundCustomer = await this.prisma.customer.findFirst({
+        where: { customerCode: trimmedPayload },
+        select: { id: true },
+      });
+
+      if (!foundCustomer) {
+        throw new BadRequestException(
+          'Mã QR không đúng định dạng của OmniGym hoặc mã hội viên không tồn tại (EX-02).',
+        );
+      }
+      customerId = foundCustomer.id;
     }
 
     // 4. Kiểm tra tài khoản hội viên trong Database
     const customer = await this.prisma.customer.findUnique({
-      where: { id: tokenData.sub },
+      where: { id: customerId },
       include: {
         accounts: true,
         customer_packages: {

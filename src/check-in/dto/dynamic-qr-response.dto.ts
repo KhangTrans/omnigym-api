@@ -54,9 +54,21 @@ export class DynamicQrResponseDto {
 
   @ApiProperty({
     example: 'data:image/png;base64,iVBORw0KGgoAAAANSUh...',
-    description: 'Ảnh mã QR dạng base64 Data URL để hiển thị trực tiếp trên giao diện',
+    description: 'Ảnh mã QR dạng base64 Data URL để hiển thị trực tiếp trên giao diện (Động HMAC)',
   })
   qrCodeDataUrl: string;
+
+  @ApiProperty({
+    example: 'data:image/png;base64,iVBORw0KGgoAAAANSUh...',
+    description: 'Ảnh mã QR cố định chứa mã hội viên gắn liền với gói tập đã mua',
+  })
+  fixedQrCodeDataUrl: string;
+
+  @ApiProperty({
+    example: 'CUS-2026-001',
+    description: 'Mã định danh hội viên cố định',
+  })
+  fixedCustomerCode: string;
 
   @ApiProperty({
     example: 1789000045000,
