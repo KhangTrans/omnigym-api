@@ -14,18 +14,21 @@ class RegisterPage {
     phoneNumber: string
     loading: boolean
     handleRegisterSubmit(e: FormEvent): Promise<void>
+    handleVerifyOtpSubmit(e: FormEvent): Promise<void>
 }
 
 ' --- ROUTERS ---
 class AuthRouter <<Router>> {
     _authController: AuthController
     postRegister(req: Request, res: Response): Promise<void>
+    postVerifyOtp(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
     _authService: AuthService
     register(dto: RegisterDto): Promise<RegisterResponseDto>
+    verifyOtp(email: string, otp: string): Promise<any>
 }
 
 ' --- SERVICES ---
@@ -34,6 +37,7 @@ class AuthService <<Service>> {
     _redisService: RedisService
     _mailService: MailService
     register(dto: RegisterDto): Promise<RegisterResponseDto>
+    verifyOtp(email: string, otp: string): Promise<any>
 }
 
 class RedisService <<Service>> {
@@ -58,7 +62,6 @@ class RegisterDto <<DTO>> {
     password: string
     fullName?: string
     phoneNumber: string
-    otp: string
 }
 
 class RegisterResponseDto <<DTO>> {
@@ -68,11 +71,11 @@ class RegisterResponseDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-RegisterPage ..> AuthRouter : calls POST /api/auth/register
+RegisterPage ..> AuthRouter : calls /api/auth/register & /api/auth/verify-otp
 AuthRouter --> AuthController : invokes
 AuthController --> AuthService : delegates
 AuthService --> AccountRepository : persists data
-AuthService --> RedisService : stores OTP cache
+AuthService --> RedisService : manages OTP cache
 AuthService --> MailService : sends OTP email
 
 AuthRouter ..> RegisterDto
