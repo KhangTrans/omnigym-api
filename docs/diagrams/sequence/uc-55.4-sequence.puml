@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_55_4_sequence
 title UC-55.4: View Trainers Detail
 
 actor "Manager / Admin" as User
@@ -6,54 +6,44 @@ participant "TrainerDetailModal" as Boundary
 participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant "TrainerRepository" as Repo
-participant "Trainer" as Model
-database "Database" as DB
+participant ":TrainerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> Boundary : 1. Click "Chi tiết" Button
+User -> Boundary : 1. Click "Chi tiết" Button on Trainer Row
 activate User
 activate Boundary
 
 Boundary -> Router : 2. GET /api/trainers/admin/:id
 activate Router
 
-Router -> Controller : 3. getTrainerProfile(id)
+Router -> Controller : 3. getAdminTrainerDetail(id)
 activate Controller
-Controller -> Service : 4. getTrainerProfile(id)
+
+Controller -> Service : 4. getAdminTrainerDetail(id)
 activate Service
 
 Service -> Repo : 5. findTrainerDetailById(id)
 activate Repo
-Repo -> Model : 6. Query Trainer Dossier By ID
-activate Model
-Model -> DB : 7. Execute SELECT Query
+Repo -> DB : 5.1. Execute SELECT Query (Trainer, Accounts, Certificates, Reviews)
 activate DB
-DB --> Model : 8. Return Trainer Record / Null
+DB --> Repo : 5.2. Return Result
 deactivate DB
-Model --> Repo : 9. Return Trainer Entity / Null
-deactivate Model
-Repo --> Service : 10. Return Trainer Profile / Null
+Repo --> Service : 5.3. Return Trainer Profile & Relations
 deactivate Repo
 
-alt [Trainer Not Found]
-    Service --> Controller : 10.1. Throw 404 NotFoundException
-    Controller --> Router : 10.1.1. Return 404 Not Found
-    Router --> Boundary : 10.1.2. Forward 404 Not Found
-    Boundary --> User : 10.1.3. Display Error Toast
-else [Trainer Found]
-    Service -> Service : 10.2. Compute KPIs & Reviews
-    activate Service
-    deactivate Service
+Service -> Service : 6. Calculate Completed Sessions, Active Clients & Review Metrics
+activate Service
+deactivate Service
 
-    Service --> Controller : 10.3. Return TrainerDetailResponseDto
-    deactivate Service
-    Controller --> Router : 10.4. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 10.5. Forward 200 OK
-    deactivate Router
-    Boundary --> User : 10.6. Render Trainer Detail Modal
-    deactivate Boundary
-    deactivate User
-end
+Service --> Controller : 7. Return TrainerProfileResponseDto
+deactivate Service
+Controller --> Router : 8. Return 200 OK (TrainerProfileResponseDto)
+deactivate Controller
+Router --> Boundary : 9. Forward JSON Payload
+deactivate Router
+
+Boundary --> User : 10. Render Trainer Detail Modal (Unmasked Phone, Certificates & Reviews)
+deactivate Boundary
+deactivate User
 
 @enduml

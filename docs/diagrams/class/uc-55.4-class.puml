@@ -1,176 +1,119 @@
-@startuml
+@startuml uc_55_4_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class AdminTrainersPage {
-    - isDetailOpen: boolean
-    - selectedTrainerForDetail: TrainerListItemDto | null
-    + handleOpenDetail(trainer: TrainerListItemDto): void
+    -isDetailOpen: boolean
+    -selectedTrainerForDetail: AdminTrainerItemDto | null
+    +handleOpenDetail(trainer: AdminTrainerItemDto): void
 }
 
-' --- BOUNDARY MODALS ---
 class TrainerDetailModal {
-    - trainer: TrainerDetailData | null
-    - activeTab: string
-    - previewImage: object | null
-    + onClose(): void
-    + handleApproveConfirm(): Promise<void>
-    + handleRejectConfirm(): Promise<void>
+    -trainer: TrainerProfileResponseDto | null
+    -activeTab: string
+    -previewImage: object | null
+    +onClose(): void
+    +handleApproveConfirm(): Promise<void>
+    +handleRejectConfirm(): Promise<void>
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
-    - trainersController: TrainersController
-    + getTrainerProfile(req: Request, res: Response): Promise<void> // GET /api/trainers/admin/:id
+    -_trainersController: TrainersController
+    +getAdminTrainerDetail(req: Request, res: Response): Promise<void> // GET /api/trainers/admin/:id
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    - trainersService: TrainersService
-    + getTrainerProfile(id: string): Promise<TrainerDetailResponseDto>
+    -_trainersService: TrainersService
+    +getAdminTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    - trainerRepository: TrainerRepository
-    - logger: Logger
-    + getTrainerProfile(id: string): Promise<TrainerDetailResponseDto>
+    -_trainerRepository: TrainerRepository
+    -_logger: Logger
+    +getAdminTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    - repository: Repository<Trainer>
-    + findTrainerDetailById(id: string): Promise<Trainer | null>
+    -_prisma: PrismaService
+    +findTrainerDetailById(id: string): Promise<any>
 }
 
-' --- MODELS ---
-class Account {
-    + id: string
-    + email: string
-    + phone: string
-    + passwordHash: string
-    + avatarUrl?: string
-    + status: account_status_enum
-    + createdAt: Date
-    + updatedAt: Date
+' --- DTOs (Data Transfer Objects) ---
+class TrainerProfileResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl?: string
+    +specialization?: string
+    +experienceYears: number
+    +bio?: string
+    +approvalStatus: string
+    +identityNumber?: string
+    +identityCardFront?: string
+    +identityCardBack?: string
+    +ratingAvg: number
+    +reviewCount?: number
+    +completedSessions: number
+    +activeClients: number
+    +joinedDate: Date
+    +certificates: TrainerCertificateDto[]
+    +packages: TrainerPackageDto[]
+    +reviews: TrainerReviewDto[]
 }
 
-class Trainer {
-    + id: string
-    + fullName: string
-    + specialization: string
-    + experienceYears: number
-    + ratingAvg: Decimal
-    + approvalStatus: trainer_approval_enum
-    + bio?: string
-    + identityNumber?: string
-    + identityCardFront?: string
-    + identityCardBack?: string
+class TrainerCertificateDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl?: string
+    +issueDate: Date
+    +expiryDate?: Date
+    +status: string
+    +reviewedBy?: string
 }
 
-class TrainerCertificate {
-    + id: string
-    + trainerId: string
-    + certificateName: string
-    + issuer: string
-    + certificateUrl?: string
-    + issueDate: Date
-    + expiryDate?: Date
-    + status: string
+class TrainerReviewDto <<DTO>> {
+    +id: string
+    +customerName: string
+    +customerAvatar?: string
+    +rating: number
+    +comment?: string
+    +replyComment?: string
+    +createdAt: Date
 }
 
-class TrainerReview {
-    + id: string
-    + trainerId: string
-    + customerId: string
-    + rating: number
-    + comment?: string
-    + replyComment?: string
-    + createdAt: Date
-}
-
-' --- DTOs ---
-class TrainerDetailResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: TrainerDetailDataDto
-}
-
-class TrainerDetailDataDto <<DTO>> {
-    + id: string
-    + fullName: string
-    + email: string
-    + phone: string
-    + avatarUrl?: string
-    + specialization: string
-    + experienceYears: number
-    + bio?: string
-    + approvalStatus: trainer_approval_enum
-    + ratingAvg: number
-    + reviewCount: number
-    + completedSessions: number
-    + activeClients: number
-    + certificates: CertificateItemDto[]
-    + reviews: ReviewItemDto[]
-}
-
-class CertificateItemDto <<DTO>> {
-    + id: string
-    + certificateName: string
-    + issuer: string
-    + certificateUrl?: string
-    + issueDate: string
-    + expiryDate?: string
-    + status: string
-}
-
-class ReviewItemDto <<DTO>> {
-    + id: string
-    + customerName: string
-    + customerAvatar?: string
-    + rating: number
-    + comment?: string
-    + replyComment?: string
-    + createdAt: string
-}
-
-' --- ENUMS ---
-enum account_status_enum <<enumeration>> {
-    ACTIVE
-    LOCKED
-}
-
-enum trainer_approval_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
+class TrainerPackageDto <<DTO>> {
+    +id: string
+    +name: string
+    +price: number
+    +durationDays: number
+    +totalSessions?: number
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage --> TrainerDetailModal
-TrainerDetailModal --> TrainersRouter
-TrainersRouter --> TrainersController
-TrainersController --> TrainersService
-TrainersService --> TrainerRepository
-TrainerRepository --> Trainer
-TrainerRepository --> Account
-TrainerRepository --> TrainerCertificate
-TrainerRepository --> TrainerReview
+AdminTrainersPage *-- TrainerDetailModal
+TrainerDetailModal ..> TrainersRouter : calls GET /api/trainers/admin/:id
+TrainersRouter --> TrainersController : invokes
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainerRepository : queries DB
 
-Account "1" <|-- "1" Trainer : ISA Inheritance
-Account --> account_status_enum
-Trainer "1" *-- "0..*" TrainerCertificate
-Trainer "1" *-- "0..*" TrainerReview
-Trainer --> trainer_approval_enum
+TrainersRouter ..> TrainerProfileResponseDto
+TrainersController ..> TrainerProfileResponseDto
+TrainersService ..> TrainerProfileResponseDto
 
-TrainersRouter ..> TrainerDetailResponseDto
-TrainersController ..> TrainerDetailResponseDto
-TrainersService ..> TrainerDetailResponseDto
-TrainerDetailResponseDto *-- TrainerDetailDataDto
-TrainerDetailDataDto *-- CertificateItemDto
-TrainerDetailDataDto *-- ReviewItemDto
+TrainerProfileResponseDto *-- TrainerCertificateDto
+TrainerProfileResponseDto *-- TrainerReviewDto
+TrainerProfileResponseDto *-- TrainerPackageDto
 
 @enduml
