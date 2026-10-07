@@ -56,7 +56,7 @@ class MailService <<Service>> {
 class AccountRepository <<Repository>> {
     _prisma: PrismaService
     findAccountByEmail(email: string): Promise<any>
-    updatePasswordByEmail(email: string, passwordHash: string): Promise<boolean>
+    updatePassword(id: string, passwordHash: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
