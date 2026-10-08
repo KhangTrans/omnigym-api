@@ -1,0 +1,71 @@
+@startuml uc_20_sequence
+title UC-20: View Purchased Packages & Transactions List (Customer)
+
+actor "Customer" as User
+participant "PurchaseHistoryPage\n(Boundary)" as Boundary
+participant "PaymentRouter" as Router
+participant "PurchasedPackageQueryDto" as DTO
+participant "PaymentController" as Controller
+participant "PaymentService" as Service
+participant ":PaymentRepository" as Repo
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Open Purchase History & Transactions (/lich-su-giao-dich)
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/payments/my-purchased-packages (type, status, search)
+activate Router
+
+Router -> DTO : 3. new PurchasedPackageQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid Query Parameters
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. getMyPurchasedPackages(userId, queryDto)
+activate Controller
+
+Controller -> Service : 7. getMyPurchasedPackages(userId, queryDto)
+activate Service
+
+Service -> Repo : 8. findCustomerPackagesWithTransactions(userId, queryDto)
+activate Repo
+
+Repo -> DB : 9. Fetch customer packages, trainers & payment transactions
+activate DB
+
+DB --> Repo : 10. Return customer packages & transactions data
+deactivate DB
+
+Repo --> Service : 11. Return Customer Packages & Transactions Data
+deactivate Repo
+
+Service -> Service : 12. Format package items, remaining sessions & calculate summary
+activate Service
+deactivate Service
+
+Service --> Controller : 13. Return 200 OK (PurchasedPackagesResponseDto)
+deactivate Service
+
+Controller --> Router : 14. Return 200 OK Response
+deactivate Controller
+
+Router --> Boundary : 15. Forward 200 OK JSON Response
+deactivate Router
+
+Boundary --> User : 16. Render Purchased Packages & Transactions Table
+deactivate Boundary
+
+deactivate User
+
+@enduml
