@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class CheckInHistoryQueryDto {
   @ApiPropertyOptional({ description: 'Trang hiện tại', default: 1 })
@@ -47,5 +47,20 @@ export class CheckInHistoryQueryDto {
     message: 'status phải là một trong các giá trị: SUCCESS, EXPIRED, ALL',
   })
   status?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID hội viên cần tra cứu (Dành cho Nhân viên lễ tân / Quản lý)',
+  })
+  @IsOptional()
+  @IsString()
+  customerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mã hội viên hoặc SĐT cần tra cứu (VD: CUS-001) dành cho Nhân viên lễ tân',
+  })
+  @IsOptional()
+  @IsString()
+  customerCode?: string;
 }
+
 

@@ -159,9 +159,9 @@ export class CheckInController {
     type: CheckInHistoryListResponseDto,
   })
   async getHistory(
-    @CurrentUser('sub') userId: string,
+    @CurrentUser() user: any,
     @Query() query: CheckInHistoryQueryDto,
   ): Promise<CheckInHistoryListResponseDto> {
-    return this.checkInService.getCustomerHistory(userId, query);
+    return this.checkInService.getCustomerHistory(user, query);
   }
 }
