@@ -78,7 +78,7 @@ export class TrainersController {
    */
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -114,7 +114,7 @@ export class TrainersController {
    */
   @Get('admin/schedules')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -159,7 +159,7 @@ export class TrainersController {
    */
   @Get('admin/:id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -202,7 +202,7 @@ export class TrainersController {
    */
   @Patch('admin/:id/approval')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -559,7 +559,7 @@ export class TrainersController {
    */
   @Get('admin/certificates/pending')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -573,7 +573,7 @@ export class TrainersController {
    */
   @Patch('admin/certificates/:certId/verify')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
