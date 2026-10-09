@@ -43,8 +43,19 @@ export class RolesGuard implements CanActivate {
       userRoles.push(...user.roles);
     }
 
+    // System admin (SYSTEM_ADMIN / ADMIN) có toàn quyền truy cập các chức năng quản trị
+    const isSystemAdmin =
+      userRoles.includes(Role.SYSTEM_ADMIN) || userRoles.includes('ADMIN');
+    const isAdministrativeRoute = requiredRoles.some((role) =>
+      [Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF].includes(
+        role as Role,
+      ),
+    );
+
     // Kiểm tra xem user có ít nhất một trong các role yêu cầu hay không
-    const hasRole = requiredRoles.some((role) => userRoles.includes(role));
+    const hasRole =
+      (isSystemAdmin && isAdministrativeRoute) ||
+      requiredRoles.some((role) => userRoles.includes(role));
 
     if (!hasRole) {
       throw new ForbiddenException(

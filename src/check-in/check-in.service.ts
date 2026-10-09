@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
+import { Role } from '../auth/enums/role.enum';
 import {
   CHECK_IN_COOLDOWN_SECONDS,
   IS_QR_STATIC,
@@ -529,16 +530,52 @@ export class CheckInService {
    * Hệ thống kết xuất danh sách chi tiết gồm: ngày giờ vào/ra, cổng check-in, trạng thái và thống kê tổng hợp.
    */
   async getCustomerHistory(
-    customerId: string,
+    userOrId: any,
     query?: CheckInHistoryQueryDto,
   ): Promise<CheckInHistoryListResponseDto> {
     const page = query?.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
     const skip = (page - 1) * limit;
 
-    const whereClause: any = {
-      customerId,
-    };
+    // Xác định khách hàng mục tiêu cần tra cứu
+    let targetCustomerId: string | null = null;
+
+    if (typeof userOrId === 'string') {
+      targetCustomerId = userOrId;
+    } else if (userOrId && typeof userOrId === 'object') {
+      const userRole = userOrId.role;
+      if (userRole === Role.CUSTOMER) {
+        // Khách hàng luôn xem lịch sử của chính bản thân mình
+        targetCustomerId = userOrId.sub;
+      } else {
+        // Nhân viên lễ tân / Quản lý / Admin tra cứu cho khách hàng
+        if (query?.customerId) {
+          targetCustomerId = query.customerId;
+        } else if (query?.customerCode) {
+          const foundCustomer = await this.prisma.customer.findFirst({
+            where: {
+              OR: [
+                { customerCode: query.customerCode.trim() },
+                { accounts: { phone: query.customerCode.trim() } },
+              ],
+            },
+            select: { id: true },
+          });
+          if (foundCustomer) {
+            targetCustomerId = foundCustomer.id;
+          } else {
+            throw new NotFoundException(
+              `Không tìm thấy hội viên với mã hoặc SĐT "${query.customerCode}".`,
+            );
+          }
+        }
+      }
+    }
+
+    const whereClause: any = {};
+    if (targetCustomerId) {
+      whereClause.customerId = targetCustomerId;
+    }
 
     if (query?.startDate && query?.endDate) {
       const start = new Date(query.startDate);
@@ -592,6 +629,11 @@ export class CheckInService {
     startOfWeek.setDate(now.getDate() + diffToMonday);
     startOfWeek.setHours(0, 0, 0, 0);
 
+    const successWhere: any = {
+      status: 'SUCCESS',
+      ...(targetCustomerId ? { customerId: targetCustomerId } : {}),
+    };
+
     const [
       totalMatching,
       logs,
@@ -616,24 +658,22 @@ export class CheckInService {
         take: limit,
       }),
       this.prisma.checkInLog.count({
-        where: { customerId, status: 'SUCCESS' },
+        where: successWhere,
       }),
       this.prisma.checkInLog.count({
         where: {
-          customerId,
-          status: 'SUCCESS',
+          ...successWhere,
           checkInTime: { gte: startOfMonth },
         },
       }),
       this.prisma.checkInLog.count({
         where: {
-          customerId,
-          status: 'SUCCESS',
+          ...successWhere,
           checkInTime: { gte: startOfWeek },
         },
       }),
       this.prisma.checkInLog.findFirst({
-        where: { customerId, status: 'SUCCESS' },
+        where: successWhere,
         orderBy: { checkInTime: 'desc' },
         select: { checkInTime: true },
       }),
