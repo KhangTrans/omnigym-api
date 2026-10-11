@@ -11,9 +11,11 @@ hide circle
 class StaffFormModal {
     -formData: UpdateStaffDto
     -isSubmitting: boolean
+    -isResettingPassword: boolean
     -isEdit: boolean
-    -formError: string
+    -formError: string | null
     +handleSubmit(e: FormEvent): Promise<void>
+    +handleResetPassword(): Promise<void>
     +handleInputChange(field: string, value: any): void
     +closeModal(): void
 }
@@ -22,19 +24,28 @@ class StaffFormModal {
 class StaffRouter <<Router>> {
     -_staffController: StaffController
     +putStaff(req: Request, res: Response): Promise<void> // PUT /api/staff/:id
+    +postResetPassword(req: Request, res: Response): Promise<void> // POST /api/staff/:id/reset-password
 }
 
 ' --- CONTROLLERS ---
 class StaffController <<Controller>> {
     -_staffService: StaffService
     +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    +resetStaffPassword(id: string): Promise<any>
 }
 
 ' --- SERVICES ---
 class StaffService <<Service>> {
     -_staffRepository: StaffRepository
+    -_mailService: MailService
     -_logger: Logger
     +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    +resetStaffPassword(id: string): Promise<any>
+    -generateSecureRandomPassword(): string
+}
+
+class MailService <<Service>> {
+    +sendStaffPasswordResetMail(to: string, fullName: string, staffCode: string, rawPassword: string): Promise<boolean>
 }
 
 ' --- REPOSITORIES ---
@@ -54,6 +65,7 @@ class UpdateStaffDto <<DTO>> {
     +dob?: string
     +hometown?: string
     +staffCode?: string
+    +password?: string
     +status?: account_status_enum
 }
 
@@ -91,10 +103,11 @@ enum gender_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-StaffFormModal ..> StaffRouter : calls PUT /api/staff/:id
+StaffFormModal ..> StaffRouter : calls PUT /api/staff/:id\ncalls POST /api/staff/:id/reset-password
 StaffRouter --> StaffController : invokes
 StaffController --> StaffService : delegates
 StaffService --> StaffRepository : persists data
+StaffService --> MailService : dispatches email
 
 StaffRouter ..> UpdateStaffDto
 StaffController ..> UpdateStaffDto

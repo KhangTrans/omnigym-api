@@ -34,7 +34,6 @@ deactivate DTO
 
 alt Invalid DTO / Age Out of Range
     DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
     Router --> Boundary : 2.4. Return 400 Bad Request
     Boundary --> User : 2.5. Display Input Validation Errors
 else Valid DTO
@@ -58,11 +57,8 @@ else Valid DTO
 
     alt Email Already Exists
         Service --> Controller : 5.4. Throw ConflictException ("Email đã tồn tại")
-        deactivate Service
         Controller --> Router : 5.5. Return 409 Conflict
-        deactivate Controller
         Router --> Boundary : 5.6. Forward Error Response
-        deactivate Router
         Boundary --> User : 5.7. Display Duplicate Email Toast
     else Email Unique
         Service -> Repo : 6. findAccountByPhone(phone)
@@ -76,11 +72,8 @@ else Valid DTO
 
         alt Phone Already Exists
             Service --> Controller : 6.4. Throw ConflictException ("Số điện thoại đã tồn tại")
-            deactivate Service
             Controller --> Router : 6.5. Return 409 Conflict
-            deactivate Controller
             Router --> Boundary : 6.6. Forward Error Response
-            deactivate Router
             Boundary --> User : 6.7. Display Duplicate Phone Toast
         else Phone Unique
             Service -> Service : 7. generateSecureRandomPassword() & hash()
@@ -96,7 +89,7 @@ else Valid DTO
             Repo --> Service : 8.3. Return Created Manager Entity
             deactivate Repo
 
-            Service -> Mail : 9. sendManagerAccountCreatedMail(email, fullName, password)
+            Service -> Mail : 9. sendManagerAccountCreatedMail(email, fullName, managerCode, rawPassword)
             activate Mail
             Mail --> Service : 9.1. Email Dispatched
             deactivate Mail
@@ -107,7 +100,6 @@ else Valid DTO
             deactivate Controller
             Router --> Boundary : 12. Forward JSON Response
             deactivate Router
-
             Boundary --> User : 13. Display Success Toast & Close Modal
             deactivate Boundary
             deactivate User

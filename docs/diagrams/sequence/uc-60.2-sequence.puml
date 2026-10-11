@@ -34,7 +34,6 @@ deactivate DTO
 
 alt Invalid DTO
     DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
     Router --> Boundary : 2.4. Return 400 Bad Request
     Boundary --> User : 2.5. Display Input Validation Errors
 else Valid DTO
@@ -49,11 +48,8 @@ else Valid DTO
 
     alt Self-Lock Detected (targetId == currentAdminId)
         Service --> Controller : 4.1. Throw BadRequestException ("Không thể tự khóa tài khoản của chính mình")
-        deactivate Service
         Controller --> Router : 4.2. Return 400 Bad Request
-        deactivate Controller
         Router --> Boundary : 4.3. Forward Error Response
-        deactivate Router
         Boundary --> User : 4.4. Display Self-Lock Error Alert
     else Valid Target Account
         Service -> Repo : 5. updateAccountStatus(targetId, nextStatus, lockReason)

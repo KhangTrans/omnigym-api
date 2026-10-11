@@ -33,7 +33,6 @@ deactivate DTO
 
 alt Invalid DTO / Age Out of Range
     DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
     Router --> Boundary : 2.4. Return 400 Bad Request
     Boundary --> User : 2.5. Display Input Validation Errors
 else Valid DTO
@@ -57,11 +56,8 @@ else Valid DTO
 
     alt Email In Use By Another Account
         Service --> Controller : 5.4. Throw ConflictException ("Email đã được sử dụng")
-        deactivate Service
         Controller --> Router : 5.5. Return 409 Conflict
-        deactivate Controller
         Router --> Boundary : 5.6. Forward Error Response
-        deactivate Router
         Boundary --> User : 5.7. Display Duplicate Email Toast
     else Email Valid
         Service -> Repo : 6. updateStaffTransaction(id, accountData, staffData)
@@ -79,7 +75,6 @@ else Valid DTO
         deactivate Controller
         Router --> Boundary : 9. Forward JSON Response
         deactivate Router
-
         Boundary --> User : 10. Display Success Toast & Close Modal
         deactivate Boundary
         deactivate User
