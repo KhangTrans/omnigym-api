@@ -404,5 +404,89 @@ export class WorkoutPlansService {
 
     return Array.from(customerMap.values());
   }
+
+  /**
+   * UC-41.2: Xem chi tiết giáo án tập luyện (View Lesson Plan Detail)
+   * Truy xuất toàn bộ thông tin giáo án kèm danh sách chi tiết bài tập theo từng buổi.
+   * Xác thực quyền sở hữu của Trainer đối với giáo án.
+   */
+  async getLessonPlanDetail(
+    trainerId: string,
+    planId: string,
+  ): Promise<WorkoutPlanDetailResponseDto> {
+    const plan = await this.prisma.workoutPlan.findUnique({
+      where: { id: planId },
+      include: {
+        customers: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        workout_plan_details: {
+          include: {
+            exercises: true,
+          },
+          orderBy: [{ day_of_week: 'asc' }],
+        },
+      },
+    });
+
+    if (!plan) {
+      throw new NotFoundException(
+        `Không tìm thấy giáo án tập luyện với mã ${planId}.`,
+      );
+    }
+
+    if (plan.trainerId !== trainerId) {
+      throw new BadRequestException(
+        'Bạn không có quyền truy cập vào giáo án của Huấn luyện viên khác.',
+      );
+    }
+
+    const responseData: WorkoutPlanFullDetailDto = {
+      id: plan.id,
+      trainerId: plan.trainerId,
+      planName: plan.plan_name,
+      goal: plan.goal,
+      durationWeeks: plan.durationWeeks,
+      version: plan.version,
+      isAiGenerated: plan.is_ai_generated,
+      status: plan.status,
+      parentPlanId: plan.parent_plan_id,
+      customer: plan.customers
+        ? {
+            id: plan.customers.id,
+            fullName: plan.customers.fullName,
+            customerCode: plan.customers.customerCode,
+            avatarUrl: plan.customers.accounts?.avatarUrl || null,
+          }
+        : null,
+      details: plan.workout_plan_details.map((d) => ({
+        id: d.pld_id,
+        dayOfWeek: d.day_of_week,
+        targetSets: d.target_sets,
+        targetReps: d.target_reps,
+        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+        restSeconds: d.rest_seconds,
+        exercise: {
+          id: d.exercises.id,
+          name: d.exercises.name,
+          muscleGroup: d.exercises.muscle_group,
+          equipment: d.exercises.equipment,
+          videoUrl: d.exercises.videoUrl,
+        },
+      })),
+    };
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất chi tiết giáo án rèn luyện thành công.',
+      data: responseData,
+    };
+  }
 }
 

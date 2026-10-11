@@ -3,10 +3,12 @@ import {
   Get,
   Post,
   Body,
+  Param,
   Query,
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -133,6 +135,48 @@ export class WorkoutPlansController {
     @Body() dto: CreateWorkoutPlanDto,
   ): Promise<WorkoutPlanDetailResponseDto> {
     return this.workoutPlansService.createLessonPlan(trainerId, dto);
+  }
+
+  /**
+   * UC-41.2: Xem chi tiết giáo án rèn luyện (View Lesson Plan Detail)
+   * BR-047: Tra cứu giáo án tập luyện và các bài tập chi tiết theo từng buổi
+   */
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem chi tiết giáo án rèn luyện (UC-41.2: View Lesson Plan Detail)',
+    description:
+      'Huấn luyện viên chọn xem nội dung chi tiết của một giáo án bài tập. Hệ thống hiển thị danh sách các bài tập trong từng buổi, số hiệp (sets), số lần lặp (reps), mức tạ gợi ý và thời gian nghỉ giữa các hiệp.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết giáo án thành công.',
+    type: WorkoutPlanDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Mã giáo án không phải UUID hợp lệ hoặc không có quyền truy cập.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy giáo án tập luyện trong hệ thống.',
+  })
+  async getLessonPlanDetail(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+  ): Promise<WorkoutPlanDetailResponseDto> {
+    return this.workoutPlansService.getLessonPlanDetail(trainerId, planId);
   }
 }
 

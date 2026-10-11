@@ -1,0 +1,189 @@
+@startuml
+title UC-41.2: View Lesson Plan Detail - Class Diagram
+hide circle
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS UI COMPONENTS ---
+class TrainerLessonPlanDetail <<React Page>> {
+  id: string
+  plan: LessonPlanDetailData
+  loading: boolean
+  errorMsg: string
+  fetchPlanDetail(): Promise<void>
+  groupedDays: Map<number, ExerciseDetail[]>
+}
+
+' --- NEXT.JS API ROUTE PROXY ---
+class WorkoutPlansRouter <<Route Handler>> {
+  GET(request: Request, params: { id: string }): Promise<Response>
+}
+
+TrainerLessonPlanDetail ..> WorkoutPlansRouter : "HTTP GET /api/workout-plans/:id"
+
+' --- GUARDS & PIPES ---
+class JwtAuthGuard <<Guard>> {
+  canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+  canActivate(context: ExecutionContext): boolean
+}
+
+' --- CONTROLLER LAYER ---
+class WorkoutPlansController <<Controller>> {
+  workoutPlansService: WorkoutPlansService
+  getLessonPlanDetail(trainerId: string, planId: string): Promise<WorkoutPlanDetailResponseDto>
+}
+
+WorkoutPlansRouter ..> WorkoutPlansController : forwards to
+WorkoutPlansController ..> JwtAuthGuard : guarded by
+WorkoutPlansController ..> RolesGuard : guarded by
+
+' --- DTO LAYER ---
+class WorkoutPlanDetailResponseDto <<DTO>> {
+  statusCode: number = 200
+  message: string
+  data: WorkoutPlanFullDetailDto
+}
+
+class WorkoutPlanFullDetailDto <<DTO>> {
+  id: string
+  trainerId: string
+  planName: string
+  goal: string
+  durationWeeks: number
+  version: number
+  isAiGenerated: boolean
+  status: plan_status_enum
+  parentPlanId?: string
+  customer?: CustomerBasicDto
+  details: WorkoutPlanDetailItemResponseDto[]
+}
+
+class WorkoutPlanDetailItemResponseDto <<DTO>> {
+  id: string
+  dayOfWeek: number
+  targetSets: number
+  targetReps: string
+  targetWeightKg?: number
+  restSeconds?: number
+  exercise: ExerciseBasicDto
+}
+
+class ExerciseBasicDto <<DTO>> {
+  id: string
+  name: string
+  muscleGroup: string
+  equipment?: string
+  videoUrl?: string
+}
+
+class CustomerBasicDto <<DTO>> {
+  id: string
+  fullName: string
+  customerCode: string
+  avatarUrl?: string
+}
+
+WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
+WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
+WorkoutPlanFullDetailDto o-- CustomerBasicDto
+WorkoutPlanDetailItemResponseDto *-- ExerciseBasicDto
+
+WorkoutPlansController ..> WorkoutPlanDetailResponseDto : returns
+
+' --- SERVICE LAYER ---
+class WorkoutPlansService <<Injectable Service>> {
+  prisma: PrismaService
+  logger: Logger
+  getLessonPlanDetail(trainerId: string, planId: string): Promise<WorkoutPlanDetailResponseDto>
+}
+
+class PrismaService <<Service>> {
+  workoutPlan: Object
+  workout_plan_details: Object
+  exercise: Object
+  customer: Object
+}
+
+WorkoutPlansController --> WorkoutPlansService : calls
+WorkoutPlansService --> PrismaService : injects
+
+' --- DATABASE / PRISMA MODELS ---
+class WorkoutPlan <<Prisma Model>> {
+  id: UUID [PK]
+  trainerId: UUID [FK -> Trainer.id]
+  cus_id: UUID [FK -> Customer.id]
+  parent_plan_id: UUID [FK -> WorkoutPlan.id]
+  plan_name: VARCHAR(100)
+  goal: VARCHAR(100)
+  durationWeeks: INT
+  version: INT
+  is_ai_generated: BOOLEAN
+  status: plan_status_enum
+}
+
+class workout_plan_details <<Prisma Model>> {
+  pld_id: UUID [PK]
+  plan_id: UUID [FK -> WorkoutPlan.id]
+  day_of_week: INT
+  ex_id: UUID [FK -> Exercise.id]
+  target_sets: INT
+  target_reps: VARCHAR(20)
+  target_weight_kg: DECIMAL(5,2)
+  rest_seconds: INT
+}
+
+class Exercise <<Prisma Model>> {
+  id: UUID [PK]
+  name: VARCHAR(100)
+  muscle_group: VARCHAR(50)
+  equipment: VARCHAR(50)
+  level: VARCHAR(50)
+  videoUrl: VARCHAR(255)
+  isCustom: BOOLEAN
+}
+
+class Trainer <<Prisma Model>> {
+  id: UUID [PK, FK -> Account.id]
+  fullName: VARCHAR(100)
+}
+
+class Customer <<Prisma Model>> {
+  id: UUID [PK, FK -> Account.id]
+  fullName: VARCHAR(100)
+  customerCode: VARCHAR(50)
+}
+
+WorkoutPlan "1" *-- "0..*" workout_plan_details : "contains"
+workout_plan_details "0..*" --> "1" Exercise : "references"
+Trainer "1" --> "0..*" WorkoutPlan : "owns"
+Customer "0..1" --> "0..*" WorkoutPlan : "assigned to"
+WorkoutPlan "0..1" <-- "0..*" WorkoutPlan : "parent_plan_id (BR-046)"
+
+PrismaService ..> WorkoutPlan : queries
+PrismaService ..> workout_plan_details : queries
+
+' --- ENUMS ---
+enum plan_status_enum {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum Role {
+  TRAINER
+  CUSTOMER
+  STAFF
+  MANAGER
+  SYSTEM_ADMIN
+}
+
+WorkoutPlan --> plan_status_enum : status
+RolesGuard ..> Role : checks
+
+@enduml
