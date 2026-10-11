@@ -8,41 +8,41 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityListPage {
-    -selectedFacilityId: string
-    -isDeleting: boolean
-    +handleConfirmDelete(id: string): Promise<void>
-    +showDeleteModal(id: string): void
+    selectedFacilityId: string
+    isDeleting: boolean
+    handleConfirmDelete(id: string): Promise<void>
+    showDeleteModal(id: string): void
 }
 
 ' --- ROUTERS ---
 class FacilitiesRouter <<Router>> {
-    -_facilitiesController: FacilitiesController
-    +deleteFacility(req: Request, res: Response): Promise<void>
+    _facilitiesController: FacilitiesController
+    deleteFacility(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class FacilitiesController <<Controller>> {
-    -_facilitiesService: FacilitiesService
-    +deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
+    _facilitiesService: FacilitiesService
+    deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- SERVICES ---
 class FacilitiesService <<Service>> {
-    -_facilityRepository: FacilityRepository
-    +deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
+    _facilityRepository: FacilityRepository
+    deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class FacilityRepository <<Repository>> {
-    -_prisma: PrismaService
-    +softDelete(id: string, mgrId: string): Promise<any>
+    _prisma: PrismaService
+    softDelete(id: string, mgrId: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class FacilityActionResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: object
+    statusCode: number
+    message: string
+    data: object
 }
 
 ' --- RELATIONSHIPS ---

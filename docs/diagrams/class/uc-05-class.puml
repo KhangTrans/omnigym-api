@@ -6,96 +6,96 @@ skinparam shadowing false
 
 ' --- NEXT.JS CLIENT PAGES ---
 class CoachesPage {
-    -trainers: TrainerItem[]
-    -loading: boolean
-    -error: string | null
-    -searchQuery: string
-    -activeSpecialization: string
-    -sortBy: string
-    -selectedTrainer: TrainerItem | null
-    +fetchTrainers(): Promise<void>
-    +getInitials(name: string): string
+    trainers: TrainerItem[]
+    loading: boolean
+    error: string | null
+    searchQuery: string
+    activeSpecialization: string
+    sortBy: string
+    selectedTrainer: TrainerItem | null
+    fetchTrainers(): Promise<void>
+    getInitials(name: string): string
 }
 
 ' --- NEXT.JS BFF ROUTERS ---
 class TrainersRouter {
-    +GET(request: Request): Promise<NextResponse>
+    GET(request: Request): Promise<NextResponse>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
-    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
-    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
+    trainersService: TrainersService
+    getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    getProfile(userId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -prisma: PrismaService
-    -logger: Logger
-    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
-    +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
-    -maskPhone(phone?: string | null): string
+    prisma: PrismaService
+    logger: Logger
+    getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
+    maskPhone(phone?: string | null): string
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class PrismaService <<Service>> {
-    +trainer: TrainerDelegate
-    +account: AccountDelegate
-    +trainerCertificate: TrainerCertificateDelegate
+    trainer: TrainerDelegate
+    account: AccountDelegate
+    trainerCertificate: TrainerCertificateDelegate
 }
 
 ' --- MODELS ---
 class Trainer <<Model>> {
-    +id: string
-    +fullName: string
-    +specialization: string
-    +experience_years: number
-    +bio: string
-    +approval_status: trainer_status_enum
-    +ratingAvg: Decimal
+    id: string
+    fullName: string
+    specialization: string
+    experience_years: number
+    bio: string
+    approval_status: trainer_status_enum
+    ratingAvg: Decimal
 }
 
 class Account <<Model>> {
-    +id: string
-    +email: string
-    +phone: string
-    +avatarUrl: string
-    +status: account_status_enum
+    id: string
+    email: string
+    phone: string
+    avatarUrl: string
+    status: account_status_enum
 }
 
 class TrainerCertificate <<Model>> {
-    +id: string
-    +trainerId: string
-    +certificate_name: string
-    +issuingOrg: string
-    +issueDate: Date
-    +status: cert_status_enum
+    id: string
+    trainerId: string
+    certificate_name: string
+    issuingOrg: string
+    issueDate: Date
+    status: cert_status_enum
 }
 
 ' --- DTOs ---
 class TrainerQueryDto <<DTO>> {
-    +search?: string
-    +specialization?: string
-    +sortBy?: TrainerSortBy
-    +sortOrder?: SortOrder
+    search?: string
+    specialization?: string
+    sortBy?: TrainerSortBy
+    sortOrder?: SortOrder
 }
 
 class PublicTrainerCertificateDto <<DTO>> {
-    +name: string
-    +issuingOrg: string
+    name: string
+    issuingOrg: string
 }
 
 class PublicTrainerResponseDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +avatarUrl?: string
-    +specialization: string
-    +experienceYears: number
-    +ratingAvg: number
-    +totalReviews: number
-    +bio?: string
-    +verifiedCertificates: PublicTrainerCertificateDto[]
+    id: string
+    fullName: string
+    avatarUrl?: string
+    specialization: string
+    experienceYears: number
+    ratingAvg: number
+    totalReviews: number
+    bio?: string
+    verifiedCertificates: PublicTrainerCertificateDto[]
 }
 
 ' --- ENUMS ---

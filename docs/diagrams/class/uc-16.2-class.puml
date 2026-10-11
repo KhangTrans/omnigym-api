@@ -8,90 +8,90 @@ skinparam shadowing false
 
 ' --- NEXT.JS PAGES ---
 class ProfilePage {
-    +fetchProfile(): Promise<void>
-    +setPersonalInfo(info: object): void
+    fetchProfile(): Promise<void>
+    setPersonalInfo(info: object): void
 }
 
 class StaffAdminProfilePage {
-    +fetchProfileData(): Promise<void>
-    +setProfile(profile: object): void
+    fetchProfileData(): Promise<void>
+    setProfile(profile: object): void
 }
 
 ' --- ROUTERS ---
 class AuthRouter <<Router>> {
-    -authController: AuthController
-    +getProfile(userId: string): Promise<ProfileResponseDto>
+    authController: AuthController
+    getProfile(userId: string): Promise<ProfileResponseDto>
 }
 
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
-    -authService: AuthService
-    +getProfile(userId: string): Promise<ProfileResponseDto>
+    authService: AuthService
+    getProfile(userId: string): Promise<ProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class AuthService <<Service>> {
-    -userRepository: UserRepository
-    +getProfile(userId: string): Promise<ProfileResponseDto>
-    -extractAccountInfo(account: object): object
+    userRepository: UserRepository
+    getProfile(userId: string): Promise<ProfileResponseDto>
+    extractAccountInfo(account: object): object
 }
 
 ' --- REPOSITORIES ---
 class UserRepository <<Repository>> {
-    -user: User
-    +findById(id: string): Promise<User | null>
+    user: User
+    findById(id: string): Promise<User | null>
 }
 
 ' --- MODELS ---
 class User {
-    +id: string
-    +email: string
-    +phone: string
-    +passwordHash: string
-    +avatarUrl: string
-    +status: AccountStatus
-    +createdAt: Date
-    +fullName: string
-    +role: UserRole
-    +gender?: Gender
-    +dob?: Date
-    +address?: string
-    +customerCode?: string
-    +health_notes?: string
-    +staffCode?: string
-    +managerCode?: string
-    +specialization?: string
-    +bio?: string
-    +ratingAvg?: number
-    +approval_status?: string
+    id: string
+    email: string
+    phone: string
+    passwordHash: string
+    avatarUrl: string
+    status: AccountStatus
+    createdAt: Date
+    fullName: string
+    role: UserRole
+    gender?: Gender
+    dob?: Date
+    address?: string
+    customerCode?: string
+    health_notes?: string
+    staffCode?: string
+    managerCode?: string
+    specialization?: string
+    bio?: string
+    ratingAvg?: number
+    approval_status?: string
 }
 
 ' --- DTOs ---
 class ProfileResponseDto <<DTO>> {
-    +message: string
-    +profile: UserResponseDto
+    message: string
+    profile: UserResponseDto
 }
 
 class UserResponseDto <<DTO>> {
-    +id: string
-    +email: string
-    +phone: string
-    +fullName: string
-    +avatarUrl: string
-    +role: UserRole
-    +roles: string[]
-    +status: AccountStatus
-    +createdAt: Date
-    +gender?: Gender
-    +dob?: string
-    +address?: string
-    +customerCode?: string
-    +health_notes?: string
-    +staffCode?: string
-    +managerCode?: string
-    +specialization?: string
-    +bio?: string
-    +ratingAvg?: number
+    id: string
+    email: string
+    phone: string
+    fullName: string
+    avatarUrl: string
+    role: UserRole
+    roles: string[]
+    status: AccountStatus
+    createdAt: Date
+    gender?: Gender
+    dob?: string
+    address?: string
+    customerCode?: string
+    health_notes?: string
+    staffCode?: string
+    managerCode?: string
+    specialization?: string
+    bio?: string
+    ratingAvg?: number
 }
 
 ' --- ENUMS ---

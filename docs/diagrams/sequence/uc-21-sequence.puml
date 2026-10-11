@@ -1,0 +1,82 @@
+@startuml uc_21_sequence
+title UC-21: View Check-in QR Code (Customer)
+
+actor "Customer" as User
+participant "CheckInQrCard" as Boundary
+participant "CheckInRouter" as Router
+participant "DynamicQrQueryDto" as DTO
+participant "CheckInController" as Controller
+participant "CheckInService" as Service
+participant ":CheckInRepository" as Repo
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Open Member Card / Check-in QR
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/check-in/dynamic-qr
+activate Router
+
+Router -> DTO : 3. new DynamicQrQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid Query Parameters
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. getDynamicQr(userId, DynamicQrQueryDto)
+activate Controller
+
+Controller -> Service : 7. generateDynamicQr(customerId)
+activate Service
+
+Service -> Repo : 8. findCustomerWithPackagesAndCheckIn(customerId, startOfDay)
+activate Repo
+
+Repo -> DB : 9. Fetch customer, packages & today check-in
+activate DB
+
+DB --> Repo : 10. Return customer, packages & check-in data
+deactivate DB
+
+Repo --> Service : 11. Return Customer, Packages & CheckIn Data
+deactivate Repo
+
+alt Valid & Ready to Check-in (Happy Path)
+    Service -> Service : 11.1.1. Generate static QR Data URL (customerCode)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 11.1.2. Return DynamicQrResponseDto (qrPayload, qrCodeDataUrl, packageInfo, cooldown)
+    Controller --> Router : 11.1.3. Return 200 OK (DynamicQrResponseDto)
+    Router --> Boundary : 11.1.4. Forward 200 OK JSON Response
+    Boundary --> User : 11.1.5. Render Member QR Card & "Ready to Check-in"
+
+else Already Checked-in Today (Limit 1/Day - BR-033)
+    Service --> Controller : 11.2.1. Return DynamicQrResponseDto (canCheckIn: false, todayCheckedIn: true)
+    Controller --> Router : 11.2.2. Return 200 OK (DynamicQrResponseDto)
+    Router --> Boundary : 11.2.3. Forward 200 OK JSON Response
+    Boundary --> User : 11.2.4. Render Member QR Card with "Already Checked-in" Badge
+
+else No Active Package or Invalid Account
+    Service --> Controller : 11.3.1. Return DynamicQrResponseDto (no package) / Throw Exception
+    Controller --> Router : 11.3.2. Return Response (200 OK / 400 / 403)
+    Router --> Boundary : 11.3.3. Forward Response
+    Boundary --> User : 11.3.4. Display Warning Banner / Error Alert
+end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
+
+@enduml

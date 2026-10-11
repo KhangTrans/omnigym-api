@@ -6,78 +6,78 @@ skinparam shadowing false
 
 ' --- CLIENT COMPONENTS (FRONTEND) ---
 class TrainerExerciseDetail {
-    -id: string
-    -exercise: ExerciseDetailData
-    -isLoading: boolean
-    -canEdit: boolean
-    +fetchDetail(): Promise<void>
+    id: string
+    exercise: ExerciseDetailData
+    isLoading: boolean
+    canEdit: boolean
+    fetchDetail(): Promise<void>
 }
 
 class AdminExerciseDetailPage {
-    -id: string
-    -exercise: ExerciseDetailData
-    -isLoading: boolean
-    -loadError: string | null
-    +loadData(): Promise<void>
+    id: string
+    exercise: ExerciseDetailData
+    isLoading: boolean
+    loadError: string | null
+    loadData(): Promise<void>
 }
 
 class ExerciseVideoPlayer {
-    -hasError: boolean
-    +getEmbedInfo(url: string): EmbedInfo
+    hasError: boolean
+    getEmbedInfo(url: string): EmbedInfo
 }
 
 class ExerciseTechnicalGuidance {
-    -parsed: ParsedInstruction
+    parsed: ParsedInstruction
 }
 
 interface ParsedInstruction <<Type>> {
-    +steps: string[]
-    +breathing: string | null
-    +mistakes: string[]
-    +generalNotes: string | null
+    steps: string[]
+    breathing: string | null
+    mistakes: string[]
+    generalNotes: string | null
 }
 
 interface ExerciseDetailData <<DTO>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment: string | null
-    +videoUrl: string | null
-    +instruction: string | null
-    +level?: string | null
-    +isCustom: boolean
-    +acc_id: string | null
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string | null
+    videoUrl: string | null
+    instruction: string | null
+    level?: string | null
+    isCustom: boolean
+    acc_id: string | null
 }
 
 ' --- CONTROLLERS & ROUTERS ---
 class ExercisesController <<Controller>> {
-    -exercisesService: ExercisesService
-    +getExerciseById(id: string): Promise<Exercise>
+    exercisesService: ExercisesService
+    getExerciseById(id: string): Promise<Exercise>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    -prisma: PrismaService
-    -logger: Logger
-    +getExerciseById(id: string): Promise<Exercise>
+    prisma: PrismaService
+    logger: Logger
+    getExerciseById(id: string): Promise<Exercise>
 }
 
 ' --- DATA LAYER ---
 class PrismaService <<Service>> {
-    +exercise: ExerciseDelegate
+    exercise: ExerciseDelegate
 }
 
 ' --- MODELS & ENTITIES ---
 class Exercise <<Model>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment: string | null
-    +level: string | null
-    +videoUrl: string | null
-    +instruction: string | null
-    +isCustom: boolean
-    +acc_id: string | null
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string | null
+    level: string | null
+    videoUrl: string | null
+    instruction: string | null
+    isCustom: boolean
+    acc_id: string | null
 }
 
 ' --- RELATIONSHIPS ---

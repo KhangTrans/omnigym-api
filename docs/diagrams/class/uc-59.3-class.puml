@@ -6,33 +6,33 @@ skinparam shadowing false
 
 ' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
 class AdminManagersPage <<Next.js Page>> {
-    -managerList: Manager[]
-    -isInitialLoading: boolean
-    -isFetching: boolean
-    -search: string
-    -debouncedSearch: string
-    -currentPage: number
-    -totalPages: number
-    -totalCount: number
-    +fetchManagerList(silent: boolean): Promise<void>
+    managerList: Manager[]
+    isInitialLoading: boolean
+    isFetching: boolean
+    search: string
+    debouncedSearch: string
+    currentPage: number
+    totalPages: number
+    totalCount: number
+    fetchManagerList(silent: boolean): Promise<void>
 }
 
 ' --- API CONTROLLER & ROUTER LAYER ---
 class ManagersController <<Controller>> {
-    -managersService: ManagersService
-    +getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    managersService: ManagersService
+    getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
 class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
+    transform(value: any, metadata: ArgumentMetadata): any
 }
 
 AdminManagersPage ..> ManagersController : sends HTTP GET /api/managers
@@ -42,45 +42,45 @@ ManagersController ..> ValidationPipe : validates input
 
 ' --- DTO LAYER ---
 class ManagerQueryDto <<DTO>> {
-    +page?: number = 1
-    +limit?: number = 10
-    +search?: string
-    +status?: string = "ALL"
-    +sortBy?: string = "createdAt"
-    +sortOrder?: "asc" | "desc" = "desc"
+    page?: number = 1
+    limit?: number = 10
+    search?: string
+    status?: string = "ALL"
+    sortBy?: string = "createdAt"
+    sortOrder?: "asc" | "desc" = "desc"
 }
 
 class ManagerListItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +avatarUrl: string | null
-    +scope: string
-    +status: account_status_enum
-    +createdAt: Date
+    mgr_id: string
+    managerCode: string
+    fullName: string
+    email: string
+    phone: string | null
+    avatarUrl: string | null
+    scope: string
+    status: account_status_enum
+    createdAt: Date
 }
 
 class PaginationMetaDto <<DTO>> {
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
+    total: number
+    page: number
+    limit: number
+    totalPages: number
 }
 
 class ManagerSummaryStatsDto <<DTO>> {
-    +total: number
-    +active: number
-    +locked: number
+    total: number
+    active: number
+    locked: number
 }
 
 class ManagerListResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: ManagerListItemDto[]
-    +meta: PaginationMetaDto
-    +summaryStats: ManagerSummaryStatsDto
+    statusCode: number = 200
+    message: string
+    data: ManagerListItemDto[]
+    meta: PaginationMetaDto
+    summaryStats: ManagerSummaryStatsDto
 }
 
 ManagerListResponseDto *-- ManagerListItemDto
@@ -91,30 +91,30 @@ ManagersController ..> ManagerListResponseDto : returns
 
 ' --- SERVICE & DATABASE LAYER ---
 class ManagersService <<Injectable Service>> {
-    -prisma: PrismaService
-    -logger: Logger
-    +getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    prisma: PrismaService
+    logger: Logger
+    getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
 class PrismaService <<Service>> {
-    +manager: Object
-    +account: Object
+    manager: Object
+    account: Object
 }
 
 class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +phone: VARCHAR(20) [UQ]
-    +passwordHash: VARCHAR(255)
-    +avatarUrl: VARCHAR(255)
-    +status: account_status_enum
-    +createdAt: DateTime
+    id: UUID [PK]
+    email: VARCHAR(100) [UQ]
+    phone: VARCHAR(20) [UQ]
+    passwordHash: VARCHAR(255)
+    avatarUrl: VARCHAR(255)
+    status: account_status_enum
+    createdAt: DateTime
 }
 
 class Manager <<Prisma Model>> {
-    +mgr_id: UUID [PK, FK -> Account.id]
-    +fullName: VARCHAR(100)
-    +managerCode: VARCHAR(50) [UQ]
+    mgr_id: UUID [PK, FK -> Account.id]
+    fullName: VARCHAR(100)
+    managerCode: VARCHAR(50) [UQ]
 }
 
 Account "1" <|-- "1" Manager : ISA Inheritance (mgr_id = acc_id)

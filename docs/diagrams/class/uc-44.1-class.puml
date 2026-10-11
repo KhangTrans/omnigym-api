@@ -8,66 +8,66 @@ skinparam shadowing false
 
 ' --- NEXT.JS UI PAGES ---
 class TrainerProfilePage {
-    -profile: TrainerProfileData
-    -loading: boolean
-    -error: string
-    -lightboxImage: Object
-    +fetchTrainerProfile(): Promise<void>
-    +setLightboxImage(image: Object): void
+    profile: TrainerProfileData
+    loading: boolean
+    error: string
+    lightboxImage: Object
+    fetchTrainerProfile(): Promise<void>
+    setLightboxImage(image: Object): void
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
-    +getCertificates(userId: string): Promise<TrainerCertificateDto[]>
+    trainersController: TrainersController
+    getCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
-    +getCertificates(userId: string): Promise<TrainerCertificateDto[]>
+    trainersService: TrainersService
+    getCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -trainerRepository: TrainerRepository
-    -logger: Logger
-    +getTrainerCertificates(userId: string): Promise<TrainerCertificateDto[]>
+    trainerRepository: TrainerRepository
+    logger: Logger
+    getTrainerCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -prisma: PrismaService
-    +findById(id: string): Promise<Trainer | null>
-    +findCertificatesByTrainerId(trainerId: string): Promise<TrainerCertificate[]>
+    prisma: PrismaService
+    findById(id: string): Promise<Trainer | null>
+    findCertificatesByTrainerId(trainerId: string): Promise<TrainerCertificate[]>
 }
 
 ' --- DTOs ---
 class TrainerCertificateDto <<DTO>> {
-    +id: String
-    +name: String
-    +issuer: String
-    +certificateUrl: String
-    +issueDate: Date
-    +expiryDate: Date
-    +status: String
+    id: String
+    name: String
+    issuer: String
+    certificateUrl: String
+    issueDate: Date
+    expiryDate: Date
+    status: String
 }
 
 ' --- MODELS ---
 class Trainer <<Model>> {
-    +id: String
-    +fullName: String
+    id: String
+    fullName: String
 }
 
 class TrainerCertificate <<Model>> {
-    +id: String
-    +trainerId: String
-    +certificate_name: String
-    +issuingOrg: String
-    +certificate_url: String
-    +issueDate: DateTime
-    +expiryDate: DateTime
-    +status: cert_status_enum
+    id: String
+    trainerId: String
+    certificate_name: String
+    issuingOrg: String
+    certificate_url: String
+    issueDate: DateTime
+    expiryDate: DateTime
+    status: cert_status_enum
 }
 
 enum cert_status_enum {

@@ -1,5 +1,5 @@
 @startuml uc_02_sequence
-title UC-02: Forgot & Reset Password
+title UC-02: Forgot Password (Main Sequence - Request & Send OTP)
 
 actor "Guest / User" as User
 participant "ForgotPasswordPage" as Boundary
@@ -7,10 +7,10 @@ participant "AuthRouter" as Router
 participant "ForgotPasswordDto" as DTO
 participant "AuthController" as Controller
 participant "AuthService" as Service
-participant "RedisService" as Redis
-participant "MailService" as Mailer
 participant ":AccountRepository" as Repo
 database "PostgreSQL Database" as DB
+participant "RedisService" as Redis
+participant "MailService" as Mailer
 
 User -> Boundary : 1. Submit Forgot Password (email)
 activate User
@@ -27,66 +27,68 @@ end
 Boundary -> Router : 2. POST /api/auth/forgot-password
 activate Router
 
-Router -> DTO : 2.1. new ForgotPasswordDto(data)
+Router -> DTO : 3. new ForgotPasswordDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. forgotPassword(ForgotPasswordDto)
-    activate Controller
-
-    Controller -> Service : 4. forgotPassword(ForgotPasswordDto)
-    activate Service
-
-    Service -> Repo : 5. findAccountByEmail(email)
-    activate Repo
-    Repo -> DB : 5.1. Query Account by Email
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Result
-    deactivate Repo
-
-    alt Account Not Found
-        Service --> Controller : 5.4. Throw NotFoundException ("Email không tồn tại trong hệ thống")
-        Controller --> Router : 5.5. Return 404 Not Found
-        Router --> Boundary : 5.6. Forward Error Response
-        Boundary --> User : 5.7. Display Error Alert
-    else Account Found
-        Service -> Service : 6. Generate 6-Digit OTP Code
-        activate Service
-        deactivate Service
-
-        Service -> Redis : 7. set(`forgot_otp:${email}`, otp, ttl=600)
-        activate Redis
-        Redis --> Service : 7.1. OTP Saved
-        deactivate Redis
-
-        Service -> Mailer : 8. sendResetPasswordOtpMail(email, otp)
-        activate Mailer
-        Mailer --> Service : 8.1. Email Sent
-        deactivate Mailer
-
-        Service --> Controller : 9. Return ApiResponseDto ("Mã OTP đã được gửi đến email")
-        deactivate Service
-        Controller --> Router : 10. Return 200 OK
-        deactivate Controller
-        Router --> Boundary : 11. Forward JSON Response
-        deactivate Router
-
-        Boundary --> User : 12. Display OTP Input Form & Start Countdown
-        deactivate Boundary
-        deactivate User
-    end
+opt Invalid DTO
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
 end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. forgotPassword(ForgotPasswordDto)
+activate Controller
+
+Controller -> Service : 7. forgotPassword(ForgotPasswordDto)
+activate Service
+
+Service -> Repo : 8. findAccountByEmail(email)
+activate Repo
+Repo -> DB : 9. Query Account by Email
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Result
+deactivate Repo
+
+alt Account Not Found or Inactive
+    Service --> Controller : 11.1. Throw BadRequestException ("Không tìm thấy tài khoản hoặc tài khoản bị khóa")
+    Controller --> Router : 11.2. Return 400 Bad Request
+    Router --> Boundary : 11.3. Forward Error Response
+    Boundary --> User : 11.4. Display Error Alert
+else Account Found & Active
+    Service -> Service : 12. Generate 6-Digit OTP Code
+    activate Service
+    deactivate Service
+
+    Service -> Redis : 13. set(`auth:forgot_password:otp:${email}`, otp, ttl=300)
+    activate Redis
+    Redis --> Service : 14. OTP Saved
+    deactivate Redis
+
+    Service -> Mailer : 15. sendForgotPasswordMail(email, otp)
+    activate Mailer
+    Mailer --> Service : 16. Email Sent
+    deactivate Mailer
+
+    Service --> Controller : 17. Return ApiResponse ("Mã OTP đã được gửi đến email")
+    deactivate Service
+    Controller --> Router : 18. Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 19. Forward JSON Response
+    deactivate Router
+
+    Boundary --> User : 20. Display Reset Password Form & Prompt Entry
+    deactivate Boundary
+
+    ref over User, Boundary, Router, Controller, Service : UC-02 Sub-sequence: Verify OTP & Reset Password
+    deactivate User
+end
+
 @enduml

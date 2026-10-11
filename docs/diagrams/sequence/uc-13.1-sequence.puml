@@ -25,67 +25,66 @@ end
 Boundary -> Router : 2. POST /api/auth/login
 activate Router
 
-Router -> DTO : 2.1. new LoginDto(data)
+Router -> DTO : 3. new LoginDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
+opt Invalid DTO
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
+end
 
-    Router -> Controller : 3. login(LoginDto)
-    activate Controller
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
 
-    Controller -> Service : 4. login(LoginDto)
+Router -> Controller : 6. login(LoginDto)
+activate Controller
+
+Controller -> Service : 7. login(LoginDto)
+activate Service
+
+Service -> Repo : 8. findAccountByEmail(email)
+activate Repo
+Repo -> DB : 9. Query Account by Email
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Result
+deactivate Repo
+
+alt Account Not Found or Status Not Active
+    Service --> Controller : 11.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
+    Controller --> Router : 11.2. Return 401 Unauthorized
+    Router --> Boundary : 11.3. Forward Error Response
+    Boundary --> User : 11.4. Display Login Error Alert
+else Account Found & Active
+    Service -> Service : 12. Compare Password with bcrypt
     activate Service
+    deactivate Service
 
-    Service -> Repo : 5. findAccountByEmail(email)
-    activate Repo
-    Repo -> DB : 5.1. Query Account by Email
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Result
-    deactivate Repo
-
-    alt Account Not Found or Status Not Active
-        Service --> Controller : 5.4. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
-        Controller --> Router : 5.5. Return 401 Unauthorized
-        Router --> Boundary : 5.6. Forward Error Response
-        Boundary --> User : 5.7. Display Login Error Alert
-    else Account Found & Active
-        Service -> Service : 6. Compare Password with bcrypt
+    alt Password Incorrect
+        Service --> Controller : 12.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
+        Controller --> Router : 12.2. Return 401 Unauthorized
+        Router --> Boundary : 12.3. Forward Error Response
+        Boundary --> User : 12.4. Display Login Error Alert
+    else Password Matches
+        Service -> Service : 13. Generate JWT AccessToken & RefreshToken
         activate Service
         deactivate Service
 
-        alt Password Incorrect
-            Service --> Controller : 6.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
-            Controller --> Router : 6.2. Return 401 Unauthorized
-            Router --> Boundary : 6.3. Forward Error Response
-            Boundary --> User : 6.4. Display Login Error Alert
-        else Password Matches
-            Service -> Service : 7. Generate JWT AccessToken & RefreshToken
-            activate Service
-            deactivate Service
+        Service --> Controller : 14. Return LoginResponseDto (accessToken, refreshToken, user)
+        deactivate Service
+        Controller --> Router : 15. Return 200 OK (Tokens & User Profile)
+        deactivate Controller
+        Router --> Boundary : 16. Forward JSON Response
+        deactivate Router
 
-            Service --> Controller : 8. Return LoginResponseDto (accessToken, refreshToken, user)
-            deactivate Service
-            Controller --> Router : 9. Return 200 OK (Tokens & User Profile)
-            deactivate Controller
-            Router --> Boundary : 10. Forward JSON Response
-            deactivate Router
-
-            Boundary --> User : 11. Store Tokens in LocalStorage / Cookie & Redirect to Dashboard
-            deactivate Boundary
-            deactivate User
-        end
+        Boundary --> User : 17. Store Tokens in LocalStorage / Cookie & Redirect to Dashboard
+        deactivate Boundary
+        deactivate User
     end
 end
 @enduml

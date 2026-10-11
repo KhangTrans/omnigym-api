@@ -1,0 +1,104 @@
+@startuml uc_22_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+
+' --- NEXT.JS CLIENT PAGES & COMPONENTS ---
+class CheckInHistoryView {
+    logs: CheckInLogItem[]
+    summary: CheckInHistorySummary | null
+    pagination: PaginationInfo
+    loading: boolean
+    filters: FilterState
+    fetchHistory(): Promise<void>
+    handleFilterChange(): void
+    handlePageChange(page: number): void
+}
+
+' --- ROUTERS ---
+class CheckInRouter <<Router>> {
+    _checkInController: CheckInController
+    getHistory(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class CheckInController <<Controller>> {
+    _checkInService: CheckInService
+    getHistory(user: any, query: CheckInHistoryQueryDto): Promise<CheckInHistoryListResponseDto>
+}
+
+' --- SERVICES ---
+class CheckInService <<Service>> {
+    _prisma: PrismaService
+    getCustomerHistory(customerId: string, query: CheckInHistoryQueryDto): Promise<CheckInHistoryListResponseDto>
+}
+
+' --- REPOSITORIES ---
+class CheckInRepository <<Repository>> {
+    _prisma: PrismaService
+    findCustomerCheckInHistory(customerId: string, filters: any): Promise<any>
+    countCustomerCheckIns(customerId: string, condition: any): Promise<number>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CheckInHistoryQueryDto <<DTO>> {
+    page: number
+    limit: number
+    startDate?: string
+    endDate?: string
+    method?: string
+    status?: string
+}
+
+class CheckInHistoryListResponseDto <<DTO>> {
+    summary: CheckInHistorySummaryDto
+    logs: CheckInLogItemDto[]
+    pagination: CheckInHistoryPaginationDto
+}
+
+class CheckInHistorySummaryDto <<DTO>> {
+    totalCheckIns: number
+    thisMonthCheckIns: number
+    thisWeekCheckIns: number
+    lastCheckInTime: string | null
+    currentStreakDays: number
+}
+
+class CheckInLogItemDto <<DTO>> {
+    chkId: string
+    checkInTime: string
+    checkOutTime: string | null
+    durationMinutes: number | null
+    method: string
+    status: string
+    gateName: string
+    staffName: string | null
+}
+
+class CheckInHistoryPaginationDto <<DTO>> {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+}
+
+' --- RELATIONSHIPS ---
+CheckInHistoryView ..> CheckInRouter : invokes /api/check-in/history
+CheckInRouter --> CheckInController : routes request
+CheckInController --> CheckInService : delegates business logic
+CheckInService --> CheckInRepository : queries check-in data
+
+CheckInRouter ..> CheckInHistoryQueryDto
+CheckInController ..> CheckInHistoryQueryDto
+CheckInController ..> CheckInHistoryListResponseDto
+CheckInService ..> CheckInHistoryQueryDto
+CheckInService ..> CheckInHistoryListResponseDto
+
+CheckInHistoryListResponseDto *-- CheckInHistorySummaryDto
+CheckInHistoryListResponseDto *-- CheckInLogItemDto
+CheckInHistoryListResponseDto *-- CheckInHistoryPaginationDto
+
+@enduml

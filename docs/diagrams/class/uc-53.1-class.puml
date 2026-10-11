@@ -6,92 +6,92 @@ skinparam shadowing false
 
 ' --- ROUTERS ---
 class PackagesRouter <<Router>> {
-    - packagesController: PackagesController
-    + getMembershipPackages(req: Request, res: Response): Promise<void> // GET /api/packages/membership
+    packagesController: PackagesController
+    getMembershipPackages(req: Request, res: Response): Promise<void> // GET /api/packages/membership
 }
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    - packagesService: PackagesService
-    + getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
+    packagesService: PackagesService
+    getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    - prisma: PrismaService
-    - logger: Logger
-    + getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
+    prisma: PrismaService
+    logger: Logger
+    getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    - repository: Repository<Package>
-    + findMany(params: object): Promise<Package[]>
-    + count(params: object): Promise<number>
+    repository: Repository<Package>
+    findMany(params: object): Promise<Package[]>
+    count(params: object): Promise<number>
 }
 
 ' --- MODELS ---
 class Package {
-    + id: string
-    + name: string
-    + type: package_type_enum
-    + price: Decimal
-    + durationDays: number
-    + totalSessions: number
-    + isActive: boolean
-    + description?: string
-    + benefits?: Json
-    + facilityPrivileges?: Json
-    + createdAt: Date
-    + updatedAt: Date
+    id: string
+    name: string
+    type: package_type_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
+    createdAt: Date
+    updatedAt: Date
 }
 
 class CustomerPackage {
-    + id: string
-    + customerId: string
-    + packageId: string
-    + status: customer_package_status_enum
-    + startDate: Date
-    + endDate: Date
+    id: string
+    customerId: string
+    packageId: string
+    status: customer_package_status_enum
+    startDate: Date
+    endDate: Date
 }
 
 ' --- DTOs ---
 class MembershipPackageQueryDto <<DTO>> {
-    + search?: string
-    + isActive?: string
-    + page?: number
-    + limit?: number
-    + sortBy?: string
-    + sortOrder?: string
+    search?: string
+    isActive?: string
+    page?: number
+    limit?: number
+    sortBy?: string
+    sortOrder?: string
 }
 
 class PaginatedMembershipPackageResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: MembershipPackageItemDto[]
-    + pagination: PaginationMetaDto
+    statusCode: number
+    message: string
+    data: MembershipPackageItemDto[]
+    pagination: PaginationMetaDto
 }
 
 class PaginationMetaDto <<DTO>> {
-    + totalItems: number
-    + totalPages: number
-    + currentPage: number
-    + limit: number
+    totalItems: number
+    totalPages: number
+    currentPage: number
+    limit: number
 }
 
 class MembershipPackageItemDto <<DTO>> {
-    + id: string
-    + name: string
-    + type: string
-    + price: number
-    + durationDays: number
-    + totalSessions: number
-    + isActive: boolean
-    + description?: string
-    + benefits?: string[]
-    + facilityPrivileges?: string[]
-    + soldCount: number
-    + activeCount: number
+    id: string
+    name: string
+    type: string
+    price: number
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: string[]
+    facilityPrivileges?: string[]
+    soldCount: number
+    activeCount: number
 }
 
 ' --- ENUMS ---

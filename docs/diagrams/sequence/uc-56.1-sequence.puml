@@ -17,49 +17,49 @@ activate Boundary
 Boundary -> Router : 2. GET /api/facilities
 activate Router
 
-Router -> DTO : 2.1. new FacilityQueryDto(params)
+Router -> DTO : 3. new FacilityQueryDto(params)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid Query Parameters
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Query Validation Errors
-else Valid Query Parameters
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. getFacilities(FacilityQueryDto)
-    activate Controller
-
-    Controller -> Service : 4. getFacilities(FacilityQueryDto)
-    activate Service
-
-    Service -> Repo : 5. findMany(options) & count(where)
-    activate Repo
-    Repo -> DB : 5.1. Query Facilities & Total Count
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Facilities List & Total Count
-    deactivate Repo
-
-    Service -> Service : 6. Format Pagination & Equipment Stats
-    activate Service
-    deactivate Service
-
-    Service --> Controller : 7. Return FacilityListResponseDto
-    deactivate Service
-    Controller --> Router : 8. Return 200 OK (FacilityListResponseDto)
-    deactivate Controller
-    Router --> Boundary : 9. Forward JSON Payload
-    deactivate Router
-
-    Boundary --> User : 10. Render Equipment Data Table
-    deactivate Boundary
-    deactivate User
+opt Invalid Query Parameters
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Query Validation Errors
 end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. getFacilities(FacilityQueryDto)
+activate Controller
+
+Controller -> Service : 7. getFacilities(FacilityQueryDto)
+activate Service
+
+Service -> Repo : 8. findMany(options) & count(where)
+activate Repo
+Repo -> DB : 9. Query Facilities & Total Count
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Facilities List & Total Count
+deactivate Repo
+
+Service -> Service : 12. Format Pagination & Equipment Stats
+activate Service
+deactivate Service
+
+Service --> Controller : 13. Return FacilityListResponseDto
+deactivate Service
+Controller --> Router : 14. Return 200 OK (FacilityListResponseDto)
+deactivate Controller
+Router --> Boundary : 15. Forward JSON Payload
+deactivate Router
+
+Boundary --> User : 16. Render Equipment Data Table
+deactivate Boundary
+deactivate User
+
 @enduml

@@ -25,45 +25,45 @@ end
 Boundary -> Router : 2. PUT /api/facilities/:id
 activate Router
 
-Router -> DTO : 2.1. new UpdateFacilityDto(data)
+Router -> DTO : 3. new UpdateFacilityDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. updateFacility(id, UpdateFacilityDto, userId)
-    activate Controller
-
-    Controller -> Service : 4. updateFacility(id, UpdateFacilityDto, userId)
-    activate Service
-
-    Service -> Repo : 5. update(id, dto)
-    activate Repo
-    Repo -> DB : 5.1. Execute UPDATE Query
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Updated Record
-    deactivate Repo
-
-    Service --> Controller : 6. Return FacilityActionResponseDto
-    deactivate Service
-    Controller --> Router : 7. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 8. Forward JSON Response
-    deactivate Router
-
-    Boundary --> User : 9. Display Success Toast
-    deactivate Boundary
-    deactivate User
+opt Invalid DTO
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
 end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. updateFacility(id, UpdateFacilityDto, userId)
+activate Controller
+
+Controller -> Service : 7. updateFacility(id, UpdateFacilityDto, userId)
+activate Service
+
+Service -> Repo : 8. update(id, dto)
+activate Repo
+Repo -> DB : 9. Execute UPDATE Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Updated Record
+deactivate Repo
+
+Service --> Controller : 12. Return FacilityActionResponseDto
+deactivate Service
+Controller --> Router : 13. Return 200 OK
+deactivate Controller
+Router --> Boundary : 14. Forward JSON Response
+deactivate Router
+
+Boundary --> User : 15. Display Success Toast
+deactivate Boundary
+deactivate User
+
 @enduml

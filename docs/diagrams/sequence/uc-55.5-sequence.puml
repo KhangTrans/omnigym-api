@@ -1,0 +1,82 @@
+@startuml uc_55_5_sequence
+title UC-55.5: View Trainer Schedules (Manager)
+
+actor "Manager" as User
+participant "TrainerScheduleView" as Boundary
+participant "TrainersRouter" as Router
+participant "AdminTrainerScheduleQueryDto" as DTO
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Select timeframe & filter criteria
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/trainers/admin/schedules (query)
+activate Router
+
+Router -> DTO : 3. new AdminTrainerScheduleQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid Query Parameters (EX-01)
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. getTrainerSchedules(AdminTrainerScheduleQueryDto)
+activate Controller
+
+Controller -> Service : 7. getTrainerSchedules(query)
+activate Service
+
+Service -> Repo : 8. findTrainerScheduleData(start, end, trainerId, status)
+activate Repo
+
+Repo -> DB : 9. Fetch workout sessions & day-off records
+activate DB
+
+DB --> Repo : 10. Return schedule records
+deactivate DB
+
+Repo --> Service : 11. Return Raw Sessions & Day-Off Records
+deactivate Repo
+
+alt Valid Schedule Data Retrieved (Happy Path)
+    Service -> Service : 11.1.1. Aggregate KPIs, density heatmap & workload metrics
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 11.1.2. Return AdminTrainerScheduleResponseDto (kpi, heatmap, workloads, sessions)
+    Controller --> Router : 11.1.3. Return 200 OK (AdminTrainerScheduleResponseDto)
+    Router --> Boundary : 11.1.4. Forward 200 OK JSON Response
+    Boundary --> User : 11.1.5. Render Master Schedule Grid & Density Heatmap
+
+else Invalid Date Range (start > end or > 90 days - EX-01)
+    Service --> Controller : 11.2.1. Throw BadRequestException ("Invalid date range or exceeds 90 days")
+    Controller --> Router : 11.2.2. Return 400 Bad Request
+    Router --> Boundary : 11.2.3. Forward Error Response
+    Boundary --> User : 11.2.4. Display Date Range Error Alert
+
+else Trainer Not Found (EX-03)
+    Service --> Controller : 11.3.1. Throw NotFoundException ("Trainer not found")
+    Controller --> Router : 11.3.2. Return 404 Not Found
+    Router --> Boundary : 11.3.3. Forward Error Response
+    Boundary --> User : 11.3.4. Display Trainer Not Found Error Alert
+end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
+
+@enduml

@@ -8,68 +8,68 @@ skinparam ranksep 80
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminGymSettingsPage {
-    -gymInfo: GymInformationForm
-    -isLoading: boolean
-    +handleInitializeGym(e: FormEvent): Promise<void>
-    +handleSaveOperatingHours(): Promise<void>
-    +handleUploadLogo(file: File): Promise<string>
-    +showNotification(msg: string): void
+    gymInfo: GymInformationForm
+    isLoading: boolean
+    handleInitializeGym(e: FormEvent): Promise<void>
+    handleSaveOperatingHours(): Promise<void>
+    handleUploadLogo(file: File): Promise<string>
+    showNotification(msg: string): void
 }
 
 ' --- ROUTERS ---
 class GymInfoRouter <<Router>> {
-    -_gymInfoController: GymInfoController
-    +postGymInfo(req: Request, res: Response): Promise<void>
+    _gymInfoController: GymInfoController
+    postGymInfo(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -_gymInfoService: GymInfoService
-    +createGymInfo(createGymInfoDto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+    _gymInfoService: GymInfoService
+    createGymInfo(createGymInfoDto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -_gymInfoRepository: GymInfoRepository
-    +createGymInfo(dto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+    _gymInfoRepository: GymInfoRepository
+    createGymInfo(dto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findFirstGymInfo(): Promise<any>
-    +createGymInfo(data: any): Promise<any>
+    _prisma: PrismaService
+    findFirstGymInfo(): Promise<any>
+    createGymInfo(data: any): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CreateGymInfoDto <<DTO>> {
-    +name: string
-    +slogan?: string
-    +description?: string
-    +logoUrl?: string
-    +bannerUrl?: string
-    +address: string
-    +mapEmbedUrl?: string
-    +hotline: string
-    +phone?: string
-    +email: string
-    +website?: string
-    +facebook?: string
-    +instagram?: string
-    +totalArea?: string
-    +establishedYear?: number
-    +capacity?: number
-    +operatingHours?: object
-    +amenities?: object[]
-    +gallery?: object[]
-    +workoutZones?: object[]
-    +rules?: object[]
+    name: string
+    slogan?: string
+    description?: string
+    logoUrl?: string
+    bannerUrl?: string
+    address: string
+    mapEmbedUrl?: string
+    hotline: string
+    phone?: string
+    email: string
+    website?: string
+    facebook?: string
+    instagram?: string
+    totalArea?: string
+    establishedYear?: number
+    capacity?: number
+    operatingHours?: object
+    amenities?: object[]
+    gallery?: object[]
+    workoutZones?: object[]
+    rules?: object[]
 }
 
 class GymInfoActionResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: object
+    statusCode: number
+    message: string
+    data: object
 }
 
 ' --- RELATIONSHIPS ---
