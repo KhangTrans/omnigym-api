@@ -1,6 +1,8 @@
 import {
   Controller,
   Get,
+  Post,
+  Body,
   Query,
   UseGuards,
   HttpCode,
@@ -14,7 +16,12 @@ import {
 } from '@nestjs/swagger';
 import { WorkoutPlansService } from './workout-plans.service';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
-import { WorkoutPlanListResponseDto } from './dto/workout-plan-response.dto';
+import {
+  WorkoutPlanListResponseDto,
+  WorkoutPlanDetailResponseDto,
+  TrainerCustomerOptionDto,
+} from './dto/workout-plan-response.dto';
+import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -60,4 +67,72 @@ export class WorkoutPlansController {
   ): Promise<WorkoutPlanListResponseDto> {
     return this.workoutPlansService.getMyLessonPlans(trainerId, query);
   }
+
+  /**
+   * Lấy danh sách học viên mà HLV có thể gán giáo án
+   */
+  @Get('my-customers')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Lấy danh sách học viên của Huấn luyện viên',
+    description:
+      'Truy xuất danh sách học viên đang theo tập với HLV để hiển thị trong bộ chọn học viên khi tạo giáo án.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách học viên thành công.',
+    type: [TrainerCustomerOptionDto],
+  })
+  async getMyCustomers(
+    @CurrentUser('sub') trainerId: string,
+  ): Promise<TrainerCustomerOptionDto[]> {
+    return this.workoutPlansService.getTrainerCustomers(trainerId);
+  }
+
+  /**
+   * UC-41.3: Tạo giáo án rèn luyện mới (Create Lesson Plan)
+   * BR-046: Quản lý phiên bản giáo án (v1.0 -> v1.1, kế thừa parentPlanId nếu có)
+   * BR-047: Kích hoạt giáo án mới (ACTIVE) tự động lưu trữ (ARCHIVED) các giáo án cũ của học viên
+   */
+  @Post()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo giáo án rèn luyện mới (UC-41.3: Create Lesson Plan)',
+    description:
+      'Huấn luyện viên biên soạn một khung giáo án rèn luyện mới bằng cách chọn lọc các bài tập từ thư viện, thiết lập các thông số kỹ thuật tập luyện (hiệp, lặp, tạ, nghỉ) và lưu trữ vào danh mục cá nhân. Hỗ trợ lưu nháp (DRAFT) hoặc kích hoạt ngay (ACTIVE).',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo giáo án rèn luyện thành công.',
+    type: WorkoutPlanDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc danh sách bài tập rỗng.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy Huấn luyện viên, học viên hoặc bài tập tương ứng.',
+  })
+  async createLessonPlan(
+    @CurrentUser('sub') trainerId: string,
+    @Body() dto: CreateWorkoutPlanDto,
+  ): Promise<WorkoutPlanDetailResponseDto> {
+    return this.workoutPlansService.createLessonPlan(trainerId, dto);
+  }
 }
+

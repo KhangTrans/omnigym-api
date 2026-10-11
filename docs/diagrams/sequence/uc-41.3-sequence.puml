@@ -1,0 +1,129 @@
+@startuml
+title UC-41.3: Create Lesson Plan
+
+actor "Trainer" as Actor
+participant "TrainerLessonPlanBuilder\n(/trainer/lesson-plans/create)" as Boundary
+participant "WorkoutPlansRouter\n(/api/workout-plans)" as Router
+participant "JwtAuthGuard" as JwtGuard
+participant "RolesGuard" as RolesGuard
+participant "ValidationPipe" as Pipe
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant "PrismaService" as Prisma
+database "Database\n(PostgreSQL)" as DB
+
+Actor -> Boundary : 1. Nhập thông tin giáo án (Tên, Mục tiêu, Thời lượng, Học viên),\nchọn bài tập từ thư viện & thiết lập thông số kỹ thuật (Hiệp, Lặp, Tạ, Nghỉ)\nNhấn "Lưu bản nháp" hoặc "Kích hoạt giáo án"
+activate Actor
+activate Boundary
+
+Boundary -> Router : 2. POST /api/workout-plans (CreateWorkoutPlanDto)\n[Authorization: Bearer <token>]
+activate Router
+
+Router -> JwtGuard : 3. canActivate(context) - Xác thực JWT Token
+activate JwtGuard
+
+alt Token không hợp lệ hoặc hết hạn [EX-01]
+    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
+    Router --> Boundary : 3.2. Trả về mã lỗi 401 Unauthorized
+    Boundary --> Actor : 3.3. Hiển thị thông báo phiên hết hạn & Chuyển hướng /login
+else Token hợp lệ
+    JwtGuard --> Router : 3.4. Cấp quyền truy cập (Gán user context)
+    deactivate JwtGuard
+
+    Router -> RolesGuard : 4. canActivate(context) - Kiểm tra vai trò Trainer
+    activate RolesGuard
+
+    alt Vai trò không phải TRAINER [EX-02]
+        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
+        Router --> Boundary : 4.2. Trả về mã lỗi 403 Forbidden
+        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền thực hiện chức năng này"
+    else Vai trò hợp lệ (TRAINER)
+        RolesGuard --> Router : 4.4. Cấp quyền thực thi
+        deactivate RolesGuard
+
+        Router -> Pipe : 5. transform(value) - Kiểm tra hợp lệ dữ liệu đầu vào
+        activate Pipe
+
+        alt Dữ liệu thiếu trường bắt buộc hoặc rỗng bài tập [EX-03]
+            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
+            Router --> Boundary : 5.2. Trả về thông báo lỗi chi tiết
+            Boundary --> Actor : 5.3. Hiển thị thông báo lỗi trên biểu mẫu
+        else Dữ liệu DTO hợp lệ
+            Pipe --> Router : 5.4. Trả về CreateWorkoutPlanDto đã chuẩn hóa
+            deactivate Pipe
+
+            Router -> Controller : 6. createLessonPlan(trainerId, dto)
+            activate Controller
+
+            Controller -> Service : 7. createLessonPlan(trainerId, dto)
+            activate Service
+
+            ' --- 7.1 Kiểm tra Trainer ---
+            Service -> Prisma : 8. trainer.findUnique({ where: { id: trainerId } })
+            activate Prisma
+            Prisma -> DB : 8.1. SELECT * FROM trainers WHERE trn_id = ?
+            activate DB
+            DB --> Prisma : 8.2. Bản ghi Trainer
+            deactivate DB
+            Prisma --> Service : 8.3. Trainer / null
+            deactivate Prisma
+
+            ' --- 7.2 Kiểm tra bài tập tồn tại ---
+            Service -> Prisma : 9. exercise.findMany({ where: { id: { in: exerciseIds } } })
+            activate Prisma
+            Prisma -> DB : 9.1. SELECT * FROM exercises WHERE ex_id IN (...)
+            activate DB
+            DB --> Prisma : 9.2. Danh sách bài tập hợp lệ
+            deactivate DB
+            Prisma --> Service : 9.3. Danh sách Exercises
+            deactivate Prisma
+
+            alt Có bài tập không tồn tại trong hệ thống [EX-04]
+                Service --> Controller : 9.4. Ném lỗi 400 Bad Request ("Bài tập không tồn tại")
+                Controller --> Router : 9.5. Phản hồi HTTP 400
+                Router --> Boundary : 9.6. Trả về mã lỗi 400
+                Boundary --> Actor : 9.7. Hiển thị thông báo lỗi bài tập không hợp lệ
+            else Tất cả bài tập hợp lệ
+                ' --- 7.3 Thực thi giao dịch Database $transaction ---
+                Service -> Prisma : 10. $transaction([BR-047 update, plan.create, details.createMany])
+                activate Prisma
+
+                Prisma -> DB : 10.1. BEGIN TRANSACTION
+                activate DB
+
+                opt Trạng thái là ACTIVE và có chỉ định học viên [BR-047: Plan Publishing]
+                    Prisma -> DB : 10.2. UPDATE workout_plans SET status = 'ARCHIVED'\nWHERE cus_id = ? AND status = 'ACTIVE'
+                    DB --> Prisma : 10.3. Xác nhận cập nhật lưu trữ giáo án cũ
+                end
+
+                Prisma -> DB : 10.4. INSERT INTO workout_plans (trn_id, cus_id, parent_plan_id, plan_name, goal, duration_weeks, version, status)\nVALUES (...)
+                DB --> Prisma : 10.5. Trả về newWorkoutPlan (plan_id)
+
+                Prisma -> DB : 10.6. INSERT INTO workout_plan_details (plan_id, day_of_week, ex_id, target_sets, target_reps, target_weight_kg, rest_seconds)\nVALUES (...)
+                DB --> Prisma : 10.7. Xác nhận chèn chi tiết bài tập
+
+                Prisma -> DB : 10.8. COMMIT TRANSACTION
+                deactivate DB
+
+                Prisma --> Service : 10.9. Hoàn tất giao dịch tạo giáo án
+                deactivate Prisma
+
+                Service --> Controller : 11. Trả về WorkoutPlanDetailResponseDto
+                deactivate Service
+
+                Controller --> Router : 12. Phản hồi HTTP 201 Created
+                deactivate Controller
+
+                Router --> Boundary : 13. Trả về dữ liệu JSON { statusCode: 201, data: newPlan }
+                deactivate Router
+
+                Boundary -> Boundary : 14. Hiển thị thông báo Toast thành công\nvà điều hướng về /trainer/lesson-plans
+                Boundary --> Actor : 15. Hiển thị giáo án mới trong danh mục
+                deactivate Boundary
+                deactivate Actor
+            end
+        end
+    end
+end
+
+@enduml

@@ -90,3 +90,104 @@ export class WorkoutPlanListResponseDto {
   @ApiPropertyOptional({ type: LessonPlanStatsDto })
   stats?: LessonPlanStatsDto;
 }
+
+export class ExerciseBasicDto {
+  @ApiProperty({ description: 'Mã bài tập' })
+  id: string;
+
+  @ApiProperty({ description: 'Tên bài tập' })
+  name: string;
+
+  @ApiProperty({ description: 'Nhóm cơ chính' })
+  muscleGroup: string;
+
+  @ApiPropertyOptional({ description: 'Dụng cụ tập luyện' })
+  equipment?: string | null;
+
+  @ApiPropertyOptional({ description: 'Đường dẫn video thị phạm' })
+  videoUrl?: string | null;
+}
+
+export class WorkoutPlanDetailItemResponseDto {
+  @ApiProperty({ description: 'Mã chi tiết giáo án (pld_id)' })
+  id: string;
+
+  @ApiProperty({ description: 'Thứ trong tuần hoặc thứ tự buổi (1-7)' })
+  dayOfWeek: number;
+
+  @ApiProperty({ description: 'Số hiệp tập' })
+  targetSets: number;
+
+  @ApiProperty({ description: 'Số lần lặp lại' })
+  targetReps: string;
+
+  @ApiPropertyOptional({ description: 'Mức tạ mục tiêu (kg)' })
+  targetWeightKg?: number | null;
+
+  @ApiPropertyOptional({ description: 'Thời gian nghỉ giữa hiệp (giây)' })
+  restSeconds?: number | null;
+
+  @ApiProperty({ description: 'Thông tin bài tập' })
+  exercise: ExerciseBasicDto;
+}
+
+export class WorkoutPlanFullDetailDto {
+  @ApiProperty({ description: 'Mã giáo án' })
+  id: string;
+
+  @ApiProperty({ description: 'Mã HLV sở hữu' })
+  trainerId: string;
+
+  @ApiProperty({ description: 'Tên giáo án' })
+  planName: string;
+
+  @ApiProperty({ description: 'Mục tiêu thể hình' })
+  goal: string;
+
+  @ApiProperty({ description: 'Thời lượng (tuần)' })
+  durationWeeks: number;
+
+  @ApiProperty({ description: 'Phiên bản' })
+  version: number;
+
+  @ApiProperty({ description: 'Cờ AI gợi ý' })
+  isAiGenerated: boolean;
+
+  @ApiProperty({ description: 'Trạng thái', enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'] })
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Mã giáo án gốc nếu là bản nâng cấp' })
+  parentPlanId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Thông tin học viên chỉ định' })
+  customer?: CustomerBasicDto | null;
+
+  @ApiProperty({ type: [WorkoutPlanDetailItemResponseDto] })
+  details: WorkoutPlanDetailItemResponseDto[];
+}
+
+export class WorkoutPlanDetailResponseDto {
+  @ApiProperty({ example: 201 })
+  statusCode: number;
+
+  @ApiProperty({ example: 'Tạo giáo án rèn luyện thành công.' })
+  message: string;
+
+  @ApiProperty({ type: WorkoutPlanFullDetailDto })
+  data: WorkoutPlanFullDetailDto;
+}
+
+export class TrainerCustomerOptionDto {
+  @ApiProperty({ description: 'Mã học viên (cus_id)' })
+  id: string;
+
+  @ApiProperty({ description: 'Họ và tên' })
+  fullName: string;
+
+  @ApiProperty({ description: 'Mã học viên' })
+  customerCode: string;
+
+  @ApiPropertyOptional({ description: 'Ảnh đại diện' })
+  avatarUrl?: string | null;
+}
+
