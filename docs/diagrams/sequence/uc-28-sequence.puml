@@ -1,0 +1,131 @@
+@startuml uc_28_sequence
+title UC-28: View Exercise Guides/Videos
+
+actor "Customer" as User
+participant "ClientExercisesPage" as Boundary
+participant "ExerciseDetailModal" as Modal
+participant "ExercisesRouter" as Router
+participant "ExerciseQueryDto" as DTO
+participant "ExercisesController" as Controller
+participant "ExercisesService" as Service
+participant ":ExerciseRepository" as Repo
+database "PostgreSQL Database" as DB
+
+== 1. Tra cứu & Lọc Danh mục Bài tập ==
+
+User -> Boundary : 1. Truy cập Thư viện bài tập & chọn bộ lọc
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/exercises (params)
+activate Router
+
+Router -> DTO : 3. new ExerciseQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Dữ liệu truy vấn không hợp lệ
+    DTO --> Router : 4.1. Trả về danh sách lỗi kiểm tra
+    Router --> Boundary : 4.2. 400 Bad Request
+    Boundary --> User : 4.3. Hiển thị thông báo tham số không hợp lệ
+end
+
+DTO --> Router : 5. Trả về DTO hợp lệ
+deactivate DTO
+
+Router -> Controller : 6. getExercises(queryDto)
+activate Controller
+
+Controller -> Service : 7. getExercises(queryDto)
+activate Service
+
+Service -> Service : 8. Xây dựng điều kiện lọc (whereClause) & Phân trang
+activate Service
+deactivate Service
+
+Service -> Repo : 9. findMany(where, skip, take) & count(where)
+activate Repo
+
+Repo -> DB : 10. Execute COUNT & SELECT Query (bảng exercises)
+activate DB
+DB --> Repo : 11. Return Result
+deactivate DB
+
+Repo --> Service : 12. Trả về danh sách bài tập & Tổng số bản ghi
+deactivate Repo
+
+Service -> Service : 13. Tính toán siêu dữ liệu phân trang (totalPages)
+activate Service
+deactivate Service
+
+alt Không tìm thấy bài tập phù hợp
+    Service --> Controller : 14. Trả về mảng rỗng (data: [], total: 0)
+    Controller --> Router : 15. 200 OK (Danh sách bài tập rỗng)
+    Router --> Boundary : 16. Chuyển tiếp phản hồi HTTP 200 OK
+    Boundary --> User : 17. Hiển thị trạng thái rỗng "Không tìm thấy bài tập phù hợp"
+else Có bài tập thỏa mãn điều kiện
+    Service --> Controller : 18. Trả về ExerciseListResponse (data, total, totalPages)
+    Controller --> Router : 19. 200 OK (ExerciseListResponse)
+    Router --> Boundary : 20. Chuyển tiếp phản hồi dữ liệu JSON
+    Boundary --> User : 21. Hiển thị lưới thẻ bài tập (Exercise Cards) & Phân trang
+end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
+
+== 2. Xem Chi tiết Kỹ thuật & Video Thị phạm Bài tập (Modal) ==
+
+User -> Boundary : 22. Nhấp vào thẻ bài tập
+activate User
+activate Boundary
+
+Boundary -> Modal : 23. Mở ExerciseDetailModal(exercise)
+activate Modal
+
+alt Modal hiển thị dữ liệu bài tập đã có
+    Modal -> Modal : 24. Phân tách hướng dẫn kỹ thuật (Tư thế, Nhịp thở, Lỗi sai)
+    activate Modal
+    deactivate Modal
+    alt Bài tập có video thị phạm hợp lệ
+        Modal --> User : 25. Trình chiếu Video CDN chuẩn & Hướng dẫn kỹ thuật
+    else Video lỗi kết nối hoặc chưa có video
+        Modal --> User : 26. Hiển thị thông báo thân thiện và hướng dẫn kỹ thuật văn bản
+    end
+else Cần nạp chi tiết bổ sung qua API
+    Modal -> Router : 27. GET /api/exercises/:id
+    activate Router
+    Router -> Controller : 28. getExerciseById(id)
+    activate Controller
+    Controller -> Service : 29. getExerciseById(id)
+    activate Service
+
+    Service -> Repo : 30. findUnique(id)
+    activate Repo
+    Repo -> DB : 31. Execute SELECT Query by Primary Key (id)
+    activate DB
+    DB --> Repo : 32. Return Result
+    deactivate DB
+    Repo --> Service : 33. Trả về bản ghi bài tập
+    deactivate Repo
+
+    Service --> Controller : 34. Trả về chi tiết bài tập (Exercise)
+    deactivate Service
+    Controller --> Router : 35. 200 OK (Exercise Detail)
+    deactivate Controller
+    Router --> Modal : 36. Chuyển tiếp dữ liệu bài tập
+    deactivate Router
+    Modal --> User : 37. Hiển thị video và toàn văn kỹ thuật trên Modal
+end
+
+User -> Modal : 38. Nhấp "Đóng cửa sổ"
+Modal --> Boundary : 39. Đóng Modal, giữ nguyên ngữ cảnh danh mục/buổi tập
+deactivate Modal
+deactivate Boundary
+deactivate User
+
+@enduml
