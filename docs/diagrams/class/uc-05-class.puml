@@ -3,77 +3,37 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS CLIENT PAGES ---
-class CoachesPage {
-    trainers: TrainerItem[]
-    loading: boolean
-    error: string | null
-    searchQuery: string
-    activeSpecialization: string
-    sortBy: string
-    selectedTrainer: TrainerItem | null
-    fetchTrainers(): Promise<void>
-    getInitials(name: string): string
-}
-
-' --- NEXT.JS BFF ROUTERS ---
-class TrainersRouter {
-    GET(request: Request): Promise<NextResponse>
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -_trainersController: TrainersController
+    +getPublicTrainers(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    trainersService: TrainersService
-    getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
-    getProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -_trainersService: TrainersService
+    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
-    getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
-    maskPhone(phone?: string | null): string
+    -_trainerRepository: TrainerRepository
+    -_logger: Logger
+    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    -maskPhone(phone?: string | null): string
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    trainer: TrainerDelegate
-    account: AccountDelegate
-    trainerCertificate: TrainerCertificateDelegate
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findMany(whereClause: object, orderBy: object): Promise<object[]>
 }
 
-' --- MODELS ---
-class Trainer <<Model>> {
-    id: string
-    fullName: string
-    specialization: string
-    experience_years: number
-    bio: string
-    approval_status: trainer_status_enum
-    ratingAvg: Decimal
-}
-
-class Account <<Model>> {
-    id: string
-    email: string
-    phone: string
-    avatarUrl: string
-    status: account_status_enum
-}
-
-class TrainerCertificate <<Model>> {
-    id: string
-    trainerId: string
-    certificate_name: string
-    issuingOrg: string
-    issueDate: Date
-    status: cert_status_enum
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class TrainerQueryDto <<DTO>> {
     search?: string
     specialization?: string
@@ -81,21 +41,21 @@ class TrainerQueryDto <<DTO>> {
     sortOrder?: SortOrder
 }
 
-class PublicTrainerCertificateDto <<DTO>> {
-    name: string
-    issuingOrg: string
+class PublicTrainerResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +avatarUrl?: string
+    +specialization: string
+    +experienceYears: number
+    +ratingAvg: number
+    +totalReviews: number
+    +bio?: string
+    +verifiedCertificates: PublicTrainerCertificateDto[]
 }
 
-class PublicTrainerResponseDto <<DTO>> {
-    id: string
-    fullName: string
-    avatarUrl?: string
-    specialization: string
-    experienceYears: number
-    ratingAvg: number
-    totalReviews: number
-    bio?: string
-    verifiedCertificates: PublicTrainerCertificateDto[]
+class PublicTrainerCertificateDto <<DTO>> {
+    +name: string
+    +issuingOrg: string
 }
 
 ' --- ENUMS ---
@@ -110,37 +70,20 @@ enum SortOrder <<enumeration>> {
     DESC
 }
 
-enum trainer_status_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
-enum cert_status_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
 ' --- RELATIONSHIPS ---
-CoachesPage ..> TrainersRouter : Calls Next.js BFF GET /api/trainers
-TrainersRouter ..> TrainersController : Proxies to NestJS GET /api/trainers
-TrainersController --> TrainersService : Injects
-TrainersService --> PrismaService : Injects
-PrismaService --> Trainer : Queries
-PrismaService --> Account : Joins
-PrismaService --> TrainerCertificate : Joins
+TrainersRouter --> TrainersController : invokes
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainerRepository : queries data
 
-Trainer --> trainer_status_enum : Has
-TrainerCertificate --> cert_status_enum : Has
+TrainersRouter ..> TrainerQueryDto
+TrainersRouter ..> PublicTrainerResponseDto
+TrainersController ..> TrainerQueryDto
+TrainersController ..> PublicTrainerResponseDto
+TrainersService ..> TrainerQueryDto
+TrainersService ..> PublicTrainerResponseDto
 
-TrainersController ..> TrainerQueryDto : Validates query
-TrainersController ..> PublicTrainerResponseDto : Returns
-TrainersService ..> TrainerQueryDto : Receives
-TrainersService ..> PublicTrainerResponseDto : Maps & returns
-
-PublicTrainerResponseDto *-- "0..*" PublicTrainerCertificateDto : Aggregates
-TrainerQueryDto --> TrainerSortBy : Uses
-TrainerQueryDto --> SortOrder : Uses
+PublicTrainerResponseDto *-- PublicTrainerCertificateDto
+TrainerQueryDto ..> TrainerSortBy
+TrainerQueryDto ..> SortOrder
 
 @enduml
