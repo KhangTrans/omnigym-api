@@ -5,17 +5,15 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS UI PAGES & COMPONENTS ---
 class TrainerProfilePage {
-    -profile: TrainerProfileData
     -selectedCert: TrainerCertificateDto
     -loading: boolean
     -error: string
-    -lightboxImage: Object
     +handleViewCertDetail(cert: TrainerCertificateDto): void
     +closeCertModal(): void
-    +setLightboxImage(image: Object): void
 }
 
 ' --- ROUTERS ---
@@ -70,13 +68,13 @@ class TrainerCertificate <<Model>> {
     +issueDate: DateTime
     +expiryDate: DateTime
     +status: cert_status_enum
-    +reviewedBy: String
+    +mgr_id: String
 }
 
 class Manager <<Model>> {
-    +id: String
+    +mgr_id: String
     +fullName: String
-    +phone: String
+    +managerCode: String
 }
 
 enum cert_status_enum {
@@ -93,8 +91,8 @@ TrainersService --> TrainerRepository
 TrainerRepository --> TrainerCertificate
 TrainerRepository --> Manager
 
-Trainer "1" -- "0..*" TrainerCertificate
-TrainerCertificate "0..*" -- "0..1" Manager
+Trainer *-- TrainerCertificate
+Manager -- TrainerCertificate
 
 TrainerCertificate ..> cert_status_enum
 

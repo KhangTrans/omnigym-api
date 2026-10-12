@@ -5,6 +5,7 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS PAGES ---
 class ProfilePage {
@@ -45,7 +46,6 @@ class CloudinaryService <<Service>> {
 ' --- REPOSITORIES ---
 class UserRepository <<Repository>> {
     -user: User
-    +findById(id: string): Promise<User | null>
     +findByPhone(phone: string): Promise<User | null>
     +updateProfileTransaction(id: string, data: object): Promise<User>
 }

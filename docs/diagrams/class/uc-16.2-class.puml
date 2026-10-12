@@ -5,6 +5,7 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS PAGES ---
 class ProfilePage {
@@ -39,7 +40,7 @@ class AuthService <<Service>> {
 ' --- REPOSITORIES ---
 class UserRepository <<Repository>> {
     -user: User
-    +findById(id: string): Promise<User | null>
+    +findUserProfile(userId: string): Promise<User | null>
 }
 
 ' --- MODELS ---

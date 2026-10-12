@@ -5,6 +5,7 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS PAGES ---
 class TrainerProfilePage {
@@ -34,10 +35,7 @@ class TrainersService <<Service>> {
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
     -prisma: PrismaService
-    +findTrainerProfileById(id: string): Promise<Trainer | null>
-    +countCompletedSessions(trainerId: string): Promise<number>
-    +countActiveClients(trainerId: string): Promise<number>
-    +findActivePTPackages(): Promise<Package[]>
+    +findTrainerProfile(trainerId: string): Promise<object>
 }
 
 ' --- MODELS ---
@@ -196,10 +194,10 @@ TrainerRepository ..> Package
 TrainerRepository ..> CustomerPackage
 TrainerRepository ..> WorkoutSession
 
-Account "1" -- "1" Trainer
-Trainer "1" *-- "0..*" TrainerCertificate
-Trainer "1" o-- "0..*" WorkoutSession
-Trainer "1" o-- "0..*" CustomerPackage
+Account -- Trainer
+Trainer *-- TrainerCertificate
+Trainer o-- WorkoutSession
+Trainer o-- CustomerPackage
 
 Account ..> AccountStatus
 Trainer ..> TrainerStatus

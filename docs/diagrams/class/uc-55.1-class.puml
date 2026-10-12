@@ -5,15 +5,13 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS UI COMPONENTS ---
 class TrainerDetailModal {
-    -activeTab: string
-    -previewImage: object
     -isApproveOpen: boolean
     -isRejectOpen: boolean
     -rejectReason: string
-    -rejectError: string
     -isSubmitting: boolean
     +handleApproveConfirm(): Promise<void>
     +handleRejectConfirm(): Promise<void>
@@ -46,7 +44,6 @@ class MailService <<Service>> {
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
     -prisma: PrismaService
-    +findById(trainerId: string): Promise<Trainer | null>
     +rejectTrainerTransaction(trainerId: string, reason: string): Promise<object>
     +approveTrainerTransaction(trainerId: string, verifiedMgrId: string): Promise<object>
 }
@@ -125,8 +122,8 @@ TrainerRepository --> TrainerCertificate
 TrainerRepository --> Account
 TrainerRepository ..> Manager
 
-Trainer "1" *-- "0..*" TrainerCertificate
-Account "1" -- "1" Trainer
+Trainer *-- TrainerCertificate
+Account -- Trainer
 
 Trainer ..> trainer_status_enum
 TrainerCertificate ..> cert_status_enum
