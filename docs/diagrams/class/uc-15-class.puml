@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class ChangePasswordPage {
@@ -16,16 +17,10 @@ class ChangePasswordPage {
     showToast(message: string, type: string): void
 }
 
-' --- ROUTERS ---
-class AuthRouter <<Router>> {
-    _authController: AuthController
-    putChangePassword(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
     _authService: AuthService
-    changePassword(dto: ChangePasswordDto, userId: string): Promise<ApiResponseDto>
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
 }
 
 ' --- SERVICES ---
@@ -53,15 +48,13 @@ class ApiResponseDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-ChangePasswordPage ..> AuthRouter : invokes PUT /api/auth/change-password
-AuthRouter --> AuthController : invokes
+ChangePasswordPage ..> AuthController : invokes POST /api/auth/change-password
 AuthController --> AuthService : delegates
 AuthService --> AccountRepository : persists data
 
-AuthRouter ..> ChangePasswordDto
-AuthController ..> ChangePasswordDto
-AuthController ..> ApiResponseDto
-AuthService ..> ChangePasswordDto
-AuthService ..> ApiResponseDto
+AuthController ..> ChangePasswordDto : validates
+AuthController ..> ApiResponseDto : returns
+AuthService ..> ChangePasswordDto : receives
+AuthService ..> ApiResponseDto : maps & returns
 
 @enduml
