@@ -42,7 +42,9 @@ deactivate Service
 Service -> Repo : 8. createCustomerPackageAndTransaction(PENDING)
 activate Repo
 Repo -> DB : 9. Execute INSERT customer_packages & payment_transactions
+activate DB
 DB --> Repo : 10. Return Result
+deactivate DB
 Repo --> Service : 11. Return Created Records
 deactivate Repo
 
@@ -56,7 +58,9 @@ alt PayOS Gateway Error / Timeout
     Service -> Repo : 12.2. cancelCustomerPackageAndTransaction(CANCELLED)
     activate Repo
     Repo -> DB : 12.3. Execute UPDATE status = CANCELLED
+    activate DB
     DB --> Repo : 12.4. Return Result
+    deactivate DB
     Repo --> Service : 12.5. Return Cancelled Records
     deactivate Repo
 
@@ -71,7 +75,9 @@ else PayOS Link Generated Successfully
     Service -> Repo : 14. updateTransactionRef(pay_id, paymentLinkId)
     activate Repo
     Repo -> DB : 15. Execute UPDATE payment_transactions
+    activate DB
     DB --> Repo : 16. Return Result
+    deactivate DB
     Repo --> Service : 17. Return Updated Transaction
     deactivate Repo
 
