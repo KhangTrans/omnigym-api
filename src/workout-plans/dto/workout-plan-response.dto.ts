@@ -21,14 +21,13 @@ export class WorkoutPlanListItemDto {
   @ApiProperty({ description: 'Tên giáo án tập luyện' })
   planName: string;
 
-  @ApiProperty({ description: 'Mục tiêu thể hình (Tăng cơ, Giảm mỡ, Săn chắc, v.v.)' })
+  @ApiProperty({
+    description: 'Mục tiêu thể hình (Tăng cơ, Giảm mỡ, Săn chắc, v.v.)',
+  })
   goal: string;
 
   @ApiProperty({ description: 'Thời lượng giáo án tính theo số tuần' })
   durationWeeks: number;
-
-  @ApiProperty({ description: 'Phiên bản giáo án (v1, v2, ...)' })
-  version: number;
 
   @ApiProperty({ description: 'Cờ đánh dấu giáo án do AI đề xuất' })
   isAiGenerated: boolean;
@@ -42,7 +41,9 @@ export class WorkoutPlanListItemDto {
   @ApiProperty({ description: 'Số buổi tập được thiết kế mỗi tuần' })
   daysPerWeek: number;
 
-  @ApiPropertyOptional({ description: 'Thông tin học viên được chỉ định giáo án' })
+  @ApiPropertyOptional({
+    description: 'Thông tin học viên được chỉ định giáo án',
+  })
   customer?: CustomerBasicDto | null;
 }
 
@@ -147,13 +148,13 @@ export class WorkoutPlanFullDetailDto {
   @ApiProperty({ description: 'Thời lượng (tuần)' })
   durationWeeks: number;
 
-  @ApiProperty({ description: 'Phiên bản' })
-  version: number;
-
   @ApiProperty({ description: 'Cờ AI gợi ý' })
   isAiGenerated: boolean;
 
-  @ApiProperty({ description: 'Trạng thái', enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'] })
+  @ApiProperty({
+    description: 'Trạng thái',
+    enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'],
+  })
   status: string;
 
   @ApiPropertyOptional({ description: 'Mã giáo án gốc nếu là bản nâng cấp' })
@@ -189,5 +190,14 @@ export class TrainerCustomerOptionDto {
 
   @ApiPropertyOptional({ description: 'Ảnh đại diện' })
   avatarUrl?: string | null;
-}
 
+  @ApiProperty({
+    description: 'Trạng thái học viên đã có giáo án ACTIVE hay chưa',
+  })
+  hasActivePlan: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Tên giáo án ACTIVE hiện tại của học viên (nếu có)',
+  })
+  currentPlanName?: string | null;
+}

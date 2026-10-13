@@ -1,5 +1,5 @@
 @startuml
-title UC-41.3: Create Lesson Plan - Class Diagram
+title UC-41.3: Create Master Lesson Plan - Class Diagram
 hide circle
 
 skinparam classAttributeIconSize 0
@@ -14,15 +14,15 @@ class TrainerLessonPlanCreate <<React Page>> {
 
 class PlanBuilder <<React Component>> {
   planName: string
-  customerId: string
   goal: string
   durationWeeks: number
   days: PlanDay[]
   exercisesList: ExerciseOption[]
-  customersList: CustomerOption[]
+  active: number
   isSubmitting: boolean
+  errors: Record<string, string>
   loadData(): Promise<void>
-  handleSubmitPlan(targetStatus: string): Promise<void>
+  handleSavePlan(targetStatus: string): Promise<void>
   parseDayOfWeek(dayStr: string, index: number): number
 }
 
@@ -31,7 +31,6 @@ TrainerLessonPlanCreate ..> PlanBuilder : embeds
 ' --- NEXT.JS API ROUTE PROXY ---
 class WorkoutPlansRouter <<Route Handler>> {
   POST(request: Request): Promise<Response>
-  GET(request: Request): Promise<Response>
 }
 
 PlanBuilder ..> WorkoutPlansRouter : "HTTP POST /api/workout-plans"
@@ -53,8 +52,6 @@ class ValidationPipe <<Pipe>> {
 class WorkoutPlansController <<Controller>> {
   workoutPlansService: WorkoutPlansService
   createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
-  getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
-  getMyCustomers(trainerId: string): Promise<TrainerCustomerOptionDto[]>
 }
 
 WorkoutPlansRouter ..> WorkoutPlansController : forwards to
@@ -67,14 +64,13 @@ class CreateWorkoutPlanDto <<DTO>> {
   planName: string {1..100 chars, mandatory}
   goal: string {1..100 chars, mandatory}
   durationWeeks?: number {1..52, default 4}
-  customerId?: string {UUID v4}
   parentPlanId?: string {UUID v4, BR-046}
   status?: plan_status_enum {DRAFT, ACTIVE, default DRAFT}
   details: CreateWorkoutPlanDetailDto[] {min 1 item}
 }
 
 class CreateWorkoutPlanDetailDto <<DTO>> {
-  dayOfWeek: number {1..7}
+  dayOfWeek: number {2..8}
   exerciseId: string {UUID v4, mandatory}
   targetSets: number {min 1, mandatory}
   targetReps: string {max 20 chars, mandatory}
@@ -94,7 +90,6 @@ class WorkoutPlanFullDetailDto <<DTO>> {
   planName: string
   goal: string
   durationWeeks: number
-  version: number
   isAiGenerated: boolean
   status: plan_status_enum
   parentPlanId?: string
@@ -127,13 +122,6 @@ class CustomerBasicDto <<DTO>> {
   avatarUrl?: string
 }
 
-class TrainerCustomerOptionDto <<DTO>> {
-  id: string
-  fullName: string
-  customerCode: string
-  avatarUrl?: string
-}
-
 CreateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
 WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
@@ -148,13 +136,10 @@ class WorkoutPlansService <<Injectable Service>> {
   prisma: PrismaService
   logger: Logger
   createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
-  getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
-  getTrainerCustomers(trainerId: string): Promise<TrainerCustomerOptionDto[]>
 }
 
 class PrismaService <<Service>> {
   trainer: Object
-  customer: Object
   exercise: Object
   workoutPlan: Object
   workout_plan_details: Object
@@ -168,12 +153,11 @@ WorkoutPlansService --> PrismaService : injects
 class WorkoutPlan <<Prisma Model>> {
   id: UUID [PK]
   trainerId: UUID [FK -> Trainer.id]
-  cus_id: UUID [FK -> Customer.id]
+  cus_id: UUID [FK -> Customer.id, NULL cho giáo án mẫu]
   parent_plan_id: UUID [FK -> WorkoutPlan.id]
   plan_name: VARCHAR(100)
   goal: VARCHAR(100)
   durationWeeks: INT
-  version: INT
   is_ai_generated: BOOLEAN
   status: plan_status_enum
 }
@@ -181,7 +165,7 @@ class WorkoutPlan <<Prisma Model>> {
 class workout_plan_details <<Prisma Model>> {
   pld_id: UUID [PK]
   plan_id: UUID [FK -> WorkoutPlan.id]
-  day_of_week: INT
+  day_of_week: INT (2..8)
   ex_id: UUID [FK -> Exercise.id]
   target_sets: INT
   target_reps: VARCHAR(20)
@@ -194,49 +178,10 @@ class Exercise <<Prisma Model>> {
   name: VARCHAR(100)
   muscle_group: VARCHAR(50)
   equipment: VARCHAR(50)
-  level: VARCHAR(50)
   videoUrl: VARCHAR(255)
-  isCustom: BOOLEAN
 }
 
-class Trainer <<Prisma Model>> {
-  id: UUID [PK, FK -> Account.id]
-  fullName: VARCHAR(100)
-  specialization: VARCHAR(100)
-}
-
-class Customer <<Prisma Model>> {
-  id: UUID [PK, FK -> Account.id]
-  fullName: VARCHAR(100)
-  customerCode: VARCHAR(50)
-}
-
-WorkoutPlan "1" *-- "0..*" workout_plan_details : "contains"
-workout_plan_details "0..*" --> "1" Exercise : "references"
-Trainer "1" --> "0..*" WorkoutPlan : "creates"
-Customer "0..1" --> "0..*" WorkoutPlan : "assigned to"
-WorkoutPlan "0..1" <-- "0..*" WorkoutPlan : "parent_plan_id (BR-046)"
-
-PrismaService ..> WorkoutPlan : manages
-PrismaService ..> workout_plan_details : manages
-
-' --- ENUMS ---
-enum plan_status_enum {
-  DRAFT
-  ACTIVE
-  ARCHIVED
-}
-
-enum Role {
-  TRAINER
-  CUSTOMER
-  STAFF
-  MANAGER
-  SYSTEM_ADMIN
-}
-
-WorkoutPlan --> plan_status_enum : status
-CreateWorkoutPlanDto --> plan_status_enum : status
-RolesGuard ..> Role : checks
+WorkoutPlan "1" *-- "many" workout_plan_details : contains
+Exercise "1" -- "many" workout_plan_details : referenced by
 
 @enduml

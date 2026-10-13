@@ -128,7 +128,8 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy Huấn luyện viên, học viên hoặc bài tập tương ứng.',
+    description:
+      'Không tìm thấy Huấn luyện viên, học viên hoặc bài tập tương ứng.',
   })
   async createLessonPlan(
     @CurrentUser('sub') trainerId: string,
@@ -147,7 +148,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem chi tiết giáo án rèn luyện (UC-41.2: View Lesson Plan Detail)',
+    summary:
+      'Xem chi tiết giáo án rèn luyện (UC-41.2: View Lesson Plan Detail)',
     description:
       'Huấn luyện viên chọn xem nội dung chi tiết của một giáo án bài tập. Hệ thống hiển thị danh sách các bài tập trong từng buổi, số hiệp (sets), số lần lặp (reps), mức tạ gợi ý và thời gian nghỉ giữa các hiệp.',
   })
@@ -158,7 +160,8 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Mã giáo án không phải UUID hợp lệ hoặc không có quyền truy cập.',
+    description:
+      'Mã giáo án không phải UUID hợp lệ hoặc không có quyền truy cập.',
   })
   @ApiResponse({
     status: 401,
@@ -179,4 +182,3 @@ export class WorkoutPlansController {
     return this.workoutPlansService.getLessonPlanDetail(trainerId, planId);
   }
 }
-

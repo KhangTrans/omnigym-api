@@ -10,7 +10,8 @@ export enum PlanStatusQueryEnum {
 
 export class WorkoutPlanQueryDto {
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo tên giáo án, mục tiêu hoặc tên học viên',
+    description:
+      'Từ khóa tìm kiếm theo tên giáo án, mục tiêu hoặc tên học viên',
   })
   @IsOptional()
   @IsString()
@@ -25,7 +26,8 @@ export class WorkoutPlanQueryDto {
   status?: PlanStatusQueryEnum;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo mục tiêu thể hình (Tăng cơ, Giảm mỡ, Phục hồi, v.v.)',
+    description:
+      'Lọc theo mục tiêu thể hình (Tăng cơ, Giảm mỡ, Phục hồi, v.v.)',
   })
   @IsOptional()
   @IsString()

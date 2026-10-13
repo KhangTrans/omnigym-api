@@ -19,7 +19,8 @@ import { plan_status_enum } from '@prisma/client';
 
 export class CreateWorkoutPlanDetailDto {
   @ApiProperty({
-    description: 'Thứ trong tuần hoặc thứ tự buổi tập (2: Thứ 2, ..., 7: Thứ 7, 8: Chủ nhật)',
+    description:
+      'Thứ trong tuần hoặc thứ tự buổi tập (2: Thứ 2, ..., 7: Thứ 7, 8: Chủ nhật)',
     example: 2,
     minimum: 2,
     maximum: 8,
@@ -96,7 +97,8 @@ export class CreateWorkoutPlanDto {
   goal: string;
 
   @ApiPropertyOptional({
-    description: 'Thời lượng giáo án tính theo số tuần (1 - 52 tuần, mặc định: 4)',
+    description:
+      'Thời lượng giáo án tính theo số tuần (1 - 52 tuần, mặc định: 4)',
     example: 8,
     default: 4,
   })
@@ -138,7 +140,8 @@ export class CreateWorkoutPlanDto {
   status?: plan_status_enum;
 
   @ApiProperty({
-    description: 'Danh sách các chi tiết bài tập được sắp xếp theo từng buổi tập',
+    description:
+      'Danh sách các chi tiết bài tập được sắp xếp theo từng buổi tập',
     type: [CreateWorkoutPlanDetailDto],
   })
   @IsArray({ message: 'Danh sách bài tập (details) phải là một mảng' })
@@ -146,4 +149,3 @@ export class CreateWorkoutPlanDto {
   @Type(() => CreateWorkoutPlanDetailDto)
   details: CreateWorkoutPlanDetailDto[];
 }
-

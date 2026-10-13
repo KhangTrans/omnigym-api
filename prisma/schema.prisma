@@ -299,7 +299,6 @@ model WorkoutPlan {
   plan_name            String                 @db.VarChar(100)
   goal                 String                 @db.VarChar(100)
   durationWeeks        Int                    @default(4) @map("duration_weeks")
-  version              Int                    @default(1)
   is_ai_generated      Boolean                @default(false)
   status               plan_status_enum       @default(ACTIVE)
   workout_plan_details workout_plan_details[]

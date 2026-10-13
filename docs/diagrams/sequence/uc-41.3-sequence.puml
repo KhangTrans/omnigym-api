@@ -1,5 +1,5 @@
 @startuml
-title UC-41.3: Create Lesson Plan
+title UC-41.3: Create Master Lesson Plan (Tạo Khung Giáo Án Mẫu)
 
 actor "Trainer" as Actor
 participant "TrainerLessonPlanBuilder\n(/trainer/lesson-plans/create)" as Boundary
@@ -12,7 +12,7 @@ participant "WorkoutPlansService" as Service
 participant "PrismaService" as Prisma
 database "Database\n(PostgreSQL)" as DB
 
-Actor -> Boundary : 1. Nhập thông tin giáo án (Tên, Mục tiêu, Thời lượng, Học viên),\nchọn bài tập từ thư viện & thiết lập thông số kỹ thuật (Hiệp, Lặp, Tạ, Nghỉ)\nNhấn "Lưu bản nháp" hoặc "Kích hoạt giáo án"
+Actor -> Boundary : 1. Nhập thông tin khung giáo án mẫu (Tên, Mục tiêu, Thời lượng),\nchọn bài tập từ thư viện & thiết lập thông số kỹ thuật (Hiệp, Lặp, Tạ, Nghỉ)\nNhấn "Lưu bản nháp" hoặc "Kích hoạt giáo án"
 activate Actor
 activate Boundary
 
@@ -47,7 +47,7 @@ else Token hợp lệ
         alt Dữ liệu thiếu trường bắt buộc hoặc rỗng bài tập [EX-03]
             Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
             Router --> Boundary : 5.2. Trả về thông báo lỗi chi tiết
-            Boundary --> Actor : 5.3. Hiển thị thông báo lỗi trên biểu mẫu
+            Boundary --> Actor : 5.3. Hiển thị viền đỏ và thông báo lỗi trên biểu mẫu
         else Dữ liệu DTO hợp lệ
             Pipe --> Router : 5.4. Trả về CreateWorkoutPlanDto đã chuẩn hóa
             deactivate Pipe
@@ -84,31 +84,26 @@ else Token hợp lệ
                 Router --> Boundary : 9.6. Trả về mã lỗi 400
                 Boundary --> Actor : 9.7. Hiển thị thông báo lỗi bài tập không hợp lệ
             else Tất cả bài tập hợp lệ
-                ' --- 7.3 Thực thi giao dịch Database $transaction ---
-                Service -> Prisma : 10. $transaction([BR-047 update, plan.create, details.createMany])
+                ' --- 7.3 Thực thi giao dịch Database $transaction tạo khung giáo án mẫu ---
+                Service -> Prisma : 10. $transaction([workoutPlan.create, workout_plan_details.createMany])
                 activate Prisma
 
                 Prisma -> DB : 10.1. BEGIN TRANSACTION
                 activate DB
 
-                opt Trạng thái là ACTIVE và có chỉ định học viên [BR-047: Plan Publishing]
-                    Prisma -> DB : 10.2. UPDATE workout_plans SET status = 'ARCHIVED'\nWHERE cus_id = ? AND status = 'ACTIVE'
-                    DB --> Prisma : 10.3. Xác nhận cập nhật lưu trữ giáo án cũ
-                end
+                Prisma -> DB : 10.2. INSERT INTO workout_plans (trn_id, cus_id, parent_plan_id, plan_name, goal, duration_weeks, version, status)\nVALUES (trainerId, NULL, parentPlanId, planName, goal, durationWeeks, version, status)
+                DB --> Prisma : 10.3. Trả về newWorkoutPlan (plan_id)
 
-                Prisma -> DB : 10.4. INSERT INTO workout_plans (trn_id, cus_id, parent_plan_id, plan_name, goal, duration_weeks, version, status)\nVALUES (...)
-                DB --> Prisma : 10.5. Trả về newWorkoutPlan (plan_id)
+                Prisma -> DB : 10.4. INSERT INTO workout_plan_details (plan_id, day_of_week, ex_id, target_sets, target_reps, target_weight_kg, rest_seconds)\nVALUES (...)
+                DB --> Prisma : 10.5. Xác nhận chèn danh sách chi tiết bài tập
 
-                Prisma -> DB : 10.6. INSERT INTO workout_plan_details (plan_id, day_of_week, ex_id, target_sets, target_reps, target_weight_kg, rest_seconds)\nVALUES (...)
-                DB --> Prisma : 10.7. Xác nhận chèn chi tiết bài tập
-
-                Prisma -> DB : 10.8. COMMIT TRANSACTION
+                Prisma -> DB : 10.6. COMMIT TRANSACTION
                 deactivate DB
 
-                Prisma --> Service : 10.9. Hoàn tất giao dịch tạo giáo án
+                Prisma --> Service : 10.7. Hoàn tất giao dịch tạo khung giáo án mẫu
                 deactivate Prisma
 
-                Service --> Controller : 11. Trả về WorkoutPlanDetailResponseDto
+                Service --> Controller : 11. Trả về WorkoutPlanDetailResponseDto (Khung giáo án mẫu)
                 deactivate Service
 
                 Controller --> Router : 12. Phản hồi HTTP 201 Created
@@ -118,12 +113,12 @@ else Token hợp lệ
                 deactivate Router
 
                 Boundary -> Boundary : 14. Hiển thị thông báo Toast thành công\nvà điều hướng về /trainer/lesson-plans
-                Boundary --> Actor : 15. Hiển thị giáo án mới trong danh mục
-                deactivate Boundary
-                deactivate Actor
+                Boundary --> Actor : 15. Chuyển về màn hình danh sách giáo án
             end
         end
     end
 end
 
+deactivate Boundary
+deactivate Actor
 @enduml

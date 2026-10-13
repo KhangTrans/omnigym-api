@@ -91,7 +91,7 @@ export class WorkoutPlansService {
           where,
           skip,
           take: limit,
-          orderBy: [{ version: 'desc' }, { plan_name: 'asc' }],
+          orderBy: [{ plan_name: 'asc' }],
           include: {
             customers: {
               include: {
@@ -132,7 +132,6 @@ export class WorkoutPlansService {
         planName: plan.plan_name,
         goal: plan.goal,
         durationWeeks: plan.durationWeeks,
-        version: plan.version,
         isAiGenerated: plan.is_ai_generated,
         status: plan.status,
         daysPerWeek,
@@ -196,25 +195,19 @@ export class WorkoutPlansService {
       );
     }
 
-    // 3. Kiểm tra tính hợp lệ của học viên (nếu có chỉ định)
-    if (dto.customerId) {
-      const customer = await this.prisma.customer.findUnique({
-        where: { id: dto.customerId },
-      });
-      if (!customer) {
-        throw new NotFoundException(
-          'Không tìm thấy học viên được chỉ định trong hệ thống.',
-        );
-      }
-    }
-
-    // 4. Kiểm tra tính hợp lệ của tất cả bài tập được chọn
+    // 3. Kiểm tra tính hợp lệ của tất cả bài tập được chọn
     const exerciseIds = Array.from(
       new Set(dto.details.map((d) => d.exerciseId)),
     );
     const existingExercises = await this.prisma.exercise.findMany({
       where: { id: { in: exerciseIds } },
-      select: { id: true, name: true, muscle_group: true, equipment: true, videoUrl: true },
+      select: {
+        id: true,
+        name: true,
+        muscle_group: true,
+        equipment: true,
+        videoUrl: true,
+      },
     });
 
     if (existingExercises.length !== exerciseIds.length) {
@@ -225,31 +218,28 @@ export class WorkoutPlansService {
       );
     }
 
-    // 5. Xử lý quy tắc phiên bản BR-046 (Plan Versioning)
-    let version = 1;
-    if (dto.parentPlanId) {
-      const parentPlan = await this.prisma.workoutPlan.findUnique({
-        where: { id: dto.parentPlanId },
+    // 4. Kiểm tra học viên nếu được chỉ định trực tiếp
+    let targetCustomer: any = null;
+    if (dto.customerId) {
+      targetCustomer = await this.prisma.customer.findUnique({
+        where: { id: dto.customerId },
       });
-      if (!parentPlan) {
+      if (!targetCustomer) {
         throw new NotFoundException(
-          'Không tìm thấy giáo án gốc được chỉ định để nâng cấp phiên bản.',
+          'Không tìm thấy học viên được chỉ định trong hệ thống.',
         );
       }
-      if (parentPlan.trainerId !== trainerId) {
-        throw new BadRequestException(
-          'Bạn không có quyền kế thừa từ giáo án của Huấn luyện viên khác.',
-        );
-      }
-      version = (parentPlan.version || 1) + 1;
     }
 
+    // 5. Thiết lập trạng thái
     const targetStatus = dto.status || plan_status_enum.DRAFT;
 
     // 6. Thực thi giao dịch cơ sở dữ liệu ($transaction)
+    // - Nếu cus_id = null: Khung giáo án mẫu (Master Template)
+    // - Nếu cus_id != null: Giáo án trực tiếp cho học viên
     const createdPlan = await this.prisma.$transaction(async (tx) => {
-      // BR-047: Nếu xuất bản kích hoạt (status = ACTIVE) cho học viên cụ thể,
-      // tự động chuyển tất cả giáo án ACTIVE trước đó của học viên này sang ARCHIVED
+      // BR-047: Nếu kích hoạt (ACTIVE) cho một học viên cụ thể,
+      // tự động chuyển toàn bộ giáo án ACTIVE trước đó của học viên này sang ARCHIVED
       if (targetStatus === plan_status_enum.ACTIVE && dto.customerId) {
         await tx.workoutPlan.updateMany({
           where: {
@@ -260,9 +250,6 @@ export class WorkoutPlansService {
             status: plan_status_enum.ARCHIVED,
           },
         });
-        this.logger.log(
-          `BR-047: Đã tự động lưu trữ (ARCHIVED) các giáo án cũ của học viên ${dto.customerId}`,
-        );
       }
 
       // Tạo bản ghi giáo án chính trong bảng workout_plans
@@ -270,11 +257,10 @@ export class WorkoutPlansService {
         data: {
           trainerId,
           cus_id: dto.customerId || null,
-          parent_plan_id: dto.parentPlanId || null,
+          parent_plan_id: null,
           plan_name: dto.planName.trim(),
           goal: dto.goal.trim(),
           durationWeeks: dto.durationWeeks || 4,
-          version,
           is_ai_generated: false,
           status: targetStatus,
         },
@@ -326,7 +312,6 @@ export class WorkoutPlansService {
       planName: createdPlan.plan_name,
       goal: createdPlan.goal,
       durationWeeks: createdPlan.durationWeeks,
-      version: createdPlan.version,
       isAiGenerated: createdPlan.is_ai_generated,
       status: createdPlan.status,
       parentPlanId: createdPlan.parent_plan_id,
@@ -355,12 +340,22 @@ export class WorkoutPlansService {
       })),
     };
 
+    let successMessage = 'Lưu bản nháp khung giáo án mẫu thành công.';
+    if (dto.customerId) {
+      successMessage =
+        targetStatus === plan_status_enum.ACTIVE
+          ? `Kích hoạt giáo án rèn luyện thành công cho học viên ${targetCustomer?.fullName || ''}.`
+          : `Lưu bản nháp giáo án thành công cho học viên ${targetCustomer?.fullName || ''}.`;
+    } else {
+      successMessage =
+        targetStatus === plan_status_enum.ACTIVE
+          ? 'Tạo khung giáo án mẫu thành công và sẵn sàng áp dụng.'
+          : 'Lưu bản nháp khung giáo án mẫu thành công.';
+    }
+
     return {
       statusCode: 201,
-      message:
-        targetStatus === plan_status_enum.ACTIVE
-          ? 'Kích hoạt giáo án rèn luyện mới thành công.'
-          : 'Lưu bản nháp giáo án rèn luyện thành công.',
+      message: successMessage,
       data: responseData,
     };
   }
@@ -390,7 +385,16 @@ export class WorkoutPlansService {
       orderBy: { start_date: 'desc' },
     });
 
-    const customerMap = new Map<string, TrainerCustomerOptionDto>();
+    const customerMap = new Map<
+      string,
+      {
+        id: string;
+        fullName: string;
+        customerCode: string;
+        avatarUrl: string | null;
+      }
+    >();
+
     for (const pkg of packages) {
       if (pkg.customers && !customerMap.has(pkg.customers.id)) {
         customerMap.set(pkg.customers.id, {
@@ -402,7 +406,52 @@ export class WorkoutPlansService {
       }
     }
 
-    return Array.from(customerMap.values());
+    const customerIds = Array.from(customerMap.keys());
+    if (customerIds.length === 0) {
+      return [];
+    }
+
+    // Tra cứu danh sách giáo án ACTIVE hiện tại của từng học viên
+    const activePlans = await this.prisma.workoutPlan.findMany({
+      where: {
+        cus_id: { in: customerIds },
+        status: plan_status_enum.ACTIVE,
+      },
+      select: {
+        cus_id: true,
+        plan_name: true,
+      },
+    });
+
+    const activePlanMap = new Map<string, string>();
+    for (const p of activePlans) {
+      if (p.cus_id) {
+        activePlanMap.set(p.cus_id, p.plan_name);
+      }
+    }
+
+    // Ghép dữ liệu và ưu tiên đưa học viên CHƯA CÓ GIÁO ÁN lên đầu
+    const result: TrainerCustomerOptionDto[] = Array.from(
+      customerMap.values(),
+    ).map((c) => {
+      const currentPlan = activePlanMap.get(c.id);
+      return {
+        id: c.id,
+        fullName: c.fullName,
+        customerCode: c.customerCode,
+        avatarUrl: c.avatarUrl,
+        hasActivePlan: !!currentPlan,
+        currentPlanName: currentPlan || null,
+      };
+    });
+
+    // Sắp xếp: Chưa có giáo án (hasActivePlan === false) lên trước
+    return result.sort((a, b) => {
+      if (a.hasActivePlan === b.hasActivePlan) {
+        return a.fullName.localeCompare(b.fullName);
+      }
+      return a.hasActivePlan ? 1 : -1;
+    });
   }
 
   /**
@@ -453,7 +502,6 @@ export class WorkoutPlansService {
       planName: plan.plan_name,
       goal: plan.goal,
       durationWeeks: plan.durationWeeks,
-      version: plan.version,
       isAiGenerated: plan.is_ai_generated,
       status: plan.status,
       parentPlanId: plan.parent_plan_id,
@@ -489,4 +537,3 @@ export class WorkoutPlansService {
     };
   }
 }
-
