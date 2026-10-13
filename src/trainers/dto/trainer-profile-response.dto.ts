@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class TrainerCertificateDto {
   @ApiProperty({ example: 'b8b3db20-21a4-4ca8-9584-c8c3683f3e1a' })
@@ -24,6 +24,9 @@ export class TrainerCertificateDto {
 
   @ApiProperty({ example: 'APPROVED' })
   status: string;
+
+  @ApiPropertyOptional({ example: 'Nguyễn Hoàng Nam', nullable: true })
+  reviewedBy?: string | null;
 }
 
 export class TrainerReviewDto {
@@ -64,8 +67,8 @@ export class TrainerPackageDto {
   @ApiProperty({ example: 90 })
   durationDays: number;
 
-  @ApiProperty({ example: 24 })
-  totalSessions: number;
+  @ApiProperty({ example: 24, nullable: true })
+  totalSessions: number | null;
 }
 
 export class TrainerProfileResponseDto {
@@ -102,14 +105,30 @@ export class TrainerProfileResponseDto {
   @ApiProperty({ example: 'APPROVED' })
   approvalStatus: string;
 
+  @ApiPropertyOptional({ example: '001099012345', nullable: true })
+  identityNumber?: string | null;
+
+  @ApiPropertyOptional({
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_front.jpg',
+    nullable: true,
+  })
+  identityCardFront?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_back.jpg',
+    nullable: true,
+  })
+  identityCardBack?: string | null;
+
   @ApiProperty({
     example: 4.8,
     description: 'BR-011: Điểm đánh giá trung bình',
   })
   ratingAvg: number;
 
-  @ApiProperty({ example: 126 })
-  reviewCount: number;
+  @ApiPropertyOptional({ example: 126 })
+  reviewCount?: number;
 
   @ApiProperty({
     example: 164,
@@ -135,9 +154,9 @@ export class TrainerProfileResponseDto {
   })
   packages: TrainerPackageDto[];
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: [TrainerReviewDto],
     description: 'Đánh giá gần đây từ học viên',
   })
-  reviews: TrainerReviewDto[];
+  reviews?: TrainerReviewDto[];
 }

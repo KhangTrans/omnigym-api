@@ -1,0 +1,101 @@
+@startuml uc_55_5_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerScheduleView {
+    selectedRange: DateRange
+    scheduleData: AdminTrainerScheduleResponse | null
+    loading: boolean
+    fetchSchedules(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    _trainersService: TrainersService
+    getTrainerSchedules(query: AdminTrainerScheduleQueryDto): Promise<AdminTrainerScheduleResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    _trainerRepository: TrainerRepository
+    getTrainerSchedules(query: AdminTrainerScheduleQueryDto): Promise<AdminTrainerScheduleResponseDto>
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    _prisma: PrismaService
+    findTrainerScheduleData(start: Date, end: Date, trainerId?: string, status?: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class AdminTrainerScheduleQueryDto <<DTO>> {
+    startDate?: string
+    endDate?: string
+    trainerId?: string
+    status?: string
+    timeSlot?: string
+    search?: string
+}
+
+class AdminTrainerScheduleResponseDto <<DTO>> {
+    timeRange: TimeRangeDto
+    kpi: TrainerScheduleKpiDto
+    densityHeatmap: HeatmapSlotDto[]
+    trainerWorkloads: TrainerWorkloadDto[]
+    sessions: TrainerSessionDto[]
+}
+
+class TrainerScheduleKpiDto <<DTO>> {
+    totalSessions: number
+    completedSessions: number
+    totalTeachingHours: number
+    activeTrainersCount: number
+    peakHour: string | null
+}
+
+class HeatmapSlotDto <<DTO>> {
+    date: string
+    timeSlot: string
+    sessionCount: number
+    densityLevel: string
+}
+
+class TrainerWorkloadDto <<DTO>> {
+    trainerId: string
+    fullName: string
+    sessionCount: number
+    totalHours: number
+}
+
+class TrainerSessionDto <<DTO>> {
+    id: string
+    trainerId: string
+    trainerName: string
+    customerName: string
+    startTime: Date
+    endTime: Date
+    status: string
+}
+
+' --- RELATIONSHIPS ---
+TrainerScheduleView ..> TrainersController : invokes GET /api/trainers/admin/schedules
+TrainersController --> TrainersService : delegates business logic
+TrainersService --> TrainerRepository : queries data
+
+TrainersController ..> AdminTrainerScheduleQueryDto : validates
+TrainersController ..> AdminTrainerScheduleResponseDto : returns
+TrainersService ..> AdminTrainerScheduleQueryDto : receives
+TrainersService ..> AdminTrainerScheduleResponseDto : maps & returns
+
+AdminTrainerScheduleResponseDto *-- TrainerScheduleKpiDto
+AdminTrainerScheduleResponseDto *-- HeatmapSlotDto
+AdminTrainerScheduleResponseDto *-- TrainerWorkloadDto
+AdminTrainerScheduleResponseDto *-- "0..*" TrainerSessionDto
+
+@enduml

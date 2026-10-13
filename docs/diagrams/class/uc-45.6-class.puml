@@ -1,0 +1,154 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS PAGES ---
+class AdminExerciseCreatePage {
+    name: string
+    muscleGroup: string
+    equipment: string
+    level: string
+    steps: string
+    breathing: string
+    commonErrors: string
+    videoUrl: string
+    videoFile: File
+    videoPreviewUrl: string
+    isUploadingVideo: boolean
+    uploadProgress: number
+    isSubmitting: boolean
+    fieldErrors: Record<string, string>
+    handleVideoSelect(e: ChangeEvent): Promise<void>
+    handleRemoveVideo(): void
+    validateForm(): boolean
+    handleSubmit(e: FormEvent): Promise<void>
+}
+
+class AdminExercisesPage {
+    exercises: ExerciseItem[]
+    isLoading: boolean
+    search: string
+    selectedMuscle: string
+    selectedEquipment: string
+    currentPage: number
+    totalPages: number
+    totalCount: number
+    fetchExercises(): Promise<void>
+    handleOpenDetail(exercise: ExerciseItem): void
+    handleCloseDetail(): void
+}
+
+' --- ROUTERS ---
+class ExercisesRouter <<Router>> {
+    exercisesController: ExercisesController
+    postUploadVideo(req: Request, res: Response): Promise<void> // POST /api/exercises/upload-video
+    postExercise(req: Request, res: Response): Promise<void>    // POST /api/exercises
+    getExercises(req: Request, res: Response): Promise<void>    // GET /api/exercises
+    getExerciseById(req: Request, res: Response): Promise<void> // GET /api/exercises/:id
+}
+
+' --- CONTROLLERS ---
+class ExercisesController <<Controller>> {
+    exercisesService: ExercisesService
+    uploadVideo(file?: UploadedMulterFile, dto?: UploadExerciseVideoDto): Promise<{ videoUrl: string }>
+    createExercise(dto: CreateExerciseDto, userId: string): Promise<Exercise>
+    getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; page: number; limit: number; totalPages: number }>
+    getExerciseById(id: string): Promise<Exercise>
+}
+
+' --- SERVICES ---
+class ExercisesService <<Service>> {
+    prisma: PrismaService
+    cloudinaryService: CloudinaryService
+    logger: Logger
+    createExercise(dto: CreateExerciseDto, managerAccountId: string): Promise<Exercise>
+    uploadExerciseVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<{ videoUrl: string }>
+    getExercises(query: ExerciseQueryDto): Promise<any>
+    getExerciseById(id: string): Promise<Exercise>
+}
+
+class CloudinaryService <<Service>> {
+    configService: ConfigService
+    logger: Logger
+    uploadImage(fileData: string, folder?: string): Promise<string>
+    uploadVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<string>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    exercise: ExerciseDelegate
+    account: AccountDelegate
+}
+
+' --- MODELS ---
+class Exercise <<Model>> {
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string
+    videoUrl: string
+    instruction: string
+    isCustom: boolean
+    acc_id: string
+}
+
+class Account <<Model>> {
+    id: string
+    email: string
+    phone: string
+    passwordHash: string
+    avatarUrl: string
+    status: account_status_enum
+    createdAt: Date
+}
+
+' --- DTOs ---
+class CreateExerciseDto <<DTO>> {
+    name: string
+    muscle_group: string
+    equipment?: string
+    level?: string
+    videoUrl?: string
+    instruction: string
+}
+
+class UploadExerciseVideoDto <<DTO>> {
+    video: string
+    folder?: string
+}
+
+class ExerciseQueryDto <<DTO>> {
+    search?: string
+    muscle_group?: string
+    equipment?: string
+    isCustom?: string
+    page?: number
+    limit?: number
+}
+
+' --- RELATIONSHIPS ---
+AdminExerciseCreatePage --> ExercisesRouter
+AdminExercisesPage --> ExercisesRouter
+AdminExerciseCreatePage ..> CreateExerciseDto
+AdminExerciseCreatePage ..> UploadExerciseVideoDto
+AdminExercisesPage ..> ExerciseQueryDto
+
+ExercisesRouter --> ExercisesController
+ExercisesController --> ExercisesService
+ExercisesController ..> CreateExerciseDto
+ExercisesController ..> UploadExerciseVideoDto
+ExercisesController ..> ExerciseQueryDto
+
+ExercisesService --> CloudinaryService
+ExercisesService --> PrismaService
+ExercisesService ..> CreateExerciseDto
+ExercisesService ..> ExerciseQueryDto
+ExercisesService ..> Exercise
+
+PrismaService ..> Exercise
+PrismaService ..> Account
+Exercise --> Account : "belongs to (acc_id)"
+
+@enduml

@@ -1,51 +1,80 @@
-@startuml uc-04-sequence
-autonumber
-skinparam backgroundColor #FFFFFF
-skinparam handwritten false
-skinparam shadowing false
-skinparam roundcorner 8
-skinparam defaultFontName Arial
-skinparam sequenceMessageAlign center
+@startuml
+title UC-04: View Package Detail
 
-actor "Khách vãng lai / Hội viên\n(Guest / Customer)" as User #LightBlue
-boundary "Web Browser\n(Next.js Client)" as Frontend #LightGreen
-control "API Proxy Route\n(/api/packages/[id])" as Proxy #Wheat
-control "PackagesController\n(NestJS)" as Controller #LightPink
-participant "PackagesService" as Service #Orange
-database "PostgreSQL\n(Supabase DB)" as DB #LightCyan
+actor "Guest / Customer" as User
+participant "PackageDetailPage" as Boundary
+participant "PackagesRouter" as Router
+participant "PackagesController" as Controller
+participant "PackagesService" as Service
+participant "PackageRepository" as Repo
+participant "Package" as Model
+database "Database" as DB
 
-User -> Frontend : 1. Bấm "Chi tiết" hoặc "Đăng ký" tại thẻ gói tập (/goi-tap)
-activate Frontend
+User -> Boundary : 1. Click "Chi tiết" / Navigate to Package Detail
+activate User
+activate Boundary
 
-Frontend -> Proxy : 2. GET /api/packages/{packageId}
-activate Proxy
+Boundary -> Router : 2. GET /api/packages/{packageId}
+activate Router
 
-Proxy -> Controller : 3. GET /api/packages/{packageId}
-activate Controller
+Router -> Router : 3. Execute ValidationPipe (ParseUUIDPipe)
+activate Router
+deactivate Router
 
-Controller -> Service : 4. getPackageById(packageId)
-activate Service
-
-Service -> DB : 5. prisma.package.findUnique({ where: { id: packageId } })
-activate DB
-DB --> Service : 6. Trả về bản ghi gói tập (hoặc null)
-deactivate DB
-
-alt Bản ghi không tồn tại hoặc isActive == false (EX-01)
-    Service --> Controller : 7. Trả về null
-    Controller --> Proxy : 8. HTTP 404 Not Found
-    Proxy --> Frontend : 9. HTTP 404
-    Frontend --> User : 10. Hiển thị thông báo "Gói thẻ không tồn tại hoặc đã ngừng mở bán"
-else Bản ghi hợp lệ và isActive == true
-    Service -> Service : 11. Trích xuất 100% dữ liệu thực tế do Admin cấu hình\n(description, benefits, facilityPrivileges, termsAndPolicies)
-    Service --> Controller : 12. Trả về PackageDetailResponseDto
-    deactivate Service
-    Controller --> Proxy : 13. HTTP 200 OK (JSON dữ liệu chi tiết gói)
-    deactivate Controller
-    Proxy --> Frontend : 14. HTTP 200 OK
-    deactivate Proxy
-    Frontend --> User : 15. Render giao diện chi tiết gói tập (/goi-tap/[id])
-    deactivate Frontend
+opt [Invalid UUID]
+    Router --> Boundary : 3.1. Return 400 Bad Request
+    Boundary --> User : 3.1.1. Display Invalid ID Error
 end
 
+Router -> Controller : 4. getPackageDetail(id)
+activate Controller
+Controller -> Service : 5. getPackageById(id)
+activate Service
+
+Service -> Repo : 6. findUnique({ where: { id } })
+activate Repo
+Repo -> Model : 7. Query Package By ID
+activate Model
+Model -> DB : 8. Execute Select Query
+activate DB
+DB --> Model : 9. Return Matching Record / Null
+deactivate DB
+Model --> Repo : 10. Return Package Record / Null
+deactivate Model
+Repo --> Service : 11. Return Existing Package / Null
+deactivate Repo
+
+Service -> Service : 12. Evaluate Package Status (pkg && pkg.isActive)
+activate Service
+deactivate Service
+
+alt [Package Not Found or Inactive]
+    Service --> Controller : 12.1. Return null
+    deactivate Service
+    Controller -> Controller : 12.1.1. Throw NotFoundException ("Gói tập không tồn tại hoặc đã ngừng phát hành")
+    activate Controller
+    deactivate Controller
+    Controller --> Router : 12.1.2. Return 404 Not Found
+    deactivate Controller
+    Router --> Boundary : 12.1.3. Forward 404 Error Response
+    deactivate Router
+    Boundary --> User : 12.1.4. Display "Gói thẻ không tồn tại hoặc đã ngừng mở bán"
+    deactivate Boundary
+    deactivate User
+
+else [Package Exists & Active]
+    Service -> Service : 12.2. Extract Package Details & Format Duration
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 12.3. Return PackageDetailResponseDto
+    deactivate Service
+    Controller --> Router : 12.4. Return 200 OK (PackageDetailResponseDto)
+    deactivate Controller
+    Router --> Boundary : 12.5. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 12.6. Render Package Detail View
+    deactivate Boundary
+    deactivate User
+end
 @enduml

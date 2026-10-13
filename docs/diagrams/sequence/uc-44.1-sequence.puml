@@ -1,0 +1,90 @@
+@startuml uc_44_1_sequence
+title UC-44.1: View Certificates List
+
+actor "Trainer" as User
+participant "TrainerProfilePage" as Boundary
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "TrainerRepository" as Repo
+participant "TrainerCertificate" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Click "Hồ sơ của tôi"
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/trainers/certificates
+activate Router
+
+Router -> Controller : 3. getCertificates(userId)
+activate Controller
+
+Controller -> Service : 4. getTrainerCertificates(userId)
+activate Service
+
+Service -> Repo : 5. findById(userId)
+activate Repo
+
+Repo -> Model : 6. Query Trainer Record By ID
+activate Model
+
+Model -> DB : 7. Execute SELECT Query
+activate DB
+DB --> Model : 8. Return Trainer Record / Null
+deactivate DB
+
+Model --> Repo : 9. Return Trainer Entity / Null
+deactivate Model
+
+Repo --> Service : 10. Return Existing Trainer / Null
+deactivate Repo
+
+Service -> Service : 11. Check Trainer Profile Existence
+activate Service
+deactivate Service
+
+alt EX-01: Trainer Profile Not Found
+    Service --> Controller : 11.1. Throw NotFoundException\n("Không tìm thấy thông tin HLV")
+    Controller --> Router : 11.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
+    Router --> Boundary : 11.1.2. Forward 404 Error Response
+    Boundary --> User : 11.1.3. Display Error Alert\n("Không tìm thấy thông tin HLV")
+    deactivate Boundary
+    deactivate User
+
+else Trainer Profile Found
+    Service -> Repo : 11.2. findCertificatesByTrainerId(userId)
+    activate Repo
+
+    Repo -> Model : 11.2.1. Query Certificate Records\nBy Trainer ID
+    activate Model
+
+    Model -> DB : 11.2.2. Execute SELECT Query
+    activate DB
+    DB --> Model : 11.2.3. Return Certificate Records
+    deactivate DB
+
+    Model --> Repo : 11.2.4. Return Certificate Entity List
+    deactivate Model
+
+    Repo --> Service : 11.2.5. Return Certificate Entity List
+    deactivate Repo
+
+    Service -> Service : 11.2.6. Map to TrainerCertificateDto[]\n(id, name, issuer, dates, status)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 11.2.7. Return TrainerCertificateDto[]
+    deactivate Service
+
+    Controller --> Router : 11.2.8. Return 200 OK\n(TrainerCertificateDto[])
+    deactivate Controller
+
+    Router --> Boundary : 11.2.9. Forward 200 OK Response
+    deactivate Router
+
+    Boundary --> User : 11.2.10. Render Certificates List with Badges\n& Scanned Thumbnails
+    deactivate Boundary
+    deactivate User
+end
+@enduml

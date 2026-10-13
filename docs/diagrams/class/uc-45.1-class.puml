@@ -1,0 +1,128 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS PAGES & COMPONENTS (FRONTEND) ---
+class TrainerExercises {
+    exercises: ExerciseItem[]
+    isLoading: boolean
+    totalCount: number
+    standardCount: number
+    withVideoCount: number
+    search: string
+    selectedMuscle: string
+    selectedEquipment: string
+    selectedLevel: string
+    refreshKey: number
+    fetchExercises(): Promise<void>
+}
+
+class AdminExercisesPage {
+    exercises: ExerciseItem[]
+    isLoading: boolean
+    search: string
+    selectedMuscle: string
+    selectedEquipment: string
+    selectedLevel: string
+    currentPage: number
+    totalPages: number
+    totalCount: number
+    standardCount: number
+    withVideoCount: number
+    viewMode: string
+    refreshKey: number
+    fetchExercises(): void
+}
+
+class TrainerExerciseDetail {
+    exercise: ExerciseDetailData
+    isLoading: boolean
+    fetchDetail(): Promise<void>
+}
+
+' --- ROUTERS ---
+class ExercisesRouter <<Router>> {
+    exercisesController: ExercisesController
+    getExercises(req: Request, res: Response): Promise<void>    // GET /api/exercises
+    getExerciseById(req: Request, res: Response): Promise<void> // GET /api/exercises/:id
+}
+
+' --- CONTROLLERS ---
+class ExercisesController <<Controller>> {
+    exercisesService: ExercisesService
+    getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; standardCount: number; withVideoCount: number; page: number; limit: number; totalPages: number }>
+    getExerciseById(id: string): Promise<Exercise>
+}
+
+' --- SERVICES ---
+class ExercisesService <<Service>> {
+    prisma: PrismaService
+    logger: Logger
+    getExercises(query: ExerciseQueryDto): Promise<{ data: Exercise[]; total: number; standardCount: number; withVideoCount: number; page: number; limit: number; totalPages: number }>
+    getExerciseById(id: string): Promise<Exercise>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PrismaService <<Service>> {
+    exercise: ExerciseDelegate
+}
+
+' --- MODELS ---
+class Exercise <<Model>> {
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string | null
+    level: string | null
+    videoUrl: string | null
+    instruction: string | null
+    isCustom: boolean
+    acc_id: string | null
+}
+
+' --- DTOs ---
+class ExerciseQueryDto <<DTO>> {
+    search?: string
+    muscle_group?: string
+    equipment?: string
+    level?: string
+    isCustom?: string
+    page?: number
+    limit?: number
+}
+
+class ExerciseItem <<DTO>> {
+    id: string
+    name: string
+    muscle_group: string
+    equipment: string | null
+    level?: string | null
+    videoUrl: string | null
+    instruction: string | null
+    isCustom: boolean
+    acc_id: string | null
+}
+
+' --- RELATIONSHIPS ---
+TrainerExercises --> ExercisesRouter
+AdminExercisesPage --> ExercisesRouter
+TrainerExerciseDetail --> ExercisesRouter
+
+TrainerExercises ..> ExerciseQueryDto
+TrainerExercises ..> ExerciseItem
+AdminExercisesPage ..> ExerciseQueryDto
+AdminExercisesPage ..> ExerciseItem
+
+ExercisesRouter --> ExercisesController
+ExercisesController --> ExercisesService
+ExercisesController ..> ExerciseQueryDto
+
+ExercisesService --> PrismaService
+ExercisesService ..> ExerciseQueryDto
+ExercisesService ..> Exercise
+
+PrismaService ..> Exercise
+
+@enduml

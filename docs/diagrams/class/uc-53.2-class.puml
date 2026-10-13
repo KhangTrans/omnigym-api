@@ -1,0 +1,106 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- ROUTERS ---
+class PackagesRouter <<Router>> {
+    packagesController: PackagesController
+    getMembershipPackageDetail(req: Request, res: Response): Promise<void> // GET /api/packages/membership/:id
+}
+
+' --- CONTROLLERS ---
+class PackagesController <<Controller>> {
+    packagesService: PackagesService
+    getMembershipPackageDetail(id: string): Promise<MembershipPackageDetailResponseDto>
+}
+
+' --- SERVICES ---
+class PackagesService <<Service>> {
+    prisma: PrismaService
+    logger: Logger
+    getMembershipPackageDetail(id: string): Promise<MembershipPackageDetailResponseDto>
+}
+
+' --- REPOSITORIES ---
+class PackageRepository <<Repository>> {
+    repository: Repository<Package>
+    findFirst(params: object): Promise<Package | null>
+}
+
+' --- MODELS ---
+class Package {
+    id: string
+    name: string
+    type: package_type_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
+    createdAt: Date
+    updatedAt: Date
+}
+
+class CustomerPackage {
+    id: string
+    customerId: string
+    packageId: string
+    status: customer_package_status_enum
+    startDate: Date
+    endDate: Date
+}
+
+' --- DTOs ---
+class MembershipPackageDetailResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: MembershipPackageItemDto
+}
+
+class MembershipPackageItemDto <<DTO>> {
+    id: string
+    name: string
+    type: string
+    price: number
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: string[]
+    facilityPrivileges?: string[]
+    soldCount: number
+    activeCount: number
+}
+
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+enum customer_package_status_enum <<enumeration>> {
+    ACTIVE
+    EXPIRED
+    CANCELLED
+}
+
+' --- RELATIONSHIPS ---
+PackagesRouter --> PackagesController
+PackagesController --> PackagesService
+PackagesService --> PackageRepository
+PackageRepository --> Package
+
+Package "1" *-- "0..*" CustomerPackage
+Package --> package_type_enum
+CustomerPackage --> customer_package_status_enum
+
+PackagesRouter ..> MembershipPackageDetailResponseDto
+PackagesController ..> MembershipPackageDetailResponseDto
+PackagesService ..> MembershipPackageDetailResponseDto
+MembershipPackageDetailResponseDto *-- MembershipPackageItemDto
+
+@enduml

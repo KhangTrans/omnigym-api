@@ -1,0 +1,86 @@
+@startuml uc_13_2_sequence
+title UC-13.2: Login by Google OAuth
+
+actor "Guest / Member" as User
+participant "LoginPage" as Boundary
+participant "AuthController" as Controller
+participant "GoogleLoginDto" as DTO
+participant "AuthService" as Service
+participant "Google OAuth API" as GoogleAPI
+participant ":AccountRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Sign in with Google" & Authorize
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Receive Google idToken from Google SDK
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 2. POST /api/auth/google (GoogleLoginDto)
+activate Controller
+
+Controller -> DTO : 3. new GoogleLoginDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. googleLogin(GoogleLoginDto)
+activate Service
+
+' Xác thực Google ID Token
+Service -> GoogleAPI : 7. verifyIdToken(idToken)
+activate GoogleAPI
+GoogleAPI --> Service : 8. Return Payload (email, name) / Null
+deactivate GoogleAPI
+
+alt [Token Invalid or Expired]
+    Service --> Controller : 8.1. Throw UnauthorizedException ("Token Google không hợp lệ")
+    Controller --> Boundary : 8.2. Return 401 Unauthorized
+    Boundary --> User : 8.3. Display Google Auth Error Alert
+else [Token Valid]
+    Service -> Repo : 9. findAccountByEmail(email)
+    activate Repo
+    Repo -> DB : 10. Query Account by Email
+    activate DB
+    DB --> Repo : 11. Return Result
+    deactivate DB
+    Repo --> Service : 12. Return Result
+    deactivate Repo
+
+    alt [Account Not Found (Auto-Register New Google Account)]
+        Service -> Repo : 13. createGoogleAccountTransaction(email, fullName)
+        activate Repo
+        Repo -> DB : 14. Insert Account & Customer
+        activate DB
+        DB --> Repo : 15. Account Created
+        deactivate DB
+        Repo --> Service : 16. Return New Account Profile
+        deactivate Repo
+    end
+
+    Service -> Service : 17. Generate JWT AccessToken & RefreshToken
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 18. Return LoginResponseDto (tokens, user)
+    deactivate Service
+    Controller --> Boundary : 19. Return 200 OK (LoginResponseDto)
+    deactivate Controller
+    Boundary --> User : 20. Store Tokens in LocalStorage / Cookie & Redirect to Dashboard
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

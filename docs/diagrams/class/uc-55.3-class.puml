@@ -1,0 +1,106 @@
+@startuml uc_55_3_class
+title UC-55.3: View Trainers List - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS PAGES ---
+class AdminTrainersPage {
+  trainers: AdminTrainerItem[]
+  isLoading: boolean
+  search: string
+  approvalFilter: string
+  currentPage: number
+  fetchTrainers(): Promise<void>
+  handleRefresh(): void
+}
+
+' --- CONTROLLERS ---
+class TrainersController {
+  trainersService: TrainersService
+  getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+}
+
+' --- GUARDS ---
+class JwtAuthGuard {
+  canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard {
+  canActivate(context: ExecutionContext): boolean
+}
+
+' --- SERVICES ---
+class TrainersService {
+  prisma: PrismaService
+  getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+}
+
+' --- MODELS ---
+class Trainer {
+  id: String
+  fullName: String
+  specialization: String
+  experience_years: Int
+  bio: String
+  ratingAvg: Decimal
+  approval_status: trainer_status_enum
+}
+
+class Account {
+  id: String
+  email: String
+  phone: String
+  avatarUrl: String
+  status: account_status_enum
+  createdAt: DateTime
+}
+
+' --- DTOs ---
+class AdminTrainerQueryDto {
+  search: string
+  approvalStatus: string
+  page: number
+  limit: number
+}
+
+class AdminTrainerListResponseDto {
+  trainers: AdminTrainerItemDto[]
+  pagination: AdminTrainerPaginationDto
+}
+
+class AdminTrainerItemDto {
+  id: string
+  fullName: string
+  email: string
+  phone: string
+  avatarUrl: string
+  specialization: string
+  experienceYears: number
+  ratingAvg: number
+  approvalStatus: string
+  verifiedCertificatesCount: number
+}
+
+class AdminTrainerPaginationDto {
+  page: number
+  limit: number
+  totalItems: number
+  totalPages: number
+}
+
+' --- RELATIONSHIPS ---
+AdminTrainersPage ..> TrainersController : "HTTP GET /api/trainers/admin"
+TrainersController ..> JwtAuthGuard : "Guarded by"
+TrainersController ..> RolesGuard : "Guarded by"
+TrainersController --> TrainersService : "Invokes"
+TrainersController ..> AdminTrainerQueryDto : "Receives"
+TrainersController ..> AdminTrainerListResponseDto : "Returns"
+TrainersService ..> AdminTrainerListResponseDto : "Constructs"
+TrainersService ..> Trainer : "Queries"
+TrainersService ..> Account : "Queries"
+Trainer "1" -- "1" Account : "Extends ISA"
+
+@enduml

@@ -1,0 +1,139 @@
+@startuml uc_11_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+
+' --- NEXT.JS CLIENT PAGES ---
+class RegisterTrainerPage {
+    fullName: string
+    email: string
+    phone: string
+    password: string
+    specialization: string
+    experienceYears: number
+    bio: string
+    certificates: CertificateItem[]
+    isEmailVerified: boolean
+    isKycVerified: boolean
+    loading: boolean
+    handleSubmit(e: FormEvent): Promise<void>
+    goToStep(step: number): void
+    handleCertFile(id: string, e: ChangeEvent): Promise<void>
+    uploadImage(file: File, folder: string): Promise<string>
+}
+
+' --- ROUTERS ---
+class TrainerRouter <<Router>> {
+    _trainerController: TrainersController
+    postRegister(req: Request, res: Response): Promise<void>
+    postSendOtp(req: Request, res: Response): Promise<void>
+    postVerifyOtp(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    _trainersService: TrainersService
+    registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    _trainerRepository: TrainerRepository
+    _mailService: MailService
+    _redisService: RedisService
+    _cloudinaryService: CloudinaryService
+    registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+}
+
+class MailService <<Service>> {
+    sendTrainerApplicationConfirmationMail(email: string, fullName: string): Promise<void>
+}
+
+class RedisService <<Service>> {
+    get(key: string): Promise<any>
+    set(key: string, value: any, ttl?: number): Promise<void>
+    del(key: string): Promise<void>
+}
+
+class CloudinaryService <<Service>> {
+    uploadImage(fileData: string, folder: string): Promise<string>
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    _prisma: PrismaService
+    findAccountByEmail(email: string): Promise<any>
+    findAccountByPhone(phone: string): Promise<any>
+    createTrainerAccountTransaction(accountData: any, trainerData: any, certsData: any[]): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RegisterTrainerDto <<DTO>> {
+    fullName: string
+    email: string
+    phone: string
+    password: string
+    otp?: string
+    specialization?: string
+    experience_years?: number
+    bio?: string
+    avatarUrl?: string
+    identity_number?: string
+    identity_card_front?: string
+    identity_card_back?: string
+    certificates: CreateTrainerCertificateDto[]
+}
+
+class CreateTrainerCertificateDto <<DTO>> {
+    certificate_name: string
+    issuingOrg: string
+    certificate_url?: string
+    issueDate: string
+    expiryDate?: string
+}
+
+class RegisterTrainerResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- ENUMS ---
+enum AccountStatus <<enumeration>> {
+    UNVERIFIED
+    ACTIVE
+    LOCKED
+}
+
+enum TrainerApprovalStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum CertificateStatus <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+' --- RELATIONSHIPS ---
+RegisterTrainerPage ..> TrainerRouter : calls POST /api/trainers/register
+TrainerRouter --> TrainersController : invokes
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainerRepository : persists data
+TrainersService --> MailService : dispatches confirmation email
+TrainersService --> RedisService : verifies OTP & cache
+TrainersService --> CloudinaryService : uploads images
+
+TrainerRouter ..> RegisterTrainerDto
+TrainersController ..> RegisterTrainerDto
+TrainersController ..> RegisterTrainerResponseDto
+TrainersService ..> RegisterTrainerDto
+TrainersService ..> RegisterTrainerResponseDto
+RegisterTrainerDto *-- "1..*" CreateTrainerCertificateDto
+
+@enduml

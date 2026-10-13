@@ -3,168 +3,86 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam defaultFontName Arial
-skinparam defaultFontSize 12
-skinparam roundCorner 8
 
-title Class Diagram - UC-53.4: Update Membership Package
-
-' --- NEXT.JS UI & ROUTERS ---
-package "Frontend (Next.js App Router)" {
-    class "AdminMembershipsPage" {
-        - packages: MembershipPackage[]
-        - editPackageId: string | null
-        - isEditModalOpen: boolean
-        + fetchPackages(): Promise<void>
-        + handleOpenEditModal(id: string): void
-    }
-
-    class "EditMembershipPackageModal" {
-        - packageId: string | null
-        - name: string
-        - price: number | ""
-        - durationDays: number | ""
-        - isActive: boolean
-        - description: string
-        - availableBenefits: string[]
-        - availableZones: string[]
-        - selectedBenefits: string[]
-        - selectedPrivileges: string[]
-        - isSubmitting: boolean
-        + handleSubmit(e: FormEvent): Promise<void>
-        + handlePriceChange(e: ChangeEvent): void
-        + toggleBenefit(item: string): void
-        + togglePrivilege(item: string): void
-    }
-
-    interface "MembershipPackage" {
-        + id: string
-        + name: string
-        + type: string
-        + price: string | number
-        + durationDays: number
-        + totalSessions: number
-        + isActive: boolean
-        + description?: string | null
-        + benefits?: string[]
-        + facilityPrivileges?: string[]
-        + soldCount?: number
-        + activeCount?: number
-    }
-
-    class "MembershipIdRouteHandler" {
-        + GET(request: NextRequest, context: { params }): Promise<Response>
-        + PUT(request: NextRequest, context: { params }): Promise<Response>
-    }
+' --- ROUTERS ---
+class PackagesRouter <<Router>> {
+    packagesController: PackagesController
+    updateMembershipPackage(req: Request, res: Response): Promise<void> // PUT /api/packages/membership/:id
 }
 
-' --- NESTJS BACKEND ---
-package "Backend (NestJS API)" {
-    package "Guards & Security" {
-        class "JwtAuthGuard" {
-            + canActivate(context: ExecutionContext): boolean | Promise<boolean>
-        }
+' --- CONTROLLERS ---
+class PackagesController <<Controller>> {
+    packagesService: PackagesService
+    updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId: string): Promise<UpdateMembershipPackageResponseDto>
+}
 
-        class "RolesGuard" {
-            + canActivate(context: ExecutionContext): boolean
-        }
+' --- SERVICES ---
+class PackagesService <<Service>> {
+    prisma: PrismaService
+    logger: Logger
+    updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId?: string): Promise<UpdateMembershipPackageResponseDto>
+}
 
-        enum "Role" {
-            SYSTEM_ADMIN
-            MANAGER
-            STAFF
-            TRAINER
-            CUSTOMER
-            GUEST
-        }
-    }
+' --- REPOSITORIES ---
+class PackageRepository <<Repository>> {
+    repository: Repository<Package>
+    findFirst(params: object): Promise<Package | null>
+    update(id: string, data: object): Promise<Package>
+}
 
-    package "Controllers" {
-        class "PackagesController" {
-            - packagesService: PackagesService
-            + createMembershipPackage(dto: CreateMembershipPackageDto, adminId: string): Promise<any>
-            + getMembershipPackages(query: MembershipPackageQueryDto): Promise<any>
-            + getMembershipPackageDetail(id: string): Promise<any>
-            + updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId: string): Promise<any>
-        }
-    }
+' --- MODELS ---
+class Package {
+    id: string
+    name: string
+    type: package_type_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
+    createdAt: Date
+    updatedAt: Date
+}
 
-    package "Services" {
-        class "PackagesService" {
-            - prisma: PrismaService
-            - logger: Logger
-            + createMembershipPackage(dto: CreateMembershipPackageDto, adminId?: string): Promise<any>
-            + getMembershipPackages(query: MembershipPackageQueryDto): Promise<any>
-            + getMembershipPackageDetail(id: string): Promise<any>
-            + updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId?: string): Promise<any>
-        }
+' --- DTOs ---
+class UpdateMembershipPackageDto <<DTO>> {
+    name?: string
+    price?: number
+    durationDays?: number
+    totalSessions?: number
+    isActive?: boolean
+    description?: string
+    benefits?: string[]
+    facilityPrivileges?: string[]
+}
 
-        class "PrismaService" {
-            + package: PackageDelegate
-            + gymInformation: GymInformationDelegate
-        }
-    }
+class UpdateMembershipPackageResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: Package
+}
 
-    package "DTOs" {
-        class "CreateMembershipPackageDto" {
-            + name: string
-            + price: number
-            + durationDays: number
-            + totalSessions?: number
-            + isActive?: boolean
-            + description?: string
-            + benefits?: string[]
-            + facilityPrivileges?: string[]
-        }
-
-        class "UpdateMembershipPackageDto" {
-            + name?: string
-            + price?: number
-            + durationDays?: number
-            + totalSessions?: number
-            + isActive?: boolean
-            + description?: string
-            + benefits?: string[]
-            + facilityPrivileges?: string[]
-        }
-    }
-
-    package "Domain Models (Prisma Delegates)" {
-        enum "package_type_enum" {
-            MEMBERSHIP
-            PT
-        }
-
-        class "Package" {
-            + id: String
-            + name: String
-            + type: package_type_enum
-            + price: Decimal
-            + durationDays: Int
-            + totalSessions: Int
-            + isActive: Boolean
-            + description: String?
-            + benefits: Json?
-            + facilityPrivileges: Json?
-        }
-    }
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
 }
 
 ' --- RELATIONSHIPS ---
-AdminMembershipsPage ..> EditMembershipPackageModal : renders
-AdminMembershipsPage ..> MembershipPackage : manages
-EditMembershipPackageModal ..> MembershipIdRouteHandler : calls PUT /api/packages/membership/:id
-MembershipIdRouteHandler ..> PackagesController : proxies to
+PackagesRouter --> PackagesController
+PackagesController --> PackagesService
+PackagesService --> PackageRepository
+PackageRepository --> Package
 
-PackagesController ..> JwtAuthGuard : guarded by
-PackagesController ..> RolesGuard : authorized by
-RolesGuard ..> Role : verifies SYSTEM_ADMIN
+Package --> package_type_enum
 
-PackagesController --> PackagesService : injects
-PackagesController ..> UpdateMembershipPackageDto : receives body
-UpdateMembershipPackageDto --|> CreateMembershipPackageDto : extends PartialType
+PackagesRouter ..> UpdateMembershipPackageDto
+PackagesRouter ..> UpdateMembershipPackageResponseDto
+PackagesController ..> UpdateMembershipPackageDto
+PackagesController ..> UpdateMembershipPackageResponseDto
+PackagesService ..> UpdateMembershipPackageDto
+PackagesService ..> UpdateMembershipPackageResponseDto
 
-PackagesService --> PrismaService : uses
-PackagesService ..> Package : queries & updates
-Package --> package_type_enum : type
 @enduml

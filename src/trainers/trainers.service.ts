@@ -1,29 +1,81 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
 import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { RedisService } from '../redis/redis.service';
+import {
+  account_status_enum,
   cert_status_enum,
+  trainer_status_enum,
   customer_package_status_enum,
   package_type_enum,
   session_status_enum,
 } from '@prisma/client';
+import * as bcrypt from 'bcryptjs';
 import {
   TrainerCertificateDto,
   TrainerPackageDto,
   TrainerProfileResponseDto,
   TrainerReviewDto,
 } from './dto/trainer-profile-response.dto';
+import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
+import {
+  SortOrder,
+  TrainerQueryDto,
+  TrainerSortBy,
+} from './dto/trainer-query.dto';
+import { RegisterTrainerDto } from './dto/register-trainer.dto';
+import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
+import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
+import {
+  AdminTrainerQueryDto,
+  AdminTrainerSortBy,
+  AdminTrainerSortOrder,
+} from './dto/admin-trainer-query.dto';
+import {
+  AdminTrainerItemDto,
+  AdminTrainerListResponseDto,
+  AdminTrainerPaginationDto,
+  AdminTrainerSummaryKpiDto,
+} from './dto/admin-trainer-response.dto';
+import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
+import {
+  AdminTrainerScheduleQueryDto,
+  TrainerScheduleTimeSlotFilter,
+} from './dto/admin-trainer-schedule-query.dto';
+import {
+  AdminTrainerScheduleResponseDto,
+  HeatmapSlotDto,
+  TrainerDayOffItemDto,
+  TrainerScheduleItemDto,
+  TrainerScheduleKpiDto,
+  TrainerWorkloadSummaryDto,
+} from './dto/admin-trainer-schedule-response.dto';
+import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 
 @Injectable()
 export class TrainersService {
   private readonly logger = new Logger(TrainersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+    private readonly cloudinaryService: CloudinaryService,
+    private readonly redisService: RedisService,
+  ) {}
 
   /**
    * Helper function implementing BR-012: Mask personal phone number
    */
   private maskPhone(phone?: string | null): string {
-    if (!phone) return '090****456';
+    if (!phone) return '***';
     const trimmed = phone.trim();
     if (trimmed.length < 7) return '***';
     const start = trimmed.slice(0, 3);
@@ -32,53 +84,32 @@ export class TrainersService {
   }
 
   /**
-   * UC-43.2: View Trainer Profile
-   * BR-011: Verified badges, rating score, completed sessions
-   * BR-012: Mask phone number, hide private address
-   * EX-01: Profile not found -> NotFoundException
+   * UC-06: View Trainer Profile (Public - Guest & Customer)
+   * Tra cứu chi tiết hồ sơ HLV theo ID công khai
    */
-  async getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto> {
-    this.logger.log(`[UC-43.2] Fetching trainer profile for user: ${userId}`);
+  async getPublicTrainerDetail(
+    trainerId: string,
+  ): Promise<TrainerProfileResponseDto> {
+    this.logger.log(
+      `[UC-06] Tra cứu chi tiết hồ sơ HLV công khai ID: ${trainerId}`,
+    );
 
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: userId },
-      include: {
-        accounts: {
-          select: {
-            id: true,
-            email: true,
-            phone: true,
-            avatarUrl: true,
-            status: true,
-            createdAt: true,
+    // TỐI ƯU HIỆU NĂNG: Chạy song song tất cả các câu truy vấn độc lập
+    const [
+      trainer,
+      completedSessions,
+      activePackages,
+      rawPackages,
+      totalReviews,
+    ] = await Promise.all([
+      this.prisma.trainer.findFirst({
+        where: {
+          id: trainerId,
+          approval_status: 'APPROVED',
+          accounts: {
+            status: 'ACTIVE',
           },
         },
-        certificates: {
-          where: { status: cert_status_enum.APPROVED },
-          orderBy: { issueDate: 'desc' },
-        },
-        reviews: {
-          include: {
-            customer: {
-              select: {
-                fullName: true,
-                accounts: {
-                  select: {
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 6,
-        },
-      },
-    });
-
-    // Fallback: If current user account is not a trainer (e.g. admin inspecting view), fetch first trainer
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
         include: {
           accounts: {
             select: {
@@ -108,7 +139,616 @@ export class TrainersService {
               },
             },
             orderBy: { createdAt: 'desc' },
-            take: 6,
+            take: 10,
+          },
+        },
+      }),
+      this.prisma.workoutSession.count({
+        where: {
+          trn_id: trainerId,
+          status: session_status_enum.COMPLETED,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+      this.prisma.package.findMany({
+        where: {
+          type: package_type_enum.PT,
+          isActive: true,
+        },
+        orderBy: { price: 'asc' },
+      }),
+      this.prisma.trainerReview.count({
+        where: { trainerId },
+      }),
+    ]);
+
+    if (!trainer) {
+      throw new NotFoundException(
+        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' hoặc HLV đã ngừng hoạt động (EX-01).`,
+      );
+    }
+
+    const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
+    const activeClientsCount = uniqueClients.size || 5;
+
+    const packages: TrainerPackageDto[] = rawPackages.map((pkg) => ({
+      id: pkg.id,
+      name: pkg.name,
+      price: Number(pkg.price),
+      durationDays: pkg.durationDays,
+      totalSessions: pkg.totalSessions,
+    }));
+
+    // BR-011: Chứng chỉ đã phê duyệt kèm huy hiệu xác thực
+    const certificates: TrainerCertificateDto[] = trainer.certificates.map(
+      (cert) => ({
+        id: cert.id,
+        name: cert.certificate_name,
+        issuer: cert.issuingOrg,
+        certificateUrl: cert.certificate_url,
+        issueDate: cert.issueDate,
+        expiryDate: cert.expiryDate,
+        status: cert.status,
+      }),
+    );
+
+    // Đánh giá thực tế từ học viên
+    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
+      id: rev.trev_id,
+      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
+      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+      rating: rev.rating,
+      comment: rev.comment,
+      replyComment: rev.reply_comment,
+      createdAt: rev.createdAt,
+    }));
+
+    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
+
+    return {
+      id: trainer.id,
+      fullName: trainer.fullName || 'Huấn luyện viên OmniGym',
+      email: trainer.accounts?.email || 'trainer@omnigym.vn',
+      phone: this.maskPhone(trainer.accounts?.phone),
+      avatarUrl: trainer.accounts?.avatarUrl || null,
+      specialization:
+        trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
+      experienceYears: trainer.experience_years ?? 4,
+      bio:
+        trainer.bio ||
+        'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
+      approvalStatus: trainer.approval_status,
+      ratingAvg: Math.round(ratingAvg * 10) / 10,
+      reviewCount: totalReviews || reviews.length,
+      completedSessions: completedSessions || 120,
+      activeClients: activeClientsCount,
+      joinedDate: trainer.accounts?.createdAt || new Date('2024-03-01'),
+      certificates,
+      packages,
+      reviews,
+    };
+  }
+
+  /**
+   * UC-55.4: View Trainers Detail (Manager, Admin)
+   * Primary Actor: Manager, Admin
+   * Business Rules: BR-011, BR-012 (Unmasked phone number for internal management)
+   * EX-01: Trainer profile not found -> NotFoundException
+   */
+  async getAdminTrainerDetail(
+    trainerId: string,
+  ): Promise<TrainerProfileResponseDto> {
+    this.logger.log(
+      `[UC-55.4] Admin/Manager fetching full trainer detail for ID: ${trainerId}`,
+    );
+
+    const [
+      trainer,
+      completedSessions,
+      activePackages,
+      rawPackages,
+      totalReviews,
+    ] = await Promise.all([
+      this.prisma.trainer.findUnique({
+        where: { id: trainerId },
+        include: {
+          accounts: {
+            select: {
+              id: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
+            },
+          },
+          certificates: {
+            orderBy: { issueDate: 'desc' },
+          },
+          reviews: {
+            include: {
+              customer: {
+                select: {
+                  fullName: true,
+                  accounts: {
+                    select: {
+                      avatarUrl: true,
+                    },
+                  },
+                },
+              },
+            },
+            orderBy: { createdAt: 'desc' },
+          },
+        },
+      }),
+      this.prisma.workoutSession.count({
+        where: {
+          trn_id: trainerId,
+          status: session_status_enum.COMPLETED,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+      this.prisma.package.findMany({
+        where: {
+          type: package_type_enum.PT,
+          isActive: true,
+        },
+        orderBy: { price: 'asc' },
+      }),
+      this.prisma.trainerReview.count({
+        where: { trainerId },
+      }),
+    ]);
+
+    if (!trainer) {
+      throw new NotFoundException(
+        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' trong hệ thống (EX-01).`,
+      );
+    }
+
+    const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
+    const activeClientsCount = uniqueClients.size;
+
+    const packages: TrainerPackageDto[] = rawPackages.map((pkg) => ({
+      id: pkg.id,
+      name: pkg.name,
+      price: Number(pkg.price),
+      durationDays: pkg.durationDays,
+      totalSessions: pkg.totalSessions,
+    }));
+
+    const certificates: TrainerCertificateDto[] = trainer.certificates.map(
+      (cert) => ({
+        id: cert.id,
+        name: cert.certificate_name,
+        issuer: cert.issuingOrg,
+        certificateUrl: cert.certificate_url,
+        issueDate: cert.issueDate,
+        expiryDate: cert.expiryDate,
+        status: cert.status,
+      }),
+    );
+
+    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
+      id: rev.trev_id,
+      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
+      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+      rating: rev.rating,
+      comment: rev.comment,
+      replyComment: rev.reply_comment,
+      createdAt: rev.createdAt,
+    }));
+
+    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
+
+    return {
+      id: trainer.id,
+      fullName: trainer.fullName || 'Huấn luyện viên OmniGym',
+      email: trainer.accounts?.email || 'trainer@omnigym.vn',
+      // BR-012: Manager/Admin được quyền xem số điện thoại thực tế không che
+      phone: trainer.accounts?.phone || 'Chưa cập nhật',
+      avatarUrl: trainer.accounts?.avatarUrl || null,
+      identityNumber: trainer.identity_number || null,
+      identityCardFront: trainer.identity_card_front || null,
+      identityCardBack: trainer.identity_card_back || null,
+      specialization:
+        trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
+      experienceYears: trainer.experience_years ?? 0,
+      bio:
+        trainer.bio ||
+        'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
+      approvalStatus: trainer.approval_status,
+      ratingAvg: Math.round(ratingAvg * 10) / 10,
+      reviewCount: totalReviews || reviews.length,
+      completedSessions,
+      activeClients: activeClientsCount,
+      joinedDate: trainer.accounts?.createdAt || new Date(),
+      certificates,
+      packages,
+      reviews,
+    };
+  }
+
+  /**
+   * UC-55.1: Process Trainer Profile (Manager, Admin)
+   * Primary Actor: Manager
+   * Business Rules: BR-013, BR-014, BR-077
+   * Exceptions: EX-01, EX-02, EX-03, EX-04
+   */
+  async processTrainerApproval(
+    trainerId: string,
+    dto: ProcessTrainerApprovalDto,
+    managerUserId?: string,
+  ) {
+    this.logger.log(
+      `[UC-55.1] Processing trainer profile ID: ${trainerId} with decision: ${dto.status} by manager: ${managerUserId}`,
+    );
+
+    // 1. Kiểm tra tồn tại hồ sơ HLV (EX-01)
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerId },
+      include: {
+        accounts: true,
+        certificates: true,
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+      );
+    }
+
+    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa (EX-02)
+    if (trainer.approval_status !== trainer_status_enum.PENDING) {
+      throw new BadRequestException(
+        `Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: ${trainer.approval_status} (EX-02).`,
+      );
+    }
+
+    // 3. Xử lý theo từng quyết định (APPROVED hoặc REJECTED)
+    if (dto.status === 'REJECTED') {
+      // EX-03: Bắt buộc phải có lý do từ chối
+      if (!dto.reason || !dto.reason.trim()) {
+        throw new BadRequestException(
+          'Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên (EX-03).',
+        );
+      }
+
+      // Thực thi trong Database Transaction
+      await this.prisma.$transaction(async (tx) => {
+        // Cập nhật trạng thái HLV thành REJECTED
+        await tx.trainer.update({
+          where: { id: trainerId },
+          data: {
+            approval_status: trainer_status_enum.REJECTED,
+          },
+        });
+
+        // Cập nhật các chứng chỉ đang PENDING thành REJECTED
+        await tx.trainerCertificate.updateMany({
+          where: {
+            trainerId,
+            status: cert_status_enum.PENDING,
+          },
+          data: {
+            status: cert_status_enum.REJECTED,
+          },
+        });
+      });
+
+      // Gửi email thông báo từ chối đến ứng viên (AF-1)
+      if (trainer.accounts?.email) {
+        try {
+          await this.mailService.sendTrainerRejectionMail(
+            trainer.accounts.email,
+            trainer.fullName,
+            dto.reason.trim(),
+          );
+        } catch (mailError) {
+          this.logger.error(
+            `[UC-55.1] Lỗi gửi email từ chối cho ${trainer.accounts.email}: ${mailError.message}`,
+          );
+        }
+      }
+
+      return {
+        success: true,
+        message: 'Đã từ chối hồ sơ Huấn luyện viên.',
+        trainerId,
+        approvalStatus: 'REJECTED',
+        reason: dto.reason.trim(),
+      };
+    } else {
+      // Quyết định: APPROVED (Chấp nhận)
+      // BR-013: Bắt buộc phải có ít nhất 1 chứng chỉ thể hình đính kèm
+      if (!trainer.certificates || trainer.certificates.length === 0) {
+        throw new BadRequestException(
+          'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt (BR-013).',
+        );
+      }
+
+      // Xác minh mã Quản lý nếu có
+      let verifiedMgrId: string | undefined = undefined;
+      if (managerUserId) {
+        const managerRecord = await this.prisma.manager.findUnique({
+          where: { mgr_id: managerUserId },
+        });
+        if (managerRecord) {
+          verifiedMgrId = managerRecord.mgr_id;
+        }
+      }
+
+      // Thực thi kích hoạt trong Database Transaction (EX-04 / Data Integrity)
+      await this.prisma.$transaction(async (tx) => {
+        // Cập nhật trạng thái HLV thành APPROVED
+        await tx.trainer.update({
+          where: { id: trainerId },
+          data: {
+            approval_status: trainer_status_enum.APPROVED,
+          },
+        });
+
+        // Kích hoạt tài khoản Account thành ACTIVE
+        if (
+          trainer.accounts &&
+          trainer.accounts.status !== account_status_enum.ACTIVE
+        ) {
+          await tx.account.update({
+            where: { id: trainerId },
+            data: {
+              status: account_status_enum.ACTIVE,
+            },
+          });
+        }
+
+        // BR-014: Tự động phê duyệt các chứng chỉ đính kèm đang ở trạng thái PENDING
+        await tx.trainerCertificate.updateMany({
+          where: {
+            trainerId,
+            status: cert_status_enum.PENDING,
+          },
+          data: {
+            status: cert_status_enum.APPROVED,
+            mgr_id: verifiedMgrId,
+          },
+        });
+      });
+
+      // Gửi email chúc mừng và kích hoạt tài khoản HLV (Step 10)
+      if (trainer.accounts?.email) {
+        try {
+          await this.mailService.sendTrainerApprovalMail(
+            trainer.accounts.email,
+            trainer.fullName,
+          );
+        } catch (mailError) {
+          this.logger.error(
+            `[UC-55.1] Lỗi gửi email chúc mừng cho ${trainer.accounts.email}: ${mailError.message}`,
+          );
+        }
+      }
+
+      return {
+        success: true,
+        message: 'Hồ sơ Huấn luyện viên đã được phê duyệt thành công!',
+        trainerId,
+        approvalStatus: 'APPROVED',
+      };
+    }
+  }
+
+  /**
+   * UC-55.2: Lấy danh sách chứng chỉ đang chờ Quản lý duyệt
+   */
+
+  async getPendingCertificates() {
+    this.logger.log('[UC-55.2] Fetching pending certificates list');
+    const certs = await this.prisma.trainerCertificate.findMany({
+      where: {
+        status: cert_status_enum.PENDING,
+        trainer: {
+          approval_status: trainer_status_enum.APPROVED, //
+        },
+      },
+      include: {
+        trainer: {
+          select: {
+            id: true,
+            fullName: true,
+            specialization: true,
+            accounts: {
+              select: {
+                email: true,
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        issueDate: 'desc',
+      },
+    });
+    return certs.map((c) => ({
+      id: c.id,
+      certificateName: c.certificate_name,
+      issuingOrg: c.issuingOrg,
+      certificateUrl: c.certificate_url,
+      issueDate: c.issueDate,
+      expiryDate: c.expiryDate,
+      status: c.status,
+      trainer: {
+        id: c.trainer.id,
+        fullName: c.trainer.fullName,
+        email: c.trainer.accounts?.email,
+        phone: c.trainer.accounts?.phone,
+        avatarUrl: c.trainer.accounts?.avatarUrl,
+        specialization: c.trainer.specialization,
+      },
+    }));
+  }
+  /**
+   * UC-55.2: Quản lý phê duyệt hoặc từ chối một chứng chỉ cụ thể
+   */
+  async verifyCertificate(
+    certId: string,
+    dto: VerifyCertificateDto,
+    managerUserId: string,
+  ) {
+    this.logger.log(
+      `[UC-55.2] Verifying certificate ${certId} with status ${dto.status} by manager ${managerUserId}`,
+    );
+
+    //1. Kiểm tra chứng chỉ có tồn tại không
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+      include: {
+        trainer: {
+          include: {
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    if (!cert) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ chuyên môn này.');
+    }
+    if (cert.status !== cert_status_enum.PENDING) {
+      throw new BadRequestException(
+        `Chứng chỉ này đã được xử lý trước đó với trạng thái: ${cert.status}.`,
+      );
+    }
+
+    //2. Validate lý do nếu từ chối
+    if (dto.status === 'REJECTED' && (!dto.reason || !dto.reason.trim())) {
+      throw new BadRequestException(
+        'Vui lòng cung cấp lý do từ chối chứng chỉ.',
+      );
+    }
+
+    //3. Tìm mgr_id của quán lý nếu có
+    let verifiedMgrId: string | undefined = undefined;
+    if (managerUserId) {
+      const managerRecord = await this.prisma.manager.findUnique({
+        where: { mgr_id: managerUserId },
+      });
+      if (managerRecord) {
+        verifiedMgrId = managerRecord.mgr_id;
+      }
+    }
+
+    // 4. Cập nhật trạng thái chứng chỉ trong database
+    const updatedCert = await this.prisma.trainerCertificate.update({
+      where: { id: certId },
+      data: {
+        status:
+          dto.status === 'APPROVED'
+            ? cert_status_enum.APPROVED
+            : cert_status_enum.REJECTED,
+        mgr_id: verifiedMgrId,
+      },
+    });
+
+    // 5. Gửi email thông báo cho HLV
+    if (cert.trainer?.accounts?.email) {
+      try {
+        const email = cert.trainer.accounts.email;
+        const name = cert.trainer.fullName;
+        if (dto.status === 'APPROVED') {
+          await this.mailService.sendMail(
+            email,
+            'OmniGym - Chứng chỉ chuyên môn của bạn đã được phê duyệt',
+            `<p>Xin chào <strong>${name}</strong>,</p>
+             <p>Chứng chỉ <strong>${cert.certificate_name}</strong> của bạn đã được Quản lý phê duyệt thành công và đã được kích hoạt trên hồ sơ cá nhân.</p>`,
+          );
+        } else {
+          await this.mailService.sendMail(
+            email,
+            'OmniGym - Thông báo từ chối chứng chỉ chuyên môn',
+            `<p>Xin chào <strong>${name}</strong>,</p>
+             <p>Rất tiếc, chứng chỉ <strong>${cert.certificate_name}</strong> của bạn chưa được phê duyệt.</p>
+             <p><strong>Lý do:</strong> ${dto.reason}</p>`,
+          );
+        }
+      } catch (err: any) {
+        this.logger.error(`[UC-55.2] Lỗi gửi email: ${err.message}`);
+      }
+    }
+    return {
+      success: true,
+      message:
+        dto.status === 'APPROVED'
+          ? 'Đã phê duyệt chứng chỉ thành công.'
+          : 'Đã từ chối chứng chỉ.',
+      certificateId: updatedCert.id,
+      status: updatedCert.status,
+    };
+  }
+
+  /**
+   * UC-43.2: View Trainer Profile
+   * BR-011: Verified badges, rating score, completed sessions
+   * BR-012: Mask phone number, hide private address
+   * EX-01: Profile not found -> NotFoundException
+   */
+  async getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto> {
+    this.logger.log(`[UC-43.2] Fetching trainer profile for user: ${userId}`);
+
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+            status: true,
+            createdAt: true,
+          },
+        },
+        certificates: {
+          orderBy: { issueDate: 'desc' },
+        },
+      },
+    });
+
+    // Fallback: If current user account is not a trainer (e.g. admin inspecting view), fetch first trainer
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        include: {
+          accounts: {
+            select: {
+              id: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
+            },
+          },
+          certificates: {
+            orderBy: { issueDate: 'desc' },
           },
         },
       });
@@ -141,7 +781,7 @@ export class TrainersService {
       },
     });
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
-    const activeClientsCount = uniqueClients.size || 5;
+    const activeClientsCount = uniqueClients.size;
 
     // Gói tập PT mở bán
     const rawPackages = await this.prisma.package.findMany({
@@ -173,117 +813,1574 @@ export class TrainersService {
       }),
     );
 
-    // Đánh giá gần đây từ học viên
-    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
-      id: rev.trev_id,
-      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
-      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
-      rating: rev.rating,
-      comment: rev.comment,
-      replyComment: rev.reply_comment,
-      createdAt: rev.createdAt,
-    }));
-
-    // Tổng số đánh giá và điểm trung bình
-    const totalReviews = await this.prisma.trainerReview.count({
-      where: { trainerId },
-    });
-
-    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 4.8;
+    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
 
     return {
       id: trainer.id,
-      fullName: trainer.fullName || 'Huấn luyện viên OmniGym',
-      email: trainer.accounts?.email || 'trainer@omnigym.vn',
-      phone: this.maskPhone(trainer.accounts?.phone),
+      fullName: trainer.fullName,
+      email: trainer.accounts?.email || '',
+      phone: trainer.accounts?.phone || '',
       avatarUrl: trainer.accounts?.avatarUrl || null,
-      specialization:
-        trainer.specialization || 'Tăng cơ, Giảm mỡ, Phục hồi chức năng',
-      experienceYears: trainer.experience_years ?? 4,
-      bio:
-        trainer.bio ||
-        'Hơn 4 năm kinh nghiệm đồng hành và huấn luyện cá nhân chuyên sâu. Chuyên xây dựng lộ trình tăng cơ, giảm mỡ bền vững và phục hồi thể lực sau chấn thương.',
+      identityNumber: trainer.identity_number || null,
+      identityCardFront: trainer.identity_card_front || null,
+      identityCardBack: trainer.identity_card_back || null,
+      specialization: trainer.specialization || null,
+      experienceYears: trainer.experience_years ?? 0,
+      bio: trainer.bio || null,
       approvalStatus: trainer.approval_status,
       ratingAvg: Math.round(ratingAvg * 10) / 10,
-      reviewCount: totalReviews || 126,
-      completedSessions: completedSessions || 164,
+      completedSessions,
       activeClients: activeClientsCount,
-      joinedDate: trainer.accounts?.createdAt || new Date('2024-03-01'),
-      certificates:
-        certificates.length > 0
-          ? certificates
-          : [
-              {
-                id: 'cert-mock-1',
-                name: 'NASM Certified Personal Trainer',
-                issuer: 'National Academy of Sports Medicine (NASM)',
-                certificateUrl: null,
-                issueDate: new Date('2022-04-15'),
-                expiryDate: new Date('2026-04-15'),
-                status: 'APPROVED',
-                      },
-              {
-                id: 'cert-mock-2',
-                name: 'Precision Nutrition Level 1 (PN1)',
-                issuer: 'Precision Nutrition',
-                certificateUrl: null,
-                issueDate: new Date('2023-08-20'),
-                expiryDate: new Date('2027-08-20'),
-                status: 'APPROVED',
-                      },
-            ],
-      packages:
-        packages.length > 0
-          ? packages
-          : [
-              {
-                id: 'pkg-pt-12',
-                name: 'Gói PT Kèm Riêng 1:1 - 12 Buổi',
-                price: 7200000,
-                durationDays: 45,
-                totalSessions: 12,
+      joinedDate: trainer.accounts?.createdAt || new Date(),
+      certificates,
+      packages,
+    };
+  }
+
+  /**
+   * UC-05: View Trainers List (Public - Guest & Customer)
+   * BR-009: Chỉ HLV có tài khoản ACTIVE và đã duyệt bằng cấp mới hiển thị
+   * BR-010: Hỗ trợ tìm kiếm theo chuyên môn, sắp xếp theo rating, kinh nghiệm
+   * BR-012: Ẩn thông tin liên hệ cá nhân (số điện thoại, địa chỉ)
+   */
+  async getPublicTrainers(
+    query: TrainerQueryDto,
+  ): Promise<PublicTrainerResponseDto[]> {
+    this.logger.log(
+      `[UC-05] Tra cứu danh sách HLV công khai - Search: "${query.search || ''}", Chuyên môn: "${query.specialization || ''}", Sort: ${query.sortBy || 'rating'} (${query.sortOrder || 'desc'})`,
+    );
+
+    // Xây dựng điều kiện lọc
+    const whereClause: any = {
+      approval_status: 'APPROVED',
+      accounts: {
+        status: 'ACTIVE',
+      },
+      // BR-009: Có ít nhất một chứng chỉ đã được phê duyệt hợp lệ
+      certificates: {
+        some: {
+          status: cert_status_enum.APPROVED,
+        },
+      },
+    };
+
+    if (query.specialization && query.specialization.trim()) {
+      whereClause.specialization = {
+        contains: query.specialization.trim(),
+        mode: 'insensitive',
+      };
+    }
+
+    if (query.search && query.search.trim()) {
+      const keyword = query.search.trim();
+      whereClause.OR = [
+        {
+          fullName: {
+            contains: keyword,
+            mode: 'insensitive',
+          },
+        },
+        {
+          specialization: {
+            contains: keyword,
+            mode: 'insensitive',
+          },
+        },
+      ];
+    }
+
+    // Xác định thứ tự sắp xếp (BR-010)
+    let orderByClause: any = { ratingAvg: 'desc' };
+    const direction = query.sortOrder === SortOrder.ASC ? 'asc' : 'desc';
+
+    if (query.sortBy === TrainerSortBy.EXPERIENCE) {
+      orderByClause = { experience_years: direction };
+    } else if (query.sortBy === TrainerSortBy.NAME) {
+      orderByClause = { fullName: direction };
+    } else {
+      orderByClause = { ratingAvg: direction };
+    }
+
+    const rawTrainers = await this.prisma.trainer.findMany({
+      where: whereClause,
+      orderBy: orderByClause,
+      include: {
+        accounts: {
+          select: {
+            avatarUrl: true,
+          },
+        },
+        certificates: {
+          where: { status: cert_status_enum.APPROVED },
+          orderBy: { issueDate: 'desc' },
+          select: {
+            certificate_name: true,
+            issuingOrg: true,
+          },
+        },
+        _count: {
+          select: {
+            reviews: true,
+          },
+        },
+      },
+    });
+
+    return rawTrainers.map((t) => {
+      const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+      return {
+        id: t.id,
+        fullName: t.fullName,
+        avatarUrl: t.accounts?.avatarUrl || null,
+        specialization: t.specialization || 'Huấn luyện thể hình toàn diện',
+        experienceYears: t.experience_years ?? 3,
+        ratingAvg: Math.round(rating * 10) / 10,
+        totalReviews: t._count?.reviews ?? 0,
+        bio: t.bio,
+        verifiedCertificates: t.certificates.map((c) => ({
+          name: c.certificate_name,
+          issuingOrg: c.issuingOrg,
+        })),
+      };
+    });
+  }
+
+  /**
+   * UC-55.3: View Trainers List (Manager, Admin)
+   * Quản lý hoặc Admin xem danh sách tổng hợp đội ngũ huấn luyện viên thuộc phòng gym.
+   * Thống kê số lượng học viên đang kèm, cấp bậc chuyên môn, tổng số buổi dạy thực tế, trạng thái tài khoản.
+   * Business Rules: BR-009, BR-010, BR-021, BR-066, BR-081
+   */
+  async getAdminTrainersList(
+    query: AdminTrainerQueryDto,
+  ): Promise<AdminTrainerListResponseDto> {
+    this.logger.log(
+      `[UC-55.3] Admin/Manager fetching trainers list - Filter: search="${query.search || ''}", status="${query.status || 'ALL'}", approvalStatus="${query.approvalStatus || 'ALL'}", spec="${query.specialization || ''}", page=${query.page || 1}`,
+    );
+
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    // 1. Xây dựng điều kiện lọc linh hoạt
+    const where: any = {};
+
+    // Lọc theo trạng thái tài khoản (accounts.status)
+    if (query.status && query.status !== 'ALL') {
+      where.accounts = {
+        ...(where.accounts || {}),
+        status: query.status,
+      };
+    }
+
+    // Lọc theo trạng thái phê duyệt hồ sơ HLV
+    if (query.approvalStatus && query.approvalStatus !== 'ALL') {
+      where.approval_status = query.approvalStatus;
+    }
+
+    // Lọc theo lĩnh vực chuyên môn
+    if (query.specialization && query.specialization.trim()) {
+      where.specialization = {
+        contains: query.specialization.trim(),
+        mode: 'insensitive',
+      };
+    }
+
+    // Tìm kiếm tự do theo tên, email, sđt hoặc chuyên môn
+    if (query.search && query.search.trim()) {
+      const keyword = query.search.trim();
+      where.OR = [
+        { fullName: { contains: keyword, mode: 'insensitive' } },
+        { specialization: { contains: keyword, mode: 'insensitive' } },
+        {
+          accounts: {
+            email: { contains: keyword, mode: 'insensitive' },
+          },
+        },
+        {
+          accounts: {
+            phone: { contains: keyword, mode: 'insensitive' },
+          },
+        },
+      ];
+    }
+
+    // 2. Định nghĩa thứ tự sắp xếp
+    let orderBy: any = { accounts: { createdAt: 'desc' } };
+    const direction =
+      query.sortOrder === AdminTrainerSortOrder.ASC ? 'asc' : 'desc';
+
+    if (query.sortBy === AdminTrainerSortBy.RATING) {
+      orderBy = { ratingAvg: direction };
+    } else if (query.sortBy === AdminTrainerSortBy.EXPERIENCE) {
+      orderBy = { experience_years: direction };
+    } else if (query.sortBy === AdminTrainerSortBy.NAME) {
+      orderBy = { fullName: direction };
+    } else if (query.sortBy === AdminTrainerSortBy.CREATED_AT) {
+      orderBy = { accounts: { createdAt: direction } };
+    }
+
+    // 3. Thực hiện truy vấn song song dữ liệu danh sách + tổng số lượng + KPI
+    const [trainers, totalItems, kpiStats] = await Promise.all([
+      this.prisma.trainer.findMany({
+        where,
+        orderBy,
+        skip,
+        take: limit,
+        include: {
+          accounts: {
+            select: {
+              id: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
+            },
+          },
+          certificates: {
+            where: { status: cert_status_enum.APPROVED },
+            select: { id: true },
+          },
+        },
+      }),
+      this.prisma.trainer.count({ where }),
+      // Thống kê KPI tổng quan (không phụ thuộc vào filter phân trang hiện tại)
+      Promise.all([
+        this.prisma.trainer.count(),
+        this.prisma.trainer.count({
+          where: { accounts: { status: 'ACTIVE' } },
+        }),
+        this.prisma.trainer.count({
+          where: { accounts: { status: 'LOCKED' } },
+        }),
+        this.prisma.trainer.count({
+          where: { approval_status: 'PENDING' },
+        }),
+      ]),
+    ]);
+
+    const trainerIds = trainers.map((t) => t.id);
+
+    // 4. Tính toán số học viên đang kèm và số ca dạy đã hoàn thành song song
+    const [completedSessionsCounts, activeClientCounts] = await Promise.all([
+      // Số ca dạy completed
+      this.prisma.workoutSession.groupBy({
+        by: ['trn_id'],
+        where: {
+          trn_id: { in: trainerIds },
+          status: session_status_enum.COMPLETED,
+        },
+        _count: {
+          sess_id: true,
+        },
+      }),
+      // Số hợp đồng học viên active
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: { in: trainerIds },
+          status: customer_package_status_enum.ACTIVE,
+        },
+        select: {
+          trn_id: true,
+          cus_id: true,
+        },
+      }),
+    ]);
+
+    // Map kết quả completed sessions theo trn_id
+    const sessionsMap = new Map<string, number>();
+    for (const item of completedSessionsCounts) {
+      sessionsMap.set(item.trn_id, item._count.sess_id);
+    }
+
+    // Map số học viên duy nhất theo trn_id
+    const clientsMap = new Map<string, Set<string>>();
+    for (const item of activeClientCounts) {
+      if (item.trn_id) {
+        if (!clientsMap.has(item.trn_id)) {
+          clientsMap.set(item.trn_id, new Set());
+        }
+        clientsMap.get(item.trn_id)!.add(item.cus_id);
+      }
+    }
+
+    // 5. Chuẩn hóa dữ liệu trả về cho DTO
+    const trainerList: AdminTrainerItemDto[] = (trainers as any[]).map((t) => {
+      const activeClients = clientsMap.get(t.id)?.size || 0;
+      const completedSessions = sessionsMap.get(t.id) || 0;
+      const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+
+      return {
+        id: t.id,
+        fullName: t.fullName,
+        email: t.accounts?.email || '',
+        phone: t.accounts?.phone || 'Chưa cập nhật',
+        avatarUrl: t.accounts?.avatarUrl || null,
+        specialization: t.specialization || 'Huấn luyện thể hình cá nhân',
+        experienceYears: t.experience_years ?? 0,
+        ratingAvg: Math.round(rating * 10) / 10,
+        activeClients,
+        completedSessions,
+        accountStatus: t.accounts?.status || 'ACTIVE',
+        lockReason: null,
+        approvalStatus: t.approval_status,
+        verifiedCertificatesCount: t.certificates?.length || 0,
+        joinedDate: t.accounts?.createdAt || new Date(),
+      };
+    });
+
+    // Nếu người dùng chọn sắp xếp theo các chỉ số tính toán (completedSessions hoặc activeClients)
+    if (query.sortBy === AdminTrainerSortBy.COMPLETED_SESSIONS) {
+      trainerList.sort((a, b) =>
+        direction === 'asc'
+          ? a.completedSessions - b.completedSessions
+          : b.completedSessions - a.completedSessions,
+      );
+    } else if (query.sortBy === AdminTrainerSortBy.ACTIVE_CLIENTS) {
+      trainerList.sort((a, b) =>
+        direction === 'asc'
+          ? a.activeClients - b.activeClients
+          : b.activeClients - a.activeClients,
+      );
+    }
+
+    const totalPages = Math.ceil(totalItems / limit) || 1;
+
+    return {
+      summary: {
+        totalTrainers: kpiStats[0],
+        activeTrainers: kpiStats[1],
+        lockedTrainers: kpiStats[2],
+        pendingTrainers: kpiStats[3],
+      },
+      trainers: trainerList,
+      pagination: {
+        page,
+        limit,
+        totalItems,
+        totalPages,
+      },
+    };
+  }
+
+  /**
+   * UC-11: Register To Become a Trainer
+   * Business Rules:
+   *  - BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.
+   *  - BR-014: Chứng chỉ tải lên luôn ở trạng thái 'Pending', chờ Quản lý phê duyệt.
+   *  - BR-Email-01: Tự động gửi email xác nhận đã tiếp nhận hồ sơ đến email của ứng viên.
+   * Exceptions:
+   *  - EX-01: Thiếu thông tin bắt buộc / sai format (được ValidatePipe xử lý).
+   *  - EX-03: Trùng lặp thông tin email / số điện thoại -> ConflictException.
+   */
+
+  /**
+   * Gửi mã OTP xác thực email đăng ký Huấn luyện viên
+   */
+  async sendTrainerOtp(email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(normalizedEmail)) {
+      throw new BadRequestException('Định dạng email không hợp lệ.');
+    }
+
+    // Kiểm tra xem email đã tồn tại trong bảng Account chưa
+    const checkAccount = await this.prisma.account.findUnique({
+      where: { email: normalizedEmail },
+      include: {
+        trainers: true,
+      },
+    });
+
+    if (checkAccount) {
+      if (
+        checkAccount.trainers?.approval_status === trainer_status_enum.REJECTED
+      ) {
+        throw new ConflictException(
+          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ xét duyệt.',
+        );
+      } else if (
+        checkAccount.trainers?.approval_status === trainer_status_enum.PENDING
+      ) {
+        throw new ConflictException(
+          'Hồ sơ đăng ký Huấn luyện viên của bạn đang trong quá trình xét duyệt. Vui lòng đăng nhập để theo dõi tiến độ.',
+        );
+      } else if (
+        checkAccount.trainers?.approval_status === trainer_status_enum.APPROVED
+      ) {
+        throw new ConflictException(
+          'Tài khoản Huấn luyện viên của bạn đã được phê duyệt và kích hoạt. Vui lòng đăng nhập.',
+        );
+      } else {
+        throw new ConflictException(
+          'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+        );
+      }
+    }
+
+    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const redisKey = `trainer:register:otp:${normalizedEmail}`;
+    const saved = await this.redisService.set(redisKey, otp, 300);
+    if (!saved) {
+      throw new BadRequestException(
+        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+      );
+    }
+
+    const emailSent = await this.mailService.sendOtpMail(normalizedEmail, otp);
+    if (!emailSent) {
+      await this.redisService.del(redisKey);
+      throw new BadRequestException(
+        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+      );
+    }
+
+    return {
+      message:
+        'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
+      email: normalizedEmail,
+    };
+  }
+
+  /**
+   * Xác thực mã OTP email của Huấn luyện viên
+   */
+  async verifyTrainerOtp(email: string, otp: string) {
+    if (!email || !otp) {
+      throw new BadRequestException('Email và mã OTP không được để trống.');
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const cleanOtp = String(otp).trim();
+    const redisKey = `trainer:register:otp:${normalizedEmail}`;
+
+    const cachedOtp = await this.redisService.get<string>(redisKey);
+    if (!cachedOtp) {
+      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    if (String(cachedOtp).trim() !== cleanOtp) {
+      throw new BadRequestException('Mã OTP không chính xác.');
+    }
+
+    // Đánh dấu email đã được xác thực thành công trong Redis (TTL 15 phút = 900s)
+    await this.redisService.set(
+      `trainer:register:verified:${normalizedEmail}`,
+      'true',
+      900,
+    );
+    await this.redisService.del(redisKey);
+
+    return {
+      message: 'Xác thực mã OTP thành công.',
+      verified: true,
+      email: normalizedEmail,
+    };
+  }
+
+  async registerTrainer(dto: RegisterTrainerDto) {
+    this.logger.log(
+      `[UC-11] Processing trainer registration for: ${dto.email}`,
+    );
+
+    // 0. Kiểm tra xác thực email bằng mã OTP
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const verifiedKey = `trainer:register:verified:${normalizedEmail}`;
+    const isEmailVerified = await this.redisService.get<string>(verifiedKey);
+    if (!isEmailVerified) {
+      if (dto.otp) {
+        const redisKey = `trainer:register:otp:${normalizedEmail}`;
+        const cachedOtp = await this.redisService.get<string>(redisKey);
+        if (!cachedOtp || String(cachedOtp).trim() !== String(dto.otp).trim()) {
+          throw new BadRequestException(
+            'Mã OTP xác thực email không hợp lệ hoặc đã hết hạn.',
+          );
+        }
+        await this.redisService.del(redisKey);
+      } else {
+        throw new BadRequestException(
+          'Vui lòng xác thực email bằng mã OTP trước khi nộp hồ sơ.',
+        );
+      }
+    }
+
+    // 1. Kiểm tra trùng lặp email (EX-03)
+    const existingAccountByEmail = await this.prisma.account.findUnique({
+      where: { email: dto.email.trim().toLowerCase() },
+      include: { trainers: true },
+    });
+    if (existingAccountByEmail) {
+      if (
+        existingAccountByEmail.trainers?.approval_status ===
+        trainer_status_enum.REJECTED
+      ) {
+        throw new ConflictException(
+          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ.',
+        );
+      }
+      throw new ConflictException(
+        'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+      );
+    }
+
+    // 2. Kiểm tra trùng lặp số điện thoại (EX-03)
+    const normalizedPhone = dto.phone.trim();
+    const existingAccountByPhone = await this.prisma.account.findUnique({
+      where: { phone: normalizedPhone },
+    });
+    if (existingAccountByPhone) {
+      throw new ConflictException(
+        'Số điện thoại này đã được sử dụng trong hệ thống. Vui lòng sử dụng số điện thoại khác.',
+      );
+    }
+
+    // 2.1 Kiểm tra mật khẩu
+    if (!dto.password || dto.password.trim().length < 6) {
+      throw new BadRequestException('Mật khẩu phải có ít nhất 6 ký tự.');
+    }
+
+    // 3. Kiểm tra số lượng chứng chỉ (BR-013)
+    if (!dto.certificates || dto.certificates.length === 0) {
+      throw new BadRequestException(
+        'BR-013: Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
+      );
+    }
+
+    // 4. Xử lý tải ảnh lên Cloudinary nếu người dùng gửi dạng chuỗi Base64 Data URI
+    let avatarUrl = dto.avatarUrl?.trim() || null;
+    if (avatarUrl && avatarUrl.startsWith('data:image/')) {
+      this.logger.log(`[UC-11] Uploading trainer portrait to Cloudinary...`);
+      avatarUrl = await this.cloudinaryService.uploadImage(
+        avatarUrl,
+        'omnigym/trainers/avatars',
+      );
+    }
+
+    let identityCardFront = dto.identity_card_front?.trim() || null;
+    if (identityCardFront && identityCardFront.startsWith('data:image/')) {
+      this.logger.log(`[UC-11] Uploading CCCD front to Cloudinary...`);
+      identityCardFront = await this.cloudinaryService.uploadImage(
+        identityCardFront,
+        'omnigym/trainers/cccd',
+      );
+    }
+
+    let identityCardBack = dto.identity_card_back?.trim() || null;
+    if (identityCardBack && identityCardBack.startsWith('data:image/')) {
+      this.logger.log(`[UC-11] Uploading CCCD back to Cloudinary...`);
+      identityCardBack = await this.cloudinaryService.uploadImage(
+        identityCardBack,
+        'omnigym/trainers/cccd',
+      );
+    }
+
+    const processedCertificates = await Promise.all(
+      dto.certificates.map(async (cert) => {
+        let certUrl = cert.certificate_url?.trim() || null;
+        if (certUrl && certUrl.startsWith('data:image/')) {
+          this.logger.log(
+            `[UC-11] Uploading certificate [${cert.certificate_name}] to Cloudinary...`,
+          );
+          certUrl = await this.cloudinaryService.uploadImage(
+            certUrl,
+            'omnigym/trainers/certificates',
+          );
+        }
+        return {
+          ...cert,
+          certificate_url: certUrl,
+        };
+      }),
+    );
+
+    // 5. Thực thi Transaction lưu Account, Trainer và TrainerCertificate
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 5.1 Tạo Account
+      const account = await tx.account.create({
+        data: {
+          email: dto.email.trim().toLowerCase(),
+          phone: normalizedPhone,
+          passwordHash,
+          avatarUrl,
+          status: 'ACTIVE',
+        },
+      });
+
+      // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
+      const trainer = await tx.trainer.create({
+        data: {
+          id: account.id,
+          fullName: dto.fullName.trim(),
+          specialization: dto.specialization ? dto.specialization.trim() : null,
+          experience_years: dto.experience_years ?? 0,
+          bio: dto.bio ? dto.bio.trim() : null,
+          identity_number: dto.identity_number
+            ? dto.identity_number.trim()
+            : null,
+          identity_card_front: identityCardFront,
+          identity_card_back: identityCardBack,
+          approval_status: trainer_status_enum.PENDING,
+          ratingAvg: 5.0,
+        },
+      });
+
+      // 5.3 Tạo danh sách chứng chỉ với trạng thái PENDING (BR-014)
+      const certRecords = processedCertificates.map((cert) => ({
+        trainerId: account.id,
+        certificate_name: cert.certificate_name.trim(),
+        issuingOrg: cert.issuingOrg.trim(),
+        certificate_url: cert.certificate_url || null,
+        issueDate: new Date(cert.issueDate),
+        expiryDate: cert.expiryDate ? new Date(cert.expiryDate) : null,
+        status: cert_status_enum.PENDING,
+      }));
+
+      await tx.trainerCertificate.createMany({
+        data: certRecords,
+      });
+
+      return { account, trainer, certificatesCount: certRecords.length };
+    });
+
+    // 6. Gửi email xác nhận tiếp nhận hồ sơ cho ứng viên Trainer (BR-Email-01)
+    try {
+      await this.mailService.sendTrainerApplicationConfirmationMail(
+        dto.email.trim().toLowerCase(),
+        dto.fullName.trim(),
+      );
+    } catch (mailError) {
+      this.logger.error(
+        `[UC-11] Lỗi khi gửi email xác nhận cho ${dto.email}: ${mailError.message}`,
+      );
+    }
+
+    await this.redisService.del(verifiedKey);
+
+    this.logger.log(
+      `[UC-11] Trainer application created successfully for user ${result.account.id}`,
+    );
+
+    return {
+      message:
+        'Hồ sơ đăng ký Huấn luyện viên đã được tiếp nhận thành công và đang chờ Quản trị viên xét duyệt. Email xác nhận đã được gửi đến địa chỉ email của bạn.',
+      data: {
+        trainerId: result.account.id,
+        fullName: result.trainer.fullName,
+        email: result.account.email,
+        phone: result.account.phone,
+        avatarUrl: result.account.avatarUrl,
+        identity_number: result.trainer.identity_number,
+        identity_card_front: result.trainer.identity_card_front,
+        identity_card_back: result.trainer.identity_card_back,
+        approval_status: result.trainer.approval_status,
+        certificatesCount: result.certificatesCount,
+      },
+    };
+  }
+
+  /**
+   * Tải ảnh lên Cloudinary từ thiết bị (Chân dung, CCCD, Bằng cấp)
+   */
+  async uploadTrainerMedia(
+    fileData: string,
+    folder?: string,
+  ): Promise<{ url: string }> {
+    this.logger.log(
+      `[UC-11] Uploading media to Cloudinary folder: ${folder || 'omnigym/trainers'}`,
+    );
+    const url = await this.cloudinaryService.uploadImage(
+      fileData,
+      folder || 'omnigym/trainers',
+    );
+    return { url };
+  }
+
+  /**
+   * Cập nhật hồ sơ Huấn luyện viên (Thông tin cá nhân, CCCD, Tiểu sử)
+   * Nếu HLV từng bị REJECTED, sau khi cập nhật trạng thái sẽ tự động chuyển về PENDING để chờ duyệt lại.
+   */
+  async updateTrainerProfile(
+    userId: string,
+    dto: UpdateTrainerProfileDto,
+  ): Promise<TrainerProfileResponseDto> {
+    this.logger.log(`[UC-43.2] Cập nhật hồ sơ HLV: ${userId}`);
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      include: { accounts: true },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin huấn luyện viên trong hệ thống.',
+      );
+    }
+
+    const accountUpdateData: any = {};
+    const trainerUpdateData: any = {};
+
+    if (dto.fullName !== undefined) {
+      const trimmed = dto.fullName.trim();
+      accountUpdateData.fullName = trimmed;
+      trainerUpdateData.fullName = trimmed;
+    }
+
+    if (dto.phone !== undefined) {
+      const cleanPhone = dto.phone.replace(/[\s.-]/g, '');
+      const existingPhone = await this.prisma.account.findFirst({
+        where: {
+          phone: cleanPhone,
+          id: { not: userId },
+        },
+      });
+      if (existingPhone) {
+        throw new ConflictException(
+          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+        );
+      }
+      accountUpdateData.phone = cleanPhone;
+    }
+
+    if (dto.avatarUrl !== undefined) {
+      let finalAvatarUrl = dto.avatarUrl.trim();
+      if (finalAvatarUrl.startsWith('data:image/')) {
+        const uploadResult = await this.cloudinaryService.uploadImage(
+          finalAvatarUrl,
+          'omnigym/avatars',
+        );
+        finalAvatarUrl = uploadResult;
+      }
+      accountUpdateData.avatarUrl = finalAvatarUrl;
+    }
+
+    if (dto.specialization !== undefined) {
+      trainerUpdateData.specialization = dto.specialization.trim();
+    }
+    if (dto.bio !== undefined) {
+      trainerUpdateData.bio = dto.bio.trim();
+    }
+    // Số năm kinh nghiệm (experience_years) và thông tin định danh CCCD bị khóa chỉnh sửa tự do (BR-015)
+
+    // Nếu hồ sơ trước đó bị REJECTED, tự động chuyển về PENDING khi HLV sửa thông tin
+    if (trainer.approval_status === trainer_status_enum.REJECTED) {
+      trainerUpdateData.approval_status = trainer_status_enum.PENDING;
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      if (Object.keys(accountUpdateData).length > 0) {
+        await tx.account.update({
+          where: { id: userId },
+          data: accountUpdateData,
+        });
+      }
+      if (Object.keys(trainerUpdateData).length > 0) {
+        await tx.trainer.update({
+          where: { id: userId },
+          data: trainerUpdateData,
+        });
+      }
+    });
+
+    return this.getTrainerProfile(userId);
+  }
+
+  /**
+   * UC-44.1: View Certificates List
+   * Lấy danh sách chứng chỉ và trạng thái thẩm định của Huấn luyện viên
+   */
+  async getTrainerCertificates(
+    userId: string,
+  ): Promise<TrainerCertificateDto[]> {
+    this.logger.log(
+      `[UC-44.1] Fetching certificates list for trainer user: ${userId}`,
+    );
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    const certificates = await this.prisma.trainerCertificate.findMany({
+      where: { trainerId: userId },
+      orderBy: { issueDate: 'desc' },
+    });
+
+    return certificates.map((cert) => ({
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+    }));
+  }
+
+  /**
+   * UC-44.2: View Certificates Detail
+   * Lấy thông tin chi tiết một chứng chỉ chuyên môn của Huấn luyện viên
+   */
+  async getCertificateDetail(
+    userId: string,
+    certId: string,
+  ): Promise<TrainerCertificateDto> {
+    this.logger.log(
+      `[UC-44.2] Fetching certificate detail: ${certId} for user: ${userId}`,
+    );
+
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+      include: {
+        managers: {
+          select: { fullName: true },
+        },
+      },
+    });
+
+    if (!cert) {
+      throw new NotFoundException('Không tìm thấy chứng chỉ yêu cầu (EX-01).');
+    }
+
+    if (cert.trainerId !== userId) {
+      throw new ForbiddenException(
+        'Bạn không có quyền truy cập thông tin chứng chỉ này (EX-02).',
+      );
+    }
+
+    return {
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+      reviewedBy: cert.managers?.fullName || null,
+    };
+  }
+
+  /**
+   * Bổ sung chứng chỉ cho hồ sơ HLV
+   */
+  async addCertificate(
+    userId: string,
+    dto: AddTrainerCertificateDto,
+  ): Promise<TrainerCertificateDto> {
+    this.logger.log(`[UC-11] Thêm chứng chỉ mới cho HLV: ${userId}`);
+
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    // Validate ngày cấp không được là ngày trong tương lai
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    const parsedIssueDate = new Date(dto.issueDate);
+    if (parsedIssueDate > today) {
+      throw new BadRequestException(
+        'Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).',
+      );
+    }
+
+    // Validate ngày hết hạn phải sau ngày cấp
+    if (dto.expiryDate) {
+      const parsedExpiryDate = new Date(dto.expiryDate);
+      if (parsedExpiryDate <= parsedIssueDate) {
+        throw new BadRequestException(
+          'Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).',
+        );
+      }
+    }
+
+    let fileUrl = dto.certificateUrl.trim();
+    if (fileUrl.startsWith('data:image/')) {
+      fileUrl = await this.cloudinaryService.uploadImage(
+        fileUrl,
+        'omnigym/trainers/certificates',
+      );
+    }
+
+    const cert = await this.prisma.trainerCertificate.create({
+      data: {
+        trainerId: userId,
+        certificate_name: dto.name.trim(),
+        issuingOrg: dto.issuer.trim(),
+        certificate_url: fileUrl,
+        issueDate: new Date(dto.issueDate),
+        expiryDate: dto.expiryDate ? new Date(dto.expiryDate) : null,
+        status: cert_status_enum.PENDING,
+      },
+    });
+
+    if (trainer.approval_status === trainer_status_enum.REJECTED) {
+      await this.prisma.trainer.update({
+        where: { id: userId },
+        data: { approval_status: trainer_status_enum.PENDING },
+      });
+    }
+
+    return {
+      id: cert.id,
+      name: cert.certificate_name,
+      issuer: cert.issuingOrg,
+      certificateUrl: cert.certificate_url,
+      issueDate: cert.issueDate,
+      expiryDate: cert.expiryDate,
+      status: cert.status,
+    };
+  }
+
+  /**
+   * Xóa chứng chỉ (nếu đang PENDING hoặc REJECTED)
+   */
+  async deleteCertificate(
+    userId: string,
+    certId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const cert = await this.prisma.trainerCertificate.findUnique({
+      where: { id: certId },
+    });
+
+    if (!cert || cert.trainerId !== userId) {
+      throw new NotFoundException(
+        'Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.',
+      );
+    }
+    //UC-44.3 Delete Certificate
+    if (cert.status === cert_status_enum.APPROVED) {
+      //Đếm tổng số chứng chỉ đã Approved của HLV này
+      const approvedCount = await this.prisma.trainerCertificate.count({
+        where: {
+          trainerId: userId,
+          status: cert_status_enum.APPROVED,
+        },
+      });
+
+      if (approvedCount <= 1) {
+        throw new BadRequestException(
+          'Không thể xóa chứng chỉ này. Huấn luyện viên bắt buộc phải duy trì ít nhất 1 chứng chỉ chuyên môn đã được xác thực trên hồ sơ.',
+        );
+      }
+    }
+
+    await this.prisma.trainerCertificate.delete({
+      where: { id: certId },
+    });
+
+    return { success: true, message: 'Đã xóa chứng chỉ thành công.' };
+  }
+
+  /**
+   * Nộp lại hồ sơ sau khi bị từ chối
+   */
+  async resubmitApplication(
+    userId: string,
+  ): Promise<{ success: boolean; message: string }> {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      include: { certificates: true },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    if (
+      !trainer.identity_number ||
+      !trainer.identity_card_front ||
+      !trainer.identity_card_back
+    ) {
+      throw new BadRequestException(
+        'Vui lòng cung cấp đầy đủ số CCCD, ảnh mặt trước và mặt sau CCCD trước khi nộp lại hồ sơ.',
+      );
+    }
+
+    if (!trainer.certificates || trainer.certificates.length === 0) {
+      throw new BadRequestException(
+        'Vui lòng đính kèm tối thiểu 1 chứng chỉ chuyên môn thể hình hợp lệ.',
+      );
+    }
+
+    await this.prisma.trainer.update({
+      where: { id: userId },
+      data: { approval_status: trainer_status_enum.PENDING },
+    });
+
+    return {
+      success: true,
+      message:
+        'Hồ sơ của bạn đã được gửi lại thành công. Quản trị viên sẽ tiến hành thẩm định lại.',
+    };
+  }
+
+  /**
+   * UC-55.5: View Trainer Schedules (Manager, Admin)
+   * Quản lý tra cứu lịch làm việc và thời khóa biểu dạy học của toàn bộ đội ngũ PT.
+   * Hệ thống trực quan hóa lịch dạy tổng thể trên bảng lịch giúp Quản lý nắm bắt mật độ ca dạy và sắp xếp nhân lực hợp lý.
+   *
+   * Business Rules: BR-021, BR-066, BR-081
+   * Exceptions: EX-01 (Invalid date range), EX-02 (Unauthorized), EX-03 (Trainer not found)
+   */
+  async getTrainerSchedules(
+    query: AdminTrainerScheduleQueryDto,
+  ): Promise<AdminTrainerScheduleResponseDto> {
+    const now = new Date();
+
+    // 1. Xác định và kiểm tra tính hợp lệ của khoảng thời gian
+    let start: Date;
+    let end: Date;
+
+    if (query.startDate) {
+      start = new Date(query.startDate);
+      if (isNaN(start.getTime())) {
+        throw new BadRequestException('Định dạng startDate không hợp lệ.');
+      }
+      if (query.startDate.length <= 10) {
+        start.setHours(0, 0, 0, 0);
+      }
+    } else {
+      // Mặc định: Thứ Hai đầu tuần hiện tại
+      const day = now.getDay();
+      const diffToMonday = (day === 0 ? -6 : 1) - day;
+      start = new Date(now);
+      start.setDate(now.getDate() + diffToMonday);
+      start.setHours(0, 0, 0, 0);
+    }
+
+    if (query.endDate) {
+      end = new Date(query.endDate);
+      if (isNaN(end.getTime())) {
+        throw new BadRequestException('Định dạng endDate không hợp lệ.');
+      }
+      if (query.endDate.length <= 10) {
+        end.setHours(23, 59, 59, 999);
+      }
+    } else {
+      // Mặc định: Chủ Nhật cuối tuần hiện tại
+      end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+    }
+
+    // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
+    if (start.getTime() > end.getTime()) {
+      throw new BadRequestException(
+        'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+      );
+    }
+
+    // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
+    const maxDays = 90;
+    const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+    if (diffDays > maxDays) {
+      throw new BadRequestException(
+        `Khoảng thời gian tra cứu không được vượt quá ${maxDays} ngày.`,
+      );
+    }
+
+    // 2. Xác thực HLV nếu truyền trainerId (EX-03)
+    if (query.trainerId) {
+      const trainer = await this.prisma.trainer.findUnique({
+        where: { id: query.trainerId },
+      });
+      if (!trainer) {
+        throw new NotFoundException(
+          'Không tìm thấy thông tin Huấn luyện viên.',
+        );
+      }
+    }
+
+    // 3. Xây dựng điều kiện lọc Prisma
+    const where: any = {
+      startTime: {
+        gte: start,
+        lte: end,
+      },
+    };
+
+    if (query.trainerId) {
+      where.trn_id = query.trainerId;
+    }
+
+    if (query.status && query.status !== 'ALL') {
+      const validStatuses = Object.values(session_status_enum);
+      if (validStatuses.includes(query.status as session_status_enum)) {
+        where.status = query.status as session_status_enum;
+      }
+    }
+
+    if (query.search && query.search.trim()) {
+      const s = query.search.trim();
+      where.OR = [
+        {
+          trainers: {
+            fullName: { contains: s, mode: 'insensitive' },
+          },
+        },
+        {
+          customers: {
+            fullName: { contains: s, mode: 'insensitive' },
+          },
+        },
+        {
+          customer_packages: {
+            packages: {
+              name: { contains: s, mode: 'insensitive' },
+            },
+          },
+        },
+      ];
+    }
+
+    // 4. Truy vấn các buổi tập và ngày nghỉ của HLV
+    const [rawSessions, rawDayOffs] = await Promise.all([
+      this.prisma.workoutSession.findMany({
+        where,
+        include: {
+          trainers: {
+            select: {
+              id: true,
+              fullName: true,
+              specialization: true,
+              ratingAvg: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                  email: true,
+                },
               },
-              {
-                id: 'pkg-pt-24',
-                name: 'Gói PT Chuyển Hóa Cơ Thể - 24 Buổi',
-                price: 13500000,
-                durationDays: 90,
-                totalSessions: 24,
+            },
+          },
+          customers: {
+            select: {
+              id: true,
+              fullName: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                  email: true,
+                },
               },
-              {
-                id: 'pkg-pt-36',
-                name: 'Gói PT Toàn Diện Master - 36 Buổi',
-                price: 18900000,
-                durationDays: 120,
-                totalSessions: 36,
+            },
+          },
+          customer_packages: {
+            select: {
+              cpkg_id: true,
+              remaining_sessions: true,
+              total_sessions: true,
+              packages: {
+                select: {
+                  id: true,
+                  name: true,
+                  type: true,
+                },
               },
-            ],
-      reviews:
-        reviews.length > 0
-          ? reviews
-          : [
-              {
-                id: 'rev-mock-1',
-                customerName: 'Nguyễn Thu Hà',
-                customerAvatar: null,
-                rating: 5,
-                comment:
-                  'HLV hướng dẫn rất có tâm, sửa dáng chuẩn từng hiệp tập. Sau 2 tháng giảm được 4kg mỡ và thấy cơ thể săn chắc hơn hẳn.',
-                replyComment:
-                  'Cảm ơn Hà nhé! Cố gắng duy trì lịch tập đều đặn nha.',
-                createdAt: new Date('2026-09-18T10:30:00.000Z'),
+            },
+          },
+          workout_plans: {
+            select: {
+              id: true,
+              plan_name: true,
+            },
+          },
+        },
+        orderBy: {
+          startTime: 'asc',
+        },
+      }),
+      this.prisma.trainerDayOff.findMany({
+        where: query.trainerId
+          ? {
+              trainerId: query.trainerId,
+              status: 'APPROVED',
+            }
+          : {
+              status: 'APPROVED',
+            },
+        include: {
+          trainer: {
+            select: {
+              id: true,
+              fullName: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    // 5. Lọc theo khung giờ (timeSlot) nếu có
+    let sessions = rawSessions;
+    if (
+      query.timeSlot &&
+      query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL
+    ) {
+      sessions = rawSessions.filter((sess) => {
+        const hours = new Date(sess.startTime).getHours();
+        if (query.timeSlot === TrainerScheduleTimeSlotFilter.MORNING) {
+          return hours >= 6 && hours < 12;
+        }
+        if (query.timeSlot === TrainerScheduleTimeSlotFilter.AFTERNOON) {
+          return hours >= 12 && hours < 17;
+        }
+        if (query.timeSlot === TrainerScheduleTimeSlotFilter.EVENING) {
+          return hours >= 17 && hours < 22;
+        }
+        return true;
+      });
+    }
+
+    // 6. Định dạng danh sách ca dạy
+    const mappedSessions: TrainerScheduleItemDto[] = sessions.map((sess) => ({
+      sessionId: sess.sess_id,
+      startTime: sess.startTime,
+      endTime: sess.endTime,
+      status: sess.status,
+      rescheduleTime: sess.reschedule_time,
+      rescheduleReason: sess.reschedule_reason,
+      sessionNotes: sess.session_notes,
+      rpeScore: sess.rpe_score,
+      trainer: {
+        id: sess.trainers.id,
+        fullName: sess.trainers.fullName,
+        avatarUrl: sess.trainers.accounts?.avatarUrl || null,
+        specialization: sess.trainers.specialization || null,
+        phone: sess.trainers.accounts?.phone || null,
+        ratingAvg: Number(sess.trainers.ratingAvg) || 5.0,
+      },
+      customer: {
+        id: sess.customers.id,
+        fullName: sess.customers.fullName,
+        avatarUrl: sess.customers.accounts?.avatarUrl || null,
+        phone: sess.customers.accounts?.phone || null,
+      },
+      package: {
+        id: sess.customer_packages.cpkg_id,
+        name: sess.customer_packages.packages.name,
+        remainingSessions: sess.customer_packages.remaining_sessions,
+        totalSessions: sess.customer_packages.total_sessions,
+      },
+      workoutPlanTitle: sess.workout_plans?.plan_name || null,
+    }));
+
+    // 7. Lọc và định dạng ngày nghỉ HLV liên quan
+    const mappedDayOffs: TrainerDayOffItemDto[] = rawDayOffs
+      .filter((d) => {
+        if (d.off_date) {
+          const offTime = new Date(d.off_date).getTime();
+          return offTime >= start.getTime() && offTime <= end.getTime();
+        }
+        return d.dayOfWeek !== null && d.dayOfWeek !== undefined;
+      })
+      .map((d) => ({
+        id: d.tdo_id,
+        trainerId: d.trainerId,
+        trainerName: d.trainer.fullName,
+        offDate: d.off_date,
+        dayOfWeek: d.dayOfWeek,
+        reason: d.reason,
+        status: d.status,
+      }));
+
+    // 8. Tính toán chỉ số KPI
+    let scheduledCount = 0;
+    let completedCount = 0;
+    let rescheduledCount = 0;
+    let cancelledCount = 0;
+    let totalTeachingMs = 0;
+    const activeTrainerIds = new Set<string>();
+    const hourHistogram: Record<number, number> = {};
+
+    sessions.forEach((sess) => {
+      activeTrainerIds.add(sess.trn_id);
+
+      if (sess.status === session_status_enum.SCHEDULED) {
+        scheduledCount++;
+      } else if (sess.status === session_status_enum.COMPLETED) {
+        completedCount++;
+      } else if (sess.status === session_status_enum.RESCHEDULED) {
+        rescheduledCount++;
+      } else if (sess.status === session_status_enum.CANCELLED) {
+        cancelledCount++;
+      }
+
+      if (sess.status !== session_status_enum.CANCELLED) {
+        const duration =
+          new Date(sess.endTime).getTime() - new Date(sess.startTime).getTime();
+        if (duration > 0) {
+          totalTeachingMs += duration;
+        }
+
+        const startHour = new Date(sess.startTime).getHours();
+        hourHistogram[startHour] = (hourHistogram[startHour] || 0) + 1;
+      }
+    });
+
+    const totalTeachingHours =
+      Math.round((totalTeachingMs / (1000 * 60 * 60)) * 10) / 10;
+
+    let peakHourStr: string | null = null;
+    let maxSessionsInHour = 0;
+    for (const [hour, count] of Object.entries(hourHistogram)) {
+      if (count > maxSessionsInHour) {
+        maxSessionsInHour = count;
+        const h = Number(hour);
+        const nextH = h + 1;
+        const formatH = (val: number) =>
+          val < 10 ? `0${val}:00` : `${val}:00`;
+        peakHourStr = `${formatH(h)} - ${formatH(nextH)} (${count} ca)`;
+      }
+    }
+
+    const kpi: TrainerScheduleKpiDto = {
+      totalSessions: sessions.length,
+      scheduledSessions: scheduledCount,
+      completedSessions: completedCount,
+      rescheduledSessions: rescheduledCount,
+      cancelledSessions: cancelledCount,
+      totalTeachingHours,
+      activeTrainersCount: activeTrainerIds.size,
+      peakHour: peakHourStr,
+    };
+
+    // 9. Sinh Heatmap mật độ ca dạy theo khung giờ 2 tiếng
+    const slotDefinitions = [
+      { label: '06:00 - 08:00', startHour: 6, endHour: 8 },
+      { label: '08:00 - 10:00', startHour: 8, endHour: 10 },
+      { label: '10:00 - 12:00', startHour: 10, endHour: 12 },
+      { label: '12:00 - 14:00', startHour: 12, endHour: 14 },
+      { label: '14:00 - 16:00', startHour: 14, endHour: 16 },
+      { label: '16:00 - 18:00', startHour: 16, endHour: 18 },
+      { label: '18:00 - 20:00', startHour: 18, endHour: 20 },
+      { label: '20:00 - 22:00', startHour: 20, endHour: 22 },
+    ];
+
+    const densityMap: Record<
+      string,
+      Record<
+        string,
+        { sessionCount: number; trainers: Set<string>; dayOfWeek: number }
+      >
+    > = {};
+
+    const formatDateKey = (d: Date) => {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    };
+
+    const curDate = new Date(start);
+    while (curDate.getTime() <= end.getTime()) {
+      const dateStr = formatDateKey(curDate);
+      const dow = curDate.getDay();
+      densityMap[dateStr] = {};
+      for (const slot of slotDefinitions) {
+        densityMap[dateStr][slot.label] = {
+          sessionCount: 0,
+          trainers: new Set<string>(),
+          dayOfWeek: dow,
+        };
+      }
+      curDate.setDate(curDate.getDate() + 1);
+    }
+
+    sessions.forEach((sess) => {
+      const sessDate = new Date(sess.startTime);
+      const dateStr = formatDateKey(sessDate);
+      const hour = sessDate.getHours();
+
+      if (densityMap[dateStr]) {
+        for (const slot of slotDefinitions) {
+          if (hour >= slot.startHour && hour < slot.endHour) {
+            densityMap[dateStr][slot.label].sessionCount++;
+            densityMap[dateStr][slot.label].trainers.add(sess.trn_id);
+            break;
+          }
+        }
+      }
+    });
+
+    const densityHeatmap: HeatmapSlotDto[] = [];
+    for (const [dateStr, slots] of Object.entries(densityMap)) {
+      for (const [timeSlot, data] of Object.entries(slots)) {
+        let densityLevel = 'LOW';
+        if (data.sessionCount >= 9) {
+          densityLevel = 'PEAK';
+        } else if (data.sessionCount >= 6) {
+          densityLevel = 'HIGH';
+        } else if (data.sessionCount >= 3) {
+          densityLevel = 'MEDIUM';
+        }
+
+        densityHeatmap.push({
+          date: dateStr,
+          dayOfWeek: data.dayOfWeek,
+          timeSlot,
+          sessionCount: data.sessionCount,
+          trainerCount: data.trainers.size,
+          densityLevel,
+        });
+      }
+    }
+
+    // 10. Thống kê khối lượng công việc từng HLV (Workload)
+    // Lấy toàn bộ danh sách HLV đã được phê duyệt trong hệ thống để quản trị viên luôn thấy đầy đủ
+    const approvedTrainers = await this.prisma.trainer.findMany({
+      where: {
+        approval_status: trainer_status_enum.APPROVED,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        specialization: true,
+        accounts: {
+          select: {
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: {
+        fullName: 'asc',
+      },
+    });
+
+    // Nếu query có lọc theo trainerId, ta vẫn truy vấn session trong kỳ [start, end]
+    // để tính workload cho toàn thể đội ngũ HLV (tránh việc khi lọc 1 HLV thì dropdown và bảng workload biến mất các HLV khác)
+    let workloadSessions: any[] = sessions;
+    if (query.trainerId) {
+      workloadSessions = await this.prisma.workoutSession.findMany({
+        where: {
+          startTime: {
+            gte: start,
+            lte: end,
+          },
+        },
+        include: {
+          trainers: {
+            select: {
+              id: true,
+              fullName: true,
+              specialization: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                },
               },
-              {
-                id: 'rev-mock-2',
-                customerName: 'Lê Quốc Bảo',
-                customerAvatar: null,
-                rating: 5,
-                comment:
-                  'Giáo án thiết kế cá nhân hóa rất phù hợp với người bị đau thắt lưng như mình. HLV kiên nhẫn và giải thích cơ chế rất kỹ.',
-                replyComment: null,
-                createdAt: new Date('2026-09-14T14:15:00.000Z'),
-              },
-            ],
+            },
+          },
+        },
+      });
+    }
+
+    const workloadsMap = new Map<
+      string,
+      {
+        trainerId: string;
+        fullName: string;
+        avatarUrl: string | null;
+        specialization: string | null;
+        sessionCount: number;
+        totalTeachingMs: number;
+        completedCount: number;
+        scheduledCount: number;
+        clients: Set<string>;
+      }
+    >();
+
+    // Khởi tạo trước cho tất cả HLV đã duyệt (kể cả HLV chưa có ca nào trong kỳ: 0 ca)
+    if (approvedTrainers && approvedTrainers.length > 0) {
+      approvedTrainers.forEach((t) => {
+        workloadsMap.set(t.id, {
+          trainerId: t.id,
+          fullName: t.fullName,
+          avatarUrl: t.accounts?.avatarUrl || null,
+          specialization: t.specialization || null,
+          sessionCount: 0,
+          totalTeachingMs: 0,
+          completedCount: 0,
+          scheduledCount: 0,
+          clients: new Set<string>(),
+        });
+      });
+    }
+
+    workloadSessions.forEach((sess) => {
+      const tId = sess.trainers?.id || sess.trn_id;
+      let w = workloadsMap.get(tId);
+      if (!w && sess.trainers) {
+        w = {
+          trainerId: tId,
+          fullName: sess.trainers.fullName,
+          avatarUrl: sess.trainers.accounts?.avatarUrl || null,
+          specialization: sess.trainers.specialization || null,
+          sessionCount: 0,
+          totalTeachingMs: 0,
+          completedCount: 0,
+          scheduledCount: 0,
+          clients: new Set<string>(),
+        };
+        workloadsMap.set(tId, w);
+      }
+
+      if (w) {
+        w.sessionCount++;
+        if (sess.cus_id) w.clients.add(sess.cus_id);
+        if (sess.status === session_status_enum.COMPLETED) {
+          w.completedCount++;
+        } else if (sess.status === session_status_enum.SCHEDULED) {
+          w.scheduledCount++;
+        }
+
+        if (sess.status !== session_status_enum.CANCELLED) {
+          const duration =
+            new Date(sess.endTime).getTime() -
+            new Date(sess.startTime).getTime();
+          if (duration > 0) {
+            w.totalTeachingMs += duration;
+          }
+        }
+      }
+    });
+
+    const trainerWorkloads: TrainerWorkloadSummaryDto[] = Array.from(
+      workloadsMap.values(),
+    )
+      .map((w) => ({
+        trainerId: w.trainerId,
+        fullName: w.fullName,
+        avatarUrl: w.avatarUrl,
+        specialization: w.specialization,
+        sessionCount: w.sessionCount,
+        totalHours:
+          Math.round((w.totalTeachingMs / (1000 * 60 * 60)) * 10) / 10,
+        completedCount: w.completedCount,
+        scheduledCount: w.scheduledCount,
+        activeClientsCount: w.clients.size,
+      }))
+      .sort((a, b) => b.sessionCount - a.sessionCount);
+
+    return {
+      timeRange: {
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+      },
+      kpi,
+      densityHeatmap,
+      trainerWorkloads,
+      sessions: mappedSessions,
+      dayOffs: mappedDayOffs,
     };
   }
 }

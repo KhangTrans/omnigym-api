@@ -1,0 +1,89 @@
+@startuml
+title UC-53.3: Create Membership Package
+
+actor "Admin" as User
+participant "CreateMembershipPackageModal" as Boundary
+participant "PackagesRouter" as Router
+participant "PackagesController" as Controller
+participant "PackagesService" as Service
+participant "PackageRepository" as Repo
+participant "Package" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Submit Create Membership Package Form
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate Form Data (Client)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. POST /api/packages/membership (CreateMembershipPackageDto)
+activate Router
+
+Router -> Router : 4. Execute ValidationPipe (CreateMembershipPackageDto)
+activate Router
+deactivate Router
+
+opt [Invalid DTO]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+end
+
+Router -> Controller : 5. createMembershipPackage(dto, adminId)
+activate Controller
+Controller -> Service : 6. createMembershipPackage(dto, adminId)
+activate Service
+
+Service -> Repo : 7. findByName(trimmedName)
+activate Repo
+Repo -> Model : 8. Query Package By Name
+activate Model
+Model -> DB : 9. Execute Select Query
+activate DB
+DB --> Model : 10. Return Matching Record / Null
+deactivate DB
+Model --> Repo : 11. Return Package Record / Null
+deactivate Model
+Repo --> Service : 12. Return Existing Package / Null
+deactivate Repo
+
+Service -> Service : 13. Check Package Name Uniqueness
+activate Service
+deactivate Service
+
+alt [Duplicate Package Name]
+    Service --> Controller : 13.1. Throw BadRequestException ("Package name already exists")
+    Controller --> Router : 13.1.1. Return 400 Bad Request
+    Router --> Boundary : 13.1.2. Forward 400 Error Response
+    Boundary --> User : 13.1.3. Display Duplicate Name Error Toast
+
+else [Package Name Unique]
+    Service -> Repo : 13.2. create(newPackageData)
+    activate Repo
+    Repo -> Model : 13.2.1. Insert New Package Record
+    activate Model
+    Model -> DB : 13.2.2. Execute Insert Query
+    activate DB
+    DB --> Model : 13.2.3. Return Created Package Record
+    deactivate DB
+    Model --> Repo : 13.2.4. Return New Package Entity
+    deactivate Model
+    Repo --> Service : 13.2.5. Return New Package Entity
+    deactivate Repo
+
+    Service -> Service : 13.2.6. Logger.log
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 13.2.7. Return Package Response
+    deactivate Service
+    Controller --> Router : 13.2.8. Return 201 Created
+    deactivate Controller
+    Router --> Boundary : 13.2.9. Forward 201 Created Response
+    deactivate Router
+    Boundary --> User : 13.2.10. Display Success Toast & Render New Package In Table
+    deactivate Boundary
+    deactivate User
+end
+@enduml

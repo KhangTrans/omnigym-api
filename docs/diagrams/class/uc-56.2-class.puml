@@ -1,0 +1,51 @@
+@startuml uc_56_2_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class FacilityListPage {
+    selectedFacilityId: string
+    isDeleting: boolean
+    handleConfirmDelete(id: string): Promise<void>
+    showDeleteModal(id: string): void
+}
+
+' --- CONTROLLERS ---
+class FacilitiesController <<Controller>> {
+    _facilitiesService: FacilitiesService
+    deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
+}
+
+' --- SERVICES ---
+class FacilitiesService <<Service>> {
+    _facilityRepository: FacilityRepository
+    deleteFacility(id: string, userId: string): Promise<FacilityActionResponseDto>
+}
+
+' --- REPOSITORIES ---
+class FacilityRepository <<Repository>> {
+    _prisma: PrismaService
+    softDelete(id: string, userId: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class FacilityActionResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- RELATIONSHIPS ---
+FacilityListPage ..> FacilitiesController : invokes DELETE /api/facilities/:id
+FacilitiesController --> FacilitiesService : delegates
+FacilitiesService --> FacilityRepository : persists soft delete
+
+FacilitiesController ..> FacilityActionResponseDto : returns
+FacilitiesService ..> FacilityActionResponseDto : maps & returns
+
+@enduml

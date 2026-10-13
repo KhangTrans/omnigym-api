@@ -1,0 +1,57 @@
+@startuml uc_21_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class CheckInQrCard {
+    qrData: object
+    loading: boolean
+    error: string
+    liveTime: string
+    fetchQr(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class CheckInController <<Controller>> {
+    _checkInService: CheckInService
+    getDynamicQr(userId: string): Promise<DynamicQrResponseDto>
+}
+
+' --- SERVICES ---
+class CheckInService <<Service>> {
+    _checkInRepository: CheckInRepository
+    generateDynamicQr(customerId: string): Promise<DynamicQrResponseDto>
+    calculateCooldown(customerId: string): Promise<object>
+}
+
+' --- REPOSITORIES ---
+class CheckInRepository <<Repository>> {
+    _prisma: PrismaService
+    findCustomerWithActivePackages(customerId: string): Promise<any>
+    findTodayCheckIn(customerId: string, startOfDay: Date): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class DynamicQrResponseDto <<DTO>> {
+    qrPayload: string
+    qrCodeDataUrl: string
+    isStatic: boolean
+    customer: object
+    activePackage: object
+    cooldown: object
+}
+
+' --- RELATIONSHIPS ---
+CheckInQrCard ..> CheckInController : invokes GET /api/check-in/dynamic-qr
+CheckInController --> CheckInService : delegates business logic
+CheckInService --> CheckInRepository : queries data
+
+CheckInController ..> DynamicQrResponseDto : returns
+CheckInService ..> DynamicQrResponseDto : creates & returns
+
+@enduml

@@ -1,0 +1,73 @@
+@startuml uc_55_5_sequence
+title UC-55.5: View Trainer Schedules (Manager)
+
+actor "Manager" as User
+participant "TrainerScheduleView" as Boundary
+participant "TrainersController" as Controller
+participant "AdminTrainerScheduleQueryDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Select timeframe & filter criteria
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/trainers/admin/schedules (query)
+activate Controller
+
+Controller -> DTO : 3. new AdminTrainerScheduleQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters (EX-01)]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getTrainerSchedules(AdminTrainerScheduleQueryDto)
+activate Service
+
+Service -> Repo : 7. findTrainerScheduleData(start, end, trainerId, status)
+activate Repo
+
+Repo -> DB : 8. Fetch workout sessions & day-off records
+activate DB
+DB --> Repo : 9. Return schedule records
+deactivate DB
+
+Repo --> Service : 10. Return Raw Sessions & Day-Off Records
+deactivate Repo
+
+alt [Valid Schedule Data Retrieved (Happy Path)]
+    Service -> Service : 11.1. Aggregate KPIs, density heatmap & workload metrics
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 11.2. Return AdminTrainerScheduleResponseDto (kpi, heatmap, workloads, sessions)
+    Controller --> Boundary : 11.3. Return 200 OK (AdminTrainerScheduleResponseDto)
+    Boundary --> User : 11.4. Render Master Schedule Grid & Density Heatmap
+
+else [Invalid Date Range (start > end or > 90 days - EX-01)]
+    Service --> Controller : 12.1. Throw BadRequestException ("Invalid date range or exceeds 90 days")
+    Controller --> Boundary : 12.2. Return 400 Bad Request
+    Boundary --> User : 12.3. Display Date Range Error Alert
+
+else [Trainer Not Found (EX-03)]
+    Service --> Controller : 13.1. Throw NotFoundException ("Trainer not found")
+    Controller --> Boundary : 13.2. Return 404 Not Found
+    Boundary --> User : 13.3. Display Trainer Not Found Error Alert
+end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
+
+@enduml

@@ -1,0 +1,74 @@
+@startuml uc_01_sub_verify_otp
+title UC-01 Sub-sequence: Verify OTP & Activate Account
+
+actor "Guest" as User
+participant "RegisterPage" as Boundary
+participant "AuthController" as Controller
+participant "VerifyOtpDto" as DTO
+participant "AuthService" as Service
+participant "RedisService" as Redis
+participant ":AccountRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Enter 6-Digit OTP & Confirm
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/auth/verify-otp (VerifyOtpDto)
+activate Controller
+
+Controller -> DTO : 3. new VerifyOtpDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. verifyOtp(VerifyOtpDto)
+activate Service
+
+Service -> Redis : 7. get(`auth:register:otp:${email}`)
+activate Redis
+Redis --> Service : 8. Return Cached OTP
+deactivate Redis
+
+alt [OTP Invalid, Incorrect or Expired]
+    Service --> Controller : 8.1. Throw BadRequestException ("Mã OTP không hợp lệ hoặc đã hết hạn")
+    Controller --> Boundary : 8.2. Return 400 Bad Request
+    Boundary --> User : 8.3. Display OTP Error Alert
+
+else [OTP Valid]
+    Service -> Repo : 9. createAccountWithCustomer(accountData, customerData)
+    activate Repo
+    Repo -> DB : 10. Execute INSERT account & customer
+    activate DB
+    DB --> Repo : 11. Return Result
+    deactivate DB
+    Repo --> Service : 12. Return Created Account & Customer
+    deactivate Repo
+
+    ' Xóa OTP đã sử dụng khỏi Redis
+    Service -> Redis : 13. del(`auth:register:otp:${email}`)
+    activate Redis
+    Redis --> Service : 14. Key Deleted
+    deactivate Redis
+
+    Service --> Controller : 15. Return ApiResponse ("Đăng ký tài khoản thành công")
+    deactivate Service
+    Controller --> Boundary : 16. Return 200 OK
+    deactivate Controller
+
+    Boundary --> User : 17. Display Success Toast & Redirect to Login (/login)
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

@@ -1,0 +1,81 @@
+@startuml
+title UC-45.1: View Exercises List
+
+actor "Trainer / Manager" as User
+participant "ExercisesListPage" as Boundary
+participant "ExercisesRouter" as Router
+participant "ExercisesController" as Controller
+participant "ExercisesService" as Service
+participant "ExerciseRepository" as Repo
+participant "Exercise" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Submit Filter / Access Exercise List
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate & Parse Query Parameters (Client)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. GET /api/exercises (ExerciseQueryDto)
+activate Router
+
+Router -> Router : 4. Execute ValidationPipe (ExerciseQueryDto)
+activate Router
+deactivate Router
+
+opt [Invalid Query DTO]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+end
+
+Router -> Controller : 5. getExercises(queryDto)
+activate Controller
+Controller -> Service : 6. getExercises(queryDto)
+activate Service
+
+Service -> Service : 7. Build Filter Conditions (whereClause) & Pagination
+activate Service
+deactivate Service
+
+Service -> Repo : 8. findManyAndCount(whereClause, pagination)
+activate Repo
+Repo -> Model : 9. Query Exercises & Total Count
+activate Model
+Model -> DB : 10. Execute Count & Select Query
+activate DB
+DB --> Model : 11. Return Matching Rows & Count
+deactivate DB
+Model --> Repo : 12. Return Exercise Entities & Total Count
+deactivate Model
+Repo --> Service : 13. Return Exercise List & Total Count
+deactivate Repo
+
+Service -> Service : 14. Calculate Pagination Metadata
+activate Service
+deactivate Service
+
+alt [No Exercises Found]
+    Service --> Controller : 14.1. Return Empty Exercise List Response
+    deactivate Service
+    Controller --> Router : 14.1.1. Return 200 OK (Empty Result)
+    deactivate Controller
+    Router --> Boundary : 14.1.2. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 14.1.3. Display Empty State "Chưa có bài tập phù hợp"
+    deactivate Boundary
+    deactivate User
+
+else [Exercises Found]
+    Service --> Controller : 14.2. Return Exercise List Response
+    deactivate Service
+    Controller --> Router : 14.2.1. Return 200 OK (Exercise List Response)
+    deactivate Controller
+    Router --> Boundary : 14.2.2. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 14.2.3. Render Exercises Table With Pagination
+    deactivate Boundary
+    deactivate User
+end
+@enduml

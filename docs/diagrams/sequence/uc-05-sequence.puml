@@ -1,0 +1,77 @@
+@startuml
+title UC-05: View Trainers List
+
+actor "Guest / Customer" as User
+participant "CoachesPage" as Boundary
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "TrainerRepository" as Repo
+participant "Trainer" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Submit Filter / Access Trainers Page
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Parse Query Parameters (Client)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. GET /api/trainers (TrainerQueryDto)
+activate Router
+
+Router -> Router : 4. Execute ValidationPipe (TrainerQueryDto)
+activate Router
+deactivate Router
+
+opt [Invalid DTO]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+end
+
+Router -> Controller : 5. getPublicTrainers(queryDto)
+activate Controller
+Controller -> Service : 6. getPublicTrainers(queryDto)
+activate Service
+
+Service -> Repo : 7. findMany(whereClause, orderByClause)
+activate Repo
+Repo -> Model : 8. Query Active Approved Trainers
+activate Model
+Model -> DB : 9. Execute Select Query
+activate DB
+DB --> Model : 10. Return Matching Records / Null
+deactivate DB
+Model --> Repo : 11. Return Trainer Records / Null
+deactivate Model
+Repo --> Service : 12. Return Trainer List / Null
+deactivate Repo
+
+Service -> Service : 13. Map to PublicTrainerResponseDto[] & Mask Phone
+activate Service
+deactivate Service
+
+alt [No Trainers Found]
+    Service --> Controller : 13.1. Return Empty List
+    deactivate Service
+    Controller --> Router : 13.1.1. Return 200 OK (Empty Array)
+    deactivate Controller
+    Router --> Boundary : 13.1.2. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 13.1.3. Display Empty State "Không tìm thấy huấn luyện viên phù hợp"
+    deactivate Boundary
+    deactivate User
+
+else [Trainers Found]
+    Service --> Controller : 13.2. Return PublicTrainerResponseDto[]
+    deactivate Service
+    Controller --> Router : 13.2.1. Return 200 OK (PublicTrainerResponseDto[])
+    deactivate Controller
+    Router --> Boundary : 13.2.2. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 13.2.3. Render Trainers Grid
+    deactivate Boundary
+    deactivate User
+end
+@enduml

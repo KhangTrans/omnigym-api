@@ -1,0 +1,90 @@
+@startuml
+title UC-06: View Trainer Profile
+
+actor "Guest / Customer" as User
+participant "TrainerDetailPage" as Boundary
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "TrainerRepository" as Repo
+participant "Trainer" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Click Trainer Card / Navigate to /huan-luyen-vien/:id
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/trainers/{id}
+activate Router
+
+Router -> Router : 3. Execute ValidationPipe (ParseUUIDPipe)
+activate Router
+deactivate Router
+
+opt [Invalid UUID]
+    Router --> Boundary : 3.1. Return 400 Bad Request
+    Boundary --> User : 3.1.1. Display Invalid Parameter Error
+end
+
+Router -> Controller : 4. getPublicTrainerDetail(id)
+activate Controller
+Controller -> Service : 5. getPublicTrainerDetail(id)
+activate Service
+
+Service -> Repo : 6. findFirst(whereClause, includeRelations)
+activate Repo
+Repo -> Model : 7. Query Trainer Profile By ID
+activate Model
+Model -> DB : 8. Execute Select Query
+activate DB
+DB --> Model : 9. Return Matching Record / Null
+deactivate DB
+Model --> Repo : 10. Return Trainer Record / Null
+deactivate Model
+Repo --> Service : 11. Return Trainer Entity / Null
+deactivate Repo
+
+Service -> Service : 12. Evaluate Trainer Status (!trainer)
+activate Service
+deactivate Service
+
+alt [Trainer Not Found or Inactive]
+    Service --> Controller : 12.1. Throw NotFoundException ("Trainer not found")
+    deactivate Service
+    Controller --> Router : 12.1.1. Return 404 Not Found
+    deactivate Controller
+    Router --> Boundary : 12.1.2. Forward 404 Error Response
+    deactivate Router
+    Boundary --> User : 12.1.3. Display "Huấn luyện viên không tồn tại hoặc đã ngừng hoạt động"
+    deactivate Boundary
+    deactivate User
+
+else [Trainer Exists & Active]
+    Service -> Repo : 12.2. countSessionsAndPackages(trainerId)
+    activate Repo
+    Repo -> Model : 12.2.1. Query Completed Sessions & PT Packages
+    activate Model
+    Model -> DB : 12.2.2. Execute Count & Select Query
+    activate DB
+    DB --> Model : 12.2.3. Return Stats & Package Records
+    deactivate DB
+    Model --> Repo : 12.2.4. Return Stats & Package Entities
+    deactivate Model
+    Repo --> Service : 12.2.5. Return Aggregates & Packages
+    deactivate Repo
+
+    Service -> Service : 12.2.6. Map to TrainerProfileResponseDto
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 12.2.7. Return TrainerProfileResponseDto
+    deactivate Service
+    Controller --> Router : 12.2.8. Return 200 OK (TrainerProfileResponseDto)
+    deactivate Controller
+    Router --> Boundary : 12.2.9. Forward 200 OK Response
+    deactivate Router
+    Boundary --> User : 12.2.10. Render Comprehensive Profile Screen
+    deactivate Boundary
+    deactivate User
+end
+@enduml
