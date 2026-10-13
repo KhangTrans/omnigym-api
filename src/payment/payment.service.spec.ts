@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PaymentService } from './payment.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
-import { BadRequestException, NotFoundException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  HttpStatus,
+} from '@nestjs/common';
 import {
   package_type_enum,
   customer_package_status_enum,
@@ -110,7 +114,9 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
         },
       ];
 
-      mockPrismaService.customer_packages.updateMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.customer_packages.updateMany.mockResolvedValue({
+        count: 0,
+      });
       mockPrismaService.customer_packages.findMany
         .mockResolvedValueOnce(mockPackages) // for filtered query
         .mockResolvedValueOnce(mockPackages); // for allUserPackages summary
@@ -164,17 +170,20 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
         },
       ];
 
-      mockPrismaService.customer_packages.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.customer_packages.updateMany.mockResolvedValue({
+        count: 1,
+      });
       mockPrismaService.customer_packages.findMany
         .mockResolvedValueOnce(mockPackages)
         .mockResolvedValueOnce(mockPackages);
 
       const res = await service.getMyPurchasedPackages('cus-1', {});
 
-      expect(res.data.packages[0].status).toBe(customer_package_status_enum.EXPIRED);
+      expect(res.data.packages[0].status).toBe(
+        customer_package_status_enum.EXPIRED,
+      );
       expect(res.data.packages[0].isExpired).toBe(true);
       expect(res.data.packages[0].daysRemaining).toBe(0);
     });
   });
 });
-

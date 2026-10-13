@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class PurchaseHistoryPage {
@@ -12,12 +13,6 @@ class PurchaseHistoryPage {
     summary: object
     isLoading: boolean
     fetchPurchasedPackages(): Promise<void>
-}
-
-' --- ROUTERS ---
-class PaymentRouter <<Router>> {
-    _paymentController: PaymentController
-    getMyPurchasedPackages(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -52,15 +47,13 @@ class PurchasedPackagesResponseDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-PurchaseHistoryPage ..> PaymentRouter : invokes /api/payments/my-purchased-packages
-PaymentRouter --> PaymentController : routes request
+PurchaseHistoryPage ..> PaymentController : invokes GET /api/payments/my-purchased-packages
 PaymentController --> PaymentService : delegates business logic
 PaymentService --> PaymentRepository : queries data
 
-PaymentRouter ..> PurchasedPackageQueryDto
-PaymentController ..> PurchasedPackageQueryDto
-PaymentController ..> PurchasedPackagesResponseDto
-PaymentService ..> PurchasedPackageQueryDto
-PaymentService ..> PurchasedPackagesResponseDto
+PaymentController ..> PurchasedPackageQueryDto : validates
+PaymentController ..> PurchasedPackagesResponseDto : returns
+PaymentService ..> PurchasedPackageQueryDto : receives
+PaymentService ..> PurchasedPackagesResponseDto : maps & returns
 
 @enduml
