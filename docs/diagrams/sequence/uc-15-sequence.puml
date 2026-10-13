@@ -45,7 +45,9 @@ activate Service
 Service -> Repo : 7. findAccountById(userId)
 activate Repo
 Repo -> DB : 8. Fetch Account Record
+activate DB
 DB --> Repo : 9. Return Account Data
+deactivate DB
 Repo --> Service : 10. Return Account Record
 deactivate Repo
 
@@ -61,7 +63,9 @@ else [Password Validated]
     Service -> Repo : 12. updatePasswordHash(userId, newPasswordHash)
     activate Repo
     Repo -> DB : 13. Execute UPDATE accounts (password_hash)
+    activate DB
     DB --> Repo : 14. Return Success
+    deactivate DB
     Repo --> Service : 15. Return Updated Status
     deactivate Repo
 
