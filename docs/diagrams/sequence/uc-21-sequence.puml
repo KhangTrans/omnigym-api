@@ -2,15 +2,14 @@
 title UC-21: View Check-in QR Code (Customer)
 
 actor "Customer" as User
-participant "CheckInQrCard\n(Boundary)" as Boundary
+participant "CheckInQrCard" as Boundary
 participant "CheckInController" as Controller
 participant "DynamicQrResponseDto" as DTO
 participant "CheckInService" as Service
 participant ":CheckInRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 User -> Boundary : 1. Open Member Card / Check-in QR
-activate User
 activate Boundary
 
 Boundary -> Controller : 2. GET /api/check-in/dynamic-qr
@@ -23,10 +22,7 @@ Service -> Repo : 4. findCustomerWithPackagesAndCheckIn(customerId, startOfDay)
 activate Repo
 
 Repo -> DB : 5. Fetch customer, packages & today check-in
-activate DB
-
 DB --> Repo : 6. Return customer, packages & check-in data
-deactivate DB
 
 Repo --> Service : 7. Return Customer, Packages & CheckIn Data
 deactivate Repo
@@ -64,6 +60,5 @@ end
 deactivate Service
 deactivate Controller
 deactivate Boundary
-deactivate User
 
 @enduml
