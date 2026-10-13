@@ -41,6 +41,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
+import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
+import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -289,6 +291,45 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getTrainerProfile(userId);
+  }
+
+  /**
+   * UC-48.1: View List My Customer
+   * Primary Actor: Trainer
+   * Lấy danh sách học viên đang được phân công cho Huấn luyện viên
+   */
+  @Get('me/customers')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem danh sách học viên của Huấn luyện viên (UC-48.1: View List My Customer)',
+    description:
+      'Cho phép Huấn luyện viên xem danh sách các hội viên đang được phân công hướng dẫn theo hợp đồng PT còn hiệu lực, bao gồm tiến độ buổi tập, thời hạn hợp đồng, buổi tập gần nhất và cân nặng hiện tại.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách học viên của HLV thành công.',
+    type: [MyCustomerResponseDto],
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (EX-01).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Huấn luyện viên).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin Huấn luyện viên trong hệ thống.',
+  })
+  async getMyCustomers(
+    @CurrentUser('sub') userId: string,
+    @Query() query: MyCustomerQueryDto,
+  ): Promise<MyCustomerResponseDto[]> {
+    return this.trainersService.getMyCustomers(userId, query);
   }
 
   /**

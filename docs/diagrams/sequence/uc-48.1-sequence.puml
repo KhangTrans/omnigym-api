@@ -1,0 +1,62 @@
+@startuml uc_48_1_sequence
+title UC-48.1: View List My Customer - Sequence Diagram
+
+actor "Trainer" as User
+participant "TrainerCustomersPage" as Boundary
+participant "TrainersProxyRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Điều hướng đến trang "Danh sách học viên"
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/trainers/me/customers?search=&status=
+activate Router
+
+Router -> Controller : 3. getMyCustomers(trainerAccountId, query)
+activate Controller
+
+Controller -> Service : 4. getMyCustomers(trainerAccountId, query)
+activate Service
+
+Service -> DB : 5. findUnique(trainers WHERE trn_id = trainerAccountId)
+activate DB
+DB --> Service : 6. Return Result
+deactivate DB
+
+alt EX-01: Không tìm thấy thông tin Huấn luyện viên
+    Service --> Controller : 7.1. Throw NotFoundException("Không tìm thấy thông tin Huấn luyện viên")
+    Controller --> Router : 7.2. Return 404 Not Found
+    Router --> Boundary : 7.3. Forward 404 Error Response
+    Boundary --> User : 7.4. Hiển thị thông báo lỗi và nút "Thử lại"
+else Luồng chính: Huấn luyện viên hợp lệ (Happy Path)
+    Service -> DB : 8. findMany(customer_packages WHERE trn_id = trainer.id\nAND status & search filter)\nInclude: customers, accounts, packages,\nbody_metrics, workout_sessions
+    activate DB
+    DB --> Service : 9. Return Result
+    deactivate DB
+
+    Service -> Service : 10. Sắp xếp ưu tiên ACTIVE & start_date giảm dần,\ntính toán số buổi hoàn thành & tiến độ %,\nẩn thông tin liên lạc riêng tư
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 11. Return MyCustomerResponseDto[]
+    deactivate Service
+
+    Controller --> Router : 12. Return 200 OK (MyCustomerResponseDto[])
+    deactivate Controller
+
+    Router --> Boundary : 13. Forward 200 OK Response
+    deactivate Router
+
+    alt Danh sách học viên có dữ liệu
+        Boundary --> User : 14.1. Hiển thị bảng danh sách học viên kèm thanh tiến độ,\nthời hạn gói tập, buổi gần nhất và trạng thái
+    else EX-02: Chưa được phân công học viên nào (Danh sách rỗng)
+        Boundary --> User : 14.2. Hiển thị thông báo trạng thái trống (Empty State)
+    end
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
