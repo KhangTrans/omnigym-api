@@ -3,49 +3,44 @@ title UC-56.5: View Gym Facility Detail
 
 actor "Manager" as User
 participant "FacilityDetailPage" as Boundary
-participant "FacilitiesRouter" as Router
 participant "FacilitiesController" as Controller
 participant "FacilitiesService" as Service
 participant ":FacilityRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 User -> Boundary : 1. Select Equipment from List
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/facilities/:id
-activate Router
-
-Router -> Controller : 3. getFacilityDetail(id)
+Boundary -> Controller : 2. GET /api/facilities/:id
 activate Controller
 
-Controller -> Service : 4. getFacilityDetail(id)
+Controller -> Service : 3. getFacilityDetail(id)
 activate Service
 
-Service -> Repo : 5. findFacilityDetail(id)
+Service -> Repo : 4. findFacilityDetail(id)
 activate Repo
-Repo -> DB : 5.1. Fetch Facility Details & Manager
+Repo -> DB : 5. Query Facility Details & Manager
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
-Repo --> Service : 5.3. Return Result
+Repo --> Service : 7. Return Result
 deactivate Repo
 
-alt Facility Not Found or Deleted
-    Service --> Controller : 5.4. Throw NotFoundException ("Không tìm thấy thiết bị hoặc đã bị xóa")
-    Controller --> Router : 5.5. Return 404 Not Found
-    Router --> Boundary : 5.6. Forward Error Response
-    Boundary --> User : 5.7. Display Error Alert
-else Facility Found
-    Service --> Controller : 6. Return FacilityDetailResponseDto
-    deactivate Service
-    Controller --> Router : 7. Return 200 OK (FacilityDetailResponseDto)
-    deactivate Controller
-    Router --> Boundary : 8. Forward JSON Response
-    deactivate Router
+alt [Facility Not Found or Deleted (EX-01)]
+    Service --> Controller : 7.1. Throw NotFoundException ("Không tìm thấy thiết bị hoặc đã bị xóa")
+    Controller --> Boundary : 7.2. Return 404 Not Found
+    Boundary --> User : 7.3. Display Error Alert
 
-    Boundary --> User : 9. Render Equipment Specs & Schedule
+else [Facility Found]
+    Service --> Controller : 8. Return FacilityDetailResponseDto
+    deactivate Service
+    Controller --> Boundary : 9. Return 200 OK (FacilityDetailResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 10. Render Equipment Specs & Maintenance Log
     deactivate Boundary
     deactivate User
 end
+
 @enduml
