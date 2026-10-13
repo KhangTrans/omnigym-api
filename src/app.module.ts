@@ -17,6 +17,7 @@ import { ExercisesModule } from './exercises/exercises.module';
 import { KycModule } from './kyc/kyc.module';
 import { PaymentModule } from './payment/payment.module';
 import { CheckInModule } from './check-in/check-in.module';
+import { CustomerAvailabilitiesModule } from './customer-availabilities/customer-availabilities.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { CheckInModule } from './check-in/check-in.module';
     KycModule,
     PaymentModule,
     CheckInModule,
+    CustomerAvailabilitiesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
