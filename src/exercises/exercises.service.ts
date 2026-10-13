@@ -229,14 +229,6 @@ export class ExercisesService {
    * UC-45.2: Xem chi tiết bài tập theo ID
    */
   async getExerciseById(id: string) {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!id || !uuidRegex.test(id)) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
-      );
-    }
-
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -261,15 +253,7 @@ export class ExercisesService {
     dto: UpdateExerciseDto,
     managerAccountId?: string,
   ) {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!id || !uuidRegex.test(id)) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
-      );
-    }
-
-    // 1. Kiểm tra tồn tại bài tập (EX-01)
+    // 1. Kiểm tra tồn tại bài tập
     const existingExercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -365,14 +349,6 @@ export class ExercisesService {
     dto: UpdateExerciseDto,
     trainerAccountId: string,
   ) {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!id || !uuidRegex.test(id)) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
-      );
-    }
-
     // 1. Kiểm tra tồn tại bài tập
     const existingExercise = await this.prisma.exercise.findUnique({
       where: { id },
@@ -421,4 +397,56 @@ export class ExercisesService {
       data: dto,
     });
   }
+
+  /**
+   * UC-45.5: Xóa bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   * - Kiểm tra tồn tại bài tập
+   * - Kiểm tra quyền sở hữu: isCustom = true và acc_id = trainerAccountId
+   * - Kiểm tra toàn vẹn dữ liệu: không cho phép xóa nếu đang được sử dụng trong giáo án tập luyện (workout_plan_details)
+   * - Xóa bài tập khỏi cơ sở dữ liệu
+   */
+  async deleteCustomExercise(id: string, trainerAccountId: string) {
+    // 1. Kiểm tra tồn tại bài tập
+    const existingExercise = await this.prisma.exercise.findUnique({
+      where: { id },
+    });
+
+    if (!existingExercise) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập cần xóa.',
+      );
+    }
+
+    // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
+    if (!existingExercise.isCustom || existingExercise.acc_id !== trainerAccountId) {
+      throw new ForbiddenException(
+        'Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.',
+      );
+    }
+
+    // 3. Kiểm tra ràng buộc toàn vẹn dữ liệu với giáo án tập luyện
+    const activeUsageCount = await this.prisma.workout_plan_details.count({
+      where: { ex_id: id },
+    });
+
+    if (activeUsageCount > 0) {
+      throw new BadRequestException(
+        'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+      );
+    }
+
+    // 4. Thực hiện xóa bản ghi bài tập
+    await this.prisma.exercise.delete({
+      where: { id },
+    });
+
+    this.logger.log(
+      `[UC-45.5] Huấn luyện viên ${trainerAccountId} đã xóa bài tập tùy chỉnh: ${existingExercise.name} (${id})`,
+    );
+
+    return {
+      message: 'Xóa bài tập tùy chỉnh thành công.',
+    };
+  }
 }
+
