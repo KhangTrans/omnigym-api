@@ -1,0 +1,218 @@
+@startuml uc_48_1_class
+title UC-48.1: View List My Customer - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS PAGES & COMPONENTS ---
+class TrainerCustomersPage {
+}
+
+class TrainerCustomers {
+    -customers: MyTrainerCustomer[]
+    -isLoading: boolean
+    -error: any
+    +fetchMyCustomers(): Promise<void>
+}
+
+class CustomerProgressCell {
+    -completedSessions: number
+    -totalSessions: number
+    -progressPercentage: number
+}
+
+class CustomerStatusBadge {
+    -status: string
+    -remainingSessions: number
+}
+
+' --- ROUTERS ---
+class TrainersProxyRouter <<Router>> {
+    +GET(request: NextRequest): Promise<NextResponse>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -trainersService: TrainersService
+    +getMyCustomers(userId: string, query: MyCustomerQueryDto): Promise<MyCustomerResponseDto[]>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -prisma: PrismaService
+    +getMyCustomers(trainerAccountId: string, query?: MyCustomerQueryDto): Promise<MyCustomerResponseDto[]>
+}
+
+' --- DTOs & INTERFACES ---
+class MyCustomerQueryDto <<DTO>> {
+    +search: string
+    +status: string
+}
+
+class MyCustomerResponseDto <<DTO>> {
+    +id: string
+    +customerPackageId: string
+    +customerId: string
+    +fullName: string
+    +customerCode: string
+    +avatarUrl: string
+    +packageId: string
+    +packageName: string
+    +totalSessions: number
+    +remainingSessions: number
+    +completedSessions: number
+    +progressPercentage: number
+    +startDate: string
+    +endDate: string
+    +status: string
+    +lastSessionDate: string
+    +latestWeight: number
+}
+
+interface MyTrainerCustomer <<Interface>> {
+    +id: string
+    +customerPackageId: string
+    +customerId: string
+    +fullName: string
+    +customerCode: string
+    +avatarUrl: string
+    +packageId: string
+    +packageName: string
+    +totalSessions: number
+    +remainingSessions: number
+    +completedSessions: number
+    +progressPercentage: number
+    +startDate: string
+    +endDate: string
+    +status: string
+    +lastSessionDate: string
+    +latestWeight: number
+}
+
+' --- MODELS (PRISMA SCHEMA) ---
+class Trainer {
+    +id: String
+    +fullName: String
+    +specialization: String
+    +experience_years: Int
+    +bio: String
+    +approval_status: trainer_status_enum
+    +ratingAvg: Decimal
+}
+
+class Customer {
+    +id: String
+    +fullName: String
+    +gender: gender_enum
+    +dob: DateTime
+    +address: String
+    +customerCode: String
+    +health_notes: String
+}
+
+class Account {
+    +id: String
+    +email: String
+    +phone: String
+    +avatarUrl: String
+    +status: account_status_enum
+}
+
+class Package {
+    +id: String
+    +name: String
+    +type: package_type_enum
+    +price: Decimal
+    +durationDays: Int
+    +totalSessions: Int
+}
+
+class customer_packages {
+    +cpkg_id: String
+    +cus_id: String
+    +pkg_id: String
+    +trn_id: String
+    +actual_price: Decimal
+    +start_date: DateTime
+    +end_date: DateTime
+    +total_sessions: Int
+    +remaining_sessions: Int
+    +status: customer_package_status_enum
+}
+
+class WorkoutSession {
+    +sess_id: String
+    +cpkg_id: String
+    +trn_id: String
+    +cus_id: String
+    +startTime: DateTime
+    +endTime: DateTime
+    +status: session_status_enum
+}
+
+class BodyMetric {
+    +id: String
+    +customerId: String
+    +recordedDate: DateTime
+    +weightKg: Decimal
+    +heightCm: Decimal
+}
+
+' --- ENUMS ---
+enum customer_package_status_enum <<enumeration>> {
+    PENDING
+    ACTIVE
+    EXPIRED
+    CANCELLED
+}
+
+enum session_status_enum <<enumeration>> {
+    SCHEDULED
+    CONFIRMED
+    COMPLETED
+    ABSENT_STUDENT
+    ABSENT_TRAINER
+    RESCHEDULED
+    CANCELLED
+}
+
+enum Role <<enumeration>> {
+    TRAINER
+}
+
+' --- RELATIONSHIPS ---
+TrainerCustomersPage --> TrainerCustomers
+TrainerCustomers --> CustomerProgressCell
+TrainerCustomers --> CustomerStatusBadge
+TrainerCustomers ..> MyTrainerCustomer
+TrainerCustomers --> TrainersProxyRouter : calls via SWR
+
+TrainersProxyRouter --> TrainersController : forwards request
+TrainersController --> TrainersService : injects
+TrainersController ..> MyCustomerQueryDto : receives
+TrainersController ..> MyCustomerResponseDto : returns
+TrainersService ..> MyCustomerQueryDto : filters with
+TrainersService ..> MyCustomerResponseDto : maps to
+
+TrainersService --> Trainer : queries
+TrainersService --> customer_packages : queries
+TrainersService --> Customer : joins
+TrainersService --> Package : joins
+TrainersService --> WorkoutSession : joins
+TrainersService --> BodyMetric : joins
+
+Account "1" -- "1" Trainer
+Account "1" -- "1" Customer
+Trainer "1" -- "0..*" customer_packages
+Customer "1" -- "0..*" customer_packages
+Package "1" -- "0..*" customer_packages
+customer_packages "1" -- "0..*" WorkoutSession
+Customer "1" -- "0..*" BodyMetric
+
+customer_packages ..> customer_package_status_enum
+WorkoutSession ..> session_status_enum
+TrainersController ..> Role
+
+@enduml
