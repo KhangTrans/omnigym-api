@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class LoginPage {
@@ -12,12 +13,6 @@ class LoginPage {
     errorMessage: string
     handleGoogleLogin(): Promise<void>
     showToast(message: string, type: string): void
-}
-
-' --- ROUTERS ---
-class AuthRouter <<Router>> {
-    _authController: AuthController
-    postGoogleLogin(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -50,38 +45,17 @@ class GoogleLoginDto <<DTO>> {
 class LoginResponseDto <<DTO>> {
     accessToken: string
     refreshToken: string
-    user: UserSummaryDto
-}
-
-class UserSummaryDto <<DTO>> {
-    id: string
-    email: string
-    fullName: string
-    role: UserRole
-    avatarUrl?: string
-}
-
-' --- ENUMS ---
-enum UserRole <<enumeration>> {
-    SYSTEM_ADMIN
-    BRANCH_MANAGER
-    STAFF
-    TRAINER
-    CUSTOMER
+    user: object
 }
 
 ' --- RELATIONSHIPS ---
-LoginPage ..> AuthRouter : calls POST /api/auth/google
-AuthRouter --> AuthController : invokes
+LoginPage ..> AuthController : invokes POST /api/auth/google
 AuthController --> AuthService : delegates
 AuthService --> AccountRepository : queries & creates data
 
-AuthRouter ..> GoogleLoginDto
-AuthController ..> GoogleLoginDto
-AuthController ..> LoginResponseDto
-AuthService ..> GoogleLoginDto
-AuthService ..> LoginResponseDto
-LoginResponseDto *-- "1" UserSummaryDto
-UserSummaryDto o-- UserRole
+AuthController ..> GoogleLoginDto : validates
+AuthController ..> LoginResponseDto : returns
+AuthService ..> GoogleLoginDto : receives
+AuthService ..> LoginResponseDto : maps & returns
 
 @enduml

@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class LoginPage {
@@ -13,14 +14,6 @@ class LoginPage {
     isLoading: boolean
     errorMessage: string
     handleSubmit(e: FormEvent): Promise<void>
-    handleGoogleLogin(): void
-    showToast(message: string, type: string): void
-}
-
-' --- ROUTERS ---
-class AuthRouter <<Router>> {
-    _authController: AuthController
-    postLogin(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -52,38 +45,17 @@ class LoginDto <<DTO>> {
 class LoginResponseDto <<DTO>> {
     accessToken: string
     refreshToken: string
-    user: UserSummaryDto
-}
-
-class UserSummaryDto <<DTO>> {
-    id: string
-    email: string
-    fullName: string
-    role: UserRole
-    avatarUrl?: string
-}
-
-' --- ENUMS ---
-enum UserRole <<enumeration>> {
-    SYSTEM_ADMIN
-    BRANCH_MANAGER
-    STAFF
-    TRAINER
-    CUSTOMER
+    user: object
 }
 
 ' --- RELATIONSHIPS ---
-LoginPage ..> AuthRouter : calls POST /api/auth/login
-AuthRouter --> AuthController : invokes
+LoginPage ..> AuthController : invokes POST /api/auth/login
 AuthController --> AuthService : delegates
 AuthService --> AccountRepository : queries data
 
-AuthRouter ..> LoginDto
-AuthController ..> LoginDto
-AuthController ..> LoginResponseDto
-AuthService ..> LoginDto
-AuthService ..> LoginResponseDto
-LoginResponseDto *-- "1" UserSummaryDto
-UserSummaryDto o-- UserRole
+AuthController ..> LoginDto : validates
+AuthController ..> LoginResponseDto : returns
+AuthService ..> LoginDto : receives
+AuthService ..> LoginResponseDto : maps & returns
 
 @enduml

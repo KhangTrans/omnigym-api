@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 70
 skinparam ranksep 70
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TrainerScheduleView {
@@ -12,12 +13,6 @@ class TrainerScheduleView {
     scheduleData: AdminTrainerScheduleResponse | null
     loading: boolean
     fetchSchedules(): Promise<void>
-}
-
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    _trainersController: TrainersController
-    getTrainerSchedules(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -28,14 +23,14 @@ class TrainersController <<Controller>> {
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    _prisma: PrismaService
+    _trainerRepository: TrainerRepository
     getTrainerSchedules(query: AdminTrainerScheduleQueryDto): Promise<AdminTrainerScheduleResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
     _prisma: PrismaService
-    findTrainerScheduleData(start: Date, end: Date, trainerId?: string): Promise<any>
+    findTrainerScheduleData(start: Date, end: Date, trainerId?: string, status?: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
@@ -78,20 +73,29 @@ class TrainerWorkloadDto <<DTO>> {
     totalHours: number
 }
 
+class TrainerSessionDto <<DTO>> {
+    id: string
+    trainerId: string
+    trainerName: string
+    customerName: string
+    startTime: Date
+    endTime: Date
+    status: string
+}
+
 ' --- RELATIONSHIPS ---
-TrainerScheduleView ..> TrainersRouter : invokes /api/trainers/admin/schedules
-TrainersRouter --> TrainersController : routes request
+TrainerScheduleView ..> TrainersController : invokes GET /api/trainers/admin/schedules
 TrainersController --> TrainersService : delegates business logic
 TrainersService --> TrainerRepository : queries data
 
-TrainersRouter ..> AdminTrainerScheduleQueryDto
-TrainersController ..> AdminTrainerScheduleQueryDto
-TrainersController ..> AdminTrainerScheduleResponseDto
-TrainersService ..> AdminTrainerScheduleQueryDto
-TrainersService ..> AdminTrainerScheduleResponseDto
+TrainersController ..> AdminTrainerScheduleQueryDto : validates
+TrainersController ..> AdminTrainerScheduleResponseDto : returns
+TrainersService ..> AdminTrainerScheduleQueryDto : receives
+TrainersService ..> AdminTrainerScheduleResponseDto : maps & returns
 
 AdminTrainerScheduleResponseDto *-- TrainerScheduleKpiDto
 AdminTrainerScheduleResponseDto *-- HeatmapSlotDto
 AdminTrainerScheduleResponseDto *-- TrainerWorkloadDto
+AdminTrainerScheduleResponseDto *-- "0..*" TrainerSessionDto
 
 @enduml
