@@ -23,7 +23,9 @@ Service -> Repo : 4. findCustomerWithPackagesAndCheckIn(customerId, startOfDay)
 activate Repo
 
 Repo -> DB : 5. Fetch customer, packages & today check-in
+activate DB
 DB --> Repo : 6. Return customer, packages & check-in data
+deactivate DB
 
 Repo --> Service : 7. Return Customer, Packages & CheckIn Data
 deactivate Repo
