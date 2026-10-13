@@ -1,0 +1,69 @@
+@startuml uc_12_sequence
+title UC-12: View Gym Information
+
+actor "Guest / Member" as User
+participant "GymInformationPage" as Boundary
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Access Gym Information page (/phong-gym)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/gym-info
+activate Controller
+
+Controller -> Service : 3. getGymInfo()
+activate Service
+
+' 1. Lấy thông tin phòng gym
+Service -> Repo : 4. findFirstGymInfo()
+activate Repo
+Repo -> DB : 5. Query Gym Information Record
+activate DB
+DB --> Repo : 6. Return Gym Record
+deactivate DB
+Repo --> Service : 7. Return Gym Info Entity
+deactivate Repo
+
+' 2. Lấy danh sách HLV hoạt động
+Service -> Repo : 8. findActiveTrainers()
+activate Repo
+Repo -> DB : 9. Query Active Trainers Record
+activate DB
+DB --> Repo : 10. Return Trainers Record
+deactivate DB
+Repo --> Service : 11. Return Trainers List
+deactivate Repo
+
+' 3. Lấy đánh giá phòng gym mới nhất
+Service -> Repo : 12. findLatestGymReviews()
+activate Repo
+Repo -> DB : 13. Query Gym Reviews Record
+activate DB
+DB --> Repo : 14. Return Reviews Record
+deactivate DB
+Repo --> Service : 15. Return Reviews List
+deactivate Repo
+
+Service -> Service : 16. Aggregate & Map Entities to GymInfoResponseDto
+activate Service
+deactivate Service
+
+alt [Gym Info Not Found]
+    Service --> Controller : 16.1. Return Empty Response (data: null)
+    Controller --> Boundary : 16.2. Return 200 OK (data: null)
+    Boundary --> User : 16.3. Display "No Gym Information Found"
+else [Gym Info Found]
+    Service --> Controller : 16.4. Return 200 OK (GymInfoResponseDto)
+    deactivate Service
+    Controller --> Boundary : 17. Return 200 OK JSON Response
+    deactivate Controller
+    Boundary --> User : 18. Render Gym Information, Hero Banner, Trainers & Reviews
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
