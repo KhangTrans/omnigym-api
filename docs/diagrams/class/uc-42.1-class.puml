@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminGymSettingsPage {
@@ -16,22 +17,17 @@ class AdminGymSettingsPage {
     showNotification(msg: string): void
 }
 
-' --- ROUTERS ---
-class GymInfoRouter <<Router>> {
-    _gymInfoController: GymInfoController
-    postGymInfo(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
     _gymInfoService: GymInfoService
-    createGymInfo(createGymInfoDto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+    createGymInfo(dto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
     _gymInfoRepository: GymInfoRepository
-    createGymInfo(dto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+    createGymInfo(dto: CreateGymInfoDto, userId?: string, ip?: string): Promise<GymInfoActionResponseDto>
+    updateGymInfo(dto: UpdateGymInfoDto, userId?: string, ip?: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- REPOSITORIES ---
@@ -39,6 +35,7 @@ class GymInfoRepository <<Repository>> {
     _prisma: PrismaService
     findFirstGymInfo(): Promise<any>
     createGymInfo(data: any): Promise<any>
+    updateGymInfo(id: string, data: any): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
@@ -73,15 +70,13 @@ class GymInfoActionResponseDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminGymSettingsPage ..> GymInfoRouter : calls POST /api/gym-info
-GymInfoRouter --> GymInfoController : invokes
+AdminGymSettingsPage ..> GymInfoController : invokes POST /api/gym-info
 GymInfoController --> GymInfoService : delegates
 GymInfoService --> GymInfoRepository : persists data
 
-GymInfoRouter ..> CreateGymInfoDto
-GymInfoController ..> CreateGymInfoDto
-GymInfoController ..> GymInfoActionResponseDto
-GymInfoService ..> CreateGymInfoDto
-GymInfoService ..> GymInfoActionResponseDto
+GymInfoController ..> CreateGymInfoDto : validates
+GymInfoController ..> GymInfoActionResponseDto : returns
+GymInfoService ..> CreateGymInfoDto : receives
+GymInfoService ..> GymInfoActionResponseDto : maps & returns
 
 @enduml
