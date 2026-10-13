@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityDetailPage {
@@ -12,12 +13,6 @@ class FacilityDetailPage {
     isLoading: boolean
     fetchFacilityDetail(id: string): Promise<void>
     handleNavigateBack(): void
-}
-
-' --- ROUTERS ---
-class FacilitiesRouter <<Router>> {
-    _facilitiesController: FacilitiesController
-    getFacilityDetail(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -66,13 +61,12 @@ class FacilityDetailDataDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-FacilityDetailPage ..> FacilitiesRouter : calls GET /api/facilities/:id
-FacilitiesRouter --> FacilitiesController : invokes
+FacilityDetailPage ..> FacilitiesController : invokes GET /api/facilities/:id
 FacilitiesController --> FacilitiesService : delegates
 FacilitiesService --> FacilityRepository : queries DB
 
-FacilitiesController ..> FacilityDetailResponseDto
-FacilitiesService ..> FacilityDetailResponseDto
+FacilitiesController ..> FacilityDetailResponseDto : returns
+FacilitiesService ..> FacilityDetailResponseDto : maps & returns
 FacilityDetailResponseDto *-- "1" FacilityDetailDataDto
 
 @enduml
