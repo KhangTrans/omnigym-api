@@ -10,6 +10,7 @@ participant ":CheckInRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Open Member Card / Check-in QR
+activate User
 activate Boundary
 
 Boundary -> Controller : 2. GET /api/check-in/dynamic-qr
@@ -60,5 +61,6 @@ end
 deactivate Service
 deactivate Controller
 deactivate Boundary
+deactivate User
 
 @enduml
