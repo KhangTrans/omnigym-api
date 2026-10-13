@@ -10,6 +10,7 @@ participant ":CheckInRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Select date range & filter criteria
+activate User
 activate Boundary
 
 Boundary -> Controller : 2. GET /api/check-in/history (params)
@@ -65,5 +66,6 @@ end
 deactivate Service
 deactivate Controller
 deactivate Boundary
+deactivate User
 
 @enduml
