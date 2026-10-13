@@ -3,181 +3,67 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-
-' --- NEXT.JS PAGES & COMPONENTS (FRONTEND) ---
-class AdminExerciseEditPage <<Page>> {
-    id: string
-    exercise: ExerciseDetailResponse
-    isLoading: boolean
-    loadError: string | null
-    loadData(): Promise<void>
-}
-
-class EditExerciseForm <<Component>> {
-    initialExercise: ExerciseDetailResponse
-    name: string
-    muscleGroup: string
-    equipment: string
-    customEquipment: string
-    level: string
-    steps: string
-    breathing: string
-    commonErrors: string
-    originalVideoUrl: string
-    videoUrl: string
-    videoFile: File
-    videoPreviewUrl: string
-    isUploadingVideo: boolean
-    uploadProgress: number
-    isSubmitting: boolean
-    fieldErrors: Record<string, string>
-    handleVideoSelect(e: ChangeEvent): Promise<void>
-    handleRemoveVideo(): void
-    handleRestoreOriginalVideo(): void
-    validateForm(): boolean
-    handleSubmit(e: FormEvent): Promise<void>
-}
-
-class AdminExerciseDetailPage <<Page>> {
-    id: string
-    exercise: ExerciseDetailData
-    isLoading: boolean
-}
-
-class AdminExercisesPage <<Page>> {
-    exercises: ExerciseItem[]
-    isLoading: boolean
-    search: string
-    selectedMuscle: string
-    selectedEquipment: string
-    currentPage: number
-    totalPages: number
-    totalCount: number
-    fetchExercises(): Promise<void>
-}
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
 ' --- ROUTERS ---
 class ExercisesRouter <<Router>> {
-    exercisesController: ExercisesController
-    patchExercise(req: Request, res: Response): Promise<void>   // PATCH /api/exercises/:id
-    getExerciseById(req: Request, res: Response): Promise<void> // GET /api/exercises/:id
-    postUploadVideo(req: Request, res: Response): Promise<void> // POST /api/exercises/upload-video
+    -_exercisesController: ExercisesController
+    +updateExercise(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    exercisesService: ExercisesService
-    updateExercise(id: string, dto: UpdateExerciseDto, userId: string): Promise<Exercise>
-    getExerciseById(id: string): Promise<Exercise>
-    uploadVideo(file?: UploadedMulterFile, dto?: UploadExerciseVideoDto): Promise<{ videoUrl: string }>
+    -_exercisesService: ExercisesService
+    +updateExercise(id: string, dto: UpdateExerciseDto, adminId: string): Promise<UpdateExerciseResponseDto>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    prisma: PrismaService
-    cloudinaryService: CloudinaryService
-    logger: Logger
-    updateExercise(id: string, dto: UpdateExerciseDto, managerAccountId?: string): Promise<Exercise>
-    getExerciseById(id: string): Promise<Exercise>
-    uploadExerciseVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<{ videoUrl: string }>
+    -_exerciseRepository: ExerciseRepository
+    -_logger: Logger
+    +updateExercise(id: string, dto: UpdateExerciseDto, managerAccountId: string): Promise<UpdateExerciseResponseDto>
 }
 
-class CloudinaryService <<Service>> {
-    configService: ConfigService
-    logger: Logger
-    uploadImage(fileData: string, folder?: string): Promise<string>
-    uploadVideo(fileData: string | Buffer, folder?: string, mimeType?: string): Promise<string>
+' --- REPOSITORIES ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findUnique(id: string): Promise<object | null>
+    +updateExercise(id: string, data: object): Promise<object>
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    exercise: ExerciseDelegate
-}
-
-' --- MODELS ---
-class Exercise <<Model>> {
-    id: string
-    name: string
-    muscle_group: string
-    equipment: string
-    level: string
-    videoUrl: string
-    instruction: string
-    isCustom: boolean
-    acc_id: string
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class UpdateExerciseDto <<DTO>> {
-    name?: string
-    muscle_group?: string
-    equipment?: string
-    level?: string
-    videoUrl?: string
-    instruction?: string
+    +name?: string
+    +muscle_group?: string
+    +equipment?: string
+    +videoUrl?: string
+    +instruction?: string
 }
 
-class UploadExerciseVideoDto <<DTO>> {
-    video?: string
-    folder?: string
-}
-
-interface ExerciseDetailResponse <<DTO>> {
-    id: string
-    name: string
-    muscle_group: string
-    equipment: string | null
-    level?: string | null
-    videoUrl: string | null
-    instruction: string | null
-    isCustom: boolean
-    acc_id: string | null
-}
-
-' --- GUARDS & PIPES ---
-class JwtAuthGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    reflector: Reflector
-    canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-    transform(value: any, metadata: ArgumentMetadata): Promise<any>
-}
-
-' --- ENUMS ---
-enum Role {
-    MANAGER
-    SYSTEM_ADMIN
-    TRAINER
-    CUSTOMER
-    STAFF
+class UpdateExerciseResponseDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string | null
+    +videoUrl: string | null
+    +instruction: string | null
+    +isCustom: boolean
+    +acc_id: string | null
+    +updatedAt: Date
 }
 
 ' --- RELATIONSHIPS ---
-AdminExerciseDetailPage ..> AdminExerciseEditPage : navigates to
-AdminExerciseEditPage --> EditExerciseForm : renders
-EditExerciseForm ..> ExercisesRouter : sends PATCH / GET / POST
-EditExerciseForm ..> ExerciseDetailResponse : consumes
-AdminExercisesPage ..> AdminExerciseDetailPage : navigates to
+ExercisesRouter --> ExercisesController : invokes
+ExercisesController --> ExercisesService : delegates
+ExercisesService --> ExerciseRepository : queries data
 
-ExercisesRouter ..> JwtAuthGuard : uses
-ExercisesRouter ..> RolesGuard : uses
-ExercisesRouter ..> ValidationPipe : uses
-ExercisesRouter --> ExercisesController : dispatches to
+ExercisesRouter ..> UpdateExerciseDto
+ExercisesRouter ..> UpdateExerciseResponseDto
+ExercisesController ..> UpdateExerciseDto
+ExercisesController ..> UpdateExerciseResponseDto
+ExercisesService ..> UpdateExerciseDto
+ExercisesService ..> UpdateExerciseResponseDto
 
-ExercisesController --> ExercisesService : calls
-ExercisesController ..> UpdateExerciseDto : accepts
-ExercisesController ..> UploadExerciseVideoDto : accepts
-
-ExercisesService --> PrismaService : accesses DB via
-ExercisesService --> CloudinaryService : uploads video via
-ExercisesService ..> UpdateExerciseDto : processes
-
-PrismaService --> Exercise : delegates
-
-RolesGuard ..> Role : checks
 @enduml

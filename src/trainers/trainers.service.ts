@@ -59,6 +59,8 @@ import {
   TrainerWorkloadSummaryDto,
 } from './dto/admin-trainer-schedule-response.dto';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
+import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
+import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 
 @Injectable()
 export class TrainersService {
@@ -2382,5 +2384,132 @@ export class TrainersService {
       sessions: mappedSessions,
       dayOffs: mappedDayOffs,
     };
+  }
+
+  /**
+   * UC-48.1: View List My Customer
+   * Primary Actor: Trainer
+   * Lấy danh sách học viên được phân công cho Huấn luyện viên
+   */
+  async getMyCustomers(
+    trainerAccountId: string,
+    query?: MyCustomerQueryDto,
+  ): Promise<MyCustomerResponseDto[]> {
+    this.logger.log(
+      `[UC-48.1] Fetching assigned customers for trainer account: ${trainerAccountId}`,
+    );
+
+    // 1. Kiểm tra tài khoản HLV trong hệ thống
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+    }
+
+    const { search, status } = query || {};
+
+    // 2. Xây dựng điều kiện lọc
+    const whereClause: any = {
+      trn_id: trainer.id,
+    };
+
+    if (status && status !== 'ALL') {
+      whereClause.status = status as customer_package_status_enum;
+    }
+
+    if (search && search.trim()) {
+      const term = search.trim();
+      whereClause.customers = {
+        OR: [
+          { fullName: { contains: term, mode: 'insensitive' } },
+          { customerCode: { contains: term, mode: 'insensitive' } },
+        ],
+      };
+    }
+
+    // 3. Truy vấn các gói tập học viên gán cho HLV
+    const assignedPackages = await this.prisma.customer_packages.findMany({
+      where: whereClause,
+      include: {
+        customers: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+            bodyMetrics: {
+              orderBy: { recordedDate: 'desc' },
+              take: 1,
+            },
+          },
+        },
+        packages: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        workout_sessions: {
+          where: {
+            status: session_status_enum.COMPLETED,
+          },
+          orderBy: {
+            startTime: 'desc',
+          },
+          take: 1,
+        },
+      },
+      orderBy: {
+        start_date: 'desc',
+      },
+    });
+
+    // 4. Sắp xếp ưu tiên: ACTIVE lên đầu, sau đó theo start_date mới nhất
+    const sorted = [...assignedPackages].sort((a, b) => {
+      const aActive = a.status === customer_package_status_enum.ACTIVE ? 1 : 0;
+      const bActive = b.status === customer_package_status_enum.ACTIVE ? 1 : 0;
+      if (aActive !== bActive) {
+        return bActive - aActive;
+      }
+      return (
+        new Date(b.start_date).getTime() - new Date(a.start_date).getTime()
+      );
+    });
+
+    // 5. Chuẩn hóa dữ liệu trả về theo DTO (ẩn thông tin liên hệ nhạy cảm: phone, email, address)
+    return sorted.map((item): MyCustomerResponseDto => {
+      const total = item.total_sessions || 0;
+      const remaining = item.remaining_sessions || 0;
+      const completed = Math.max(0, total - remaining);
+      const progress =
+        total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+
+      return {
+        id: item.cpkg_id,
+        customerPackageId: item.cpkg_id,
+        customerId: item.customers.id,
+        fullName: item.customers.fullName,
+        customerCode: item.customers.customerCode,
+        avatarUrl: item.customers.accounts?.avatarUrl || null,
+        packageId: item.packages.id,
+        packageName: item.packages.name,
+        totalSessions: total,
+        remainingSessions: remaining,
+        completedSessions: completed,
+        progressPercentage: progress,
+        startDate: item.start_date.toISOString(),
+        endDate: item.end_date.toISOString(),
+        status: item.status,
+        lastSessionDate: item.workout_sessions[0]?.startTime
+          ? item.workout_sessions[0].startTime.toISOString()
+          : null,
+        latestWeight: item.customers.bodyMetrics[0]?.weightKg
+          ? Number(item.customers.bodyMetrics[0].weightKg)
+          : null,
+      };
+    });
   }
 }
