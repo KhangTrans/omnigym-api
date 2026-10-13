@@ -2,10 +2,9 @@
 title UC-23: Staff QR Check-in Verification (Receptionist)
 
 actor "Staff" as User
-participant "AdminStaffCheckInPage" as Boundary
-participant "CheckInRouter" as Router
-participant "VerifyCheckInDto" as DTO
+participant "AdminStaffCheckInPage\n(Boundary)" as Boundary
 participant "CheckInController" as Controller
+participant "VerifyCheckInDto" as DTO
 participant "CheckInService" as Service
 participant ":CheckInRepository" as Repo
 database "PostgreSQL Database" as DB
@@ -14,40 +13,37 @@ User -> Boundary : 1. Scan member QR code & confirm
 activate User
 activate Boundary
 
-Boundary -> Router : 2. POST /api/check-in/verify (qrPayload)
-activate Router
+Boundary -> Controller : 2. POST /api/check-in/verify (VerifyCheckInDto)
+activate Controller
 
-Router -> DTO : 3. new VerifyCheckInDto(data)
+Controller -> DTO : 3. new VerifyCheckInDto(data)
 activate DTO
 DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
 opt Invalid DTO
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 6. verifyCheckIn(scannerUserId, VerifyCheckInDto)
-activate Controller
-
-Controller -> Service : 7. verifyCheckIn(dto, scannerUserId)
+Controller -> Service : 6. verifyCheckIn(dto, scannerUserId)
 activate Service
 
-Service -> Repo : 8. findCustomerWithPackagesAndTodayCheckIn(customerCode, startOfDay)
+Service -> Repo : 7. findCustomerWithPackagesAndTodayCheckIn(customerCode, startOfDay)
 activate Repo
 
-Repo -> DB : 9. Fetch customer, packages & today check-in
+Repo -> DB : 8. Fetch customer, packages & today check-in
 activate DB
 
-DB --> Repo : 10. Return customer, packages & check-in data
+DB --> Repo : 9. Return customer, packages & check-in data
 deactivate DB
 
-Repo --> Service : 11. Return Customer Record & Today CheckIn Data
+Repo --> Service : 10. Return Customer Record & Today CheckIn Data
 deactivate Repo
 
 alt Valid & Check-in Successful (Happy Path)
@@ -61,26 +57,22 @@ alt Valid & Check-in Successful (Happy Path)
     deactivate Repo
 
     Service --> Controller : 11.1.5. Return CheckInResultDto (success: true, customer, packageInfo)
-    Controller --> Router : 11.1.6. Return 200 OK (CheckInResultDto)
-    Router --> Boundary : 11.1.7. Forward 200 OK JSON Response
-    Boundary --> User : 11.1.8. Play Success Sound & Open Turnstile Gate
+    Controller --> Boundary : 11.1.6. Return 200 OK (CheckInResultDto)
+    Boundary --> User : 11.1.7. Play Success Sound & Open Turnstile Gate
 
 else Already Checked-in Today (Limit 1/Day - BR-033)
     Service --> Controller : 11.2.1. Throw BadRequestException ("Customer already checked in today")
-    Controller --> Router : 11.2.2. Return 400 Bad Request
-    Router --> Boundary : 11.2.3. Forward Error Response
-    Boundary --> User : 11.2.4. Display Rejection Alert & Gate Remains Closed
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
+    Boundary --> User : 11.2.3. Display Rejection Alert & Gate Remains Closed
 
 else Invalid Package or Member Not Found
     Service --> Controller : 11.3.1. Throw BadRequestException / NotFoundException
-    Controller --> Router : 11.3.2. Return Error (400 Bad Request / 404 Not Found)
-    Router --> Boundary : 11.3.3. Forward Error Response
-    Boundary --> User : 11.3.4. Display Rejection Alert & Gate Remains Closed
+    Controller --> Boundary : 11.3.2. Return Error (400 Bad Request / 404 Not Found)
+    Boundary --> User : 11.3.3. Display Rejection Alert & Gate Remains Closed
 end
 
 deactivate Service
 deactivate Controller
-deactivate Router
 deactivate Boundary
 deactivate User
 
