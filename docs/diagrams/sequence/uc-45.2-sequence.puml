@@ -7,79 +7,57 @@ participant "ExercisesRouter" as Router
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
 participant "ExerciseRepository" as Repo
-participant "Exercise" as Model
 database "Database" as DB
-participant "Cloudinary CDN" as CDN
 
-User -> Boundary : 1. Click Exercise Card / Navigate to /exercises/:id
+User -> Boundary : 1. Click Exercise Row / Eye Icon (id)
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/exercises/{id}
-activate Router
+Boundary -> Boundary : 2. Set loading state & reset modal
+activate Boundary
+deactivate Boundary
 
-Router -> Router : 3. Execute ValidationPipe (ParseUUIDPipe)
+Boundary -> Router : 3. GET /api/exercises/:id
 activate Router
-deactivate Router
-
-opt [Invalid UUID]
-    Router --> Boundary : 3.1. Return 400 Bad Request
-    Boundary --> User : 3.1.1. Display Invalid Parameter Error
-end
 
 Router -> Controller : 4. getExerciseById(id)
 activate Controller
+
 Controller -> Service : 5. getExerciseById(id)
 activate Service
 
-Service -> Service : 6. Validate UUID Format
-activate Service
-deactivate Service
-
-Service -> Repo : 7. findUnique({ where: { id } })
+Service -> Repo : 6. findUnique(id)
 activate Repo
-Repo -> Model : 8. Query Exercise By ID
-activate Model
-Model -> DB : 9. Execute Select Query
+
+Repo -> DB : 7. Execute SELECT Query
 activate DB
-DB --> Model : 10. Return Matching Record / Null
+
+DB --> Repo : 8. Return Result
 deactivate DB
-Model --> Repo : 11. Return Exercise Record / Null
-deactivate Model
-Repo --> Service : 12. Return Existing Exercise / Null
-deactivate Repo
 
-Service -> Service : 13. Check Exercise Existence (!exercise)
-activate Service
-deactivate Service
-
-alt [Exercise Not Found]
-    Service --> Controller : 13.1. Throw NotFoundException ("Exercise not found")
+alt [[Record Found]]
+    Repo --> Service : 8.1 Return Exercise Record
+    deactivate Repo
+    Service --> Controller : 8.1.1 Return ExerciseDetailResponseDto
     deactivate Service
-    Controller --> Router : 13.1.1. Return 404 Not Found
+    Controller --> Router : 8.1.2 Return 200 OK
     deactivate Controller
-    Router --> Boundary : 13.1.2. Forward 404 Error Response
+    Router --> Boundary : 8.1.3 Forward JSON Payload
     deactivate Router
-    Boundary --> User : 13.1.3. Display Exercise Not Found Error
+    Boundary --> User : 8.1.4 Render Exercise Detail View
     deactivate Boundary
     deactivate User
 
-else [Exercise Exists]
-    Service --> Controller : 13.2. Return Exercise Entity
+else [[Record Not Found]]
+    Repo --> Service : 8.2 Return Null
+    deactivate Repo
+    Service --> Controller : 8.2.1 Throw NotFoundException
     deactivate Service
-    Controller --> Router : 13.2.1. Return 200 OK (Exercise Detail Data)
+    Controller --> Router : 8.2.2 Return 404 Not Found
     deactivate Controller
-    Router --> Boundary : 13.2.2. Forward 200 OK Response
+    Router --> Boundary : 8.2.3 Forward Error Response
     deactivate Router
-
-    opt [Exercise Has Video URL]
-        Boundary -> CDN : 13.2.3. Request Video Stream
-        activate CDN
-        CDN --> Boundary : 13.2.4. Stream Video Content
-        deactivate CDN
-    end
-
-    Boundary --> User : 13.2.5. Render Exercise Detail Screen
+    Boundary --> User : 8.2.4 Display Not Found Toast
     deactivate Boundary
     deactivate User
 end

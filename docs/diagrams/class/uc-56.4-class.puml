@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class EditFacilityModal {
@@ -13,12 +14,6 @@ class EditFacilityModal {
     handleUpdate(e: FormEvent): Promise<void>
     handleStatusChange(status: string): void
     closeModal(): void
-}
-
-' --- ROUTERS ---
-class FacilitiesRouter <<Router>> {
-    _facilitiesController: FacilitiesController
-    putFacility(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -36,6 +31,7 @@ class FacilitiesService <<Service>> {
 ' --- REPOSITORIES ---
 class FacilityRepository <<Repository>> {
     _prisma: PrismaService
+    findById(id: string): Promise<any>
     update(id: string, data: object): Promise<any>
 }
 
@@ -80,18 +76,13 @@ enum FacilityStatus <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-EditFacilityModal ..> FacilitiesRouter : calls PUT /api/facilities/:id
-FacilitiesRouter --> FacilitiesController : invokes
+EditFacilityModal ..> FacilitiesController : invokes PUT /api/facilities/:id
 FacilitiesController --> FacilitiesService : delegates
-FacilitiesService --> FacilityRepository : persists updates
+FacilitiesService --> FacilityRepository : persists data
 
-FacilitiesRouter ..> UpdateFacilityDto
-FacilitiesController ..> UpdateFacilityDto
-FacilitiesController ..> FacilityActionResponseDto
-FacilitiesService ..> UpdateFacilityDto
-FacilitiesService ..> FacilityActionResponseDto
-
-UpdateFacilityDto o-- FacilityCategory
-UpdateFacilityDto o-- FacilityStatus
+FacilitiesController ..> UpdateFacilityDto : validates
+FacilitiesController ..> FacilityActionResponseDto : returns
+FacilitiesService ..> UpdateFacilityDto : receives
+FacilitiesService ..> FacilityActionResponseDto : maps & returns
 
 @enduml

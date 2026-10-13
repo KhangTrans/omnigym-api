@@ -1,0 +1,54 @@
+@startuml uc_12_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class GymInformationPage {
+    gymInfo: object
+    trainers: object[]
+    reviews: object[]
+    loading: boolean
+    fetchGymInfo(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    _gymInfoService: GymInfoService
+    getGymInfo(): Promise<GymInfoResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    _gymInfoRepository: GymInfoRepository
+    getGymInfo(): Promise<GymInfoResponseDto>
+}
+
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    _prisma: PrismaService
+    findFirstGymInfo(): Promise<any>
+    findActiveTrainers(): Promise<any>
+    findLatestGymReviews(): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class GymInfoResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- RELATIONSHIPS ---
+GymInformationPage ..> GymInfoController : invokes GET /api/gym-info
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : queries data
+
+GymInfoController ..> GymInfoResponseDto : returns
+GymInfoService ..> GymInfoResponseDto : maps & returns
+
+@enduml

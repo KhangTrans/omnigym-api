@@ -3,12 +3,11 @@ title UC-56.3: Create Gym Facility
 
 actor "Manager" as User
 participant "FacilityFormModal" as Boundary
-participant "FacilitiesRouter" as Router
-participant "CreateFacilityDto" as DTO
 participant "FacilitiesController" as Controller
+participant "CreateFacilityDto" as DTO
 participant "FacilitiesService" as Service
 participant ":FacilityRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 User -> Boundary : 1. Fill Equipment Info & Click "Save"
 activate User
@@ -17,67 +16,64 @@ activate Boundary
 Boundary -> Boundary : 1.1. Validate required fields
 activate Boundary
 deactivate Boundary
-opt Invalid Input Fields
+
+opt [Invalid Input Fields]
     Boundary --> User : 1.2. Show validation error
 end
 
-Boundary -> Router : 2. POST /api/facilities
-activate Router
+Boundary -> Controller : 2. POST /api/facilities (CreateFacilityDto)
+activate Controller
 
-Router -> DTO : 3. new CreateFacilityDto(data)
+Controller -> DTO : 3. new CreateFacilityDto(data)
 activate DTO
 DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 6. createFacility(CreateFacilityDto, userId)
-activate Controller
-
-Controller -> Service : 7. createFacility(CreateFacilityDto, userId)
+Controller -> Service : 6. createFacility(CreateFacilityDto, userId)
 activate Service
 
-Service -> Repo : 8. findBySerialNumber(serialNumber)
+Service -> Repo : 7. findBySerialNumber(serialNumber)
 activate Repo
-Repo -> DB : 9. Check Duplicate Serial Number
+Repo -> DB : 8. Check Duplicate Serial Number
 activate DB
-DB --> Repo : 10. Return Result
+DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 11. Return Result
+Repo --> Service : 10. Return Result
 deactivate Repo
 
-alt Serial Number Already Exists
-    Service --> Controller : 11.1. Throw BadRequestException ("Mã sê-ri thiết bị đã tồn tại")
-    Controller --> Router : 11.2. Return 400 Bad Request
-    Router --> Boundary : 11.3. Forward Error Response
-    Boundary --> User : 11.4. Display Duplicate Serial Alert
-else Serial Number Unique
-    Service -> Repo : 12. create(data)
+alt [Serial Number Already Exists (EX-01)]
+    Service --> Controller : 10.1. Throw BadRequestException ("Mã sê-ri thiết bị đã tồn tại")
+    Controller --> Boundary : 10.2. Return 400 Bad Request
+    Boundary --> User : 10.3. Display Duplicate Serial Alert
+
+else [Serial Number Unique]
+    Service -> Repo : 11. create(data)
     activate Repo
-    Repo -> DB : 13. Insert Facility Record
+    Repo -> DB : 12. Execute INSERT facility record
     activate DB
-    DB --> Repo : 14. Return Result
+    DB --> Repo : 13. Return Created Record
     deactivate DB
-    Repo --> Service : 15. Return Created Facility
+    Repo --> Service : 14. Return Created Facility
     deactivate Repo
 
-    Service --> Controller : 16. Return FacilityActionResponseDto
+    Service --> Controller : 15. Return FacilityActionResponseDto
     deactivate Service
-    Controller --> Router : 17. Return 201 Created
+    Controller --> Boundary : 16. Return 201 Created (FacilityActionResponseDto)
     deactivate Controller
-    Router --> Boundary : 18. Forward JSON Response
-    deactivate Router
 
-    Boundary --> User : 19. Display Success Toast & Refresh Table
+    Boundary --> User : 17. Display Success Toast & Refresh Table
     deactivate Boundary
     deactivate User
 end
+
 @enduml

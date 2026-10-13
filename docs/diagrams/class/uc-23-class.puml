@@ -5,24 +5,16 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 70
 skinparam ranksep 70
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminStaffCheckInPage {
     manualInput: string
     isProcessing: boolean
-    result: CheckInVerifyResponse
+    result: object
     errorMsg: string
-    soundEnabled: boolean
     handleVerify(code: string): Promise<void>
-    handleManualSubmit(e: FormEvent): void
-    handleReset(): void
-    playSound(type: string): void
-}
-
-' --- ROUTERS ---
-class CheckInRouter <<Router>> {
-    _checkInController: CheckInController
-    postVerifyCheckIn(req: Request, res: Response): Promise<void>
+    handleManualSubmit(): void
 }
 
 ' --- CONTROLLERS ---
@@ -56,40 +48,19 @@ class CheckInResultDto <<DTO>> {
     message: string
     checkInId: string
     checkInTime: string
-    customer: CheckInCustomerDetailDto
-    packageInfo: CheckInPackageDetailDto
+    customer: object
+    packageInfo: object
     todayCheckInCount?: number
 }
 
-class CheckInCustomerDetailDto <<DTO>> {
-    customerId: string
-    customerCode: string
-    fullName: string
-    avatarUrl?: string
-    phone?: string
-}
-
-class CheckInPackageDetailDto <<DTO>> {
-    hasActivePackage: boolean
-    packageName: string
-    endDate?: string
-    remainingDays?: number
-    tier?: string
-}
-
 ' --- RELATIONSHIPS ---
-AdminStaffCheckInPage ..> CheckInRouter : invokes /api/check-in/verify
-CheckInRouter --> CheckInController : routes request
+AdminStaffCheckInPage ..> CheckInController : invokes POST /api/check-in/verify
 CheckInController --> CheckInService : delegates business logic
 CheckInService --> CheckInRepository : queries and persists data
 
-CheckInRouter ..> VerifyCheckInDto
-CheckInController ..> VerifyCheckInDto
-CheckInController ..> CheckInResultDto
-CheckInService ..> VerifyCheckInDto
-CheckInService ..> CheckInResultDto
-
-CheckInResultDto *-- CheckInCustomerDetailDto
-CheckInResultDto *-- CheckInPackageDetailDto
+CheckInController ..> VerifyCheckInDto : validates
+CheckInController ..> CheckInResultDto : returns
+CheckInService ..> VerifyCheckInDto : receives
+CheckInService ..> CheckInResultDto : maps & returns
 
 @enduml

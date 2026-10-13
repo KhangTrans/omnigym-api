@@ -3,66 +3,43 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- CLIENT LAYER ---
-class CalculateFitnessPage {
-    gender: string
-    age: string
-    heightCm: string
-    weightKg: string
-    activityLevel: string
-    isCalculating: boolean
-    isSaving: boolean
-    hasSaved: boolean
-    result: FitnessResponse | null
-    handleCalculate(e: FormEvent): Promise<void>
-    handleSaveToProfile(): Promise<void>
-    getBmiPositionPercent(bmi: number): number
-    getBmiCategoryBadge(categoryKey: string): object
+' --- ROUTERS ---
+class FitnessRouter <<Router>> {
+    -_fitnessController: FitnessController
+    +calculateFitness(req: Request, res: Response): Promise<void>
 }
 
-' --- CONTROLLER ---
+' --- CONTROLLERS ---
 class FitnessController <<Controller>> {
-    fitnessService: FitnessService
-    calculateFitness(dto: CalculateFitnessDto, req: Request): Promise<FitnessMetricResponseDto>
+    -_fitnessService: FitnessService
+    +calculateFitness(dto: CalculateFitnessDto, req: Request): Promise<FitnessMetricResponseDto>
 }
 
-' --- SERVICE ---
+' --- SERVICES ---
 class FitnessService <<Service>> {
-    prisma: PrismaService
-    jwtService: JwtService
-    configService: ConfigService
-    ACTIVITY_MULTIPLIERS: Record<string, number>
-    calculateFitness(dto: CalculateFitnessDto, authHeader?: string): Promise<FitnessMetricResponseDto>
-    calculateMacronutrients(tdee: number, category: string): MacronutrientsDto
-    generateAdvice(category: string, gender: string, targets: CaloriesTargetDto): FitnessAdviceDto
-    saveBodyMetricToProfile(authHeader: string, height: number, weight: number, bmi: number): Promise<object>
+    -_customerRepository: CustomerRepository
+    -_bodyMetricRepository: BodyMetricRepository
+    +calculateFitness(dto: CalculateFitnessDto, authHeader?: string): Promise<FitnessMetricResponseDto>
+    -calculateMacronutrients(tdee: number, category: string): MacronutrientsDto
+    -generateAdvice(category: string, gender: string, targets: CaloriesTargetDto): FitnessAdviceDto
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    customer: CustomerDelegate
-    bodyMetric: BodyMetricDelegate
+' --- REPOSITORIES ---
+class CustomerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findUnique(customerId: string): Promise<object | null>
 }
 
-' --- DATABASE MODELS ---
-class Customer <<Model>> {
-    id: string
-    fullName: string
-    gender: gender_enum
-    customerCode: string
+class BodyMetricRepository <<Repository>> {
+    -_prisma: PrismaService
+    +upsert(metricData: object): Promise<object>
 }
 
-class BodyMetric <<Model>> {
-    id: string
-    customerId: string
-    heightCm: Decimal
-    weightKg: Decimal
-    bmi: Decimal
-    recordedDate: DateTime
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CalculateFitnessDto <<DTO>> {
     gender: GenderType
     age: number
@@ -106,7 +83,7 @@ class FitnessAdviceDto <<DTO>> {
     summary: string
 }
 
-' --- ENUMS & TYPES ---
+' --- ENUMS ---
 enum GenderType <<enumeration>> {
     male
     female
@@ -121,23 +98,23 @@ enum ActivityLevelType <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-CalculateFitnessPage ..> FitnessController : HTTP POST /api/fitness/calculate
-FitnessController --> FitnessService : Injects
-FitnessService --> PrismaService : Injects
-FitnessService --> Customer : Queries
-FitnessService --> BodyMetric : Creates
+FitnessRouter --> FitnessController : invokes
+FitnessController --> FitnessService : delegates
+FitnessService --> CustomerRepository : queries customer
+FitnessService --> BodyMetricRepository : upserts metrics
 
-FitnessController ..> CalculateFitnessDto : Validates
-FitnessController ..> FitnessMetricResponseDto : Returns
-FitnessService ..> CalculateFitnessDto : Processes
-FitnessService ..> FitnessMetricResponseDto : Creates
+FitnessRouter ..> CalculateFitnessDto
+FitnessRouter ..> FitnessMetricResponseDto
+FitnessController ..> CalculateFitnessDto
+FitnessController ..> FitnessMetricResponseDto
+FitnessService ..> CalculateFitnessDto
+FitnessService ..> FitnessMetricResponseDto
 
-FitnessMetricResponseDto *-- CaloriesTargetDto : Contains
-FitnessMetricResponseDto *-- MacronutrientsDto : Contains
-FitnessMetricResponseDto *-- FitnessAdviceDto : Contains
+FitnessMetricResponseDto *-- CaloriesTargetDto
+FitnessMetricResponseDto *-- MacronutrientsDto
+FitnessMetricResponseDto *-- FitnessAdviceDto
 
-CalculateFitnessDto --> GenderType : Uses
-CalculateFitnessDto --> ActivityLevelType : Uses
-Customer "1" *-- "0..*" BodyMetric : Has
+CalculateFitnessDto ..> GenderType
+CalculateFitnessDto ..> ActivityLevelType
 
 @enduml

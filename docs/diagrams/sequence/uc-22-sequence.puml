@@ -2,80 +2,71 @@
 title UC-22: View Check-in History (Customer)
 
 actor "Customer" as User
-participant "CheckInHistoryView" as Boundary
-participant "CheckInRouter" as Router
-participant "CheckInHistoryQueryDto" as DTO
+participant "CheckInHistoryPage" as Boundary
 participant "CheckInController" as Controller
+participant "CheckInHistoryQueryDto" as DTO
 participant "CheckInService" as Service
 participant ":CheckInRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
-User -> Boundary : 1. Select date range & filter criteria
+User -> Boundary : 1. Access Check-in History Tab
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/check-in/history (params)
-activate Router
+Boundary -> Controller : 2. GET /api/check-in/my-history (CheckInHistoryQueryDto)
+activate Controller
 
-Router -> DTO : 3. new CheckInHistoryQueryDto(params)
+Controller -> DTO : 3. new CheckInHistoryQueryDto(params)
 activate DTO
 DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-opt Invalid Query Parameters (EX-01)
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
+opt [Invalid Query Params]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 6. getHistory(userId, CheckInHistoryQueryDto)
-activate Controller
-
-Controller -> Service : 7. getCustomerHistory(customerId, query)
+Controller -> Service : 6. getCustomerHistory(customerId, query)
 activate Service
 
-Service -> Repo : 8. findCustomerCheckInHistory(customerId, filters)
+Service -> Repo : 7. findCustomerCheckInHistory(customerId, filters)
 activate Repo
 
-Repo -> DB : 9. Fetch check-in logs & aggregate stats
+Repo -> DB : 8. Fetch check-in logs & aggregate stats
 activate DB
-
-DB --> Repo : 10. Return database records
+DB --> Repo : 9. Return database records
 deactivate DB
 
-Repo --> Service : 11. Return Raw Check-In Records & Counts
+Repo --> Service : 10. Return Raw Check-In Records & Counts
 deactivate Repo
 
 alt Valid Records Retrieved (Happy Path)
-    Service -> Service : 11.1.1. Calculate duration, streak days & map gate details
+    Service -> Service : 11.1. Calculate duration, streak days & map gate details
     activate Service
     deactivate Service
 
-    Service --> Controller : 11.1.2. Return CheckInHistoryListResponseDto (summary, logs, pagination)
-    Controller --> Router : 11.1.3. Return 200 OK (CheckInHistoryListResponseDto)
-    Router --> Boundary : 11.1.4. Forward 200 OK JSON Response
-    Boundary --> User : 11.1.5. Render Check-in History Table & KPI Summary Cards
+    Service --> Controller : 11.2. Return CheckInHistoryListResponseDto (summary, logs, pagination)
+    Controller --> Boundary : 11.3. Return 200 OK (CheckInHistoryListResponseDto)
+    Boundary --> User : 11.4. Render Check-in History Table & KPI Summary Cards
 
 else Invalid Date Range (start > end - EX-01)
-    Service --> Controller : 11.2.1. Throw BadRequestException ("Invalid date range")
-    Controller --> Router : 11.2.2. Return 400 Bad Request
-    Router --> Boundary : 11.2.3. Forward Error Response
-    Boundary --> User : 11.2.4. Display Date Range Error Alert
+    Service --> Controller : 12.1. Throw BadRequestException ("Invalid date range")
+    Controller --> Boundary : 12.2. Return 400 Bad Request
+    Boundary --> User : 12.3. Display Date Range Error Alert
 
 else Customer Not Found or Inactive (EX-02)
-    Service --> Controller : 11.3.1. Throw NotFoundException ("Customer profile not found")
-    Controller --> Router : 11.3.2. Return 404 Not Found
-    Router --> Boundary : 11.3.3. Forward Error Response
-    Boundary --> User : 11.3.4. Display Account Not Found Error Alert
+    Service --> Controller : 13.1. Throw ForbiddenException ("Customer account inactive or not found")
+    Controller --> Boundary : 13.2. Return 403 Forbidden
+    Boundary --> User : 13.3. Display Access Denied Alert
 end
 
 deactivate Service
 deactivate Controller
-deactivate Router
 deactivate Boundary
 deactivate User
 
