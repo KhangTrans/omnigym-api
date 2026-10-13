@@ -3,51 +3,37 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS CLIENT PAGES ---
-class GymStorePage {
-    membershipPackages: PackageItem[]
-    loading: boolean
-    error: string | null
-    activeTab: string
-    fetchMembershipPackages(): Promise<void>
-    formatVND(amount: number): string
-    getDiscountInfo(durationDays: number, price: number): object | null
+' --- ROUTERS ---
+class PackagesRouter <<Router>> {
+    -_packagesController: PackagesController
+    +getActivePackages(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    packagesService: PackagesService
-    getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
-    getPackageDetail(id: string): Promise<PackageResponseDto>
+    -_packagesService: PackagesService
+    +getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
-    getPackageById(id: string): Promise<PackageResponseDto | null>
-    formatDuration(days: number): string
+    -_packageRepository: PackageRepository
+    -_logger: Logger
+    +getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    -formatDuration(days: number): string
 }
 
-' --- REPOSITORIES / PRISMA ---
-class PrismaService <<Service>> {
-    package: PackageDelegate
+' --- REPOSITORIES ---
+class PackageRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findActivePackages(query: PackageQueryDto): Promise<object[]>
 }
 
-' --- MODELS ---
-class Package <<Model>> {
-    id: string
-    name: string
-    type: package_type_enum
-    price: Decimal
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class PackageQueryDto <<DTO>> {
     type?: package_type_enum
     search?: string
@@ -71,17 +57,18 @@ enum package_type_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-GymStorePage ..> PackagesController : HTTP GET /api/packages
-PackagesController --> PackagesService : Injects
-PackagesService --> PrismaService : Injects
-PrismaService --> Package : Queries
+PackagesRouter --> PackagesController : invokes
+PackagesController --> PackagesService : delegates
+PackagesService --> PackageRepository : queries data
 
-PackagesController ..> PackageQueryDto : Validates query
-PackagesController ..> PackageResponseDto : Returns
-PackagesService ..> PackageQueryDto : Receives
-PackagesService ..> PackageResponseDto : Maps & returns
-Package --> package_type_enum : Has
-PackageResponseDto --> package_type_enum : Has
-PackageQueryDto --> package_type_enum : Uses
+PackagesRouter ..> PackageQueryDto
+PackagesRouter ..> PackageResponseDto
+PackagesController ..> PackageQueryDto
+PackagesController ..> PackageResponseDto
+PackagesService ..> PackageQueryDto
+PackagesService ..> PackageResponseDto
+
+PackageQueryDto ..> package_type_enum
+PackageResponseDto ..> package_type_enum
 
 @enduml

@@ -4,113 +4,91 @@ title UC-07: Calculate Fitness Metrics
 actor "Guest / Customer" as User
 participant "CalculateFitnessPage" as Boundary
 participant "FitnessRouter" as Router
+participant "CalculateFitnessDto" as Dto
 participant "FitnessController" as Controller
 participant "FitnessService" as Service
-participant "JwtService" as JWT
 participant "CustomerRepository" as CustomerRepo
-participant "Customer" as CustomerModel
 participant "BodyMetricRepository" as MetricRepo
-participant "BodyMetric" as MetricModel
 database "Database" as DB
 
-User -> Boundary : 1. Submit Biometric Inputs (gender, age, height, weight, activityLevel)
+User -> Boundary : 1. Fill Biometric Inputs & Click "Calculate"
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Form Data (Client)
+Boundary -> Boundary : 2. Validate input fields
 activate Boundary
 deactivate Boundary
 
-opt [Invalid Form Data]
-    Boundary --> User : 2.1. Display Validation Error
+opt [[Client Validation Failed]]
+    Boundary --> User : 2.1 Show validation error message
 end
 
-Boundary -> Router : 3. POST /api/fitness/calculate (CalculateFitnessDto, AuthHeader)
+Boundary -> Router : 3. POST /api/fitness/calculate
 activate Router
 
-Router -> Router : 4. Execute ValidationPipe (CalculateFitnessDto)
-activate Router
-deactivate Router
+Router -> Dto : 4. new CalculateFitnessDto(data)
+activate Dto
 
-opt [Invalid DTO]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+Dto -> Dto : 5. validate()
+activate Dto
+deactivate Dto
+
+opt [[Invalid DTO]]
+    Dto --> Router : 5.1 Return Validation Errors
+    Router --> Boundary : 5.1.1 Return 400 Bad Request
+    Boundary --> User : 5.1.2 Display Input Validation Errors
 end
 
-Router -> Controller : 5. calculateFitness(dto, req)
+Dto --> Router : 6. Return Validated DTO
+deactivate Dto
+
+Router -> Controller : 7. calculateFitness(dto, req)
 activate Controller
-Controller -> Service : 6. calculateFitness(dto, authHeader)
+
+Controller -> Service : 8. calculateFitness(dto, authHeader)
 activate Service
 
-Service -> Service : 7. Calculate BMI, BMR, TDEE, Calories & Macros
-activate Service
-deactivate Service
-
-Service -> Service : 8. Generate Nutrition & Workout Advice
+Service -> Service : 9. Calculate BMI, BMR, TDEE & Targets
 activate Service
 deactivate Service
 
-alt [Save To Profile Requested & Valid Token]
-    Service -> JWT : 8.1. verifyAsync(token, { secret })
-    activate JWT
-    JWT --> Service : 8.1.1. Return JwtPayload (sub: acc_id)
-    deactivate JWT
-
-    Service -> CustomerRepo : 8.1.2. findUnique({ where: { id: payload.sub } })
+alt [[Save To Profile (Customer)]]
+    Service -> CustomerRepo : 10. findUnique(customerId)
     activate CustomerRepo
-    CustomerRepo -> CustomerModel : 8.1.3. Query Customer By ID
-    activate CustomerModel
-    CustomerModel -> DB : 8.1.4. Execute Select Query
+    CustomerRepo -> DB : 11. Execute SELECT Query
     activate DB
-    DB --> CustomerModel : 8.1.5. Return Customer Record / Null
+    DB --> CustomerRepo : 12. Return Result
     deactivate DB
-    CustomerModel --> CustomerRepo : 8.1.6. Return Customer Record / Null
-    deactivate CustomerModel
-    CustomerRepo --> Service : 8.1.7. Return Customer Entity / Null
+    CustomerRepo --> Service : 13. Return Customer Record
     deactivate CustomerRepo
 
-    opt [Customer Found]
-        Service -> MetricRepo : 8.1.8. upsert(metricData)
-        activate MetricRepo
-        MetricRepo -> MetricModel : 8.1.8.1. Insert or Update Body Metric
-        activate MetricModel
-        MetricModel -> DB : 8.1.8.2. Execute Upsert Query
-        activate DB
-        DB --> MetricModel : 8.1.8.3. Return Saved Metric Record
-        deactivate DB
-        MetricModel --> MetricRepo : 8.1.8.4. Return BodyMetric Entity
-        deactivate MetricModel
-        MetricRepo --> Service : 8.1.8.5. Return BodyMetric Entity
-        deactivate MetricRepo
+    Service -> MetricRepo : 14. upsert(metricData)
+    activate MetricRepo
+    MetricRepo -> DB : 15. Execute UPSERT Query
+    activate DB
+    DB --> MetricRepo : 16. Return Result
+    deactivate DB
+    MetricRepo --> Service : 17. Return BodyMetric Record
+    deactivate MetricRepo
 
-        Service -> Service : 8.1.8.6. Set savedToProfile = true
-        activate Service
-        deactivate Service
-    end
-
-else [Guest User OR No Save Requested]
-    Service -> Service : 8.2. Set savedToProfile = false
-    activate Service
+    Service --> Controller : 18. Return FitnessMetricResponseDto
     deactivate Service
-end
-
-Service --> Controller : 9. Return FitnessMetricResponseDto
-deactivate Service
-Controller --> Router : 10. Return 200 OK (FitnessMetricResponseDto)
-deactivate Controller
-Router --> Boundary : 11. Forward 200 OK Response
-deactivate Router
-
-Boundary -> Boundary : 12. Render Metrics Dashboard
-activate Boundary
-deactivate Boundary
-
-alt [Guest User]
-    Boundary --> User : 12.1. Display Results & Register Account CTA
+    Controller --> Router : 18.1 Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 18.1.1 Forward JSON Payload
+    deactivate Router
+    Boundary --> User : 18.1.2 Display Metrics Dashboard & Saved Toast
     deactivate Boundary
     deactivate User
-else [Authenticated Customer]
-    Boundary --> User : 12.2. Display Results & Save Status Toast
+
+else [[Stateless Calculation (Guest)]]
+    Service --> Controller : 18.2 Return FitnessMetricResponseDto
+    deactivate Service
+    Controller --> Router : 18.2.1 Return 200 OK
+    deactivate Controller
+    Router --> Boundary : 18.2.2 Forward JSON Payload
+    deactivate Router
+    Boundary --> User : 18.2.3 Display Metrics Dashboard
     deactivate Boundary
     deactivate User
 end

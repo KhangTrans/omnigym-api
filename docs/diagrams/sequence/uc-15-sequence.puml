@@ -3,75 +3,79 @@ title UC-15: Change Password
 
 actor "User" as User
 participant "ChangePasswordPage" as Boundary
-participant "AuthRouter" as Router
-participant "ChangePasswordDto" as DTO
 participant "AuthController" as Controller
+participant "ChangePasswordDto" as DTO
 participant "AuthService" as Service
 participant ":AccountRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
-User -> Boundary : 1. Submit Change Password
+User -> Boundary : 1. Submit Change Password Form (oldPassword, newPassword, confirmPassword)
 activate User
 activate Boundary
 
 Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
-opt Invalid Input Format
+
+opt [Invalid Input Format]
     Boundary --> User : 1.2. Show validation error
 end
 
-Boundary -> Router : 2. PUT /api/auth/change-password
-activate Router
+Boundary -> Controller : 2. POST /api/auth/change-password (ChangePasswordDto)
+activate Controller
 
-Router -> DTO : 3. new ChangePasswordDto(data)
+Controller -> DTO : 3. new ChangePasswordDto(data)
 activate DTO
 DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 6. changePassword(ChangePasswordDto, userId)
-activate Controller
-
-Controller -> Service : 7. changePassword(userId, ChangePasswordDto)
+Controller -> Service : 6. changePassword(userId, ChangePasswordDto)
 activate Service
 
-Service -> Service : 8. Validate & Hash New Password
+Service -> Repo : 7. findAccountById(userId)
+activate Repo
+Repo -> DB : 8. Fetch Account Record
+activate DB
+DB --> Repo : 9. Return Account Data
+deactivate DB
+Repo --> Service : 10. Return Account Record
+deactivate Repo
+
+Service -> Service : 11. Compare old password with bcrypt & Hash new password
 activate Service
 deactivate Service
 
-Service -> Repo : 9. updatePassword(userId, oldPassword, newPasswordHash)
-activate Repo
-Repo -> DB : 10. Update Account Password
-activate DB
-DB --> Repo : 11. Return Result
-deactivate DB
-Repo --> Service : 12. Return Result
-deactivate Repo
+alt [Old Password Mismatch / Account Inactive]
+    Service --> Controller : 11.1. Throw BadRequestException / UnauthorizedException
+    Controller --> Boundary : 11.2. Return Error Response (400 / 401)
+    Boundary --> User : 11.3. Display Error Alert
+else [Password Validated]
+    Service -> Repo : 12. updatePasswordHash(userId, newPasswordHash)
+    activate Repo
+    Repo -> DB : 13. Execute UPDATE accounts (password_hash)
+    activate DB
+    DB --> Repo : 14. Return Success
+    deactivate DB
+    Repo --> Service : 15. Return Updated Status
+    deactivate Repo
 
-alt Password Update Failed (Mật khẩu cũ không đúng)
-    Service --> Controller : 12.1. Throw BadRequestException ("Mật khẩu hiện tại không chính xác")
-    Controller --> Router : 12.2. Return 400 Bad Request
-    Router --> Boundary : 12.3. Forward Error Response
-    Boundary --> User : 12.4. Display Error Alert
-else Password Updated Successfully
-    Service --> Controller : 13. Return ApiResponseDto ("Đổi mật khẩu thành công")
+    Service --> Controller : 16. Return ApiResponseDto ("Đổi mật khẩu thành công")
     deactivate Service
-    Controller --> Router : 14. Return 200 OK (ApiResponseDto)
+    Controller --> Boundary : 17. Return 200 OK (ApiResponseDto)
     deactivate Controller
-    Router --> Boundary : 15. Forward JSON Response
-    deactivate Router
-    Boundary --> User : 16. Show Success Toast & Require Relogin
+    Boundary --> User : 18. Show Success Toast & Require Relogin
     deactivate Boundary
     deactivate User
 end
+
 @enduml

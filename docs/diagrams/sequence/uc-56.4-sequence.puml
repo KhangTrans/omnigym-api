@@ -3,12 +3,11 @@ title UC-56.4: Update Gym Facility
 
 actor "Manager" as User
 participant "EditFacilityModal" as Boundary
-participant "FacilitiesRouter" as Router
-participant "UpdateFacilityDto" as DTO
 participant "FacilitiesController" as Controller
+participant "UpdateFacilityDto" as DTO
 participant "FacilitiesService" as Service
 participant ":FacilityRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 User -> Boundary : 1. Modify Equipment Details & Click "Update"
 activate User
@@ -18,52 +17,63 @@ Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
-opt Client Validation Failed
+opt [Client Validation Failed]
     Boundary --> User : 1.2. Show validation error message
 end
 
-Boundary -> Router : 2. PUT /api/facilities/:id
-activate Router
+Boundary -> Controller : 2. PUT /api/facilities/:id (UpdateFacilityDto)
+activate Controller
 
-Router -> DTO : 3. new UpdateFacilityDto(data)
+Controller -> DTO : 3. new UpdateFacilityDto(data)
 activate DTO
 DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 6. updateFacility(id, UpdateFacilityDto, userId)
-activate Controller
-
-Controller -> Service : 7. updateFacility(id, UpdateFacilityDto, userId)
+Controller -> Service : 6. updateFacility(id, UpdateFacilityDto, userId)
 activate Service
 
-Service -> Repo : 8. update(id, dto)
+Service -> Repo : 7. findById(id)
 activate Repo
-Repo -> DB : 9. Execute UPDATE Query
+Repo -> DB : 8. Query Facility Record
 activate DB
-DB --> Repo : 10. Return Result
+DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 11. Return Updated Record
+Repo --> Service : 10. Return Facility
 deactivate Repo
 
-Service --> Controller : 12. Return FacilityActionResponseDto
-deactivate Service
-Controller --> Router : 13. Return 200 OK
-deactivate Controller
-Router --> Boundary : 14. Forward JSON Response
-deactivate Router
+alt [Facility Not Found or Deleted (EX-02)]
+    Service --> Controller : 10.1. Throw NotFoundException ("Không tìm thấy thiết bị để cập nhật")
+    Controller --> Boundary : 10.2. Return 404 Not Found
+    Boundary --> User : 10.3. Display Error Alert
 
-Boundary --> User : 15. Display Success Toast
-deactivate Boundary
-deactivate User
+else [Facility Exists]
+    Service -> Repo : 11. update(id, dto)
+    activate Repo
+    Repo -> DB : 12. Execute UPDATE facility
+    activate DB
+    DB --> Repo : 13. Return Updated Record
+    deactivate DB
+    Repo --> Service : 14. Return Result
+    deactivate Repo
+
+    Service --> Controller : 15. Return FacilityActionResponseDto
+    deactivate Service
+    Controller --> Boundary : 16. Return 200 OK (FacilityActionResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 17. Display Success Toast & Update Table
+    deactivate Boundary
+    deactivate User
+end
 
 @enduml

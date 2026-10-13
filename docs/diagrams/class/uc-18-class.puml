@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 70
 skinparam ranksep 70
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class PackageDetailPage {
@@ -12,27 +13,13 @@ class PackageDetailPage {
     isCheckingOut: boolean
     checkoutError: string
     showCheckoutModal: boolean
-    handleActionClick(): void
     handleProceedToPayment(): Promise<void>
-    formatVND(amount: number): string
-}
-
-' --- ROUTERS ---
-class PaymentRouter <<Router>> {
-    _paymentController: PaymentController
-    postCheckoutMembership(req: Request, res: Response): Promise<void>
-    postWebhook(req: Request, res: Response): Promise<void>
-    getOrderStatus(req: Request, res: Response): Promise<void>
-    getMyTransactions(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
     _paymentService: PaymentService
     checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
-    handlePayOSWebhook(body: any): Promise<any>
-    getOrderStatus(orderCode: number): Promise<any>
-    getMyTransactions(userId: string): Promise<any>
 }
 
 ' --- SERVICES ---
@@ -40,10 +27,6 @@ class PaymentService <<Service>> {
     _paymentRepository: PaymentRepository
     _payOS: PayOS
     checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
-    handleWebhook(body: any): Promise<any>
-    activatePaidOrder(orderCode: number, paymentLinkId?: string): Promise<any>
-    getOrderStatus(orderCode: number): Promise<any>
-    getMyTransactions(userId: string): Promise<any>
 }
 
 ' --- REPOSITORIES ---
@@ -60,13 +43,12 @@ class PayOS <<SDK>> {
     apiKey: string
     checksumKey: string
     createPaymentLink(paymentData: object): Promise<any>
-    verifyPaymentWebhookData(body: object): Promise<any>
-    getPaymentLinkInformation(orderCode: number): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CheckoutMembershipDto <<DTO>> {
     packageId: string
+    trainerId?: string
     returnUrl?: string
     cancelUrl?: string
 }
@@ -74,31 +56,18 @@ class CheckoutMembershipDto <<DTO>> {
 class CheckoutResponseDto <<DTO>> {
     statusCode: number
     message: string
-    data: CheckoutDataDto
-}
-
-class CheckoutDataDto <<DTO>> {
-    checkoutUrl: string
-    orderCode: number
-    transactionId: string
-    customerPackageId: string
-    amount: number
-    packageName: string
-    durationDays: number
+    data: object
 }
 
 ' --- RELATIONSHIPS ---
-PackageDetailPage ..> PaymentRouter : invokes /api/payments/checkout-membership
-PaymentRouter --> PaymentController : routes request
+PackageDetailPage ..> PaymentController : invokes POST /api/payments/checkout-membership
 PaymentController --> PaymentService : delegates business logic
 PaymentService --> PaymentRepository : persists data
 PaymentService --> PayOS : integrates payment gateway
 
-PaymentRouter ..> CheckoutMembershipDto
-PaymentController ..> CheckoutMembershipDto
-PaymentController ..> CheckoutResponseDto
-PaymentService ..> CheckoutMembershipDto
-PaymentService ..> CheckoutResponseDto
-CheckoutResponseDto *-- CheckoutDataDto
+PaymentController ..> CheckoutMembershipDto : validates
+PaymentController ..> CheckoutResponseDto : returns
+PaymentService ..> CheckoutMembershipDto : receives
+PaymentService ..> CheckoutResponseDto : maps & returns
 
 @enduml
