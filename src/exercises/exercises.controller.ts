@@ -51,7 +51,7 @@ export class ExercisesController {
    */
   @Post('upload-video')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, Role.TRAINER)
   @ApiBearerAuth('JWT-auth')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -151,6 +151,46 @@ export class ExercisesController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.exercisesService.createExercise(dto, userId);
+  }
+
+  /**
+   * UC-45.3: Tạo bài tập tùy chỉnh mới (Trainer Role)
+   */
+  @Post('custom')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo bài tập tùy chỉnh mới của Huấn luyện viên (UC-45.3)',
+    description:
+      'Cho phép Huấn luyện viên tạo bài tập tùy chỉnh phục vụ thiết kế giáo án, tự động gán cờ isCustom = true và liên kết với tài khoản Trainer.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo bài tập tùy chỉnh thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc thiếu trường bắt buộc.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền thực hiện (Yêu cầu quyền Huấn luyện viên - Trainer).',
+  })
+  async createCustomExercise(
+    @Body() dto: CreateExerciseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.exercisesService.createCustomExercise(dto, userId);
   }
 
   /**
