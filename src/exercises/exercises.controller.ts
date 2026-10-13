@@ -310,4 +310,55 @@ export class ExercisesController {
   ) {
     return this.exercisesService.updateExercise(id, dto, userId);
   }
+
+  /**
+   * UC-45.4: Cập nhật bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   */
+  @Patch('custom/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật bài tập tùy chỉnh của Huấn luyện viên (UC-45.4)',
+    description:
+      'Cho phép Huấn luyện viên cập nhật thông tin bài tập tùy chỉnh do chính mình tạo (tên, nhóm cơ, dụng cụ, mức độ, hướng dẫn kỹ thuật, video thị phạm).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID bài tập tùy chỉnh cần cập nhật',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật bài tập tùy chỉnh thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu cập nhật không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền thực hiện hoặc bài tập không thuộc quyền sở hữu của Huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin bài tập cần cập nhật.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+  })
+  async updateCustomExercise(
+    @Param('id') id: string,
+    @Body() dto: UpdateExerciseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.exercisesService.updateCustomExercise(id, dto, userId);
+  }
 }

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -350,5 +351,74 @@ export class ExercisesService {
     );
 
     return updatedExercise;
+  }
+
+  /**
+   * UC-45.4: Cập nhật bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   * - Kiểm tra tồn tại bài tập
+   * - Kiểm tra quyền sở hữu: isCustom = true và acc_id = trainerAccountId
+   * - Kiểm tra trùng tên với bài tập tùy chỉnh khác của chính Trainer này
+   * - Cập nhật dữ liệu từ DTO vào bảng exercises
+   */
+  async updateCustomExercise(
+    id: string,
+    dto: UpdateExerciseDto,
+    trainerAccountId: string,
+  ) {
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!id || !uuidRegex.test(id)) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập cần cập nhật.',
+      );
+    }
+
+    // 1. Kiểm tra tồn tại bài tập
+    const existingExercise = await this.prisma.exercise.findUnique({
+      where: { id },
+    });
+
+    if (!existingExercise) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập cần cập nhật.',
+      );
+    }
+
+    // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
+    if (!existingExercise.isCustom || existingExercise.acc_id !== trainerAccountId) {
+      throw new ForbiddenException(
+        'Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.',
+      );
+    }
+
+    // 3. Kiểm tra trùng tên trong danh mục bài tập tùy chỉnh cá nhân (nếu có đổi tên)
+    if (
+      dto.name &&
+      dto.name.toLowerCase() !== existingExercise.name.toLowerCase()
+    ) {
+      const duplicateExercise = await this.prisma.exercise.findFirst({
+        where: {
+          id: { not: id },
+          name: {
+            equals: dto.name,
+            mode: 'insensitive',
+          },
+          acc_id: trainerAccountId,
+          isCustom: true,
+        },
+      });
+
+      if (duplicateExercise) {
+        throw new ConflictException(
+          'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+        );
+      }
+    }
+
+    // 4. Cập nhật dữ liệu từ DTO vào bảng exercises
+    return this.prisma.exercise.update({
+      where: { id },
+      data: dto,
+    });
   }
 }
