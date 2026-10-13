@@ -105,8 +105,14 @@ export class ExerciseBasicDto {
   @ApiPropertyOptional({ description: 'Dụng cụ tập luyện' })
   equipment?: string | null;
 
+  @ApiPropertyOptional({ description: 'Cấp độ tập luyện (Mới bắt đầu, Trung bình, Nâng cao)' })
+  level?: string | null;
+
   @ApiPropertyOptional({ description: 'Đường dẫn video thị phạm' })
   videoUrl?: string | null;
+
+  @ApiPropertyOptional({ description: 'Hướng dẫn chi tiết kỹ thuật bài tập' })
+  instruction?: string | null;
 }
 
 export class WorkoutPlanDetailItemResponseDto {

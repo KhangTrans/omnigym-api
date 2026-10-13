@@ -335,7 +335,9 @@ export class WorkoutPlansService {
           name: d.exercises.name,
           muscleGroup: d.exercises.muscle_group,
           equipment: d.exercises.equipment,
+          level: d.exercises.level,
           videoUrl: d.exercises.videoUrl,
+          instruction: d.exercises.instruction,
         },
       })),
     };
@@ -525,7 +527,9 @@ export class WorkoutPlansService {
           name: d.exercises.name,
           muscleGroup: d.exercises.muscle_group,
           equipment: d.exercises.equipment,
+          level: d.exercises.level,
           videoUrl: d.exercises.videoUrl,
+          instruction: d.exercises.instruction,
         },
       })),
     };

@@ -29,17 +29,19 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
   - **Học viên chỉ định:** Tên học viên kèm mã định danh có liên kết dẫn tới hồ sơ học viên, hoặc thông báo "Khung mẫu chung (Chưa gán học viên cụ thể)".
   - **Mục tiêu rèn luyện:** Văn bản mô tả mục tiêu thể hình của giáo án.
   - **Thời lượng giáo án:** Số tuần và số buổi tập mỗi tuần (ví dụ: `8 tuần · 3 buổi/tuần`).
-  - **Phiên bản giáo án:** Mã phiên bản (ví dụ: `v1`, `v2`).
   - **Trạng thái giáo án:** Huy hiệu màu sắc hiển thị trạng thái hoạt động ("Đang áp dụng", "Bản nháp", "Đã lưu trữ").
 - **Khu vực khung tập luyện các buổi trong tuần (Workout Days Grid):**
   - Các khối thẻ (Panel) đại diện cho từng ngày tập trong tuần (ví dụ: "Thứ 2", "Thứ 4", "Thứ 6").
   - Mỗi thẻ hiển thị số lượng bài tập trong buổi đó.
   - **Danh sách bài tập chi tiết:**
-    - Thứ tự và Tên bài tập (liên kết mở chi tiết bài tập trong kho hệ thống).
-    - Thẻ nhóm cơ chính và dụng cụ cần dùng.
-    - Biểu tượng xem video thị phạm (nếu bài tập có sẵn video hướng dẫn).
-    - Số hiệp tập và số lần lặp mục tiêu (ví dụ: `3 hiệp × 10-12 lần lặp`).
-    - Mức tạ đề xuất (ví dụ: `25 kg` hoặc `Tạ tự do / Bodyweight`) và thời gian nghỉ giữa các hiệp (ví dụ: `Nghỉ 60s`).
+    - Thứ tự và Tên bài tập (nhấn vào tên hoặc nút "Hướng dẫn" để mở Dialog xem chi tiết).
+    - Thẻ nhóm cơ chính, dụng cụ và cấp độ tập luyện.
+    - Nút "Hướng dẫn" mở Modal/Dialog hiển thị đầy đủ:
+      + Thông số áp dụng trong giáo án (Sets, Reps, Mức tạ, Nghỉ).
+      + Video thị phạm chuyển động sinh học.
+      + Hướng dẫn kỹ thuật chuyên sâu (Tư thế chuẩn & các bước thực hiện, Kỹ thuật thở chuẩn khi vận động, Lưu ý an toàn & Lỗi sai thường gặp).
+    - Số hiệp tập và số lần lặp mục tiêu (ví dụ: `3 hiệp × 10-12`).
+    - Mức tạ đề xuất (ví dụ: `25 kg` hoặc `Tạ tự do`) và thời gian nghỉ giữa các hiệp (ví dụ: `Nghỉ 60s`).
 
 ## 3.41.2.3 Function Details
 
@@ -66,7 +68,7 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
 | `data.planName` | Tên giáo án rèn luyện |
 | `data.goal` | Mục tiêu rèn luyện thể hình |
 | `data.durationWeeks` | Thời lượng giáo án tính theo số tuần |
-| `data.version` | Số phiên bản hiện tại của giáo án |
+| `data.status` | Trạng thái giáo án (`DRAFT`, `ACTIVE`, `ARCHIVED`) |
 | `data.isAiGenerated` | Cờ đánh dấu giáo án được gợi ý bởi AI hay tự biên soạn |
 | `data.status` | Trạng thái giáo án (`ACTIVE`, `DRAFT`, `ARCHIVED`) |
 | `data.parentPlanId` | Mã giáo án gốc nếu là phiên bản nâng cấp |
@@ -78,4 +80,4 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
 | `data.details[].targetReps` | Số lần lặp lại mục tiêu |
 | `data.details[].targetWeightKg` | Mức tạ mục tiêu (kg) |
 | `data.details[].restSeconds` | Thời gian nghỉ giữa các hiệp (giây) |
-| `data.details[].exercise` | Thông tin bài tập (`id`, `name`, `muscleGroup`, `equipment`, `videoUrl`) |
+| `data.details[].exercise` | Thông tin bài tập (`id`, `name`, `muscleGroup`, `equipment`, `level`, `videoUrl`, `instruction`) |
