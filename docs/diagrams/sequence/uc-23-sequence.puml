@@ -10,6 +10,7 @@ participant ":CheckInRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Scan member QR code & confirm
+activate User
 activate Boundary
 
 Boundary -> Controller : 2. POST /api/check-in/verify (VerifyCheckInDto)
@@ -68,5 +69,6 @@ end
 deactivate Service
 deactivate Controller
 deactivate Boundary
+deactivate User
 
 @enduml
