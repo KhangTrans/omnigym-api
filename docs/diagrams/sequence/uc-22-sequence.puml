@@ -2,18 +2,18 @@
 title UC-22: View Check-in History (Customer)
 
 actor "Customer" as User
-participant "CheckInHistoryView" as Boundary
+participant "CheckInHistoryPage" as Boundary
 participant "CheckInController" as Controller
 participant "CheckInHistoryQueryDto" as DTO
 participant "CheckInService" as Service
 participant ":CheckInRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Select date range & filter criteria
+User -> Boundary : 1. Access Check-in History Tab
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/check-in/history (params)
+Boundary -> Controller : 2. GET /api/check-in/my-history (CheckInHistoryQueryDto)
 activate Controller
 
 Controller -> DTO : 3. new CheckInHistoryQueryDto(params)
@@ -22,7 +22,7 @@ DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-opt Invalid Query Parameters (EX-01)
+opt [Invalid Query Params]
     DTO --> Controller : 4.1. Return Validation Errors
     Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Validation Errors
@@ -38,7 +38,9 @@ Service -> Repo : 7. findCustomerCheckInHistory(customerId, filters)
 activate Repo
 
 Repo -> DB : 8. Fetch check-in logs & aggregate stats
+activate DB
 DB --> Repo : 9. Return database records
+deactivate DB
 
 Repo --> Service : 10. Return Raw Check-In Records & Counts
 deactivate Repo
@@ -58,9 +60,9 @@ else Invalid Date Range (start > end - EX-01)
     Boundary --> User : 12.3. Display Date Range Error Alert
 
 else Customer Not Found or Inactive (EX-02)
-    Service --> Controller : 13.1. Throw NotFoundException ("Customer profile not found")
-    Controller --> Boundary : 13.2. Return 404 Not Found
-    Boundary --> User : 13.3. Display Account Not Found Error Alert
+    Service --> Controller : 13.1. Throw ForbiddenException ("Customer account inactive or not found")
+    Controller --> Boundary : 13.2. Return 403 Forbidden
+    Boundary --> User : 13.3. Display Access Denied Alert
 end
 
 deactivate Service
