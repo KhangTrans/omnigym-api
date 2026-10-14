@@ -4,140 +4,97 @@ title UC-16.1: Update Profile
 actor "Customer / Staff / Manager / Admin" as User
 participant "ProfilePage" as Boundary
 participant "AuthRouter" as Router
+participant "UpdateProfileDto" as DTO
 participant "AuthController" as Controller
 participant "AuthService" as Service
 participant "CloudinaryService" as Cloudinary
 participant "UserRepository" as Repo
-participant "User" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Click "Lưu Thay Đổi"\n(UpdateProfileDto)
+User -> Boundary : 1. Click "Lưu thay đổi"\n(formData)
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Form Data (Client)
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. PUT /api/auth/profile\n(UpdateProfileDto)
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error alert
+end
+
+Boundary -> Router : 2. PUT /api/auth/profile\n(formData)
 activate Router
 
-Router -> Controller : 4. updateProfile(userId, dto)
+Router -> DTO : 2.1. validate(formData)
+activate DTO
+
+opt Invalid DTO
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
+end
+
+Router -> Controller : 3. updateProfile(userId, dto)
 activate Controller
 
-Controller -> Service : 5. updateProfile(userId, dto)
+Controller -> Service : 4. updateProfile(userId, dto)
 activate Service
 
-Service -> Repo : 6. findById(userId)
+opt Phone Changed
+    Service -> Repo : 5. findByPhone(cleanPhone)
+    activate Repo
+
+    Repo -> DB : 5.1. Execute SELECT Query
+    activate DB
+    DB --> Repo : 5.2. Return Result
+    deactivate DB
+
+    Repo --> Service : 5.3. Return Matching Account / Null
+    deactivate Repo
+
+    opt Phone Duplicate Detected
+        Service --> Controller : 5.4. Throw BadRequestException\n("Số điện thoại này đã được sử dụng")
+        Controller --> Router : 5.5. Propagate to NestJS Filter\n-> Return 400 Bad Request
+        Router --> Boundary : 5.6. Forward 400 Error Response
+        Boundary --> User : 5.7. Display Duplicate Phone Error Alert
+    end
+end
+
+opt Avatar Provided as Data URI
+    Service -> Cloudinary : 6. uploadImage(avatarData)
+    activate Cloudinary
+    Cloudinary --> Service : 6.1. Return Secure URL
+    deactivate Cloudinary
+end
+
+Service -> Repo : 7. updateProfileTransaction\n(userId, updateData)
 activate Repo
 
-Repo -> Model : 7. Query Account With Role Details
-activate Model
-
-Model -> DB : 8. Execute SELECT Query
+Repo -> DB : 7.1. Execute UPDATE Query
 activate DB
-DB --> Model : 9. Return Account Record / Null
+DB --> Repo : 7.2. Return Result
 deactivate DB
 
-Model --> Repo : 10. Return User Entity / Null
-deactivate Model
-
-Repo --> Service : 11. Return User Entity / Null
+Repo --> Service : 7.3. Return Updated User Entity
 deactivate Repo
 
-Service -> Service : 12. Evaluate Account Status & State
+Service -> Service : 7.4. extractAccountInfo\n& Map Role Details
 activate Service
 deactivate Service
 
-alt EX-01: User Account Not Found
-    Service --> Controller : 12.1. Throw NotFoundException\n("Không tìm thấy tài khoản người dùng")
-    Controller --> Router : 12.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
-    Router --> Boundary : 12.1.2. Forward 404 Error Response
-    Boundary --> User : 12.1.3. Display User Not Found Error Alert
+Service --> Controller : 8. Return ProfileResponseDto
+deactivate Service
 
-else BR-076: Account Status Inactive / Locked
-    Service --> Controller : 12.2. Throw UnauthorizedException\n("Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa")
-    Controller --> Router : 12.2.1. Propagate to NestJS Filter\n-> Return 401 Unauthorized
-    Router --> Boundary : 12.2.2. Forward 401 Error Response
-    Boundary --> User : 12.2.3. Display Account Locked Notice\n& Redirect to /login
+Controller --> Router : 9. Return 200 OK\n(ProfileResponseDto)
+deactivate Controller
 
-else Success: Account Active
-    opt Phone Changed (cleanPhone != account.phone)
-        Service -> Repo : 13. findByPhone(cleanPhone)
-        activate Repo
+Router --> Boundary : 10. Forward 200 OK Response
+deactivate Router
 
-        Repo -> Model : 13.1. Query Account By Phone
-        activate Model
-
-        Model -> DB : 13.2. Execute SELECT Query
-        activate DB
-        DB --> Model : 13.3. Return Account Record / Null
-        deactivate DB
-
-        Model --> Repo : 13.4. Return Existing Account / Null
-        deactivate Model
-
-        Repo --> Service : 13.5. Return Existing Account / Null
-        deactivate Repo
-    end
-
-    Service -> Service : 14. Verify Phone Uniqueness (BR-002)
-    activate Service
-    deactivate Service
-
-    alt EX-02: Duplicate Phone Number
-        Service --> Controller : 14.1. Throw BadRequestException\n("Số điện thoại này đã được sử dụng")
-        Controller --> Router : 14.1.1. Propagate to NestJS Filter\n-> Return 400 Bad Request
-        Router --> Boundary : 14.1.2. Forward 400 Error Response
-        Boundary --> User : 14.1.3. Display Duplicate Phone Error Alert
-
-    else Success: Phone Valid & Unique
-        opt Avatar Provided as Data URI (BR-016)
-            Service -> Cloudinary : 15. uploadImage(avatarData)
-            activate Cloudinary
-
-            Cloudinary -> Cloudinary : 15.1. Validate Format & Size\n(JPG/PNG/WEBP, <= 5MB)
-            activate Cloudinary
-            deactivate Cloudinary
-
-            Cloudinary --> Service : 15.2. Return secure_url
-            deactivate Cloudinary
-        end
-
-        Service -> Repo : 16. updateProfileTransaction\n(userId, updateData)
-        activate Repo
-
-        Repo -> Model : 17. Execute Transaction (Account\n& Role Subtable Details)
-        activate Model
-
-        Model -> DB : 18. Execute UPDATE Queries
-        activate DB
-        DB --> Model : 19. Return Updated Records
-        deactivate DB
-
-        Model --> Repo : 20. Return Updated User Entity
-        deactivate Model
-
-        Repo --> Service : 21. Return Updated User Entity
-        deactivate Repo
-
-        Service -> Service : 22. extractAccountInfo\n& Map Role Details
-        activate Service
-        deactivate Service
-
-        Service --> Controller : 23. Return ProfileResponseDto
-        deactivate Service
-
-        Controller --> Router : 24. Return 200 OK\n(ProfileResponseDto)
-        deactivate Controller
-
-        Router --> Boundary : 25. Forward 200 OK Response
-        deactivate Router
-
-        Boundary --> User : 26. Display Success Toast\n& Render Updated Profile
-        deactivate Boundary
-        deactivate User
-    end
-end
+Boundary --> User : 11. Display Success Toast\n& Render Updated Profile
+deactivate Boundary
+deactivate User
 
 @enduml

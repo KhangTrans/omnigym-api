@@ -4,154 +4,107 @@ title UC-43.1: Update Trainer Profile
 actor "Trainer" as User
 participant "TrainerProfileEditPage" as Boundary
 participant "TrainersRouter" as Router
+participant "UpdateTrainerProfileDto" as DTO
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
 participant "CloudinaryService" as Cloudinary
 participant "TrainerRepository" as Repo
-participant "Trainer" as Model
 database "Database" as DB
 
-User -> Boundary : 1. Click "Lưu thay đổi hồ sơ"\n(UpdateTrainerProfileDto)
+User -> Boundary : 1. Click "Lưu thay đổi hồ sơ"\n(formData)
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate input fields\n(fullName not empty, phone format)
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
 opt Client Validation Failed
-    Boundary --> User : 2.1. Show validation error alert
+    Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Router : 3. PATCH /api/trainers/profile\n(UpdateTrainerProfileDto)
+Boundary -> Router : 2. PATCH /api/trainers/profile\n(formData)
 activate Router
 
-Router -> Router : 4. Execute ValidationPipe\n(Validate UpdateTrainerProfileDto)
-activate Router
-deactivate Router
+Router -> DTO : 2.1. validate(formData)
+activate DTO
 
-opt Invalid Request DTO
-    Router --> Boundary : 4.1. Return 400 Bad Request\n(Validation Errors)
-    Boundary --> User : 4.1.1. Display Input Validation Errors
+opt Invalid DTO
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
 end
 
-Router -> Controller : 5. updateProfile(userId, dto)
+Router -> Controller : 3. updateProfile(userId, dto)
 activate Controller
 
-Controller -> Service : 6. updateTrainerProfile(userId, dto)
+Controller -> Service : 4. updateTrainerProfile(userId, dto)
 activate Service
 
-Service -> Repo : 7. findById(userId)
-activate Repo
-
-Repo -> Model : 8. Query Trainer Record By ID
-activate Model
-
-Model -> DB : 9. Execute SELECT Query
-activate DB
-DB --> Model : 10. Return Trainer Record / Null
-deactivate DB
-
-Model --> Repo : 11. Return Trainer Entity / Null
-deactivate Model
-
-Repo --> Service : 12. Return Existing Trainer / Null
-deactivate Repo
-
-alt Trainer Profile Not Found
-    Service --> Controller : 13.1. Throw NotFoundException\n("Không tìm thấy thông tin HLV")
-    Controller --> Router : 13.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
-    Router --> Boundary : 13.1.2. Forward 404 Error Response
-    Boundary --> User : 13.1.3. Display Error Alert\n("Không tìm thấy thông tin hồ sơ HLV")
-
-else Trainer Profile Found
-    opt Phone Number Provided
-        Service -> Repo : 13.2. findByPhone(cleanPhone)
-        activate Repo
-
-        Repo -> Model : 13.3. Query Account By Phone
-        activate Model
-
-        Model -> DB : 13.4. Execute SELECT Query
-        activate DB
-        DB --> Model : 13.5. Return Matching Account / Null
-        deactivate DB
-
-        Model --> Repo : 13.6. Return Account Record / Null
-        deactivate Model
-
-        Repo --> Service : 13.7. Return Existing Phone Account / Null
-        deactivate Repo
-
-        opt Phone Duplicate Detected
-            Service --> Controller : 13.8. Throw ConflictException\n("Số điện thoại đã được sử dụng")
-            Controller --> Router : 13.8.1. Propagate to NestJS Filter\n-> Return 409 Conflict
-            Router --> Boundary : 13.8.2. Forward 409 Error Response
-            Boundary --> User : 13.8.3. Display Duplicate Phone Error Alert
-        end
-    end
-
-    opt Avatar Base64 Image Uploaded
-        Service -> Cloudinary : 13.9. uploadImage(avatarUrl,\n'omnigym/avatars')
-        activate Cloudinary
-        Cloudinary --> Service : 13.10. Return Secure Cloudinary URL
-        deactivate Cloudinary
-    end
-
-    Service -> Service : 13.11. Keep verified identity immutable\n(ignore CCCD updates)
-    activate Service
-    deactivate Service
-
-    opt Previous Status Was REJECTED
-        Service -> Service : 13.12. Set approval_status = PENDING\nfor re-evaluation
-        activate Service
-        deactivate Service
-    end
-
-    Service -> Repo : 13.13. updateTrainerProfileTransaction\n(userId, updateData)
+opt Phone Number Provided
+    Service -> Repo : 5. findByPhone(cleanPhone)
     activate Repo
 
-    Repo -> Model : 13.14. Update Account Entity\n(fullName, phone, avatarUrl)
-    activate Model
-
-    Model -> DB : 13.15. Execute UPDATE Query
+    Repo -> DB : 5.1. Execute SELECT Query
     activate DB
-    DB --> Model : 13.16. Return Updated Account
+    DB --> Repo : 5.2. Return Result
     deactivate DB
 
-    Model --> Repo : 13.17. Return Updated Account Entity
-    deactivate Model
-
-    Repo -> Model : 13.18. Update Trainer Entity\n(specialization, bio, approval_status)
-    activate Model
-
-    Model -> DB : 13.19. Execute UPDATE Query
-    activate DB
-    DB --> Model : 13.20. Return Updated Trainer
-    deactivate DB
-
-    Model --> Repo : 13.21. Return Updated Trainer Entity
-    deactivate Model
-
-    Repo --> Service : 13.22. Commit Transaction\n& Return Updated Records
+    Repo --> Service : 5.3. Return Matching Account / Null
     deactivate Repo
 
-    Service -> Service : 13.23. Map rating average,\nsessions and verified badges
-    activate Service
-    deactivate Service
-
-    Service --> Controller : 13.24. Return TrainerProfileResponseDto
-    deactivate Service
-
-    Controller --> Router : 13.25. Return 200 OK\n(TrainerProfileResponseDto)
-    deactivate Controller
-
-    Router --> Boundary : 13.26. Forward 200 OK Response
-    deactivate Router
-
-    Boundary --> User : 13.27. Display Success Toast\n& Navigate to /trainer/profile
-    deactivate Boundary
+    opt Phone Duplicate Detected
+        Service --> Controller : 5.4. Throw ConflictException\n("Số điện thoại đã được sử dụng")
+        Controller --> Router : 5.5. Propagate to NestJS Filter\n-> Return 409 Conflict
+        Router --> Boundary : 5.6. Forward 409 Error Response
+        Boundary --> User : 5.7. Display Duplicate Phone Error Alert
+    end
 end
 
+opt Avatar Base64 Image Uploaded
+    Service -> Cloudinary : 6. uploadImage(avatarUrl)
+    activate Cloudinary
+    Cloudinary --> Service : 6.1. Return Secure URL
+    deactivate Cloudinary
+end
+
+Service -> Service : 7. Keep verified identity immutable
+activate Service
+deactivate Service
+
+opt Previous Status Was REJECTED
+    Service -> Service : 7.1. Set approval_status = PENDING
+    activate Service
+    deactivate Service
+end
+
+Service -> Repo : 8. updateTrainerProfileTransaction\n(userId, updateData)
+activate Repo
+
+Repo -> DB : 8.1. Execute UPDATE Query
+activate DB
+DB --> Repo : 8.2. Return Result
+deactivate DB
+
+Repo --> Service : 8.3. Return Updated Trainer
+deactivate Repo
+
+Service -> Service : 8.4. Map profile stats & badges
+activate Service
+deactivate Service
+
+Service --> Controller : 9. Return TrainerProfileResponseDto
+deactivate Service
+
+Controller --> Router : 10. Return 200 OK\n(TrainerProfileResponseDto)
+deactivate Controller
+
+Router --> Boundary : 11. Forward 200 OK Response
+deactivate Router
+
+Boundary --> User : 12. Display Success Toast\n& Navigate to /trainer/profile
+deactivate Boundary
 deactivate User
+
 @enduml

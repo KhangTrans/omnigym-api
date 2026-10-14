@@ -7,7 +7,6 @@ participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
 participant "TrainerRepository" as Repo
-participant "TrainerCertificate" as Model
 database "Database" as DB
 
 User -> Boundary : 1. Click "Xem chi tiết"
@@ -26,52 +25,35 @@ activate Service
 Service -> Repo : 5. findCertificateById(certId)
 activate Repo
 
-Repo -> Model : 6. Query Certificate Record By ID
-activate Model
-
-Model -> DB : 7. Execute SELECT Query
+Repo -> DB : 5.1. Execute SELECT Query
 activate DB
-DB --> Model : 8. Return Certificate Row / Null
+DB --> Repo : 5.2. Return Result
 deactivate DB
 
-Model --> Repo : 9. Return Certificate Entity / Null
-deactivate Model
-
-Repo --> Service : 10. Return Certificate Entity / Null
+Repo --> Service : 5.3. Return Certificate Entity / Null
 deactivate Repo
 
-alt EX-01: Certificate Not Found
-    Service --> Controller : 11.1. Throw NotFoundException\n("Không tìm thấy chứng chỉ yêu cầu")
-    Controller --> Router : 11.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
-    Router --> Boundary : 11.1.2. Forward 404 Error Response
-    Boundary --> User : 11.1.3. Display Error Alert\n("Không tìm thấy chứng chỉ yêu cầu")
-    deactivate Boundary
-    deactivate User
-
-else EX-02: Certificate Belongs to Another Trainer
-    Service --> Controller : 11.2. Throw ForbiddenException\n("Không có quyền truy cập chứng chỉ này")
-    Controller --> Router : 11.2.1. Propagate to NestJS Filter\n-> Return 403 Forbidden
-    Router --> Boundary : 11.2.2. Forward 403 Error Response
-    Boundary --> User : 11.2.3. Display Access Denied Alert
-    deactivate Boundary
-    deactivate User
-
-else Success: Valid Certificate & Authorized Access
-    Service -> Service : 11.3. Map to TrainerCertificateDto\n(id, name, issuer, dates, reviewer)
+alt Valid Certificate & Authorized Access (Happy Path First)
+    Service -> Service : 6. Map to TrainerCertificateDto\n(id, name, issuer, dates, reviewer)
     activate Service
     deactivate Service
 
-    Service --> Controller : 11.4. Return TrainerCertificateDto
-    deactivate Service
+    Service --> Controller : 7. Return TrainerCertificateDto
+    Controller --> Router : 8. Return 200 OK\n(TrainerCertificateDto)
+    Router --> Boundary : 9. Forward 200 OK Response
+    Boundary --> User : 10. Render Certificate Detail Modal\nwith Scan Preview & Reviewer Info
 
-    Controller --> Router : 11.5. Return 200 OK\n(TrainerCertificateDto)
-    deactivate Controller
-
-    Router --> Boundary : 11.6. Forward 200 OK Response
-    deactivate Router
-
-    Boundary --> User : 11.7. Render Certificate Detail Modal\nwith Scan Preview & Reviewer Info
-    deactivate Boundary
-    deactivate User
+else Certificate Belongs to Another Trainer
+    Service --> Controller : 5a. Throw ForbiddenException\n("Không có quyền truy cập chứng chỉ này")
+    Controller --> Router : 5b. Propagate to NestJS Filter\n-> Return 403 Forbidden
+    Router --> Boundary : 5c. Forward 403 Error Response
+    Boundary --> User : 5d. Display Access Denied Alert
 end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
+
 @enduml

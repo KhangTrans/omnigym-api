@@ -11,7 +11,8 @@ export class CheckoutMembershipDto {
   packageId: string;
 
   @ApiPropertyOptional({
-    description: 'Mã UUID của huấn luyện viên chỉ định (áp dụng khi đăng ký gói PT)',
+    description:
+      'Mã UUID của huấn luyện viên chỉ định (áp dụng khi đăng ký gói PT)',
     example: 'e81a3d92-12f4-411a-8f12-921381298a01',
   })
   @IsOptional()

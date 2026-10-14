@@ -1,0 +1,210 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES & COMPONENTS ---
+class AdminPaymentListPage <<Next.js Page>> {
+    -data: PaymentTransactionItem[]
+    -summary: PaymentSummaryData
+    -loading: boolean
+    -error: string
+    -pagination: PaginationState
+    -filters: PaymentFilters
+    +fetchTransactions(page: number, filters: PaymentFilters): Promise<void>
+    +handleFilterChange(updated: Partial<PaymentFilters>): void
+    +handleResetFilters(): void
+    +handlePageChange(newPage: number): void
+}
+
+class PaymentFilterBar <<Next.js Component>> {
+    -filters: PaymentFilters
+    -loading: boolean
+    +onChange(updated: Partial<PaymentFilters>): void
+    +onReset(): void
+}
+
+class PaymentSummaryCards <<Next.js Component>> {
+    -summary: PaymentSummaryData
+    -loading: boolean
+    +formatCurrency(amount: number): string
+}
+
+AdminPaymentListPage *-- PaymentFilterBar
+AdminPaymentListPage *-- PaymentSummaryCards
+
+' --- CONTROLLER, GUARDS & SERVICE LAYER ---
+class PaymentController <<Controller>> {
+    -paymentService: PaymentService
+    +getPaymentTransactions(query: PaymentListQueryDto): Promise<PaymentListResponseDto>
+}
+
+class JwtAuthGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class PaymentService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getPaymentTransactions(query: PaymentListQueryDto): Promise<PaymentListResponseDto>
+}
+
+AdminPaymentListPage ..> PaymentController : sends HTTP GET /api/payments/transactions
+PaymentController ..> JwtAuthGuard : guarded by
+PaymentController ..> RolesGuard : guarded by
+PaymentController --> PaymentService : delegates to
+
+' --- DTOs & ENUMS LAYER ---
+class PaymentListQueryDto <<DTO>> {
+    +page?: number = 1
+    +limit?: number = 10
+    +search?: string
+    +paymentMethod?: PaymentMethodFilter = ALL
+    +status?: PaymentStatusFilter = ALL
+    +startDate?: string
+    +endDate?: string
+}
+
+class PaymentTransactionItemDto <<DTO>> {
+    +pay_id: string
+    +invoice_code: string
+    +amount: number
+    +payment_method: string
+    +status: string
+    +transaction_ref: string | null
+    +payment_time: Date | string
+    +customerName: string
+    +customerCode: string
+    +customerPhone?: string | null
+    +packageName: string
+    +packageType: string
+    +refund_reason?: string | null
+}
+
+class PaymentSummaryStatsDto <<DTO>> {
+    +totalTransactions: number
+    +totalRevenue: number
+    +cashCount: number
+    +onlineCount: number
+    +paidCount: number
+    +pendingCount: number
+    +refundedCount: number
+}
+
+class PaymentListPaginationDto <<DTO>> {
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
+}
+
+class PaymentListResponseDto <<DTO>> {
+    +data: PaymentTransactionItemDto[]
+    +pagination: PaymentListPaginationDto
+    +summary: PaymentSummaryStatsDto
+}
+
+enum PaymentMethodFilter <<enumeration>> {
+    ALL
+    VNPAY
+    PAYOS
+    CASH
+}
+
+enum PaymentStatusFilter <<enumeration>> {
+    ALL
+    PENDING
+    PAID
+    REFUNDED
+}
+
+enum payment_method_enum <<enumeration>> {
+    VNPAY
+    PAYOS
+    CASH
+}
+
+enum payment_status_enum <<enumeration>> {
+    PENDING
+    PAID
+    REFUNDED
+}
+
+PaymentListQueryDto ..> PaymentMethodFilter
+PaymentListQueryDto ..> PaymentStatusFilter
+
+PaymentListResponseDto *-- PaymentTransactionItemDto
+PaymentListResponseDto *-- PaymentListPaginationDto
+PaymentListResponseDto *-- PaymentSummaryStatsDto
+
+PaymentController ..> PaymentListQueryDto : receives
+PaymentController ..> PaymentListResponseDto : returns
+PaymentService ..> PaymentListQueryDto : uses
+PaymentService ..> PaymentListResponseDto : creates
+
+' --- DATABASE / PERSISTENCE LAYER ---
+class PrismaService <<Service>> {
+    +paymentTransaction: PaymentTransactionDelegate
+    +customer_packages: CustomerPackagesDelegate
+    +customer: CustomerDelegate
+    +package: PackageDelegate
+}
+
+class PaymentTransaction <<Entity>> {
+    +pay_id: string
+    +cpkg_id: string
+    +invoice_code: string
+    +amount: Decimal
+    +payment_method: payment_method_enum
+    +status: payment_status_enum
+    +transaction_ref: string | null
+    +refund_reason: string | null
+    +payment_time: DateTime
+}
+
+class customer_packages <<Entity>> {
+    +cpkg_id: string
+    +cus_id: string
+    +pkg_id: string
+    +trn_id: string | null
+    +actual_price: Decimal
+    +start_date: DateTime
+    +end_date: DateTime
+    +total_sessions: Int
+    +remaining_sessions: Int
+    +status: customer_package_status_enum
+}
+
+class Customer <<Entity>> {
+    +id: string
+    +fullName: string
+    +gender: gender_enum
+    +dob: DateTime | null
+    +address: string | null
+    +customerCode: string
+    +health_notes: string | null
+}
+
+class Package <<Entity>> {
+    +id: string
+    +name: string
+    +type: package_type_enum
+    +price: Decimal
+    +durationDays: Int
+    +totalSessions: Int
+    +isActive: Boolean
+}
+
+PaymentService --> PrismaService : queries database via
+PaymentTransaction --> customer_packages : references cpkg_id
+customer_packages --> Customer : references cus_id
+customer_packages --> Package : references pkg_id
+PaymentTransaction ..> payment_method_enum
+PaymentTransaction ..> payment_status_enum
+
+@enduml

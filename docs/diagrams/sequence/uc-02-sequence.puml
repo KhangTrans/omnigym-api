@@ -3,12 +3,11 @@ title UC-02: Forgot Password (Main Sequence - Request & Send OTP)
 
 actor "Guest / User" as User
 participant "ForgotPasswordPage" as Boundary
-participant "AuthRouter" as Router
-participant "ForgotPasswordDto" as DTO
 participant "AuthController" as Controller
+participant "ForgotPasswordDto" as DTO
 participant "AuthService" as Service
 participant ":AccountRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 participant "RedisService" as Redis
 participant "MailService" as Mailer
 
@@ -20,74 +19,67 @@ Boundary -> Boundary : 1.1. Validate email format
 activate Boundary
 deactivate Boundary
 
-opt Client Validation Failed
+opt [Client Validation Failed]
     Boundary --> User : 1.2. Show validation error message
 end
 
-Boundary -> Router : 2. POST /api/auth/forgot-password
-activate Router
+Boundary -> Controller : 2. POST /api/auth/forgot-password (ForgotPasswordDto)
+activate Controller
 
-Router -> DTO : 3. new ForgotPasswordDto(data)
+Controller -> DTO : 3. new ForgotPasswordDto(data)
 activate DTO
 DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> User : 4.3. Display Input Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Router -> Controller : 6. forgotPassword(ForgotPasswordDto)
-activate Controller
-
-Controller -> Service : 7. forgotPassword(ForgotPasswordDto)
+Controller -> Service : 6. forgotPassword(ForgotPasswordDto)
 activate Service
 
-Service -> Repo : 8. findAccountByEmail(email)
+Service -> Repo : 7. findAccountByEmail(email)
 activate Repo
-Repo -> DB : 9. Query Account by Email
+Repo -> DB : 8. Query Account by Email
 activate DB
-DB --> Repo : 10. Return Result
+DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 11. Return Result
+Repo --> Service : 10. Return Result
 deactivate Repo
 
 alt Account Not Found or Inactive
-    Service --> Controller : 11.1. Throw BadRequestException ("Không tìm thấy tài khoản hoặc tài khoản bị khóa")
-    Controller --> Router : 11.2. Return 400 Bad Request
-    Router --> Boundary : 11.3. Forward Error Response
-    Boundary --> User : 11.4. Display Error Alert
+    Service --> Controller : 10.1. Throw BadRequestException ("Không tìm thấy tài khoản hoặc tài khoản bị khóa")
+    Controller --> Boundary : 10.2. Return 400 Bad Request
+    Boundary --> User : 10.3. Display Error Alert
 else Account Found & Active
-    Service -> Service : 12. Generate 6-Digit OTP Code
+    Service -> Service : 11. Generate 6-Digit OTP Code
     activate Service
     deactivate Service
 
-    Service -> Redis : 13. set(`auth:forgot_password:otp:${email}`, otp, ttl=300)
+    Service -> Redis : 12. set(`auth:forgot_password:otp:${email}`, otp, ttl=300)
     activate Redis
-    Redis --> Service : 14. OTP Saved
+    Redis --> Service : 13. OTP Saved
     deactivate Redis
 
-    Service -> Mailer : 15. sendForgotPasswordMail(email, otp)
+    Service -> Mailer : 14. sendForgotPasswordMail(email, otp)
     activate Mailer
-    Mailer --> Service : 16. Email Sent
+    Mailer --> Service : 15. Email Sent
     deactivate Mailer
 
-    Service --> Controller : 17. Return ApiResponse ("Mã OTP đã được gửi đến email")
+    Service --> Controller : 16. Return ApiResponse ("Mã OTP đã được gửi đến email")
     deactivate Service
-    Controller --> Router : 18. Return 200 OK
+    Controller --> Boundary : 17. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 19. Forward JSON Response
-    deactivate Router
-
-    Boundary --> User : 20. Display Reset Password Form & Prompt Entry
+    Boundary --> User : 18. Forward JSON Response & Prompt Enter OTP
     deactivate Boundary
 
-    ref over User, Boundary, Router, Controller, Service : UC-02 Sub-sequence: Verify OTP & Reset Password
+    ref over User, Boundary, Controller, Service : UC-02 Sub-sequence: Verify OTP & Reset Password
     deactivate User
 end
 

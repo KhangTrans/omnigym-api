@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityListPage {
@@ -12,12 +13,6 @@ class FacilityListPage {
     isDeleting: boolean
     handleConfirmDelete(id: string): Promise<void>
     showDeleteModal(id: string): void
-}
-
-' --- ROUTERS ---
-class FacilitiesRouter <<Router>> {
-    _facilitiesController: FacilitiesController
-    deleteFacility(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -35,7 +30,7 @@ class FacilitiesService <<Service>> {
 ' --- REPOSITORIES ---
 class FacilityRepository <<Repository>> {
     _prisma: PrismaService
-    softDelete(id: string, mgrId: string): Promise<any>
+    softDelete(id: string, userId: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
@@ -46,12 +41,11 @@ class FacilityActionResponseDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-FacilityListPage ..> FacilitiesRouter : calls DELETE /api/facilities/:id
-FacilitiesRouter --> FacilitiesController : invokes
+FacilityListPage ..> FacilitiesController : invokes DELETE /api/facilities/:id
 FacilitiesController --> FacilitiesService : delegates
 FacilitiesService --> FacilityRepository : persists soft delete
 
-FacilitiesController ..> FacilityActionResponseDto
-FacilitiesService ..> FacilityActionResponseDto
+FacilitiesController ..> FacilityActionResponseDto : returns
+FacilitiesService ..> FacilityActionResponseDto : maps & returns
 
 @enduml

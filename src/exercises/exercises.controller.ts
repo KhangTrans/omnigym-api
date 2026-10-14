@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -51,7 +52,7 @@ export class ExercisesController {
    */
   @Post('upload-video')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, Role.TRAINER)
   @ApiBearerAuth('JWT-auth')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -151,6 +152,46 @@ export class ExercisesController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.exercisesService.createExercise(dto, userId);
+  }
+
+  /**
+   * UC-45.3: Tạo bài tập tùy chỉnh mới (Trainer Role)
+   */
+  @Post('custom')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Tạo bài tập tùy chỉnh mới của Huấn luyện viên (UC-45.3)',
+    description:
+      'Cho phép Huấn luyện viên tạo bài tập tùy chỉnh phục vụ thiết kế giáo án, tự động gán cờ isCustom = true và liên kết với tài khoản Trainer.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tạo bài tập tùy chỉnh thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc thiếu trường bắt buộc.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền thực hiện (Yêu cầu quyền Huấn luyện viên - Trainer).',
+  })
+  async createCustomExercise(
+    @Body() dto: CreateExerciseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.exercisesService.createCustomExercise(dto, userId);
   }
 
   /**
@@ -269,5 +310,110 @@ export class ExercisesController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.exercisesService.updateExercise(id, dto, userId);
+  }
+
+  /**
+   * UC-45.4: Cập nhật bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   */
+  @Patch('custom/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật bài tập tùy chỉnh của Huấn luyện viên (UC-45.4)',
+    description:
+      'Cho phép Huấn luyện viên cập nhật thông tin bài tập tùy chỉnh do chính mình tạo (tên, nhóm cơ, dụng cụ, mức độ, hướng dẫn kỹ thuật, video thị phạm).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID bài tập tùy chỉnh cần cập nhật',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật bài tập tùy chỉnh thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu cập nhật không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền thực hiện hoặc bài tập không thuộc quyền sở hữu của Huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin bài tập cần cập nhật.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+  })
+  async updateCustomExercise(
+    @Param('id') id: string,
+    @Body() dto: UpdateExerciseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.exercisesService.updateCustomExercise(id, dto, userId);
+  }
+
+  /**
+   * UC-45.5: Xóa bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   */
+  @Delete('custom/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Xóa bài tập tùy chỉnh của Huấn luyện viên (UC-45.5)',
+    description:
+      'Cho phép Huấn luyện viên xóa một bài tập tùy chỉnh do chính mình tạo ra khỏi danh mục cá nhân nếu chưa được liên kết trong bất kỳ giáo án tập luyện nào.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID bài tập tùy chỉnh cần xóa',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xóa bài tập tùy chỉnh thành công.',
+    schema: {
+      properties: {
+        message: {
+          type: 'string',
+          example: 'Xóa bài tập tùy chỉnh thành công.',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực token đăng nhập.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền thực hiện hoặc bài tập không thuộc quyền sở hữu của Huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin bài tập cần xóa.',
+  })
+  async deleteCustomExercise(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.exercisesService.deleteCustomExercise(id, userId);
   }
 }

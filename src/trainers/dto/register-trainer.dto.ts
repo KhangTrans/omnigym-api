@@ -10,9 +10,11 @@ import {
   MinLength,
   ValidateNested,
   ArrayMinSize,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { trainer_tier_enum } from '@prisma/client';
 
 export class CreateTrainerCertificateDto {
   @ApiProperty({
@@ -110,13 +112,21 @@ export class RegisterTrainerDto {
   specialization?: string;
 
   @ApiPropertyOptional({
-    example: 3,
-    description: 'Số năm kinh nghiệm trong ngành huấn luyện cá nhân',
+    enum: trainer_tier_enum,
+    example: trainer_tier_enum.JUNIOR,
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
   })
-  @IsInt({ message: 'Số năm kinh nghiệm phải là số nguyên.' })
-  @Min(0, { message: 'Số năm kinh nghiệm không thể âm.' })
+  @IsEnum(trainer_tier_enum, {
+    message: 'Cấp bậc HLV phải là JUNIOR, SENIOR hoặc MASTER.',
+  })
   @IsOptional()
-  @Type(() => Number)
+  trainer_tier?: trainer_tier_enum;
+
+  @ApiPropertyOptional({
+    example: 3,
+    description: 'Số năm kinh nghiệm tương thích (nếu có)',
+  })
+  @IsOptional()
   experience_years?: number;
 
   @ApiPropertyOptional({

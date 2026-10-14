@@ -5,6 +5,7 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class ForgotPasswordPage {
@@ -17,13 +18,6 @@ class ForgotPasswordPage {
     handleRequestOtp(e: FormEvent): Promise<void>
     handleResetPassword(e: FormEvent): Promise<void>
     showToast(message: string, type: string): void
-}
-
-' --- ROUTERS ---
-class AuthRouter <<Router>> {
-    _authController: AuthController
-    postForgotPassword(req: Request, res: Response): Promise<void>
-    postResetPassword(req: Request, res: Response): Promise<void>
 }
 
 ' --- CONTROLLERS ---
@@ -76,20 +70,17 @@ class ApiResponseDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-ForgotPasswordPage ..> AuthRouter : invokes /api/auth/forgot-password & /reset-password
-AuthRouter --> AuthController : invokes
+ForgotPasswordPage ..> AuthController : invokes POST /api/auth/forgot-password & /reset-password
 AuthController --> AuthService : delegates
 AuthService --> AccountRepository : persists data
 AuthService --> RedisService : manages OTP cache
 AuthService --> MailService : sends reset OTP email
 
-AuthRouter ..> ForgotPasswordDto
-AuthRouter ..> ResetPasswordDto
-AuthController ..> ForgotPasswordDto
-AuthController ..> ResetPasswordDto
-AuthController ..> ApiResponseDto
-AuthService ..> ForgotPasswordDto
-AuthService ..> ResetPasswordDto
-AuthService ..> ApiResponseDto
+AuthController ..> ForgotPasswordDto : validates
+AuthController ..> ResetPasswordDto : validates
+AuthController ..> ApiResponseDto : returns
+AuthService ..> ForgotPasswordDto : receives
+AuthService ..> ResetPasswordDto : receives
+AuthService ..> ApiResponseDto : maps & returns
 
 @enduml

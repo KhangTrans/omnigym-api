@@ -5,140 +5,138 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS PAGES ---
 class TrainerProfilePage {
-    fetchTrainerProfile(): Promise<void>
-    setProfile(data: TrainerProfileResponseDto): void
+    +fetchTrainerProfile(): Promise<void>
+    +setProfile(data: TrainerProfileResponseDto): void
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
-    trainersController: TrainersController
-    getProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -trainersController: TrainersController
+    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    trainersService: TrainersService
-    getProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -trainersService: TrainersService
+    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    trainerRepository: TrainerRepository
-    getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
-    maskPhone(phone?: string): string
+    -trainerRepository: TrainerRepository
+    +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -maskPhone(phone?: string): string
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    prisma: PrismaService
-    findTrainerProfileById(id: string): Promise<Trainer | null>
-    countCompletedSessions(trainerId: string): Promise<number>
-    countActiveClients(trainerId: string): Promise<number>
-    findActivePTPackages(): Promise<Package[]>
+    -prisma: PrismaService
+    +findTrainerProfile(trainerId: string): Promise<object>
 }
 
 ' --- MODELS ---
 class Account {
-    id: string
-    email: string
-    phone: string
-    passwordHash: string
-    avatarUrl: string
-    status: AccountStatus
-    createdAt: Date
+    +id: string
+    +email: string
+    +phone: string
+    +passwordHash: string
+    +avatarUrl: string
+    +status: AccountStatus
+    +createdAt: Date
 }
 
 class Trainer {
-    id: string
-    fullName: string
-    specialization: string
-    experience_years: number
-    bio: string
-    approval_status: TrainerStatus
-    ratingAvg: number
+    +id: string
+    +fullName: string
+    +specialization: string
+    +trainer_tier: TrainerTier
+    +bio: string
+    +approval_status: TrainerStatus
+    +ratingAvg: number
 }
 
 class TrainerCertificate {
-    id: string
-    trainerId: string
-    certificate_name: string
-    issuingOrg: string
-    certificate_url: string
-    issueDate: Date
-    expiryDate: Date
-    status: CertStatus
-    mgr_id: string
+    +id: string
+    +trainerId: string
+    +certificate_name: string
+    +issuingOrg: string
+    +certificate_url: string
+    +issueDate: Date
+    +expiryDate: Date
+    +status: CertStatus
+    +mgr_id: string
 }
 
 class Package {
-    id: string
-    name: string
-    type: PackageType
-    price: number
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
+    +id: string
+    +name: string
+    +type: PackageType
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+    +isActive: boolean
 }
 
 class CustomerPackage {
-    id: string
-    cus_id: string
-    pkg_id: string
-    trn_id: string
-    startDate: Date
-    endDate: Date
-    status: CustomerPackageStatus
-    sessionsRemaining: number
-    pricePaid: number
+    +id: string
+    +cus_id: string
+    +pkg_id: string
+    +trn_id: string
+    +startDate: Date
+    +endDate: Date
+    +status: CustomerPackageStatus
+    +sessionsRemaining: number
+    +pricePaid: number
 }
 
 class WorkoutSession {
-    sess_id: string
-    trn_id: string
-    cus_id: string
-    startTime: Date
-    endTime: Date
-    status: SessionStatus
+    +sess_id: string
+    +trn_id: string
+    +cus_id: string
+    +startTime: Date
+    +endTime: Date
+    +status: SessionStatus
 }
 
 ' --- DTOs ---
 class TrainerProfileResponseDto <<DTO>> {
-    id: string
-    fullName: string
-    email: string
-    phone: string
-    avatarUrl: string
-    specialization: string
-    experienceYears: number
-    bio: string
-    approvalStatus: string
-    ratingAvg: number
-    completedSessions: number
-    activeClients: number
-    joinedDate: Date
-    certificates: TrainerCertificateDto[]
-    packages: TrainerPackageDto[]
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl: string
+    +specialization: string
+    +experienceYears: number
+    +bio: string
+    +approvalStatus: string
+    +ratingAvg: number
+    +completedSessions: number
+    +activeClients: number
+    +joinedDate: Date
+    +certificates: TrainerCertificateDto[]
+    +packages: TrainerPackageDto[]
 }
 
 class TrainerCertificateDto <<DTO>> {
-    id: string
-    name: string
-    issuer: string
-    certificateUrl: string
-    issueDate: Date
-    expiryDate: Date
-    status: string
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl: string
+    +issueDate: Date
+    +expiryDate: Date
+    +status: string
 }
 
 class TrainerPackageDto <<DTO>> {
-    id: string
-    name: string
-    price: number
-    durationDays: number
-    totalSessions: number
+    +id: string
+    +name: string
+    +price: number
+    +durationDays: number
+    +totalSessions: number
 }
 
 ' --- ENUMS ---
@@ -196,10 +194,10 @@ TrainerRepository ..> Package
 TrainerRepository ..> CustomerPackage
 TrainerRepository ..> WorkoutSession
 
-Account "1" -- "1" Trainer
-Trainer "1" *-- "0..*" TrainerCertificate
-Trainer "1" o-- "0..*" WorkoutSession
-Trainer "1" o-- "0..*" CustomerPackage
+Account -- Trainer
+Trainer *-- TrainerCertificate
+Trainer o-- WorkoutSession
+Trainer o-- CustomerPackage
 
 Account ..> AccountStatus
 Trainer ..> TrainerStatus

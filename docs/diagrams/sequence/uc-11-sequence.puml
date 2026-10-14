@@ -9,109 +9,113 @@ participant "TrainersController" as Controller
 participant "TrainersService" as Service
 participant "RedisService" as Redis
 participant "CloudinaryService" as Cloudinary
-participant ":TrainerRepository" as Repo
-database "PostgreSQL Database" as DB
 participant "MailService" as Mailer
+participant "TrainerRepository" as Repo
+database "Database" as DB
 
-User -> Boundary : 1. Submit Trainer Application
+User -> Boundary : 1. Click "Nộp hồ sơ ứng tuyển"\n(formData)
 activate User
 activate Boundary
 
-Boundary -> Boundary : 1.1. Validate input fields & certificates
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
 opt Client Validation Failed
-    Boundary --> User : 1.2. Show validation error message
+    Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Router : 2. POST /api/trainers/register
+Boundary -> Router : 2. POST /api/trainers/register\n(formData)
 activate Router
 
-Router -> DTO : 3. new RegisterTrainerDto(data)
+Router -> DTO : 2.1. validate(formData)
 activate DTO
-DTO -> DTO : 4. validate()
-activate DTO
-deactivate DTO
 
 opt Invalid DTO
-    DTO --> Router : 4.1. Return Validation Errors
-    Router --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Input Validation Errors
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
 end
 
-DTO --> Router : 5. Return Validated DTO
-deactivate DTO
-
-Router -> Controller : 6. registerTrainer(RegisterTrainerDto)
+Router -> Controller : 3. registerTrainer(dto)
 activate Controller
 
-Controller -> Service : 7. registerTrainer(RegisterTrainerDto)
+Controller -> Service : 4. registerTrainer(dto)
 activate Service
 
-' Kiểm tra OTP email
-Service -> Redis : 8. Get Cached OTP
+' 1. Kiểm tra xác thực OTP email qua Redis
+Service -> Redis : 5. get("trainer:register:verified:" + email)
 activate Redis
-Redis --> Service : 9. Return OTP
+Redis --> Service : 5.1. Return Cached OTP State
 deactivate Redis
 
-alt OTP Invalid or Expired
-    Service --> Controller : 9.1. Throw BadRequestException ("Mã OTP không hợp lệ")
-    Controller --> Router : 9.2. Return 400 Bad Request
-    Router --> Boundary : 9.3. Display OTP Error Alert
+opt Invalid or Expired OTP
+    Service --> Controller : 5.2. Throw BadRequestException\n("Mã OTP không hợp lệ hoặc chưa xác thực")
+    Controller --> Router : 5.3. Return 400 Bad Request
+    Router --> Boundary : 5.4. Forward 400 Error Response
+    Boundary --> User : 5.5. Display OTP Error Alert
 end
 
-' Kiểm tra trùng lặp email / phone
-Service -> Repo : 10. findAccountByEmailOrPhone(email, phone)
+' 2. Kiểm tra trùng lặp email / phone trong CSDL
+Service -> Repo : 6. findAccountByEmailOrPhone(email, phone)
 activate Repo
-Repo -> DB : 11. Check Duplicate Account
+
+Repo -> DB : 6.1. Execute SELECT Query
 activate DB
-DB --> Repo : 12. Return Account / Null
+DB --> Repo : 6.2. Return Result
 deactivate DB
-Repo --> Service : 13. Return Result
+
+Repo --> Service : 6.3. Return Existing Account / Null
 deactivate Repo
 
-alt Email or Phone Already Exists
-    Service --> Controller : 13.1. Throw ConflictException ("Email hoặc số điện thoại đã tồn tại")
-    Controller --> Router : 13.2. Return 409 Conflict
-    Router --> Boundary : 13.3. Display Duplicate Conflict Alert
-else Eligible To Register
-    opt Has Base64 Images
-        Service -> Cloudinary : 14. uploadImage(base64, folder)
+alt Eligible To Register (Happy Path First)
+    opt Has Base64 Image Files
+        Service -> Cloudinary : 7. uploadImage(base64Data, folder)
         activate Cloudinary
-        Cloudinary --> Service : 15. Return Secure Image URLs
+        Cloudinary --> Service : 7.1. Return Secure Image URLs
         deactivate Cloudinary
     end
 
-    Service -> Service : 16. Hash Password with bcrypt
+    Service -> Service : 8. Hash Password with bcrypt
     activate Service
     deactivate Service
 
-    ' Lưu Account, Trainer, Certificates
-    Service -> Repo : 17. createTrainerAccountTransaction(accountData, trainerData, certsData)
+    ' 3. Thực thi Database Transaction lưu Account, Trainer và Certificates
+    Service -> Repo : 9. createTrainerTransaction(account, trainer, certs)
     activate Repo
-    Repo -> DB : 18. Save Account, Trainer & Certificates
+
+    Repo -> DB : 9.1. Execute INSERT Transaction Query
     activate DB
-    DB --> Repo : 19. Transaction Success
+    DB --> Repo : 9.2. Return Result
     deactivate DB
-    Repo --> Service : 20. Return Created Profile
+
+    Repo --> Service : 9.3. Return Created Profile
     deactivate Repo
 
-    Service -> Mailer : 21. sendTrainerApplicationConfirmationMail(email, fullName)
-    activate Mailer
-    Mailer --> Service : 22. Email Dispatched
-    deactivate Mailer
+    opt Send Confirmation Email
+        Service -> Mailer : 10. sendTrainerApplicationConfirmationMail(email, fullName)
+        activate Mailer
+        Mailer --> Service : 10.1. Email Dispatched
+        deactivate Mailer
+    end
 
-    Service --> Controller : 23. Return RegisterTrainerResponseDto
-    deactivate Service
-    Controller --> Router : 24. Return 201 Created
-    deactivate Controller
-    Router --> Boundary : 25. Forward JSON Response
-    deactivate Router
+    Service --> Controller : 11. Return RegisterTrainerResponseDto
+    Controller --> Router : 12. Return 201 Created
+    Router --> Boundary : 13. Forward JSON Response
+    Boundary --> User : 14. Display Success Modal
 
-    Boundary --> User : 26. Display Success Modal
-    deactivate Boundary
-    deactivate User
+else Email or Phone Already Exists (Conflict)
+    Service --> Controller : 6a. Throw ConflictException\n("Email hoặc số điện thoại đã tồn tại")
+    Controller --> Router : 6b. Return 409 Conflict
+    Router --> Boundary : 6c. Forward 409 Error Response
+    Boundary --> User : 6d. Display Duplicate Conflict Alert
 end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
 
 @enduml

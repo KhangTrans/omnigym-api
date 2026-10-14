@@ -3,96 +3,55 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- CLIENT COMPONENTS (FRONTEND) ---
-class TrainerExerciseDetail {
-    id: string
-    exercise: ExerciseDetailData
-    isLoading: boolean
-    canEdit: boolean
-    fetchDetail(): Promise<void>
+' --- ROUTERS ---
+class ExercisesRouter <<Router>> {
+    -_exercisesController: ExercisesController
+    +getExerciseById(req: Request, res: Response): Promise<void>
 }
 
-class AdminExerciseDetailPage {
-    id: string
-    exercise: ExerciseDetailData
-    isLoading: boolean
-    loadError: string | null
-    loadData(): Promise<void>
-}
-
-class ExerciseVideoPlayer {
-    hasError: boolean
-    getEmbedInfo(url: string): EmbedInfo
-}
-
-class ExerciseTechnicalGuidance {
-    parsed: ParsedInstruction
-}
-
-interface ParsedInstruction <<Type>> {
-    steps: string[]
-    breathing: string | null
-    mistakes: string[]
-    generalNotes: string | null
-}
-
-interface ExerciseDetailData <<DTO>> {
-    id: string
-    name: string
-    muscle_group: string
-    equipment: string | null
-    videoUrl: string | null
-    instruction: string | null
-    level?: string | null
-    isCustom: boolean
-    acc_id: string | null
-}
-
-' --- CONTROLLERS & ROUTERS ---
+' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    exercisesService: ExercisesService
-    getExerciseById(id: string): Promise<Exercise>
+    -_exercisesService: ExercisesService
+    +getExerciseById(id: string): Promise<ExerciseDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getExerciseById(id: string): Promise<Exercise>
+    -_exerciseRepository: ExerciseRepository
+    -_logger: Logger
+    +getExerciseById(id: string): Promise<ExerciseDetailResponseDto>
 }
 
-' --- DATA LAYER ---
-class PrismaService <<Service>> {
-    exercise: ExerciseDelegate
+' --- REPOSITORIES ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findUnique(id: string): Promise<object | null>
 }
 
-' --- MODELS & ENTITIES ---
-class Exercise <<Model>> {
-    id: string
-    name: string
-    muscle_group: string
-    equipment: string | null
-    level: string | null
-    videoUrl: string | null
-    instruction: string | null
-    isCustom: boolean
-    acc_id: string | null
+' --- DTOs (Data Transfer Objects) ---
+class ExerciseDetailResponseDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string | null
+    +videoUrl: string | null
+    +instruction: string | null
+    +isCustom: boolean
+    +acc_id: string | null
+    +creatorName?: string
 }
 
 ' --- RELATIONSHIPS ---
-TrainerExerciseDetail ..> ExerciseDetailData
-TrainerExerciseDetail --> ExerciseVideoPlayer
-TrainerExerciseDetail --> ExerciseTechnicalGuidance
-AdminExerciseDetailPage ..> ExerciseDetailData
-AdminExerciseDetailPage --> ExerciseVideoPlayer
-AdminExerciseDetailPage --> ExerciseTechnicalGuidance
-ExerciseTechnicalGuidance ..> ParsedInstruction
+ExercisesRouter --> ExercisesController : invokes
+ExercisesController --> ExercisesService : delegates
+ExercisesService --> ExerciseRepository : queries data
 
-ExercisesController --> ExercisesService : delegates to
-ExercisesService --> PrismaService : queries DB
-ExercisesService ..> Exercise : returns
-
-PrismaService ..> Exercise
+ExercisesRouter ..> ExerciseDetailResponseDto
+ExercisesController ..> ExerciseDetailResponseDto
+ExercisesService ..> ExerciseDetailResponseDto
 
 @enduml
