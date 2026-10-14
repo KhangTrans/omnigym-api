@@ -31,6 +31,7 @@ import {
   PaymentListResponseDto,
   PaymentTransactionItemDto,
 } from './dto/payment-list-response.dto';
+import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 
 @Injectable()
 export class PaymentService {
@@ -1113,6 +1114,103 @@ export class PaymentService {
         pendingCount,
         refundedCount,
       },
+    };
+  }
+
+  /**
+   * UC-50.2: Xem chi tiết hóa đơn giao dịch thanh toán (View Payment Detail)
+   * Tra cứu chi tiết một hóa đơn theo pay_id (UUID) hoặc invoice_code
+   */
+  async getPaymentTransactionDetail(
+    idOrInvoiceCode: string,
+  ): Promise<PaymentDetailResponseDto> {
+    const trimmedId = idOrInvoiceCode?.trim();
+    if (!trimmedId) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+      );
+    }
+
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        trimmedId,
+      );
+
+    const transaction = await this.prisma.paymentTransaction.findFirst({
+      where: isUuid
+        ? {
+            OR: [{ pay_id: trimmedId }, { invoice_code: trimmedId }],
+          }
+        : {
+            invoice_code: trimmedId,
+          },
+      include: {
+        customer_packages: {
+          include: {
+            packages: true,
+            customers: {
+              include: {
+                accounts: {
+                  select: {
+                    phone: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+            trainers: {
+              include: {
+                accounts: {
+                  select: {
+                    phone: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!transaction) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+      );
+    }
+
+    const cp = transaction.customer_packages;
+    const customer = cp?.customers;
+    const pkg = cp?.packages;
+    const trainer = cp?.trainers;
+
+    return {
+      payId: transaction.pay_id,
+      invoiceCode: transaction.invoice_code,
+      amount: Number(transaction.amount),
+      paymentMethod: transaction.payment_method,
+      status: transaction.status,
+      transactionRef: transaction.transaction_ref,
+      paymentTime: transaction.payment_time,
+      refundReason: transaction.refund_reason,
+
+      customerId: customer?.id || '',
+      fullName: customer?.fullName || 'Khách vãng lai',
+      customerCode: customer?.customerCode || 'N/A',
+      phone: customer?.accounts?.phone || null,
+      email: customer?.accounts?.email || null,
+
+      packageId: pkg?.id || '',
+      packageName: pkg?.name || 'Gói tập',
+      packageType: pkg?.type || 'MEMBERSHIP',
+      durationDays: pkg?.durationDays || 0,
+      totalSessions: cp?.total_sessions || pkg?.totalSessions || 0,
+      startDate: cp?.start_date,
+      endDate: cp?.end_date,
+      actualPrice: Number(cp?.actual_price ?? transaction.amount),
+
+      trainerId: trainer?.id || null,
+      trainerName: trainer?.fullName || null,
+      trainerPhone: trainer?.accounts?.phone || null,
     };
   }
 }
