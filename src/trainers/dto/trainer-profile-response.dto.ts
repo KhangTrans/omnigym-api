@@ -24,6 +24,9 @@ export class TrainerCertificateDto {
 
   @ApiProperty({ example: 'APPROVED' })
   status: string;
+
+  @ApiPropertyOptional({ example: 'Nguyễn Hoàng Nam', nullable: true })
+  reviewedBy?: string | null;
 }
 
 export class TrainerReviewDto {
@@ -94,6 +97,12 @@ export class TrainerProfileResponseDto {
   experienceYears: number;
 
   @ApiProperty({
+    example: 'JUNIOR',
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
+  })
+  trainerTier: string;
+
+  @ApiProperty({
     example:
       'Hơn 4 năm kinh nghiệm huấn luyện cá nhân và phục hồi cơ xương khớp. Cam kết đồng hành cùng học viên đạt mục tiêu.',
   })
@@ -106,7 +115,8 @@ export class TrainerProfileResponseDto {
   identityNumber?: string | null;
 
   @ApiPropertyOptional({
-    example: 'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_front.jpg',
+    example:
+      'https://res.cloudinary.com/omnigym/image/upload/v1/cccd_front.jpg',
     nullable: true,
   })
   identityCardFront?: string | null;

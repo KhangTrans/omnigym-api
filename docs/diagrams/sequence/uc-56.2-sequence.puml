@@ -1,0 +1,46 @@
+@startuml uc_56_2_sequence
+title UC-56.2: Delete Gym Facility
+
+actor "Manager" as User
+participant "FacilityListPage" as Boundary
+participant "FacilitiesController" as Controller
+participant "FacilitiesService" as Service
+participant ":FacilityRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Delete Equipment" & Confirm
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. DELETE /api/facilities/:id
+activate Controller
+
+Controller -> Service : 3. deleteFacility(id, userId)
+activate Service
+
+Service -> Repo : 4. softDelete(id, userId)
+activate Repo
+Repo -> DB : 5. Execute UPDATE (Set isDeleted = true, status = DECOMMISSIONED)
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Result
+deactivate Repo
+
+alt [Facility Not Found or Already Deleted (EX-02)]
+    Service --> Controller : 7.1. Throw NotFoundException ("Thiết bị không tồn tại hoặc đã bị xóa")
+    Controller --> Boundary : 7.2. Return 404 Not Found
+    Boundary --> User : 7.3. Display Error Alert
+
+else [Delete Successful]
+    Service --> Controller : 8. Return FacilityActionResponseDto
+    deactivate Service
+    Controller --> Boundary : 9. Return 200 OK (FacilityActionResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 10. Display Success Toast & Remove Item from Table
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

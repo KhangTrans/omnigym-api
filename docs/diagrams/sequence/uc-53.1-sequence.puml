@@ -1,0 +1,73 @@
+@startuml
+title UC-53.1: View Membership Package List
+
+actor "Staff / Admin" as User
+participant "AdminMembershipsPage" as Boundary
+participant "PackagesRouter" as Router
+participant "PackagesController" as Controller
+participant "PackagesService" as Service
+participant "PackageRepository" as Repo
+participant "Package" as Model
+database "Database" as DB
+
+User -> Boundary : 1. Access /admin/memberships (or Change Search/Filter)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Build Query Parameters (search, isActive, page, limit)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 3. GET /api/packages/membership?search=&isActive=&page=&limit=
+activate Router
+
+Router -> Router : 4. Execute ValidationPipe (MembershipPackageQueryDto)
+activate Router
+deactivate Router
+
+opt [Invalid Query Parameters]
+    Router --> Boundary : 4.1. Return 400 Bad Request
+    Boundary --> User : 4.1.1. Display Query Validation Error
+end
+
+Router -> Controller : 5. getMembershipPackages(query)
+activate Controller
+Controller -> Service : 6. getMembershipPackages(query)
+activate Service
+
+Service -> Repo : 7. findManyAndCount(where, skip, limit, sort)
+activate Repo
+Repo -> Model : 8. Query Membership Packages & Count
+activate Model
+Model -> DB : 9. Execute Select Query
+activate DB
+DB --> Model : 10. Return Package Records & Total Count
+deactivate DB
+Model --> Repo : 11. Return Package Entities & Count
+deactivate Model
+Repo --> Service : 12. Return Packages With Customer Count
+deactivate Repo
+
+Service -> Service : 13. Calculate Statistics (soldCount, activeCount) & Pagination
+activate Service
+deactivate Service
+
+Service --> Controller : 14. Return Paginated Packages Response
+deactivate Service
+Controller --> Router : 15. Return 200 OK (PaginatedPackagesResponse)
+deactivate Controller
+Router --> Boundary : 16. Forward 200 OK Response
+deactivate Router
+
+Boundary -> Boundary : 17. Evaluate Package List Result
+activate Boundary
+deactivate Boundary
+
+alt [No Packages Found]
+    Boundary --> User : 17.1. Render Empty State Message (EX-01)
+else [Packages Found]
+    Boundary --> User : 17.2. Render Package Table & Pagination Controls
+    deactivate Boundary
+    deactivate User
+end
+@enduml

@@ -1,39 +1,51 @@
-# Hiệu chỉnh Rule Sequence V6.3 — OmniGym
+# Hiệu chỉnh Rule Sequence V6.4 — OmniGym
 
-_(Bản Chuẩn hóa Toàn diện: Khắc phục lỗi luồng, đồng bộ chuẩn xác NestJS Exception Filter & Tối ưu PlantUML)_
+_(Bản Chuẩn hóa Toàn diện: Tiếp thu Đóng góp Mentor, Đồng bộ Lifecycle DTO, Chuẩn hóa CSDL & Tối ưu Luồng Nghiệp vụ)_
 
-Tài liệu này hiệu chỉnh và nâng cấp bộ quy tắc **V6.1**, giải quyết dứt điểm các lỗi logic luồng (nhánh Valid Token), mâu thuẫn giữa quy ước học thuật và source code, lỗi activation PlantUML và sự thiếu nhất quán trong cách đánh số.
+Tài liệu này hiệu chỉnh và nâng cấp bộ quy tắc **V6.3**, giải quyết dứt điểm các lỗi logic luồng, mâu thuẫn giữa quy ước học thuật và source code, lỗi activation PlantUML và tích hợp trọn vẹn 5 nhóm nhận xét từ **Mentor**:
+1. **DTO Lifecycle**: Khởi tạo object trước rồi mới thực hiện validate (`new XDto(data)` -> `validate()`).
+2. **Database Return Result**: CSDL chỉ trả về kết quả query thô (`Return Result`), không tự suy diễn logic `Record / Null`.
+3. **Loại bỏ truy vấn tồn tại thừa thãi (Pre-conditions)**: Trên màn hình Update/Delete, dữ liệu/ID đã có sẵn từ thao tác View, không gọi `findFirst` và không vẽ nhánh lỗi 404 Not Found.
+4. **Ưu tiên luồng chính (Happy Path)**: Luồng nghiệp vụ chính chạy trực tiếp, ưu tiên cao nhất, không bị lồng hoặc đẩy xuống sau nhánh lỗi.
+5. **Client Validation**: Bổ sung khối `opt Client Validation Failed` ngay sau bước kiểm tra input phía Boundary.
 
-Các quy tắc nền tảng của OmniGym vẫn giữ nguyên:
+Các quy tắc nền tảng của OmniGym:
 
 - Giữ cách đánh số phân cấp chuẩn của dự án.
-- Giữ đầy đủ chuỗi 4 tầng dữ liệu theo yêu cầu học thuật: `Service → Repository → Model → Database`.
-- Model dùng tên domain ngắn gọn (ví dụ `User`, không dùng `UserModel`).
+- **Chuẩn hóa kiến trúc 3 tầng dữ liệu thực tế 1:1 với Backend OmniGym**: `Service → Repository → Database` (**TUYỆT ĐỐI KHÔNG DÙNG Model**). Do dự án dùng NestJS + Prisma ORM, không tồn tại runtime class Model. Repository trực tiếp thực thi truy vấn tới Database.
 - Database và message query/execute không được bỏ.
+- Database chỉ trả về kết quả truy vấn thô (`Return Result`), ứng dụng kiểm tra đánh giá dữ liệu.
 - Không dùng stereotype `<<...>>`.
 - Không tự thêm `JwtAuthGuard` nếu dự án xử lý Auth ở tầng Middleware/Router.
 
 ---
 
-## 1. Kết luận đối với góp ý
+## 1. Kết luận đối với góp ý của Giảng viên & Mentor
 
-| Góp ý                          | Kết luận V6.1                                               | Hiệu chỉnh & Chuẩn hóa V6.2                                                                                                                                                                                                                                                                                                               |
-| :----------------------------- | :---------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Model khi dùng Prisma**      | Hợp lý một phần                                             | Vẫn giữ `User` giữa Repository và Database theo yêu cầu giảng viên, nhưng ghi rõ đây là **lifeline khái niệm đại diện cho Prisma schema model delegate & data-mapping layer**. Bổ sung điều khoản dung hòa tại Mục XI để không xung đột với nguyên tắc trace code 100%.                                                                   |
-| **Activation trong `alt/opt`** | Hợp lý nhưng câu “return hoặc deactivate” chưa đủ chính xác | **Sửa lỗi logic luồng V6.1**: Nhánh hợp lệ (`Valid Token`) không được ngắt cụt mà phải tiếp tục chuyển quyền điều khiển vào Controller/Service để hoàn tất nghiệp vụ. Nhánh lỗi/kết thúc sớm (_early return_) phải có response phù hợp **và** `deactivate` lần lượt từ tầng trong ra ngoài. Không thêm `activate` hàng loạt ở đầu `else`. |
-| **Boundary phía Next.js**      | Hợp lý có điều kiện                                         | Participant phải là component thực sự nhận thao tác và gửi request qua mạng. Tránh chia nhỏ vụn vặt: ưu tiên component gửi request (ví dụ `ProfileForm`), nhưng cho phép dùng tên `Page` đại diện nếu màn hình là một thể thống nhất và việc chia component chỉ mang tính tổ chức file UI.                                                |
+| Góp ý | Kết luận cũ | Hiệu chỉnh & Chuẩn hóa V6.4 (Mentor Review) |
+| :--- | :--- | :--- |
+| **Model khi dùng Prisma** | Cố thêm Model giữa Repo và DB | **LOẠI BỎ HOÀN TOÀN MODEL**: Mentor xác nhận trong source code backend OmniGym không hề có class runtime Model độc lập. Toàn bộ sequence diagram chuẩn hóa chỉ dùng chuỗi `Service → Repository → Database` để đảm bảo tính Traceability 1:1 với kiến trúc thật. |
+| **Activation trong `alt/opt`** | Hợp lý nhưng câu “return hoặc deactivate” chưa đủ chính xác | **Sửa lỗi logic luồng**: Nhánh hợp lệ không được ngắt cụt mà phải tiếp tục chuyển quyền điều khiển vào Controller/Service để hoàn tất nghiệp vụ. Nhánh lỗi/kết thúc sớm (_early return_) phải có response phù hợp **và** `deactivate` lần lượt từ tầng trong ra ngoài. Không thêm `activate` hàng loạt ở đầu `else`. |
+| **Boundary phía Next.js** | Hợp lý có điều kiện | Participant phải là component thực sự nhận thao tác và gửi request qua mạng. Tránh chia nhỏ vụn vặt: ưu tiên component gửi request (ví dụ `ProfileForm`), nhưng cho phép dùng tên `Page` đại diện nếu màn hình là một thể thống nhất. |
+| **Khởi tạo và kiểm tra DTO (Validation Gatekeeper)** | Dùng `alt/else` chẻ đôi cả sơ đồ, sinh bước thừa `Return Validated DTO` | **Dùng khối `opt [Invalid DTO]`**: Router gọi DTO validate (`2.1. validate(data)`). Nếu sai, DTO trả lỗi, Router trả `400 Bad Request` và dừng sớm (`early return`). Khi hợp lệ, Router gọi thẳng Controller, tuyệt đối **không sinh bước phản hồi thừa `Return Validated DTO`** và không bọc `alt/else` bao trùm cả sơ đồ. |
+| **Phản hồi từ CSDL** | CSDL trả `Record / Null` là sai vai trò | **Database chỉ trả `Result`**: DBMS chỉ thực thi câu lệnh SQL và trả về kết quả truy vấn thô (`Execute Query` $\rightarrow$ `Return Result`). Việc kiểm tra rỗng/tồn tại (`null / not null`) thuộc về tầng Service/Repository của ứng dụng. |
+| **Quy tắc ngoại lệ Try-Catch từ CSDL** | Nhầm lẫn giữa DTO và Exception Database | **Mở khối `alt` sau khi nhận kết quả từ CSDL**: DTO chỉ bắt lỗi cú pháp (400). Còn lỗi nghiệp vụ (không tìm thấy bản ghi, trùng lặp Unique) bắt buộc phải qua câu lệnh CSDL mới phát hiện được. Sau khi Repo/DB trả kết quả về Service, đó mới là nơi mở khối `alt [Try: Success]` và `[Catch: Error]` (ném Exception 404/409/500). |
+| **Ưu tiên luồng chính (Happy Path)** | Bị đẩy xuống sau các nhánh lỗi | **Luồng chính chạy trực tiếp**: Thao tác cập nhật/xử lý chính là luồng nghiệp vụ cốt lõi (ưu tiên cao nhất), chạy trực tiếp thông suốt từ Service $\rightarrow$ Repo $\rightarrow$ DB và trả về `200 OK`. |
+| **Client Validation** | Thiếu khối phản hồi lỗi giao diện | **Bổ sung khối `opt Client Validation Failed`**: Ngay sau bước `1.1. Validate input fields`, nếu dữ liệu không hợp lệ ở Client, Boundary phản hồi ngay `1.2. Show validation error message` trước khi gửi request mạng. |
 
 ---
 
-## 2. Quy tắc Model với Prisma
+## 2. Quy tắc Tầng Dữ liệu: Repository và Database (Không sử dụng Model)
 
-### 2.1. Quyết định của dự án
+### 2.1. Quyết định chuẩn hóa của dự án theo nhận xét Mentor
 
-Vì giảng viên yêu cầu sơ đồ phải có **Repository, Model, Database và query**, OmniGym tiếp tục dùng luồng:
+**BỎ HOÀN TOÀN LIFELINE MODEL**: Trong kiến trúc NestJS + Prisma ORM của dự án OmniGym, không tồn tại runtime class/entity `Model` riêng biệt. Prisma Client được inject trực tiếp vào Repository thông qua `PrismaService`. Repository chính là thành phần trực tiếp thực thi câu lệnh SQL/Prisma xuống Database.
+
+Do đó, chuỗi tương tác dữ liệu chuẩn hóa toàn diện là:
 
 ```text
-[Chiều gọi đi] : Service → Repository → Model → Database
-[Chiều trả về] : Database → Model → Repository → Service
+[Chiều gọi đi] : Service → Repository → Database
+[Chiều trả về] : Database → Repository → Service
 ```
 
 Ví dụ mẫu chuẩn:
@@ -42,116 +54,32 @@ Ví dụ mẫu chuẩn:
 @startuml
 participant "PackagesService" as Service
 participant "PackageRepository" as Repo
-participant "Package" as Model
-database "Database" as DB
+database "PostgreSQL Database" as DB
 
 Service -> Repo : 8. findByName(trimmedName)
 activate Repo
-Repo -> Model : 9. Query Package By Name
-activate Model
-Model -> DB : 10. Execute SELECT id, name FROM packages WHERE LOWER(name) = LOWER(:name) LIMIT 1
+Repo -> DB : 9. Execute SELECT Query
 activate DB
-DB --> Model : 11. Return Matching Record / Null
+DB --> Repo : 10. Return Result
 deactivate DB
-Model --> Repo : 12. Return Package Record / Null
-deactivate Model
-Repo --> Service : 13. Return Existing Package / Null
+Repo --> Service : 11. Return Matching Package / Null
 deactivate Repo
 @enduml
 ```
 
-_(Lưu ý: Khi chưa rẽ nhánh điều kiện `alt/else`, toàn bộ chuỗi gọi `Service → Repository → Model → Database` và các message return ngược về được đánh số nguyên tăng dần liên tục từ `8.` đến `13.`, đúng theo chuẩn thực tế của `UC-53.3`)._
+### 2.2. Lý do loại bỏ `Model`
+1. **Khớp 1:1 với Source Code (Traceability)**: Trong toàn bộ code backend OmniGym, không có class nào tên là `Package`, `User`, `GymInformation` đóng vai trò runtime data-access object ở giữa Repository và PrismaService.
+2. **Loại bỏ trung gian vô nghĩa**: Trước đây một số sơ đồ thêm lifeline `Model` chỉ để đối phó lý thuyết học thuật, nhưng trên thực tế `Repo -> Model -> DB` khiến sơ đồ cồng kềnh, sinh thêm message ảo (`Query Package By Name`) không hề tồn tại trong code.
+3. **Tuân thủ nghiêm ngặt nhận xét của Mentor**: Mentor đã chỉ rõ kiến trúc thực tế không có Model. Sơ đồ cần phản ánh chân thực kiến trúc 3 tầng chuẩn của NestJS (`Controller → Service → Repository → Database`).
 
-### 2.2. Ý nghĩa chính xác của `User`
-
-Trong dự án dùng Prisma, participant:
-
-```plantuml
-participant "User" as Model
-```
-
-được hiểu là **Prisma schema model delegate / data-mapping abstraction của domain User**. Nó giúp thể hiện rõ model nào được Repository sử dụng để truy cập dữ liệu theo yêu cầu tài liệu môn học.
-
-Không mô tả `User` là:
-
-- Một Repository thứ hai.
-- Một Service chứa business logic.
-- Một Active Record instance nếu code không dùng Active Record.
-- Một yêu cầu bắt buộc của Clean Architecture thực tế.
-- Một class runtime riêng nếu source code không khai báo class đó.
-
-### 2.3. Ánh xạ với code Prisma
-
-Nếu code thật là:
-
-```text
-UserRepository → PrismaService.user.findUnique(...) → Database
-```
-
-thì sequence ở mức tài liệu được chuẩn hóa thành:
-
-```text
-UserRepository → User → Database
-```
-
-Trong đó:
-
-- `UserRepository` đại diện cho Repository do dự án định nghĩa.
-- `User` đại diện cho Prisma model delegate và lớp ánh xạ dữ liệu của domain User.
-- `Database` đại diện cho DBMS thực thi query SQL thật sự.
-
-Message phải phản ánh operation thật:
-
-```plantuml
-@startuml
-participant "PackageRepository" as Repo
-participant "Package" as Model
-database "Database" as DB
-
-Repo -> Model : 9. Query Package By Name
-activate Model
-Model -> DB : 10. Execute SELECT id, name FROM packages WHERE LOWER(name) = LOWER(:name) LIMIT 1
-activate DB
-DB --> Model : 11. Return Matching Record / Null
-deactivate DB
-Model --> Repo : 12. Return Package Record / Null
-deactivate Model
-@enduml
-```
-
-Không cần thêm participant `PrismaService` nếu giảng viên chỉ yêu cầu Repository, Model và Database. Chỉ thêm `PrismaService` khi cần mô tả đúng chi tiết triển khai hạ tầng và được giảng viên yêu cầu; nếu thêm thì không được dùng nó để thay thế hoặc loại bỏ Model.
-
-### 2.4. Tên Model
-
-Dùng tên domain số ít:
-
-```text
-User
-Booking
-Membership
-Payment
-```
-
-Không dùng:
-
-```text
-UserModel
-BookingModel
-MembershipModel
-PaymentModel
-```
-
-Với nhiều Repository, mỗi Repository có Model tương ứng:
-
-```plantuml
-@startuml
-participant "UserRepository" as UserRepo
-participant "User" as UserData
-participant "MembershipRepository" as MembershipRepo
-participant "Membership" as MembershipData
-database "Database" as DB
-@enduml
-```
+### 2.3. Quy tắc đặt tên và message ở tầng dữ liệu
+- Repository dùng tên: `:GymInfoRepository`, `:AccountRepository`, `:FacilityRepository`,...
+- Database đặt tên rõ ràng: `PostgreSQL Database` (hoặc `Database`).
+- Message giữa Repo và DB:
+  - Gọi đi: `Execute SELECT Query`, `Execute INSERT Query`, `Execute UPDATE Query`, `Execute DELETE Query` (hoặc mô tả ngắn gọn thao tác SQL).
+  - Trả về: `Return Result` (Database chỉ trả query result thô).
+- Message giữa Repo và Service:
+  - Trả về đối tượng/bản ghi sau khi Repo xử lý: `Return Matching Record / Null`, `Return Created Record`, `Return Updated Record`, `Return Result`.
 
 ---
 
@@ -174,16 +102,42 @@ Khi dùng `activate`/`deactivate` thủ công:
 
 ---
 
+### 3.3. Quy tắc Lifeline DTO và Khung Rẽ Nhánh (Chuẩn hóa toàn diện theo Giảng viên & Mentor)
+
+#### 1. Nguyên tắc với DTO (Validation Gatekeeper):
+- DTO đóng vai trò là cổng soát vé đầu vào (Gatekeeper).
+- Router nhận request -> gọi DTO: `validate(formData)`.
+- **Luôn dùng khối `opt [Invalid DTO]`**:
+  - Nếu dữ liệu sai định dạng: DTO trả `Return Validation Errors` -> Router trả `400 Bad Request` -> Boundary hiển thị lỗi và kết thúc sớm (`early return`).
+  - Khi dữ liệu hợp lệ: Router truyền trực tiếp `dto` vào Controller ở bước tiếp theo (`3. methodName(dto, ...)`).
+  - **Tuyệt đối KHÔNG dùng `alt/else` bao trùm từ DTO đến hết sơ đồ**, và **KHÔNG tạo bước thừa `Return Validated DTO`** quay ngược về Router.
+
+#### 2. Nguyên tắc phân loại Try-Catch (Khối `alt`) theo 3 nhóm nghiệp vụ:
+- **Nhóm 1: Thao tác Cập nhật / Xóa / Duyệt (`UPDATE / DELETE / APPROVE`):**
+  - Luôn có câu lệnh truy vấn/thực thi tới Database.
+  - Sau khi Database trả kết quả về Service, **mở khối `alt`**:
+    - `[Thành công / Success]`: Trả về DTO kết quả -> Controller/Router trả `200 OK` -> UI Toast thành công.
+    - `[Xảy ra lỗi / Catch (Not Found / DB Error)]`: Service ném Exception -> Router trả mã lỗi 404/500 -> UI Alert lỗi.
+- **Nhóm 2: Thao tác Tạo mới (`CREATE` có kiểm tra Unique - Nguyên tắc Happy Path First):**
+  - Service gọi Repo/DB kiểm tra trùng lặp (Email, Mã, SĐT...).
+  - **Nguyên tắc Ưu tiên Luồng Chính (Happy Path First)**: Trong thực tế, đa phần người dùng/HLV đăng ký mới đều hợp lệ và rất hiếm khi trùng lặp. Việc đưa nhánh lỗi `[Conflict]` lên đầu là phi logic về mặt trải nghiệm và đọc hiểu sơ đồ. Do đó:
+    - **Nửa trên của `alt` (Ưu tiên số 1 - Happy Path)**: Phải là `[Hợp lệ / Chưa tồn tại (Eligible)]` -> Đi thẳng vào luồng chính: Hash password -> Upload ảnh -> Transaction INSERT Database -> Gửi mail -> Trả về `201 Created` và hiển thị Success Modal.
+    - **Nửa dưới `else` (Ngoại lệ ít xảy ra - Alternative Flow)**: Mới là `[Đã tồn tại (Email or Phone Conflict)]` -> Ném `ConflictException (409)` -> Hiển thị cảnh báo lỗi.
+- **Nhóm 3: Thao tác Xem danh sách (`GET List`):**
+  - Service gọi Repo/DB `SELECT Query` -> Database trả về danh sách (dù rỗng `[]` vẫn hợp lệ).
+  - Luồng đi thẳng tắp từ trên xuống dưới, **không mở khối `alt` lỗi** để tránh làm rác sơ đồ.
+
+---
+
 ### 3.2. Mẫu chuẩn theo UC-53.3 / UC-53.4 (Khắc phục hoàn toàn lỗi lifeline và đứt cụt flow)
 
 Dưới đây là mẫu chuẩn thực tế được trích xuất từ `UC-53.4: Update Membership Package` và `UC-53.3: Create Membership Package`, minh họa đầy đủ:
-
 - Bỏ qua các bước xác thực JWT/Role vì đó là **Pre-conditions** của Use Case.
 - Giữ vững lifeline của `Boundary` và `User` không bị đóng sớm trong suốt quá trình.
-- Áp dụng cấu trúc 4 tầng chuẩn: `Service → Repository → Model → Database`.
+- Áp dụng cấu trúc 3 tầng chuẩn: `Service → Repository → Database` (không sử dụng `Model`).
 - **ValidationPipe**: Thực thi dưới dạng Self-call trên `Router` (`4. Execute ValidationPipe (...)`), xử lý lỗi bằng `opt [Invalid DTO]` (`4.1. Return 400 Bad Request`, `4.1.1. Highlight Errors & Display Alert`). Không tạo participant riêng cho ValidationPipe để giữ sơ đồ gọn gàng, thoáng mắt.
 - **Đánh số phân cấp chuẩn xác**:
-  - Các bước luồng chính: `1.`, `2.`, `3.`, `4.`, `5.`, `6.`, `7.`, `8.`, `9.`, `10.`, `11.`, `12.`, `13.`...
+  - Các bước luồng chính: `1.`, `2.`, `3.`, `4.`, `5.`, `6.`, `7.`, `8.`, `9.`, `10.`, `11.`...
   - Nhánh `alt` / `opt` tại bước `X`:
     - Nhánh lỗi: `X.1`, `X.1.1`, `X.1.2`, `X.1.3`...
     - Nhánh thành công: `X.2`, `X.2.1`, `X.2.2`, `X.2.3`... và `X.3`, `X.3.1`, `X.3.2`...
@@ -198,8 +152,7 @@ participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
 participant "PackageRepository" as Repo
-participant "Package" as Model
-database "Database" as DB
+database "PostgreSQL Database" as DB
 
 User -> Boundary : 1. Submit Create Membership Package Form
 activate User
@@ -228,52 +181,44 @@ activate Service
 
 Service -> Repo : 7. findByName(trimmedName)
 activate Repo
-Repo -> Model : 8. Query Package By Name
-activate Model
-Model -> DB : 9. Execute Select Query
+Repo -> DB : 8. Execute SELECT Query
 activate DB
-DB --> Model : 10. Return Matching Record / Null
+DB --> Repo : 9. Return Result
 deactivate DB
-Model --> Repo : 11. Return Package Record / Null
-deactivate Model
-Repo --> Service : 12. Return Existing Package / Null
+Repo --> Service : 10. Return Existing Package / Null
 deactivate Repo
 
-Service -> Service : 13. Check Package Name Uniqueness
+Service -> Service : 11. Check Package Name Uniqueness
 activate Service
 deactivate Service
 
 alt [Duplicate Package Name]
-    Service --> Controller : 13.1. Throw BadRequestException ("Package name already exists")
-    Controller --> Router : 13.1.1. Return 400 Bad Request
-    Router --> Boundary : 13.1.2. Forward 400 Error Response
-    Boundary --> User : 13.1.3. Display Duplicate Name Error Toast
+    Service --> Controller : 11.1. Throw BadRequestException ("Package name already exists")
+    Controller --> Router : 11.1.1. Return 400 Bad Request
+    Router --> Boundary : 11.1.2. Forward 400 Error Response
+    Boundary --> User : 11.1.3. Display Duplicate Name Error Toast
 
 else [Package Name Unique]
-    Service -> Repo : 13.2. create(newPackageData)
+    Service -> Repo : 11.2. create(newPackageData)
     activate Repo
-    Repo -> Model : 13.2.1. Insert New Package Record
-    activate Model
-    Model -> DB : 13.2.2. Execute Insert Query
+    Repo -> DB : 11.2.1. Execute INSERT Query
     activate DB
-    DB --> Model : 13.2.3. Return Created Package Record
+    DB --> Repo : 11.2.2. Return Result
     deactivate DB
-    Model --> Repo : 13.2.4. Return New Package Entity
-    deactivate Model
-    Repo --> Service : 13.2.5. Return New Package Entity
+    Repo --> Service : 11.2.3. Return New Package Entity
     deactivate Repo
 
-    Service -> Service : 13.2.6. Logger.log
+    Service -> Service : 11.2.4. Logger.log
     activate Service
     deactivate Service
 
-    Service --> Controller : 13.2.7. Return Package Response
+    Service --> Controller : 11.2.5. Return Package Response
     deactivate Service
-    Controller --> Router : 13.2.8. Return 201 Created
+    Controller --> Router : 11.2.6. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 13.2.9. Forward 201 Created Response
+    Router --> Boundary : 11.2.7. Forward 201 Created Response
     deactivate Router
-    Boundary --> User : 13.2.10. Display Success Toast & Render New Package In Table
+    Boundary --> User : 11.2.8. Display Success Toast & Render New Package In Table
     deactivate Boundary
     deactivate User
 end
@@ -333,27 +278,97 @@ end
 @enduml
 ```
 
-    deactivate Controller
-    Router --> Boundary : 4.3.2. Forward Success Response
-    deactivate Router
-    Boundary --> User : 4.3.3. Render Updated Profile
-    deactivate Boundary
-    deactivate User
+---
 
+### 3.4. Mẫu chuẩn cập nhật dữ liệu (Update Flow) — Chuẩn hóa theo Mentor Review (UC-42.2 / UC-56.4)
+
+Mẫu chuẩn áp dụng trọn vẹn nhận xét của Mentor:
+1. **Client Validation**: Boundary kiểm tra form trước khi gửi request (`1.1. Validate input fields`), có khối `opt Client Validation Failed` (`1.2. Show validation error message`).
+2. **Khởi tạo & Kiểm tra DTO**: Tách bạch rõ 2 bước: `Router -> DTO : 2.1. new UpdateGymInfoDto(data)` rồi `DTO -> DTO : 2.2. validate()`.
+3. **Loại bỏ tìm kiếm tồn tại thừa**: Vì form cập nhật mở ra sau thao tác xem (View), ID phòng tập/thiết bị đã có sẵn và hợp lệ theo Pre-conditions. **Không gọi `findFirst` và không vẽ nhánh 404**.
+4. **Database chỉ trả Result**: `DB --> Repo : 5.2. Return Result`, Repo trả `5.3. Return Updated Record`.
+5. **Luồng chính ưu tiên chạy thẳng**: Thực thi trực tiếp và phản hồi `200 OK` ra Boundary hiển thị Toast thành công.
+
+```plantuml
+@startuml
+title UC-42.2: Update Gym Information
+
+actor "System Admin" as Admin
+participant "AdminGymSettingsPage" as Boundary
+participant "GymInfoRouter" as Router
+participant "UpdateGymInfoDto" as DTO
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "PostgreSQL Database" as DB
+
+Admin -> Boundary : 1. Modify Gym Info & Click "Save"
+activate Admin
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> Admin : 1.2. Show validation error message
 end
-@enduml
 
-````
+Boundary -> Router : 2. PUT /api/gym-info
+activate Router
+
+Router -> DTO : 3. new UpdateGymInfoDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Admin : 4.3. Display Input Validation Errors
+end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. updateGymInfo(UpdateGymInfoDto, userId, ip)
+activate Controller
+
+Controller -> Service : 7. updateGymInfo(UpdateGymInfoDto, userId, ip)
+activate Service
+
+Service -> Repo : 8. updateGymInfo(id, data)
+activate Repo
+Repo -> DB : 9. Execute UPDATE Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Updated Record
+deactivate Repo
+
+Service --> Controller : 12. Return GymInfoActionResponseDto
+deactivate Service
+Controller --> Router : 13. Return 200 OK
+deactivate Controller
+Router --> Boundary : 14. Forward JSON Payload
+deactivate Router
+
+Boundary --> Admin : 15. Display Success Toast
+deactivate Boundary
+deactivate Admin
+@enduml
+```
 
 ---
 
-### 3.4. Checklist theo từng nhánh
+### 3.5. Checklist theo từng nhánh
 
 Trước khi kết thúc mỗi `alt/else`:
 
 - [ ] Nếu là nhánh kết thúc sớm (_Early Return_): Service, Controller, Router, Boundary và Actor phải được deactivate lần lượt từ trong ra ngoài.
 - [ ] Nếu là nhánh hợp lệ (_Happy Path_): Luồng xử lý phải được chuyển tiếp qua Controller/Service/Repo và chỉ deactivate khi tương tác hoàn tất.
-- [ ] Không có Repository, Model, Database hoặc external service còn activation mở lơ lửng.
+- [ ] Không có Repository, Database hoặc external service còn activation mở lơ lửng.
 - [ ] Không có participant bị `deactivate` hai lần trên cùng một nhánh.
 - [ ] Không có lệnh `activate` hàng loạt ở đầu nhánh `else`.
 - [ ] Mọi self-call (`A -> A`) đều đã được đóng ngay tại chỗ (`activate A` rồi `deactivate A`).
@@ -384,7 +399,7 @@ Ví dụ Page trực tiếp xử lý form:
 
 ```plantuml
 participant "ProfilePage" as Boundary
-````
+```
 
 Ví dụ form con mới thực sự xử lý sự kiện và gọi API:
 
@@ -429,21 +444,21 @@ Nên tách sequence khi:
      - `4. Execute ValidationPipe (Self-call trên Router)`
      - `5. Dispatch Controller Method`
      - `6. Dispatch Service Method`
-     - `7. Repo Method` $\rightarrow$ `8. Model Query` $\rightarrow$ `9. DB Execute` $\rightarrow$ `10. DB Return` $\rightarrow$ `11. Model Return` $\rightarrow$ `12. Repo Return`
-     - `13. Service Evaluation / Business Check`
+     - `7. Repo Method` $\rightarrow$ `8. DB Execute Query` $\rightarrow$ `9. DB Return Result` $\rightarrow$ `10. Repo Return Entity / Record`
+     - `11. Service Evaluation / Business Check`
 
 2. **Quy tắc phân cấp khi rẽ nhánh (`alt / opt / else`)**:
-   - Khi tại bước thứ `X` bắt đầu có rẽ nhánh (ví dụ sau bước `4. Execute ValidationPipe` hoặc bước `13. Check Existence / Uniqueness`):
+   - Khi tại bước thứ `X` bắt đầu có rẽ nhánh (ví dụ sau bước `4. Execute ValidationPipe` hoặc bước `11. Check Existence / Uniqueness`):
      - **Nhánh kiểm tra lỗi (Early Return / Exception Branch)**:
-       - Bước phản hồi / ném lỗi đầu tiên mang số phân nhánh: **`X.1.`** (ví dụ: `4.1. Return 400 Bad Request` hoặc `13.1. Throw NotFoundException`).
-       - Các bước lan truyền lỗi ngược ra ngoài tiếp theo: **`X.1.1.`**, **`X.1.2.`**, **`X.1.3.`**... (ví dụ: `13.1.1. Return 404 Not Found` -> `13.1.2. Forward 404 Error Response` -> `13.1.3. Display Alert`).
+       - Bước phản hồi / ném lỗi đầu tiên mang số phân nhánh: **`X.1.`** (ví dụ: `4.1. Return 400 Bad Request` hoặc `11.1. Throw NotFoundException`).
+       - Các bước lan truyền lỗi ngược ra ngoài tiếp theo: **`X.1.1.`**, **`X.1.2.`**, **`X.1.3.`**... (ví dụ: `11.1.1. Return 404 Not Found` -> `11.1.2. Forward 404 Error Response` -> `11.1.3. Display Alert`).
      - **Nhánh luồng tiếp tục thành công (Happy Path)**:
-       - Nhánh xử lý tiếp theo mang số: **`X.2.`** (ví dụ: `13.2. findFirst(...)` khi check trùng tên, hoặc `13.3. update(...)` khi lưu DB).
+       - Nhánh xử lý tiếp theo mang số: **`X.2.`** (ví dụ: `11.2. findFirst(...)` khi check trùng tên, hoặc `11.2. update(...)` khi lưu DB).
        - Mọi tương tác con bên trong nhánh thành công này đánh số phân cấp tuần tự:
-         - `X.2.1. Query...` $\rightarrow$ `X.2.2. Execute Query` $\rightarrow$ `X.2.3. Return Record` $\rightarrow$ `X.2.4. Return Result` $\rightarrow$ `X.2.5. Return Data` $\rightarrow$ `X.2.6. Check...`
-         - Nếu có nhánh lỗi bên trong khối lồng: `X.2.6.1. Throw Exception` $\rightarrow$ `X.2.6.1.1. Return 400` $\rightarrow$ `X.2.6.1.2. Forward 400` $\rightarrow$ `X.2.6.1.3. Display Toast`.
-       - Nhánh ghi dữ liệu DB tiếp theo mang số: **`X.3.`** (ví dụ: `13.3. update(...)` hoặc `13.2. create(...)`):
-         - `X.3.1. Update Record` $\rightarrow$ `X.3.2. Execute Query` $\rightarrow$ `X.3.3. Return Record` $\rightarrow$ `X.3.4. Return Package` $\rightarrow$ `X.3.5. Return Package` $\rightarrow$ `X.3.6. Logger.log` $\rightarrow$ `X.3.7. Return Response` $\rightarrow$ `X.3.8. Return 200 OK` $\rightarrow$ `X.3.9. Forward 200 OK` $\rightarrow$ `X.3.10. Display Toast & Update UI`.
+         - `X.2.1. Execute Query` $\rightarrow$ `X.2.2. Return Result` $\rightarrow$ `X.2.3. Return Entity / Record` $\rightarrow$ `X.2.4. Check...`
+         - Nếu có nhánh lỗi bên trong khối lồng: `X.2.4.1. Throw Exception` $\rightarrow$ `X.2.4.1.1. Return 400` $\rightarrow$ `X.2.4.1.2. Forward 400` $\rightarrow$ `X.2.4.1.3. Display Toast`.
+       - Nhánh ghi dữ liệu DB tiếp theo mang số: **`X.3.`** (ví dụ: `11.3. update(...)` hoặc `11.2. create(...)`):
+         - `X.3.1. Execute INSERT/UPDATE Query` $\rightarrow$ `X.3.2. Return Result` $\rightarrow$ `X.3.3. Return Entity` $\rightarrow$ `X.3.4. Logger.log` $\rightarrow$ `X.3.5. Return Response` $\rightarrow$ `X.3.6. Return 200 OK / 201 Created` $\rightarrow$ `X.3.7. Forward Response` $\rightarrow$ `X.3.8. Display Toast & Update UI`.
      - **Khi thoát hoàn toàn khỏi frame `alt/else` sang luồng tương tác mới**: Mới sử dụng số nguyên kế tiếp (`X + 1.`).
 
 3. **Quy tắc về Pre-conditions (Tiền điều kiện của Use Case)**:
@@ -476,13 +491,13 @@ Nên tách sequence khi:
 
 ---
 
-## 7. Quy tắc thay thế trong V6
+## 7. Quy tắc chuẩn hóa trong V6.4
 
-Các câu sau được xem là phiên bản chuẩn để thay thế diễn đạt chưa rõ trong V6:
+Các câu sau được xem là phiên bản chuẩn để thay thế diễn đạt chưa rõ trong các phiên bản trước:
 
-### Model
+### Tầng Dữ liệu (Loại bỏ Model)
 
-> `User` là lifeline khái niệm đại diện cho Prisma schema model delegate / data-mapping abstraction được Repository sử dụng theo quy ước học thuật bắt buộc của dự án. Không tuyên bố đây là object runtime riêng hoặc yêu cầu bắt buộc của Clean Architecture thực tế.
+> Tuyệt đối không dùng participant `Model`. Do hệ thống dùng NestJS + Prisma ORM không có entity runtime class riêng, tương tác dữ liệu chạy trực tiếp giữa Repository và Database (`Repository → Database`).
 
 ### Activation
 
@@ -496,10 +511,10 @@ Các câu sau được xem là phiên bản chuẩn để thay thế diễn đ�
 
 ## 8. Kết luận áp dụng
 
-Các điểm hiệu chỉnh trong V6.2:
+Các điểm hiệu chỉnh trong V6.4:
 
-- **Chuẩn hóa Model Prisma**: Xác định rõ vai trò là Data Access Abstraction để vừa đáp ứng yêu cầu của giảng viên, vừa giữ tính chính xác về mặt kiến trúc.
-- **Sửa dứt điểm lỗi logic luồng**: Nhánh `Valid Token` chạy thông suốt vào lõi hệ thống; nhánh lỗi đóng sạch activation.
+- **Bỏ hoàn toàn Model**: Phản ánh chính xác 100% kiến trúc NestJS + Prisma ORM (`Controller → Service → Repository → Database`), xóa bỏ mọi lifeline ảo và message ảo.
+- **Sửa dứt điểm lỗi logic luồng**: Nhánh hợp lệ chạy thông suốt vào lõi hệ thống; nhánh lỗi đóng sạch activation.
 - **Chuẩn hóa đánh số**: Áp dụng quy chuẩn số phân cấp thống nhất, xóa bỏ tình trạng đánh số nhảy cóc.
 - **Dung hòa Boundary Next.js**: Vừa chính xác về Network Boundary, vừa tránh phân mảnh vụn vặt gây khó khăn cho việc bảo trì tài liệu.
 
@@ -511,12 +526,11 @@ Các điểm hiệu chỉnh trong V6.2:
 
 Mọi message gọi đi và message trả về trong Sequence Diagram BẮT BUỘC phải đối chiếu trực tiếp với source code thực tế của dự án OmniGym. Tuyệt đối không được tự đặt tên message, tự suy diễn dữ liệu trả về, tự thêm status code, hay tự hoàn thiện response chỉ để làm sơ đồ đẹp hoặc đủ luồng.
 
-### 2. Điều khoản Điều chỉnh Riêng cho Tầng Data Access (Prisma Model Abstraction)
+### 2. Chuẩn hóa Tầng Data Access (Repository → Database)
 
-> **Quy định dung hòa học thuật:**
-> Riêng đối với tầng `Model` và `Database` tại Mục 2: Do quy ước học thuật của môn học bắt buộc phải thể hiện đủ chuỗi 4 tầng `Service → Repository → Model → Database`, các message `Query...` giữa Repository → Model và `Execute SELECT/INSERT...` giữa Model → Database được coi là **Đặc tả logic truy vấn dữ liệu (Data Access Logic Specification)** đại diện cho Prisma Query Engine.
->
-> **Ngoài trừ ngoại lệ mô hình hóa nêu trên**, TẤT CẢ các message và phân tầng còn lại (Boundary, Router, Middleware, Controller, Service, Repository, DTO, Entity, Exception, Status Code) BẮT BUỘC phải đối chiếu 1:1 với source code thực tế.
+> Toàn bộ tương tác dữ liệu chạy trực tiếp giữa Repository và Database (`PostgreSQL Database`). Không vẽ Model trung gian.
+> Repository trực tiếp gọi truy vấn SQL (`Execute SELECT / INSERT / UPDATE / DELETE Query`), Database trả về `Return Result`, và Repository trả về Entity/Record cho Service.
+> TẤT CẢ các message và phân tầng (Boundary, Router, Middleware, Controller, Service, Repository, DTO, Entity, Exception, Status Code) BẮT BUỘC phải đối chiếu 1:1 với source code thực tế.
 
 ### 3. Phạm vi bắt buộc phải khớp code
 

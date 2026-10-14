@@ -1,0 +1,88 @@
+@startuml uc_56_4_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class EditFacilityModal {
+    facility: FacilityItem
+    isUpdating: boolean
+    handleUpdate(e: FormEvent): Promise<void>
+    handleStatusChange(status: string): void
+    closeModal(): void
+}
+
+' --- CONTROLLERS ---
+class FacilitiesController <<Controller>> {
+    _facilitiesService: FacilitiesService
+    updateFacility(id: string, dto: UpdateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
+}
+
+' --- SERVICES ---
+class FacilitiesService <<Service>> {
+    _facilityRepository: FacilityRepository
+    updateFacility(id: string, dto: UpdateFacilityDto, userId: string): Promise<FacilityActionResponseDto>
+}
+
+' --- REPOSITORIES ---
+class FacilityRepository <<Repository>> {
+    _prisma: PrismaService
+    findById(id: string): Promise<any>
+    update(id: string, data: object): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class UpdateFacilityDto <<DTO>> {
+    name?: string
+    category?: FacilityCategory
+    serialNumber?: string
+    manufacturer?: string
+    purchaseDate?: string
+    warrantyExpiration?: string
+    maintenanceInterval?: number
+    lastMaintenanceDate?: string
+    nextMaintenanceDate?: string
+    maintenanceNotes?: string
+    location?: string
+    description?: string
+    imageUrl?: string
+    status?: FacilityStatus
+}
+
+class FacilityActionResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- ENUMS ---
+enum FacilityCategory <<enumeration>> {
+    CARDIO
+    STRENGTH
+    FREE_WEIGHT
+    RECOVERY
+    FUNCTIONAL
+    ACCESSORY
+}
+
+enum FacilityStatus <<enumeration>> {
+    AVAILABLE
+    MAINT
+    DECOMMISSIONED
+}
+
+' --- RELATIONSHIPS ---
+EditFacilityModal ..> FacilitiesController : invokes PUT /api/facilities/:id
+FacilitiesController --> FacilitiesService : delegates
+FacilitiesService --> FacilityRepository : persists data
+
+FacilitiesController ..> UpdateFacilityDto : validates
+FacilitiesController ..> FacilityActionResponseDto : returns
+FacilitiesService ..> UpdateFacilityDto : receives
+FacilitiesService ..> FacilityActionResponseDto : maps & returns
+
+@enduml

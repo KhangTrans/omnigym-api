@@ -1,0 +1,82 @@
+@startuml uc_13_1_sequence
+title UC-13.1: Login with Credentials
+
+actor "Guest / Member" as User
+participant "LoginPage" as Boundary
+participant "AuthController" as Controller
+participant "LoginDto" as DTO
+participant "AuthService" as Service
+participant ":AccountRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Submit Login Form (email, password)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt [Client Validation Failed]
+    Boundary --> User : 1.2. Show validation error message
+end
+
+Boundary -> Controller : 2. POST /api/auth/login (LoginDto)
+activate Controller
+
+Controller -> DTO : 3. new LoginDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. login(LoginDto)
+activate Service
+
+Service -> Repo : 7. findAccountByEmail(email)
+activate Repo
+Repo -> DB : 8. Query Account by Email
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Result
+deactivate Repo
+
+alt [Account Not Found or Status Not Active]
+    Service --> Controller : 10.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
+    Controller --> Boundary : 10.2. Return 401 Unauthorized
+    Boundary --> User : 10.3. Display Login Error Alert
+else [Account Found & Active]
+    Service -> Service : 11. Compare Password with bcrypt
+    activate Service
+    deactivate Service
+
+    alt [Password Incorrect]
+        Service --> Controller : 11.1. Throw UnauthorizedException ("Email hoặc mật khẩu không chính xác")
+        Controller --> Boundary : 11.2. Return 401 Unauthorized
+        Boundary --> User : 11.3. Display Login Error Alert
+    else [Password Matches]
+        Service -> Service : 12. Generate JWT AccessToken & RefreshToken
+        activate Service
+        deactivate Service
+
+        Service --> Controller : 13. Return LoginResponseDto (accessToken, refreshToken, user)
+        deactivate Service
+        Controller --> Boundary : 14. Return 200 OK (Tokens & User Profile)
+        deactivate Controller
+        Boundary --> User : 15. Store Tokens in LocalStorage / Cookie & Redirect to Dashboard
+        deactivate Boundary
+        deactivate User
+    end
+end
+
+@enduml

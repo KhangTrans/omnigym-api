@@ -1,0 +1,113 @@
+@startuml uc_55_1_sequence
+title UC-55.1: Process Trainer Profile
+
+actor "Manager" as User
+participant "TrainerDetailModal" as Boundary
+participant "TrainersRouter" as Router
+participant "ProcessTrainerApprovalDto" as DTO
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "MailService" as Mail
+participant "TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Xác nhận duyệt" hoặc "Từ chối"\n(formData)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate decision & reason
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error alert
+end
+
+Boundary -> Router : 2. PATCH /api/trainers/admin/:id/approval\n(formData)
+activate Router
+
+Router -> DTO : 2.1. validate(formData)
+activate DTO
+
+opt Invalid DTO
+    DTO --> Router : 2.2. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.3. Return 400 Bad Request
+    Boundary --> User : 2.4. Display Input Validation Errors
+end
+
+Router -> Controller : 3. processTrainerApproval(trainerId, dto, userId)
+activate Controller
+
+Controller -> Service : 4. processTrainerApproval(trainerId, dto, userId)
+activate Service
+
+alt Decision: Approve Profile (Happy Path First)
+    Service -> Repo : 5. approveTrainerTransaction(trainerId, verifiedMgrId)
+    activate Repo
+
+    Repo -> DB : 5.1. Execute UPDATE Transaction Query
+    activate DB
+    DB --> Repo : 5.2. Return Result
+    deactivate DB
+
+    Repo --> Service : 5.3. Return Transaction Result
+    deactivate Repo
+
+    opt Has Trainer Email
+        Service -> Mail : 6. sendTrainerApprovalMail(email, fullName)
+        activate Mail
+        Mail --> Service : 6.1. Approval Email Dispatched
+        deactivate Mail
+    end
+
+    Service --> Controller : 7. Return Approval Result
+    Controller --> Router : 8. Return 200 OK\n(ApprovalResponseDto)
+    Router --> Boundary : 9. Forward 200 OK Response
+
+    Boundary -> Boundary : 10. Update Profile Status\n& Refresh Trainer List
+    activate Boundary
+    deactivate Boundary
+
+    Boundary --> User : 11. Display Success Toast
+
+else Decision: Reject Profile
+    opt Rejection Reason Provided
+        Service -> Repo : 5a. rejectTrainerTransaction(trainerId, reason)
+        activate Repo
+
+        Repo -> DB : 5a.1. Execute UPDATE Transaction Query
+        activate DB
+        DB --> Repo : 5a.2. Return Result
+        deactivate DB
+
+        Repo --> Service : 5a.3. Return Transaction Result
+        deactivate Repo
+
+        opt Has Trainer Email
+            Service -> Mail : 6a. sendTrainerRejectionMail(email, fullName, reason)
+            activate Mail
+            Mail --> Service : 6a.1. Rejection Email Dispatched
+            deactivate Mail
+        end
+
+        Service --> Controller : 7a. Return Rejection Result
+        Controller --> Router : 8a. Return 200 OK\n(RejectionResponseDto)
+        Router --> Boundary : 9a. Forward 200 OK Response
+        Boundary --> User : 10a. Display Rejection Success Toast
+    end
+
+else Profile Already Processed (Conflict)
+    Service --> Controller : 5b. Throw BadRequestException\n("Hồ sơ đã được xử lý trước đó")
+    Controller --> Router : 5c. Propagate to NestJS Filter\n-> Return 400 Bad Request
+    Router --> Boundary : 5d. Forward 400 Error Response
+    Boundary --> User : 5e. Display Alert\n("Hồ sơ đã được xử lý trước đó")
+end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
+
+@enduml

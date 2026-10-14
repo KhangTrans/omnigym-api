@@ -1,0 +1,69 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- ROUTERS ---
+class ExercisesRouter <<Router>> {
+    -_exercisesController: ExercisesController
+    +updateExercise(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class ExercisesController <<Controller>> {
+    -_exercisesService: ExercisesService
+    +updateExercise(id: string, dto: UpdateExerciseDto, adminId: string): Promise<UpdateExerciseResponseDto>
+}
+
+' --- SERVICES ---
+class ExercisesService <<Service>> {
+    -_exerciseRepository: ExerciseRepository
+    -_logger: Logger
+    +updateExercise(id: string, dto: UpdateExerciseDto, managerAccountId: string): Promise<UpdateExerciseResponseDto>
+}
+
+' --- REPOSITORIES ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findUnique(id: string): Promise<object | null>
+    +updateExercise(id: string, data: object): Promise<object>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class UpdateExerciseDto <<DTO>> {
+    +name?: string
+    +muscle_group?: string
+    +equipment?: string
+    +videoUrl?: string
+    +instruction?: string
+}
+
+class UpdateExerciseResponseDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string | null
+    +videoUrl: string | null
+    +instruction: string | null
+    +isCustom: boolean
+    +acc_id: string | null
+    +updatedAt: Date
+}
+
+' --- RELATIONSHIPS ---
+ExercisesRouter --> ExercisesController : invokes
+ExercisesController --> ExercisesService : delegates
+ExercisesService --> ExerciseRepository : queries data
+
+ExercisesRouter ..> UpdateExerciseDto
+ExercisesRouter ..> UpdateExerciseResponseDto
+ExercisesController ..> UpdateExerciseDto
+ExercisesController ..> UpdateExerciseResponseDto
+ExercisesService ..> UpdateExerciseDto
+ExercisesService ..> UpdateExerciseResponseDto
+
+@enduml

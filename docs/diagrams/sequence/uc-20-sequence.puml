@@ -1,0 +1,64 @@
+@startuml uc_20_sequence
+title UC-20: View Purchased Packages & Transactions List (Customer)
+
+actor "Customer" as User
+participant "PurchaseHistoryPage\n(Boundary)" as Boundary
+participant "PaymentController" as Controller
+participant "PurchasedPackageQueryDto" as DTO
+participant "PaymentService" as Service
+participant ":PaymentRepository" as Repo
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Open Purchase History & Transactions (/lich-su-giao-dich)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/payments/my-purchased-packages (type, status, search)
+activate Controller
+
+Controller -> DTO : 3. new PurchasedPackageQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid Query Parameters
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getMyPurchasedPackages(userId, queryDto)
+activate Service
+
+Service -> Repo : 7. findCustomerPackagesWithTransactions(userId, queryDto)
+activate Repo
+
+Repo -> DB : 8. Fetch customer packages, trainers & payment transactions
+activate DB
+
+DB --> Repo : 9. Return customer packages & transactions data
+deactivate DB
+
+Repo --> Service : 10. Return Customer Packages & Transactions Data
+deactivate Repo
+
+Service -> Service : 11. Format package items, remaining sessions & calculate summary
+activate Service
+deactivate Service
+
+Service --> Controller : 12. Return 200 OK (PurchasedPackagesResponseDto)
+deactivate Service
+
+Controller --> Boundary : 13. Return 200 OK JSON Response
+deactivate Controller
+
+Boundary --> User : 14. Render Purchased Packages & Transactions Table
+deactivate Boundary
+
+deactivate User
+
+@enduml

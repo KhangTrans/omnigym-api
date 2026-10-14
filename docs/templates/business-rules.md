@@ -1,13 +1,13 @@
 # Danh Sách Toàn Bộ Quy Tắc Nghiệp Vụ (Business Rules Specifications)
 
-Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-099)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
+Tài liệu này tổng hợp và đặc tả toàn bộ **104 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-104)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
 
 ## Thông Tin Tài Liệu (Document Information)
 
 | Thuộc tính | Giá trị chi tiết |
 | :--- | :--- |
 | **Tên hệ thống** | Gym & Personal Trainer Management Platform |
-| **Tổng số Business Rules** | **99 Quy tắc** (Từ `BR-001` đến `BR-099`) |
+| **Tổng số Business Rules** | **104 Quy tắc** (Từ `BR-001` đến `BR-104`) |
 | **Phân loại nhóm nghiệp vụ** | **12 Nhóm chức năng cốt lõi** |
 | **Ngôn ngữ đặc tả** | Song ngữ: Tiếng Việt (Chi tiết quy định) & Tiếng Anh (Technical Constraints) |
 | **Trạng thái phê duyệt** | Chính thức (Approved & Enforced) |
@@ -16,18 +16,18 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 ## Mục Lục Phân Nhóm Nghiệp Vụ (Table of Contents)
 
 - [1. Xác Thực, Truy Cập & Quản Lý Phiên (Authentication & Access)](#module-1) *(10 quy tắc: `BR-001` - `BR-093`)*
-- [2. Quản Lý Huấn Luyện Viên & Năng Lực Tiếp Nhận Học Viên (Trainer Management & Capacity)](#module-2) *(13 quy tắc: `BR-009` - `BR-099`)*
+- [2. Quản Lý Huấn Luyện Viên & Năng Lực Tiếp Nhận Học Viên (Trainer Management & Capacity)](#module-2) *(14 quy tắc: `BR-009` - `BR-100`)*
 - [3. Hồ Sơ Hội Viên, Khảo Sát Sức Khỏe & Đo Chỉ Số Cơ Thể (Member Profile, Medical Survey & InBody)](#module-3) *(11 quy tắc: `BR-015` - `BR-083`)*
-- [4. Quản Lý Gói Tập & Chính Sách Giá (Membership Packages & Pricing)](#module-4) *(6 quy tắc: `BR-024` - `BR-085`)*
+- [4. Quản Lý Gói Tập & Chính Sách Giá (Membership Packages & Pricing)](#module-4) *(8 quy tắc: `BR-024` - `BR-102`)*
 - [5. Thanh Toán, Giao Dịch POS & Chính Sách Hoàn Tiền (Payment, POS & Refund Processing)](#module-5) *(9 quy tắc: `BR-028` - `BR-066`)*
 - [6. Kiểm Soát Cửa Ra Vào & Tiện Ích Phòng Gym (Check-in Access & Facility Amenities)](#module-6) *(5 quy tắc: `BR-031` - `BR-071`)*
-- [7. Đặt Lịch, Xác Nhận & Quản Lý Buổi Tập PT (PT Booking & Session Execution)](#module-7) *(5 quy tắc: `BR-040` - `BR-048`)*
+- [7. Đặt Lịch, Xác Nhận & Quản Lý Buổi Tập PT (PT Booking & Session Execution)](#module-7) *(7 quy tắc: `BR-040` - `BR-104`)*
 - [8. Giáo Án Tập Luyện, Bài Tập Chuẩn & Trí Tuệ Nhân Tạo AI (Workouts, Exercises & AI Engine)](#module-8) *(15 quy tắc: `BR-034` - `BR-092`)*
 - [9. Quản Trị Nội Dung, Đánh Giá & Truyền Thông (Content, Reviews & Communications)](#module-9) *(10 quy tắc: `BR-052` - `BR-087`)*
 - [10. Vận Hành Cơ Sở, Quản Lý Ca Trực & Thiết Bị (Operations, Equipment & Staff Rostering)](#module-10) *(4 quy tắc: `BR-074` - `BR-079`)*
 - [11. Kế Toán Kép, Báo Cáo Doanh Thu & Kiểm Toán Tài Chính (Accounting, Audit & Financial Reporting)](#module-11) *(5 quy tắc: `BR-067` - `BR-090`)*
 - [12. Quản Trị Hệ Thống, Phân Quyền & Lưu Vết Nhật Ký (System Governance, RBAC & Audit Trail)](#module-12) *(6 quy tắc: `BR-072` - `BR-088`)*
-- [13. Bảng Tra Cứu Toàn Bộ 99 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-099)*
+- [13. Bảng Tra Cứu Toàn Bộ 104 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-104)*
 
 ---
 
@@ -71,6 +71,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 | **BR-097** | Trainer Capacity Limit | Một PT chỉ được phép kèm tối đa một số lượng học viên active cùng lúc (max_active_clients). Hạn mức mặc định theo cấp bậc: Junior PT: Tối đa 10 học viên; Senior PT: Tối đa 14 học viên; Master PT: Tối đa 18 học viên. Điều kiện Active: Học viên có hợp đồng gói PT còn hiệu lực và số buổi còn lại > 0. | Each Trainer is restricted to a maximum concurrent active client capacity (max_active_clients) based on rank: Junior PT: max 10 clients; Senior PT: max 14 clients; Master PT: max 18 clients. Active condition: Client possesses a valid PT contract and remaining sessions > 0. |
 | **BR-098** | Booking Capacity Enforcement | Khi số lượng học viên active đạt mức tối đa (active_clients >= max_active_clients), hệ thống tự động chuyển trạng thái PT sang FULLY_BOOKED. Hệ thống vô hiệu hóa (disable) nút "Mua gói PT" trên trang cá nhân của PT (UC-06, UC-19). | When active clients reach maximum quota (active_clients >= max_active_clients), system automatically sets Trainer status to FULLY_BOOKED and disables the "Book Personal Trainer Package" button on PT profile and checkout screens (UC-06, UC-19). |
 | **BR-099** | Schedule Saturation Warning | Nếu tổng số giờ đã được lên lịch cứng trong tuần của PT đạt >= 85% tổng số giờ làm việc đăng ký (UC-40.1), hệ thống sẽ hiển thị nhãn cảnh báo vàng: "Lịch tập tuần của HLV gần như đã kín, vui lòng cân nhắc trước khi mua". | If Trainer's committed weekly schedule hours reach >= 85% of registered available work hours (UC-40.1), system displays a yellow warning badge: "Trainer's weekly schedule is almost fully booked, please consider carefully before purchasing". |
+| **BR-100** | Application Confirmation Notification | Ngay sau khi lưu đơn đăng ký thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên HLV với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến. | Immediately upon successful trainer application creation, system must automatically dispatch a confirmation acknowledgment email to the applicant's email address indicating that the application has been received and is pending evaluation by Gym Management. |
 
 ---
 
@@ -108,6 +109,8 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 | **BR-027** | Package Management | Các buổi tập PT chưa sử dụng sẽ tự động hết hạn và bị vô hiệu hóa khi thời hạn của gói tập kết thúc về 0 ngày. | Unused PT sessions automatically expire and become void once the package validity duration reaches zero. |
 | **BR-084** | Membership Pricing | Việc điều chỉnh giá gói tập gym chỉ áp dụng cho các giao dịch mua mới; các gói hội viên đang chạy giữ nguyên theo giá hợp đồng cũ. | Changes to membership package pricing apply strictly to new purchases; existing active memberships honor contract terms. |
 | **BR-085** | PT Bundle Pricing | Đơn giá các gói huấn luyện PT bắt buộc phải tuân thủ mức giá sàn quy định của phòng gym để đảm bảo chuẩn mực giá dịch vụ. | PT bundle rates must conform to gym minimum base price floors to maintain transparent pricing standards. |
+| **BR-101** | Package Entitlement | Gói tập huấn luyện viên cá nhân (PT Package) mặc định bao gồm toàn quyền ra vào phòng gym và sử dụng tiện ích (Membership Access) trong suốt thời hạn hiệu lực của gói (durationDays). | Possession of an active Personal Trainer (PT) package automatically grants full gym entry and general facility access privileges (Membership Access) for the entire duration of the PT package (durationDays) without requiring a separate membership purchase. |
+| **BR-102** | Package Extension | Trường hợp khách hàng đã sở hữu gói thẻ hội viên còn hiệu lực (status = ACTIVE), thời hạn của gói PT mua mới sẽ được tự động cộng dồn (gia hạn thêm) vào ngày kết thúc của hợp đồng thẻ hội viên hiện tại. | When a customer purchases a new PT package while an existing membership package is still active (status = ACTIVE), the validity duration of the new package is automatically accumulated and appended to the end date of the current active membership contract. |
 
 ---
 
@@ -154,9 +157,11 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 | :---: | :--- | :--- | :--- |
 | **BR-040** | Session Booking | Học viên phải đặt lịch hẹn buổi tập với Huấn luyện viên trước thời điểm bắt đầu tối thiểu 12 tiếng. | PT session booking requires at least 12 hours advance notice before session scheduled start time. |
 | **BR-041** | Session Verification | Buổi tập chỉ được chuyển sang trạng thái 'Hoàn thành' khi cả Hội viên và PT cùng xác nhận qua mã OTP hoặc chữ ký điện tử kép. | Session is verified as 'Completed' only when both Member and PT confirm via OTP or dual electronic signature. |
-| **BR-042** | Rescheduling | Cho phép đổi lịch hẹn buổi tập tối đa trước 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần. | Session rescheduling is permitted up to 4 hours prior to start time; max 2 reschedules allowed per booked session. |
-| **BR-043** | Cancellation | Hủy lịch hẹn dưới 4 tiếng trước giờ tập bị coi là 'Hủy muộn' và bị trừ 1 buổi tập trong gói của hội viên. | Cancellation under 4 hours before session is classified as 'Late Cancellation' and forfeits 1 session entitlement. |
+| **BR-042** | Rescheduling | Cho phép đổi lịch hẹn buổi tập tối đa trước 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch tối đa 1 lần duy nhất. Khung giờ đề xuất mới phải nằm trong thời hạn hiệu lực của gói PT và không trùng lịch bận/ngày nghỉ của PT. | Session rescheduling is permitted up to 4 hours prior to start time; strictly 1 reschedule allowed per booked session. Proposed slot must fall within active package validity window and avoid trainer schedule conflicts. |
+| **BR-043** | Cancellation | Hủy hoặc đổi lịch hẹn dưới 4 tiếng trước giờ tập bị coi là 'Hủy muộn'. Nếu khách hàng hủy muộn, hệ thống trừ 1 buổi tập trong gói của hội viên; nếu PT hủy muộn, không trừ buổi của khách và hệ thống ghi nhận vi phạm ca trực của PT. | Cancellation or reschedule under 4 hours before session is classified as 'Late Cancellation'. Customer late cancellation forfeits 1 session entitlement; Trainer late cancellation does not deduct customer sessions and logs a operational infraction against the trainer. |
 | **BR-048** | Live Tracking | Trong chế độ theo dõi trực tiếp (Live Workout), một PT chỉ được mở 1 phiên tập với đúng 1 học viên tại cùng một thời điểm. | Live workout session mode limits PT to managing exactly one active live workout tracker at any concurrent timestamp. |
+| **BR-103** | Session Auto-Closure | Sau khi Huấn luyện viên gửi yêu cầu xác nhận hoàn thành buổi tập, nếu Học viên không xác nhận và không gửi khiếu nại trong vòng 24 giờ, hệ thống sẽ tự động chuyển buổi tập sang trạng thái 'Hoàn thành' (COMPLETED) và trừ 1 buổi tập trong gói của học viên. | Following a Trainer's completion verification submission, if the Customer neither confirms nor disputes within 24 hours, the system automatically transitions the workout session to 'COMPLETED' status and deducts 1 session from the customer's package balance. |
+| **BR-104** | Reschedule Request Expiration | Yêu cầu đổi lịch tập nếu không được đối phương phản hồi chấp thuận trước thời điểm bắt đầu buổi tập tối thiểu 2 tiếng sẽ tự động hết hạn và bị hủy (EXPIRED); buổi tập giữ nguyên lịch ban đầu. | A pending session reschedule request that is not approved by the counterpart at least 2 hours prior to scheduled session start time automatically expires (EXPIRED); the original session schedule remains in effect. |
 
 ---
 
@@ -251,9 +256,9 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **99 Quy tắc nghiệp
 ---
 
 <a id="master-reference-table"></a>
-## 13. Bảng Tra Cứu Toàn Bộ 99 Business Rules (Master Reference Table)
+## 13. Bảng Tra Cứu Toàn Bộ 100 Business Rules (Master Reference Table)
 
-Bảng dưới đây tổng hợp tuần tự toàn bộ 99 quy tắc từ `BR-001` đến `BR-099` theo dữ liệu nguyên bản để thuận tiện tra cứu nhanh theo mã định danh:
+Bảng dưới đây tổng hợp tuần tự toàn bộ 100 quy tắc từ `BR-001` đến `BR-100` theo dữ liệu nguyên bản để thuận tiện tra cứu nhanh theo mã định danh:
 
 | STT | Mã BR | Phân Nhóm Nghiệp Vụ | Điều Kiện & Ràng Buộc Nghiệp Vụ (Tiếng Việt Chi Tiết) | Conditions / Constraints (Tiếng Anh) |
 | :---: | :---: | :--- | :--- | :--- |
@@ -356,3 +361,8 @@ Bảng dưới đây tổng hợp tuần tự toàn bộ 99 quy tắc từ `BR-0
 | 97 | **BR-097** | Trainer Capacity Limit | Một PT chỉ được phép kèm tối đa một số lượng học viên active cùng lúc (max_active_clients). Hạn mức mặc định theo cấp bậc: Junior PT: Tối đa 10 học viên; Senior PT: Tối đa 14 học viên; Master PT: Tối đa 18 học viên. Điều kiện Active: Học viên có hợp đồng gói PT còn hiệu lực và số buổi còn lại > 0. | Each Trainer is restricted to a maximum concurrent active client capacity (max_active_clients) based on rank: Junior PT: max 10 clients; Senior PT: max 14 clients; Master PT: max 18 clients. Active condition: Client possesses a valid PT contract and remaining sessions > 0. |
 | 98 | **BR-098** | Booking Capacity Enforcement | Khi số lượng học viên active đạt mức tối đa (active_clients >= max_active_clients), hệ thống tự động chuyển trạng thái PT sang FULLY_BOOKED. Hệ thống vô hiệu hóa (disable) nút "Mua gói PT" trên trang cá nhân của PT (UC-06, UC-19). | When active clients reach maximum quota (active_clients >= max_active_clients), system automatically sets Trainer status to FULLY_BOOKED and disables the "Book Personal Trainer Package" button on PT profile and checkout screens (UC-06, UC-19). |
 | 99 | **BR-099** | Schedule Saturation Warning | Nếu tổng số giờ đã được lên lịch cứng trong tuần của PT đạt >= 85% tổng số giờ làm việc đăng ký (UC-40.1), hệ thống sẽ hiển thị nhãn cảnh báo vàng: "Lịch tập tuần của HLV gần như đã kín, vui lòng cân nhắc trước khi mua". | If Trainer's committed weekly schedule hours reach >= 85% of registered available work hours (UC-40.1), system displays a yellow warning badge: "Trainer's weekly schedule is almost fully booked, please consider carefully before purchasing". |
+| 100 | **BR-100** | Application Confirmation Notification | Ngay sau khi lưu đơn đăng ký thành công, hệ thống phải tự động gửi email xác nhận đến địa chỉ email của ứng viên HLV với nội dung thông báo hồ sơ đã được tiếp nhận và đang chờ Quản trị viên/Quản lý xét duyệt kèm thời gian phản hồi dự kiến. | Immediately upon successful trainer application creation, system must automatically dispatch a confirmation acknowledgment email to the applicant's email address indicating that the application has been received and is pending evaluation by Gym Management. |
+| 101 | **BR-101** | Package Entitlement | Gói tập huấn luyện viên cá nhân (PT Package) mặc định bao gồm toàn quyền ra vào phòng gym và sử dụng tiện ích (Membership Access) trong suốt thời hạn hiệu lực của gói (durationDays). | Possession of an active Personal Trainer (PT) package automatically grants full gym entry and general facility access privileges (Membership Access) for the entire duration of the PT package (durationDays) without requiring a separate membership purchase. |
+| 102 | **BR-102** | Package Extension | Trường hợp khách hàng đã sở hữu gói thẻ hội viên còn hiệu lực (status = ACTIVE), thời hạn của gói PT mua mới sẽ được tự động cộng dồn (gia hạn thêm) vào ngày kết thúc của hợp đồng thẻ hội viên hiện tại. | When a customer purchases a new PT package while an existing membership package is still active (status = ACTIVE), the validity duration of the new package is automatically accumulated and appended to the end date of the current active membership contract. |
+| 103 | **BR-103** | Session Auto-Closure | Sau khi Huấn luyện viên gửi yêu cầu xác nhận hoàn thành buổi tập, nếu Học viên không xác nhận và không gửi khiếu nại trong vòng 24 giờ, hệ thống sẽ tự động chuyển buổi tập sang trạng thái 'Hoàn thành' (COMPLETED) và trừ 1 buổi tập trong gói của học viên. | Following a Trainer's completion verification submission, if the Customer neither confirms nor disputes within 24 hours, the system automatically transitions the workout session to 'COMPLETED' status and deducts 1 session from the customer's package balance. |
+| 104 | **BR-104** | Reschedule Request Expiration | Yêu cầu đổi lịch tập nếu không được đối phương phản hồi chấp thuận trước thời điểm bắt đầu buổi tập tối thiểu 2 tiếng sẽ tự động hết hạn và bị hủy (EXPIRED); buổi tập giữ nguyên lịch ban đầu. | A pending session reschedule request that is not approved by the counterpart at least 2 hours prior to scheduled session start time automatically expires (EXPIRED); the original session schedule remains in effect. |

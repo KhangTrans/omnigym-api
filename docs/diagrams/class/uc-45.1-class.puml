@@ -1,0 +1,77 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- ROUTERS ---
+class ExercisesRouter <<Router>> {
+    -_exercisesController: ExercisesController
+    +getExercises(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class ExercisesController <<Controller>> {
+    -_exercisesService: ExercisesService
+    +getExercises(query: ExerciseQueryDto): Promise<ExerciseListResponseDto>
+}
+
+' --- SERVICES ---
+class ExercisesService <<Service>> {
+    -_exerciseRepository: ExerciseRepository
+    -_logger: Logger
+    +getExercises(query: ExerciseQueryDto): Promise<ExerciseListResponseDto>
+}
+
+' --- REPOSITORIES ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findManyAndCount(whereClause: object, pagination: object): Promise<object>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class ExerciseQueryDto <<DTO>> {
+    +search?: string
+    +muscle_group?: string
+    +equipment?: string
+    +isCustom?: string
+    +page?: number
+    +limit?: number
+}
+
+class ExerciseItemDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string | null
+    +videoUrl: string | null
+    +instruction: string | null
+    +isCustom: boolean
+}
+
+class ExerciseListResponseDto <<DTO>> {
+    +data: ExerciseItemDto[]
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
+}
+
+' --- RELATIONSHIPS ---
+ExercisesRouter --> ExercisesController : invokes
+ExercisesController --> ExercisesService : delegates
+ExercisesService --> ExerciseRepository : queries data
+
+ExercisesRouter ..> ExerciseQueryDto
+ExercisesRouter ..> ExerciseListResponseDto
+ExercisesController ..> ExerciseQueryDto
+ExercisesController ..> ExerciseListResponseDto
+ExercisesService ..> ExerciseQueryDto
+ExercisesService ..> ExerciseListResponseDto
+
+ExerciseListResponseDto *-- ExerciseItemDto
+
+@enduml

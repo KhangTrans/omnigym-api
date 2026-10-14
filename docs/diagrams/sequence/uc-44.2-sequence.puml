@@ -1,0 +1,59 @@
+@startuml uc_44_2_sequence
+title UC-44.2: View Certificates Detail
+
+actor "Trainer" as User
+participant "TrainerProfilePage\n(CertDetailModal)" as Boundary
+participant "TrainersRouter" as Router
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Xem chi tiết"
+activate User
+activate Boundary
+
+Boundary -> Router : 2. GET /api/trainers/certificates/:id
+activate Router
+
+Router -> Controller : 3. getCertificateDetail(userId, certId)
+activate Controller
+
+Controller -> Service : 4. getCertificateDetail(userId, certId)
+activate Service
+
+Service -> Repo : 5. findCertificateById(certId)
+activate Repo
+
+Repo -> DB : 5.1. Execute SELECT Query
+activate DB
+DB --> Repo : 5.2. Return Result
+deactivate DB
+
+Repo --> Service : 5.3. Return Certificate Entity / Null
+deactivate Repo
+
+alt Valid Certificate & Authorized Access (Happy Path First)
+    Service -> Service : 6. Map to TrainerCertificateDto\n(id, name, issuer, dates, reviewer)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 7. Return TrainerCertificateDto
+    Controller --> Router : 8. Return 200 OK\n(TrainerCertificateDto)
+    Router --> Boundary : 9. Forward 200 OK Response
+    Boundary --> User : 10. Render Certificate Detail Modal\nwith Scan Preview & Reviewer Info
+
+else Certificate Belongs to Another Trainer
+    Service --> Controller : 5a. Throw ForbiddenException\n("Không có quyền truy cập chứng chỉ này")
+    Controller --> Router : 5b. Propagate to NestJS Filter\n-> Return 403 Forbidden
+    Router --> Boundary : 5c. Forward 403 Error Response
+    Boundary --> User : 5d. Display Access Denied Alert
+end
+
+deactivate Service
+deactivate Controller
+deactivate Router
+deactivate Boundary
+deactivate User
+
+@enduml

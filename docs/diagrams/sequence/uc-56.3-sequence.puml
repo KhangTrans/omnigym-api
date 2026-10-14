@@ -1,0 +1,79 @@
+@startuml uc_56_3_sequence
+title UC-56.3: Create Gym Facility
+
+actor "Manager" as User
+participant "FacilityFormModal" as Boundary
+participant "FacilitiesController" as Controller
+participant "CreateFacilityDto" as DTO
+participant "FacilitiesService" as Service
+participant ":FacilityRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Fill Equipment Info & Click "Save"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate required fields
+activate Boundary
+deactivate Boundary
+
+opt [Invalid Input Fields]
+    Boundary --> User : 1.2. Show validation error
+end
+
+Boundary -> Controller : 2. POST /api/facilities (CreateFacilityDto)
+activate Controller
+
+Controller -> DTO : 3. new CreateFacilityDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. createFacility(CreateFacilityDto, userId)
+activate Service
+
+Service -> Repo : 7. findBySerialNumber(serialNumber)
+activate Repo
+Repo -> DB : 8. Check Duplicate Serial Number
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Result
+deactivate Repo
+
+alt [Serial Number Already Exists (EX-01)]
+    Service --> Controller : 10.1. Throw BadRequestException ("Mã sê-ri thiết bị đã tồn tại")
+    Controller --> Boundary : 10.2. Return 400 Bad Request
+    Boundary --> User : 10.3. Display Duplicate Serial Alert
+
+else [Serial Number Unique]
+    Service -> Repo : 11. create(data)
+    activate Repo
+    Repo -> DB : 12. Execute INSERT facility record
+    activate DB
+    DB --> Repo : 13. Return Created Record
+    deactivate DB
+    Repo --> Service : 14. Return Created Facility
+    deactivate Repo
+
+    Service --> Controller : 15. Return FacilityActionResponseDto
+    deactivate Service
+    Controller --> Boundary : 16. Return 201 Created (FacilityActionResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 17. Display Success Toast & Refresh Table
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

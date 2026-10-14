@@ -1,0 +1,60 @@
+@startuml uc_15_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class ChangePasswordPage {
+    oldPassword: string
+    newPassword: string
+    confirmPassword: string
+    handleSubmit(e: FormEvent): Promise<void>
+    validateForm(): boolean
+    showToast(message: string, type: string): void
+}
+
+' --- CONTROLLERS ---
+class AuthController <<Controller>> {
+    _authService: AuthService
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
+}
+
+' --- SERVICES ---
+class AuthService <<Service>> {
+    _accountRepository: AccountRepository
+    changePassword(userId: string, dto: ChangePasswordDto): Promise<ApiResponseDto>
+}
+
+' --- REPOSITORIES ---
+class AccountRepository <<Repository>> {
+    _prisma: PrismaService
+    updatePassword(userId: string, oldPassword: string, newPasswordHash: string): Promise<boolean>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class ChangePasswordDto <<DTO>> {
+    oldPassword: string
+    newPassword: string
+    confirmPassword: string
+}
+
+class ApiResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+}
+
+' --- RELATIONSHIPS ---
+ChangePasswordPage ..> AuthController : invokes POST /api/auth/change-password
+AuthController --> AuthService : delegates
+AuthService --> AccountRepository : persists data
+
+AuthController ..> ChangePasswordDto : validates
+AuthController ..> ApiResponseDto : returns
+AuthService ..> ChangePasswordDto : receives
+AuthService ..> ApiResponseDto : maps & returns
+
+@enduml

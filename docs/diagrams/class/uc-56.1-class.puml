@@ -1,0 +1,96 @@
+@startuml uc_56_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class FacilityListPage {
+    facilities: FacilityItem[]
+    totalCount: number
+    selectedCategory: string
+    selectedStatus: string
+    fetchFacilities(): Promise<void>
+    handleFilterChange(): void
+    handlePageChange(page: number): void
+}
+
+' --- CONTROLLERS ---
+class FacilitiesController <<Controller>> {
+    _facilitiesService: FacilitiesService
+    getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
+}
+
+' --- SERVICES ---
+class FacilitiesService <<Service>> {
+    _facilityRepository: FacilityRepository
+    getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
+}
+
+' --- REPOSITORIES ---
+class FacilityRepository <<Repository>> {
+    _prisma: PrismaService
+    findMany(options: object): Promise<any>
+    count(where: object): Promise<number>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class FacilityQueryDto <<DTO>> {
+    search?: string
+    category?: string
+    status?: string
+    page?: number
+    limit?: number
+    sortBy?: string
+    sortOrder?: string
+}
+
+class FacilityItemDto <<DTO>> {
+    id: string
+    name: string
+    category: string
+    serialNumber: string
+    status: string
+    location: string
+    nextMaintenanceDate: Date
+}
+
+class FacilityListResponseDto <<DTO>> {
+    items: FacilityItemDto[]
+    total: number
+    page: number
+    limit: number
+    stats: object
+}
+
+' --- ENUMS ---
+enum FacilityCategory <<enumeration>> {
+    CARDIO
+    STRENGTH
+    FREE_WEIGHT
+    RECOVERY
+    FUNCTIONAL
+    ACCESSORY
+}
+
+enum FacilityStatus <<enumeration>> {
+    AVAILABLE
+    MAINT
+    DECOMMISSIONED
+}
+
+' --- RELATIONSHIPS ---
+FacilityListPage ..> FacilitiesController : invokes GET /api/facilities
+FacilitiesController --> FacilitiesService : delegates
+FacilitiesService --> FacilityRepository : queries DB
+
+FacilitiesController ..> FacilityQueryDto : validates
+FacilitiesController ..> FacilityListResponseDto : returns
+FacilitiesService ..> FacilityQueryDto : receives
+FacilitiesService ..> FacilityListResponseDto : maps & returns
+FacilityListResponseDto *-- "0..*" FacilityItemDto
+
+@enduml

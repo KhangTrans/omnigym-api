@@ -86,13 +86,18 @@ export class AuthService {
 
   // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
   private async generateTokens(payload: JwtPayload) {
-    // Access token: 10 phút (ký bằng JWT_SECRET qua JwtModule mặc định)
-    const accessToken = await this.jwtService.signAsync(payload);
+    const accessExpiresIn = (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '10m') as any;
+    const refreshExpiresIn = (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d') as any;
+
+    // Access token (ký bằng JWT_SECRET)
+    const accessToken = await this.jwtService.signAsync(payload, {
+      expiresIn: accessExpiresIn,
+    });
 
     // Refresh token: 7 ngày (ký bằng JWT_REFRESH_SECRET riêng)
     const refreshToken = await this.jwtService.signAsync(payload, {
       secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
-      expiresIn: '7d',
+      expiresIn: refreshExpiresIn,
     });
 
     return { accessToken, refreshToken };
@@ -119,8 +124,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -134,15 +142,7 @@ export class AuthService {
     }
 
     // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
-    // Lưu ý: Huấn luyện viên PENDING được phép đăng nhập để xem thông tin hồ sơ và tiến độ xét duyệt (không vào Dashboard)
-    if (account.trainers) {
-      if (account.trainers.approval_status === 'REJECTED') {
-        throw new UnauthorizedException(
-          'Rất tiếc, hồ sơ đăng ký Huấn luyện viên của bạn đã bị từ chối.',
-        );
-      }
-    }
-
+    // Lưu ý: Huấn luyện viên PENDING và REJECTED được phép đăng nhập để xem thông tin hồ sơ, kiểm tra lý do từ chối hoặc cập nhật nộp lại hồ sơ (điều hướng tới /trainer/profile thay vì Dashboard)
     const userInfo = this.extractAccountInfo(account);
 
     // 3. Tạo cặp token
@@ -344,8 +344,18 @@ export class AuthService {
 
     // 2. Kiểm tra refresh token có khớp với token đang lưu trong Redis không
     const redisKey = `auth:refresh_token:${payload.sub}`;
-    const storedToken = await this.redisService.get<string>(redisKey);
-    if (!storedToken || storedToken !== refreshToken) {
+    const prevRedisKey = `auth:prev_refresh_token:${payload.sub}`;
+    const [storedToken, prevStoredToken] = await Promise.all([
+      this.redisService.get<string>(redisKey),
+      this.redisService.get<string>(prevRedisKey),
+    ]);
+
+    // Hỗ trợ Grace Period: Chấp nhận cả refresh token hiện tại hoặc refresh token ngay trước đó (trong vòng 60s)
+    // nhằm giải quyết triệt để race condition khi nhiều API gọi refresh đồng thời lúc tab được mở lại
+    const isCurrentValid = storedToken && storedToken === refreshToken;
+    const isPrevGraceValid = prevStoredToken && prevStoredToken === refreshToken;
+
+    if (!isCurrentValid && !isPrevGraceValid) {
       throw new UnauthorizedException(
         'Refresh token đã bị thu hồi hoặc không hợp lệ.',
       );
@@ -362,7 +372,10 @@ export class AuthService {
     const { accessToken, refreshToken: newRefreshToken } =
       await this.generateTokens(newPayload);
 
-    // 4. Cập nhật refresh token mới vào Redis
+    // 4. Cập nhật refresh token mới vào Redis và lưu token cũ vào prev key (TTL 60s grace period)
+    if (storedToken) {
+      await this.redisService.set(prevRedisKey, storedToken, 60);
+    }
     await this.redisService.set(
       redisKey,
       newRefreshToken,
@@ -379,7 +392,11 @@ export class AuthService {
   // ─── Logout ──────────────────────────────────────────────────────────────────
   async logout(userId: string) {
     const redisKey = `auth:refresh_token:${userId}`;
-    await this.redisService.del(redisKey);
+    const prevRedisKey = `auth:prev_refresh_token:${userId}`;
+    await Promise.all([
+      this.redisService.del(redisKey),
+      this.redisService.del(prevRedisKey),
+    ]);
     return { message: 'Đăng xuất thành công!' };
   }
 
@@ -726,8 +743,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -881,6 +901,58 @@ export class AuthService {
         };
       }
 
+      // Lấy thông tin gói tập hiện tại & tổng số buổi check-in
+      const activePackageRecord = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: account.customers.id,
+          status: 'ACTIVE',
+          end_date: { gte: new Date() },
+        },
+        include: {
+          packages: true,
+        },
+        orderBy: { end_date: 'desc' },
+      });
+
+      const totalCheckIns = await this.prisma.checkInLog.count({
+        where: {
+          customerId: account.customers.id,
+          status: 'SUCCESS',
+        },
+      });
+
+      let activePackage = {
+        hasActivePackage: false,
+        packageName: null as string | null,
+        tier: null as string | null,
+        startDate: null as string | null,
+        endDate: null as string | null,
+        remainingDays: null as number | null,
+        totalSessions: 0,
+        remainingSessions: 0,
+        totalCheckIns,
+      };
+
+      if (activePackageRecord) {
+        const today = new Date();
+        const end = new Date(activePackageRecord.end_date);
+        const remainingDays = Math.max(
+          0,
+          Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+        );
+        activePackage = {
+          hasActivePackage: true,
+          packageName: activePackageRecord.packages?.name || 'Gói Hội Viên',
+          tier: (activePackageRecord.packages?.type as string) || 'MEMBERSHIP',
+          startDate: activePackageRecord.start_date.toISOString().split('T')[0],
+          endDate: activePackageRecord.end_date.toISOString().split('T')[0],
+          remainingDays,
+          totalSessions: activePackageRecord.total_sessions || 0,
+          remainingSessions: activePackageRecord.remaining_sessions || 0,
+          totalCheckIns,
+        };
+      }
+
       specificData = {
         gender: account.customers.gender,
         dob: account.customers.dob
@@ -890,11 +962,18 @@ export class AuthService {
         health_notes: account.customers.health_notes || null,
         customerCode: account.customers.customerCode,
         latestBodyMetric,
+        activePackage,
       };
     } else if (account.trainers) {
       specificData = {
         specialization: account.trainers.specialization || null,
-        experience_years: account.trainers.experience_years || 0,
+        trainer_tier: account.trainers.trainerTier,
+        experience_years:
+          account.trainers.trainerTier === 'MASTER'
+            ? 7
+            : account.trainers.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
         bio: account.trainers.bio || null,
         ratingAvg: account.trainers.ratingAvg
           ? Number(account.trainers.ratingAvg)
@@ -938,8 +1017,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 
@@ -1143,8 +1225,11 @@ export class AuthService {
     }
 
     if (account.status !== 'ACTIVE') {
+      const reasonSuffix = (account as any).lockReason
+        ? ` Lý do: ${(account as any).lockReason}`
+        : '';
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
       );
     }
 

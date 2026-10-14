@@ -1,0 +1,83 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- ROUTERS ---
+class ExercisesRouter <<Router>> {
+    -_exercisesController: ExercisesController
+    +createExercise(req: Request, res: Response): Promise<void>
+    +uploadVideo(req: Request, res: Response): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class ExercisesController <<Controller>> {
+    -_exercisesService: ExercisesService
+    +createExercise(dto: CreateExerciseDto, adminId: string): Promise<CreateExerciseResponseDto>
+    +uploadVideo(file?: UploadedMulterFile): Promise<{ videoUrl: string }>
+}
+
+' --- SERVICES ---
+class ExercisesService <<Service>> {
+    -_exerciseRepository: ExerciseRepository
+    -_cloudinaryService: CloudinaryService
+    -_logger: Logger
+    +createExercise(dto: CreateExerciseDto, managerAccountId: string): Promise<CreateExerciseResponseDto>
+    +uploadExerciseVideo(fileData: string | Buffer, folder?: string): Promise<{ videoUrl: string }>
+}
+
+class CloudinaryService <<Service>> {
+    +uploadVideo(fileData: string | Buffer, folder?: string): Promise<string>
+}
+
+' --- REPOSITORIES ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    +createExercise(data: object): Promise<object>
+    +findByName(name: string): Promise<object | null>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CreateExerciseDto <<DTO>> {
+    +name: string
+    +muscle_group: string
+    +equipment?: string
+    +videoUrl?: string
+    +instruction: string
+}
+
+class CreateExerciseResponseDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string | null
+    +videoUrl: string | null
+    +instruction: string | null
+    +isCustom: boolean
+    +acc_id: string | null
+}
+
+class UploadExerciseVideoDto <<DTO>> {
+    video: string
+    folder?: string
+}
+
+' --- RELATIONSHIPS ---
+ExercisesRouter --> ExercisesController : invokes
+ExercisesController --> ExercisesService : delegates
+ExercisesService --> ExerciseRepository : queries data
+ExercisesService --> CloudinaryService : uploads video
+
+ExercisesRouter ..> CreateExerciseDto
+ExercisesRouter ..> UploadExerciseVideoDto
+ExercisesRouter ..> CreateExerciseResponseDto
+ExercisesController ..> CreateExerciseDto
+ExercisesController ..> CreateExerciseResponseDto
+ExercisesService ..> CreateExerciseDto
+ExercisesService ..> CreateExerciseResponseDto
+
+@enduml

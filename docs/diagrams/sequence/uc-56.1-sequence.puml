@@ -1,0 +1,59 @@
+@startuml uc_56_1_sequence
+title UC-56.1: View Gym Facility List
+
+actor "Manager" as User
+participant "FacilityListPage" as Boundary
+participant "FacilitiesController" as Controller
+participant "FacilityQueryDto" as DTO
+participant "FacilitiesService" as Service
+participant ":FacilityRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Open Facilities Management & Apply Filters
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/facilities
+activate Controller
+
+Controller -> DTO : 3. new FacilityQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Query Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getFacilities(FacilityQueryDto)
+activate Service
+
+Service -> Repo : 7. findMany(options) & count(where)
+activate Repo
+Repo -> DB : 8. Query Facilities & Total Count
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Facilities List & Total Count
+deactivate Repo
+
+Service -> Service : 11. Format Pagination & Equipment Stats
+activate Service
+deactivate Service
+
+Service --> Controller : 12. Return FacilityListResponseDto
+deactivate Service
+Controller --> Boundary : 13. Return 200 OK (FacilityListResponseDto)
+deactivate Controller
+
+Boundary --> User : 14. Render Equipment Data Table
+deactivate Boundary
+deactivate User
+
+@enduml

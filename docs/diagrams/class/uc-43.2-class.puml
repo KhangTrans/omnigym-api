@@ -1,51 +1,33 @@
-@startuml
+@startuml uc_43_2_class
+title UC-43.2: View Trainer Profile - Class Diagram
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS PAGES ---
 class TrainerProfilePage {
     +fetchTrainerProfile(): Promise<void>
-    +setProfile(data: TrainerProfileData): void
-}
-
-class TrainerProfile {
-    -profile: TrainerProfileData
-    -loading: boolean
-    -error: string
-    +render(): JSX.Element
+    +setProfile(data: TrainerProfileResponseDto): void
 }
 
 ' --- ROUTERS ---
-class TrainerRouter <<Router>> {
+class TrainersRouter <<Router>> {
     -trainersController: TrainersController
-    +getProfile(req: Request): Promise<TrainerProfileResponseDto>
-    +getMyProfile(req: Request): Promise<TrainerProfileResponseDto>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard <<Guard>> {
-    -jwtService: JwtService
-    -configService: ConfigService
-    +canActivate(context: ExecutionContext): Promise<boolean>
-}
-
-class RolesGuard <<Guard>> {
-    -reflector: Reflector
-    +canActivate(context: ExecutionContext): boolean
+    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
     -trainersService: TrainersService
     +getProfile(userId: string): Promise<TrainerProfileResponseDto>
-    +getMyProfile(userId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -prisma: PrismaService
+    -trainerRepository: TrainerRepository
     +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
     -maskPhone(phone?: string): string
 }
@@ -53,10 +35,7 @@ class TrainersService <<Service>> {
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
     -prisma: PrismaService
-    +findTrainerProfileById(id: string): Promise<Trainer | null>
-    +countCompletedSessions(trainerId: string): Promise<number>
-    +countActiveClients(trainerId: string): Promise<number>
-    +findActivePTPackages(): Promise<Package[]>
+    +findTrainerProfile(trainerId: string): Promise<object>
 }
 
 ' --- MODELS ---
@@ -74,7 +53,7 @@ class Trainer {
     +id: string
     +fullName: string
     +specialization: string
-    +experience_years: number
+    +trainer_tier: TrainerTier
     +bio: string
     +approval_status: TrainerStatus
     +ratingAvg: number
@@ -161,14 +140,6 @@ class TrainerPackageDto <<DTO>> {
 }
 
 ' --- ENUMS ---
-enum Role <<enumeration>> {
-    SYSTEM_ADMIN
-    MANAGER
-    STAFF
-    TRAINER
-    CUSTOMER
-}
-
 enum AccountStatus <<enumeration>> {
     ACTIVE
     LOCKED
@@ -205,24 +176,17 @@ enum SessionStatus <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-
-' === ASSOCIATION: Luồng gọi kiến trúc ===
-TrainerProfilePage --> TrainerProfile
-TrainerProfile --> TrainerRouter
-TrainerRouter --> JwtAuthGuard
-TrainerRouter --> RolesGuard
-TrainerRouter --> TrainersController
+TrainerProfilePage --> TrainersRouter
+TrainersRouter --> TrainersController
 TrainersController --> TrainersService
 TrainersService --> TrainerRepository
 
-' === DEPENDENCY: Giao tiếp sử dụng DTOs ===
-TrainerRouter ..> TrainerProfileResponseDto
+TrainersRouter ..> TrainerProfileResponseDto
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> TrainerProfileResponseDto
 TrainerProfileResponseDto *-- TrainerCertificateDto
 TrainerProfileResponseDto *-- TrainerPackageDto
 
-' === DEPENDENCY: Repository thao tác trên Entities ===
 TrainerRepository ..> Trainer
 TrainerRepository ..> Account
 TrainerRepository ..> TrainerCertificate
@@ -230,18 +194,16 @@ TrainerRepository ..> Package
 TrainerRepository ..> CustomerPackage
 TrainerRepository ..> WorkoutSession
 
-' === ENTITY RELATIONSHIPS ===
-Account "1" -- "1" Trainer
-Trainer "1" *-- "0..*" TrainerCertificate
-Trainer "1" o-- "0..*" WorkoutSession
-Trainer "1" o-- "0..*" CustomerPackage
-RolesGuard ..> Role
+Account -- Trainer
+Trainer *-- TrainerCertificate
+Trainer o-- WorkoutSession
+Trainer o-- CustomerPackage
 
-' === AGGREGATION: Entity tham chiếu Enum ===
-Account o-- AccountStatus
-Trainer o-- TrainerStatus
-TrainerCertificate o-- CertStatus
-Package o-- PackageType
-CustomerPackage o-- CustomerPackageStatus
-WorkoutSession o-- SessionStatus
+Account ..> AccountStatus
+Trainer ..> TrainerStatus
+TrainerCertificate ..> CertStatus
+Package ..> PackageType
+CustomerPackage ..> CustomerPackageStatus
+WorkoutSession ..> SessionStatus
+
 @enduml

@@ -1,0 +1,82 @@
+@startuml uc_42_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class AdminGymSettingsPage {
+    gymInfo: GymInformationForm
+    isLoading: boolean
+    handleInitializeGym(e: FormEvent): Promise<void>
+    handleSaveOperatingHours(): Promise<void>
+    handleUploadLogo(file: File): Promise<string>
+    showNotification(msg: string): void
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    _gymInfoService: GymInfoService
+    createGymInfo(dto: CreateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    _gymInfoRepository: GymInfoRepository
+    createGymInfo(dto: CreateGymInfoDto, userId?: string, ip?: string): Promise<GymInfoActionResponseDto>
+    updateGymInfo(dto: UpdateGymInfoDto, userId?: string, ip?: string): Promise<GymInfoActionResponseDto>
+}
+
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    _prisma: PrismaService
+    findFirstGymInfo(): Promise<any>
+    createGymInfo(data: any): Promise<any>
+    updateGymInfo(id: string, data: any): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CreateGymInfoDto <<DTO>> {
+    name: string
+    slogan?: string
+    description?: string
+    logoUrl?: string
+    bannerUrl?: string
+    address: string
+    mapEmbedUrl?: string
+    hotline: string
+    phone?: string
+    email: string
+    website?: string
+    facebook?: string
+    instagram?: string
+    totalArea?: string
+    establishedYear?: number
+    capacity?: number
+    operatingHours?: object
+    amenities?: object[]
+    gallery?: object[]
+    workoutZones?: object[]
+    rules?: object[]
+}
+
+class GymInfoActionResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- RELATIONSHIPS ---
+AdminGymSettingsPage ..> GymInfoController : invokes POST /api/gym-info
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : persists data
+
+GymInfoController ..> CreateGymInfoDto : validates
+GymInfoController ..> GymInfoActionResponseDto : returns
+GymInfoService ..> CreateGymInfoDto : receives
+GymInfoService ..> GymInfoActionResponseDto : maps & returns
+
+@enduml

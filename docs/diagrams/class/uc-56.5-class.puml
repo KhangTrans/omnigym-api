@@ -1,0 +1,72 @@
+@startuml uc_56_5_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class FacilityDetailPage {
+    facility: FacilityDetail | null
+    isLoading: boolean
+    fetchFacilityDetail(id: string): Promise<void>
+    handleNavigateBack(): void
+}
+
+' --- CONTROLLERS ---
+class FacilitiesController <<Controller>> {
+    _facilitiesService: FacilitiesService
+    getFacilityDetail(id: string): Promise<FacilityDetailResponseDto>
+}
+
+' --- SERVICES ---
+class FacilitiesService <<Service>> {
+    _facilityRepository: FacilityRepository
+    getFacilityDetail(id: string): Promise<FacilityDetailResponseDto>
+}
+
+' --- REPOSITORIES ---
+class FacilityRepository <<Repository>> {
+    _prisma: PrismaService
+    findFacilityDetail(id: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class FacilityDetailResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: FacilityDetailDataDto
+}
+
+class FacilityDetailDataDto <<DTO>> {
+    id: string
+    name: string
+    category: string
+    serialNumber: string
+    manufacturer: string
+    purchaseDate: Date
+    warrantyExpiration: Date
+    maintenanceInterval: number
+    lastMaintenanceDate: Date
+    nextMaintenanceDate: Date
+    maintenanceNotes: string
+    location: string
+    description: string
+    imageUrl: string
+    status: string
+    mgrId: string
+    managerName: string
+}
+
+' --- RELATIONSHIPS ---
+FacilityDetailPage ..> FacilitiesController : invokes GET /api/facilities/:id
+FacilitiesController --> FacilitiesService : delegates
+FacilitiesService --> FacilityRepository : queries DB
+
+FacilitiesController ..> FacilityDetailResponseDto : returns
+FacilitiesService ..> FacilityDetailResponseDto : maps & returns
+FacilityDetailResponseDto *-- "1" FacilityDetailDataDto
+
+@enduml

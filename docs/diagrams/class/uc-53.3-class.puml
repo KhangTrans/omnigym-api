@@ -1,0 +1,88 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- ROUTERS ---
+class PackagesRouter <<Router>> {
+    packagesController: PackagesController
+    createMembershipPackage(req: Request, res: Response): Promise<void> // POST /api/packages/membership
+}
+
+' --- CONTROLLERS ---
+class PackagesController <<Controller>> {
+    packagesService: PackagesService
+    createMembershipPackage(dto: CreateMembershipPackageDto, adminId: string): Promise<CreateMembershipPackageResponseDto>
+}
+
+' --- SERVICES ---
+class PackagesService <<Service>> {
+    prisma: PrismaService
+    logger: Logger
+    createMembershipPackage(dto: CreateMembershipPackageDto, adminId?: string): Promise<CreateMembershipPackageResponseDto>
+}
+
+' --- REPOSITORIES ---
+class PackageRepository <<Repository>> {
+    repository: Repository<Package>
+    findFirst(params: object): Promise<Package | null>
+    create(data: object): Promise<Package>
+}
+
+' --- MODELS ---
+class Package {
+    id: string
+    name: string
+    type: package_type_enum
+    price: Decimal
+    durationDays: number
+    totalSessions: number
+    isActive: boolean
+    description?: string
+    benefits?: Json
+    facilityPrivileges?: Json
+    createdAt: Date
+    updatedAt: Date
+}
+
+' --- DTOs ---
+class CreateMembershipPackageDto <<DTO>> {
+    name: string
+    price: number
+    durationDays: number
+    totalSessions?: number
+    isActive?: boolean
+    description?: string
+    benefits?: string[]
+    facilityPrivileges?: string[]
+}
+
+class CreateMembershipPackageResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: Package
+}
+
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+' --- RELATIONSHIPS ---
+PackagesRouter --> PackagesController
+PackagesController --> PackagesService
+PackagesService --> PackageRepository
+PackageRepository --> Package
+
+Package --> package_type_enum
+
+PackagesRouter ..> CreateMembershipPackageDto
+PackagesRouter ..> CreateMembershipPackageResponseDto
+PackagesController ..> CreateMembershipPackageDto
+PackagesController ..> CreateMembershipPackageResponseDto
+PackagesService ..> CreateMembershipPackageDto
+PackagesService ..> CreateMembershipPackageResponseDto
+
+@enduml

@@ -1,0 +1,46 @@
+@startuml uc_56_5_sequence
+title UC-56.5: View Gym Facility Detail
+
+actor "Manager" as User
+participant "FacilityDetailPage" as Boundary
+participant "FacilitiesController" as Controller
+participant "FacilitiesService" as Service
+participant ":FacilityRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Select Equipment from List
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/facilities/:id
+activate Controller
+
+Controller -> Service : 3. getFacilityDetail(id)
+activate Service
+
+Service -> Repo : 4. findFacilityDetail(id)
+activate Repo
+Repo -> DB : 5. Query Facility Details & Manager
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Result
+deactivate Repo
+
+alt [Facility Not Found or Deleted (EX-01)]
+    Service --> Controller : 7.1. Throw NotFoundException ("Không tìm thấy thiết bị hoặc đã bị xóa")
+    Controller --> Boundary : 7.2. Return 404 Not Found
+    Boundary --> User : 7.3. Display Error Alert
+
+else [Facility Found]
+    Service --> Controller : 8. Return FacilityDetailResponseDto
+    deactivate Service
+    Controller --> Boundary : 9. Return 200 OK (FacilityDetailResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 10. Render Equipment Specs & Maintenance Log
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

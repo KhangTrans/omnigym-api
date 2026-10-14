@@ -1,0 +1,88 @@
+@startuml uc_42_1_sequence
+title UC-42.1: Add Gym Information
+
+actor "System Admin" as Admin
+participant "AdminGymSettingsPage" as Boundary
+participant "GymInfoController" as Controller
+participant "CreateGymInfoDto" as DTO
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+Admin -> Boundary : 1. Fill Initial Gym Info & Click "Save"
+activate Admin
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate required fields
+activate Boundary
+deactivate Boundary
+
+opt [Client Validation Failed]
+    Boundary --> Admin : 1.2. Show validation error message
+end
+
+Boundary -> Controller : 2. POST /api/gym-info (CreateGymInfoDto)
+activate Controller
+
+Controller -> DTO : 3. new CreateGymInfoDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Admin : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. createGymInfo(CreateGymInfoDto, userId, ip)
+activate Service
+
+Service -> Repo : 7. findFirstGymInfo()
+activate Repo
+Repo -> DB : 8. Check Existing Gym Record
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Result
+deactivate Repo
+
+alt [Existing Record Found (EX-01)]
+    Service -> Repo : 11. updateGymInfo(existing.id, data)
+    activate Repo
+    Repo -> DB : 12. Execute UPDATE gym_information
+    activate DB
+    DB --> Repo : 13. Return Updated Record
+    deactivate DB
+    Repo --> Service : 14. Return Record
+    deactivate Repo
+
+else [No Existing Record (Initial Setup)]
+    Service -> Repo : 15. createGymInfo(data)
+    activate Repo
+    Repo -> DB : 16. Execute INSERT gym_information
+    activate DB
+    DB --> Repo : 17. Return Created Record
+    deactivate DB
+    Repo --> Service : 18. Return Record
+    deactivate Repo
+end
+
+Service -> Service : 19. Log Audit Trail (BR-072)
+activate Service
+deactivate Service
+
+Service --> Controller : 20. Return GymInfoActionResponseDto
+deactivate Service
+Controller --> Boundary : 21. Return 201 Created (GymInfoActionResponseDto)
+deactivate Controller
+
+Boundary --> Admin : 22. Display Success Toast Notification
+deactivate Boundary
+deactivate Admin
+
+@enduml
