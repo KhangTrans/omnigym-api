@@ -38,7 +38,8 @@ export class CustomerAvailabilitiesController {
   @Roles(Role.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem danh sách khung giờ rảnh của tôi (UC-14.2: Get Member Availability)',
+    summary:
+      'Xem danh sách khung giờ rảnh của tôi (UC-14.2: Get Member Availability)',
     description:
       'Hội viên tra cứu tối đa 3 khung giờ rảnh ưu tiên đã thiết lập trong tuần kèm ghi chú và trạng thái kích hoạt.',
   })
@@ -68,7 +69,8 @@ export class CustomerAvailabilitiesController {
   @Roles(Role.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Thiết lập khung giờ rảnh trong tuần (UC-14.2: Set Member Availability)',
+    summary:
+      'Thiết lập khung giờ rảnh trong tuần (UC-14.2: Set Member Availability)',
     description:
       'Hội viên thiết lập tối đa 3 khung giờ rảnh ưu tiên trong tuần. Hệ thống kiểm tra quy tắc BR-020 (tối đa 3 slot), BR-021 (không trùng ca tập PT đã lên lịch) và lưu vết đồng bộ.',
   })

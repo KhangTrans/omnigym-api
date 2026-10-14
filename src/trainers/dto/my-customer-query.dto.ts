@@ -11,7 +11,8 @@ export class MyCustomerQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo trạng thái gói tập (ACTIVE, EXPIRED, CANCELLED, PENDING, ALL)',
+    description:
+      'Lọc theo trạng thái gói tập (ACTIVE, EXPIRED, CANCELLED, PENDING, ALL)',
     example: 'ACTIVE',
     default: 'ALL',
   })

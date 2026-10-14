@@ -120,7 +120,10 @@ export class CustomerSummaryStatsDto {
   @ApiProperty({ description: 'Tổng số tài khoản khách hàng', example: 20 })
   total: number;
 
-  @ApiProperty({ description: 'Số lượng khách hàng đang hoạt động', example: 18 })
+  @ApiProperty({
+    description: 'Số lượng khách hàng đang hoạt động',
+    example: 18,
+  })
   active: number;
 
   @ApiProperty({ description: 'Số lượng khách hàng đã bị khóa', example: 2 })

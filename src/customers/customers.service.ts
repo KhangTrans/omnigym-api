@@ -32,7 +32,9 @@ export class CustomersService {
    * - Phân trang an toàn
    * - Che giấu trường nhạy cảm passwordHash (BR-083, BR-084)
    */
-  async getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto> {
+  async getCustomerList(
+    query: CustomerQueryDto,
+  ): Promise<CustomerListResponseDto> {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
@@ -128,7 +130,8 @@ export class CustomersService {
 
     // Mapping dữ liệu DTO
     const data: CustomerListItemDto[] = customers.map((cus) => {
-      const lockReason = lockReasonMap.get(cus.id) || (cus.accounts as any).lockReason || null;
+      const lockReason =
+        lockReasonMap.get(cus.id) || (cus.accounts as any).lockReason || null;
       return {
         cus_id: cus.id,
         customerCode: cus.customerCode,
@@ -222,7 +225,7 @@ export class CustomersService {
     // 4. Cập nhật trạng thái tài khoản và lý do trong Database (bảng accounts)
     const newLockReason =
       nextStatus === account_status_enum.LOCKED
-        ? (dto?.reason?.trim() || 'Vi phạm điều khoản / chính sách hệ thống')
+        ? dto?.reason?.trim() || 'Vi phạm điều khoản / chính sách hệ thống'
         : null; // Mở khóa thì xóa lý do khóa
 
     try {
@@ -249,7 +252,8 @@ export class CustomersService {
       await this.redisService.del(redisRefreshKey);
     }
 
-    const actionText = nextStatus === account_status_enum.ACTIVE ? 'Mở khóa' : 'Khóa';
+    const actionText =
+      nextStatus === account_status_enum.ACTIVE ? 'Mở khóa' : 'Khóa';
     this.logger.log(
       `[UC-60.2 Audit Log] Admin (${currentAdminId}) đã ${actionText} tài khoản khách hàng ${customer.fullName} (${customer.customerCode}). Lý do: ${newLockReason || 'Không có'}`,
     );

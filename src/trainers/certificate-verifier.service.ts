@@ -3,7 +3,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const sharpModule = require('sharp');
-const sharp = typeof sharpModule === 'function' ? sharpModule : sharpModule.default;
+const sharp =
+  typeof sharpModule === 'function' ? sharpModule : sharpModule.default;
 import { ImageAnnotatorClient } from '@google-cloud/vision';
 import { PreCheckCertificateResponseDto } from './dto/pre-check-certificate.dto';
 
@@ -23,7 +24,10 @@ export class CertificateVerifierService {
         path.resolve(process.cwd(), 'google-vision-key.json'),
         path.resolve(process.cwd(), 'omnigym-api', 'google-vision-key.json'),
         path.resolve(__dirname, '../../../google-vision-key.json'),
-        path.resolve(__dirname, '../../../../omnigym-api/google-vision-key.json'),
+        path.resolve(
+          __dirname,
+          '../../../../omnigym-api/google-vision-key.json',
+        ),
       ].filter(Boolean) as string[];
 
       let resolvedKeyPath: string | null = null;
@@ -81,7 +85,9 @@ export class CertificateVerifierService {
       width = metadata.width || 0;
       height = metadata.height || 0;
     } catch (sharpErr: any) {
-      this.logger.error(`[Sharp] Không thể giải mã tệp ảnh: ${sharpErr.message}`);
+      this.logger.error(
+        `[Sharp] Không thể giải mã tệp ảnh: ${sharpErr.message}`,
+      );
       throw new BadRequestException(
         'Định dạng tệp không được hỗ trợ hoặc tệp ảnh bị hỏng.',
       );
@@ -130,7 +136,9 @@ export class CertificateVerifierService {
       colorVariance = sampledCount > 0 ? totalDiff / sampledCount : 0;
     } catch (colorErr: any) {
       this.logger.error(`[Sharp] Lỗi phân tích màu sắc: ${colorErr.message}`);
-      throw new BadRequestException('Không thể phân tích dữ liệu màu sắc của ảnh.');
+      throw new BadRequestException(
+        'Không thể phân tích dữ liệu màu sắc của ảnh.',
+      );
     }
 
     // Ngưỡng chênh lệch màu < 12.0 -> Ảnh là scan xám, photo đen trắng hoặc photocopy

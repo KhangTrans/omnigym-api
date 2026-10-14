@@ -67,11 +67,13 @@ export class ManagersController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
+    description:
+      'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
   })
   @ApiResponse({
     status: 409,
-    description: 'Email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03: Conflict).',
+    description:
+      'Email hoặc số điện thoại đã tồn tại trong hệ thống (EX-03: Conflict).',
   })
   async createManager(
     @Body() createManagerDto: CreateManagerDto,
@@ -103,7 +105,8 @@ export class ManagersController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
+    description:
+      'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
   })
   async getManagerList(
     @Query() query: ManagerQueryDto,
@@ -173,7 +176,8 @@ export class ManagersController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
+    description:
+      'Không có quyền truy cập, yêu cầu vai trò SYSTEM_ADMIN (EX-01: Forbidden).',
   })
   @ApiResponse({
     status: 404,
@@ -181,7 +185,8 @@ export class ManagersController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Email, số điện thoại hoặc mã quản lý bị trùng lặp (EX-03: Conflict).',
+    description:
+      'Email, số điện thoại hoặc mã quản lý bị trùng lặp (EX-03: Conflict).',
   })
   async updateManager(
     @Param('id', ParseUUIDPipe) id: string,

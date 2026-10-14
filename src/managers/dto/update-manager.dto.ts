@@ -57,7 +57,8 @@ export class UpdateManagerDto {
   @IsString({ message: 'Mã quản lý phải là chuỗi ký tự.' })
   @MaxLength(50, { message: 'Mã quản lý không được vượt quá 50 ký tự.' })
   @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: 'Mã quản lý chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
+    message:
+      'Mã quản lý chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
   })
   managerCode?: string;
 
@@ -67,7 +68,9 @@ export class UpdateManagerDto {
     example: gender_enum.MALE,
   })
   @IsOptional()
-  @IsEnum(gender_enum, { message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).' })
+  @IsEnum(gender_enum, {
+    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+  })
   gender?: gender_enum;
 
   @ApiPropertyOptional({

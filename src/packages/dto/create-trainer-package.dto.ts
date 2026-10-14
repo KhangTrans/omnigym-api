@@ -30,7 +30,10 @@ export class CreateTrainerPackageDto {
     description: 'Giá niêm yết trọn gói',
     example: 10800000,
   })
-  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Giá gói phải là định dạng số hợp lệ.' })
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'Giá gói phải là định dạng số hợp lệ.' },
+  )
   @IsPositive({ message: 'Giá gói tập phải lớn hơn 0 VNĐ' })
   price: number;
 
@@ -58,7 +61,8 @@ export class CreateTrainerPackageDto {
   })
   @IsOptional()
   @IsEnum(trainer_tier_enum, {
-    message: 'Cấp bậc HLV phải là một trong các giá trị: ALL, JUNIOR, SENIOR, MASTER.',
+    message:
+      'Cấp bậc HLV phải là một trong các giá trị: ALL, JUNIOR, SENIOR, MASTER.',
   })
   trainerTier?: trainer_tier_enum = trainer_tier_enum.ALL;
 
@@ -73,7 +77,8 @@ export class CreateTrainerPackageDto {
 
   @ApiPropertyOptional({
     description: 'Mô tả chi tiết mục tiêu, giáo án và đối tượng của gói PT',
-    example: 'Gói huấn luyện cá nhân 1:1 tập trung siết cơ, giảm mỡ cùng HLV chuyên nghiệp.',
+    example:
+      'Gói huấn luyện cá nhân 1:1 tập trung siết cơ, giảm mỡ cùng HLV chuyên nghiệp.',
   })
   @IsOptional()
   @IsString({ message: 'Mô tả gói tập phải là chuỗi ký tự.' })

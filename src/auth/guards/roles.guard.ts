@@ -47,9 +47,7 @@ export class RolesGuard implements CanActivate {
     const isSystemAdmin =
       userRoles.includes(Role.SYSTEM_ADMIN) || userRoles.includes('ADMIN');
     const isAdministrativeRoute = requiredRoles.some((role) =>
-      [Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF].includes(
-        role as Role,
-      ),
+      [Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF].includes(role),
     );
 
     // Kiểm tra xem user có ít nhất một trong các role yêu cầu hay không

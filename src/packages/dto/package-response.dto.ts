@@ -77,7 +77,8 @@ export class PackageResponseDto {
   benefits?: string[];
 
   @ApiPropertyOptional({
-    description: 'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
+    description:
+      'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
     type: [String],
     example: [
       'Khu tạ tự do (Free Weights Zone)',

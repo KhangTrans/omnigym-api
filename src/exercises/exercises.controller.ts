@@ -177,7 +177,8 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+    description:
+      'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
   })
   @ApiResponse({
     status: 401,
@@ -185,7 +186,8 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền thực hiện (Yêu cầu quyền Huấn luyện viên - Trainer).',
+    description:
+      'Không có quyền thực hiện (Yêu cầu quyền Huấn luyện viên - Trainer).',
   })
   async createCustomExercise(
     @Body() dto: CreateExerciseDto,
