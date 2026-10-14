@@ -82,7 +82,7 @@ class Trainer <<Model>> {
     +id: String
     +fullName: String
     +specialization: String
-    +experience_years: Int
+    +trainer_tier: trainer_tier_enum
     +bio: String
     +identity_number: String
     +identity_card_front: String
@@ -110,7 +110,7 @@ class RegisterTrainerDto <<DTO>> {
     +password: string
     +otp?: string
     +specialization?: string
-    +experience_years?: number
+    +trainer_tier?: trainer_tier_enum
     +bio?: string
     +avatarUrl?: string
     +identity_number?: string

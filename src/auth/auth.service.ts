@@ -956,7 +956,13 @@ export class AuthService {
     } else if (account.trainers) {
       specificData = {
         specialization: account.trainers.specialization || null,
-        experience_years: account.trainers.experience_years || 0,
+        trainer_tier: account.trainers.trainerTier,
+        experience_years:
+          account.trainers.trainerTier === 'MASTER'
+            ? 7
+            : account.trainers.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
         bio: account.trainers.bio || null,
         ratingAvg: account.trainers.ratingAvg
           ? Number(account.trainers.ratingAvg)

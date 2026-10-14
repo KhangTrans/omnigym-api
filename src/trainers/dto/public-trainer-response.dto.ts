@@ -39,11 +39,17 @@ export class PublicTrainerResponseDto {
   })
   specialization!: string;
 
-  @ApiProperty({
-    description: 'Số năm kinh nghiệm huấn luyện thực chiến',
+  @ApiPropertyOptional({
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
+    example: 'MASTER',
+  })
+  trainerTier?: string;
+
+  @ApiPropertyOptional({
+    description: 'Số năm kinh nghiệm huấn luyện thực chiến (tương thích cũ)',
     example: 9,
   })
-  experienceYears!: number;
+  experienceYears?: number;
 
   @ApiProperty({
     description: 'Điểm đánh giá sao trung bình (thang điểm 5.0)',

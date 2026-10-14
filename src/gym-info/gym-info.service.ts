@@ -69,9 +69,13 @@ export class GymInfoService {
           name: t.fullName,
           role: t.specialization || null,
           rating: t.ratingAvg ? String(t.ratingAvg) : null,
-          exp: t.experience_years
-            ? `${t.experience_years} năm kinh nghiệm`
-            : null,
+          exp:
+            t.trainerTier === 'MASTER'
+              ? 'Master Trainer (Trên 5 năm)'
+              : t.trainerTier === 'SENIOR'
+              ? 'Senior Trainer (2 - 5 năm)'
+              : 'Junior Trainer',
+          trainerTier: t.trainerTier,
           avatarUrl: t.accounts?.avatarUrl || null,
           email: t.accounts?.email || null,
           phone: t.accounts?.phone || null,

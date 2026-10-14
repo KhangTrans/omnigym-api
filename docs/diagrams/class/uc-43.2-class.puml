@@ -53,7 +53,7 @@ class Trainer {
     +id: string
     +fullName: string
     +specialization: string
-    +experience_years: number
+    +trainer_tier: TrainerTier
     +bio: string
     +approval_status: TrainerStatus
     +ratingAvg: number
