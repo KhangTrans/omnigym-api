@@ -5,78 +5,76 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS UI PAGES & COMPONENTS ---
 class TrainerProfilePage {
-    profile: TrainerProfileData
-    selectedCert: TrainerCertificateDto
-    loading: boolean
-    error: string
-    lightboxImage: Object
-    handleViewCertDetail(cert: TrainerCertificateDto): void
-    closeCertModal(): void
-    setLightboxImage(image: Object): void
+    -selectedCert: TrainerCertificateDto
+    -loading: boolean
+    -error: string
+    +handleViewCertDetail(cert: TrainerCertificateDto): void
+    +closeCertModal(): void
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
-    trainersController: TrainersController
-    getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+    -trainersController: TrainersController
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    trainersService: TrainersService
-    getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+    -trainersService: TrainersService
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    trainerRepository: TrainerRepository
-    logger: Logger
-    getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+    -trainerRepository: TrainerRepository
+    -logger: Logger
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    prisma: PrismaService
-    findCertificateById(certId: string): Promise<TrainerCertificate | null>
+    -prisma: PrismaService
+    +findCertificateById(certId: string): Promise<TrainerCertificate | null>
 }
 
 ' --- DTOs ---
 class TrainerCertificateDto <<DTO>> {
-    id: String
-    name: String
-    issuer: String
-    certificateUrl: String
-    issueDate: Date
-    expiryDate: Date
-    status: String
-    reviewedBy: String
+    +id: String
+    +name: String
+    +issuer: String
+    +certificateUrl: String
+    +issueDate: Date
+    +expiryDate: Date
+    +status: String
+    +reviewedBy: String
 }
 
 ' --- MODELS ---
 class Trainer <<Model>> {
-    id: String
-    fullName: String
+    +id: String
+    +fullName: String
 }
 
 class TrainerCertificate <<Model>> {
-    id: String
-    trainerId: String
-    certificate_name: String
-    issuingOrg: String
-    certificate_url: String
-    issueDate: DateTime
-    expiryDate: DateTime
-    status: cert_status_enum
-    reviewedBy: String
+    +id: String
+    +trainerId: String
+    +certificate_name: String
+    +issuingOrg: String
+    +certificate_url: String
+    +issueDate: DateTime
+    +expiryDate: DateTime
+    +status: cert_status_enum
+    +mgr_id: String
 }
 
 class Manager <<Model>> {
-    id: String
-    fullName: String
-    phone: String
+    +mgr_id: String
+    +fullName: String
+    +managerCode: String
 }
 
 enum cert_status_enum {
@@ -93,8 +91,8 @@ TrainersService --> TrainerRepository
 TrainerRepository --> TrainerCertificate
 TrainerRepository --> Manager
 
-Trainer "1" -- "0..*" TrainerCertificate
-TrainerCertificate "0..*" -- "0..1" Manager
+Trainer *-- TrainerCertificate
+Manager -- TrainerCertificate
 
 TrainerCertificate ..> cert_status_enum
 

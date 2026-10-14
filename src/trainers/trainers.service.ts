@@ -14,6 +14,7 @@ import {
   account_status_enum,
   cert_status_enum,
   trainer_status_enum,
+  trainer_tier_enum,
   customer_package_status_enum,
   package_type_enum,
   session_status_enum,
@@ -101,7 +102,6 @@ export class TrainersService {
       trainer,
       completedSessions,
       activePackages,
-      rawPackages,
       totalReviews,
     ] = await Promise.all([
       this.prisma.trainer.findFirst({
@@ -160,13 +160,6 @@ export class TrainersService {
           cus_id: true,
         },
       }),
-      this.prisma.package.findMany({
-        where: {
-          type: package_type_enum.PT,
-          isActive: true,
-        },
-        orderBy: { price: 'asc' },
-      }),
       this.prisma.trainerReview.count({
         where: { trainerId },
       }),
@@ -177,6 +170,20 @@ export class TrainersService {
         `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' hoặc HLV đã ngừng hoạt động (EX-01).`,
       );
     }
+
+    // Lọc gói tập PT theo đúng cấp bậc của HLV (hoặc gói áp dụng ALL)
+    const trainerTier = trainer.trainerTier || trainer_tier_enum.JUNIOR;
+    const rawPackages = await this.prisma.package.findMany({
+      where: {
+        type: package_type_enum.PT,
+        isActive: true,
+        OR: [
+          { trainerTier },
+          { trainerTier: trainer_tier_enum.ALL },
+        ],
+      },
+      orderBy: { price: 'asc' },
+    });
 
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
     const activeClientsCount = uniqueClients.size || 5;
@@ -223,7 +230,13 @@ export class TrainersService {
       avatarUrl: trainer.accounts?.avatarUrl || null,
       specialization:
         trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
-      experienceYears: trainer.experience_years ?? 4,
+      experienceYears:
+        trainer.trainerTier === 'MASTER'
+          ? 7
+          : trainer.trainerTier === 'SENIOR'
+          ? 3
+          : 1,
+      trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio:
         trainer.bio ||
         'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
@@ -372,7 +385,13 @@ export class TrainersService {
       identityCardBack: trainer.identity_card_back || null,
       specialization:
         trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
-      experienceYears: trainer.experience_years ?? 0,
+      experienceYears:
+        trainer.trainerTier === 'MASTER'
+          ? 7
+          : trainer.trainerTier === 'SENIOR'
+          ? 3
+          : 1,
+      trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio:
         trainer.bio ||
         'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
@@ -785,11 +804,16 @@ export class TrainersService {
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
     const activeClientsCount = uniqueClients.size;
 
-    // Gói tập PT mở bán
+    // Gói tập PT mở bán lọc theo cấp bậc của HLV (hoặc gói áp dụng ALL)
+    const trainerTier = trainer.trainerTier || trainer_tier_enum.JUNIOR;
     const rawPackages = await this.prisma.package.findMany({
       where: {
         type: package_type_enum.PT,
         isActive: true,
+        OR: [
+          { trainerTier },
+          { trainerTier: trainer_tier_enum.ALL },
+        ],
       },
       orderBy: { price: 'asc' },
     });
@@ -827,7 +851,13 @@ export class TrainersService {
       identityCardFront: trainer.identity_card_front || null,
       identityCardBack: trainer.identity_card_back || null,
       specialization: trainer.specialization || null,
-      experienceYears: trainer.experience_years ?? 0,
+      experienceYears:
+        trainer.trainerTier === 'MASTER'
+          ? 7
+          : trainer.trainerTier === 'SENIOR'
+          ? 3
+          : 1,
+      trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio: trainer.bio || null,
       approvalStatus: trainer.approval_status,
       ratingAvg: Math.round(ratingAvg * 10) / 10,
@@ -896,7 +926,7 @@ export class TrainersService {
     const direction = query.sortOrder === SortOrder.ASC ? 'asc' : 'desc';
 
     if (query.sortBy === TrainerSortBy.EXPERIENCE) {
-      orderByClause = { experience_years: direction };
+      orderByClause = { trainerTier: direction };
     } else if (query.sortBy === TrainerSortBy.NAME) {
       orderByClause = { fullName: direction };
     } else {
@@ -935,7 +965,13 @@ export class TrainersService {
         fullName: t.fullName,
         avatarUrl: t.accounts?.avatarUrl || null,
         specialization: t.specialization || 'Huấn luyện thể hình toàn diện',
-        experienceYears: t.experience_years ?? 3,
+        experienceYears:
+          t.trainerTier === 'MASTER'
+            ? 7
+            : t.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
+        trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         totalReviews: t._count?.reviews ?? 0,
         bio: t.bio,
@@ -1015,7 +1051,7 @@ export class TrainersService {
     if (query.sortBy === AdminTrainerSortBy.RATING) {
       orderBy = { ratingAvg: direction };
     } else if (query.sortBy === AdminTrainerSortBy.EXPERIENCE) {
-      orderBy = { experience_years: direction };
+      orderBy = { trainerTier: direction };
     } else if (query.sortBy === AdminTrainerSortBy.NAME) {
       orderBy = { fullName: direction };
     } else if (query.sortBy === AdminTrainerSortBy.CREATED_AT) {
@@ -1120,7 +1156,13 @@ export class TrainersService {
         phone: t.accounts?.phone || 'Chưa cập nhật',
         avatarUrl: t.accounts?.avatarUrl || null,
         specialization: t.specialization || 'Huấn luyện thể hình cá nhân',
-        experienceYears: t.experience_years ?? 0,
+        experienceYears:
+          t.trainerTier === 'MASTER'
+            ? 7
+            : t.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
+        trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         activeClients,
         completedSessions,
@@ -1411,13 +1453,21 @@ export class TrainersService {
         },
       });
 
+      // Xác định tier của Trainer
+      let finalTier = dto.trainer_tier || trainer_tier_enum.JUNIOR;
+      if (!dto.trainer_tier && dto.experience_years) {
+        if (dto.experience_years >= 7) finalTier = trainer_tier_enum.MASTER;
+        else if (dto.experience_years >= 3) finalTier = trainer_tier_enum.SENIOR;
+        else finalTier = trainer_tier_enum.JUNIOR;
+      }
+
       // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
       const trainer = await tx.trainer.create({
         data: {
           id: account.id,
           fullName: dto.fullName.trim(),
           specialization: dto.specialization ? dto.specialization.trim() : null,
-          experience_years: dto.experience_years ?? 0,
+          trainerTier: finalTier,
           bio: dto.bio ? dto.bio.trim() : null,
           identity_number: dto.identity_number
             ? dto.identity_number.trim()
@@ -1478,6 +1528,7 @@ export class TrainersService {
         identity_card_front: result.trainer.identity_card_front,
         identity_card_back: result.trainer.identity_card_back,
         approval_status: result.trainer.approval_status,
+        trainer_tier: result.trainer.trainerTier,
         certificatesCount: result.certificatesCount,
       },
     };

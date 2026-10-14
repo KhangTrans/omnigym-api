@@ -62,9 +62,9 @@ async function seedAccounts() {
     );
     const trainerId = trainerRes.rows[0].acc_id;
     await pool.query(
-      `INSERT INTO trainers (trn_id, full_name, specialization, experience_years, bio, approval_status, rating_avg)
-       VALUES ($1, 'Master PT Lê Minh Tú', 'Hypertrophy Tăng Cơ & Sức Mạnh', 9, 'Tốt nghiệp chuyên ngành Giáo dục Thể chất, sở hữu chứng chỉ NASM quốc tế. Master Tú đã đào tạo hơn 600 học viên đạt mục tiêu thể hình.', 'APPROVED', 5.0)
-       ON CONFLICT (trn_id) DO UPDATE SET full_name = 'Master PT Lê Minh Tú', specialization = 'Hypertrophy Tăng Cơ & Sức Mạnh', approval_status = 'APPROVED';`,
+      `INSERT INTO trainers (trn_id, full_name, specialization, trainer_tier, bio, approval_status, rating_avg)
+       VALUES ($1, 'Master PT Lê Minh Tú', 'Hypertrophy Tăng Cơ & Sức Mạnh', 'MASTER'::trainer_tier_enum, 'Tốt nghiệp chuyên ngành Giáo dục Thể chất, sở hữu chứng chỉ NASM quốc tế. Master Tú đã đào tạo hơn 600 học viên đạt mục tiêu thể hình.', 'APPROVED', 5.0)
+       ON CONFLICT (trn_id) DO UPDATE SET full_name = 'Master PT Lê Minh Tú', specialization = 'Hypertrophy Tăng Cơ & Sức Mạnh', trainer_tier = 'MASTER'::trainer_tier_enum, approval_status = 'APPROVED';`,
       [trainerId],
     );
     console.log('✅ Trainer: trainer@omnigym.com | Password: Password123@');

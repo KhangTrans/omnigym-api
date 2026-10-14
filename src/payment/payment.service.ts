@@ -602,7 +602,13 @@ export class PaymentService {
               ratingAvg: cp.trainers.ratingAvg
                 ? Number(cp.trainers.ratingAvg)
                 : 5.0,
-              experienceYears: cp.trainers.experience_years || 0,
+              experienceYears:
+                cp.trainers.trainerTier === 'MASTER'
+                  ? 7
+                  : cp.trainers.trainerTier === 'SENIOR'
+                  ? 3
+                  : 1,
+              trainerTier: cp.trainers.trainerTier,
               avatarUrl: cp.trainers.accounts?.avatarUrl || null,
               phone: cp.trainers.accounts?.phone || null,
             }

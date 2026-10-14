@@ -97,6 +97,12 @@ export class TrainerProfileResponseDto {
   experienceYears: number;
 
   @ApiProperty({
+    example: 'JUNIOR',
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
+  })
+  trainerTier: string;
+
+  @ApiProperty({
     example:
       'Hơn 4 năm kinh nghiệm huấn luyện cá nhân và phục hồi cơ xương khớp. Cam kết đồng hành cùng học viên đạt mục tiêu.',
   })
