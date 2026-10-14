@@ -890,6 +890,58 @@ export class AuthService {
         };
       }
 
+      // Lấy thông tin gói tập hiện tại & tổng số buổi check-in
+      const activePackageRecord = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: account.customers.id,
+          status: 'ACTIVE',
+          end_date: { gte: new Date() },
+        },
+        include: {
+          packages: true,
+        },
+        orderBy: { end_date: 'desc' },
+      });
+
+      const totalCheckIns = await this.prisma.checkInLog.count({
+        where: {
+          customerId: account.customers.id,
+          status: 'SUCCESS',
+        },
+      });
+
+      let activePackage = {
+        hasActivePackage: false,
+        packageName: null as string | null,
+        tier: null as string | null,
+        startDate: null as string | null,
+        endDate: null as string | null,
+        remainingDays: null as number | null,
+        totalSessions: 0,
+        remainingSessions: 0,
+        totalCheckIns,
+      };
+
+      if (activePackageRecord) {
+        const today = new Date();
+        const end = new Date(activePackageRecord.end_date);
+        const remainingDays = Math.max(
+          0,
+          Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+        );
+        activePackage = {
+          hasActivePackage: true,
+          packageName: activePackageRecord.packages?.name || 'Gói Hội Viên',
+          tier: (activePackageRecord.packages?.type as string) || 'MEMBERSHIP',
+          startDate: activePackageRecord.start_date.toISOString().split('T')[0],
+          endDate: activePackageRecord.end_date.toISOString().split('T')[0],
+          remainingDays,
+          totalSessions: activePackageRecord.total_sessions || 0,
+          remainingSessions: activePackageRecord.remaining_sessions || 0,
+          totalCheckIns,
+        };
+      }
+
       specificData = {
         gender: account.customers.gender,
         dob: account.customers.dob
@@ -899,6 +951,7 @@ export class AuthService {
         health_notes: account.customers.health_notes || null,
         customerCode: account.customers.customerCode,
         latestBodyMetric,
+        activePackage,
       };
     } else if (account.trainers) {
       specificData = {

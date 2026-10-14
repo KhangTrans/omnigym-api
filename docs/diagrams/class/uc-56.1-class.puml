@@ -5,70 +5,65 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class FacilityListPage {
-    -facilities: FacilityItem[]
-    -totalCount: number
-    -selectedCategory: string
-    -selectedStatus: string
-    +fetchFacilities(): Promise<void>
-    +handleFilterChange(): void
-    +handlePageChange(page: number): void
-}
-
-' --- ROUTERS ---
-class FacilitiesRouter <<Router>> {
-    -_facilitiesController: FacilitiesController
-    +getFacilities(req: Request, res: Response): Promise<void>
+    facilities: FacilityItem[]
+    totalCount: number
+    selectedCategory: string
+    selectedStatus: string
+    fetchFacilities(): Promise<void>
+    handleFilterChange(): void
+    handlePageChange(page: number): void
 }
 
 ' --- CONTROLLERS ---
 class FacilitiesController <<Controller>> {
-    -_facilitiesService: FacilitiesService
-    +getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
+    _facilitiesService: FacilitiesService
+    getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
 }
 
 ' --- SERVICES ---
 class FacilitiesService <<Service>> {
-    -_facilityRepository: FacilityRepository
-    +getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
+    _facilityRepository: FacilityRepository
+    getFacilities(query: FacilityQueryDto): Promise<FacilityListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class FacilityRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findMany(options: object): Promise<any>
-    +count(where: object): Promise<number>
+    _prisma: PrismaService
+    findMany(options: object): Promise<any>
+    count(where: object): Promise<number>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class FacilityQueryDto <<DTO>> {
-    +search?: string
-    +category?: string
-    +status?: string
-    +page?: number
-    +limit?: number
-    +sortBy?: string
-    +sortOrder?: string
+    search?: string
+    category?: string
+    status?: string
+    page?: number
+    limit?: number
+    sortBy?: string
+    sortOrder?: string
 }
 
 class FacilityItemDto <<DTO>> {
-    +id: string
-    +name: string
-    +category: string
-    +serialNumber: string
-    +status: string
-    +location: string
-    +nextMaintenanceDate: Date
+    id: string
+    name: string
+    category: string
+    serialNumber: string
+    status: string
+    location: string
+    nextMaintenanceDate: Date
 }
 
 class FacilityListResponseDto <<DTO>> {
-    +items: FacilityItemDto[]
-    +total: number
-    +page: number
-    +limit: number
-    +stats: object
+    items: FacilityItemDto[]
+    total: number
+    page: number
+    limit: number
+    stats: object
 }
 
 ' --- ENUMS ---
@@ -88,16 +83,14 @@ enum FacilityStatus <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-FacilityListPage ..> FacilitiesRouter : calls GET /api/facilities
-FacilitiesRouter --> FacilitiesController : invokes
+FacilityListPage ..> FacilitiesController : invokes GET /api/facilities
 FacilitiesController --> FacilitiesService : delegates
 FacilitiesService --> FacilityRepository : queries DB
 
-FacilitiesRouter ..> FacilityQueryDto
-FacilitiesController ..> FacilityQueryDto
-FacilitiesController ..> FacilityListResponseDto
-FacilitiesService ..> FacilityQueryDto
-FacilitiesService ..> FacilityListResponseDto
+FacilitiesController ..> FacilityQueryDto : validates
+FacilitiesController ..> FacilityListResponseDto : returns
+FacilitiesService ..> FacilityQueryDto : receives
+FacilitiesService ..> FacilityListResponseDto : maps & returns
 FacilityListResponseDto *-- "0..*" FacilityItemDto
 
 @enduml

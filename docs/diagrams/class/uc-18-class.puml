@@ -1,0 +1,73 @@
+@startuml uc_18_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class PackageDetailPage {
+    packageId: string
+    isCheckingOut: boolean
+    checkoutError: string
+    showCheckoutModal: boolean
+    handleProceedToPayment(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    _paymentService: PaymentService
+    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    _paymentRepository: PaymentRepository
+    _payOS: PayOS
+    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+}
+
+' --- REPOSITORIES ---
+class PaymentRepository <<Repository>> {
+    _prisma: PrismaService
+    createCustomerPackageAndTransaction(data: any): Promise<any>
+    cancelCustomerPackageAndTransaction(orderCode: number): Promise<any>
+    updateTransactionRef(payId: string, paymentLinkId: string): Promise<any>
+}
+
+' --- THIRD PARTY SERVICE ---
+class PayOS <<SDK>> {
+    clientId: string
+    apiKey: string
+    checksumKey: string
+    createPaymentLink(paymentData: object): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CheckoutMembershipDto <<DTO>> {
+    packageId: string
+    trainerId?: string
+    returnUrl?: string
+    cancelUrl?: string
+}
+
+class CheckoutResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- RELATIONSHIPS ---
+PackageDetailPage ..> PaymentController : invokes POST /api/payments/checkout-membership
+PaymentController --> PaymentService : delegates business logic
+PaymentService --> PaymentRepository : persists data
+PaymentService --> PayOS : integrates payment gateway
+
+PaymentController ..> CheckoutMembershipDto : validates
+PaymentController ..> CheckoutResponseDto : returns
+PaymentService ..> CheckoutMembershipDto : receives
+PaymentService ..> CheckoutResponseDto : maps & returns
+
+@enduml

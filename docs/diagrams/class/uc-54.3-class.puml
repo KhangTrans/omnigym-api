@@ -6,42 +6,42 @@ skinparam shadowing false
 
 ' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
 class AdminStaffPage <<Next.js Page>> {
-    -staffList: Staff[]
-    -viewMode: "table" | "grid"
-    -search: string
-    -statusFilter: string
-    -currentPage: number
-    -stats: StaffStats
-    +handleOpenEdit(staff: Staff): void
-    +handleOpenToggleStatus(staff: Staff): void
-    +fetchStaffList(): Promise<void>
+    staffList: Staff[]
+    viewMode: "table" | "grid"
+    search: string
+    statusFilter: string
+    currentPage: number
+    stats: StaffStats
+    handleOpenEdit(staff: Staff): void
+    handleOpenToggleStatus(staff: Staff): void
+    fetchStaffList(): Promise<void>
 }
 
 class StaffStatusModal <<React Component>> {
-    -staff: Staff
-    -isLocking: boolean
-    +handleConfirm(): void
+    staff: Staff
+    isLocking: boolean
+    handleConfirm(): void
 }
 
 AdminStaffPage ..> StaffStatusModal : opens
 
 ' --- API CONTROLLER & ROUTER LAYER ---
 class StaffController <<Controller>> {
-    -staffService: StaffService
-    +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
-    +getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    staffService: StaffService
+    getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+    getStaffDetail(id: string): Promise<StaffDetailResponseDto>
 }
 
 class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
+    transform(value: any, metadata: ArgumentMetadata): any
 }
 
 StaffController ..> JwtAuthGuard : guarded by
@@ -50,47 +50,47 @@ StaffController ..> ValidationPipe : validates input
 
 ' --- DTO LAYER ---
 class StaffQueryDto <<DTO>> {
-    +page?: number = 1
-    +limit?: number = 10
-    +search?: string
-    +status?: AccountStatus | "ALL"
-    +sortBy?: string = "createdAt"
-    +sortOrder?: "asc" | "desc" = "desc"
+    page?: number = 1
+    limit?: number = 10
+    search?: string
+    status?: AccountStatus | "ALL"
+    sortBy?: string = "createdAt"
+    sortOrder?: "asc" | "desc" = "desc"
 }
 
 class StaffListItemDto <<DTO>> {
-    +staff_id: string
-    +staffCode: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +avatarUrl: string | null
-    +status: AccountStatus
-    +createdAt: Date
-    +currentShift: string
-    +checkInCount: number
+    staff_id: string
+    staffCode: string
+    fullName: string
+    email: string
+    phone: string
+    avatarUrl: string | null
+    status: AccountStatus
+    createdAt: Date
+    currentShift: string
+    checkInCount: number
 }
 
 class PaginationMetaDto <<DTO>> {
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
+    total: number
+    page: number
+    limit: number
+    totalPages: number
 }
 
 class StaffSummaryStatsDto <<DTO>> {
-    +total: number
-    +active: number
-    +unverified: number
-    +locked: number
+    total: number
+    active: number
+    unverified: number
+    locked: number
 }
 
 class StaffListResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: StaffListItemDto[]
-    +meta: PaginationMetaDto
-    +summaryStats: StaffSummaryStatsDto
+    statusCode: number
+    message: string
+    data: StaffListItemDto[]
+    meta: PaginationMetaDto
+    summaryStats: StaffSummaryStatsDto
 }
 
 StaffListResponseDto *-- StaffListItemDto
@@ -101,17 +101,17 @@ StaffController ..> StaffListResponseDto : produces
 
 ' --- SERVICE & DATABASE ACCESS LAYER ---
 class StaffService <<Service>> {
-    -prisma: PrismaService
-    -logger: Logger
-    +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
-    +getStaffDetail(id: string): Promise<StaffDetailResponseDto>
-    -resolveDefaultShift(role: string): string
+    prisma: PrismaService
+    logger: Logger
+    getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+    getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    resolveDefaultShift(role: string): string
 }
 
 class PrismaService <<Service>> {
-    +staff: any
-    +account: any
-    +checkInLog: any
+    staff: any
+    account: any
+    checkInLog: any
 }
 
 StaffController --> StaffService : delegates to
@@ -119,29 +119,29 @@ StaffService --> PrismaService : queries
 
 ' --- PRISMA ENTITIES & ENUMS (ISA INHERITANCE) ---
 class Account <<Prisma Entity>> {
-    +id: string (UUID) [PK]
-    +email: string [UQ]
-    +phone: string [UQ]
-    +passwordHash: string
-    +avatarUrl: string | null
-    +status: AccountStatus
-    +createdAt: DateTime
+    id: string (UUID) [PK]
+    email: string [UQ]
+    phone: string [UQ]
+    passwordHash: string
+    avatarUrl: string | null
+    status: AccountStatus
+    createdAt: DateTime
 }
 
 class Staff <<Prisma Entity>> {
-    +id: string (UUID) [PK, FK]
-    +fullName: string
-    +staffCode: string [UQ]
+    id: string (UUID) [PK, FK]
+    fullName: string
+    staffCode: string [UQ]
 }
 
 class CheckInLog <<Prisma Entity>> {
-    +chk_id: string (UUID) [PK]
-    +cus_id: string (UUID) [FK]
-    +staff_id: string (UUID) [FK, Nullable]
-    +checkInTime: DateTime
-    +checkOutTime: DateTime | null
-    +method: CheckInMethod
-    +status: CheckInStatus
+    chk_id: string (UUID) [PK]
+    cus_id: string (UUID) [FK]
+    staff_id: string (UUID) [FK, Nullable]
+    checkInTime: DateTime
+    checkOutTime: DateTime | null
+    method: CheckInMethod
+    status: CheckInStatus
 }
 
 enum AccountStatus <<Enum>> {

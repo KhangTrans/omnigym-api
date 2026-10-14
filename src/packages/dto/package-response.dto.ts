@@ -69,6 +69,17 @@ export class PackageResponseDto {
     ],
   })
   benefits?: string[];
+
+  @ApiPropertyOptional({
+    description: 'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
+    type: [String],
+    example: [
+      'Khu tạ tự do (Free Weights Zone)',
+      'Khu máy kháng lực chuyên sâu',
+      'Khu Cardio tim mạch cao cấp',
+    ],
+  })
+  facilityPrivileges?: string[];
 }
 
 export class PackagePolicyItemDto {
@@ -87,18 +98,6 @@ export class PackagePolicyItemDto {
 }
 
 export class PackageDetailResponseDto extends PackageResponseDto {
-  @ApiPropertyOptional({
-    description:
-      'Danh mục các khu vực tiện ích cơ sở vật chất phòng gym được sử dụng',
-    type: [String],
-    example: [
-      'Khu tạ tự do (Free Weights Zone)',
-      'Khu máy kháng lực chuyên sâu',
-      'Khu Cardio tim mạch cao cấp',
-    ],
-  })
-  facilityPrivileges?: string[];
-
   @ApiPropertyOptional({
     description: 'Các điều khoản, chính sách gia hạn, kích hoạt và bảo lưu thẻ',
     type: [PackagePolicyItemDto],

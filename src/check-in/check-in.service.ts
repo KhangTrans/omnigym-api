@@ -1,0 +1,731 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import * as QRCode from 'qrcode';
+import { PrismaService } from '../prisma/prisma.service';
+import { Role } from '../auth/enums/role.enum';
+import {
+  CHECK_IN_COOLDOWN_SECONDS,
+  IS_QR_STATIC,
+} from './check-in.constants';
+import {
+  CheckInCooldownDto,
+  DynamicQrResponseDto,
+} from './dto/dynamic-qr-response.dto';
+import { VerifyCheckInDto } from './dto/verify-check-in.dto';
+import { CheckInResultDto } from './dto/check-in-result.dto';
+import {
+  CheckInHistoryListResponseDto,
+  CheckInLogItemDto,
+  CheckInStatusResponseDto,
+} from './dto/check-in-history-response.dto';
+import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
+
+@Injectable()
+export class CheckInService {
+  private readonly logger = new Logger(CheckInService.name);
+  private readonly activeProcessingLocks = new Set<string>();
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * UC-21: Display Check-in QR (Customer)
+   * BR-031: Mã QR vào cửa của hội viên CỐ ĐỊNH, không tự động đổi mới (mã thẻ theo gói thành viên đã mua)
+   * BR-033: Giãn cách hai lần quét mã liên tiếp tối thiểu 5 phút chống quét hộ
+   */
+  async generateDynamicQr(customerId: string): Promise<DynamicQrResponseDto> {
+    this.logger.log(`[UC-21] Lấy mã QR cố định hội viên cho ID: ${customerId}`);
+
+    // 1. Tìm thông tin hội viên & tài khoản
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            email: true,
+            status: true,
+            avatarUrl: true,
+          },
+        },
+        customer_packages: {
+          where: {
+            status: 'ACTIVE',
+            end_date: { gte: new Date() },
+          },
+          include: {
+            packages: true,
+          },
+          orderBy: { end_date: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Không tìm thấy thông tin hội viên (EX-01)');
+    }
+
+    if (customer.accounts?.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản hội viên đang bị tạm khóa hoặc chưa kích hoạt, không thể lấy mã check-in.',
+      );
+    }
+
+    // 2. Kiểm tra gói tập hiện hữu (Hội viên hoặc PT)
+    const totalCheckIns = await this.prisma.checkInLog.count({
+      where: {
+        customerId: customer.id,
+        status: 'SUCCESS',
+      },
+    });
+
+    const currentPkg = customer.customer_packages?.[0];
+    let packageInfo = {
+      hasActivePackage: false,
+      packageName: null as string | null,
+      tier: null as string | null,
+      endDate: null as string | null,
+      remainingDays: null as number | null,
+      totalCheckIns,
+    };
+
+    if (currentPkg) {
+      const today = new Date();
+      const end = new Date(currentPkg.end_date);
+      const remainingDays = Math.max(
+        0,
+        Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+      );
+      packageInfo = {
+        hasActivePackage: true,
+        packageName: currentPkg.packages?.name || (currentPkg.packages?.type === 'PT' ? 'Gói Huấn Luyện Viên (PT)' : 'Gói Hội Viên'),
+        tier: (currentPkg.packages?.type as string) || 'ACTIVE',
+        endDate: currentPkg.end_date.toISOString().split('T')[0],
+        remainingDays,
+        totalCheckIns,
+      };
+    }
+
+    // 3. Kiểm tra điều kiện check-in trong ngày (mỗi tài khoản 1 lần/ngày)
+    let cooldownInfo = await this.calculateCooldown(customer.id);
+    if (!packageInfo.hasActivePackage) {
+      cooldownInfo = {
+        canCheckIn: false,
+        todayCheckedIn: cooldownInfo.todayCheckedIn,
+        remainingSeconds: 0,
+        lastCheckInTime: cooldownInfo.lastCheckInTime,
+        message: 'Bạn chưa có gói hội viên còn hiệu lực. Vui lòng đăng ký gói tập để vào phòng gym.',
+      };
+    }
+
+    // 4. BR-031: Tạo mã QR CỐ ĐỊNH chứa mã định danh hội viên theo gói đã mua (customerCode)
+    const qrPayload = customer.customerCode;
+
+    const qrCodeDataUrl = await QRCode.toDataURL(qrPayload, {
+      errorCorrectionLevel: 'H',
+      margin: 2,
+      width: 320,
+      color: {
+        dark: '#050b14',
+        light: '#ffffff',
+      },
+    });
+
+    return {
+      qrPayload,
+      qrCodeDataUrl,
+      isStatic: IS_QR_STATIC,
+      customer: {
+        customerId: customer.id,
+        customerCode: customer.customerCode,
+        fullName: customer.fullName,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+      },
+      activePackage: packageInfo,
+      cooldown: cooldownInfo,
+    };
+  }
+
+  /**
+   * Tính toán điều kiện check-in trong ngày (mỗi tài khoản chỉ được check-in 1 lần mỗi ngày)
+   */
+  async calculateCooldown(customerId: string): Promise<CheckInCooldownDto> {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const todayCheckIn = await this.prisma.checkInLog.findFirst({
+      where: {
+        customerId,
+        status: 'SUCCESS',
+        checkInTime: { gte: startOfDay },
+      },
+      orderBy: {
+        checkInTime: 'desc',
+      },
+    });
+
+    if (todayCheckIn) {
+      const timeStr = new Date(todayCheckIn.checkInTime).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return {
+        canCheckIn: false,
+        todayCheckedIn: true,
+        remainingSeconds: 0,
+        lastCheckInTime: todayCheckIn.checkInTime.toISOString(),
+        message: `Hội viên đã điểm danh hôm nay lúc ${timeStr}. Mỗi tài khoản chỉ được phép check-in 1 lần mỗi ngày.`,
+      };
+    }
+
+    const lastCheckIn = await this.prisma.checkInLog.findFirst({
+      where: {
+        customerId,
+        status: 'SUCCESS',
+      },
+      orderBy: {
+        checkInTime: 'desc',
+      },
+    });
+
+    return {
+      canCheckIn: true,
+      todayCheckedIn: false,
+      remainingSeconds: 0,
+      lastCheckInTime: lastCheckIn ? lastCheckIn.checkInTime.toISOString() : null,
+      message: 'Sẵn sàng check-in tại cổng hoặc quầy lễ tân (1 lượt/ngày)',
+    };
+  }
+
+  /**
+   * UC-23: Check-in / Verify QR Code
+   * Xác thực mã thẻ hội viên cố định (BR-031), kiểm tra gói tập (BR-032) và cooldown 5 phút (BR-033)
+   */
+  async verifyCheckIn(
+    dto: VerifyCheckInDto,
+    scannerUserId?: string,
+  ): Promise<CheckInResultDto> {
+    const { qrPayload } = dto;
+    const rawCode = (qrPayload || '').trim();
+
+    if (!rawCode) {
+      throw new BadRequestException('Mã QR không được để trống.');
+    }
+
+    // Trích xuất mã khách hàng (hỗ trợ cả mã thuần CUS-... hoặc tiền tố OGQR cũ)
+    let extractedCode = rawCode;
+    if (rawCode.startsWith('OGQR:v1:')) {
+      try {
+        const payloadBase64 = rawCode.substring('OGQR:v1:'.length).split('.')[0];
+        const json = JSON.parse(Buffer.from(payloadBase64, 'base64url').toString('utf8'));
+        if (json.code) extractedCode = json.code;
+      } catch {
+        // Fallback dùng nguyên chuỗi
+      }
+    }
+
+    // 1. Tìm thông tin hội viên trong cơ sở dữ liệu theo mã cố định (BR-031), ID, hoặc số điện thoại
+    const isUUID =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        extractedCode,
+      );
+
+    const orConditions: any[] = [
+      { customerCode: extractedCode },
+      { accounts: { phone: extractedCode } },
+      { accounts: { email: extractedCode } },
+    ];
+
+    if (isUUID) {
+      orConditions.push({ id: extractedCode });
+    }
+
+    const customer = await this.prisma.customer.findFirst({
+      where: {
+        OR: orConditions,
+      },
+      include: {
+        accounts: true,
+        customer_packages: {
+          where: {
+            status: 'ACTIVE',
+            end_date: { gte: new Date() },
+          },
+          include: {
+            packages: true,
+          },
+          orderBy: { end_date: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(
+        `Không tìm thấy hội viên với mã hoặc SĐT "${extractedCode}" trong hệ thống (EX-01).`,
+      );
+    }
+
+    if (customer.accounts?.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ.',
+      );
+    }
+
+    // 2. Kiểm tra điều kiện gói tập (Hội viên hoặc PT)
+    const currentPkg = customer.customer_packages?.[0];
+    if (!currentPkg) {
+      // Kiểm tra xem khách có gói tập nào nhưng đang PENDING hoặc EXPIRED không
+      const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customer.id,
+        },
+        include: { packages: true },
+        orderBy: { end_date: 'desc' },
+      });
+
+      if (pendingOrExpiredPkg) {
+        if (pendingOrExpiredPkg.status === 'PENDING') {
+          throw new BadRequestException(
+            `Cổng không mở: Gói tập (${pendingOrExpiredPkg.packages?.name}) của hội viên đang ở trạng thái CHỜ THANH TOÁN (PENDING). Vui lòng hoàn tất thanh toán trước khi vào tập.`,
+          );
+        }
+        if (
+          new Date(pendingOrExpiredPkg.end_date) < new Date() ||
+          pendingOrExpiredPkg.status === 'EXPIRED'
+        ) {
+          throw new BadRequestException(
+            `Cổng không mở: Gói tập (${pendingOrExpiredPkg.packages?.name}) đã hết hạn. Vui lòng gia hạn gói để tiếp tục vào tập.`,
+          );
+        }
+      }
+
+      throw new BadRequestException(
+        'Cổng không mở: Hội viên chưa sở hữu gói tập nào còn hiệu lực. Vui lòng đăng ký gói thành viên hoặc gói PT để vào phòng tập.',
+      );
+    }
+
+    // Khóa tránh quét đúp đồng thời trong cùng tiến trình
+    if (this.activeProcessingLocks.has(customer.id)) {
+      throw new BadRequestException(
+        'Yêu cầu check-in đang được xử lý, vui lòng không quét liên tục.',
+      );
+    }
+    this.activeProcessingLocks.add(customer.id);
+
+    try {
+      // 3. Kiểm tra quy định: Mỗi tài khoản chỉ được check-in 1 lần mỗi ngày
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+
+      const existingTodayCheckIn = await this.prisma.checkInLog.findFirst({
+        where: {
+          customerId: customer.id,
+          status: 'SUCCESS',
+          checkInTime: { gte: startOfDay },
+        },
+        orderBy: {
+          checkInTime: 'desc',
+        },
+      });
+
+      if (existingTodayCheckIn) {
+        const timeStr = new Date(existingTodayCheckIn.checkInTime).toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        this.logger.warn(
+          `Khách hàng ${customer.customerCode} đã điểm danh hôm nay lúc ${timeStr}. Từ chối check-in lần 2.`,
+        );
+        throw new BadRequestException(
+          `Hội viên đã điểm danh vào phòng tập hôm nay lúc ${timeStr}. Mỗi tài khoản chỉ được phép check-in 1 lần mỗi ngày.`,
+        );
+      }
+
+      // 4. Ghi nhận nhật ký Check-in thành công vào CSDL
+      let validStaffId: string | null = null;
+      if (scannerUserId) {
+        const isScannerUUID =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            scannerUserId,
+          );
+        if (isScannerUUID) {
+          const staffRecord = await this.prisma.staff.findUnique({
+            where: { id: scannerUserId },
+            select: { id: true },
+          });
+          if (staffRecord) {
+            validStaffId = staffRecord.id;
+          }
+        }
+      }
+
+      const checkInRecord = await this.prisma.checkInLog.create({
+        data: {
+          customerId: customer.id,
+          staffId: validStaffId,
+          method: 'QR',
+          status: 'SUCCESS',
+          checkInTime: new Date(),
+        },
+      });
+
+      const today = new Date();
+      const end = new Date(currentPkg.end_date);
+      const remainingDays = Math.max(
+        0,
+        Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
+      );
+
+      this.logger.log(
+        `Điểm danh QR thành công cho ${customer.fullName} (${customer.customerCode}) lúc ${checkInRecord.checkInTime.toISOString()}`,
+      );
+
+      return {
+        success: true,
+        message:
+          'Điểm danh vào phòng tập thành công! Cổng turnstile đã mở. Chúc quý hội viên buổi tập tràn đầy năng lượng!',
+        checkInId: checkInRecord.chk_id,
+        checkInTime: checkInRecord.checkInTime.toISOString(),
+        customer: {
+          customerId: customer.id,
+          customerCode: customer.customerCode,
+          fullName: customer.fullName,
+          avatarUrl: customer.accounts?.avatarUrl || null,
+          phone: customer.accounts?.phone || null,
+        },
+        packageInfo: {
+          hasActivePackage: true,
+          packageName:
+            currentPkg.packages?.name ||
+            (currentPkg.packages?.type === 'PT'
+              ? 'Gói Huấn Luyện Viên (PT)'
+              : 'Gói Hội Viên Tiêu Chuẩn'),
+          endDate: currentPkg.end_date.toISOString().split('T')[0],
+          remainingDays,
+          tier: (currentPkg.packages?.type as string) || 'ACTIVE',
+        },
+        todayCheckInCount: 1,
+      };
+    } finally {
+      this.activeProcessingLocks.delete(customer.id);
+    }
+  }
+
+  /**
+   * Lấy danh sách điểm danh hôm nay cho nhân viên quầy / quản lý (UC-23)
+   */
+  async getTodayLogs(limit: number = 50) {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const [totalToday, logs] = await Promise.all([
+      this.prisma.checkInLog.count({
+        where: {
+          checkInTime: { gte: startOfDay },
+          status: 'SUCCESS',
+        },
+      }),
+      this.prisma.checkInLog.findMany({
+        where: {
+          checkInTime: { gte: startOfDay },
+          status: 'SUCCESS',
+        },
+        include: {
+          customer: {
+            include: {
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                },
+              },
+              customer_packages: {
+                where: {
+                  status: 'ACTIVE',
+                  end_date: { gte: new Date() },
+                },
+                include: {
+                  packages: true,
+                },
+                orderBy: { end_date: 'desc' },
+                take: 1,
+              },
+            },
+          },
+          staff: {
+            select: {
+              fullName: true,
+              staffCode: true,
+            },
+          },
+        },
+        orderBy: { checkInTime: 'desc' },
+        take: limit,
+      }),
+    ]);
+
+    const uniqueCustomerIds = new Set(logs.map((l) => l.customerId));
+
+    const mappedLogs = logs.map((log) => ({
+      chkId: log.chk_id,
+      checkInTime: log.checkInTime.toISOString(),
+      method: log.method,
+      status: log.status,
+      customer: {
+        id: log.customer.id,
+        fullName: log.customer.fullName,
+        customerCode: log.customer.customerCode,
+        avatarUrl: log.customer.accounts?.avatarUrl || null,
+        phone: log.customer.accounts?.phone || null,
+        packageName: log.customer.customer_packages?.[0]?.packages?.name || 'Gói Hội Viên',
+      },
+      staffName: log.staff
+        ? `${log.staff.fullName} (${log.staff.staffCode})`
+        : 'Cổng tự động',
+    }));
+
+    return {
+      stats: {
+        totalToday,
+        uniqueMembers: uniqueCustomerIds.size,
+      },
+      logs: mappedLogs,
+    };
+  }
+
+  /**
+   * Lấy trạng thái check-in và cooldown hiện tại của hội viên
+   */
+  async getCustomerStatus(customerId: string): Promise<CheckInStatusResponseDto> {
+    const cooldown = await this.calculateCooldown(customerId);
+
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const todayCount = await this.prisma.checkInLog.count({
+      where: {
+        customerId,
+        status: 'SUCCESS',
+        checkInTime: { gte: startOfDay },
+      },
+    });
+
+    return {
+      canCheckIn: cooldown.canCheckIn,
+      cooldownRemainingSeconds: cooldown.remainingSeconds,
+      lastCheckInTime: cooldown.lastCheckInTime,
+      todayCheckInCount: todayCount,
+      message: cooldown.message,
+    };
+  }
+
+  /**
+   * Lấy lịch sử các lần check-in của hội viên (UC-22: View Check-in History)
+   * Hệ thống kết xuất danh sách chi tiết gồm: ngày giờ vào/ra, cổng check-in, trạng thái và thống kê tổng hợp.
+   */
+  async getCustomerHistory(
+    userOrId: any,
+    query?: CheckInHistoryQueryDto,
+  ): Promise<CheckInHistoryListResponseDto> {
+    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
+    const skip = (page - 1) * limit;
+
+    // Xác định khách hàng mục tiêu cần tra cứu
+    let targetCustomerId: string | null = null;
+
+    if (typeof userOrId === 'string') {
+      targetCustomerId = userOrId;
+    } else if (userOrId && typeof userOrId === 'object') {
+      const userRole = userOrId.role;
+      if (userRole === Role.CUSTOMER) {
+        // Khách hàng luôn xem lịch sử của chính bản thân mình
+        targetCustomerId = userOrId.sub;
+      } else {
+        // Nhân viên lễ tân / Quản lý / Admin tra cứu cho khách hàng
+        if (query?.customerId) {
+          targetCustomerId = query.customerId;
+        } else if (query?.customerCode) {
+          const foundCustomer = await this.prisma.customer.findFirst({
+            where: {
+              OR: [
+                { customerCode: query.customerCode.trim() },
+                { accounts: { phone: query.customerCode.trim() } },
+              ],
+            },
+            select: { id: true },
+          });
+          if (foundCustomer) {
+            targetCustomerId = foundCustomer.id;
+          } else {
+            throw new NotFoundException(
+              `Không tìm thấy hội viên với mã hoặc SĐT "${query.customerCode}".`,
+            );
+          }
+        }
+      }
+    }
+
+    const whereClause: any = {};
+    if (targetCustomerId) {
+      whereClause.customerId = targetCustomerId;
+    }
+
+    if (query?.startDate && query?.endDate) {
+      const start = new Date(query.startDate);
+      const end = new Date(query.endDate);
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        throw new BadRequestException(
+          'Định dạng ngày không hợp lệ. Vui lòng sử dụng định dạng YYYY-MM-DD.',
+        );
+      }
+      if (start > end) {
+        throw new BadRequestException(
+          'Ngày bắt đầu không được lớn hơn ngày kết thúc (startDate must be <= endDate).',
+        );
+      }
+    }
+
+    if (query?.startDate) {
+      const start = new Date(query.startDate);
+      start.setHours(0, 0, 0, 0);
+      whereClause.checkInTime = {
+        ...(whereClause.checkInTime || {}),
+        gte: start,
+      };
+    }
+
+    if (query?.endDate) {
+      const end = new Date(query.endDate);
+      end.setHours(23, 59, 59, 999);
+      whereClause.checkInTime = {
+        ...(whereClause.checkInTime || {}),
+        lte: end,
+      };
+    }
+
+    if (query?.method && query.method !== 'ALL') {
+      whereClause.method = query.method;
+    }
+
+    if (query?.status && query.status !== 'ALL') {
+      whereClause.status = query.status;
+    }
+
+    // Tính toán ngày mốc cho Summary KPI
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    // Bắt đầu tuần hiện tại (Thứ 2)
+    const currentDay = now.getDay();
+    const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() + diffToMonday);
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const successWhere: any = {
+      status: 'SUCCESS',
+      ...(targetCustomerId ? { customerId: targetCustomerId } : {}),
+    };
+
+    const [
+      totalMatching,
+      logs,
+      totalAllSuccess,
+      thisMonthCount,
+      thisWeekCount,
+      latestSuccessLog,
+    ] = await Promise.all([
+      this.prisma.checkInLog.count({ where: whereClause }),
+      this.prisma.checkInLog.findMany({
+        where: whereClause,
+        include: {
+          staff: {
+            select: {
+              fullName: true,
+              staffCode: true,
+            },
+          },
+        },
+        orderBy: { checkInTime: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.checkInLog.count({
+        where: successWhere,
+      }),
+      this.prisma.checkInLog.count({
+        where: {
+          ...successWhere,
+          checkInTime: { gte: startOfMonth },
+        },
+      }),
+      this.prisma.checkInLog.count({
+        where: {
+          ...successWhere,
+          checkInTime: { gte: startOfWeek },
+        },
+      }),
+      this.prisma.checkInLog.findFirst({
+        where: successWhere,
+        orderBy: { checkInTime: 'desc' },
+        select: { checkInTime: true },
+      }),
+    ]);
+
+    const mappedLogs = logs.map((log) => {
+      let durationMinutes: number | null = null;
+      if (log.checkOutTime) {
+        durationMinutes = Math.max(
+          1,
+          Math.round(
+            (log.checkOutTime.getTime() - log.checkInTime.getTime()) /
+              (1000 * 60),
+          ),
+        );
+      }
+
+      const gateName = log.staff
+        ? 'Quầy Lễ Tân'
+        : 'Cổng Tự Động Turnstile #1';
+
+      return {
+        chkId: log.chk_id,
+        checkInTime: log.checkInTime.toISOString(),
+        checkOutTime: log.checkOutTime ? log.checkOutTime.toISOString() : null,
+        durationMinutes,
+        method: log.method,
+        status: log.status,
+        gateName,
+        staffName: log.staff
+          ? `${log.staff.fullName} (${log.staff.staffCode})`
+          : null,
+      };
+    });
+
+    const totalPages = Math.ceil(totalMatching / limit) || 1;
+
+    return {
+      summary: {
+        totalCheckIns: totalAllSuccess,
+        thisMonthCheckIns: thisMonthCount,
+        thisWeekCheckIns: thisWeekCount,
+        lastCheckInTime: latestSuccessLog?.checkInTime?.toISOString() || null,
+        currentStreakDays: thisWeekCount > 0 ? Math.min(thisWeekCount, 7) : 0,
+      },
+      logs: mappedLogs,
+      pagination: {
+        page,
+        limit,
+        total: totalMatching,
+        totalPages,
+      },
+    };
+  }
+}

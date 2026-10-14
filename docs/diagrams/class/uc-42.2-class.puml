@@ -5,81 +5,76 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminGymSettingsPage {
-    -gymInfo: GymInformationForm
-    -isSaving: boolean
-    +handleSaveGymInfo(e: FormEvent): Promise<void>
-    +handleUpdateZones(zones: object[]): void
-    +showNotification(msg: string): void
-}
-
-' --- ROUTERS ---
-class GymInfoRouter <<Router>> {
-    -_gymInfoController: GymInfoController
-    +putGymInfo(req: Request, res: Response): Promise<void>
+    gymInfo: GymInformationForm
+    isSaving: boolean
+    handleSaveGymInfo(e: FormEvent): Promise<void>
+    handleUpdateZones(zones: object[]): void
+    showNotification(msg: string): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -_gymInfoService: GymInfoService
-    +updateGymInfo(updateGymInfoDto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+    _gymInfoService: GymInfoService
+    updateGymInfo(dto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -_gymInfoRepository: GymInfoRepository
-    +updateGymInfo(dto: UpdateGymInfoDto, userId: string, ip: string): Promise<GymInfoActionResponseDto>
+    _gymInfoRepository: GymInfoRepository
+    updateGymInfo(dto: UpdateGymInfoDto, userId?: string, ip?: string): Promise<GymInfoActionResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    -_prisma: PrismaService
-    +updateGymInfo(id: string, data: any): Promise<any>
+    _prisma: PrismaService
+    findFirstGymInfo(): Promise<any>
+    updateGymInfo(id: string, data: any): Promise<any>
+    createGymInfo(data: any): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class UpdateGymInfoDto <<DTO>> {
-    +name?: string
-    +slogan?: string
-    +description?: string
-    +logoUrl?: string
-    +bannerUrl?: string
-    +address?: string
-    +mapEmbedUrl?: string
-    +hotline?: string
-    +phone?: string
-    +email?: string
-    +website?: string
-    +facebook?: string
-    +instagram?: string
-    +totalArea?: string
-    +establishedYear?: number
-    +capacity?: number
-    +operatingHours?: object
-    +amenities?: object[]
-    +gallery?: object[]
-    +workoutZones?: object[]
-    +rules?: object[]
+    name?: string
+    slogan?: string
+    description?: string
+    logoUrl?: string
+    bannerUrl?: string
+    address?: string
+    mapEmbedUrl?: string
+    hotline?: string
+    phone?: string
+    email?: string
+    website?: string
+    facebook?: string
+    instagram?: string
+    totalArea?: string
+    establishedYear?: number
+    capacity?: number
+    operatingHours?: object
+    amenities?: object[]
+    gallery?: object[]
+    workoutZones?: object[]
+    rules?: object[]
 }
 
 class GymInfoActionResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: object
+    statusCode: number
+    message: string
+    data: object
 }
 
 ' --- RELATIONSHIPS ---
-AdminGymSettingsPage ..> GymInfoRouter : calls PUT /api/gym-info
-GymInfoRouter --> GymInfoController : invokes
+AdminGymSettingsPage ..> GymInfoController : invokes PUT /api/gym-info
 GymInfoController --> GymInfoService : delegates
 GymInfoService --> GymInfoRepository : persists data
 
-GymInfoRouter ..> UpdateGymInfoDto
-GymInfoController ..> UpdateGymInfoDto
-GymInfoController ..> GymInfoActionResponseDto
-GymInfoService ..> UpdateGymInfoDto
-GymInfoService ..> GymInfoActionResponseDto
+GymInfoController ..> UpdateGymInfoDto : validates
+GymInfoController ..> GymInfoActionResponseDto : returns
+GymInfoService ..> UpdateGymInfoDto : receives
+GymInfoService ..> GymInfoActionResponseDto : maps & returns
 
 @enduml

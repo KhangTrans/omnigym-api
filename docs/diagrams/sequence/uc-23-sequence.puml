@@ -1,0 +1,78 @@
+@startuml uc_23_sequence
+title UC-23: Verify Check-in via Turnstile / Scanner (Staff / System)
+
+actor "Staff / Turnstile Scanner" as User
+participant "ScannerScreen" as Boundary
+participant "CheckInController" as Controller
+participant "VerifyCheckInDto" as DTO
+participant "CheckInService" as Service
+participant ":CheckInRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Scan Member QR Code
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/check-in/verify (VerifyCheckInDto)
+activate Controller
+
+Controller -> DTO : 3. new VerifyCheckInDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display QR Format Error Alert
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. verifyCheckIn(dto, scannerUserId)
+activate Service
+
+Service -> Repo : 7. findCustomerWithPackagesAndTodayCheckIn(customerCode, startOfDay)
+activate Repo
+
+Repo -> DB : 8. Fetch customer, packages & today check-in
+activate DB
+DB --> Repo : 9. Return customer, packages & check-in data
+deactivate DB
+
+Repo --> Service : 10. Return Customer Record & Today CheckIn Data
+deactivate Repo
+
+alt Valid & Check-in Successful (Happy Path)
+    Service -> Repo : 11.1.1. createCheckInLog(customerId, staffId, method: QR, status: SUCCESS)
+    activate Repo
+    Repo -> DB : 11.1.2. Insert check-in log record
+    activate DB
+    DB --> Repo : 11.1.3. Return inserted record
+    deactivate DB
+    Repo --> Service : 11.1.4. Return Created CheckInLog
+    deactivate Repo
+
+    Service --> Controller : 11.1.5. Return CheckInResultDto (success: true, customer, packageInfo)
+    Controller --> Boundary : 11.1.6. Return 200 OK (CheckInResultDto)
+    Boundary --> User : 11.1.7. Play Success Sound & Open Turnstile Gate
+
+else Already Checked-in Today (Limit 1/Day - BR-033)
+    Service --> Controller : 11.2.1. Throw BadRequestException ("Customer already checked in today")
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
+    Boundary --> User : 11.2.3. Display Rejection Alert & Gate Remains Closed
+
+else Invalid Package or Member Not Found
+    Service --> Controller : 11.3.1. Throw BadRequestException / NotFoundException
+    Controller --> Boundary : 11.3.2. Return Error (400 Bad Request / 404 Not Found)
+    Boundary --> User : 11.3.3. Display Package Expired / Invalid Alert
+end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
+
+@enduml

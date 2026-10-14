@@ -1,0 +1,59 @@
+@startuml uc_20_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class PurchaseHistoryPage {
+    packages: object[]
+    summary: object
+    isLoading: boolean
+    fetchPurchasedPackages(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    _paymentService: PaymentService
+    getMyPurchasedPackages(userId: string, query: PurchasedPackageQueryDto): Promise<PurchasedPackagesResponseDto>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    _paymentRepository: PaymentRepository
+    getMyPurchasedPackages(userId: string, query?: PurchasedPackageQueryDto): Promise<PurchasedPackagesResponseDto>
+}
+
+' --- REPOSITORIES ---
+class PaymentRepository <<Repository>> {
+    _prisma: PrismaService
+    findCustomerPackagesWithTransactions(userId: string, query?: PurchasedPackageQueryDto): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class PurchasedPackageQueryDto <<DTO>> {
+    type?: string
+    status?: string
+    search?: string
+}
+
+class PurchasedPackagesResponseDto <<DTO>> {
+    statusCode: number
+    message: string
+    data: object
+}
+
+' --- RELATIONSHIPS ---
+PurchaseHistoryPage ..> PaymentController : invokes GET /api/payments/my-purchased-packages
+PaymentController --> PaymentService : delegates business logic
+PaymentService --> PaymentRepository : queries data
+
+PaymentController ..> PurchasedPackageQueryDto : validates
+PaymentController ..> PurchasedPackagesResponseDto : returns
+PaymentService ..> PurchasedPackageQueryDto : receives
+PaymentService ..> PurchasedPackagesResponseDto : maps & returns
+
+@enduml

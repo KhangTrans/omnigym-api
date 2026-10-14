@@ -1,0 +1,64 @@
+@startuml uc_22_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS CLIENT PAGES & COMPONENTS ---
+class CheckInHistoryView {
+    logs: object[]
+    summary: object
+    pagination: object
+    loading: boolean
+    fetchHistory(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class CheckInController <<Controller>> {
+    _checkInService: CheckInService
+    getHistory(user: any, query: CheckInHistoryQueryDto): Promise<CheckInHistoryListResponseDto>
+}
+
+' --- SERVICES ---
+class CheckInService <<Service>> {
+    _checkInRepository: CheckInRepository
+    getCustomerHistory(customerId: string, query: CheckInHistoryQueryDto): Promise<CheckInHistoryListResponseDto>
+}
+
+' --- REPOSITORIES ---
+class CheckInRepository <<Repository>> {
+    _prisma: PrismaService
+    findCustomerCheckInHistory(customerId: string, filters: any): Promise<any>
+    countCustomerCheckIns(customerId: string, condition: any): Promise<number>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CheckInHistoryQueryDto <<DTO>> {
+    page: number
+    limit: number
+    startDate?: string
+    endDate?: string
+    method?: string
+    status?: string
+}
+
+class CheckInHistoryListResponseDto <<DTO>> {
+    summary: object
+    logs: object[]
+    pagination: object
+}
+
+' --- RELATIONSHIPS ---
+CheckInHistoryView ..> CheckInController : invokes GET /api/check-in/history
+CheckInController --> CheckInService : delegates business logic
+CheckInService --> CheckInRepository : queries check-in data
+
+CheckInController ..> CheckInHistoryQueryDto : validates
+CheckInController ..> CheckInHistoryListResponseDto : returns
+CheckInService ..> CheckInHistoryQueryDto : receives
+CheckInService ..> CheckInHistoryListResponseDto : maps & returns
+
+@enduml

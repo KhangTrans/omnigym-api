@@ -7,70 +7,57 @@ participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
 participant "PackageRepository" as Repo
-participant "Package" as Model
 database "Database" as DB
 
 User -> Boundary : 1. Access Store Page & Select Filter
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Parse Query Parameters (Client)
+Boundary -> Boundary : 2. Set loading state & reset catalog
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. GET /api/packages (PackageQueryDto)
+Boundary -> Router : 3. GET /api/packages
 activate Router
 
-Router -> Router : 4. Execute ValidationPipe (PackageQueryDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
-end
-
-Router -> Controller : 5. getActivePackages(queryDto)
+Router -> Controller : 4. getActivePackages(query)
 activate Controller
-Controller -> Service : 6. getActivePackages(queryDto)
+
+Controller -> Service : 5. getActivePackages(query)
 activate Service
 
-Service -> Repo : 7. findMany(whereClause)
+Service -> Repo : 6. findMany(whereClause)
 activate Repo
-Repo -> Model : 8. Query Active Packages
-activate Model
-Model -> DB : 9. Execute Select Query
+
+Repo -> DB : 7. Execute SELECT Query
 activate DB
-DB --> Model : 10. Return Matching Records / Null
+
+DB --> Repo : 8. Return Result
 deactivate DB
-Model --> Repo : 11. Return Package Records / Null
-deactivate Model
-Repo --> Service : 12. Return Package List / Null
-deactivate Repo
 
-Service -> Service : 13. Map to PackageResponseDto & Format Duration
-activate Service
-deactivate Service
-
-alt [No Packages Found (Empty List)]
-    Service --> Controller : 13.1. Return Empty List
+alt [[Record Found]]
+    Repo --> Service : 8.1 Return Package List
+    deactivate Repo
+    Service --> Controller : 8.1.1 Return PackageResponseDto[]
     deactivate Service
-    Controller --> Router : 13.1.1. Return 200 OK (Empty Array)
+    Controller --> Router : 8.1.2 Return 200 OK
     deactivate Controller
-    Router --> Boundary : 13.1.2. Forward 200 OK Response
+    Router --> Boundary : 8.1.3 Forward JSON Payload
     deactivate Router
-    Boundary --> User : 13.1.3. Display Empty State "Không tìm thấy gói phù hợp"
+    Boundary --> User : 8.1.4 Render Pricing Cards Grid
     deactivate Boundary
     deactivate User
 
-else [Packages Found]
-    Service --> Controller : 13.2. Return PackageResponseDto[]
+else [[Record Not Found]]
+    Repo --> Service : 8.2 Return Empty Result
+    deactivate Repo
+    Service --> Controller : 8.2.1 Return Empty Array
     deactivate Service
-    Controller --> Router : 13.2.1. Return 200 OK (PackageResponseDto[])
+    Controller --> Router : 8.2.2 Return 200 OK
     deactivate Controller
-    Router --> Boundary : 13.2.2. Forward 200 OK Response
+    Router --> Boundary : 8.2.3 Forward JSON Payload
     deactivate Router
-    Boundary --> User : 13.2.3. Render Pricing Cards Grid
+    Boundary --> User : 8.2.4 Display Empty State Toast
     deactivate Boundary
     deactivate User
 end
