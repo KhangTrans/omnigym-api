@@ -15,6 +15,12 @@ export class PackageResponseDto {
   })
   name!: string;
 
+  @ApiPropertyOptional({
+    description: 'Cấp bậc HLV áp dụng cho gói PT (ALL, JUNIOR, SENIOR, MASTER)',
+    example: 'SENIOR',
+  })
+  trainerTier?: string;
+
   @ApiProperty({
     description: 'Loại gói tập',
     enum: package_type_enum,
