@@ -907,19 +907,35 @@ export class AuthService {
       }
 
       // Lấy thông tin gói tập hiện tại & tổng số buổi check-in
-      const activePackageRecord = await this.prisma.customer_packages.findFirst(
-        {
+      // Ưu tiên gói đang trong thời hạn áp dụng (start_date <= now <= end_date)
+      const now = new Date();
+      let activePackageRecord = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: account.customers.id,
+          status: 'ACTIVE',
+          start_date: { lte: now },
+          end_date: { gte: now },
+        },
+        include: {
+          packages: true,
+        },
+        orderBy: { end_date: 'desc' },
+      });
+
+      // Nếu không có gói đang diễn ra, tìm gói có hiệu lực gần nhất trong tương lai
+      if (!activePackageRecord) {
+        activePackageRecord = await this.prisma.customer_packages.findFirst({
           where: {
             cus_id: account.customers.id,
             status: 'ACTIVE',
-            end_date: { gte: new Date() },
+            end_date: { gte: now },
           },
           include: {
             packages: true,
           },
-          orderBy: { end_date: 'desc' },
-        },
-      );
+          orderBy: { start_date: 'asc' },
+        });
+      }
 
       const totalCheckIns = await this.prisma.checkInLog.count({
         where: {
