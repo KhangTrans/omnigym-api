@@ -56,6 +56,7 @@ class AdminTrainerQueryDto <<DTO>> {
     +search?: string
     +status?: string
     +approvalStatus?: string
+    +trainerTier?: string
     +specialization?: string
     +page?: number = 1
     +limit?: number = 10
@@ -84,6 +85,7 @@ class AdminTrainerItemDto <<DTO>> {
     +avatarUrl?: string
     +specialization: string
     +experienceYears: number
+    +trainerTier: string
     +ratingAvg: number
     +activeClients: number
     +completedSessions: number
@@ -106,7 +108,7 @@ class Trainer <<Model>> {
     +id: String
     +fullName: String
     +specialization: String
-    +experience_years: Int
+    +trainerTier: trainer_tier_enum
     +bio: String
     +ratingAvg: Decimal
     +approval_status: trainer_status_enum

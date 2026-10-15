@@ -47,6 +47,16 @@ export class AdminTrainerQueryDto {
 
   @ApiPropertyOptional({
     description:
+      'Bộ lọc cấp bậc huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
+    example: 'ALL',
+    enum: ['ALL', 'JUNIOR', 'SENIOR', 'MASTER'],
+  })
+  @IsOptional()
+  @IsString()
+  trainerTier?: string;
+
+  @ApiPropertyOptional({
+    description:
       'Lọc theo lĩnh vực chuyên môn (Gym thể hình, Giảm cân, Tăng cơ, Yoga,...)',
     example: 'Tăng cơ giảm mỡ',
   })

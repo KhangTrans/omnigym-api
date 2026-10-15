@@ -62,6 +62,12 @@ export class AdminTrainerItemDto {
   experienceYears: number;
 
   @ApiProperty({
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
+    example: 'JUNIOR',
+  })
+  trainerTier: string;
+
+  @ApiProperty({
     description: 'Điểm đánh giá trung bình từ học viên (thang điểm 5.0)',
     example: 4.9,
   })
