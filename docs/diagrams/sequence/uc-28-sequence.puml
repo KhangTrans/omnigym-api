@@ -6,6 +6,7 @@ participant "ClientExercisesPage" as Boundary
 participant "ExerciseDetailModal" as Modal
 participant "ExercisesRouter" as Router
 participant "JwtAuthGuard\n& RolesGuard" as Guard
+participant "ParseUUIDPipe" as Pipe
 participant "ExerciseQueryDto" as DTO
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
@@ -119,38 +120,48 @@ else Cần nạp chi tiết bổ sung qua API
     Guard --> Router : 30.1. Hợp lệ
     deactivate Guard
 
-    Router -> Controller : 31. getExerciseById(id, currentUser)
+    Router -> Pipe : 31. transform(id)
+    activate Pipe
+    alt ID không đúng định dạng UUID
+        Pipe --> Router : 31.1. ParseUUIDPipe validation failed
+        Router --> Modal : 31.2. 400 Bad Request
+        Modal --> User : 31.3. Báo lỗi định dạng mã bài tập không hợp lệ
+    end
+    Pipe --> Router : 31.4. Valid UUID
+    deactivate Pipe
+
+    Router -> Controller : 32. getExerciseById(id, currentUser)
     activate Controller
-    Controller -> Service : 32. getExerciseById(id, currentUser)
+    Controller -> Service : 33. getExerciseById(id, currentUser)
     activate Service
 
-    Service -> Repo : 33. findUnique(id)
+    Service -> Repo : 34. findUnique(id)
     activate Repo
-    Repo -> DB : 34. Execute SELECT Query by Primary Key (id)
+    Repo -> DB : 35. Execute SELECT Query by Primary Key (id)
     activate DB
-    DB --> Repo : 35. Return Result
+    DB --> Repo : 36. Return Result
     deactivate DB
-    Repo --> Service : 36. Trả về bản ghi bài tập
+    Repo --> Service : 37. Trả về bản ghi bài tập
     deactivate Repo
 
     alt Bài tập không tồn tại HOẶC (isCustom == true VÀ không phải tác giả Trainer)
-        Service --> Controller : 37. Ném NotFoundException (404)
-        Controller --> Router : 38. 404 Not Found
-        Router --> Modal : 39. Báo lỗi không tìm thấy bài tập
-        Modal --> User : 40. Hiển thị thông báo bài tập không tồn tại
+        Service --> Controller : 38. Ném NotFoundException (404)
+        Controller --> Router : 39. 404 Not Found
+        Router --> Modal : 40. Báo lỗi không tìm thấy bài tập
+        Modal --> User : 41. Hiển thị thông báo bài tập không tồn tại
     else Bài tập chuẩn hệ thống HOẶC bài tập tùy chỉnh do chính Trainer tạo
-        Service --> Controller : 41. Trả về chi tiết bài tập (Exercise)
-        Controller --> Router : 42. 200 OK (Exercise Detail)
-        Router --> Modal : 43. Chuyển tiếp dữ liệu bài tập
-        Modal --> User : 44. Hiển thị video và toàn văn kỹ thuật trên Modal
+        Service --> Controller : 42. Trả về chi tiết bài tập (Exercise)
+        Controller --> Router : 43. 200 OK (Exercise Detail)
+        Router --> Modal : 44. Chuyển tiếp dữ liệu bài tập
+        Modal --> User : 45. Hiển thị video và toàn văn kỹ thuật trên Modal
     end
     deactivate Service
     deactivate Controller
     deactivate Router
 end
 
-User -> Modal : 45. Nhấp "Đóng cửa sổ"
-Modal --> Boundary : 46. Đóng Modal, giữ nguyên ngữ cảnh danh mục/buổi tập
+User -> Modal : 46. Nhấp "Đóng cửa sổ"
+Modal --> Boundary : 47. Đóng Modal, giữ nguyên ngữ cảnh danh mục/buổi tập
 deactivate Modal
 deactivate Boundary
 deactivate User

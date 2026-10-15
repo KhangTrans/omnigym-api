@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -256,7 +257,7 @@ export class ExercisesController {
     description: 'Không tìm thấy bài tập trong hệ thống.',
   })
   async getExerciseById(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: JwtPayload,
   ) {
     return this.exercisesService.getExerciseById(id, user);
@@ -304,7 +305,7 @@ export class ExercisesController {
     description: 'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
   })
   async updateExercise(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateExerciseDto,
     @CurrentUser('sub') userId: string,
   ) {
@@ -355,7 +356,7 @@ export class ExercisesController {
       'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
   })
   async updateCustomExercise(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateExerciseDto,
     @CurrentUser('sub') userId: string,
   ) {
@@ -410,7 +411,7 @@ export class ExercisesController {
     description: 'Không tìm thấy thông tin bài tập cần xóa.',
   })
   async deleteCustomExercise(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('sub') userId: string,
   ) {
     return this.exercisesService.deleteCustomExercise(id, userId);
