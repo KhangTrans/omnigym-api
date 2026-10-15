@@ -33,6 +33,31 @@ import {
 } from './dto/payment-list-response.dto';
 import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 
+/**
+ * Cộng thêm số ngày dựa trên UTC calendar date để tránh lỗi lệch múi giờ (timezone offset) khi lưu vào @db.Date của PostgreSQL.
+ */
+function addDaysUtc(dateInput: Date | string, days: number): Date {
+  const d = new Date(dateInput);
+  return new Date(
+    Date.UTC(
+      d.getUTCFullYear(),
+      d.getUTCMonth(),
+      d.getUTCDate() + days,
+      0,
+      0,
+      0,
+      0,
+    ),
+  );
+}
+
+function getTodayUtc(): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
+  );
+}
+
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -62,6 +87,86 @@ export class PaymentService {
         'Thiếu cấu hình PayOS (PAYOS_CLIENT_ID / PAYOS_API_KEY / PAYOS_CHECKSUM_KEY) trong biến môi trường',
       );
     }
+  }
+
+  /**
+   * Tính toán ngày bắt đầu và kết thúc chuẩn xác cho gói mua mới (nối tiếp ngày, cộng dồn hạn theo BR-101, BR-102)
+   */
+  private async calculatePackageSchedule(params: {
+    customerId: string;
+    packageType: package_type_enum;
+    durationDays: number;
+    trainerId?: string | null;
+    excludeCpkgId?: string;
+  }): Promise<{ startDate: Date; endDate: Date }> {
+    const { customerId, packageType, durationDays, trainerId, excludeCpkgId } =
+      params;
+    let startDate = getTodayUtc();
+    let endDate = addDaysUtc(startDate, durationDays);
+
+    if (packageType === package_type_enum.PT && trainerId) {
+      // 1. Gia hạn gói PT cùng HLV: Nối tiếp sau ngày kết thúc gói PT cũ của HLV đó
+      const activeSamePt = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customerId,
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+          packages: {
+            type: package_type_enum.PT,
+          },
+          end_date: { gt: new Date() },
+          ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
+        },
+        orderBy: { end_date: 'desc' },
+      });
+
+      if (activeSamePt && activeSamePt.end_date > new Date()) {
+        startDate = addDaysUtc(activeSamePt.end_date, 1);
+        endDate = addDaysUtc(startDate, durationDays);
+      }
+
+      // 2. BR-102: Nếu đang có thẻ hội viên (MEMBERSHIP) còn hạn xa hơn, cộng dồn nối tiếp quyền vào gym sau hạn thẻ
+      const activeMembership = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customerId,
+          status: customer_package_status_enum.ACTIVE,
+          packages: {
+            type: package_type_enum.MEMBERSHIP,
+          },
+          end_date: { gt: new Date() },
+          ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
+        },
+        orderBy: { end_date: 'desc' },
+      });
+
+      if (activeMembership && activeMembership.end_date > new Date()) {
+        const potentialEndDate = addDaysUtc(
+          activeMembership.end_date,
+          durationDays,
+        );
+        if (potentialEndDate > endDate) {
+          endDate = potentialEndDate;
+        }
+      }
+    } else if (packageType === package_type_enum.MEMBERSHIP) {
+      // 3. Mua thẻ MEMBERSHIP: Nếu đang có gói PT (BR-101) hoặc thẻ MEMBERSHIP khác còn hiệu lực -> nối tiếp sau ngày kết thúc xa nhất
+      const activeEntitlement = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customerId,
+          status: customer_package_status_enum.ACTIVE,
+          end_date: { gt: new Date() },
+          ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
+        },
+        orderBy: { end_date: 'desc' },
+      });
+
+      if (activeEntitlement && activeEntitlement.end_date > new Date()) {
+        startDate = addDaysUtc(activeEntitlement.end_date, 1);
+        endDate = addDaysUtc(startDate, durationDays);
+      }
+    }
+
+    return { startDate, endDate };
   }
 
   /**
@@ -214,10 +319,13 @@ export class PaymentService {
     }
 
     const durationDays = pkg.durationDays || 30;
-    const startDate = new Date();
-    const endDate = new Date(
-      startDate.getTime() + durationDays * 24 * 60 * 60 * 1000,
-    );
+    const { startDate, endDate } = await this.calculatePackageSchedule({
+      customerId: customer.id,
+      packageType: pkg.type,
+      durationDays,
+      trainerId,
+    });
+
     const totalSessions =
       pkg.type === package_type_enum.PT ? pkg.totalSessions || 0 : 0;
 
@@ -379,85 +487,19 @@ export class PaymentService {
 
     const durationDays =
       transaction.customer_packages.packages?.durationDays || 30;
-    const isPtPackage =
-      transaction.customer_packages.packages?.type === package_type_enum.PT;
     const now = new Date();
-
-    // BR-101 & BR-102: Khách bắt đầu tập ngay hôm nay
-    const startDate = now;
-    let endDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     const customerId = transaction.customer_packages.cus_id;
     const trainerId = transaction.customer_packages.trn_id;
+    const packageType = transaction.customer_packages.packages.type;
 
-    if (isPtPackage) {
-      // 1. Gia hạn gói PT cùng HLV: Nếu khách đang có gói PT còn hạn với cùng HLV đó, nối tiếp sau hạn gói PT cũ
-      if (trainerId) {
-        const existingActiveSamePt =
-          await this.prisma.customer_packages.findFirst({
-            where: {
-              cus_id: customerId,
-              trn_id: trainerId,
-              status: customer_package_status_enum.ACTIVE,
-              packages: {
-                type: package_type_enum.PT,
-              },
-              end_date: { gt: now },
-              cpkg_id: { not: transaction.cpkg_id },
-            },
-            orderBy: { end_date: 'desc' },
-          });
-
-        if (existingActiveSamePt && existingActiveSamePt.end_date > now) {
-          endDate = new Date(
-            existingActiveSamePt.end_date.getTime() +
-              durationDays * 24 * 60 * 60 * 1000,
-          );
-        }
-      }
-
-      // 2. BR-102: Nếu đang có gói thẻ hội viên (MEMBERSHIP) còn hiệu lực xa hơn, cộng dồn nối tiếp sau hạn thẻ
-      const activeMembership = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: customerId,
-          status: customer_package_status_enum.ACTIVE,
-          packages: {
-            type: package_type_enum.MEMBERSHIP,
-          },
-          end_date: { gt: now },
-        },
-        orderBy: { end_date: 'desc' }, // Lấy gói có ngày hết hạn xa nhất
-      });
-
-      if (activeMembership && activeMembership.end_date > now) {
-        // Nếu hạn thẻ Member cũ xa hơn mốc tính toán hiện tại, cộng dồn tiếp nối
-        const potentialEndDate = new Date(
-          activeMembership.end_date.getTime() +
-            durationDays * 24 * 60 * 60 * 1000,
-        );
-        if (potentialEndDate > endDate) {
-          endDate = potentialEndDate;
-        }
-      }
-    } else {
-      // 3. Nếu mua thẻ MEMBERSHIP mà đang có gói PT (BR-101) hoặc thẻ MEMBERSHIP khác còn hiệu lực
-      const activeEntitlement = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: customerId,
-          status: customer_package_status_enum.ACTIVE,
-          end_date: { gt: now },
-        },
-        orderBy: { end_date: 'desc' }, // Gói quyền lợi vào gym còn hạn xa nhất
-      });
-
-      if (activeEntitlement && activeEntitlement.end_date > now) {
-        // Nối tiếp sau ngày kết thúc của quyền lợi vào gym đang có
-        endDate = new Date(
-          activeEntitlement.end_date.getTime() +
-            durationDays * 24 * 60 * 60 * 1000,
-        );
-      }
-    }
+    const { startDate, endDate } = await this.calculatePackageSchedule({
+      customerId,
+      packageType,
+      durationDays,
+      trainerId,
+      excludeCpkgId: transaction.cpkg_id,
+    });
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const updatedTx = await tx.paymentTransaction.update({
