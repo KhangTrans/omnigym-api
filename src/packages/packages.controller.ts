@@ -6,6 +6,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -373,7 +374,7 @@ export class PackagesController {
   })
   @ApiParam({
     name: 'id',
-    description: 'Mã định danh gói tập',
+    description: 'Mã định danh gói tập (UUID)',
     example: '7b5c896e-5f77-4505-8bb3-43d5584bf415',
   })
   @ApiResponse({
@@ -382,11 +383,15 @@ export class PackagesController {
     type: PackageDetailResponseDto,
   })
   @ApiResponse({
+    status: 400,
+    description: 'Mã định danh gói tập không đúng định dạng UUID.',
+  })
+  @ApiResponse({
     status: 404,
     description: 'Gói tập không tồn tại hoặc đã ngừng mở bán',
   })
   async getPackageDetail(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<PackageDetailResponseDto> {
     const pkg = await this.packagesService.getPackageById(id);
     if (!pkg) {
