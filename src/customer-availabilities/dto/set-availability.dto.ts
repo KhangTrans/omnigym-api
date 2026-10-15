@@ -21,7 +21,9 @@ export class AvailabilitySlotDto {
     minimum: 2,
     maximum: 8,
   })
-  @IsInt({ message: 'Thứ trong tuần phải là số nguyên từ 2 (Thứ 2) đến 8 (Chủ nhật).' })
+  @IsInt({
+    message: 'Thứ trong tuần phải là số nguyên từ 2 (Thứ 2) đến 8 (Chủ nhật).',
+  })
   @Min(2, { message: 'Thứ trong tuần tối thiểu là 2 (Thứ 2).' })
   @Max(8, { message: 'Thứ trong tuần tối đa là 8 (Chủ nhật).' })
   dayOfWeek: number;
@@ -44,7 +46,8 @@ export class AvailabilitySlotDto {
   @IsNotEmpty({ message: 'Thời gian kết thúc không được để trống.' })
   @IsString()
   @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
-    message: 'Thời gian kết thúc phải có định dạng HH:mm (ví dụ: 10:00, 19:30).',
+    message:
+      'Thời gian kết thúc phải có định dạng HH:mm (ví dụ: 10:00, 19:30).',
   })
   endTime: string;
 

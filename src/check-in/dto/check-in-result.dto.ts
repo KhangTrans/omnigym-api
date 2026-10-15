@@ -4,13 +4,22 @@ export class CheckInResultDto {
   @ApiProperty({ example: true, description: 'Kết quả check-in' })
   success: boolean;
 
-  @ApiProperty({ example: 'Điểm danh vào phòng tập thành công! Cổng kiểm soát đã mở.', description: 'Thông báo kết quả' })
+  @ApiProperty({
+    example: 'Điểm danh vào phòng tập thành công! Cổng kiểm soát đã mở.',
+    description: 'Thông báo kết quả',
+  })
   message: string;
 
-  @ApiProperty({ example: '123e4567-e89b-12d3-a456-426614174000', description: 'Mã nhật ký check-in (CheckInLog ID)' })
+  @ApiProperty({
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    description: 'Mã nhật ký check-in (CheckInLog ID)',
+  })
   checkInId: string;
 
-  @ApiProperty({ example: '2026-10-07T16:15:00.000Z', description: 'Thời gian check-in' })
+  @ApiProperty({
+    example: '2026-10-07T16:15:00.000Z',
+    description: 'Thời gian check-in',
+  })
   checkInTime: string;
 
   @ApiProperty({
@@ -52,7 +61,8 @@ export class CheckInResultDto {
   @ApiProperty({
     example: 1,
     required: false,
-    description: 'Số lượt check-in hôm nay của hội viên (mỗi tài khoản 1 lần/ngày)',
+    description:
+      'Số lượt check-in hôm nay của hội viên (mỗi tài khoản 1 lần/ngày)',
   })
   todayCheckInCount?: number;
 

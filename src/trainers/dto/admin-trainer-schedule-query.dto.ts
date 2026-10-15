@@ -10,7 +10,8 @@ export enum TrainerScheduleTimeSlotFilter {
 
 export class AdminTrainerScheduleQueryDto {
   @ApiPropertyOptional({
-    description: 'Ngày bắt đầu kỳ tra cứu (Định dạng YYYY-MM-DD hoặc ISO 8601). Mặc định là đầu tuần hiện tại.',
+    description:
+      'Ngày bắt đầu kỳ tra cứu (Định dạng YYYY-MM-DD hoặc ISO 8601). Mặc định là đầu tuần hiện tại.',
     example: '2026-10-01',
   })
   @IsOptional()
@@ -18,7 +19,8 @@ export class AdminTrainerScheduleQueryDto {
   startDate?: string;
 
   @ApiPropertyOptional({
-    description: 'Ngày kết thúc kỳ tra cứu (Định dạng YYYY-MM-DD hoặc ISO 8601). Mặc định là cuối tuần hiện tại.',
+    description:
+      'Ngày kết thúc kỳ tra cứu (Định dạng YYYY-MM-DD hoặc ISO 8601). Mặc định là cuối tuần hiện tại.',
     example: '2026-10-07',
   })
   @IsOptional()
@@ -34,7 +36,8 @@ export class AdminTrainerScheduleQueryDto {
   trainerId?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo trạng thái ca tập (ALL, SCHEDULED, COMPLETED, RESCHEDULED, CANCELLED)',
+    description:
+      'Lọc theo trạng thái ca tập (ALL, SCHEDULED, COMPLETED, RESCHEDULED, CANCELLED)',
     example: 'ALL',
     enum: ['ALL', 'SCHEDULED', 'COMPLETED', 'RESCHEDULED', 'CANCELLED'],
   })
@@ -43,7 +46,8 @@ export class AdminTrainerScheduleQueryDto {
   status?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo khung ca trong ngày (ALL, MORNING: 06:00-12:00, AFTERNOON: 12:00-17:00, EVENING: 17:00-22:00)',
+    description:
+      'Lọc theo khung ca trong ngày (ALL, MORNING: 06:00-12:00, AFTERNOON: 12:00-17:00, EVENING: 17:00-22:00)',
     enum: TrainerScheduleTimeSlotFilter,
     default: TrainerScheduleTimeSlotFilter.ALL,
   })

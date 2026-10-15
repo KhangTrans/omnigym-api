@@ -27,7 +27,8 @@ export class UpdateStaffDto {
   fullName?: string;
 
   @ApiPropertyOptional({
-    description: 'Địa chỉ email đăng nhập và liên lạc duy nhất trong hệ thống Account',
+    description:
+      'Địa chỉ email đăng nhập và liên lạc duy nhất trong hệ thống Account',
     example: 'viet.lam@gymcore.vn',
     maxLength: 100,
   })
@@ -37,7 +38,8 @@ export class UpdateStaffDto {
   email?: string;
 
   @ApiPropertyOptional({
-    description: 'Số điện thoại di động Việt Nam hợp lệ (10 chữ số bắt đầu bằng 03, 05, 07, 08, 09 hoặc tiền tố +84)',
+    description:
+      'Số điện thoại di động Việt Nam hợp lệ (10 chữ số bắt đầu bằng 03, 05, 07, 08, 09 hoặc tiền tố +84)',
     example: '0901234567',
     maxLength: 20,
   })
@@ -56,7 +58,9 @@ export class UpdateStaffDto {
     example: gender_enum.MALE,
   })
   @IsOptional()
-  @IsEnum(gender_enum, { message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).' })
+  @IsEnum(gender_enum, {
+    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+  })
   gender?: gender_enum;
 
   @ApiPropertyOptional({
@@ -78,7 +82,8 @@ export class UpdateStaffDto {
   hometown?: string;
 
   @ApiPropertyOptional({
-    description: 'Mã định danh công vụ duy nhất của nhân viên (tối đa 50 ký tự)',
+    description:
+      'Mã định danh công vụ duy nhất của nhân viên (tối đa 50 ký tự)',
     example: 'STF-2026-001',
     maxLength: 50,
   })
@@ -86,12 +91,14 @@ export class UpdateStaffDto {
   @IsString({ message: 'Mã nhân viên phải là chuỗi ký tự.' })
   @MaxLength(50, { message: 'Mã nhân viên tối đa 50 ký tự.' })
   @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: 'Mã nhân viên chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
+    message:
+      'Mã nhân viên chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
   })
   staffCode?: string;
 
   @ApiPropertyOptional({
-    description: 'Mật khẩu mới nếu muốn đặt lại cho nhân viên (tối thiểu 8 ký tự)',
+    description:
+      'Mật khẩu mới nếu muốn đặt lại cho nhân viên (tối thiểu 8 ký tự)',
     example: 'NewSecret@2026',
     minLength: 8,
   })

@@ -72,7 +72,9 @@ export class CustomerAvailabilitiesService {
       where: { id: customerId },
     });
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống.');
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hội viên trong hệ thống.',
+      );
     }
 
     const availabilities = await this.prisma.customerAvailability.findMany({
@@ -121,7 +123,9 @@ export class CustomerAvailabilitiesService {
       where: { id: customerId },
     });
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống.');
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hội viên trong hệ thống.',
+      );
     }
 
     // 2. Kiểm tra quy tắc BR-020: Tối đa 3 khung giờ rảnh
@@ -133,7 +137,7 @@ export class CustomerAvailabilitiesService {
 
     // 3. Kiểm tra tính hợp lệ về thời gian của từng slot
     for (let i = 0; i < dto.slots.length; i++) {
-      const slot = dto.slots[i]!;
+      const slot = dto.slots[i];
       const startMin = this.timeToMinutes(slot.startTime);
       const endMin = this.timeToMinutes(slot.endTime);
 
@@ -154,8 +158,8 @@ export class CustomerAvailabilitiesService {
     // 4. Kiểm tra các slot trong cùng một ngày không được chồng lấn (self-overlap)
     for (let i = 0; i < dto.slots.length; i++) {
       for (let j = i + 1; j < dto.slots.length; j++) {
-        const slotA = dto.slots[i]!;
-        const slotB = dto.slots[j]!;
+        const slotA = dto.slots[i];
+        const slotB = dto.slots[j];
 
         if (slotA.dayOfWeek === slotB.dayOfWeek) {
           const startA = this.timeToMinutes(slotA.startTime);
@@ -178,10 +182,7 @@ export class CustomerAvailabilitiesService {
       where: {
         cus_id: customerId,
         status: {
-          in: [
-            session_status_enum.SCHEDULED,
-            session_status_enum.RESCHEDULED,
-          ],
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
         },
         startTime: {
           gte: new Date(),

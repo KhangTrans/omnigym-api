@@ -171,7 +171,7 @@ export class TrainersService {
       );
     }
 
-    // Lọc gói tập PT theo đúng cấp bậc của HLV (hoặc gói áp dụng ALL)
+    // Lọc gói tập PT theo đúng cấp bậc của HLV (Chỉ 3 tier: JUNIOR, SENIOR, MASTER; hỗ trợ cả ALL cũ nếu có)
     const trainerTier = trainer.trainerTier || trainer_tier_enum.JUNIOR;
     const rawPackages = await this.prisma.package.findMany({
       where: {
@@ -186,7 +186,15 @@ export class TrainersService {
     });
 
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
-    const activeClientsCount = uniqueClients.size || 5;
+    const activeClientsCount = uniqueClients.size;
+    // Hạn mức học viên active theo cấp bậc chuyên môn: Junior 10, Senior 14, Master 18 (BR-097, BR-098)
+    const maxClients =
+      trainer.trainerTier === trainer_tier_enum.MASTER
+        ? 18
+        : trainer.trainerTier === trainer_tier_enum.SENIOR
+        ? 14
+        : 10;
+    const isFullyBooked = activeClientsCount >= maxClients;
 
     const packages: TrainerPackageDto[] = rawPackages.map((pkg) => ({
       id: pkg.id,
@@ -245,10 +253,128 @@ export class TrainersService {
       reviewCount: totalReviews || reviews.length,
       completedSessions: completedSessions || 120,
       activeClients: activeClientsCount,
+      maxClients,
+      isFullyBooked,
       joinedDate: trainer.accounts?.createdAt || new Date('2024-03-01'),
       certificates,
       packages,
       reviews,
+    };
+  }
+
+  /**
+   * Tra cứu lịch bận & ngày nghỉ 14 ngày của HLV công khai (BR-095, BR-096)
+   */
+  async getTrainerPublicSchedule(trainerId: string) {
+    this.logger.log(
+      `Tra cứu lịch bận/rảnh 14 ngày của HLV công khai ID: ${trainerId}`,
+    );
+
+    const trainer = await this.prisma.trainer.findFirst({
+      where: {
+        id: trainerId,
+        approval_status: 'APPROVED',
+        accounts: {
+          status: 'ACTIVE',
+        },
+      },
+      select: {
+        id: true,
+        fullName: true,
+        specialization: true,
+        trainerTier: true,
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin Huấn luyện viên hoặc HLV đã ngừng hoạt động.',
+      );
+    }
+
+    const now = new Date();
+    const startDate = new Date(now);
+    startDate.setHours(0, 0, 0, 0);
+
+    const endDate = new Date(startDate);
+    endDate.setDate(startDate.getDate() + 14);
+    endDate.setHours(23, 59, 59, 999);
+
+    const [sessions, dayOffs, activePackages] = await Promise.all([
+      this.prisma.workoutSession.findMany({
+        where: {
+          trn_id: trainerId,
+          startTime: { gte: startDate, lte: endDate },
+          status: {
+            in: [
+              session_status_enum.SCHEDULED,
+              session_status_enum.RESCHEDULED,
+            ],
+          },
+        },
+        select: {
+          sess_id: true,
+          startTime: true,
+          endTime: true,
+        },
+        orderBy: { startTime: 'asc' },
+      }),
+      this.prisma.trainerDayOff.findMany({
+        where: {
+          trainerId,
+          status: 'APPROVED',
+        },
+        select: {
+          tdo_id: true,
+          off_date: true,
+          dayOfWeek: true,
+          reason: true,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: now },
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+    ]);
+
+    const activeClientsCount = new Set(activePackages.map((p) => p.cus_id))
+      .size;
+    const maxClients =
+      trainer.trainerTier === trainer_tier_enum.MASTER
+        ? 18
+        : trainer.trainerTier === trainer_tier_enum.SENIOR
+        ? 14
+        : 10;
+
+    return {
+      trainerId: trainer.id,
+      trainerName: trainer.fullName,
+      specialization: trainer.specialization,
+      activeClientsCount,
+      maxClients,
+      isFullyBooked: activeClientsCount >= maxClients,
+      timeRange: {
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+      },
+      busySessions: sessions.map((s) => ({
+        sessionId: s.sess_id,
+        startTime: s.startTime.toISOString(),
+        endTime: s.endTime.toISOString(),
+      })),
+      dayOffs: dayOffs.map((d) => ({
+        id: d.tdo_id,
+        offDate: d.off_date ? d.off_date.toISOString().split('T')[0] : null,
+        dayOfWeek: d.dayOfWeek,
+        reason: d.reason,
+      })),
     };
   }
 
@@ -950,6 +1076,16 @@ export class TrainersService {
             issuingOrg: true,
           },
         },
+        customer_packages: {
+          where: {
+            status: customer_package_status_enum.ACTIVE,
+            remaining_sessions: { gt: 0 },
+            end_date: { gte: new Date() },
+          },
+          select: {
+            cus_id: true,
+          },
+        },
         _count: {
           select: {
             reviews: true,
@@ -960,6 +1096,16 @@ export class TrainersService {
 
     return rawTrainers.map((t) => {
       const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+      const uniqueClients = new Set(t.customer_packages?.map((p) => p.cus_id) || []);
+      const activeClients = uniqueClients.size;
+      const maxClients =
+        t.trainerTier === trainer_tier_enum.MASTER
+          ? 18
+          : t.trainerTier === trainer_tier_enum.SENIOR
+          ? 14
+          : 10;
+      const isFullyBooked = activeClients >= maxClients;
+
       return {
         id: t.id,
         fullName: t.fullName,
@@ -974,6 +1120,9 @@ export class TrainersService {
         trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         totalReviews: t._count?.reviews ?? 0,
+        activeClients,
+        maxClients,
+        isFullyBooked,
         bio: t.bio,
         verifiedCertificates: t.certificates.map((c) => ({
           name: c.certificate_name,
