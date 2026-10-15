@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
+import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 
 @Injectable()
 export class GymInfoService {
@@ -98,6 +99,99 @@ export class GymInfoService {
           reply: r.reply_comment,
           date: new Date(r.created_at).toLocaleDateString('vi-VN'),
         })),
+      },
+    };
+  }
+
+  /**
+   * UC-10: View Gym Reviews List (Guest, Customer)
+   * BR-001: General Access (Công khai cho khách vãng lai và hội viên)
+   * BR-087: Public Review Display (Hiển thị các đánh giá từ bảng gym_reviews)
+   */
+  async getGymReviews(query?: GymReviewQueryDto) {
+    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
+    const skip = (page - 1) * limit;
+
+    const whereClause: any = {};
+    if (query?.rating && query.rating >= 1 && query.rating <= 5) {
+      whereClause.rating = Number(query.rating);
+    }
+
+    const [totalReviews, reviews, allRatings] = await Promise.all([
+      this.prisma.gym_reviews.count({ where: whereClause }),
+      this.prisma.gym_reviews.findMany({
+        where: whereClause,
+        include: {
+          customers: {
+            select: {
+              fullName: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: { created_at: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.gym_reviews.findMany({
+        select: { rating: true },
+      }),
+    ]);
+
+    // Tính toán điểm sao trung bình tổng thể và phân phối sao
+    const overallTotal = allRatings.length;
+    let averageRating = '5.0';
+    const starCounts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+
+    if (overallTotal > 0) {
+      const sum = allRatings.reduce((acc, curr) => {
+        const r = curr.rating;
+        if (r >= 1 && r <= 5) {
+          starCounts[r as 1 | 2 | 3 | 4 | 5]++;
+        }
+        return acc + curr.rating;
+      }, 0);
+      averageRating = (sum / overallTotal).toFixed(1);
+    }
+
+    const totalPages = Math.ceil(totalReviews / limit) || 1;
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+      data: {
+        summary: {
+          averageRating: Number(averageRating),
+          totalReviews: overallTotal,
+          starDistribution: [
+            { star: '5 sao', count: starCounts[5], pct: overallTotal ? Math.round((starCounts[5] / overallTotal) * 100) : 0 },
+            { star: '4 sao', count: starCounts[4], pct: overallTotal ? Math.round((starCounts[4] / overallTotal) * 100) : 0 },
+            { star: '3 sao', count: starCounts[3], pct: overallTotal ? Math.round((starCounts[3] / overallTotal) * 100) : 0 },
+            { star: '2 sao', count: starCounts[2], pct: overallTotal ? Math.round((starCounts[2] / overallTotal) * 100) : 0 },
+            { star: '1 sao', count: starCounts[1], pct: overallTotal ? Math.round((starCounts[1] / overallTotal) * 100) : 0 },
+          ],
+        },
+        reviews: reviews.map((r) => ({
+          id: r.grev_id,
+          user: r.customers?.fullName || 'Hội viên OmniGym',
+          avatarUrl: r.customers?.accounts?.avatarUrl || null,
+          rating: r.rating,
+          comment: r.comment,
+          reply: r.reply_comment,
+          date: new Date(r.created_at).toLocaleDateString('vi-VN'),
+          tier: 'Hội viên OmniGym',
+        })),
+        pagination: {
+          page,
+          limit,
+          total: totalReviews,
+          totalPages,
+        },
       },
     };
   }
