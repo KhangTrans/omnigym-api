@@ -25,21 +25,18 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
   - **Lịch sử phiên bản:** Nút mở trang lịch sử thay đổi phiên bản giáo án (`/trainer/plans/[id]/versions`).
   - **Chỉnh sửa giáo án:** Nút chuyển sang màn hình cập nhật thông số giáo án (`/trainer/lesson-plans/[id]/edit`).
   - **Danh sách giáo án:** Nút quay trở lại bảng quản lý danh mục giáo án (`/trainer/lesson-plans`).
-- **Khối thông tin tổng quan (Overview Panel):**
-  - **Học viên chỉ định:** Tên học viên kèm mã định danh có liên kết dẫn tới hồ sơ học viên, hoặc thông báo "Khung mẫu chung (Chưa gán học viên cụ thể)".
-  - **Mục tiêu rèn luyện:** Văn bản mô tả mục tiêu thể hình của giáo án.
-  - **Thời lượng giáo án:** Số tuần và số buổi tập mỗi tuần (ví dụ: `8 tuần · 3 buổi/tuần`).
-  - **Trạng thái giáo án:** Huy hiệu màu sắc hiển thị trạng thái hoạt động ("Đang áp dụng", "Bản nháp", "Đã lưu trữ").
+- **Khối thông tin giáo án (Overview Panel):**
+  - **Tên giáo án:** Thẻ hiển thị tên đầy đủ của giáo án rèn luyện.
+  - **Mục tiêu rèn luyện:** Thẻ hiển thị định hướng và mục tiêu rèn luyện thể hình của giáo án mẫu.
 - **Khu vực khung tập luyện các buổi trong tuần (Workout Days Grid):**
   - Các khối thẻ (Panel) đại diện cho từng ngày tập trong tuần (ví dụ: "Thứ 2", "Thứ 4", "Thứ 6").
   - Mỗi thẻ hiển thị số lượng bài tập trong buổi đó.
   - **Danh sách bài tập chi tiết:**
     - Thứ tự và Tên bài tập (nhấn vào tên hoặc nút "Hướng dẫn" để mở Dialog xem chi tiết).
     - Thẻ nhóm cơ chính, dụng cụ và cấp độ tập luyện.
-    - Nút "Hướng dẫn" mở Modal/Dialog hiển thị đầy đủ:
-      + Thông số áp dụng trong giáo án (Sets, Reps, Mức tạ, Nghỉ).
-      + Video thị phạm chuyển động sinh học.
-      + Hướng dẫn kỹ thuật chuyên sâu (Tư thế chuẩn & các bước thực hiện, Kỹ thuật thở chuẩn khi vận động, Lưu ý an toàn & Lỗi sai thường gặp).
+    - Nút "Hướng dẫn" mở Modal/Dialog kích thước mở rộng cố định trên màn hình (không bị cuộn thanh trượt tổng):
+      + **Cột bên trái:** Video thị phạm chuyển động sinh học của bài tập kèm thẻ thông số kỹ thuật được áp dụng trong giáo án (Hiệp, Lần lặp, Mức tạ, Thời gian nghỉ) đặt ngay bên dưới khung video.
+      + **Cột bên phải:** Khối hướng dẫn kỹ thuật dạng Tab chuyển đổi linh hoạt (Tư thế & Các bước thực hiện, Kỹ thuật thở chuẩn khi vận động, Lưu ý an toàn & Lỗi sai thường gặp) giúp giao diện tinh gọn và hiển thị trọn vẹn không cần cuộn trang.
     - Số hiệp tập và số lần lặp mục tiêu (ví dụ: `3 hiệp × 10-12`).
     - Mức tạ đề xuất (ví dụ: `25 kg` hoặc `Tạ tự do`) và thời gian nghỉ giữa các hiệp (ví dụ: `Nghỉ 60s`).
 
