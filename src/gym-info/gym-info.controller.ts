@@ -4,6 +4,7 @@ import {
   Post,
   Put,
   Body,
+  Query,
   UseGuards,
   Ip,
   HttpCode,
@@ -19,6 +20,7 @@ import { GymInfoService } from './gym-info.service';
 import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
+import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -45,6 +47,25 @@ export class GymInfoController {
   }
 
   /**
+   * UC-10: View Gym Reviews List (Guest, Customer)
+   * BR-001: General Access (Công khai cho khách vãng lai và hội viên)
+   * BR-087: Public Review Display (Hiển thị các đánh giá từ bảng gym_reviews)
+   */
+  @Get('reviews')
+  @ApiOperation({
+    summary: 'Xem danh sách đánh giá phòng gym (UC-10: View Gym Reviews List)',
+    description:
+      'Cho phép khách vãng lai (Guest) và hội viên (Customer) xem danh sách tất cả các đánh giá thực tế của phòng gym, hỗ trợ lọc theo số sao và phân trang.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+  })
+  async getGymReviews(@Query() query: GymReviewQueryDto) {
+    return this.gymInfoService.getGymReviews(query);
+  }
+
+  /**
    * UC-17: Review Gym (Customer)
    * BR-054: Kiểm duyệt từ ngữ thô tục / nội dung nhận xét
    * BR-055: Điều kiện đánh giá (đã mua gói phòng gym và check-in tối thiểu 1 lần)
@@ -67,7 +88,7 @@ export class GymInfoController {
   @ApiResponse({
     status: 400,
     description:
-      'Chưa đủ điều kiện đánh giá (chưa mua gói hoặc chưa check-in) hoặc nội dung vi phạm bộ lọc từ ngữ .',
+      'Chưa đủ điều kiện đánh giá (chưa mua gói hoặc chưa check-in) hoặc nội dung vi phạm bộ lọc từ ngữ.',
   })
   @ApiResponse({
     status: 401,
