@@ -68,6 +68,8 @@ export class PrismaService
         ALTER TABLE staff ADD COLUMN IF NOT EXISTS gender gender_enum;
         ALTER TABLE staff ADD COLUMN IF NOT EXISTS dob DATE;
         ALTER TABLE staff ADD COLUMN IF NOT EXISTS hometown VARCHAR(255);
+        ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS version INT DEFAULT 1;
+        ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT false;
       `);
     } catch (error) {
       this.logger.error(`❌ Failed to connect to database: ${error.message}`);
