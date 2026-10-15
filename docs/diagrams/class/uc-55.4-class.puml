@@ -59,6 +59,7 @@ class TrainerProfileResponseDto <<DTO>> {
     +avatarUrl?: string
     +specialization?: string
     +experienceYears: number
+    +trainerTier: string
     +bio?: string
     +approvalStatus: string
     +identityNumber?: string
@@ -108,7 +109,7 @@ class Trainer <<Model>> {
     +id: String
     +fullName: String
     +specialization: String
-    +experience_years: Int
+    +trainerTier: trainer_tier_enum
     +bio: String
     +identity_number: String
     +identity_card_front: String
