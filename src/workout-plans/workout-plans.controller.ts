@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Body,
   Param,
   Query,
@@ -24,6 +25,7 @@ import {
   TrainerCustomerOptionDto,
 } from './dto/workout-plan-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
+import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -180,5 +182,47 @@ export class WorkoutPlansController {
     @Param('id', ParseUUIDPipe) planId: string,
   ): Promise<WorkoutPlanDetailResponseDto> {
     return this.workoutPlansService.getLessonPlanDetail(trainerId, planId);
+  }
+
+  /**
+   * UC-41.4: Cập nhật giáo án rèn luyện (Update Lesson Plan)
+   */
+  @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Chỉnh sửa giáo án rèn luyện (UC-41.4: Update Lesson Plan)',
+    description:
+      'Huấn luyện viên cập nhật thông tin khung giáo án mẫu và danh sách bài tập rèn luyện.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật giáo án rèn luyện thành công.',
+    type: WorkoutPlanDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc bài tập không tồn tại.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy giáo án rèn luyện cần cập nhật.',
+  })
+  async updateLessonPlan(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+    @Body() dto: UpdateWorkoutPlanDto,
+  ): Promise<WorkoutPlanDetailResponseDto> {
+    return this.workoutPlansService.updateLessonPlan(trainerId, planId, dto);
   }
 }

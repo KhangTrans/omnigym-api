@@ -3,6 +3,7 @@ import {
   Logger,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
@@ -14,6 +15,7 @@ import {
   TrainerCustomerOptionDto,
 } from './dto/workout-plan-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
+import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { plan_status_enum } from '@prisma/client';
 
 @Injectable()
@@ -538,6 +540,153 @@ export class WorkoutPlansService {
     return {
       statusCode: 200,
       message: 'Truy xuất chi tiết giáo án rèn luyện thành công.',
+      data: responseData,
+    };
+  }
+
+  /**
+   * UC-41.4: Cập nhật giáo án rèn luyện (Update Lesson Plan)
+   */
+  async updateLessonPlan(
+    trainerId: string,
+    planId: string,
+    dto: UpdateWorkoutPlanDto,
+  ): Promise<WorkoutPlanDetailResponseDto> {
+    const existingPlan = await this.prisma.workoutPlan.findUnique({
+      where: { id: planId },
+    });
+
+    if (!existingPlan) {
+      throw new NotFoundException(`Không tìm thấy giáo án với mã ${planId}.`);
+    }
+
+    if (existingPlan.trainerId !== trainerId) {
+      throw new ForbiddenException(
+        'Bạn không có quyền chỉnh sửa giáo án của Huấn luyện viên khác.',
+      );
+    }
+
+    // Nếu cập nhật danh sách bài tập, kiểm tra mã bài tập
+    if (dto.details && dto.details.length > 0) {
+      const exerciseIds = Array.from(
+        new Set(dto.details.map((d) => d.exerciseId)),
+      );
+      const exercisesCount = await this.prisma.exercise.count({
+        where: { id: { in: exerciseIds } },
+      });
+
+      if (exercisesCount !== exerciseIds.length) {
+        throw new BadRequestException(
+          'Một hoặc nhiều bài tập trong danh sách không tồn tại trong hệ thống.',
+        );
+      }
+    }
+
+    const updatedPlan = await this.prisma.$transaction(async (tx) => {
+      // 1. Cập nhật thông tin chính của giáo án
+      const planUpdateData: any = {};
+      if (dto.planName !== undefined) {
+        planUpdateData.plan_name = dto.planName.trim();
+      }
+      if (dto.goal !== undefined) {
+        planUpdateData.goal = dto.goal.trim();
+      }
+      if (dto.durationWeeks !== undefined) {
+        planUpdateData.durationWeeks = dto.durationWeeks;
+      }
+      if (dto.status !== undefined) {
+        planUpdateData.status = dto.status;
+      }
+
+      await tx.workoutPlan.update({
+        where: { id: planId },
+        data: planUpdateData,
+      });
+
+      // 2. Nếu có gửi danh sách chi tiết bài tập mới, làm mới toàn bộ workout_plan_details
+      if (dto.details && dto.details.length > 0) {
+        await tx.workout_plan_details.deleteMany({
+          where: { plan_id: planId },
+        });
+
+        const detailsData = dto.details.map((item) => ({
+          plan_id: planId,
+          day_of_week: item.dayOfWeek || 2,
+          ex_id: item.exerciseId,
+          target_sets: item.targetSets,
+          target_reps: String(item.targetReps || '10-12').trim(),
+          target_weight_kg:
+            item.targetWeightKg !== undefined ? item.targetWeightKg : null,
+          rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
+        }));
+
+        await tx.workout_plan_details.createMany({
+          data: detailsData,
+        });
+      }
+
+      // 3. Truy vấn lại giáo án đầy đủ
+      return tx.workoutPlan.findUniqueOrThrow({
+        where: { id: planId },
+        include: {
+          customers: {
+            include: {
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                },
+              },
+            },
+          },
+          workout_plan_details: {
+            include: {
+              exercises: true,
+            },
+            orderBy: [{ day_of_week: 'asc' }],
+          },
+        },
+      });
+    });
+
+    const responseData: WorkoutPlanFullDetailDto = {
+      id: updatedPlan.id,
+      trainerId: updatedPlan.trainerId,
+      planName: updatedPlan.plan_name,
+      goal: updatedPlan.goal,
+      durationWeeks: updatedPlan.durationWeeks,
+      isAiGenerated: updatedPlan.is_ai_generated,
+      status: updatedPlan.status,
+      parentPlanId: updatedPlan.parent_plan_id,
+      customer: updatedPlan.customers
+        ? {
+            id: updatedPlan.customers.id,
+            fullName: updatedPlan.customers.fullName,
+            customerCode: updatedPlan.customers.customerCode,
+            avatarUrl: updatedPlan.customers.accounts?.avatarUrl || null,
+          }
+        : null,
+      details: updatedPlan.workout_plan_details.map((d) => ({
+        id: d.pld_id,
+        dayOfWeek: d.day_of_week,
+        targetSets: d.target_sets,
+        targetReps: d.target_reps,
+        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+        restSeconds: d.rest_seconds,
+        exercise: {
+          id: d.exercises.id,
+          name: d.exercises.name,
+          muscleGroup: d.exercises.muscle_group,
+          equipment: d.exercises.equipment,
+          level: d.exercises.level,
+          videoUrl: d.exercises.videoUrl,
+          instruction: d.exercises.instruction,
+        },
+      })),
+    };
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật giáo án mẫu thành công.',
       data: responseData,
     };
   }
