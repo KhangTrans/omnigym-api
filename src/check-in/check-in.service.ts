@@ -8,10 +8,7 @@ import {
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../auth/enums/role.enum';
-import {
-  CHECK_IN_COOLDOWN_SECONDS,
-  IS_QR_STATIC,
-} from './check-in.constants';
+import { CHECK_IN_COOLDOWN_SECONDS, IS_QR_STATIC } from './check-in.constants';
 import {
   CheckInCooldownDto,
   DynamicQrResponseDto,
@@ -103,8 +100,12 @@ export class CheckInService {
       );
       packageInfo = {
         hasActivePackage: true,
-        packageName: currentPkg.packages?.name || (currentPkg.packages?.type === 'PT' ? 'Gói Huấn Luyện Viên (PT)' : 'Gói Hội Viên'),
-        tier: (currentPkg.packages?.type as string) || 'ACTIVE',
+        packageName:
+          currentPkg.packages?.name ||
+          (currentPkg.packages?.type === 'PT'
+            ? 'Gói Huấn Luyện Viên (PT)'
+            : 'Gói Hội Viên'),
+        tier: currentPkg.packages?.type || 'ACTIVE',
         endDate: currentPkg.end_date.toISOString().split('T')[0],
         remainingDays,
         totalCheckIns,
@@ -119,7 +120,8 @@ export class CheckInService {
         todayCheckedIn: cooldownInfo.todayCheckedIn,
         remainingSeconds: 0,
         lastCheckInTime: cooldownInfo.lastCheckInTime,
-        message: 'Bạn chưa có gói hội viên còn hiệu lực. Vui lòng đăng ký gói tập để vào phòng gym.',
+        message:
+          'Bạn chưa có gói hội viên còn hiệu lực. Vui lòng đăng ký gói tập để vào phòng gym.',
       };
     }
 
@@ -170,10 +172,13 @@ export class CheckInService {
     });
 
     if (todayCheckIn) {
-      const timeStr = new Date(todayCheckIn.checkInTime).toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      const timeStr = new Date(todayCheckIn.checkInTime).toLocaleTimeString(
+        'vi-VN',
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+        },
+      );
       return {
         canCheckIn: false,
         todayCheckedIn: true,
@@ -197,7 +202,9 @@ export class CheckInService {
       canCheckIn: true,
       todayCheckedIn: false,
       remainingSeconds: 0,
-      lastCheckInTime: lastCheckIn ? lastCheckIn.checkInTime.toISOString() : null,
+      lastCheckInTime: lastCheckIn
+        ? lastCheckIn.checkInTime.toISOString()
+        : null,
       message: 'Sẵn sàng check-in tại cổng hoặc quầy lễ tân (1 lượt/ngày)',
     };
   }
@@ -221,8 +228,12 @@ export class CheckInService {
     let extractedCode = rawCode;
     if (rawCode.startsWith('OGQR:v1:')) {
       try {
-        const payloadBase64 = rawCode.substring('OGQR:v1:'.length).split('.')[0];
-        const json = JSON.parse(Buffer.from(payloadBase64, 'base64url').toString('utf8'));
+        const payloadBase64 = rawCode
+          .substring('OGQR:v1:'.length)
+          .split('.')[0];
+        const json = JSON.parse(
+          Buffer.from(payloadBase64, 'base64url').toString('utf8'),
+        );
         if (json.code) extractedCode = json.code;
       } catch {
         // Fallback dùng nguyên chuỗi
@@ -281,13 +292,15 @@ export class CheckInService {
     const currentPkg = customer.customer_packages?.[0];
     if (!currentPkg) {
       // Kiểm tra xem khách có gói tập nào nhưng đang PENDING hoặc EXPIRED không
-      const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: customer.id,
+      const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst(
+        {
+          where: {
+            cus_id: customer.id,
+          },
+          include: { packages: true },
+          orderBy: { end_date: 'desc' },
         },
-        include: { packages: true },
-        orderBy: { end_date: 'desc' },
-      });
+      );
 
       if (pendingOrExpiredPkg) {
         if (pendingOrExpiredPkg.status === 'PENDING') {
@@ -335,7 +348,9 @@ export class CheckInService {
       });
 
       if (existingTodayCheckIn) {
-        const timeStr = new Date(existingTodayCheckIn.checkInTime).toLocaleTimeString('vi-VN', {
+        const timeStr = new Date(
+          existingTodayCheckIn.checkInTime,
+        ).toLocaleTimeString('vi-VN', {
           hour: '2-digit',
           minute: '2-digit',
         });
@@ -408,7 +423,7 @@ export class CheckInService {
               : 'Gói Hội Viên Tiêu Chuẩn'),
           endDate: currentPkg.end_date.toISOString().split('T')[0],
           remainingDays,
-          tier: (currentPkg.packages?.type as string) || 'ACTIVE',
+          tier: currentPkg.packages?.type || 'ACTIVE',
         },
         todayCheckInCount: 1,
       };
@@ -483,7 +498,8 @@ export class CheckInService {
         customerCode: log.customer.customerCode,
         avatarUrl: log.customer.accounts?.avatarUrl || null,
         phone: log.customer.accounts?.phone || null,
-        packageName: log.customer.customer_packages?.[0]?.packages?.name || 'Gói Hội Viên',
+        packageName:
+          log.customer.customer_packages?.[0]?.packages?.name || 'Gói Hội Viên',
       },
       staffName: log.staff
         ? `${log.staff.fullName} (${log.staff.staffCode})`
@@ -502,7 +518,9 @@ export class CheckInService {
   /**
    * Lấy trạng thái check-in và cooldown hiện tại của hội viên
    */
-  async getCustomerStatus(customerId: string): Promise<CheckInStatusResponseDto> {
+  async getCustomerStatus(
+    customerId: string,
+  ): Promise<CheckInStatusResponseDto> {
     const cooldown = await this.calculateCooldown(customerId);
 
     const startOfDay = new Date();
@@ -691,9 +709,7 @@ export class CheckInService {
         );
       }
 
-      const gateName = log.staff
-        ? 'Quầy Lễ Tân'
-        : 'Cổng Tự Động Turnstile #1';
+      const gateName = log.staff ? 'Quầy Lễ Tân' : 'Cổng Tự Động Turnstile #1';
 
       return {
         chkId: log.chk_id,

@@ -20,6 +20,14 @@ export class CheckoutMembershipDto {
   trainerId?: string;
 
   @ApiPropertyOptional({
+    description: 'Phương thức thanh toán (mặc định PAYOS)',
+    example: 'PAYOS',
+  })
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
+
+  @ApiPropertyOptional({
     description: 'URL chuyển hướng khi thanh toán thành công (tùy chọn)',
     example: 'http://localhost:3000/payment/success',
   })

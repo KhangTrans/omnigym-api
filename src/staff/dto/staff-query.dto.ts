@@ -5,7 +5,8 @@ import { account_status_enum } from '@prisma/client';
 
 export class StaffQueryDto {
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo mã nhân viên, họ tên, email hoặc số điện thoại',
+    description:
+      'Từ khóa tìm kiếm theo mã nhân viên, họ tên, email hoặc số điện thoại',
     example: 'STF-2026',
   })
   @IsOptional()

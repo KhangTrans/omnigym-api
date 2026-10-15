@@ -76,10 +76,7 @@ export class ExercisesService {
    * - Gán isCustom = true (bài tập tùy chỉnh cá nhân)
    * - Gán acc_id = ID tài khoản của Trainer
    */
-  async createCustomExercise(
-    dto: CreateExerciseDto,
-    trainerAccountId: string,
-  ) {
+  async createCustomExercise(dto: CreateExerciseDto, trainerAccountId: string) {
     const trimmedName = dto.name.trim();
 
     // 1. Kiểm tra trùng tên trong các bài tập tùy chỉnh của chính Trainer này (Case-insensitive)
@@ -361,7 +358,10 @@ export class ExercisesService {
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
-    if (!existingExercise.isCustom || existingExercise.acc_id !== trainerAccountId) {
+    if (
+      !existingExercise.isCustom ||
+      existingExercise.acc_id !== trainerAccountId
+    ) {
       throw new ForbiddenException(
         'Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.',
       );
@@ -412,13 +412,14 @@ export class ExercisesService {
     });
 
     if (!existingExercise) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần xóa.',
-      );
+      throw new NotFoundException('Không tìm thấy thông tin bài tập cần xóa.');
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
-    if (!existingExercise.isCustom || existingExercise.acc_id !== trainerAccountId) {
+    if (
+      !existingExercise.isCustom ||
+      existingExercise.acc_id !== trainerAccountId
+    ) {
       throw new ForbiddenException(
         'Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.',
       );
@@ -449,4 +450,3 @@ export class ExercisesService {
     };
   }
 }
-

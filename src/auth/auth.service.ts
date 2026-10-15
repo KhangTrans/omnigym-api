@@ -86,8 +86,12 @@ export class AuthService {
 
   // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
   private async generateTokens(payload: JwtPayload) {
-    const accessExpiresIn = (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '10m') as any;
-    const refreshExpiresIn = (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d') as any;
+    const accessExpiresIn = (this.configService.get<string>(
+      'JWT_ACCESS_EXPIRES_IN',
+    ) || '10m') as any;
+    const refreshExpiresIn = (this.configService.get<string>(
+      'JWT_REFRESH_EXPIRES_IN',
+    ) || '7d') as any;
 
     // Access token (ký bằng JWT_SECRET)
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -353,7 +357,8 @@ export class AuthService {
     // Hỗ trợ Grace Period: Chấp nhận cả refresh token hiện tại hoặc refresh token ngay trước đó (trong vòng 60s)
     // nhằm giải quyết triệt để race condition khi nhiều API gọi refresh đồng thời lúc tab được mở lại
     const isCurrentValid = storedToken && storedToken === refreshToken;
-    const isPrevGraceValid = prevStoredToken && prevStoredToken === refreshToken;
+    const isPrevGraceValid =
+      prevStoredToken && prevStoredToken === refreshToken;
 
     if (!isCurrentValid && !isPrevGraceValid) {
       throw new UnauthorizedException(
@@ -902,17 +907,19 @@ export class AuthService {
       }
 
       // Lấy thông tin gói tập hiện tại & tổng số buổi check-in
-      const activePackageRecord = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: account.customers.id,
-          status: 'ACTIVE',
-          end_date: { gte: new Date() },
+      const activePackageRecord = await this.prisma.customer_packages.findFirst(
+        {
+          where: {
+            cus_id: account.customers.id,
+            status: 'ACTIVE',
+            end_date: { gte: new Date() },
+          },
+          include: {
+            packages: true,
+          },
+          orderBy: { end_date: 'desc' },
         },
-        include: {
-          packages: true,
-        },
-        orderBy: { end_date: 'desc' },
-      });
+      );
 
       const totalCheckIns = await this.prisma.checkInLog.count({
         where: {
@@ -943,7 +950,7 @@ export class AuthService {
         activePackage = {
           hasActivePackage: true,
           packageName: activePackageRecord.packages?.name || 'Gói Hội Viên',
-          tier: (activePackageRecord.packages?.type as string) || 'MEMBERSHIP',
+          tier: activePackageRecord.packages?.type || 'MEMBERSHIP',
           startDate: activePackageRecord.start_date.toISOString().split('T')[0],
           endDate: activePackageRecord.end_date.toISOString().split('T')[0],
           remainingDays,

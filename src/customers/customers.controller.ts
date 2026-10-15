@@ -142,7 +142,8 @@ export class CustomersController {
   @Roles(Role.SYSTEM_ADMIN, 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Khóa / Mở khóa tài khoản khách hàng (UC-60.2: Lock/Unlock Account)',
+    summary:
+      'Khóa / Mở khóa tài khoản khách hàng (UC-60.2: Lock/Unlock Account)',
     description:
       'Admin thực hiện thao tác khóa tài khoản vi phạm chính sách hoặc mở khóa lại tài khoản sau khi xác minh. Hệ thống cập nhật cờ trạng thái tức thời và chặn hoặc khôi phục quyền đăng nhập của người dùng. (BR-083)',
   })
@@ -157,7 +158,8 @@ export class CustomersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Yêu cầu không hợp lệ hoặc tự khóa tài khoản của chính mình (EX-02).',
+    description:
+      'Yêu cầu không hợp lệ hoặc tự khóa tài khoản của chính mình (EX-02).',
   })
   @ApiResponse({
     status: 401,

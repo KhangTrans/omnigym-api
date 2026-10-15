@@ -12,7 +12,8 @@ import { account_status_enum, gender_enum } from '@prisma/client';
 
 export class CreateStaffDto {
   @ApiProperty({
-    description: 'Họ và tên đầy đủ của nhân sự quầy (chỉ gồm chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt)',
+    description:
+      'Họ và tên đầy đủ của nhân sự quầy (chỉ gồm chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt)',
     example: 'Lâm Quốc Việt',
     maxLength: 100,
   })
@@ -26,7 +27,8 @@ export class CreateStaffDto {
   fullName: string;
 
   @ApiProperty({
-    description: 'Địa chỉ email đăng nhập và liên lạc duy nhất trong hệ thống Account',
+    description:
+      'Địa chỉ email đăng nhập và liên lạc duy nhất trong hệ thống Account',
     example: 'viet.lam@gymcore.vn',
     maxLength: 100,
   })
@@ -36,7 +38,8 @@ export class CreateStaffDto {
   email: string;
 
   @ApiProperty({
-    description: 'Số điện thoại di động Việt Nam hợp lệ (10 chữ số bắt đầu bằng 03, 05, 07, 08, 09 hoặc tiền tố +84)',
+    description:
+      'Số điện thoại di động Việt Nam hợp lệ (10 chữ số bắt đầu bằng 03, 05, 07, 08, 09 hoặc tiền tố +84)',
     example: '0901234567',
     maxLength: 20,
   })
@@ -55,7 +58,9 @@ export class CreateStaffDto {
     example: gender_enum.MALE,
   })
   @IsNotEmpty({ message: 'Vui lòng chọn giới tính.' })
-  @IsEnum(gender_enum, { message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).' })
+  @IsEnum(gender_enum, {
+    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+  })
   gender: gender_enum;
 
   @ApiProperty({
@@ -77,7 +82,8 @@ export class CreateStaffDto {
   hometown: string;
 
   @ApiPropertyOptional({
-    description: 'Mã định danh công vụ duy nhất của nhân viên. Nếu để trống hệ thống sẽ tự động sinh mã dạng STF-YYYY-XXX.',
+    description:
+      'Mã định danh công vụ duy nhất của nhân viên. Nếu để trống hệ thống sẽ tự động sinh mã dạng STF-YYYY-XXX.',
     example: 'STF-2026-001',
     maxLength: 50,
   })
@@ -85,7 +91,8 @@ export class CreateStaffDto {
   @IsString({ message: 'Mã nhân viên phải là chuỗi ký tự.' })
   @MaxLength(50, { message: 'Mã nhân viên tối đa 50 ký tự.' })
   @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: 'Mã nhân viên chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
+    message:
+      'Mã nhân viên chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
   })
   staffCode?: string;
 

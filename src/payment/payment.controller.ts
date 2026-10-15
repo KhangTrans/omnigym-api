@@ -22,6 +22,7 @@ import { CheckoutMembershipDto } from './dto/checkout-membership.dto';
 import { PurchasedPackageQueryDto } from './dto/purchased-package-query.dto';
 import { PaymentListQueryDto } from './dto/payment-list-query.dto';
 import { PaymentListResponseDto } from './dto/payment-list-response.dto';
+import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -137,5 +138,45 @@ export class PaymentController {
     @Query() query: PaymentListQueryDto,
   ): Promise<PaymentListResponseDto> {
     return this.paymentService.getPaymentTransactions(query);
+  }
+
+  /**
+   * UC-50.2: Xem chi tiết hóa đơn giao dịch thanh toán (View Payment Detail)
+   */
+  @Get('transactions/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'UC-50.2: Xem chi tiết hóa đơn giao dịch thanh toán (View Payment Detail)',
+    description:
+      'Tra cứu và hiển thị chi tiết hóa đơn giao dịch thanh toán bằng pay_id hoặc invoice_code, bao gồm thông tin thanh toán, khách hàng, gói dịch vụ và huấn luyện viên phụ trách.',
+  })
+  @ApiParam({
+    name: 'id',
+    description:
+      'Mã định danh giao dịch thanh toán (pay_id UUID) hoặc mã hóa đơn (invoice_code, ví dụ INV-1718000)',
+    example: 'INV-1718000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết giao dịch thanh toán thành công.',
+    type: PaymentDetailResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập chức năng này',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+  })
+  async getPaymentTransactionDetail(
+    @Param('id') id: string,
+  ): Promise<PaymentDetailResponseDto> {
+    return await this.paymentService.getPaymentTransactionDetail(id);
   }
 }

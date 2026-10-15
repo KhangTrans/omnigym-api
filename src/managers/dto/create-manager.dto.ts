@@ -11,7 +11,8 @@ import { gender_enum } from '@prisma/client';
 
 export class CreateManagerDto {
   @ApiProperty({
-    description: 'Họ và tên đầy đủ của Quản lý (chỉ gồm chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt)',
+    description:
+      'Họ và tên đầy đủ của Quản lý (chỉ gồm chữ cái, mỗi từ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt)',
     example: 'Nguyễn Văn Quản Lý',
     maxLength: 100,
   })
@@ -41,7 +42,8 @@ export class CreateManagerDto {
   @IsNotEmpty({ message: 'Vui lòng nhập số điện thoại liên lạc.' })
   @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
   @Matches(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, {
-    message: 'Số điện thoại không đúng định dạng số di động Việt Nam (10 số, bắt đầu bằng 03, 05, 07, 08, 09).',
+    message:
+      'Số điện thoại không đúng định dạng số di động Việt Nam (10 số, bắt đầu bằng 03, 05, 07, 08, 09).',
   })
   phone: string;
 
@@ -51,7 +53,9 @@ export class CreateManagerDto {
     example: gender_enum.MALE,
   })
   @IsNotEmpty({ message: 'Vui lòng chọn giới tính.' })
-  @IsEnum(gender_enum, { message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).' })
+  @IsEnum(gender_enum, {
+    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+  })
   gender: gender_enum;
 
   @ApiProperty({

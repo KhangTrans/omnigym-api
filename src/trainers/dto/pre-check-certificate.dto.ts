@@ -27,8 +27,7 @@ export class PreCheckCertificateResponseDto {
   flagCode: string;
 
   @ApiPropertyOptional({
-    example:
-      'Ảnh chứng chỉ hợp lệ và đã được trích xuất văn bản thành công.',
+    example: 'Ảnh chứng chỉ hợp lệ và đã được trích xuất văn bản thành công.',
     description: 'Thông báo kết quả khi hợp lệ',
   })
   message?: string;
@@ -48,7 +47,8 @@ export class PreCheckCertificateResponseDto {
   ocrText?: string;
 
   @ApiPropertyOptional({
-    description: 'Các chỉ số phân tích hình ảnh (độ phân giải, độ lệch màu, số ký tự)',
+    description:
+      'Các chỉ số phân tích hình ảnh (độ phân giải, độ lệch màu, số ký tự)',
     example: {
       width: 1920,
       height: 1080,

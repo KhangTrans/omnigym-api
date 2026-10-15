@@ -145,6 +145,18 @@ export class TrainerProfileResponseDto {
   @ApiProperty({ example: 6, description: 'Số lượng học viên đang hướng dẫn' })
   activeClients: number;
 
+  @ApiPropertyOptional({
+    example: 14,
+    description: 'Giới hạn số học viên active tối đa (BR-097)',
+  })
+  maxClients?: number;
+
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Trạng thái kín lịch học viên (BR-098)',
+  })
+  isFullyBooked?: boolean;
+
   @ApiProperty({ example: '2024-03-01T00:00:00.000Z' })
   joinedDate: Date;
 

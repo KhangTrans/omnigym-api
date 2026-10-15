@@ -83,7 +83,10 @@ export class ManagerListItemDto {
 }
 
 export class PaginationMetaDto {
-  @ApiProperty({ description: 'Tổng số bản ghi thỏa mãn điều kiện', example: 3 })
+  @ApiProperty({
+    description: 'Tổng số bản ghi thỏa mãn điều kiện',
+    example: 3,
+  })
   total: number;
 
   @ApiProperty({ description: 'Trang hiện tại', example: 1 })
@@ -103,7 +106,10 @@ export class ManagerSummaryStatsDto {
   @ApiProperty({ description: 'Số lượng quản lý đang làm việc', example: 2 })
   active: number;
 
-  @ApiProperty({ description: 'Số lượng quản lý đã bị khóa / đình chỉ', example: 1 })
+  @ApiProperty({
+    description: 'Số lượng quản lý đã bị khóa / đình chỉ',
+    example: 1,
+  })
   locked: number;
 }
 
@@ -142,7 +148,8 @@ export class CreateManagerResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Tạo tài khoản quản lý thành công. Mật khẩu tạm đã được gửi đến email.',
+    example:
+      'Tạo tài khoản quản lý thành công. Mật khẩu tạm đã được gửi đến email.',
   })
   message: string;
 
@@ -186,6 +193,3 @@ export class ManagerDetailResponseDto {
   })
   data: ManagerListItemDto;
 }
-
-
-

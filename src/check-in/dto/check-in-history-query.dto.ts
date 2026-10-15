@@ -1,6 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDateString, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CheckInHistoryQueryDto {
   @ApiPropertyOptional({ description: 'Trang hiện tại', default: 1 })
@@ -10,7 +18,10 @@ export class CheckInHistoryQueryDto {
   @Min(1, { message: 'page tối thiểu là 1' })
   page?: number = 1;
 
-  @ApiPropertyOptional({ description: 'Số bản ghi trên mỗi trang', default: 10 })
+  @ApiPropertyOptional({
+    description: 'Số bản ghi trên mỗi trang',
+    default: 10,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'limit phải là số nguyên' })
@@ -20,12 +31,18 @@ export class CheckInHistoryQueryDto {
 
   @ApiPropertyOptional({ description: 'Ngày bắt đầu lọc (YYYY-MM-DD)' })
   @IsOptional()
-  @IsDateString({}, { message: 'startDate phải có định dạng ngày hợp lệ (YYYY-MM-DD)' })
+  @IsDateString(
+    {},
+    { message: 'startDate phải có định dạng ngày hợp lệ (YYYY-MM-DD)' },
+  )
   startDate?: string;
 
   @ApiPropertyOptional({ description: 'Ngày kết thúc lọc (YYYY-MM-DD)' })
   @IsOptional()
-  @IsDateString({}, { message: 'endDate phải có định dạng ngày hợp lệ (YYYY-MM-DD)' })
+  @IsDateString(
+    {},
+    { message: 'endDate phải có định dạng ngày hợp lệ (YYYY-MM-DD)' },
+  )
   endDate?: string;
 
   @ApiPropertyOptional({
@@ -49,18 +66,18 @@ export class CheckInHistoryQueryDto {
   status?: string;
 
   @ApiPropertyOptional({
-    description: 'ID hội viên cần tra cứu (Dành cho Nhân viên lễ tân / Quản lý)',
+    description:
+      'ID hội viên cần tra cứu (Dành cho Nhân viên lễ tân / Quản lý)',
   })
   @IsOptional()
   @IsString()
   customerId?: string;
 
   @ApiPropertyOptional({
-    description: 'Mã hội viên hoặc SĐT cần tra cứu (VD: CUS-001) dành cho Nhân viên lễ tân',
+    description:
+      'Mã hội viên hoặc SĐT cần tra cứu (VD: CUS-001) dành cho Nhân viên lễ tân',
   })
   @IsOptional()
   @IsString()
   customerCode?: string;
 }
-
-

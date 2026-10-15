@@ -39,7 +39,9 @@ export class KycService {
     ).trim();
 
     if (!apiKey) {
-      this.logger.error('DIDIT_API_KEY chưa được cấu hình trong biến môi trường.');
+      this.logger.error(
+        'DIDIT_API_KEY chưa được cấu hình trong biến môi trường.',
+      );
       throw new InternalServerErrorException(
         'Hệ thống chưa cấu hình DIDIT_API_KEY.',
       );
@@ -88,7 +90,9 @@ export class KycService {
           this.logger.warn(
             `[Didit eKYC] Endpoint ${url} trả về lỗi ${response.status}: ${errDetail}`,
           );
-          lastError = new Error(`Didit API error (${response.status}): ${errDetail}`);
+          lastError = new Error(
+            `Didit API error (${response.status}): ${errDetail}`,
+          );
           continue;
         }
 
@@ -190,7 +194,11 @@ export class KycService {
     if (!obj || typeof obj !== 'object') return null;
 
     for (const key of keys) {
-      if (obj[key] !== undefined && obj[key] !== null && String(obj[key]).trim() !== '') {
+      if (
+        obj[key] !== undefined &&
+        obj[key] !== null &&
+        String(obj[key]).trim() !== ''
+      ) {
         return obj[key];
       }
     }
@@ -220,9 +228,16 @@ export class KycService {
       return clean;
     }
 
-    if (clean.startsWith('data:image/') || clean.startsWith('http://') || clean.startsWith('https://')) {
+    if (
+      clean.startsWith('data:image/') ||
+      clean.startsWith('http://') ||
+      clean.startsWith('https://')
+    ) {
       try {
-        const secureUrl = await this.cloudinaryService.uploadImage(clean, folder);
+        const secureUrl = await this.cloudinaryService.uploadImage(
+          clean,
+          folder,
+        );
         return secureUrl;
       } catch (err: any) {
         this.logger.warn(
@@ -369,7 +384,8 @@ export class KycService {
           'portraitImage',
           'portrait_url',
         ]);
-        if (portrait && typeof portrait === 'string') portraitImage = portrait.trim();
+        if (portrait && typeof portrait === 'string')
+          portraitImage = portrait.trim();
       }
     }
 
@@ -380,7 +396,9 @@ export class KycService {
    * Bước 2 & 3: Xử lý Webhook từ Didit gửi về
    * Trích xuất vendor_data và status ('Approved' / 'Declined'), cập nhật database
    */
-  async processWebhook(payload: any): Promise<{ success: boolean; message: string }> {
+  async processWebhook(
+    payload: any,
+  ): Promise<{ success: boolean; message: string }> {
     this.logger.log(
       `[Didit Webhook] Nhận dữ liệu webhook: ${JSON.stringify(payload)}`,
     );
@@ -402,7 +420,9 @@ export class KycService {
       payload.data?.id;
 
     if (!vendorData) {
-      this.logger.warn('[Didit Webhook] Không tìm thấy vendor_data trong payload.');
+      this.logger.warn(
+        '[Didit Webhook] Không tìm thấy vendor_data trong payload.',
+      );
       return { success: false, message: 'Thiếu vendor_data' };
     }
 
@@ -420,7 +440,9 @@ export class KycService {
       payload.data?.decision?.status ||
       payload.data?.decision;
 
-    const normalizedStatus = String(rawStatus || '').trim().toLowerCase();
+    const normalizedStatus = String(rawStatus || '')
+      .trim()
+      .toLowerCase();
     const isApproved =
       normalizedStatus === 'approved' ||
       normalizedStatus === 'verified' ||
@@ -433,12 +455,16 @@ export class KycService {
       normalizedStatus === 'rejected' ||
       normalizedStatus === 'failed';
 
-    const finalStatus = isApproved ? 'APPROVED' : isDeclined ? 'REJECTED' : 'PENDING';
+    const finalStatus = isApproved
+      ? 'APPROVED'
+      : isDeclined
+        ? 'REJECTED'
+        : 'PENDING';
 
     // Trích xuất các trường định danh CCCD và ảnh từ payload và decisionData
     const extracted = this.extractAllDiditDetails([decisionData, payload]);
 
-    let documentNumber = extracted.documentNumber;
+    const documentNumber = extracted.documentNumber;
     let frontImage = extracted.frontImage;
     let backImage = extracted.backImage;
     let portraitImage = extracted.portraitImage;
@@ -527,7 +553,9 @@ export class KycService {
         );
       }
     } catch (dbError: any) {
-      this.logger.error(`[Didit Webhook] Lỗi khi cập nhật Database: ${dbError.message}`);
+      this.logger.error(
+        `[Didit Webhook] Lỗi khi cập nhật Database: ${dbError.message}`,
+      );
     }
 
     return {
@@ -560,7 +588,9 @@ export class KycService {
           parsedData.documentNumber.length !== 9))
     ) {
       try {
-        const decisionData = await this.fetchDiditDecision(parsedData.sessionId);
+        const decisionData = await this.fetchDiditDecision(
+          parsedData.sessionId,
+        );
         const rawDecisionStatus = String(
           decisionData?.status ||
             decisionData?.decision?.status ||
@@ -577,7 +607,7 @@ export class KycService {
 
         if (isApproved) {
           const extracted = this.extractAllDiditDetails([decisionData]);
-          let docNum = extracted.documentNumber || parsedData.documentNumber;
+          const docNum = extracted.documentNumber || parsedData.documentNumber;
           let frontImg = extracted.frontImage || parsedData.frontImage;
           let backImg = extracted.backImage || parsedData.backImage;
           let portraitImg = extracted.portraitImage || parsedData.portraitImage;
@@ -612,7 +642,11 @@ export class KycService {
             updatedAt: new Date().toISOString(),
           };
 
-          await this.redisService.set(redisKey, JSON.stringify(parsedData), 86400);
+          await this.redisService.set(
+            redisKey,
+            JSON.stringify(parsedData),
+            86400,
+          );
           this.logger.log(
             `[Didit eKYC] Polling tự động phát hiện Didit hoàn tất cho ${vendorData}: Số CCCD = ${docNum}`,
           );
@@ -657,8 +691,10 @@ export class KycService {
       status: parsedData?.status || dbStatus || 'NOT_STARTED',
       rawStatus: parsedData?.rawStatus || dbStatus,
       sessionId: parsedData?.sessionId || null,
-      documentNumber: parsedData?.documentNumber || trainer?.identity_number || null,
-      frontImage: parsedData?.frontImage || trainer?.identity_card_front || null,
+      documentNumber:
+        parsedData?.documentNumber || trainer?.identity_number || null,
+      frontImage:
+        parsedData?.frontImage || trainer?.identity_card_front || null,
       backImage: parsedData?.backImage || trainer?.identity_card_back || null,
       portraitImage: parsedData?.portraitImage || null,
       updatedAt: parsedData?.updatedAt || null,

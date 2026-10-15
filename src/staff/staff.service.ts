@@ -103,7 +103,10 @@ export class StaffService {
 
     let age = currentYear - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    if (
+      monthDiff < 0 ||
+      (monthDiff === 0 && today.getDate() < birthDate.getDate())
+    ) {
       age--;
     }
 
@@ -233,7 +236,8 @@ export class StaffService {
     // 7. Trả về kết quả loại trừ passwordHash (BR-STF-04)
     return {
       statusCode: 201,
-      message: 'Tạo tài khoản nhân viên quầy thành công. Mật khẩu khởi tạo đã được gửi đến email nhân viên.',
+      message:
+        'Tạo tài khoản nhân viên quầy thành công. Mật khẩu khởi tạo đã được gửi đến email nhân viên.',
       data: {
         staff_id: newStaff.id,
         staffCode: newStaff.staffCode,
@@ -280,7 +284,10 @@ export class StaffService {
 
       let age = currentYear - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      if (
+        monthDiff < 0 ||
+        (monthDiff === 0 && today.getDate() < birthDate.getDate())
+      ) {
         age--;
       }
 
@@ -418,8 +425,13 @@ export class StaffService {
         email: updatedAccount.email,
         phone: updatedAccount.phone,
         gender: staffProfile.gender ?? (updatedStaff as any).gender ?? null,
-        dob: staffProfile.dob ?? ((updatedStaff as any).dob ? new Date((updatedStaff as any).dob).toISOString().split('T')[0] : null),
-        hometown: staffProfile.hometown ?? (updatedStaff as any).hometown ?? null,
+        dob:
+          staffProfile.dob ??
+          ((updatedStaff as any).dob
+            ? new Date((updatedStaff as any).dob).toISOString().split('T')[0]
+            : null),
+        hometown:
+          staffProfile.hometown ?? (updatedStaff as any).hometown ?? null,
         avatarUrl: updatedAccount.avatarUrl,
         status: updatedAccount.status,
         createdAt: updatedAccount.createdAt,
@@ -484,7 +496,11 @@ export class StaffService {
         email: staff.accounts.email,
         phone: staff.accounts.phone,
         gender: staffProfile.gender ?? (staff as any).gender ?? null,
-        dob: staffProfile.dob ?? ((staff as any).dob ? new Date((staff as any).dob).toISOString().split('T')[0] : null),
+        dob:
+          staffProfile.dob ??
+          ((staff as any).dob
+            ? new Date((staff as any).dob).toISOString().split('T')[0]
+            : null),
         hometown: staffProfile.hometown ?? (staff as any).hometown ?? null,
         avatarUrl: staff.accounts.avatarUrl,
         status: staff.accounts.status,
@@ -498,7 +514,9 @@ export class StaffService {
   /**
    * Reset mật khẩu nhân viên và gửi mật khẩu ngẫu nhiên mới qua Email
    */
-  async resetStaffPassword(id: string): Promise<{ statusCode: number; message: string }> {
+  async resetStaffPassword(
+    id: string,
+  ): Promise<{ statusCode: number; message: string }> {
     const existingStaff = await this.prisma.staff.findUnique({
       where: { id },
       include: { accounts: true },
@@ -594,47 +612,48 @@ export class StaffService {
     }
 
     // Parallel fetch: staff records with ISA Account & CheckInLog counts, plus overall summary counts
-    const [staffRecords, totalCount, allStaffAccounts, rawStaffProfiles] = await Promise.all([
-      this.prisma.staff.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy,
-        include: {
-          accounts: {
-            select: {
-              email: true,
-              phone: true,
-              avatarUrl: true,
-              status: true,
-              createdAt: true,
-              // passwordHash is strictly excluded per BR-STF-04
+    const [staffRecords, totalCount, allStaffAccounts, rawStaffProfiles] =
+      await Promise.all([
+        this.prisma.staff.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy,
+          include: {
+            accounts: {
+              select: {
+                email: true,
+                phone: true,
+                avatarUrl: true,
+                status: true,
+                createdAt: true,
+                // passwordHash is strictly excluded per BR-STF-04
+              },
+            },
+            checkInLogs: {
+              select: {
+                chk_id: true,
+              },
             },
           },
-          checkInLogs: {
-            select: {
-              chk_id: true,
+        }),
+        this.prisma.staff.count({ where }),
+        // Query to compute overall summary KPI stats (BR-STF-05)
+        this.prisma.staff.findMany({
+          select: {
+            accounts: {
+              select: {
+                status: true,
+              },
             },
           },
-        },
-      }),
-      this.prisma.staff.count({ where }),
-      // Query to compute overall summary KPI stats (BR-STF-05)
-      this.prisma.staff.findMany({
-        select: {
-          accounts: {
-            select: {
-              status: true,
-            },
-          },
-        },
-      }),
-      this.prisma
-        .$queryRawUnsafe<any[]>(
-          `SELECT staff_id, gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff`,
-        )
-        .catch(() => []),
-    ]);
+        }),
+        this.prisma
+          .$queryRawUnsafe<any[]>(
+            `SELECT staff_id, gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff`,
+          )
+          .catch(() => []),
+      ]);
 
     const staffProfileMap = new Map<string, any>();
     if (Array.isArray(rawStaffProfiles)) {
@@ -649,8 +668,12 @@ export class StaffService {
     // Synchronized with account_status_enum (ACTIVE, LOCKED)
     const summaryStats: StaffSummaryStatsDto = {
       total: allStaffAccounts.length,
-      active: allStaffAccounts.filter((s) => s.accounts?.status === account_status_enum.ACTIVE).length,
-      locked: allStaffAccounts.filter((s) => s.accounts?.status === account_status_enum.LOCKED).length,
+      active: allStaffAccounts.filter(
+        (s) => s.accounts?.status === account_status_enum.ACTIVE,
+      ).length,
+      locked: allStaffAccounts.filter(
+        (s) => s.accounts?.status === account_status_enum.LOCKED,
+      ).length,
     };
 
     // Format list items
@@ -663,7 +686,11 @@ export class StaffService {
         email: s.accounts.email,
         phone: s.accounts.phone,
         gender: p.gender ?? (s as any).gender ?? null,
-        dob: p.dob ?? ((s as any).dob ? new Date((s as any).dob).toISOString().split('T')[0] : null),
+        dob:
+          p.dob ??
+          ((s as any).dob
+            ? new Date((s as any).dob).toISOString().split('T')[0]
+            : null),
         hometown: p.hometown ?? (s as any).hometown ?? null,
         avatarUrl: s.accounts.avatarUrl,
         status: s.accounts.status,

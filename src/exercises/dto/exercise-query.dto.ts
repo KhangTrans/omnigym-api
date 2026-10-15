@@ -18,7 +18,9 @@ export class ExerciseQueryDto {
   @IsString()
   equipment?: string;
 
-  @ApiPropertyOptional({ description: 'Lọc theo mức độ vận động (Mới bắt đầu, Trung bình, Nâng cao)' })
+  @ApiPropertyOptional({
+    description: 'Lọc theo mức độ vận động (Mới bắt đầu, Trung bình, Nâng cao)',
+  })
   @IsOptional()
   @IsString()
   level?: string;

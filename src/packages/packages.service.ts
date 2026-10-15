@@ -529,7 +529,8 @@ export class PackagesService {
         totalSessions: dto.totalSessions,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
         description: dto.description?.trim() || null,
-        benefits: dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
+        benefits:
+          dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
         facilityPrivileges:
           dto.facilityPrivileges && dto.facilityPrivileges.length > 0
             ? dto.facilityPrivileges
@@ -606,7 +607,8 @@ export class PackagesService {
     const items = rawItems.map((pkg) => {
       const soldCount = pkg.customer_packages?.length || 0;
       const activeCount =
-        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length ||
+        0;
       const { customer_packages, ...rest } = pkg;
       return {
         ...rest,
@@ -709,7 +711,9 @@ export class PackagesService {
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
-        throw new BadRequestException('Tên gói tập huấn luyện viên không được để trống.');
+        throw new BadRequestException(
+          'Tên gói tập huấn luyện viên không được để trống.',
+        );
       }
 
       const duplicate = await this.prisma.package.findFirst({
@@ -735,21 +739,27 @@ export class PackagesService {
 
     if (dto.price !== undefined) {
       if (Number(dto.price) <= 0) {
-        throw new BadRequestException('Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ');
+        throw new BadRequestException(
+          'Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ',
+        );
       }
       updateData.price = dto.price;
     }
 
     if (dto.totalSessions !== undefined) {
       if (Number(dto.totalSessions) < 1) {
-        throw new BadRequestException('Số buổi tập của gói PT tối thiểu phải là 1 buổi');
+        throw new BadRequestException(
+          'Số buổi tập của gói PT tối thiểu phải là 1 buổi',
+        );
       }
       updateData.totalSessions = dto.totalSessions;
     }
 
     if (dto.durationDays !== undefined) {
       if (Number(dto.durationDays) < 1) {
-        throw new BadRequestException('Thời hạn sử dụng gói tối thiểu là 1 ngày');
+        throw new BadRequestException(
+          'Thời hạn sử dụng gói tối thiểu là 1 ngày',
+        );
       }
       updateData.durationDays = dto.durationDays;
     }
