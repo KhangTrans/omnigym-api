@@ -1,65 +1,66 @@
 @startuml uc_55_3_sequence
-title UC-55.3: View Trainers List - Sequence Diagram
-
-skinparam shadowing false
-skinparam monochrome false
-skinparam defaultFontName Arial
-skinparam roundcorner 8
+title UC-55.3: View Trainers List
 
 actor "Manager / Admin" as User
-boundary "AdminTrainersPage\n(Next.js UI)" as UI
-boundary "TrainersController\n(NestJS)" as Controller
-control "JwtAuthGuard &\nRolesGuard" as Guard
-control "TrainersService" as Service
-participant "TrainerRepository\n(Prisma)" as Repo
-participant "Trainer\n(Model)" as Model
-database "PostgreSQL\nDatabase" as DB
+participant "AdminTrainersPage" as Boundary
+participant "TrainersRouter" as Router
+participant "AdminTrainerQueryDto" as DTO
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "PostgreSQL Database" as DB
 
-User -> UI : 1. Truy cập trang Quản lý Huấn luyện viên (/admin/trainers)
-activate UI
+User -> Boundary : 1. Open Trainers Management Page & Apply Filters
+activate User
+activate Boundary
 
-UI -> Controller : 2. GET /api/trainers/admin?approvalStatus=...&search=...&page=1
-activate Controller
+Boundary -> Router : 2. GET /api/trainers/admin
+activate Router
 
-Controller -> Guard : 3. canActivate(context)
-activate Guard
+Router -> DTO : 2.1. new AdminTrainerQueryDto(params)
+activate DTO
+DTO -> DTO : 2.2. validate()
+activate DTO
+deactivate DTO
 
-alt Phiên đăng nhập không hợp lệ hoặc không có quyền (Invalid / Non-manager)
-    Guard --> Controller : 4. Ném lỗi 401 Unauthorized / 403 Forbidden
-    Controller --> UI : 5. Trả về mã lỗi 401 / 403
-    UI --> User : 6. Hiển thị thông báo từ chối truy cập / chuyển hướng Đăng nhập
-else Xác thực & Phân quyền thành công (Valid Session & Role MANAGER / SYSTEM_ADMIN)
-    Guard --> Controller : 7. Cho phép tiếp tục thực thi request
-    deactivate Guard
+alt Invalid Query Parameters
+    DTO --> Router : 2.3. Return Validation Errors
+    deactivate DTO
+    Router --> Boundary : 2.4. Return 400 Bad Request
+    Boundary --> User : 2.5. Display Query Validation Errors
+else Valid Query Parameters
+    DTO --> Router : 2.6. Return Validated DTO
+    deactivate DTO
 
-    Controller -> Service : 8. getAdminTrainersList(queryDto)
+    Router -> Controller : 3. getAdminTrainersList(AdminTrainerQueryDto)
+    activate Controller
+
+    Controller -> Service : 4. getAdminTrainersList(AdminTrainerQueryDto)
     activate Service
 
-    Service -> Repo : 9. findMany(trainers) & count()
+    Service -> Repo : 5. findMany(where, skip, take) & count(where)
     activate Repo
-
-    Repo -> Model : 10. Query trainer data with accounts and certificates
-    activate Model
-
-    Model -> DB : 11. SELECT * FROM trainers JOIN accounts ...
+    Repo -> DB : 5.1. Execute SELECT Query (Trainers, Accounts, Certificates)
     activate DB
-    DB --> Model : 12. Trả về danh sách HLV cơ bản và tổng số bản ghi
+    DB --> Repo : 5.2. Return Result
     deactivate DB
-
-    Model --> Repo : 13. Map Entities thành Trainer Data Objects
-    deactivate Model
-
-    Repo --> Service : 14. Trả về dữ liệu danh sách HLV
+    Repo --> Service : 5.3. Return Trainers Data & KPI Counts
     deactivate Repo
 
-    Service --> Controller : 15. Trả về AdminTrainerListResponseDto
+    Service -> Service : 6. Aggregate Active Clients, Sessions & KPI Summary
+    activate Service
     deactivate Service
 
-    Controller --> UI : 16. 200 OK + JSON (trainers, pagination)
+    Service --> Controller : 7. Return AdminTrainerListResponseDto
+    deactivate Service
+    Controller --> Router : 8. Return 200 OK (AdminTrainerListResponseDto)
     deactivate Controller
+    Router --> Boundary : 9. Forward JSON Payload
+    deactivate Router
 
-    UI --> User : 17. Hiển thị danh sách HLV cơ bản và bộ lọc phê duyệt hồ sơ
-    deactivate UI
+    Boundary --> User : 10. Render Trainer Data Table & Summary KPI Cards
+    deactivate Boundary
+    deactivate User
 end
 
 @enduml

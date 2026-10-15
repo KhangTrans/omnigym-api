@@ -1165,6 +1165,11 @@ export class TrainersService {
       where.approval_status = query.approvalStatus;
     }
 
+    // Lọc theo cấp bậc huấn luyện viên (JUNIOR, SENIOR, MASTER)
+    if (query.trainerTier && query.trainerTier !== 'ALL') {
+      where.trainerTier = query.trainerTier;
+    }
+
     // Lọc theo lĩnh vực chuyên môn
     if (query.specialization && query.specialization.trim()) {
       where.specialization = {

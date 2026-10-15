@@ -1,35 +1,36 @@
-# 3.55.3 Function: View Trainers List (UC-55.3)
+# 3.55.3 Function: View Trainers List
 
 ## 3.55.3.1 Function Description
 
-- **Interface:** Management Dashboard Interface (Web Admin / Manager Portal)
+- **Interface:** Web Page (/admin/trainers) — Trainer Management Screen (Trainers Table View)
 - **Data Processing Overview:**
-  - Xác thực phiên làm việc và kiểm tra phân quyền (chỉ cho phép các vai trò `MANAGER`, `SYSTEM_ADMIN`).
-  - Tiếp nhận các tham số truy vấn tìm kiếm tự do theo từ khóa (`search`) và bộ lọc trạng thái phê duyệt hồ sơ (`approvalStatus`: `ALL`, `APPROVED`, `PENDING`, `REJECTED`) cùng phân trang (`page`, `limit`).
-  - Truy vấn danh sách Huấn luyện viên cá nhân (PT) và tổng số lượng bản ghi thỏa mãn điều kiện lọc từ cơ sở dữ liệu PostgreSQL thông qua Prisma ORM.
-  - Trả về danh sách HLV với các thông tin cơ bản: họ tên, email, số điện thoại liên hệ, ảnh đại diện, chuyên môn chính, số năm kinh nghiệm, đánh giá trung bình và trạng thái duyệt hồ sơ.
+  - Receive pagination parameters (`page`, `limit`), search query (`search`), and approval filter (`approvalStatus`) from query string.
+  - Validate query parameter formats and sanitize pagination bounds.
+  - Retrieve trainer profile records joined with account credentials and rating statistics from PostgreSQL.
+  - Filter results based on search keywords (matching full name, email, phone, or specialization) and approval status (`ALL`, `APPROVED`, `PENDING`, `REJECTED`).
+  - Map database entities into data transfer objects including verified certificate counts and rolling rating score.
+  - Return HTTP 200 OK response containing trainer records and pagination metadata.
+
+---
 
 ## 3.55.3.2 Screen Layout
 
-_Figure 55.3: Màn hình danh sách Huấn luyện viên cá nhân (Manager/Admin)_
+*Figure 55.3: Trainer List Screen*
 
-Giao diện quản lý được tinh gọn, tập trung hiển thị các thông tin cơ bản của Huấn luyện viên và hỗ trợ duy nhất bộ lọc theo trạng thái duyệt hồ sơ:
+- **Header Panel:** Page title ("Danh Sách Huấn Luyện Viên"), subtitle description ("Tổng hợp danh sách Huấn luyện viên cá nhân (PT) và theo dõi trạng thái phê duyệt hồ sơ"), and "Làm mới" (Refresh button with `RefreshCw` spin animation).
+- **Filter Toolbar Card:**
+  - Ô Tìm kiếm: Placeholder *"Tìm theo tên HLV, email, số điện thoại hoặc chuyên môn..."* kèm icon `Search`.
+  - Dropdown lọc trạng thái duyệt hồ sơ: Custom dropdown popup gồm `Tất cả hồ sơ`, `Đã duyệt` (icon `ShieldCheck`), `Chờ duyệt` (icon `Sparkles`), `Từ chối` (icon `XCircle`).
+- **Trainers Data Table:**
+  - Cột **Huấn luyện viên:** Avatar tròn (ảnh đại diện hoặc 2 chữ cái viết tắt), Họ và tên in đậm màu trắng, số điện thoại font-mono và email liên lạc hiển thị bên dưới.
+  - Cột **Chuyên môn:** Lĩnh vực chuyên môn huấn luyện (`specialization`).
+  - Cột **Kinh nghiệm:** Số năm kinh nghiệm công tác (`X năm`, căn giữa).
+  - Cột **Đánh giá:** Điểm sao trung bình (`pt.ratingAvg` kèm icon sao vàng, căn giữa).
+  - Cột **Trạng thái hồ sơ:** Huy hiệu dạng viên thuốc (`Đã duyệt` viền xanh ngọc, `Chờ duyệt` viền vàng hổ phách, `Từ chối` viền hồng đỏ).
+  - Cột **Thao tác:** Nút **"Chi tiết"** (icon `Eye`) để mở cửa sổ hồ sơ huấn luyện viên (`TrainerDetailModal`).
+- **Pagination Footer Panel:** Left-aligned summary banner ("Hiển thị X trên tổng số Y Huấn luyện viên") and right-aligned previous/next page navigation buttons.
 
-- **Tiêu đề trang (Header):** Tiêu đề "Danh Sách Huấn Luyện Viên", phụ đề mô tả và nút "Làm mới" dữ liệu.
-- **Ô tìm kiếm HLV (Search Input):** Nhập từ khóa tìm kiếm theo họ tên HLV, email, số điện thoại hoặc chuyên môn huấn luyện (hỗ trợ tự động debounce 350ms).
-- **Dropdown Lọc Trạng Thái Duyệt Hồ Sơ:** Bộ lọc duy nhất bao gồm các tùy chọn:
-  - *Tất cả duyệt hồ sơ* (`ALL`)
-  - *Đã duyệt (APPROVED)*
-  - *Chờ duyệt (PENDING)*
-  - *Từ chối (REJECTED)*
-- **Bảng danh sách Huấn luyện viên (Data Table):**
-  - Cột *Huấn luyện viên*: Hiển thị ảnh đại diện (avatar), họ tên đầy đủ và thông tin liên hệ gộp gọn gàng (số điện thoại và email ngay dưới tên HLV).
-  - Cột *Chuyên môn*: Hiển thị lĩnh vực đào tạo / thế mạnh chính.
-  - Cột *Kinh nghiệm*: Số năm kinh nghiệm huấn luyện (căn giữa).
-  - Cột *Đánh giá*: Điểm số đánh giá sao trung bình (thang điểm 5.0, căn giữa).
-  - Cột *Trạng thái hồ sơ*: Badge màu thể hiện trạng thái duyệt: Đã duyệt (xanh lá), Chờ duyệt (vàng), Từ chối (đỏ).
-  - Cột *Thao tác*: Nút bấm "Chi tiết" mở xem toàn bộ hồ sơ, bằng cấp và đánh giá học viên (UC-55.4).
-- **Thanh phân trang (Pagination Bar):** Nút chuyển trang trước/sau, hiển thị trang hiện tại trên tổng số trang và tổng số lượng HLV.
+---
 
 ## 3.55.3.3 Function Details
 
@@ -37,20 +38,26 @@ Giao diện quản lý được tinh gọn, tập trung hiển thị các thông
 
 | Data Name | Description |
 | :--- | :--- |
-| `search` | Từ khóa tìm kiếm theo họ tên, email, số điện thoại hoặc chuyên môn |
-| `approvalStatus` | Bộ lọc trạng thái duyệt hồ sơ (`ALL`, `APPROVED`, `PENDING`, `REJECTED`) |
-| `page` | Số thứ tự trang hiện tại (mặc định: 1) |
-| `limit` | Số lượng bản ghi hiển thị trên mỗi trang (mặc định: 10) |
+| `page` | Số thứ tự trang hiện tại, mặc định: 1 (query parameter) |
+| `limit` | Số lượng bản ghi trên một trang, mặc định: 10, tối đa: 50 (query parameter) |
+| `search` | Từ khóa tìm kiếm theo họ tên, email, SĐT hoặc chuyên môn (query parameter, optional) |
+| `approvalStatus` | Bộ lọc trạng thái duyệt: `ALL`, `APPROVED`, `PENDING`, `REJECTED` (query parameter, optional) |
 
 ### Validation Rules
 
-- Người dùng gửi yêu cầu bắt buộc phải có JWT Token hợp lệ và có vai trò quản trị: `Role.MANAGER` hoặc `Role.SYSTEM_ADMIN`.
-- Tham số `page` phải là số nguyên dương >= 1.
-- Tham số `limit` phải là số nguyên dương trong khoảng từ 1 đến 100.
+- `page`: Phải là số nguyên dương >= 1. Tự động chuẩn hóa về 1 nếu không hợp lệ.
+- `limit`: Phải là số nguyên dương trong khoảng từ 1 đến 50. Tự động chuẩn hóa về ngưỡng hợp lệ.
+- `approvalStatus`: Nếu cung cấp, phải thuộc `['ALL', 'APPROVED', 'PENDING', 'REJECTED']`.
+- Quyền truy cập: Yêu cầu JWT token hợp lệ của tài khoản mang vai trò `MANAGER` hoặc `SYSTEM_ADMIN`. Lỗi: 401 Unauthorized nếu thiếu/hết hạn token; 403 Forbidden nếu không đủ thẩm quyền.
 
 ### Output Data
 
 | Data Name | Description |
 | :--- | :--- |
-| `trainers` | Danh sách các đối tượng HLV chứa `id`, `fullName`, `email`, `phone`, `avatarUrl`, `specialization`, `experienceYears`, `ratingAvg`, `approvalStatus`, `verifiedCertificatesCount` |
-| `pagination` | Thông tin phân trang: `page`, `limit`, `totalItems`, `totalPages` |
+| `statusCode` | Mã trạng thái HTTP (200 OK) |
+| `message` | Thông báo kết quả: *"Truy xuất danh sách huấn luyện viên thành công."* |
+| `data` | Mảng danh sách HLV chứa `id`, `fullName`, `email`, `phone`, `avatarUrl`, `specialization`, `experienceYears`, `ratingAvg`, `approvalStatus`, `verifiedCertificatesCount` |
+| `meta.total` | Tổng số lượng huấn luyện viên thỏa mãn điều kiện |
+| `meta.page` | Số thứ tự trang hiện tại |
+| `meta.limit` | Số lượng bản ghi trên một trang |
+| `meta.totalPages` | Tổng số trang khả dụng |
