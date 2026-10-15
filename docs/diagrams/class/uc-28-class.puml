@@ -1,0 +1,166 @@
+@startuml uc_28_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+
+' --- NEXT.JS CLIENT PAGES & COMPONENTS ---
+class ClientExercisesPage {
+    -filters: ExerciseFilters
+    -page: number
+    -selectedExercise: ExerciseItem
+    -isModalOpen: boolean
+    +handleFilterChange(newFilters: ExerciseFilters): void
+    +handleResetFilters(): void
+    +handleQuickView(exercise: ExerciseItem): void
+}
+
+class ExerciseDetailModal {
+    +exercise: ExerciseItem
+    +isOpen: boolean
+    +onClose(): void
+}
+
+class ExerciseCard {
+    +exercise: ExerciseItem
+    +onQuickView(exercise: ExerciseItem): void
+}
+
+class ExerciseFilterBar {
+    +filters: ExerciseFilters
+    +onFilterChange(newFilters: ExerciseFilters): void
+    +onReset(): void
+}
+
+class ExerciseVideoPlayer {
+    +videoUrl: string
+    +exerciseName: string
+    -hasError: boolean
+    +getEmbedInfo(url: string): object
+}
+
+' --- ROUTERS & API PROXIES ---
+class ExercisesRouter <<Router>> {
+    -_exercisesController: ExercisesController
+    +getExercises(req: Request): Promise<Response>
+    +getExerciseById(id: string): Promise<Response>
+}
+
+' --- GUARDS & PIPES ---
+class JwtAuthGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class ValidationPipe <<Pipe>> {
+    +transform(value: any, metadata: ArgumentMetadata): any
+}
+
+' --- CONTROLLER ---
+class ExercisesController <<Controller>> {
+    -_exercisesService: ExercisesService
+    +getExercises(query: ExerciseQueryDto, user: JwtPayload): Promise<ExerciseListResponseDto>
+    +getExerciseById(id: string, user: JwtPayload): Promise<ExerciseItemDto>
+}
+
+' --- SERVICE ---
+class ExercisesService <<Service>> {
+    -_prisma: PrismaService
+    +getExercises(query: ExerciseQueryDto, currentUser?: JwtPayload): Promise<ExerciseListResponseDto>
+    +getExerciseById(id: string, currentUser?: JwtPayload): Promise<ExerciseItemDto>
+}
+
+' --- REPOSITORY / PRISMA ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findMany(options: object): Promise<Exercise[]>
+    +findUnique(options: object): Promise<Exercise | null>
+    +count(where: object): Promise<number>
+}
+
+' --- DATABASE MODEL (SCHEMA PRISMA) ---
+class Exercise <<Entity>> {
+    +id: string [UUID]
+    +name: string [VarChar 100]
+    +muscle_group: string [VarChar 50]
+    +equipment: string [VarChar 50]
+    +level: string [VarChar 50]
+    +videoUrl: string [VarChar 255]
+    +instruction: string [Text]
+    +isCustom: boolean [Boolean]
+    +acc_id: string [UUID]
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class ExerciseQueryDto <<DTO>> {
+    +search?: string
+    +muscle_group?: string
+    +equipment?: string
+    +level?: string
+    +isCustom?: string
+    +page?: number
+    +limit?: number
+}
+
+class ExerciseItemDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment: string
+    +level: string
+    +videoUrl: string
+    +instruction: string
+    +isCustom: boolean
+}
+
+class ExerciseListResponseDto <<DTO>> {
+    +data: ExerciseItemDto[]
+    +total: number
+    +standardCount: number
+    +withVideoCount: number
+    +page: number
+    +limit: number
+    +totalPages: number
+}
+
+' --- ENUMS & INTERFACES ---
+enum AuthorizedRoleUC28 <<enumeration>> {
+    CUSTOMER
+    TRAINER
+    MANAGER
+    SYSTEM_ADMIN
+}
+
+note bottom of AuthorizedRoleUC28
+  Role STAFF không có quyền truy cập UC-28
+  (công việc không liên quan và không có chuyên môn về bài tập).
+end note
+
+' --- RELATIONSHIPS ---
+ClientExercisesPage ..> ExercisesRouter : calls GET /api/exercises
+ClientExercisesPage *-- ExerciseFilterBar
+ClientExercisesPage *-- ExerciseCard
+ClientExercisesPage *-- ExerciseDetailModal
+ExerciseDetailModal *-- ExerciseVideoPlayer
+
+ExercisesRouter ..> JwtAuthGuard : guarded by
+ExercisesRouter ..> RolesGuard : authorized by (AuthorizedRoleUC28)
+ExercisesRouter ..> ValidationPipe : transforms input
+ExercisesRouter --> ExercisesController : invokes
+
+ExercisesController --> ExercisesService : delegates
+ExercisesService --> ExerciseRepository : queries
+ExerciseRepository --> Exercise : maps to
+
+ExercisesController ..> ExerciseQueryDto : receives
+ExercisesController ..> ExerciseListResponseDto : returns
+ExercisesController ..> ExerciseItemDto : returns
+ExercisesService ..> ExerciseQueryDto : receives
+ExercisesService ..> ExerciseListResponseDto : returns
+
+@enduml

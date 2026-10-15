@@ -33,6 +33,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { JwtPayload } from '../auth/interfaces/auth.interface';
 
 interface UploadedMulterFile {
   buffer?: Buffer;
@@ -197,22 +198,16 @@ export class ExercisesController {
   }
 
   /**
-   * UC-45.1: Tra cứu danh mục bài tập (Trainer & Manager Role)
+   * UC-28 / UC-45.1: Tra cứu danh mục bài tập (Customer, Trainer, Manager, SystemAdmin)
    */
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(
-    Role.TRAINER,
-    Role.MANAGER,
-    Role.SYSTEM_ADMIN,
-    Role.CUSTOMER,
-    Role.STAFF,
-  )
+  @Roles(Role.TRAINER, Role.MANAGER, Role.SYSTEM_ADMIN, Role.CUSTOMER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Xem danh sách bài tập trong kho dữ liệu (UC-45.1)',
+    summary: 'Xem danh sách bài tập trong kho dữ liệu (UC-28 / UC-45.1)',
     description:
-      'Tra cứu danh mục bài tập trong hệ thống, hỗ trợ tìm kiếm theo tên, nhóm cơ chính, dụng cụ và phân trang.',
+      'Tra cứu danh mục bài tập trong hệ thống cho Hội viên (UC-28) và Huấn luyện viên, Quản lý (UC-45.1), hỗ trợ tìm kiếm theo tên, nhóm cơ chính, dụng cụ và phân trang. Nhân viên (Staff) không có quyền truy cập.',
   })
   @ApiResponse({
     status: 200,
@@ -224,29 +219,28 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền truy cập (Yêu cầu Trainer hoặc Manager).',
+    description:
+      'Không có quyền truy cập (Yêu cầu Hội viên, Huấn luyện viên hoặc Quản lý).',
   })
-  async getExercises(@Query() query: ExerciseQueryDto) {
-    return this.exercisesService.getExercises(query);
+  async getExercises(
+    @Query() query: ExerciseQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.exercisesService.getExercises(query, user);
   }
 
   /**
-   * UC-45.2: Xem chi tiết bài tập theo ID
+   * UC-28 / UC-45.2: Xem chi tiết bài tập & video thị phạm theo ID (Customer, Trainer, Manager, SystemAdmin)
    */
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(
-    Role.TRAINER,
-    Role.MANAGER,
-    Role.SYSTEM_ADMIN,
-    Role.CUSTOMER,
-    Role.STAFF,
-  )
+  @Roles(Role.TRAINER, Role.MANAGER, Role.SYSTEM_ADMIN, Role.CUSTOMER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Xem chi tiết bài tập theo mã định danh (UC-45.2)',
+    summary:
+      'Xem chi tiết bài tập & video thị phạm theo mã định danh (UC-28 / UC-45.2)',
     description:
-      'Hiển thị thông tin kỹ thuật chuẩn, nhịp thở, lưu ý an toàn và đường dẫn video thị phạm của bài tập.',
+      'Hiển thị thông tin kỹ thuật chuẩn, nhịp thở, lưu ý an toàn và đường dẫn video thị phạm của bài tập cho Hội viên (UC-28), Huấn luyện viên và Quản lý (UC-45.2). Nhân viên (Staff) không có quyền truy cập.',
   })
   @ApiParam({
     name: 'id',
@@ -261,8 +255,11 @@ export class ExercisesController {
     status: 404,
     description: 'Không tìm thấy bài tập trong hệ thống.',
   })
-  async getExerciseById(@Param('id') id: string) {
-    return this.exercisesService.getExerciseById(id);
+  async getExerciseById(
+    @Param('id') id: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.exercisesService.getExerciseById(id, user);
   }
 
   /**
