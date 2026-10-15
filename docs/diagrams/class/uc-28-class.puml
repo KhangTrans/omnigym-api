@@ -61,6 +61,10 @@ class ValidationPipe <<Pipe>> {
     +transform(value: any, metadata: ArgumentMetadata): any
 }
 
+class ParseUUIDPipe <<Pipe>> {
+    +transform(value: string, metadata: ArgumentMetadata): Promise<string>
+}
+
 ' --- CONTROLLER ---
 class ExercisesController <<Controller>> {
     -_exercisesService: ExercisesService
@@ -151,6 +155,7 @@ ExerciseDetailModal *-- ExerciseVideoPlayer
 ExercisesRouter ..> JwtAuthGuard : guarded by
 ExercisesRouter ..> RolesGuard : authorized by (AuthorizedRoleUC28)
 ExercisesRouter ..> ValidationPipe : transforms input
+ExercisesRouter ..> ParseUUIDPipe : validates UUID param
 ExercisesRouter --> ExercisesController : invokes
 
 ExercisesController --> ExercisesService : delegates
