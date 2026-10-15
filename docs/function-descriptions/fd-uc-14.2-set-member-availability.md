@@ -8,12 +8,13 @@
   - Trích xuất định danh Hội viên (`customerId`) từ thông tin phiên làm việc hiện tại (`CurrentUser('sub')`).
   - **Truy xuất lịch rảnh hiện tại (`GET /api/customer-availabilities/my-availability`):**
     - Đọc dữ liệu từ bảng `customer_availabilities` theo `cus_id` với điều kiện `is_active = true`.
-    - Trả về danh sách các slot (Thứ trong tuần 2-8, giờ bắt đầu, giờ kết thúc, ghi chú) kèm số lượng slot tối đa (3 slot theo `BR-020`).
+    - Trả về danh sách các slot (Thứ trong tuần 2-8, giờ bắt đầu, giờ kết thúc, ghi chú) kèm số lượng slot tối đa (56 slot theo quy chuẩn 8 slot cố định × 7 ngày).
   - **Cập nhật lịch rảnh mới (`PUT /api/customer-availabilities/my-availability`):**
     - Tiếp nhận mảng danh sách `slots` từ `SetAvailabilityDto`.
     - Kiểm tra tính hợp lệ của dữ liệu:
-      + **BR-020 (Member Availability Limit):** Kiểm tra `slots.length <= 3`. Nếu vượt quá 3 slot, ném lỗi 400 Bad Request.
-      + **Giờ bắt đầu & Giờ kết thúc:** Đảm bảo `startTime < endTime` và thời lượng mỗi slot tối thiểu 30 phút.
+      + **BR-020 (Member Availability Limit):** Kiểm tra `slots.length <= 56`. Nếu vượt quá 56 slot, ném lỗi 400 Bad Request.
+      + **Tiêu chuẩn an toàn y tế thể thao (UC-14.1):** Kiểm tra hội viên đã hoàn thành khảo sát thể trạng ban đầu.
+      + **Giờ bắt đầu & Giờ kết thúc:** Đảm bảo `startTime < endTime` và tương thích 8 slot cố định của phòng tập.
       + **Không chồng lấn nội bộ:** Đảm bảo các slot trong cùng một ngày không bị giao thoa thời gian với nhau.
       + **BR-021 (Schedule Conflict Prevention):** Đối chiếu với các ca tập PT sắp tới của hội viên trong bảng `workout_sessions` (trạng thái `SCHEDULED` hoặc `RESCHEDULED`), đảm bảo không trùng giờ với các buổi tập đã lên lịch.
     - Khởi tạo giao dịch cơ sở dữ liệu (`$transaction`):
@@ -25,29 +26,23 @@
 
 *Figure 14.2: Màn hình thiết lập khung giờ rảnh trong tuần của Hội viên*
 
-Giao diện gồm thanh tiêu đề hồ sơ, thanh điều hướng tab cài đặt, khu vực hiển thị danh sách các khung giờ rảnh đã đăng ký, biểu mẫu thêm khung giờ mới và nút hành động lưu thay đổi.
+Giao diện gồm thanh tiêu đề hồ sơ, thanh điều hướng tab cài đặt, khu vực ma trận 8 slot cố định chia theo 3 buổi (Sáng, Trưa & Chiều, Tối), các nút tiện ích thao tác nhanh và trạng thái đồng bộ tức thì.
 
 - **Thẻ Banner Hướng Dẫn & Quy Tắc:**
   - Tiêu đề: "Ghép Lịch Thông Minh Với Huấn Luyện Viên".
   - Mô tả lợi ích: Giúp hệ thống tính toán độ tương thích lịch tập (BR-096) và tối ưu hóa thời gian đặt lịch tập với PT.
-  - Các mốc quy tắc: `BR-020` (Tối đa 3 khung giờ rảnh ưu tiên/tuần) và `BR-021` (Không trùng với các ca tập PT đã xác nhận).
-- **Khu Vực Khung Giờ Rảnh Đã Thiết Lập:**
-  - Tiêu đề khối kèm biểu tượng lịch: "Khung Giờ Rảnh Đã Thiết Lập".
-  - Huy hiệu đếm số lượng: `Đã chọn: X / 3 khung giờ` (màu xanh lá khi còn chỗ, màu vàng cam khi đã đạt mức tối đa 3/3).
-  - Thẻ hiển thị từng khung giờ:
-    + Tên thứ trong tuần (Thứ 2, Thứ 3, ..., Chủ nhật).
-    + Khoảng thời gian: `08:00 – 10:00`.
-    + Ghi chú của hội viên (nếu có).
-    + Nút bấm xóa (biểu tượng thùng rác) để gỡ bỏ khung giờ khỏi danh sách.
-- **Biểu Mẫu Thêm Khung Giờ Mới (Tối Đa 3):**
-  - Dropdown chọn ngày trong tuần: Thứ 2 đến Chủ nhật.
-  - Dropdown chọn giờ bắt đầu: Các mốc giờ từ 05:30 đến 22:00.
-  - Dropdown chọn giờ kết thúc: Các mốc giờ từ 05:30 đến 22:00.
-  - Ô nhập ghi chú bổ sung: Nhập mô tả mục đích hoặc thời gian linh hoạt (tối đa 255 ký tự).
-  - Nút "Thêm vào danh sách": Nút bấm nổi bật (màu xanh thương hiệu `bg-emerald-600`), tự động kiểm tra và lưu ngay lập tức khung giờ rảnh vào hệ thống mà không cần nút lưu riêng.
-- **Cơ Chế Tự Động Lưu (Auto-sync):**
-  - Khi nhấn "Thêm vào danh sách": Hệ thống kiểm tra hợp lệ và tự động lưu ngay khung giờ mới vào cơ sở dữ liệu.
-  - Khi nhấn xóa (biểu tượng thùng rác): Hệ thống tự động gỡ bỏ khung giờ khỏi cơ sở dữ liệu ngay lập tức.
+  - Các mốc quy tắc: `BR-020` (Hỗ trợ full tuần với 8 slot chuẩn cố định 90 phút/ngày, tối đa 56 slot) và `BR-021` (Không trùng với các ca tập PT đã xác nhận).
+- **Bộ Chuyển Đổi Thứ Trong Tuần:**
+  - Danh sách nút chuyển ngày từ Thứ 2 đến Chủ nhật, có chỉ báo số lượng slot đã chọn trong từng ngày.
+  - Nút tiện ích "Áp dụng cả tuần" và "Bỏ chọn ngày này" cùng dòng gọn gàng.
+- **Khu Vực Ma Trận 8 Khung Giờ Cố Định (Chia Theo 3 Buổi):**
+  - **Buổi Sáng (05:00 - 10:30):** Slot 1 (05:00 - 06:30), Slot 2 (07:00 - 08:30), Slot 3 (09:00 - 10:30) [Lưới 3 cột đồng nhất].
+  - **Trưa & Chiều (11:00 - 16:30):** Slot 4 (11:00 - 12:30), Slot 5 (13:00 - 14:30), Slot 6 (15:00 - 16:30) [Lưới 3 cột đồng nhất].
+  - **Buổi Tối (17:00 - 20:30):** Slot 7 (17:00 - 18:30), Slot 8 (19:00 - 20:30) [Kích thước ô cân đối đồng bộ 3 cột].
+  - Mỗi ô slot hiển thị tên slot, khung giờ, thời lượng 90 phút, trạng thái Đang rảnh / Không rảnh kèm dấu tích xanh.
+- **Cơ Chế Phản Hồi Tức Thì (Optimistic UI Update 0ms):**
+  - Khi click vào bất kỳ slot nào hoặc bấm nút "Chọn Cả Tuần", giao diện cập nhật ngay lập tức trong 0ms.
+  - Hệ thống ngầm gửi request lưu vào server và hiển thị badge trạng thái "Đang lưu..." / "Đã lưu vào hệ thống", hoàn toàn loại bỏ tình trạng đơ giật hay nút bị reload thành icon xoay.
 
 ## 3.14.2.3 Function Details
 
@@ -55,15 +50,15 @@ Giao diện gồm thanh tiêu đề hồ sơ, thanh điều hướng tab cài đ
 
 | Data Name | Description |
 | :--- | :--- |
-| `slots` | Mảng danh sách các khung giờ rảnh cần thiết lập (Tối đa 3 phần tử theo BR-020) |
+| `slots` | Mảng danh sách các khung giờ rảnh cần thiết lập (Tối đa 56 phần tử theo BR-020) |
 | `slots[].dayOfWeek` | Thứ trong tuần (Số nguyên từ 2 = Thứ 2 đến 8 = Chủ nhật) |
-| `slots[].startTime` | Thời gian bắt đầu (Chuỗi định dạng "HH:mm", ví dụ: "08:00") |
-| `slots[].endTime` | Thời gian kết thúc (Chuỗi định dạng "HH:mm", ví dụ: "10:00") |
+| `slots[].startTime` | Thời gian bắt đầu (Chuỗi định dạng "HH:mm", ví dụ: "07:00") |
+| `slots[].endTime` | Thời gian kết thúc (Chuỗi định dạng "HH:mm", ví dụ: "08:30") |
 | `slots[].note` | Ghi chú thêm cho khung giờ rảnh (Tùy chọn, tối đa 255 ký tự) |
 
 ### Validation Rules
 
-- `slots`: Phải là mảng có tối đa 3 phần tử (`@IsArray()`, `@ArrayMaxSize(3)` - Tuân thủ BR-020).
+- `slots`: Phải là mảng có tối đa 56 phần tử (`@IsArray()`, `@ArrayMaxSize(56)` - Tuân thủ BR-020).
 - `slots[].dayOfWeek`: Số nguyên trong khoảng từ 2 đến 8 (`@IsInt()`, `@Min(2)`, `@Max(8)`).
 - `slots[].startTime`: Chuỗi định dạng giờ 24h hợp lệ (`@Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/)`).
 - `slots[].endTime`: Chuỗi định dạng giờ 24h hợp lệ (`@Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/)`).

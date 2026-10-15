@@ -64,14 +64,14 @@ export class AvailabilitySlotDto {
 export class SetAvailabilityDto {
   @ApiProperty({
     description:
-      'Danh sách các khung giờ rảnh trong tuần (BR-020: Tối đa 3 khung giờ ưu tiên)',
+      'Danh sách các khung giờ rảnh trong tuần đăng ký theo 8 slot cố định (tối đa 56 slot full tuần)',
     type: [AvailabilitySlotDto],
-    maxItems: 3,
+    maxItems: 56,
   })
   @IsArray({ message: 'Danh sách khung giờ rảnh phải là một mảng.' })
-  @ArrayMaxSize(3, {
+  @ArrayMaxSize(56, {
     message:
-      'Theo quy định BR-020, hội viên chỉ được thiết lập tối đa 3 khung giờ rảnh ưu tiên trong tuần.',
+      'Hội viên chỉ được thiết lập tối đa 56 slot rảnh trong tuần (7 ngày x 8 slot chuẩn).',
   })
   @ValidateNested({ each: true })
   @Type(() => AvailabilitySlotDto)

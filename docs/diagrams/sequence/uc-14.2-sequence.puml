@@ -54,12 +54,12 @@ deactivate Proxy
 Boundary --> User : 16. Hiển thị danh sách khung giờ rảnh & form thêm slot
 deactivate Boundary
 
-== 2. Thiết lập / Cập nhật khung giờ rảnh (Set Availability - BR-020, BR-021) ==
+== 2. Thiết lập / Cập nhật khung giờ rảnh (Set Availability - 8 Slots chuẩn, Full tuần tối đa 56 slots) ==
 
-User -> Boundary : 17. Chọn thứ, giờ bắt đầu, giờ kết thúc, ghi chú & Click "Lưu Thay Đổi Lịch Rảnh"
+User -> Boundary : 17. Chọn các slot tập theo ngày (hoặc chọn cả tuần) & Click slot/nút thao tác
 activate Boundary
 
-Boundary -> Boundary : 18. Client Validation:\n- Tối đa 3 slots (BR-020)\n- startTime < endTime\n- Duration >= 30 mins
+Boundary -> Boundary : 18. Client Optimistic Update (0ms):\n- Cập nhật UI ngay lập tức\n- Validate 8 Slots chuẩn cố định (tối đa 56 slots full tuần)
 activate Boundary
 deactivate Boundary
 
@@ -72,7 +72,7 @@ activate Controller
 Controller -> Service : 21. setMyAvailability(customerId, dto)
 activate Service
 
-Service -> Service : 22. Validate BR-020 (slots.length <= 3)
+Service -> Service : 22. Validate slots limit (slots.length <= 56) & Health Assessment
 activate Service
 deactivate Service
 

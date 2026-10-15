@@ -12,14 +12,13 @@ class AvailabilityTab <<Component>> {
     - loading: boolean
     - saving: boolean
     - errorMsg: string
-    - newDay: number
-    - newStartTime: string
-    - newEndTime: string
-    - newNote: string
+    - activeDayTab: number
     + fetchAvailability(): Promise<void>
-    + handleAddSlot(e: FormEvent): void
-    + handleRemoveSlot(index: number): void
-    + handleSaveAll(): Promise<void>
+    + handleToggleSlot(dayOfWeek: number, slotDef: object): Promise<void>
+    + handleSelectAllSlotsForDay(dayOfWeek: number): Promise<void>
+    + handleClearSlotsForDay(dayOfWeek: number): Promise<void>
+    + handleSelectFullWeek(): Promise<void>
+    + handleClearAllSlots(): Promise<void>
 }
 
 class ProfilePage <<Page>> {
@@ -117,14 +116,14 @@ CustomerAvailabilitiesService --> PrismaService : accesses DB via
 
 CustomerAvailabilitiesController ..> SetAvailabilityDto : receives
 CustomerAvailabilitiesController ..> CustomerAvailabilityListResponseDto : returns
-SetAvailabilityDto *-- AvailabilitySlotDto : contains (max 3)
+SetAvailabilityDto *-- AvailabilitySlotDto : contains (max 56)
 CustomerAvailabilityListResponseDto *-- AvailabilitySlotResponseDto : contains
 
 CustomerAvailabilitiesService ..> CustomerAvailability : queries / persists
 CustomerAvailabilitiesService ..> Customer : validates
 CustomerAvailabilitiesService ..> WorkoutSession : checks conflicts (BR-021)
 
-Customer "1" *-- "0..3" CustomerAvailability : has
+Customer "1" *-- "0..56" CustomerAvailability : has
 Customer "1" *-- "0..*" WorkoutSession : participates in
 
 @enduml
