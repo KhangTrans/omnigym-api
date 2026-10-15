@@ -3,63 +3,57 @@ title UC-56.1: View Gym Facility List
 
 actor "Manager" as User
 participant "FacilityListPage" as Boundary
-participant "FacilitiesRouter" as Router
-participant "FacilityQueryDto" as DTO
 participant "FacilitiesController" as Controller
+participant "FacilityQueryDto" as DTO
 participant "FacilitiesService" as Service
 participant ":FacilityRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 User -> Boundary : 1. Open Facilities Management & Apply Filters
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/facilities
-activate Router
+Boundary -> Controller : 2. GET /api/facilities
+activate Controller
 
-Router -> DTO : 2.1. new FacilityQueryDto(params)
+Controller -> DTO : 3. new FacilityQueryDto(params)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid Query Parameters
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> User : 2.5. Display Query Validation Errors
-else Valid Query Parameters
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. getFacilities(FacilityQueryDto)
-    activate Controller
-
-    Controller -> Service : 4. getFacilities(FacilityQueryDto)
-    activate Service
-
-    Service -> Repo : 5. findMany(options) & count(where)
-    activate Repo
-    Repo -> DB : 5.1. Query Facilities & Total Count
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Facilities List & Total Count
-    deactivate Repo
-
-    Service -> Service : 6. Format Pagination & Equipment Stats
-    activate Service
-    deactivate Service
-
-    Service --> Controller : 7. Return FacilityListResponseDto
-    deactivate Service
-    Controller --> Router : 8. Return 200 OK (FacilityListResponseDto)
-    deactivate Controller
-    Router --> Boundary : 9. Forward JSON Payload
-    deactivate Router
-
-    Boundary --> User : 10. Render Equipment Data Table
-    deactivate Boundary
-    deactivate User
+opt [Invalid Query Parameters]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Query Validation Errors
 end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getFacilities(FacilityQueryDto)
+activate Service
+
+Service -> Repo : 7. findMany(options) & count(where)
+activate Repo
+Repo -> DB : 8. Query Facilities & Total Count
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Facilities List & Total Count
+deactivate Repo
+
+Service -> Service : 11. Format Pagination & Equipment Stats
+activate Service
+deactivate Service
+
+Service --> Controller : 12. Return FacilityListResponseDto
+deactivate Service
+Controller --> Boundary : 13. Return 200 OK (FacilityListResponseDto)
+deactivate Controller
+
+Boundary --> User : 14. Render Equipment Data Table
+deactivate Boundary
+deactivate User
+
 @enduml

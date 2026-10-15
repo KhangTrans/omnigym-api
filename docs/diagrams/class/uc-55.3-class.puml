@@ -1,4 +1,6 @@
 @startuml uc_55_3_class
+title UC-55.3: View Trainers List - Class Diagram
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -99,6 +101,26 @@ class AdminTrainerPaginationDto <<DTO>> {
     +totalPages: number
 }
 
+' --- MODELS / ENTITIES ---
+class Trainer <<Model>> {
+    +id: String
+    +fullName: String
+    +specialization: String
+    +experience_years: Int
+    +bio: String
+    +ratingAvg: Decimal
+    +approval_status: trainer_status_enum
+}
+
+class Account <<Model>> {
+    +id: String
+    +email: String
+    +phone: String
+    +avatarUrl: String
+    +status: account_status_enum
+    +createdAt: DateTime
+}
+
 ' --- ENUMS ---
 enum AdminTrainerSortBy <<enumeration>> {
     RATING
@@ -132,5 +154,8 @@ AdminTrainerListResponseDto *-- AdminTrainerPaginationDto
 
 AdminTrainerQueryDto o-- AdminTrainerSortBy
 AdminTrainerQueryDto o-- AdminTrainerSortOrder
+
+TrainerRepository ..> Trainer : queries
+TrainerRepository ..> Account : joins
 
 @enduml

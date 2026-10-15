@@ -14,6 +14,7 @@ import {
   account_status_enum,
   cert_status_enum,
   trainer_status_enum,
+  trainer_tier_enum,
   customer_package_status_enum,
   package_type_enum,
   session_status_enum,
@@ -59,6 +60,8 @@ import {
   TrainerWorkloadSummaryDto,
 } from './dto/admin-trainer-schedule-response.dto';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
+import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
+import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 
 @Injectable()
 export class TrainersService {
@@ -99,7 +102,6 @@ export class TrainersService {
       trainer,
       completedSessions,
       activePackages,
-      rawPackages,
       totalReviews,
     ] = await Promise.all([
       this.prisma.trainer.findFirst({
@@ -158,13 +160,6 @@ export class TrainersService {
           cus_id: true,
         },
       }),
-      this.prisma.package.findMany({
-        where: {
-          type: package_type_enum.PT,
-          isActive: true,
-        },
-        orderBy: { price: 'asc' },
-      }),
       this.prisma.trainerReview.count({
         where: { trainerId },
       }),
@@ -176,8 +171,30 @@ export class TrainersService {
       );
     }
 
+    // Lọc gói tập PT theo đúng cấp bậc của HLV (Chỉ 3 tier: JUNIOR, SENIOR, MASTER; hỗ trợ cả ALL cũ nếu có)
+    const trainerTier = trainer.trainerTier || trainer_tier_enum.JUNIOR;
+    const rawPackages = await this.prisma.package.findMany({
+      where: {
+        type: package_type_enum.PT,
+        isActive: true,
+        OR: [
+          { trainerTier },
+          { trainerTier: trainer_tier_enum.ALL },
+        ],
+      },
+      orderBy: { price: 'asc' },
+    });
+
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
-    const activeClientsCount = uniqueClients.size || 5;
+    const activeClientsCount = uniqueClients.size;
+    // Hạn mức học viên active theo cấp bậc chuyên môn: Junior 10, Senior 14, Master 18 (BR-097, BR-098)
+    const maxClients =
+      trainer.trainerTier === trainer_tier_enum.MASTER
+        ? 18
+        : trainer.trainerTier === trainer_tier_enum.SENIOR
+        ? 14
+        : 10;
+    const isFullyBooked = activeClientsCount >= maxClients;
 
     const packages: TrainerPackageDto[] = rawPackages.map((pkg) => ({
       id: pkg.id,
@@ -221,7 +238,13 @@ export class TrainersService {
       avatarUrl: trainer.accounts?.avatarUrl || null,
       specialization:
         trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
-      experienceYears: trainer.experience_years ?? 4,
+      experienceYears:
+        trainer.trainerTier === 'MASTER'
+          ? 7
+          : trainer.trainerTier === 'SENIOR'
+          ? 3
+          : 1,
+      trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio:
         trainer.bio ||
         'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
@@ -230,10 +253,128 @@ export class TrainersService {
       reviewCount: totalReviews || reviews.length,
       completedSessions: completedSessions || 120,
       activeClients: activeClientsCount,
+      maxClients,
+      isFullyBooked,
       joinedDate: trainer.accounts?.createdAt || new Date('2024-03-01'),
       certificates,
       packages,
       reviews,
+    };
+  }
+
+  /**
+   * Tra cứu lịch bận & ngày nghỉ 14 ngày của HLV công khai (BR-095, BR-096)
+   */
+  async getTrainerPublicSchedule(trainerId: string) {
+    this.logger.log(
+      `Tra cứu lịch bận/rảnh 14 ngày của HLV công khai ID: ${trainerId}`,
+    );
+
+    const trainer = await this.prisma.trainer.findFirst({
+      where: {
+        id: trainerId,
+        approval_status: 'APPROVED',
+        accounts: {
+          status: 'ACTIVE',
+        },
+      },
+      select: {
+        id: true,
+        fullName: true,
+        specialization: true,
+        trainerTier: true,
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin Huấn luyện viên hoặc HLV đã ngừng hoạt động.',
+      );
+    }
+
+    const now = new Date();
+    const startDate = new Date(now);
+    startDate.setHours(0, 0, 0, 0);
+
+    const endDate = new Date(startDate);
+    endDate.setDate(startDate.getDate() + 14);
+    endDate.setHours(23, 59, 59, 999);
+
+    const [sessions, dayOffs, activePackages] = await Promise.all([
+      this.prisma.workoutSession.findMany({
+        where: {
+          trn_id: trainerId,
+          startTime: { gte: startDate, lte: endDate },
+          status: {
+            in: [
+              session_status_enum.SCHEDULED,
+              session_status_enum.RESCHEDULED,
+            ],
+          },
+        },
+        select: {
+          sess_id: true,
+          startTime: true,
+          endTime: true,
+        },
+        orderBy: { startTime: 'asc' },
+      }),
+      this.prisma.trainerDayOff.findMany({
+        where: {
+          trainerId,
+          status: 'APPROVED',
+        },
+        select: {
+          tdo_id: true,
+          off_date: true,
+          dayOfWeek: true,
+          reason: true,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: now },
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+    ]);
+
+    const activeClientsCount = new Set(activePackages.map((p) => p.cus_id))
+      .size;
+    const maxClients =
+      trainer.trainerTier === trainer_tier_enum.MASTER
+        ? 18
+        : trainer.trainerTier === trainer_tier_enum.SENIOR
+        ? 14
+        : 10;
+
+    return {
+      trainerId: trainer.id,
+      trainerName: trainer.fullName,
+      specialization: trainer.specialization,
+      activeClientsCount,
+      maxClients,
+      isFullyBooked: activeClientsCount >= maxClients,
+      timeRange: {
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+      },
+      busySessions: sessions.map((s) => ({
+        sessionId: s.sess_id,
+        startTime: s.startTime.toISOString(),
+        endTime: s.endTime.toISOString(),
+      })),
+      dayOffs: dayOffs.map((d) => ({
+        id: d.tdo_id,
+        offDate: d.off_date ? d.off_date.toISOString().split('T')[0] : null,
+        dayOfWeek: d.dayOfWeek,
+        reason: d.reason,
+      })),
     };
   }
 
@@ -370,7 +511,13 @@ export class TrainersService {
       identityCardBack: trainer.identity_card_back || null,
       specialization:
         trainer.specialization || 'Huấn luyện thể hình & sức khỏe toàn diện',
-      experienceYears: trainer.experience_years ?? 0,
+      experienceYears:
+        trainer.trainerTier === 'MASTER'
+          ? 7
+          : trainer.trainerTier === 'SENIOR'
+          ? 3
+          : 1,
+      trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio:
         trainer.bio ||
         'Huấn luyện viên tận tâm, thiết kế lộ trình rèn luyện cá nhân hóa theo thể trạng và mục tiêu của từng học viên.',
@@ -783,11 +930,16 @@ export class TrainersService {
     const uniqueClients = new Set(activePackages.map((p) => p.cus_id));
     const activeClientsCount = uniqueClients.size;
 
-    // Gói tập PT mở bán
+    // Gói tập PT mở bán lọc theo cấp bậc của HLV (hoặc gói áp dụng ALL)
+    const trainerTier = trainer.trainerTier || trainer_tier_enum.JUNIOR;
     const rawPackages = await this.prisma.package.findMany({
       where: {
         type: package_type_enum.PT,
         isActive: true,
+        OR: [
+          { trainerTier },
+          { trainerTier: trainer_tier_enum.ALL },
+        ],
       },
       orderBy: { price: 'asc' },
     });
@@ -825,7 +977,13 @@ export class TrainersService {
       identityCardFront: trainer.identity_card_front || null,
       identityCardBack: trainer.identity_card_back || null,
       specialization: trainer.specialization || null,
-      experienceYears: trainer.experience_years ?? 0,
+      experienceYears:
+        trainer.trainerTier === 'MASTER'
+          ? 7
+          : trainer.trainerTier === 'SENIOR'
+          ? 3
+          : 1,
+      trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio: trainer.bio || null,
       approvalStatus: trainer.approval_status,
       ratingAvg: Math.round(ratingAvg * 10) / 10,
@@ -894,7 +1052,7 @@ export class TrainersService {
     const direction = query.sortOrder === SortOrder.ASC ? 'asc' : 'desc';
 
     if (query.sortBy === TrainerSortBy.EXPERIENCE) {
-      orderByClause = { experience_years: direction };
+      orderByClause = { trainerTier: direction };
     } else if (query.sortBy === TrainerSortBy.NAME) {
       orderByClause = { fullName: direction };
     } else {
@@ -918,6 +1076,16 @@ export class TrainersService {
             issuingOrg: true,
           },
         },
+        customer_packages: {
+          where: {
+            status: customer_package_status_enum.ACTIVE,
+            remaining_sessions: { gt: 0 },
+            end_date: { gte: new Date() },
+          },
+          select: {
+            cus_id: true,
+          },
+        },
         _count: {
           select: {
             reviews: true,
@@ -928,14 +1096,33 @@ export class TrainersService {
 
     return rawTrainers.map((t) => {
       const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+      const uniqueClients = new Set(t.customer_packages?.map((p) => p.cus_id) || []);
+      const activeClients = uniqueClients.size;
+      const maxClients =
+        t.trainerTier === trainer_tier_enum.MASTER
+          ? 18
+          : t.trainerTier === trainer_tier_enum.SENIOR
+          ? 14
+          : 10;
+      const isFullyBooked = activeClients >= maxClients;
+
       return {
         id: t.id,
         fullName: t.fullName,
         avatarUrl: t.accounts?.avatarUrl || null,
         specialization: t.specialization || 'Huấn luyện thể hình toàn diện',
-        experienceYears: t.experience_years ?? 3,
+        experienceYears:
+          t.trainerTier === 'MASTER'
+            ? 7
+            : t.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
+        trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         totalReviews: t._count?.reviews ?? 0,
+        activeClients,
+        maxClients,
+        isFullyBooked,
         bio: t.bio,
         verifiedCertificates: t.certificates.map((c) => ({
           name: c.certificate_name,
@@ -1013,7 +1200,7 @@ export class TrainersService {
     if (query.sortBy === AdminTrainerSortBy.RATING) {
       orderBy = { ratingAvg: direction };
     } else if (query.sortBy === AdminTrainerSortBy.EXPERIENCE) {
-      orderBy = { experience_years: direction };
+      orderBy = { trainerTier: direction };
     } else if (query.sortBy === AdminTrainerSortBy.NAME) {
       orderBy = { fullName: direction };
     } else if (query.sortBy === AdminTrainerSortBy.CREATED_AT) {
@@ -1118,7 +1305,13 @@ export class TrainersService {
         phone: t.accounts?.phone || 'Chưa cập nhật',
         avatarUrl: t.accounts?.avatarUrl || null,
         specialization: t.specialization || 'Huấn luyện thể hình cá nhân',
-        experienceYears: t.experience_years ?? 0,
+        experienceYears:
+          t.trainerTier === 'MASTER'
+            ? 7
+            : t.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
+        trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         activeClients,
         completedSessions,
@@ -1409,13 +1602,21 @@ export class TrainersService {
         },
       });
 
+      // Xác định tier của Trainer
+      let finalTier = dto.trainer_tier || trainer_tier_enum.JUNIOR;
+      if (!dto.trainer_tier && dto.experience_years) {
+        if (dto.experience_years >= 7) finalTier = trainer_tier_enum.MASTER;
+        else if (dto.experience_years >= 3) finalTier = trainer_tier_enum.SENIOR;
+        else finalTier = trainer_tier_enum.JUNIOR;
+      }
+
       // 5.2 Tạo hồ sơ Trainer với trạng thái PENDING và thông tin định danh CCCD
       const trainer = await tx.trainer.create({
         data: {
           id: account.id,
           fullName: dto.fullName.trim(),
           specialization: dto.specialization ? dto.specialization.trim() : null,
-          experience_years: dto.experience_years ?? 0,
+          trainerTier: finalTier,
           bio: dto.bio ? dto.bio.trim() : null,
           identity_number: dto.identity_number
             ? dto.identity_number.trim()
@@ -1476,6 +1677,7 @@ export class TrainersService {
         identity_card_front: result.trainer.identity_card_front,
         identity_card_back: result.trainer.identity_card_back,
         approval_status: result.trainer.approval_status,
+        trainer_tier: result.trainer.trainerTier,
         certificatesCount: result.certificatesCount,
       },
     };
@@ -2382,5 +2584,132 @@ export class TrainersService {
       sessions: mappedSessions,
       dayOffs: mappedDayOffs,
     };
+  }
+
+  /**
+   * UC-48.1: View List My Customer
+   * Primary Actor: Trainer
+   * Lấy danh sách học viên được phân công cho Huấn luyện viên
+   */
+  async getMyCustomers(
+    trainerAccountId: string,
+    query?: MyCustomerQueryDto,
+  ): Promise<MyCustomerResponseDto[]> {
+    this.logger.log(
+      `[UC-48.1] Fetching assigned customers for trainer account: ${trainerAccountId}`,
+    );
+
+    // 1. Kiểm tra tài khoản HLV trong hệ thống
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+    }
+
+    const { search, status } = query || {};
+
+    // 2. Xây dựng điều kiện lọc
+    const whereClause: any = {
+      trn_id: trainer.id,
+    };
+
+    if (status && status !== 'ALL') {
+      whereClause.status = status as customer_package_status_enum;
+    }
+
+    if (search && search.trim()) {
+      const term = search.trim();
+      whereClause.customers = {
+        OR: [
+          { fullName: { contains: term, mode: 'insensitive' } },
+          { customerCode: { contains: term, mode: 'insensitive' } },
+        ],
+      };
+    }
+
+    // 3. Truy vấn các gói tập học viên gán cho HLV
+    const assignedPackages = await this.prisma.customer_packages.findMany({
+      where: whereClause,
+      include: {
+        customers: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+            bodyMetrics: {
+              orderBy: { recordedDate: 'desc' },
+              take: 1,
+            },
+          },
+        },
+        packages: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        workout_sessions: {
+          where: {
+            status: session_status_enum.COMPLETED,
+          },
+          orderBy: {
+            startTime: 'desc',
+          },
+          take: 1,
+        },
+      },
+      orderBy: {
+        start_date: 'desc',
+      },
+    });
+
+    // 4. Sắp xếp ưu tiên: ACTIVE lên đầu, sau đó theo start_date mới nhất
+    const sorted = [...assignedPackages].sort((a, b) => {
+      const aActive = a.status === customer_package_status_enum.ACTIVE ? 1 : 0;
+      const bActive = b.status === customer_package_status_enum.ACTIVE ? 1 : 0;
+      if (aActive !== bActive) {
+        return bActive - aActive;
+      }
+      return (
+        new Date(b.start_date).getTime() - new Date(a.start_date).getTime()
+      );
+    });
+
+    // 5. Chuẩn hóa dữ liệu trả về theo DTO (ẩn thông tin liên hệ nhạy cảm: phone, email, address)
+    return sorted.map((item): MyCustomerResponseDto => {
+      const total = item.total_sessions || 0;
+      const remaining = item.remaining_sessions || 0;
+      const completed = Math.max(0, total - remaining);
+      const progress =
+        total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
+
+      return {
+        id: item.cpkg_id,
+        customerPackageId: item.cpkg_id,
+        customerId: item.customers.id,
+        fullName: item.customers.fullName,
+        customerCode: item.customers.customerCode,
+        avatarUrl: item.customers.accounts?.avatarUrl || null,
+        packageId: item.packages.id,
+        packageName: item.packages.name,
+        totalSessions: total,
+        remainingSessions: remaining,
+        completedSessions: completed,
+        progressPercentage: progress,
+        startDate: item.start_date.toISOString(),
+        endDate: item.end_date.toISOString(),
+        status: item.status,
+        lastSessionDate: item.workout_sessions[0]?.startTime
+          ? item.workout_sessions[0].startTime.toISOString()
+          : null,
+        latestWeight: item.customers.bodyMetrics[0]?.weightKg
+          ? Number(item.customers.bodyMetrics[0].weightKg)
+          : null,
+      };
+    });
   }
 }

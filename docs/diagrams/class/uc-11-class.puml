@@ -1,10 +1,11 @@
 @startuml uc_11_class
+title UC-11: Register To Become A Trainer - Class Diagram
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class RegisterTrainerPage {
@@ -26,25 +27,23 @@ class RegisterTrainerPage {
 }
 
 ' --- ROUTERS ---
-class TrainerRouter <<Router>> {
-    -_trainerController: TrainersController
-    +postRegister(req: Request, res: Response): Promise<void>
-    +postSendOtp(req: Request, res: Response): Promise<void>
-    +postVerifyOtp(req: Request, res: Response): Promise<void>
+class TrainersRouter <<Router>> {
+    -trainersController: TrainersController
+    +postRegister(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -_trainersService: TrainersService
+    -trainersService: TrainersService
     +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -_trainerRepository: TrainerRepository
-    -_mailService: MailService
-    -_redisService: RedisService
-    -_cloudinaryService: CloudinaryService
+    -trainerRepository: TrainerRepository
+    -mailService: MailService
+    -redisService: RedisService
+    -cloudinaryService: CloudinaryService
     +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
 }
 
@@ -64,13 +63,46 @@ class CloudinaryService <<Service>> {
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findAccountByEmail(email: string): Promise<any>
-    +findAccountByPhone(phone: string): Promise<any>
-    +createTrainerAccountTransaction(accountData: any, trainerData: any, certsData: any[]): Promise<any>
+    -prisma: PrismaService
+    +findAccountByEmailOrPhone(email: string, phone: string): Promise<Account | null>
+    +createTrainerTransaction(account: any, trainer: any, certs: any[]): Promise<Trainer>
 }
 
-' --- DTOs (Data Transfer Objects) ---
+' --- MODELS ---
+class Account <<Model>> {
+    +id: String
+    +email: String
+    +phone: String
+    +passwordHash: String
+    +avatarUrl: String
+    +status: account_status_enum
+}
+
+class Trainer <<Model>> {
+    +id: String
+    +fullName: String
+    +specialization: String
+    +trainer_tier: trainer_tier_enum
+    +bio: String
+    +identity_number: String
+    +identity_card_front: String
+    +identity_card_back: String
+    +approval_status: trainer_status_enum
+    +ratingAvg: Decimal
+}
+
+class TrainerCertificate <<Model>> {
+    +id: String
+    +trainerId: String
+    +certificate_name: String
+    +issuingOrg: String
+    +certificate_url: String
+    +issueDate: DateTime
+    +expiryDate: DateTime
+    +status: cert_status_enum
+}
+
+' --- DTOs ---
 class RegisterTrainerDto <<DTO>> {
     +fullName: string
     +email: string
@@ -78,7 +110,7 @@ class RegisterTrainerDto <<DTO>> {
     +password: string
     +otp?: string
     +specialization?: string
-    +experience_years?: number
+    +trainer_tier?: trainer_tier_enum
     +bio?: string
     +avatarUrl?: string
     +identity_number?: string
@@ -102,34 +134,44 @@ class RegisterTrainerResponseDto <<DTO>> {
 }
 
 ' --- ENUMS ---
-enum AccountStatus <<enumeration>> {
-    UNVERIFIED
+enum account_status_enum <<enumeration>> {
     ACTIVE
     LOCKED
 }
 
-enum TrainerApprovalStatus <<enumeration>> {
+enum trainer_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
 }
 
-enum CertificateStatus <<enumeration>> {
+enum cert_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
 }
 
 ' --- RELATIONSHIPS ---
-RegisterTrainerPage ..> TrainerRouter : calls POST /api/trainers/register
-TrainerRouter --> TrainersController : invokes
-TrainersController --> TrainersService : delegates
-TrainersService --> TrainerRepository : persists data
-TrainersService --> MailService : dispatches confirmation email
-TrainersService --> RedisService : verifies OTP & cache
-TrainersService --> CloudinaryService : uploads images
+RegisterTrainerPage --> TrainersRouter
+TrainersRouter --> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+TrainersService --> MailService
+TrainersService --> RedisService
+TrainersService --> CloudinaryService
 
-TrainerRouter ..> RegisterTrainerDto
+TrainerRepository --> Account
+TrainerRepository --> Trainer
+TrainerRepository --> TrainerCertificate
+
+Account "1" -- "1" Trainer
+Trainer "1" *-- "0..*" TrainerCertificate
+
+Account ..> account_status_enum
+Trainer ..> trainer_status_enum
+TrainerCertificate ..> cert_status_enum
+
+TrainersRouter ..> RegisterTrainerDto
 TrainersController ..> RegisterTrainerDto
 TrainersController ..> RegisterTrainerResponseDto
 TrainersService ..> RegisterTrainerDto

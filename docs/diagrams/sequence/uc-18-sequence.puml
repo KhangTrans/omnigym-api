@@ -1,0 +1,93 @@
+@startuml uc_18_sequence
+title UC-18: Purchase Membership Package (Customer)
+
+actor "Customer" as User
+participant "PackageDetailPage" as Boundary
+participant "PaymentController" as Controller
+participant "CheckoutMembershipDto" as DTO
+participant "PaymentService" as Service
+participant ":PaymentRepository" as Repo
+participant "PayOS API" as PayOS
+database "Database" as DB
+
+User -> Boundary : 1. Click "Đăng ký mua gói ngay" & confirm "Tiến hành thanh toán"
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/payments/checkout-membership (CheckoutMembershipDto)
+activate Controller
+
+Controller -> DTO : 3. new CheckoutMembershipDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. checkoutMembership(userId, CheckoutMembershipDto)
+activate Service
+
+Service -> Service : 7. Generate Unique Order Code
+activate Service
+deactivate Service
+
+Service -> Repo : 8. createCustomerPackageAndTransaction(PENDING)
+activate Repo
+Repo -> DB : 9. Execute INSERT customer_packages & payment_transactions
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Created Records
+deactivate Repo
+
+Service -> PayOS : 12. createPaymentLink(orderCode, amount, items, returnUrl, cancelUrl)
+activate PayOS
+
+alt PayOS Gateway Error / Timeout
+    PayOS --> Service : 12.1. Return Error / Connection Timeout
+    deactivate PayOS
+
+    Service -> Repo : 12.2. cancelCustomerPackageAndTransaction(CANCELLED)
+    activate Repo
+    Repo -> DB : 12.3. Execute UPDATE status = CANCELLED
+    activate DB
+    DB --> Repo : 12.4. Return Result
+    deactivate DB
+    Repo --> Service : 12.5. Return Cancelled Records
+    deactivate Repo
+
+    Service --> Controller : 12.6. Throw BadRequestException ("Không thể tạo liên kết thanh toán PayOS")
+    Controller --> Boundary : 12.7. Return 400 Bad Request
+    Boundary --> User : 12.8. Display Payment Gateway Error Alert
+
+else PayOS Link Generated Successfully
+    PayOS --> Service : 13. Return Payment Link Details (checkoutUrl, paymentLinkId)
+    deactivate PayOS
+
+    Service -> Repo : 14. updateTransactionRef(pay_id, paymentLinkId)
+    activate Repo
+    Repo -> DB : 15. Execute UPDATE payment_transactions
+    activate DB
+    DB --> Repo : 16. Return Result
+    deactivate DB
+    Repo --> Service : 17. Return Updated Transaction
+    deactivate Repo
+
+    Service --> Controller : 18. Return CheckoutResponseDto (checkoutUrl, orderCode)
+    deactivate Service
+    Controller --> Boundary : 19. Return 201 Created (CheckoutResponseDto)
+    deactivate Controller
+    Boundary --> User : 20. Redirect Browser to PayOS VietQR Checkout Gateway
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

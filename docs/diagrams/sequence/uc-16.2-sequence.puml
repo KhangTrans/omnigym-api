@@ -7,82 +7,57 @@ participant "AuthRouter" as Router
 participant "AuthController" as Controller
 participant "AuthService" as Service
 participant "UserRepository" as Repo
-participant "User" as Model
 database "Database" as DB
 
 User -> Boundary : 1. Click "Hồ sơ của tôi"
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Retrieve Stored Auth Session
+Boundary -> Boundary : 1.1. Retrieve Stored Auth Session
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. GET /api/auth/profile
+Boundary -> Router : 2. GET /api/auth/profile
 activate Router
 
-Router -> Controller : 4. getProfile(userId)
+Router -> Controller : 3. getProfile(userId)
 activate Controller
 
-Controller -> Service : 5. getProfile(userId)
+Controller -> Service : 4. getProfile(userId)
 activate Service
 
-Service -> Repo : 6. findById(userId)
+Service -> Repo : 5. findUserProfile(userId)
 activate Repo
 
-Repo -> Model : 7. Query Account With Role Details
-activate Model
-
-Model -> DB : 8. Execute SELECT Query
+Repo -> DB : 5.1. Execute SELECT Query
 activate DB
-DB --> Model : 9. Return Account Record / Null
+DB --> Repo : 5.2. Return Result
 deactivate DB
 
-Model --> Repo : 10. Return User Entity / Null
-deactivate Model
-
-Repo --> Service : 11. Return User Entity / Null
+Repo --> Service : 5.3. Return Account Details
 deactivate Repo
 
-Service -> Service : 12. Evaluate Account Status & State
+Service -> Service : 6. extractAccountInfo\n& Map Role Details
 activate Service
 deactivate Service
 
-alt EX-01: User Account Not Found
-    Service --> Controller : 12.1. Throw NotFoundException\n("Không tìm thấy tài khoản người dùng")
-    Controller --> Router : 12.1.1. Propagate to NestJS Filter\n-> Return 404 Not Found
-    Router --> Boundary : 12.1.2. Forward 404 Error Response
-    Boundary --> User : 12.1.3. Display User Not Found Error Alert
+Service --> Controller : 7. Return ProfileResponseDto
+deactivate Service
 
-else BR-076: Account Status Inactive / Locked
-    Service --> Controller : 12.2. Throw UnauthorizedException\n("Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa")
-    Controller --> Router : 12.2.1. Propagate to NestJS Filter\n-> Return 401 Unauthorized
-    Router --> Boundary : 12.2.2. Forward 401 Error Response
-    Boundary --> User : 12.2.3. Display Account Locked Notice\n& Redirect to /login
+Controller --> Router : 8. Return 200 OK\n(ProfileResponseDto)
+deactivate Controller
 
-else Success: Account Active
-    Service -> Service : 12.3. extractAccountInfo\n& Map Role Details
-    activate Service
-    deactivate Service
+Router --> Boundary : 9. Forward 200 OK Response
+deactivate Router
 
-    Service --> Controller : 12.4. Return ProfileResponseDto
-    deactivate Service
-
-    Controller --> Router : 12.5. Return 200 OK (ProfileResponseDto)
-    deactivate Controller
-
-    Router --> Boundary : 12.6. Forward 200 OK Response
-    deactivate Router
-
-    opt AF-1: User Has No Avatar (avatarUrl is Null)
-        Boundary -> Boundary : 12.7. Set Fallback Placeholder Avatar
-        activate Boundary
-        deactivate Boundary
-    end
-
-    Boundary --> User : 12.8. Render User Profile Information\n(Name, Phone, Email, Role Specific Details)
+opt User Has No Avatar (avatarUrl is Null)
+    Boundary -> Boundary : 10. Set Fallback Placeholder Avatar
+    activate Boundary
     deactivate Boundary
-    deactivate User
 end
+
+Boundary --> User : 11. Render User Profile Information\n(Name, Phone, Email, Role Details)
+deactivate Boundary
+deactivate User
 
 @enduml

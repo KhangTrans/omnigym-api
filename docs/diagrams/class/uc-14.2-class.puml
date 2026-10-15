@@ -1,0 +1,130 @@
+@startuml uc_14_2_class
+title UC-14.2: Set Member Availability - Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- CLIENT COMPONENTS ---
+class AvailabilityTab <<Component>> {
+    - slots: AvailabilitySlot[]
+    - loading: boolean
+    - saving: boolean
+    - errorMsg: string
+    - newDay: number
+    - newStartTime: string
+    - newEndTime: string
+    - newNote: string
+    + fetchAvailability(): Promise<void>
+    + handleAddSlot(e: FormEvent): void
+    + handleRemoveSlot(index: number): void
+    + handleSaveAll(): Promise<void>
+}
+
+class ProfilePage <<Page>> {
+    - activeTab: string
+    + triggerToast(msg: string): void
+}
+
+' --- CONTROLLERS ---
+class CustomerAvailabilitiesController <<Controller>> {
+    - availabilitiesService: CustomerAvailabilitiesService
+    + getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
+    + setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
+}
+
+' --- SERVICES ---
+class CustomerAvailabilitiesService <<Service>> {
+    - prisma: PrismaService
+    - logger: Logger
+    + getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
+    + setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
+    - timeToMinutes(timeStr: string): number
+    - parseTimeStringToDate(timeStr: string): Date
+    - formatTimeToString(val: any): string
+}
+
+class PrismaService <<Service>> {
+    + customer: any
+    + customerAvailability: any
+    + workoutSession: any
+    + $transaction(fn: Function): Promise<any>
+}
+
+' --- DATA TRANSFER OBJECTS (DTOs) ---
+class AvailabilitySlotDto <<DTO>> {
+    + dayOfWeek: number
+    + startTime: string
+    + endTime: string
+    + note?: string
+}
+
+class SetAvailabilityDto <<DTO>> {
+    + slots: AvailabilitySlotDto[]
+}
+
+class AvailabilitySlotResponseDto <<DTO>> {
+    + id: string
+    + dayOfWeek: number
+    + dayLabel: string
+    + startTime: string
+    + endTime: string
+    + note?: string | null
+    + isActive: boolean
+}
+
+class CustomerAvailabilityListResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: AvailabilitySlotResponseDto[]
+    + totalSlots: number
+    + maxAllowedSlots: number
+}
+
+' --- MODELS / ENTITIES ---
+class CustomerAvailability <<Entity>> {
+    + cavail_id: string
+    + customerId: string
+    + dayOfWeek: number
+    + startTime: Date
+    + endTime: Date
+    + note?: string
+    + is_active: boolean
+}
+
+class Customer <<Entity>> {
+    + id: string
+    + fullName: string
+    + customerCode: string
+}
+
+class WorkoutSession <<Entity>> {
+    + id: string
+    + cus_id: string
+    + trn_id: string
+    + startTime: Date
+    + endTime: Date
+    + status: string
+}
+
+' --- RELATIONSHIPS ---
+ProfilePage ..> AvailabilityTab : contains
+AvailabilityTab ..> CustomerAvailabilitiesController : invokes via HTTP proxy
+
+CustomerAvailabilitiesController --> CustomerAvailabilitiesService : delegates to
+CustomerAvailabilitiesService --> PrismaService : accesses DB via
+
+CustomerAvailabilitiesController ..> SetAvailabilityDto : receives
+CustomerAvailabilitiesController ..> CustomerAvailabilityListResponseDto : returns
+SetAvailabilityDto *-- AvailabilitySlotDto : contains (max 3)
+CustomerAvailabilityListResponseDto *-- AvailabilitySlotResponseDto : contains
+
+CustomerAvailabilitiesService ..> CustomerAvailability : queries / persists
+CustomerAvailabilitiesService ..> Customer : validates
+CustomerAvailabilitiesService ..> WorkoutSession : checks conflicts (BR-021)
+
+Customer "1" *-- "0..3" CustomerAvailability : has
+Customer "1" *-- "0..*" WorkoutSession : participates in
+
+@enduml

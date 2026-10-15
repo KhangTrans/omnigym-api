@@ -5,83 +5,57 @@ skinparam packageStyle rectangle
 skinparam shadowing false
 skinparam nodesep 80
 skinparam ranksep 80
+hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class LoginPage {
-    -isLoading: boolean
-    -errorMessage: string
-    +handleGoogleLogin(): Promise<void>
-    +showToast(message: string, type: string): void
-}
-
-' --- ROUTERS ---
-class AuthRouter <<Router>> {
-    -_authController: AuthController
-    +postGoogleLogin(req: Request, res: Response): Promise<void>
+    isLoading: boolean
+    errorMessage: string
+    handleGoogleLogin(): Promise<void>
+    showToast(message: string, type: string): void
 }
 
 ' --- CONTROLLERS ---
 class AuthController <<Controller>> {
-    -_authService: AuthService
-    +googleLogin(dto: GoogleLoginDto): Promise<LoginResponseDto>
+    _authService: AuthService
+    googleLogin(dto: GoogleLoginDto): Promise<LoginResponseDto>
 }
 
 ' --- SERVICES ---
 class AuthService <<Service>> {
-    -_accountRepository: AccountRepository
-    -_jwtService: JwtService
-    +googleLogin(dto: GoogleLoginDto): Promise<LoginResponseDto>
-    -verifyGoogleToken(idToken: string): Promise<any>
-    -generateTokens(userId: string, role: string): TokenPair
+    _accountRepository: AccountRepository
+    _jwtService: JwtService
+    googleLogin(dto: GoogleLoginDto): Promise<LoginResponseDto>
+    verifyGoogleToken(idToken: string): Promise<any>
+    generateTokens(userId: string, role: string): TokenPair
 }
 
 ' --- REPOSITORIES ---
 class AccountRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findAccountByEmail(email: string): Promise<any>
-    +createGoogleAccountTransaction(email: string, fullName: string): Promise<any>
+    _prisma: PrismaService
+    findAccountByEmail(email: string): Promise<any>
+    createGoogleAccountTransaction(email: string, fullName: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class GoogleLoginDto <<DTO>> {
-    +idToken: string
+    idToken: string
 }
 
 class LoginResponseDto <<DTO>> {
-    +accessToken: string
-    +refreshToken: string
-    +user: UserSummaryDto
-}
-
-class UserSummaryDto <<DTO>> {
-    +id: string
-    +email: string
-    +fullName: string
-    +role: UserRole
-    +avatarUrl?: string
-}
-
-' --- ENUMS ---
-enum UserRole <<enumeration>> {
-    SYSTEM_ADMIN
-    BRANCH_MANAGER
-    STAFF
-    TRAINER
-    CUSTOMER
+    accessToken: string
+    refreshToken: string
+    user: object
 }
 
 ' --- RELATIONSHIPS ---
-LoginPage ..> AuthRouter : calls POST /api/auth/google
-AuthRouter --> AuthController : invokes
+LoginPage ..> AuthController : invokes POST /api/auth/google
 AuthController --> AuthService : delegates
 AuthService --> AccountRepository : queries & creates data
 
-AuthRouter ..> GoogleLoginDto
-AuthController ..> GoogleLoginDto
-AuthController ..> LoginResponseDto
-AuthService ..> GoogleLoginDto
-AuthService ..> LoginResponseDto
-LoginResponseDto *-- "1" UserSummaryDto
-UserSummaryDto o-- UserRole
+AuthController ..> GoogleLoginDto : validates
+AuthController ..> LoginResponseDto : returns
+AuthService ..> GoogleLoginDto : receives
+AuthService ..> LoginResponseDto : maps & returns
 
 @enduml

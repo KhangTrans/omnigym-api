@@ -82,6 +82,7 @@ export class PackagesService {
       id: pkg.id,
       name: pkg.name,
       type: pkg.type,
+      trainerTier: pkg.trainerTier || undefined,
       price: Number(pkg.price),
       durationDays: pkg.durationDays,
       totalSessions: pkg.totalSessions,
@@ -89,6 +90,9 @@ export class PackagesService {
       durationDisplay: this.formatDuration(pkg.durationDays),
       description: pkg.description?.trim() || undefined,
       benefits: Array.isArray(pkg.benefits) ? (pkg.benefits as string[]) : [],
+      facilityPrivileges: Array.isArray(pkg.facilityPrivileges)
+        ? (pkg.facilityPrivileges as string[])
+        : [],
     }));
   }
 
@@ -117,35 +121,65 @@ export class PackagesService {
       ? (pkg.facilityPrivileges as string[])
       : [];
 
-    const termsAndPolicies = [
-      {
-        title: 'Chính sách kích hoạt gói thẻ',
-        content:
-          'Thẻ hội viên được kích hoạt tự động vào lần đầu tiên hội viên điểm danh (check-in) tại phòng gym hoặc sau 07 ngày kể từ thời điểm thanh toán thành công (tùy điều kiện nào đến trước).',
-      },
-      {
-        title: 'Chính sách bảo lưu và chuyển nhượng',
-        content:
-          durationDays >= 90
-            ? `Gói ${durationDisplay} được hỗ trợ bảo lưu thời hạn khi hội viên có lý do chính đáng (công tác, điều trị y tế có xác nhận). Phí chuyển nhượng quyền sử dụng thẻ cho người khác được áp dụng theo quy chế niêm yết tại quầy lễ tân.`
-            : 'Gói trải nghiệm ngắn hạn (1 tháng) không áp dụng chính sách bảo lưu ngày tập. Hỗ trợ chuyển nhượng một lần duy nhất với thủ tục xác nhận tại quầy lễ tân.',
-      },
-      {
-        title: 'Quy định sử dụng và check-in',
-        content:
-          'Mỗi thẻ hội viên là định danh cá nhân độc quyền của một khách hàng, không được cho người khác mượn thẻ. Hội viên thực hiện check-in qua camera nhận diện FaceID hoặc mã QR cá nhân trên ứng dụng OmniGym.',
-      },
-      {
-        title: 'Chính sách thanh toán và hoàn hủy',
-        content:
-          'Hệ thống hỗ trợ thanh toán trực tuyến bảo mật qua cổng PayOS / VNPay (QR chuyển khoản tức thì, thẻ ATM, Visa, Mastercard) hoặc tiền mặt/POS tại quầy. Mọi yêu cầu hủy gói và hoàn tiền tuân thủ quy trình xét duyệt của phòng gym.',
-      },
-    ];
+    const isPTPackage = pkg.type === package_type_enum.PT;
+
+    const termsAndPolicies = isPTPackage
+      ? [
+          {
+            title: 'Chính sách kích hoạt và thời hạn hợp đồng PT',
+            content: `Hợp đồng tập luyện cùng Huấn luyện viên cá nhân 1-kèm-1 có hiệu lực kể từ buổi tập đầu tiên hoặc sau 07 ngày kể từ thời điểm thanh toán thành công (tùy điều kiện nào đến trước). Thời hạn sử dụng là ${durationDays} ngày (${durationDisplay}) tương ứng với ${pkg.totalSessions} buổi tập kèm trực tiếp.`,
+          },
+          {
+            title: 'Chính sách đặt lịch và hủy lịch tập',
+            content:
+              'Học viên chủ động sắp xếp và đặt lịch hẹn với HLV trước tối thiểu 12 giờ qua ứng dụng hoặc liên hệ trực tiếp. Trường hợp cần hủy hoặc dời lịch hẹn, học viên vui lòng thông báo trước ít nhất 04 giờ trước giờ tập để bảo lưu buổi tập mà không bị tính là đã sử dụng.',
+          },
+          {
+            title: 'Chính sách bảo lưu và bảo toàn buổi tập',
+            content:
+              'Gói tập PT được hỗ trợ bảo lưu thời hạn tối đa 30 ngày trong trường hợp học viên có lý do chính đáng (công tác, sức khỏe có chỉ định y tế). Số buổi tập chưa hoàn thành sẽ được bảo lưu nguyên vẹn trong thời hạn bảo lưu.',
+          },
+          {
+            title: 'Quyền lợi lựa chọn HLV & cam kết mục tiêu',
+            content:
+              'Học viên có toàn quyền lựa chọn Huấn luyện viên cá nhân phù hợp với mục tiêu thể hình (tăng cơ, giảm mỡ, cải thiện sức bền, phục hồi chức năng). HLV thiết lập giáo án cá nhân hóa 1-1, theo dõi dinh dưỡng hàng ngày và đo chỉ số InBody định kỳ.',
+          },
+          {
+            title: 'Chính sách thanh toán và hoàn hủy',
+            content:
+              'Hệ thống hỗ trợ thanh toán trực tuyến bảo mật qua cổng PayOS / VNPay (QR Chuyển khoản tức thì, thẻ ATM, Visa, Mastercard) hoặc tiền mặt/POS tại quầy. Mọi yêu cầu hoàn hủy gói dịch vụ được tiếp nhận và xử lý theo quy chế của phòng gym.',
+          },
+        ]
+      : [
+          {
+            title: 'Chính sách kích hoạt gói thẻ',
+            content:
+              'Thẻ hội viên được kích hoạt tự động vào lần đầu tiên hội viên điểm danh (check-in) tại phòng gym hoặc sau 07 ngày kể từ thời điểm thanh toán thành công (tùy điều kiện nào đến trước).',
+          },
+          {
+            title: 'Chính sách bảo lưu và chuyển nhượng',
+            content:
+              durationDays >= 90
+                ? `Gói ${durationDisplay} được hỗ trợ bảo lưu thời hạn khi hội viên có lý do chính đáng (công tác, điều trị y tế có xác nhận). Phí chuyển nhượng quyền sử dụng thẻ cho người khác được áp dụng theo quy chế niêm yết tại quầy lễ tân.`
+                : 'Gói trải nghiệm ngắn hạn (1 tháng) không áp dụng chính sách bảo lưu ngày tập. Hỗ trợ chuyển nhượng một lần duy nhất với thủ tục xác nhận tại quầy lễ tân.',
+          },
+          {
+            title: 'Quy định sử dụng và check-in',
+            content:
+              'Mỗi thẻ hội viên là định danh cá nhân độc quyền của một khách hàng, không được cho người khác mượn thẻ. Hội viên thực hiện check-in qua camera nhận diện FaceID hoặc mã QR cá nhân trên ứng dụng OmniGym.',
+          },
+          {
+            title: 'Chính sách thanh toán và hoàn hủy',
+            content:
+              'Hệ thống hỗ trợ thanh toán trực tuyến bảo mật qua cổng PayOS / VNPay (QR chuyển khoản tức thì, thẻ ATM, Visa, Mastercard) hoặc tiền mặt/POS tại quầy. Mọi yêu cầu hủy gói và hoàn tiền tuân thủ quy trình xét duyệt của phòng gym.',
+          },
+        ];
 
     return {
       id: pkg.id,
       name: pkg.name,
       type: pkg.type,
+      trainerTier: pkg.trainerTier || undefined,
       price,
       durationDays,
       totalSessions: pkg.totalSessions,
@@ -495,7 +529,8 @@ export class PackagesService {
         totalSessions: dto.totalSessions,
         isActive: dto.isActive !== undefined ? dto.isActive : true,
         description: dto.description?.trim() || null,
-        benefits: dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
+        benefits:
+          dto.benefits && dto.benefits.length > 0 ? dto.benefits : undefined,
         facilityPrivileges:
           dto.facilityPrivileges && dto.facilityPrivileges.length > 0
             ? dto.facilityPrivileges
@@ -572,7 +607,8 @@ export class PackagesService {
     const items = rawItems.map((pkg) => {
       const soldCount = pkg.customer_packages?.length || 0;
       const activeCount =
-        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length || 0;
+        pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length ||
+        0;
       const { customer_packages, ...rest } = pkg;
       return {
         ...rest,
@@ -675,7 +711,9 @@ export class PackagesService {
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
-        throw new BadRequestException('Tên gói tập huấn luyện viên không được để trống.');
+        throw new BadRequestException(
+          'Tên gói tập huấn luyện viên không được để trống.',
+        );
       }
 
       const duplicate = await this.prisma.package.findFirst({
@@ -701,21 +739,27 @@ export class PackagesService {
 
     if (dto.price !== undefined) {
       if (Number(dto.price) <= 0) {
-        throw new BadRequestException('Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ');
+        throw new BadRequestException(
+          'Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ',
+        );
       }
       updateData.price = dto.price;
     }
 
     if (dto.totalSessions !== undefined) {
       if (Number(dto.totalSessions) < 1) {
-        throw new BadRequestException('Số buổi tập của gói PT tối thiểu phải là 1 buổi');
+        throw new BadRequestException(
+          'Số buổi tập của gói PT tối thiểu phải là 1 buổi',
+        );
       }
       updateData.totalSessions = dto.totalSessions;
     }
 
     if (dto.durationDays !== undefined) {
       if (Number(dto.durationDays) < 1) {
-        throw new BadRequestException('Thời hạn sử dụng gói tối thiểu là 1 ngày');
+        throw new BadRequestException(
+          'Thời hạn sử dụng gói tối thiểu là 1 ngày',
+        );
       }
       updateData.durationDays = dto.durationDays;
     }

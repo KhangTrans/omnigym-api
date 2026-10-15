@@ -4,132 +4,81 @@ title UC-45.6: Create Exercises
 actor "Manager" as User
 participant "AdminExerciseCreatePage" as Boundary
 participant "ExercisesRouter" as Router
+participant "CreateExerciseDto" as Dto
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
-participant "CloudinaryService" as Cloudinary
 participant "ExerciseRepository" as Repo
-participant "Exercise" as Model
 database "Database" as DB
 
-opt [Optional Video Upload]
-    User -> Boundary : 1. Select Video File
-    activate User
-    activate Boundary
-
-    Boundary -> Boundary : 1.1. Validate Video Format & Size (Client)
-    activate Boundary
-    deactivate Boundary
-
-    Boundary -> Router : 2. POST /api/exercises/upload-video (file)
-    activate Router
-
-    Router -> Router : 3. Execute ValidationPipe (UploadVideo)
-    activate Router
-    deactivate Router
-
-    Router -> Controller : 4. uploadVideo(file)
-    activate Controller
-    Controller -> Service : 5. uploadExerciseVideo(fileData, folder)
-    activate Service
-
-    Service -> Cloudinary : 6. uploadVideo(fileData, folder)
-    activate Cloudinary
-    Cloudinary -> Cloudinary : 6.1. Generate Signature & Call API
-    activate Cloudinary
-    deactivate Cloudinary
-    Cloudinary --> Service : 6.2. Return Secure URL
-    deactivate Cloudinary
-
-    Service --> Controller : 7. Return { videoUrl }
-    deactivate Service
-    Controller --> Router : 8. Return 201 Created { videoUrl }
-    deactivate Controller
-    Router --> Boundary : 9. Forward 201 Created Response
-    deactivate Router
-
-    Boundary --> User : 10. Display Video Preview & Upload Success Toast
-    deactivate Boundary
-    deactivate User
-end
-
-User -> Boundary : 11. Submit Create Exercise Form
+User -> Boundary : 1. Fill Exercise Info & Click "Save"
 activate User
 activate Boundary
 
-Boundary -> Boundary : 12. Validate Form Data (Client)
+Boundary -> Boundary : 2. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 13. POST /api/exercises (CreateExerciseDto)
-activate Router
-
-Router -> Router : 14. Execute ValidationPipe (CreateExerciseDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO]
-    Router --> Boundary : 14.1. Return 400 Bad Request
-    Boundary --> User : 14.1.1. Highlight Errors & Display Alert
+opt [[Client Validation Failed]]
+    Boundary --> User : 2.1 Show validation error message
 end
 
-Router -> Controller : 15. createExercise(dto, managerAccountId)
+Boundary -> Router : 3. POST /api/exercises
+activate Router
+
+Router -> Dto : 4. new CreateExerciseDto(data)
+activate Dto
+
+Dto -> Dto : 5. validate()
+activate Dto
+deactivate Dto
+
+opt [[Invalid DTO]]
+    Dto --> Router : 5.1 Return Validation Errors
+    Router --> Boundary : 5.1.1 Return 400 Bad Request
+    Boundary --> User : 5.1.2 Display Input Validation Errors
+end
+
+Dto --> Router : 6. Return Validated DTO
+deactivate Dto
+
+Router -> Controller : 7. createExercise(CreateExerciseDto, adminId)
 activate Controller
-Controller -> Service : 16. createExercise(dto, managerAccountId)
+
+Controller -> Service : 8. createExercise(CreateExerciseDto, adminId)
 activate Service
 
-Service -> Repo : 17. findByName(trimmedName)
+Service -> Repo : 9. createExercise(data)
 activate Repo
-Repo -> Model : 18. Query Exercise By Name
-activate Model
-Model -> DB : 19. Execute Select Query
+
+Repo -> DB : 10. Execute INSERT Query
 activate DB
-DB --> Model : 20. Return Matching Record / Null
+
+DB --> Repo : 11. Return Result
 deactivate DB
-Model --> Repo : 21. Return Exercise Record / Null
-deactivate Model
-Repo --> Service : 22. Return Existing Exercise / Null
-deactivate Repo
 
-Service -> Service : 23. Check Exercise Name Uniqueness
-activate Service
-deactivate Service
-
-alt [Duplicate Exercise Name]
-    Service --> Controller : 23.1. Throw ConflictException ("Tên bài tập đã tồn tại")
+alt [[Execute Success]]
+    Repo --> Service : 11.1 Return Created Record
+    deactivate Repo
+    Service --> Controller : 11.1.1 Return CreateExerciseResponseDto
     deactivate Service
-    Controller --> Router : 23.1.1. Return 409 Conflict
+    Controller --> Router : 11.1.2 Return 201 Created
     deactivate Controller
-    Router --> Boundary : 23.1.2. Forward 409 Conflict Response
+    Router --> Boundary : 11.1.3 Forward JSON Payload
     deactivate Router
-    Boundary --> User : 23.1.3. Display Duplicate Name Error Alert
+    Boundary --> User : 11.1.4 Display Success Toast
     deactivate Boundary
     deactivate User
 
-else [Exercise Name Unique]
-    Service -> Repo : 23.2. create(newExerciseData)
-    activate Repo
-    Repo -> Model : 23.2.1. Insert New Exercise Record
-    activate Model
-    Model -> DB : 23.2.2. Execute Insert Query
-    activate DB
-    DB --> Model : 23.2.3. Return Created Record
-    deactivate DB
-    Model --> Repo : 23.2.4. Return New Exercise Entity
-    deactivate Model
-    Repo --> Service : 23.2.5. Return New Exercise Entity
+else [[Execute Failed]]
+    Repo --> Service : 11.2 Throw Exception
     deactivate Repo
-
-    Service -> Service : 23.2.6. Logger.log
-    activate Service
+    Service --> Controller : 11.2.1 Throw BadRequestException
     deactivate Service
-
-    Service --> Controller : 23.2.7. Return Created Exercise Entity
-    deactivate Service
-    Controller --> Router : 23.2.8. Return 201 Created (Exercise Data)
+    Controller --> Router : 11.2.2 Return 400 Bad Request
     deactivate Controller
-    Router --> Boundary : 23.2.9. Forward 201 Created Response
+    Router --> Boundary : 11.2.3 Forward Error Response
     deactivate Router
-    Boundary --> User : 23.2.10. Display Success Toast & Redirect to List
+    Boundary --> User : 11.2.4 Display Error Toast
     deactivate Boundary
     deactivate User
 end

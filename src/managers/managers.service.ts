@@ -70,7 +70,9 @@ export class ManagersService {
    * - Gửi mật khẩu duy nhất qua Nodemailer tới email quản lý
    * - Che giấu trường nhạy cảm passwordHash (BR-083)
    */
-  async createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto> {
+  async createManager(
+    dto: CreateManagerDto,
+  ): Promise<CreateManagerResponseDto> {
     const email = dto.email.trim().toLowerCase();
     const phone = dto.phone ? dto.phone.trim() : null;
     const fullName = dto.fullName.trim();
@@ -104,7 +106,10 @@ export class ManagersService {
 
     let age = currentYear - birthDate.getFullYear();
     const monthDiff = today.getMonth() - birthDate.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    if (
+      monthDiff < 0 ||
+      (monthDiff === 0 && today.getDate() < birthDate.getDate())
+    ) {
       age--;
     }
 
@@ -119,7 +124,9 @@ export class ManagersService {
       where: { email },
     });
     if (existingEmail) {
-      throw new ConflictException('Địa chỉ email này đã được sử dụng trong hệ thống.');
+      throw new ConflictException(
+        'Địa chỉ email này đã được sử dụng trong hệ thống.',
+      );
     }
 
     // 2. Kiểm tra tính duy nhất của Số điện thoại nếu có nhập (BR-002, EX-03)
@@ -128,7 +135,9 @@ export class ManagersService {
         where: { phone },
       });
       if (existingPhone) {
-        throw new ConflictException('Số điện thoại này đã được sử dụng trong hệ thống.');
+        throw new ConflictException(
+          'Số điện thoại này đã được sử dụng trong hệ thống.',
+        );
       }
     }
 
@@ -196,7 +205,9 @@ export class ManagersService {
       )
       .then((success) => {
         if (success) {
-          this.logger.log(`📧 Đã gửi email thông tin tài khoản tới ${newAccount.email}`);
+          this.logger.log(
+            `📧 Đã gửi email thông tin tài khoản tới ${newAccount.email}`,
+          );
         } else {
           this.logger.warn(`⚠️ Không thể gửi email tới ${newAccount.email}`);
         }
@@ -237,7 +248,9 @@ export class ManagersService {
    * - Che giấu trường nhạy cảm passwordHash (BR-083, BR-STF-04)
    * - Hỗ trợ tìm kiếm, lọc theo trạng thái và phân trang an toàn
    */
-  async getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto> {
+  async getManagerList(
+    query: ManagerQueryDto,
+  ): Promise<ManagerListResponseDto> {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
     const skip = (page - 1) * limit;
@@ -344,7 +357,9 @@ export class ManagersService {
         email: mgr.accounts.email,
         phone: mgr.accounts.phone,
         gender: profile.gender ?? mgr.gender ?? 'MALE',
-        dob: profile.dob ?? (mgr.dob ? new Date(mgr.dob).toISOString().split('T')[0] : null),
+        dob:
+          profile.dob ??
+          (mgr.dob ? new Date(mgr.dob).toISOString().split('T')[0] : null),
         hometown: profile.hometown ?? mgr.hometown ?? null,
         avatarUrl: mgr.accounts.avatarUrl,
         scope: 'Vận hành chung, nhân sự và tài chính',
@@ -414,7 +429,11 @@ export class ManagersService {
         email: target.accounts.email,
         phone: target.accounts.phone,
         gender: profile.gender ?? target.gender ?? 'MALE',
-        dob: profile.dob ?? (target.dob ? new Date(target.dob).toISOString().split('T')[0] : null),
+        dob:
+          profile.dob ??
+          (target.dob
+            ? new Date(target.dob).toISOString().split('T')[0]
+            : null),
         hometown: profile.hometown ?? target.hometown ?? null,
         avatarUrl: target.accounts.avatarUrl,
         scope: 'Vận hành chung, nhân sự và tài chính',
@@ -451,7 +470,10 @@ export class ManagersService {
 
       let age = currentYear - birthDate.getFullYear();
       const monthDiff = today.getMonth() - birthDate.getMonth();
-      if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+      if (
+        monthDiff < 0 ||
+        (monthDiff === 0 && today.getDate() < birthDate.getDate())
+      ) {
         age--;
       }
 
@@ -543,9 +565,7 @@ export class ManagersService {
 
     // 6. Chuẩn bị dữ liệu cập nhật cho Manager
     const fullName =
-      dto.fullName !== undefined
-        ? dto.fullName.trim()
-        : targetManager.fullName;
+      dto.fullName !== undefined ? dto.fullName.trim() : targetManager.fullName;
     const managerCode =
       dto.managerCode !== undefined
         ? dto.managerCode.trim()
@@ -556,11 +576,19 @@ export class ManagersService {
         : (existingProfile.gender ?? targetManager.gender ?? 'MALE');
     const dob =
       dto.dob !== undefined
-        ? (dto.dob ? dto.dob.trim() : null)
-        : (existingProfile.dob ? String(existingProfile.dob).split('T')[0] : (targetManager.dob ? new Date(targetManager.dob).toISOString().split('T')[0] : null));
+        ? dto.dob
+          ? dto.dob.trim()
+          : null
+        : existingProfile.dob
+          ? String(existingProfile.dob).split('T')[0]
+          : targetManager.dob
+            ? new Date(targetManager.dob).toISOString().split('T')[0]
+            : null;
     const hometown =
       dto.hometown !== undefined
-        ? (dto.hometown ? dto.hometown.trim() : null)
+        ? dto.hometown
+          ? dto.hometown.trim()
+          : null
         : (existingProfile.hometown ?? targetManager.hometown ?? null);
 
     // 7. Thực thi Transaction cập nhật đồng bộ Account và Manager theo quan hệ ISA

@@ -5,6 +5,7 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS UI PAGES ---
 class TrainerProfileEditPage {
@@ -13,11 +14,7 @@ class TrainerProfileEditPage {
     -experienceYears: number
     -specialization: string
     -bio: string
-    -identityNumber: string
-    -identityCardFront: string
-    -identityCardBack: string
     -avatarUrl: string
-    -isUploadingAvatar: boolean
     -loading: boolean
     -submitting: boolean
     +handleSubmit(e: FormEvent): Promise<void>
@@ -52,7 +49,6 @@ class CloudinaryService <<Service>> {
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
     -prisma: PrismaService
-    +findById(id: string): Promise<Trainer | null>
     +findByPhone(phone: string): Promise<Account | null>
     +updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
 }
@@ -87,7 +83,7 @@ class Trainer <<Model>> {
     +id: String
     +fullName: String
     +specialization: String
-    +experience_years: Int
+    +trainer_tier: trainer_tier_enum
     +bio: String
     +identity_number: String
     +identity_card_front: String
@@ -125,7 +121,7 @@ TrainersService --> TrainerRepository
 TrainerRepository --> Trainer
 TrainerRepository --> Account
 
-Trainer "1" -- "1" Account
+Trainer -- Account
 Trainer ..> trainer_status_enum
 Account ..> account_status_enum
 

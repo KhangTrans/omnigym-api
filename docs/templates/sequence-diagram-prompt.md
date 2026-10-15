@@ -27,9 +27,9 @@ Các quy tắc nền tảng của OmniGym:
 | **Model khi dùng Prisma** | Cố thêm Model giữa Repo và DB | **LOẠI BỎ HOÀN TOÀN MODEL**: Mentor xác nhận trong source code backend OmniGym không hề có class runtime Model độc lập. Toàn bộ sequence diagram chuẩn hóa chỉ dùng chuỗi `Service → Repository → Database` để đảm bảo tính Traceability 1:1 với kiến trúc thật. |
 | **Activation trong `alt/opt`** | Hợp lý nhưng câu “return hoặc deactivate” chưa đủ chính xác | **Sửa lỗi logic luồng**: Nhánh hợp lệ không được ngắt cụt mà phải tiếp tục chuyển quyền điều khiển vào Controller/Service để hoàn tất nghiệp vụ. Nhánh lỗi/kết thúc sớm (_early return_) phải có response phù hợp **và** `deactivate` lần lượt từ tầng trong ra ngoài. Không thêm `activate` hàng loạt ở đầu `else`. |
 | **Boundary phía Next.js** | Hợp lý có điều kiện | Participant phải là component thực sự nhận thao tác và gửi request qua mạng. Tránh chia nhỏ vụn vặt: ưu tiên component gửi request (ví dụ `ProfileForm`), nhưng cho phép dùng tên `Page` đại diện nếu màn hình là một thể thống nhất. |
-| **Khởi tạo và kiểm tra DTO** | Chưa phân tách rõ lifecycle | **Tách bạch 2 bước**: Router khởi tạo object DTO trước (`2.1. new XDto(data)`), sau đó DTO mới tự thực thi kiểm tra dữ liệu (`2.2. validate()`). Khối `alt Invalid DTO` trả `400 Bad Request`, `else Valid DTO` tiếp tục luồng xử lý. |
+| **Khởi tạo và kiểm tra DTO (Validation Gatekeeper)** | Dùng `alt/else` chẻ đôi cả sơ đồ, sinh bước thừa `Return Validated DTO` | **Dùng khối `opt [Invalid DTO]`**: Router gọi DTO validate (`2.1. validate(data)`). Nếu sai, DTO trả lỗi, Router trả `400 Bad Request` và dừng sớm (`early return`). Khi hợp lệ, Router gọi thẳng Controller, tuyệt đối **không sinh bước phản hồi thừa `Return Validated DTO`** và không bọc `alt/else` bao trùm cả sơ đồ. |
 | **Phản hồi từ CSDL** | CSDL trả `Record / Null` là sai vai trò | **Database chỉ trả `Result`**: DBMS chỉ thực thi câu lệnh SQL và trả về kết quả truy vấn thô (`Execute Query` $\rightarrow$ `Return Result`). Việc kiểm tra rỗng/tồn tại (`null / not null`) thuộc về tầng Service/Repository của ứng dụng. |
-| **Bỏ query tìm kiếm thừa khi Update/Delete** | Query lại ID gây dư thừa | **Pre-conditions đã thỏa mãn**: Khi người dùng thao tác trên màn hình chỉnh sửa hoặc danh sách hiển thị (đã View từ trước), ID đối tượng đã có sẵn và hợp lệ. **Tuyệt đối không gọi query tìm kiếm kiểm tra tồn tại và không vẽ nhánh lỗi 404 Not Found** cho các trường hợp này. |
+| **Quy tắc ngoại lệ Try-Catch từ CSDL** | Nhầm lẫn giữa DTO và Exception Database | **Mở khối `alt` sau khi nhận kết quả từ CSDL**: DTO chỉ bắt lỗi cú pháp (400). Còn lỗi nghiệp vụ (không tìm thấy bản ghi, trùng lặp Unique) bắt buộc phải qua câu lệnh CSDL mới phát hiện được. Sau khi Repo/DB trả kết quả về Service, đó mới là nơi mở khối `alt [Try: Success]` và `[Catch: Error]` (ném Exception 404/409/500). |
 | **Ưu tiên luồng chính (Happy Path)** | Bị đẩy xuống sau các nhánh lỗi | **Luồng chính chạy trực tiếp**: Thao tác cập nhật/xử lý chính là luồng nghiệp vụ cốt lõi (ưu tiên cao nhất), chạy trực tiếp thông suốt từ Service $\rightarrow$ Repo $\rightarrow$ DB và trả về `200 OK`. |
 | **Client Validation** | Thiếu khối phản hồi lỗi giao diện | **Bổ sung khối `opt Client Validation Failed`**: Ngay sau bước `1.1. Validate input fields`, nếu dữ liệu không hợp lệ ở Client, Boundary phản hồi ngay `1.2. Show validation error message` trước khi gửi request mạng. |
 
@@ -99,6 +99,33 @@ Khi dùng `activate`/`deactivate` thủ công:
 8. Không `activate` lại participant đang active cùng cấp.
 9. Không dùng `activate/deactivate` độc lập ngay sau `else` trước khi có message nhận/gửi phù hợp.
 10. Mọi sơ đồ phải được render-test trước khi bàn giao.
+
+---
+
+### 3.3. Quy tắc Lifeline DTO và Khung Rẽ Nhánh (Chuẩn hóa toàn diện theo Giảng viên & Mentor)
+
+#### 1. Nguyên tắc với DTO (Validation Gatekeeper):
+- DTO đóng vai trò là cổng soát vé đầu vào (Gatekeeper).
+- Router nhận request -> gọi DTO: `validate(formData)`.
+- **Luôn dùng khối `opt [Invalid DTO]`**:
+  - Nếu dữ liệu sai định dạng: DTO trả `Return Validation Errors` -> Router trả `400 Bad Request` -> Boundary hiển thị lỗi và kết thúc sớm (`early return`).
+  - Khi dữ liệu hợp lệ: Router truyền trực tiếp `dto` vào Controller ở bước tiếp theo (`3. methodName(dto, ...)`).
+  - **Tuyệt đối KHÔNG dùng `alt/else` bao trùm từ DTO đến hết sơ đồ**, và **KHÔNG tạo bước thừa `Return Validated DTO`** quay ngược về Router.
+
+#### 2. Nguyên tắc phân loại Try-Catch (Khối `alt`) theo 3 nhóm nghiệp vụ:
+- **Nhóm 1: Thao tác Cập nhật / Xóa / Duyệt (`UPDATE / DELETE / APPROVE`):**
+  - Luôn có câu lệnh truy vấn/thực thi tới Database.
+  - Sau khi Database trả kết quả về Service, **mở khối `alt`**:
+    - `[Thành công / Success]`: Trả về DTO kết quả -> Controller/Router trả `200 OK` -> UI Toast thành công.
+    - `[Xảy ra lỗi / Catch (Not Found / DB Error)]`: Service ném Exception -> Router trả mã lỗi 404/500 -> UI Alert lỗi.
+- **Nhóm 2: Thao tác Tạo mới (`CREATE` có kiểm tra Unique - Nguyên tắc Happy Path First):**
+  - Service gọi Repo/DB kiểm tra trùng lặp (Email, Mã, SĐT...).
+  - **Nguyên tắc Ưu tiên Luồng Chính (Happy Path First)**: Trong thực tế, đa phần người dùng/HLV đăng ký mới đều hợp lệ và rất hiếm khi trùng lặp. Việc đưa nhánh lỗi `[Conflict]` lên đầu là phi logic về mặt trải nghiệm và đọc hiểu sơ đồ. Do đó:
+    - **Nửa trên của `alt` (Ưu tiên số 1 - Happy Path)**: Phải là `[Hợp lệ / Chưa tồn tại (Eligible)]` -> Đi thẳng vào luồng chính: Hash password -> Upload ảnh -> Transaction INSERT Database -> Gửi mail -> Trả về `201 Created` và hiển thị Success Modal.
+    - **Nửa dưới `else` (Ngoại lệ ít xảy ra - Alternative Flow)**: Mới là `[Đã tồn tại (Email or Phone Conflict)]` -> Ném `ConflictException (409)` -> Hiển thị cảnh báo lỗi.
+- **Nhóm 3: Thao tác Xem danh sách (`GET List`):**
+  - Service gọi Repo/DB `SELECT Query` -> Database trả về danh sách (dù rỗng `[]` vẫn hợp lệ).
+  - Luồng đi thẳng tắp từ trên xuống dưới, **không mở khối `alt` lỗi** để tránh làm rác sơ đồ.
 
 ---
 
@@ -290,47 +317,46 @@ end
 Boundary -> Router : 2. PUT /api/gym-info
 activate Router
 
-Router -> DTO : 2.1. new UpdateGymInfoDto(data)
+Router -> DTO : 3. new UpdateGymInfoDto(data)
 activate DTO
-DTO -> DTO : 2.2. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
-alt Invalid DTO
-    DTO --> Router : 2.3. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.4. Return 400 Bad Request
-    Boundary --> Admin : 2.5. Display Input Validation Errors
-else Valid DTO
-    DTO --> Router : 2.6. Return Validated DTO
-    deactivate DTO
-
-    Router -> Controller : 3. updateGymInfo(UpdateGymInfoDto, userId, ip)
-    activate Controller
-
-    Controller -> Service : 4. updateGymInfo(UpdateGymInfoDto, userId, ip)
-    activate Service
-
-    Service -> Repo : 5. updateGymInfo(id, data)
-    activate Repo
-    Repo -> DB : 5.1. Execute UPDATE Query
-    activate DB
-    DB --> Repo : 5.2. Return Result
-    deactivate DB
-    Repo --> Service : 5.3. Return Updated Record
-    deactivate Repo
-
-    Service --> Controller : 6. Return GymInfoActionResponseDto
-    deactivate Service
-    Controller --> Router : 7. Return 200 OK
-    deactivate Controller
-    Router --> Boundary : 8. Forward JSON Payload
-    deactivate Router
-
-    Boundary --> Admin : 9. Display Success Toast
-    deactivate Boundary
-    deactivate Admin
+opt Invalid DTO
+    DTO --> Router : 4.1. Return Validation Errors
+    Router --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Admin : 4.3. Display Input Validation Errors
 end
+
+DTO --> Router : 5. Return Validated DTO
+deactivate DTO
+
+Router -> Controller : 6. updateGymInfo(UpdateGymInfoDto, userId, ip)
+activate Controller
+
+Controller -> Service : 7. updateGymInfo(UpdateGymInfoDto, userId, ip)
+activate Service
+
+Service -> Repo : 8. updateGymInfo(id, data)
+activate Repo
+Repo -> DB : 9. Execute UPDATE Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Updated Record
+deactivate Repo
+
+Service --> Controller : 12. Return GymInfoActionResponseDto
+deactivate Service
+Controller --> Router : 13. Return 200 OK
+deactivate Controller
+Router --> Boundary : 14. Forward JSON Payload
+deactivate Router
+
+Boundary --> Admin : 15. Display Success Toast
+deactivate Boundary
+deactivate Admin
 @enduml
 ```
 

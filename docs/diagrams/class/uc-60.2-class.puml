@@ -6,26 +6,26 @@ skinparam shadowing false
 
 ' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
 class AdminCustomersPage <<Next.js Page>> {
-    -customerList: Customer[]
-    -isStatusModalOpen: boolean
-    -customerToToggle: Customer | null
-    -isReasonModalOpen: boolean
-    -customerToViewReason: Customer | null
-    +handleOpenToggleStatus(customer: Customer): void
-    +handleConfirmToggleStatus(reason?: string): Promise<void>
+    customerList: Customer[]
+    isStatusModalOpen: boolean
+    customerToToggle: Customer | null
+    isReasonModalOpen: boolean
+    customerToViewReason: Customer | null
+    handleOpenToggleStatus(customer: Customer): void
+    handleConfirmToggleStatus(reason?: string): Promise<void>
 }
 
 class CustomerStatusModal <<React Component>> {
-    -isSubmitting: boolean
-    -reason: string
-    +onClose(): void
-    +onConfirm(reason?: string): Promise<void>
+    isSubmitting: boolean
+    reason: string
+    onClose(): void
+    onConfirm(reason?: string): Promise<void>
 }
 
 class ViewLockReasonModal <<React Component>> {
-    -customer: Customer | null
-    -isOpen: boolean
-    +onClose(): void
+    customer: Customer | null
+    isOpen: boolean
+    onClose(): void
 }
 
 AdminCustomersPage *-- CustomerStatusModal
@@ -33,20 +33,20 @@ AdminCustomersPage *-- ViewLockReasonModal
 
 ' --- API CONTROLLER & ROUTER LAYER ---
 class CustomersController <<Controller>> {
-    -customersService: CustomersService
-    +updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto, adminId: string): Promise<any>
+    customersService: CustomersService
+    updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto, adminId: string): Promise<any>
 }
 
 class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
+    canActivate(context: ExecutionContext): boolean
 }
 
 class ValidationPipe <<Pipe>> {
-    +transform(value: any, metadata: ArgumentMetadata): any
+    transform(value: any, metadata: ArgumentMetadata): any
 }
 
 AdminCustomersPage ..> CustomersController : sends HTTP PUT /api/customers/:id/status
@@ -56,40 +56,40 @@ CustomersController ..> ValidationPipe : validates input
 
 ' --- DTO LAYER ---
 class UpdateCustomerStatusDto <<DTO>> {
-    +status?: account_status_enum
-    +reason?: string
+    status?: account_status_enum
+    reason?: string
 }
 
 CustomersController ..> UpdateCustomerStatusDto : receives
 
 ' --- SERVICE & DATABASE LAYER ---
 class CustomersService <<Injectable Service>> {
-    -prisma: PrismaService
-    -redisService: RedisService
-    -logger: Logger
-    +updateCustomerStatus(targetId: string, currentAdminId: string, dto?: UpdateCustomerStatusDto): Promise<any>
+    prisma: PrismaService
+    redisService: RedisService
+    logger: Logger
+    updateCustomerStatus(targetId: string, currentAdminId: string, dto?: UpdateCustomerStatusDto): Promise<any>
 }
 
 class PrismaService <<Service>> {
-    +customer: Object
-    +account: Object
+    customer: Object
+    account: Object
 }
 
 class RedisService <<Service>> {
-    +del(key: string): Promise<boolean>
+    del(key: string): Promise<boolean>
 }
 
 class Account <<Prisma Model>> {
-    +id: UUID [PK]
-    +email: VARCHAR(100) [UQ]
-    +status: account_status_enum
-    +lockReason: VARCHAR(255)
+    id: UUID [PK]
+    email: VARCHAR(100) [UQ]
+    status: account_status_enum
+    lockReason: VARCHAR(255)
 }
 
 class Customer <<Prisma Model>> {
-    +id: UUID [PK, FK -> Account.id]
-    +customerCode: VARCHAR(50) [UQ]
-    +fullName: VARCHAR(100)
+    id: UUID [PK, FK -> Account.id]
+    customerCode: VARCHAR(50) [UQ]
+    fullName: VARCHAR(100)
 }
 
 Account "1" <|-- "1" Customer : ISA Inheritance (cus_id = acc_id)

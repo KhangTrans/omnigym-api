@@ -1,0 +1,111 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- NEXT.JS CLIENT PAGES & COMPONENTS ---
+class AdminPaymentListPage <<Next.js Page>> {
+    -selectedTransactionId: string | null
+    -isDetailModalOpen: boolean
+    +handleOpenDetail(id: string): void
+    +handleCloseDetail(): void
+}
+
+class PaymentDetailModal <<Next.js Component>> {
+    -data: PaymentDetailData | null
+    -loading: boolean
+    -error: string | null
+    +fetchDetail(id: string): Promise<void>
+    +formatCurrency(amount?: number): string
+    +formatDateTime(dateStr?: string): string
+    +formatDate(dateStr?: string): string
+    +onClose(): void
+}
+
+AdminPaymentListPage *-- PaymentDetailModal
+
+' --- CONTROLLER, GUARDS & SERVICE LAYER ---
+class PaymentController <<Controller>> {
+    -paymentService: PaymentService
+    +getPaymentTransactionDetail(id: string): Promise<PaymentDetailResponseDto>
+}
+
+class JwtAuthGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class RolesGuard <<Guard>> {
+    +canActivate(context: ExecutionContext): boolean
+}
+
+class PaymentService <<Service>> {
+    -prisma: PrismaService
+    -logger: Logger
+    +getPaymentTransactionDetail(idOrInvoiceCode: string): Promise<PaymentDetailResponseDto>
+}
+
+PaymentDetailModal ..> PaymentController : sends HTTP GET /api/payments/transactions/:id
+PaymentController ..> JwtAuthGuard : guarded by
+PaymentController ..> RolesGuard : guarded by
+PaymentController --> PaymentService : delegates to
+
+' --- DTOs LAYER ---
+class PaymentCustomerDetailDto <<DTO>> {
+    +customerId: string
+    +fullName: string
+    +customerCode: string
+    +phone: string | null
+    +email: string | null
+}
+
+class PaymentPackageDetailDto <<DTO>> {
+    +packageId: string
+    +packageName: string
+    +packageType: string
+    +durationDays: number
+    +totalSessions: number
+    +startDate: Date | string
+    +endDate: Date | string
+    +actualPrice: number
+}
+
+class PaymentTrainerDetailDto <<DTO>> {
+    +trainerId: string
+    +trainerName: string
+    +trainerPhone: string | null
+}
+
+class PaymentDetailResponseDto <<DTO>> {
+    +payId: string
+    +invoiceCode: string
+    +amount: number
+    +paymentMethod: string
+    +status: string
+    +transactionRef: string | null
+    +paymentTime: Date | string
+    +refundReason?: string | null
+    +customerId: string
+    +fullName: string
+    +customerCode: string
+    +phone: string | null
+    +email: string | null
+    +packageId: string
+    +packageName: string
+    +packageType: string
+    +durationDays: number
+    +totalSessions: number
+    +startDate: Date | string
+    +endDate: Date | string
+    +actualPrice: number
+    +trainerId?: string | null
+    +trainerName?: string | null
+    +trainerPhone?: string | null
+}
+
+PaymentService ..> PaymentDetailResponseDto : produces
+PaymentDetailResponseDto ..> PaymentCustomerDetailDto : structured from
+PaymentDetailResponseDto ..> PaymentPackageDetailDto : structured from
+PaymentDetailResponseDto ..> PaymentTrainerDetailDto : structured from
+
+@enduml

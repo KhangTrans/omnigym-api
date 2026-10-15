@@ -28,7 +28,8 @@ export class ManagerQueryDto {
   limit?: number = 10;
 
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo họ tên, email, số điện thoại hoặc mã quản lý',
+    description:
+      'Từ khóa tìm kiếm theo họ tên, email, số điện thoại hoặc mã quản lý',
     example: 'Phạm Quốc Bảo',
   })
   @IsOptional()
@@ -36,7 +37,8 @@ export class ManagerQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Bộ lọc theo trạng thái tài khoản quản lý (ACTIVE, LOCKED, hoặc ALL)',
+    description:
+      'Bộ lọc theo trạng thái tài khoản quản lý (ACTIVE, LOCKED, hoặc ALL)',
     example: 'ALL',
     enum: [...Object.values(account_status_enum), 'ALL'],
   })

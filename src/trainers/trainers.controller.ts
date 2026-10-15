@@ -41,6 +41,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
+import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
+import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -78,7 +80,7 @@ export class TrainersController {
    */
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -114,7 +116,7 @@ export class TrainersController {
    */
   @Get('admin/schedules')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -159,7 +161,7 @@ export class TrainersController {
    */
   @Get('admin/:id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -202,7 +204,7 @@ export class TrainersController {
    */
   @Patch('admin/:id/approval')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -289,6 +291,45 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getTrainerProfile(userId);
+  }
+
+  /**
+   * UC-48.1: View List My Customer
+   * Primary Actor: Trainer
+   * Lấy danh sách học viên đang được phân công cho Huấn luyện viên
+   */
+  @Get('me/customers')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem danh sách học viên của Huấn luyện viên (UC-48.1: View List My Customer)',
+    description:
+      'Cho phép Huấn luyện viên xem danh sách các hội viên đang được phân công hướng dẫn theo hợp đồng PT còn hiệu lực, bao gồm tiến độ buổi tập, thời hạn hợp đồng, buổi tập gần nhất và cân nặng hiện tại.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách học viên của HLV thành công.',
+    type: [MyCustomerResponseDto],
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (EX-01).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Huấn luyện viên).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin Huấn luyện viên trong hệ thống.',
+  })
+  async getMyCustomers(
+    @CurrentUser('sub') userId: string,
+    @Query() query: MyCustomerQueryDto,
+  ): Promise<MyCustomerResponseDto[]> {
+    return this.trainersService.getMyCustomers(userId, query);
   }
 
   /**
@@ -429,6 +470,33 @@ export class TrainersController {
   }
 
   /**
+   * Tra cứu lịch bận & ngày nghỉ 14 ngày của Huấn luyện viên (BR-095, BR-096)
+   */
+  @Get(':id/schedule')
+  @ApiOperation({
+    summary:
+      'Xem lịch bận/rảnh 14 ngày của Huấn luyện viên (BR-095: 14-day schedule)',
+    description:
+      'Cho phép khách hàng xem thời gian bận và ngày nghỉ trong 14 ngày tới của HLV để đối chiếu tương thích lịch rảnh.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất lịch làm việc của HLV thành công.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ HLV hoặc HLV đã ngừng hoạt động.',
+  })
+  async getTrainerPublicSchedule(@Param('id', ParseUUIDPipe) id: string) {
+    return this.trainersService.getTrainerPublicSchedule(id);
+  }
+
+  /**
    * UC-06: View Trainer Profile (Public - Guest & Customer)
    * BR-011: Verified badges, rating score, completed sessions
    * BR-012: Mask phone number, hide private address
@@ -559,7 +627,7 @@ export class TrainersController {
    */
   @Get('admin/certificates/pending')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:
@@ -573,7 +641,7 @@ export class TrainersController {
    */
   @Patch('admin/certificates/:certId/verify')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
     summary:

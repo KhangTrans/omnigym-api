@@ -81,7 +81,8 @@ export class StaffListItemDto {
   currentShift: string;
 
   @ApiProperty({
-    description: 'Tổng số lượt điểm danh hội viên do nhân viên này ghi nhận (CheckInLog)',
+    description:
+      'Tổng số lượt điểm danh hội viên do nhân viên này ghi nhận (CheckInLog)',
     example: 142,
   })
   checkInCount: number;
@@ -91,7 +92,10 @@ export class StaffSummaryStatsDto {
   @ApiProperty({ description: 'Tổng số nhân viên trong hệ thống', example: 5 })
   total: number;
 
-  @ApiProperty({ description: 'Số nhân viên đang hoạt động bình thường', example: 4 })
+  @ApiProperty({
+    description: 'Số nhân viên đang hoạt động bình thường',
+    example: 4,
+  })
   active: number;
 
   @ApiProperty({ description: 'Số nhân viên đã bị khóa', example: 1 })
@@ -99,7 +103,10 @@ export class StaffSummaryStatsDto {
 }
 
 export class PaginationMetaDto {
-  @ApiProperty({ description: 'Tổng số bản ghi thỏa mãn điều kiện lọc', example: 5 })
+  @ApiProperty({
+    description: 'Tổng số bản ghi thỏa mãn điều kiện lọc',
+    example: 5,
+  })
   total: number;
 
   @ApiProperty({ description: 'Trang hiện tại', example: 1 })
@@ -128,7 +135,10 @@ export class StaffListResponseDto {
   @ApiProperty({ type: PaginationMetaDto, description: 'Thông tin phân trang' })
   meta: PaginationMetaDto;
 
-  @ApiProperty({ type: StaffSummaryStatsDto, description: 'Chỉ số thống kê KPI tổng quan' })
+  @ApiProperty({
+    type: StaffSummaryStatsDto,
+    description: 'Chỉ số thống kê KPI tổng quan',
+  })
   summaryStats: StaffSummaryStatsDto;
 }
 
@@ -182,4 +192,3 @@ export class StaffDetailResponseDto {
   })
   data!: StaffListItemDto;
 }
-

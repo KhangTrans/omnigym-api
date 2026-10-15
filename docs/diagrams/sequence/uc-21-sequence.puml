@@ -1,0 +1,68 @@
+@startuml uc_21_sequence
+title UC-21: View Check-in QR Code (Customer)
+
+actor "Customer" as User
+participant "CheckInQrCard" as Boundary
+participant "CheckInController" as Controller
+participant "DynamicQrResponseDto" as DTO
+participant "CheckInService" as Service
+participant ":CheckInRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Open Member Card / Check-in QR
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/check-in/dynamic-qr
+activate Controller
+
+Controller -> Service : 3. generateDynamicQr(userId)
+activate Service
+
+Service -> Repo : 4. findCustomerWithPackagesAndCheckIn(customerId, startOfDay)
+activate Repo
+
+Repo -> DB : 5. Fetch customer, packages & today check-in
+activate DB
+DB --> Repo : 6. Return customer, packages & check-in data
+deactivate DB
+
+Repo --> Service : 7. Return Customer, Packages & CheckIn Data
+deactivate Repo
+
+alt Valid & Ready to Check-in (Happy Path)
+    Service -> Service : 8.1. Generate static QR Data URL (customerCode)
+    activate Service
+    deactivate Service
+
+    Service -> DTO : 8.2. new DynamicQrResponseDto(qrPayload, qrCodeDataUrl, packageInfo, cooldown)
+    activate DTO
+    DTO --> Service : 8.3. Return DynamicQrResponseDto instance
+    deactivate DTO
+
+    Service --> Controller : 8.4. Return 200 OK (DynamicQrResponseDto)
+    Controller --> Boundary : 8.5. Return 200 OK JSON Response
+    Boundary --> User : 8.6. Render Member QR Card & "Ready to Check-in"
+
+else Already Checked-in Today (Limit 1/Day - BR-033)
+    Service -> DTO : 9.1. new DynamicQrResponseDto(canCheckIn: false, todayCheckedIn: true)
+    activate DTO
+    DTO --> Service : 9.2. Return DynamicQrResponseDto instance
+    deactivate DTO
+
+    Service --> Controller : 9.3. Return 200 OK (DynamicQrResponseDto)
+    Controller --> Boundary : 9.4. Return 200 OK JSON Response
+    Boundary --> User : 9.5. Render Member QR Card with "Already Checked-in" Badge
+
+else No Active Package or Invalid Account
+    Service --> Controller : 10.1. Throw NotFoundException / ForbiddenException
+    Controller --> Boundary : 10.2. Return Error Response (403 Forbidden / 404 Not Found)
+    Boundary --> User : 10.3. Display Warning Banner / Error Alert
+end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
+
+@enduml
