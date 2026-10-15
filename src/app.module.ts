@@ -16,6 +16,7 @@ import { FitnessModule } from './fitness/fitness.module';
 import { ExercisesModule } from './exercises/exercises.module';
 import { KycModule } from './kyc/kyc.module';
 import { PaymentModule } from './payment/payment.module';
+import { WorkoutPlansModule } from './workout-plans/workout-plans.module';
 import { CheckInModule } from './check-in/check-in.module';
 import { CustomerAvailabilitiesModule } from './customer-availabilities/customer-availabilities.module';
 
@@ -39,6 +40,7 @@ import { CustomerAvailabilitiesModule } from './customer-availabilities/customer
     ExercisesModule,
     KycModule,
     PaymentModule,
+    WorkoutPlansModule,
     CheckInModule,
     CustomerAvailabilitiesModule,
   ],

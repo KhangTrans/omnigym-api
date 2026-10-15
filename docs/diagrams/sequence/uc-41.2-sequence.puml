@@ -1,0 +1,93 @@
+@startuml
+title UC-41.2: View Lesson Plan Detail
+
+actor "Trainer" as Actor
+participant "TrainerLessonPlanDetail\n(/trainer/lesson-plans/[id])" as Boundary
+participant "WorkoutPlansRouter\n(/api/workout-plans/[id])" as Router
+participant "JwtAuthGuard" as JwtGuard
+participant "RolesGuard" as RolesGuard
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant "PrismaService" as Prisma
+database "Database\n(PostgreSQL)" as DB
+
+Actor -> Boundary : 1. Bấm vào tên giáo án từ danh sách giáo án\nhoặc điều hướng tới /trainer/lesson-plans/[id]
+activate Actor
+activate Boundary
+
+Boundary -> Router : 2. GET /api/workout-plans/:id\n[Authorization: Bearer <token>]
+activate Router
+
+Router -> JwtGuard : 3. canActivate(context) - Xác thực JWT Access Token
+activate JwtGuard
+
+alt Token không hợp lệ hoặc hết hạn [EX-01]
+    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
+    Router --> Boundary : 3.2. Trả về mã lỗi 401 Unauthorized
+    Boundary --> Actor : 3.3. Hiển thị thông báo phiên hết hạn & Chuyển hướng /login
+else Token hợp lệ
+    JwtGuard --> Router : 3.4. Cấp quyền truy cập (Gán user context)
+    deactivate JwtGuard
+
+    Router -> RolesGuard : 4. canActivate(context) - Kiểm tra vai trò Trainer
+    activate RolesGuard
+
+    alt Vai trò không phải TRAINER [EX-01]
+        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
+        Router --> Boundary : 4.2. Trả về mã lỗi 403 Forbidden
+        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền xem tài nguyên này"
+    else Vai trò hợp lệ (TRAINER)
+        RolesGuard --> Router : 4.4. Cấp quyền truy cập
+        deactivate RolesGuard
+
+        Router -> Controller : 5. getLessonPlanDetail(trainerId, planId)
+        activate Controller
+
+        Controller -> Service : 6. getLessonPlanDetail(trainerId, planId)
+        activate Service
+
+        Service -> Prisma : 7. workoutPlan.findUnique({ where: { id: planId }, include: { customers, workout_plan_details } })
+        activate Prisma
+        Prisma -> DB : 7.1. SELECT * FROM workout_plans\nJOIN workout_plan_details JOIN exercises\nWHERE plan_id = ?
+        activate DB
+        DB --> Prisma : 7.2. Kết quả bản ghi giáo án và chi tiết bài tập
+        deactivate DB
+        Prisma --> Service : 7.3. Trả về đối tượng WorkoutPlan / null
+        deactivate Prisma
+
+        alt Không tìm thấy giáo án [EX-02]
+            Service --> Controller : 7.4. Ném lỗi 404 NotFoundException ("Không tìm thấy giáo án")
+            Controller --> Router : 7.5. Trả về mã lỗi 404 Not Found
+            Router --> Boundary : 7.6. Phản hồi lỗi 404
+            Boundary --> Actor : 7.7. Hiển thị giao diện EmptyState ("Không tìm thấy giáo án")
+        else Giáo án không thuộc về HLV này [EX-03]
+            Service --> Controller : 7.8. Ném lỗi 400 BadRequestException ("Không có quyền xem giáo án của HLV khác")
+            Controller --> Router : 7.9. Trả về mã lỗi 400 Bad Request
+            Router --> Boundary : 7.10. Phản hồi lỗi truy cập
+            Boundary --> Actor : 7.11. Hiển thị cảnh báo từ chối truy cập
+        else Giáo án hợp lệ & thuộc về HLV
+            Service -> Service : 8. Ánh xạ dữ liệu sang WorkoutPlanDetailResponseDto
+            activate Service
+            deactivate Service
+
+            Service --> Controller : 9. Trả về WorkoutPlanDetailResponseDto
+            deactivate Service
+
+            Controller --> Router : 10. Phản hồi HTTP 200 OK
+            deactivate Controller
+
+            Router --> Boundary : 11. Trả về dữ liệu JSON { statusCode: 200, data: plan }
+            deactivate Router
+
+            Boundary -> Boundary : 12. Phân nhóm bài tập theo ngày trong tuần (dayOfWeek)\nRender thông tin tổng quan & thẻ buổi tập
+            activate Boundary
+            deactivate Boundary
+
+            Boundary --> Actor : 13. Hiển thị màn hình chi tiết giáo án rèn luyện\nkèm đầy đủ thông số kỹ thuật (hiệp, lặp, tạ, nghỉ)
+            deactivate Boundary
+            deactivate Actor
+        end
+    end
+end
+
+@enduml

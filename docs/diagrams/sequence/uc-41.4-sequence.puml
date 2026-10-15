@@ -1,0 +1,165 @@
+@startuml
+title UC-41.4: Update Lesson Plans
+
+actor "Trainer" as Actor
+participant "TrainerLessonPlanEdit\n(/trainer/lesson-plans/[id]/edit)" as Boundary
+participant "WorkoutPlansRouter\n(/api/workout-plans/[id])" as Router
+participant "JwtAuthGuard" as JwtGuard
+participant "RolesGuard" as RolesGuard
+participant "ValidationPipe" as ValPipe
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant "PrismaService" as Prisma
+database "Database\n(PostgreSQL)" as DB
+
+== Khởi tạo: Nạp dữ liệu giáo án hiện tại ==
+Actor -> Boundary : 1. Chọn "Chỉnh sửa" giáo án từ danh sách hoặc chi tiết
+activate Actor
+activate Boundary
+
+Boundary -> Router : 2. GET /api/workout-plans/:id\n[Authorization: Bearer <token>]
+activate Router
+Router -> Controller : 3. getLessonPlanDetail(trainerId, id)
+activate Controller
+Controller -> Service : 4. getLessonPlanDetail(trainerId, id)
+activate Service
+Service -> Prisma : 5. workoutPlan.findUnique({ where: { id } })
+activate Prisma
+Prisma -> DB : 5.1. SELECT * FROM workout_plans WHERE plan_id = ?
+activate DB
+DB --> Prisma : 5.2. Trả về dữ liệu giáo án hiện tại
+deactivate DB
+Prisma --> Service : 5.3. Trả về thực thể WorkoutPlan
+deactivate Prisma
+Service --> Controller : 6. Trả về WorkoutPlanDetailResponseDto
+deactivate Service
+Controller --> Router : 7. HTTP 200 OK
+deactivate Controller
+Router --> Boundary : 8. Trả về JSON chi tiết giáo án
+deactivate Router
+
+Boundary --> Actor : 9. Hiển thị form chỉnh sửa với dữ liệu được điền sẵn
+deactivate Boundary
+deactivate Actor
+
+== Gửi cập nhật giáo án ==
+Actor -> Boundary : 10. Chỉnh sửa thông số/bài tập & bấm "Lưu cập nhật nháp" hoặc "Kích hoạt giáo án"
+activate Actor
+activate Boundary
+
+Boundary -> Boundary : 10.1. Kiểm tra tính hợp lệ sơ bộ tại Client
+activate Boundary
+deactivate Boundary
+
+Boundary -> Router : 11. PUT /api/workout-plans/:id\n[Authorization: Bearer <token>, Body: UpdateWorkoutPlanDto]
+activate Router
+
+Router -> JwtGuard : 12. canActivate(context) - Xác thực JWT
+activate JwtGuard
+alt Token không hợp lệ hoặc hết hạn [EX-01]
+    JwtGuard --> Router : 12.1. Ném lỗi 401 Unauthorized
+    Router --> Boundary : 12.2. Trả về mã lỗi 401 Unauthorized
+    Boundary --> Actor : 12.3. Hiển thị thông báo phiên hết hạn & Chuyển hướng /login
+else Token hợp lệ
+    JwtGuard --> Router : 12.4. Cấp quyền truy cập
+    deactivate JwtGuard
+
+    Router -> RolesGuard : 13. canActivate(context) - Kiểm tra vai trò Trainer
+    activate RolesGuard
+    alt Vai trò không phải TRAINER [EX-01]
+        RolesGuard --> Router : 13.1. Ném lỗi 403 Forbidden
+        Router --> Boundary : 13.2. Trả về mã lỗi 403 Forbidden
+        Boundary --> Actor : 13.3. Hiển thị thông báo không có quyền truy cập
+    else Vai trò hợp lệ (TRAINER)
+        RolesGuard --> Router : 13.4. Cấp quyền truy cập
+        deactivate RolesGuard
+
+        Router -> ValPipe : 14. transform(UpdateWorkoutPlanDto)
+        activate ValPipe
+        alt DTO không hợp lệ hoặc thiếu bài tập [EX-05]
+            ValPipe --> Router : 14.1. Ném lỗi 400 BadRequestException
+            Router --> Boundary : 14.2. Trả về mã lỗi 400 Bad Request
+            Boundary --> Actor : 14.3. Đánh dấu trường lỗi & hiển thị cảnh báo
+        else DTO hợp lệ
+            ValPipe --> Router : 14.4. Trả về DTO đã được kiểm thực
+            deactivate ValPipe
+
+            Router -> Controller : 15. updateLessonPlan(trainerId, id, dto)
+            activate Controller
+
+            Controller -> Service : 16. updateLessonPlan(trainerId, id, dto)
+            activate Service
+
+            Service -> Prisma : 17. workoutPlan.findUnique({ where: { id } })
+            activate Prisma
+            Prisma -> DB : 17.1. SELECT * FROM workout_plans WHERE plan_id = ?
+            activate DB
+            DB --> Prisma : 17.2. Kết quả bản ghi
+            deactivate DB
+            Prisma --> Service : 17.3. Trả về đối tượng giáo án / null
+            deactivate Prisma
+
+            alt Không tìm thấy giáo án [EX-02]
+                Service --> Controller : 17.4. Ném lỗi 404 NotFoundException ("Không tìm thấy giáo án")
+                Controller --> Router : 17.5. Trả về mã lỗi 404 Not Found
+                Router --> Boundary : 17.6. Phản hồi lỗi 404
+                Boundary --> Actor : 17.7. Hiển thị thông báo giáo án không tồn tại
+            else Giáo án thuộc HLV khác [EX-03]
+                Service --> Controller : 17.8. Ném lỗi 400 BadRequestException ("Không có quyền sửa giáo án HLV khác")
+                Controller --> Router : 17.9. Trả về mã lỗi 400 Bad Request
+                Router --> Boundary : 17.10. Phản hồi lỗi 400
+                Boundary --> Actor : 17.11. Hiển thị cảnh báo từ chối truy cập
+            else Giáo án đã ở trạng thái ARCHIVED [EX-04]
+                Service --> Controller : 17.12. Ném lỗi 400 BadRequestException ("Không thể sửa giáo án đã lưu trữ")
+                Controller --> Router : 17.13. Trả về mã lỗi 400 Bad Request
+                Router --> Boundary : 17.14. Phản hồi lỗi 400
+                Boundary --> Actor : 17.15. Hiển thị thông báo không thể chỉnh sửa giáo án đã lưu trữ
+            else Giáo án hợp lệ
+                alt TH1: Giáo án đang ở trạng thái DRAFT (Cập nhật trực tiếp)
+                    Service -> Prisma : 18. $transaction([update workoutPlan, delete details, create details])
+                    activate Prisma
+                    Prisma -> DB : 18.1. UPDATE workout_plans SET ... WHERE plan_id = ?
+                    activate DB
+                    Prisma -> DB : 18.2. DELETE FROM workout_plan_details WHERE plan_id = ?
+                    Prisma -> DB : 18.3. INSERT INTO workout_plan_details VALUES (...)
+                    DB --> Prisma : 18.4. Ghi nhận giao dịch thành công
+                    deactivate DB
+                    Prisma --> Service : 18.5. Trả về kết quả giao dịch
+                    deactivate Prisma
+                else TH2: Giáo án đang ở trạng thái ACTIVE (BR-046 & BR-047: Tạo phiên bản mới)
+                    Service -> Prisma : 19. $transaction()
+                    activate Prisma
+                    Prisma -> DB : 19.1. UPDATE workout_plans SET status = 'ARCHIVED' WHERE plan_id = oldPlanId (BR-046)
+                    activate DB
+                    Prisma -> DB : 19.2. INSERT INTO workout_plans (version = oldVersion + 1, parent_plan_id = oldPlanId, ...)
+                    Prisma -> DB : 19.3. INSERT INTO workout_plan_details (liên kết với plan_id mới)
+                    opt targetStatus == 'ACTIVE' && customerId hợp lệ [BR-047]
+                        Prisma -> DB : 19.4. UPDATE workout_plans SET status = 'ARCHIVED' WHERE cus_id = customerId AND status = 'ACTIVE' AND plan_id != newPlanId
+                    end
+                    DB --> Prisma : 19.5. Commit transaction thành công
+                    deactivate DB
+                    Prisma --> Service : 19.6. Trả về bản ghi giáo án phiên bản mới
+                    deactivate Prisma
+                end
+
+                Service -> Service : 20. Ánh xạ sang WorkoutPlanDetailResponseDto
+                activate Service
+                deactivate Service
+
+                Service --> Controller : 21. Trả về WorkoutPlanDetailResponseDto
+                deactivate Service
+
+                Controller --> Router : 22. HTTP 200 OK
+                deactivate Controller
+
+                Router --> Boundary : 23. Trả về dữ liệu JSON { statusCode: 200, message: "...", data: result }
+                deactivate Router
+
+                Boundary --> Actor : 24. Hiển thị thông báo cập nhật thành công & Chuyển hướng tới /trainer/lesson-plans/[id]
+                deactivate Boundary
+                deactivate Actor
+            end
+        end
+    end
+end
+@enduml
