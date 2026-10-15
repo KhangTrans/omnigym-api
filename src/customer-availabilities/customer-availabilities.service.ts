@@ -116,12 +116,33 @@ export class CustomerAvailabilitiesService {
       `Hội viên ${customerId} đang thiết lập lịch rảnh (${dto.slots.length} khung giờ)`,
     );
 
-    // 1. Kiểm tra hội viên tồn tại
+    // 1. Kiểm tra hội viên tồn tại & kiểm tra điều kiện an toàn y tế thể thao
     const customer = await this.prisma.customer.findUnique({
       where: { id: customerId },
     });
     if (!customer) {
       throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống.');
+    }
+
+    // Kiểm tra điều kiện an toàn thể chất: Bắt buộc hoàn thành khảo sát thể trạng ban đầu (UC-14.1)
+    let isAssessmentCompleted = false;
+    if (customer.health_notes) {
+      try {
+        const assessment = JSON.parse(customer.health_notes);
+        isAssessmentCompleted = !!(
+          assessment &&
+          assessment.medicalHistory &&
+          assessment.fitnessGoals
+        );
+      } catch {
+        isAssessmentCompleted = false;
+      }
+    }
+
+    if (!isAssessmentCompleted) {
+      throw new BadRequestException(
+        'Theo tiêu chuẩn an toàn y tế thể thao, hội viên bắt buộc phải hoàn thành khảo sát thể trạng ban đầu trước khi thiết lập lịch rảnh cùng Huấn luyện viên.',
+      );
     }
 
     // 2. Kiểm tra quy tắc BR-020: Tối đa 3 khung giờ rảnh

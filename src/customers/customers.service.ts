@@ -13,6 +13,7 @@ import {
   CustomerListItemDto,
   CustomerSummaryStatsDto,
 } from './dto/customer-response.dto';
+import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
 import { account_status_enum } from '@prisma/client';
 
 @Injectable()
@@ -263,6 +264,177 @@ export class CustomersService {
         status: nextStatus,
         lockReason: newLockReason,
       } as any,
+    };
+  }
+
+  /**
+   * UC-14.1: Submit Initial Assessment (Khảo sát đánh giá thể trạng ban đầu)
+   * - Lưu trữ thông tin khảo sát y tế, mục tiêu thể hình và thói quen sinh hoạt
+   * - Cập nhật dữ liệu JSON vào Customer.health_notes
+   * - Ghi nhận chỉ số nhân trắc học chiều cao, cân nặng vào body_metrics nếu có
+   */
+  async submitInitialAssessment(
+    userId: string,
+    dto: SubmitAssessmentDto,
+  ): Promise<{
+    success: boolean;
+    message: string;
+    submittedAt: Date;
+    data?: any;
+  }> {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin tài khoản khách hàng để ghi nhận khảo sát.',
+      );
+    }
+
+    const now = new Date();
+    const payload = {
+      version: 1,
+      submittedAt: now.toISOString(),
+      medicalHistory: dto.medicalHistory,
+      fitnessGoals: dto.fitnessGoals,
+      lifestyleHabits: dto.lifestyleHabits,
+      bodyMetrics: dto.bodyMetrics || null,
+    };
+
+    // Cập nhật health_notes trong bảng Customer
+    await this.prisma.customer.update({
+      where: { id: customer.id },
+      data: {
+        health_notes: JSON.stringify(payload),
+      },
+    });
+
+    // Nếu có thông tin bodyMetrics, tạo mới hoặc cập nhật bản ghi của ngày hôm nay (Upsert)
+    if (dto.bodyMetrics) {
+      const heightM = dto.bodyMetrics.heightCm / 100;
+      const bmi =
+        heightM > 0
+          ? Math.round(
+              (dto.bodyMetrics.weightKg / (heightM * heightM)) * 10,
+            ) / 10
+          : undefined;
+
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+
+      const existingMetrics = await this.prisma.bodyMetric.findMany({
+        where: {
+          customerId: customer.id,
+          recordedDate: todayDate,
+        },
+        orderBy: { id: 'desc' },
+      });
+
+      if (existingMetrics.length > 0) {
+        const [first, ...duplicates] = existingMetrics;
+        await this.prisma.bodyMetric.update({
+          where: { id: first.id },
+          data: {
+            heightCm: dto.bodyMetrics.heightCm,
+            weightKg: dto.bodyMetrics.weightKg,
+            bmi: bmi !== undefined ? bmi : undefined,
+          },
+        });
+
+        if (duplicates.length > 0) {
+          await this.prisma.bodyMetric.deleteMany({
+            where: { id: { in: duplicates.map((d) => d.id) } },
+          });
+        }
+      } else {
+        await this.prisma.bodyMetric.create({
+          data: {
+            customerId: customer.id,
+            recordedDate: todayDate,
+            heightCm: dto.bodyMetrics.heightCm,
+            weightKg: dto.bodyMetrics.weightKg,
+            bmi: bmi !== undefined ? bmi : undefined,
+          },
+        });
+      }
+    }
+
+    this.logger.log(
+      `[UC-14.1] Khách hàng ${customer.fullName} (${customer.customerCode}) đã gửi bản khảo sát thể trạng ban đầu thành công.`,
+    );
+
+    return {
+      success: true,
+      message: 'Đã ghi nhận khảo sát thể trạng ban đầu thành công.',
+      submittedAt: now,
+      data: payload,
+    };
+  }
+
+  /**
+   * UC-14.1: Get Initial Assessment Data (Tra cứu dữ liệu khảo sát đã lưu)
+   */
+  async getInitialAssessment(userId: string) {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        fullName: true,
+        customerCode: true,
+        gender: true,
+        dob: true,
+        health_notes: true,
+        bodyMetrics: {
+          orderBy: { recordedDate: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin tài khoản khách hàng.',
+      );
+    }
+
+    let assessment: any = null;
+    if (customer.health_notes) {
+      try {
+        assessment = JSON.parse(customer.health_notes);
+      } catch {
+        assessment = { legacyNotes: customer.health_notes };
+      }
+    }
+
+    const latestMetric = customer.bodyMetrics[0] || null;
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất dữ liệu khảo sát thể trạng thành công.',
+      data: {
+        customerId: customer.id,
+        fullName: customer.fullName,
+        customerCode: customer.customerCode,
+        gender: customer.gender,
+        dob: customer.dob,
+        assessment,
+        latestBodyMetric: latestMetric
+          ? {
+              heightCm: Number(latestMetric.heightCm),
+              weightKg: Number(latestMetric.weightKg),
+              bmi: latestMetric.bmi ? Number(latestMetric.bmi) : null,
+              recordedDate: latestMetric.recordedDate,
+            }
+          : null,
+        isCompleted: !!(
+          assessment &&
+          assessment.medicalHistory &&
+          assessment.fitnessGoals
+        ),
+      },
     };
   }
 }
