@@ -18,6 +18,7 @@ import {
 import { GymInfoService } from './gym-info.service';
 import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
+import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -44,13 +45,53 @@ export class GymInfoController {
   }
 
   /**
+   * UC-17: Review Gym (Customer)
+   * BR-054: Kiểm duyệt từ ngữ thô tục / nội dung nhận xét
+   * BR-055: Điều kiện đánh giá (đã mua gói phòng gym và check-in tối thiểu 1 lần)
+   * BR-087: Lưu trữ đánh giá vào CSDL
+   */
+  @Post('reviews')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Đánh giá phòng gym (UC-17: Review Gym - Customer)',
+    description:
+      'Hội viên đã mua gói tập và hoàn thành ít nhất 1 lần check-in tại phòng gym gửi đánh giá sao (1-5 sao) và nhận xét trải nghiệm.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Gửi đánh giá phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Chưa đủ điều kiện đánh giá (chưa mua gói hoặc chưa check-in) hoặc nội dung vi phạm bộ lọc từ ngữ .',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu Customer).',
+  })
+  async createGymReview(
+    @Body() dto: CreateGymReviewDto,
+    @CurrentUser('sub') customerId: string,
+  ) {
+    return this.gymInfoService.createGymReview(dto, customerId);
+  }
+
+  /**
    * UC-42.1: Add Gym Information
    * BR-072: Audit Trail
    */
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.SYSTEM_ADMIN)
-  @ApiBearerAuth()
+  @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Thiết lập thông tin phòng gym ban đầu (UC-42.1 - Admin)',
@@ -82,7 +123,7 @@ export class GymInfoController {
   @Put()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.SYSTEM_ADMIN)
-  @ApiBearerAuth()
+  @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Cập nhật thông tin phòng gym (UC-42.2 - Admin)' })
   @ApiResponse({
