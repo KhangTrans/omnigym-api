@@ -41,6 +41,9 @@ export class WorkoutPlanListItemDto {
   @ApiProperty({ description: 'Số buổi tập được thiết kế mỗi tuần' })
   daysPerWeek: number;
 
+  @ApiPropertyOptional({ description: 'Tổng số bài tập có trong giáo án' })
+  totalExercises?: number;
+
   @ApiPropertyOptional({
     description: 'Thông tin học viên được chỉ định giáo án',
   })

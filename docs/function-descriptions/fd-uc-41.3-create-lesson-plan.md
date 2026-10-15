@@ -6,45 +6,36 @@
 - **Data Processing Overview:**
   - Xác thực phiên làm việc an toàn thông qua mã JWT Bearer và kiểm tra quyền vai trò Huấn luyện viên (`Role.TRAINER`).
   - Trích xuất định danh Huấn luyện viên (`trainerId`) từ thông tin phiên làm việc hiện tại (`CurrentUser('sub')`).
-  - Tiếp nhận thông tin cấu hình giáo án từ `CreateWorkoutPlanDto` bao gồm: tùy chọn hình thức tạo (Tạo bản nháp hoặc Tạo cho học viên), tên giáo án, mục tiêu rèn luyện, thời lượng (số tuần), mã học viên (nếu tạo cho học viên), trạng thái giáo án (`DRAFT` hoặc `ACTIVE`), và danh sách các chi tiết bài tập theo từng buổi.
-  - **Hai tùy chọn linh hoạt khi tạo giáo án:**
-    1. **Tạo giáo án mẫu:** Soạn giáo án mẫu lưu vào kho riêng của Huấn luyện viên (`cus_id = null`, `status = DRAFT`). Nút bấm thao tác: **"Lưu giáo án mẫu"**.
-    2. **Tạo cho học viên:** Chỉ định học viên trực tiếp (`cus_id = customerId`, `status = ACTIVE`). Hệ thống tự động kích hoạt quy tắc `BR-047` chuyển toàn bộ giáo án đang hoạt động (`ACTIVE`) trước đó của học viên này sang lưu trữ (`ARCHIVED`). Nút bấm thao tác: **"Tạo giáo án cho học viên"**.
-  - Kiểm tra tính hợp lệ của các trường dữ liệu bắt buộc (tên giáo án, mục tiêu, thời lượng, danh sách bài tập không được để trống; nếu tạo cho học viên thì mã học viên phải hợp lệ trong hệ thống).
+  - Tiếp nhận thông tin cấu hình giáo án từ `CreateWorkoutPlanDto` bao gồm: tên giáo án, nhóm cơ chuyên đề mục tiêu (Ngực, Lưng-Xô, Chân-Mông, Vai, Tay, Bụng-Core...), mục tiêu thể hình, trạng thái giáo án (`DRAFT` hoặc `ACTIVE`), và danh sách các chi tiết bài tập được thiết lập.
+  - Giáo án mẫu được thiết kế theo từng chuyên đề nhóm cơ/buổi tập độc lập (không gán cố định thứ trong tuần hoặc số tuần), dùng làm kho tài liệu chuẩn để HLV áp dụng hoặc gán linh hoạt vào lịch tập của từng học viên sau này.
+  - Kiểm tra tính hợp lệ của các trường dữ liệu bắt buộc (tên giáo án, mục tiêu, danh sách bài tập không được để trống).
   - Đối chiếu danh sách mã bài tập với cơ sở dữ liệu (`exercises`).
   - Khởi tạo giao dịch cơ sở dữ liệu (`$transaction`):
-    - Áp dụng `BR-047`: Nếu trạng thái là `ACTIVE` và có `customerId`, lưu trữ giáo án cũ của học viên.
-    - Tạo bản ghi mới trong bảng `workout_plans` gắn với `trn_id` của Huấn luyện viên và `cus_id` (nếu có).
-    - Lưu danh sách chi tiết các bài tập vào bảng `workout_plan_details` với đầy đủ thông số kỹ thuật (ngày tập, mã bài tập, số hiệp, số lần lặp, mức tạ, thời gian nghỉ).
+    - Tạo bản ghi mới trong bảng `workout_plans` gắn với `trn_id` của Huấn luyện viên (`cus_id = null`).
+    - Lưu danh sách chi tiết các bài tập vào bảng `workout_plan_details` với đầy đủ thông số kỹ thuật (mã bài tập, số hiệp, số lần lặp, mức tạ, thời gian nghỉ).
   - Trả về đối tượng chi tiết giáo án vừa tạo thành công kèm danh sách bài tập đã nạp.
 
 ## 3.41.3.2 Screen Layout
 
-*Figure 41.3: Màn hình biên soạn và tạo giáo án rèn luyện mới của Huấn luyện viên*
+*Figure 41.3: Màn hình biên soạn và tạo giáo án mẫu rèn luyện mới của Huấn luyện viên*
 
-Giao diện gồm thanh tiêu đề trang, 2 tùy chọn hình thức tạo, biểu mẫu thông tin chung giáo án, khu vực thiết lập các buổi tập phân bổ theo ngày, thư viện chọn bài tập từ hệ thống và thanh điều khiển tác vụ dưới chân trang.
+Giao diện gồm thanh tiêu đề trang, biểu mẫu thông tin giáo án mẫu, khu vực thiết lập danh sách bài tập chuyên đề, thư viện chọn bài tập từ hệ thống và thanh điều khiển tác vụ dưới chân trang.
 
-- **Tiêu đề trang (Page Title):** "Tạo giáo án" kèm mô tả "Xây dựng giáo án theo từng buổi, chọn bài tập từ thư viện." và đường dẫn quay lại danh sách giáo án.
-- **Tùy chọn hình thức tạo giáo án (Creation Mode Switcher):**
-  - **Tùy chọn 1 - Tạo giáo án mẫu:** Biểu tượng văn bản kèm mô tả "Lưu vào kho giáo án mẫu của Trainer để dùng chung hoặc áp dụng cho học viên sau."
-  - **Tùy chọn 2 - Tạo cho học viên:** Biểu tượng người dùng kèm mô tả "Chỉ định học viên cụ thể và kích hoạt áp dụng ngay vào chương trình tập luyện."
-- **Phần thông tin giáo án (General Information Panel):**
-  - **Tên giáo án:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Giáo án Tăng cơ Giảm mỡ 8 tuần").
-  - **Chọn học viên:** Dropdown danh sách học viên quản lý kèm cờ trạng thái `[Chưa có giáo án]` được ưu tiên hiển thị lên đầu (chỉ xuất hiện khi chọn hình thức "Tạo cho học viên").
-  - **Mục tiêu thể hình:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Tăng 2kg cơ bắp, giảm 3% mỡ cơ thể").
-  - **Thời lượng (số tuần):** Ô nhập số lượng tuần rèn luyện (mặc định: 4 tuần, từ 1 đến 52 tuần).
-- **Phần thiết lập các buổi tập trong tuần (Workout Days Setup Panel):**
-  - **Nút Thêm buổi tập:** Cho phép bổ sung thêm một buổi tập mới trong tuần.
-  - **Thanh chọn buổi tập (Days Tabs):** Các tab chuyển đổi nhanh giữa các ngày tập trong tuần kèm số lượng bài tập hiện có trong mỗi buổi.
-  - **Thông tin ngày & chủ đề buổi:** Ô nhập tên thứ trong tuần (Thứ 2, Thứ 4...) và chủ đề buổi tập (Ngực & Tay sau, Lưng & Xô...).
-  - **Danh sách bài tập trong buổi:** Mỗi bài tập hiển thị tên bài, nhóm cơ chính, ô nhập số hiệp (Sets), số lần lặp (Reps), mức tạ (kg), thời gian nghỉ (Nghỉ), cùng các nút điều hướng Lên, Xuống và Xoá bài tập.
+- **Tiêu đề trang (Page Title):** "Tạo giáo án mẫu" kèm mô tả "Xây dựng khung giáo án mẫu theo từng nhóm cơ chuyên đề, chọn bài tập từ thư viện để làm kho tài liệu chuẩn." và đường dẫn quay lại danh sách giáo án.
+- **Phần thông tin giáo án mẫu (General Information Panel):**
+  - **Nhóm cơ chuyên đề:** Cụm nút chọn nhanh nhóm cơ chính (Ngực, Lưng - Xô, Chân - Mông, Vai, Tay, Bụng - Core, Toàn thân, Cardio). Khi chọn, hệ thống tự động gợi ý tên giáo án và mục tiêu phù hợp.
+  - **Tên giáo án:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Giáo án tập Ngực & Tay sau").
+  - **Mục tiêu thể hình:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Tăng cơ ngực, cắt nét tay sau").
+- **Khu vực thiết lập danh sách bài tập (Exercises List Panel):**
+  - **Danh sách bài tập trong giáo án:** Hiển thị thứ tự bài tập (1, 2, 3...), tên bài tập, nhóm cơ, các ô nhập thông số kỹ thuật: Hiệp (Sets), Lần (Reps), Mức tạ (Kg), Thời gian nghỉ (s).
+  - **Nút điều hướng & thao tác:** Nút Lên / Xuống để sắp xếp lại trình tự bài tập trong giáo án, nút Xóa để gỡ bỏ bài tập.
 - **Thư viện bài tập hệ thống (Exercise Selector Panel):**
-  - **Ô tìm kiếm:** Lọc bài tập tức thì theo tên bài tập hoặc nhóm cơ.
-  - **Danh sách bài tập khả dụng:** Hiển thị thẻ bài tập kèm tên, nhóm cơ chính và nút "Thêm" để đưa bài tập vào buổi đang chọn.
+  - **Ô tìm kiếm & Bộ lọc nhóm cơ:** Lọc bài tập tức thì theo tên hoặc nhóm cơ.
+  - **Danh sách bài tập khả dụng:** Hiển thị thẻ bài tập kèm tên, nhóm cơ chính và nút "Thêm" để đưa bài tập vào giáo án mẫu.
 - **Thanh hành động (Action Buttons):**
   - **Nút Quay lại:** Huỷ thao tác và quay về danh sách giáo án.
-  - **Nút Lưu giáo án mẫu:** Hiển thị khi chọn hình thức Tạo giáo án mẫu (lưu `status = DRAFT`, `cus_id = null`).
-  - **Nút Tạo giáo án cho học viên:** Hiển thị khi chọn hình thức Tạo cho học viên (lưu `status = ACTIVE`, `cus_id = customerId`, kích hoạt `BR-047`).
+  - **Nút Lưu bản nháp:** Lưu giáo án mẫu ở trạng thái `DRAFT` vào kho của HLV.
+  - **Nút Lưu giáo án mẫu:** Lưu giáo án mẫu ở trạng thái `ACTIVE` sẵn sàng áp dụng.
 
 ## 3.41.3.3 Function Details
 
@@ -53,12 +44,10 @@ Giao diện gồm thanh tiêu đề trang, 2 tùy chọn hình thức tạo, bi�
 | Data Name | Description |
 | :--- | :--- |
 | `planName` | Tên giáo án rèn luyện mới (Bắt buộc, 1 - 100 ký tự) |
-| `goal` | Mục tiêu thể hình của giáo án (Bắt buộc, 1 - 100 ký tự) |
-| `durationWeeks` | Thời lượng giáo án tính theo số tuần (Tùy chọn, 1 - 52 tuần, mặc định: 4) |
-| `parentPlanId` | Mã UUID của giáo án gốc nếu tạo phiên bản kế thừa (Tùy chọn) |
+| `goal` | Mục tiêu thể hình / định hướng buổi tập (Bắt buộc, 1 - 100 ký tự) |
+| `durationWeeks` | Mặc định 1 (giáo án theo buổi chuyên đề) |
 | `status` | Trạng thái giáo án: `DRAFT` (Bản nháp) hoặc `ACTIVE` (Sẵn sàng áp dụng) |
 | `details` | Mảng danh sách các chi tiết bài tập được thiết lập (Bắt buộc, tối thiểu 1 bài) |
-| `details[].dayOfWeek` | Thứ trong tuần hoặc số thứ tự buổi tập (2 - 8) |
 | `details[].exerciseId` | Mã UUID của bài tập trong thư viện hệ thống (`ex_id`) |
 | `details[].targetSets` | Số hiệp tập luyện mục tiêu (Số nguyên dương $\ge 1$) |
 | `details[].targetReps` | Số lần lặp lại mục tiêu (Chuỗi ký tự, tối đa 20 ký tự, ví dụ: "10-12") |
@@ -69,8 +58,7 @@ Giao diện gồm thanh tiêu đề trang, 2 tùy chọn hình thức tạo, bi�
 
 - `planName`: Không được để trống, chuỗi ký tự từ 1 đến 100 ký tự (`@IsNotEmpty()`, `@MaxLength(100)`).
 - `goal`: Không được để trống, chuỗi ký tự từ 1 đến 100 ký tự (`@IsNotEmpty()`, `@MaxLength(100)`).
-- `durationWeeks`: Số nguyên từ 1 đến 52 tuần (`@IsInt()`, `@Min(1)`, `@Max(52)`).
-- `parentPlanId`: Phải là UUID phiên bản 4 hợp lệ nếu được cung cấp (`@IsUUID('4')`).
+- `details`: Phải là mảng có ít nhất 1 bài tập.
 - `status`: Phải thuộc enum `plan_status_enum` (`DRAFT`, `ACTIVE`, `ARCHIVED`).
 - `details`: Phải là mảng và chứa tối thiểu 1 bài tập (`@IsArray()`, `@ValidateNested()`).
 - `details[].dayOfWeek`: Số nguyên từ 2 đến 8 (`@IsInt()`, `@Min(2)`, `@Max(8)`).

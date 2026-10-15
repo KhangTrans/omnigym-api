@@ -135,6 +135,7 @@ export class WorkoutPlansService {
         isAiGenerated: plan.is_ai_generated,
         status: plan.status,
         daysPerWeek,
+        totalExercises: plan.workout_plan_details.length,
         customer: plan.customers
           ? {
               id: plan.customers.id,
