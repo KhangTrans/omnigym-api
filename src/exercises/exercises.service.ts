@@ -11,6 +11,8 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
 import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { ExerciseQueryDto } from './dto/exercise-query.dto';
+import { Role } from '../auth/enums/role.enum';
+import { JwtPayload } from '../auth/interfaces/auth.interface';
 
 @Injectable()
 export class ExercisesService {
@@ -76,10 +78,7 @@ export class ExercisesService {
    * - Gán isCustom = true (bài tập tùy chỉnh cá nhân)
    * - Gán acc_id = ID tài khoản của Trainer
    */
-  async createCustomExercise(
-    dto: CreateExerciseDto,
-    trainerAccountId: string,
-  ) {
+  async createCustomExercise(dto: CreateExerciseDto, trainerAccountId: string) {
     const trimmedName = dto.name.trim();
 
     // 1. Kiểm tra trùng tên trong các bài tập tùy chỉnh của chính Trainer này (Case-insensitive)
@@ -149,9 +148,16 @@ export class ExercisesService {
   }
 
   /**
-   * UC-45.1: Truy xuất danh sách bài tập (Public / Trainer / Manager)
+   * UC-28 / UC-45.1: Truy xuất danh sách bài tập có phân quyền bảo mật dữ liệu (Data Scope)
+   * - CUSTOMER, MANAGER, SYSTEM_ADMIN, STAFF: Chỉ được xem bài tập chuẩn của hệ thống (isCustom = false).
+   *   Tuyệt đối không xem được bài tập tùy chỉnh riêng tư của Trainer.
+   * - TRAINER:
+   *   + Nếu lọc isCustom = false: xem bài tập chuẩn hệ thống.
+   *   + Nếu lọc isCustom = true: CHỈ xem bài tập do chính Trainer đó tạo (acc_id = currentTrainerId).
+   *   + Mặc định (xem tất cả): bài chuẩn hệ thống (isCustom = false) HOẶC bài riêng của chính mình (isCustom = true AND acc_id = currentTrainerId).
+   *   Tuyệt đối không xem được bài tập tùy chỉnh của Trainer khác.
    */
-  async getExercises(query: ExerciseQueryDto) {
+  async getExercises(query: ExerciseQueryDto, currentUser?: JwtPayload) {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Number(query.limit) : 20;
     const skip = (page - 1) * limit;
@@ -188,8 +194,28 @@ export class ExercisesService {
       };
     }
 
-    if (query.isCustom !== undefined && query.isCustom !== '') {
-      where.isCustom = query.isCustom === 'true';
+    // --- PHÂN QUYỀN TRUY XUẤT PHẠM VI DỮ LIỆU (DATA ACCESS CONTROL) ---
+    const userRole = (currentUser?.role || '').toUpperCase();
+    const isTrainer = userRole === Role.TRAINER;
+    const currentUserId = currentUser?.sub;
+
+    if (!isTrainer) {
+      // Customer, Manager, SystemAdmin, Staff: Tuyệt đối chỉ xem kho bài tập chuẩn hệ thống
+      where.isCustom = false;
+    } else {
+      // Trainer: Có quyền truy cập kho chung + kho bài tập cá nhân riêng tư của mình
+      if (query.isCustom === 'false') {
+        where.isCustom = false;
+      } else if (query.isCustom === 'true') {
+        where.isCustom = true;
+        where.acc_id = currentUserId;
+      } else {
+        // Mặc định hoặc xem tất cả: Bài chuẩn HOẶC Bài riêng của chính mình
+        where.OR = [
+          { isCustom: false },
+          { isCustom: true, acc_id: currentUserId },
+        ];
+      }
     }
 
     const [total, items, standardCount, withVideoCount] = await Promise.all([
@@ -226,9 +252,11 @@ export class ExercisesService {
   }
 
   /**
-   * UC-45.2: Xem chi tiết bài tập theo ID
+   * UC-28 / UC-45.2: Xem chi tiết bài tập theo ID (Bảo vệ tính riêng tư của bài tập custom)
+   * - Nếu bài tập là chuẩn hệ thống (isCustom = false): Cho phép mọi role xem.
+   * - Nếu bài tập là tùy chỉnh (isCustom = true): CHỈ cho phép chính Trainer tạo ra bài tập đó xem.
    */
-  async getExerciseById(id: string) {
+  async getExerciseById(id: string, currentUser?: JwtPayload) {
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -237,6 +265,18 @@ export class ExercisesService {
       throw new NotFoundException(
         'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
       );
+    }
+
+    // Kiểm tra tính riêng tư nếu là bài tập tùy chỉnh của Trainer
+    if (exercise.isCustom) {
+      const userRole = (currentUser?.role || '').toUpperCase();
+      const currentUserId = currentUser?.sub;
+
+      if (userRole !== Role.TRAINER || exercise.acc_id !== currentUserId) {
+        throw new NotFoundException(
+          'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+        );
+      }
     }
 
     return exercise;
@@ -361,7 +401,10 @@ export class ExercisesService {
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
-    if (!existingExercise.isCustom || existingExercise.acc_id !== trainerAccountId) {
+    if (
+      !existingExercise.isCustom ||
+      existingExercise.acc_id !== trainerAccountId
+    ) {
       throw new ForbiddenException(
         'Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.',
       );
@@ -412,13 +455,14 @@ export class ExercisesService {
     });
 
     if (!existingExercise) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần xóa.',
-      );
+      throw new NotFoundException('Không tìm thấy thông tin bài tập cần xóa.');
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
-    if (!existingExercise.isCustom || existingExercise.acc_id !== trainerAccountId) {
+    if (
+      !existingExercise.isCustom ||
+      existingExercise.acc_id !== trainerAccountId
+    ) {
       throw new ForbiddenException(
         'Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.',
       );
@@ -449,4 +493,3 @@ export class ExercisesService {
     };
   }
 }
-

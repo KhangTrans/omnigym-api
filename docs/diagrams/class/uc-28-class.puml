@@ -64,15 +64,15 @@ class ValidationPipe <<Pipe>> {
 ' --- CONTROLLER ---
 class ExercisesController <<Controller>> {
     -_exercisesService: ExercisesService
-    +getExercises(query: ExerciseQueryDto): Promise<ExerciseListResponseDto>
-    +getExerciseById(id: string): Promise<ExerciseItemDto>
+    +getExercises(query: ExerciseQueryDto, user: JwtPayload): Promise<ExerciseListResponseDto>
+    +getExerciseById(id: string, user: JwtPayload): Promise<ExerciseItemDto>
 }
 
 ' --- SERVICE ---
 class ExercisesService <<Service>> {
     -_prisma: PrismaService
-    +getExercises(query: ExerciseQueryDto): Promise<ExerciseListResponseDto>
-    +getExerciseById(id: string): Promise<ExerciseItemDto>
+    +getExercises(query: ExerciseQueryDto, currentUser?: JwtPayload): Promise<ExerciseListResponseDto>
+    +getExerciseById(id: string, currentUser?: JwtPayload): Promise<ExerciseItemDto>
 }
 
 ' --- REPOSITORY / PRISMA ---
@@ -128,14 +128,18 @@ class ExerciseListResponseDto <<DTO>> {
     +totalPages: number
 }
 
-' --- ENUMS ---
-enum Role <<enumeration>> {
+' --- ENUMS & INTERFACES ---
+enum AuthorizedRoleUC28 <<enumeration>> {
     CUSTOMER
     TRAINER
-    STAFF
     MANAGER
     SYSTEM_ADMIN
 }
+
+note bottom of AuthorizedRoleUC28
+  Role STAFF không có quyền truy cập UC-28
+  (công việc không liên quan và không có chuyên môn về bài tập).
+end note
 
 ' --- RELATIONSHIPS ---
 ClientExercisesPage ..> ExercisesRouter : calls GET /api/exercises
@@ -145,7 +149,7 @@ ClientExercisesPage *-- ExerciseDetailModal
 ExerciseDetailModal *-- ExerciseVideoPlayer
 
 ExercisesRouter ..> JwtAuthGuard : guarded by
-ExercisesRouter ..> RolesGuard : authorized by
+ExercisesRouter ..> RolesGuard : authorized by (AuthorizedRoleUC28)
 ExercisesRouter ..> ValidationPipe : transforms input
 ExercisesRouter --> ExercisesController : invokes
 
