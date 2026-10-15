@@ -6,7 +6,7 @@
 - **Data Processing Overview:**
   - Xác thực phiên làm việc an toàn thông qua mã JWT Bearer và kiểm tra quyền vai trò Huấn luyện viên (`Role.TRAINER`).
   - Trích xuất định danh Huấn luyện viên (`trainerId`) từ thông tin phiên làm việc hiện tại (`CurrentUser('sub')`).
-  - Tiếp nhận thông tin cấu hình giáo án từ `CreateWorkoutPlanDto` bao gồm: tên giáo án, nhóm cơ chuyên đề mục tiêu (Ngực, Lưng-Xô, Chân-Mông, Vai, Tay, Bụng-Core...), mục tiêu thể hình, trạng thái giáo án (`DRAFT` hoặc `ACTIVE`), và danh sách các chi tiết bài tập được thiết lập.
+  - Tiếp nhận thông tin cấu hình giáo án từ `CreateWorkoutPlanDto` bao gồm: tên giáo án, nhóm cơ chuyên đề mục tiêu (Ngực, Lưng, Bụng, Chân, Vai, Tay trước, Tay sau), mục tiêu thể hình, trạng thái giáo án (`ACTIVE`), và danh sách các chi tiết bài tập được thiết lập.
   - Giáo án mẫu được thiết kế theo từng chuyên đề nhóm cơ/buổi tập độc lập (không gán cố định thứ trong tuần hoặc số tuần), dùng làm kho tài liệu chuẩn để HLV áp dụng hoặc gán linh hoạt vào lịch tập của từng học viên sau này.
   - Kiểm tra tính hợp lệ của các trường dữ liệu bắt buộc (tên giáo án, mục tiêu, danh sách bài tập không được để trống).
   - Đối chiếu danh sách mã bài tập với cơ sở dữ liệu (`exercises`).
@@ -23,19 +23,18 @@ Giao diện gồm thanh tiêu đề trang, biểu mẫu thông tin giáo án m�
 
 - **Tiêu đề trang (Page Title):** "Tạo giáo án mẫu" kèm mô tả "Xây dựng khung giáo án mẫu theo từng nhóm cơ chuyên đề, chọn bài tập từ thư viện để làm kho tài liệu chuẩn." và đường dẫn quay lại danh sách giáo án.
 - **Phần thông tin giáo án mẫu (General Information Panel):**
-  - **Nhóm cơ chuyên đề:** Cụm nút chọn nhanh nhóm cơ chính (Ngực, Lưng - Xô, Chân - Mông, Vai, Tay, Bụng - Core, Toàn thân, Cardio). Khi chọn, hệ thống tự động gợi ý tên giáo án và mục tiêu phù hợp.
-  - **Tên giáo án:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Giáo án tập Ngực & Tay sau").
-  - **Mục tiêu thể hình:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Tăng cơ ngực, cắt nét tay sau").
+  - **Nhóm cơ chuyên đề:** Cụm nút chọn nhanh nhóm cơ chính (Ngực, Lưng, Bụng, Chân, Vai, Tay trước, Tay sau). Khi chọn, hệ thống tự động gợi ý tên giáo án và mục tiêu phù hợp.
+  - **Tên giáo án:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Giáo án tập Ngực").
+  - **Mục tiêu thể hình:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Phát triển và định hình nhóm cơ Ngực").
 - **Khu vực thiết lập danh sách bài tập (Exercises List Panel):**
-  - **Danh sách bài tập trong giáo án:** Hiển thị thứ tự bài tập (1, 2, 3...), tên bài tập, nhóm cơ, các ô nhập thông số kỹ thuật: Hiệp (Sets), Lần (Reps), Mức tạ (Kg), Thời gian nghỉ (s).
+  - **Danh sách bài tập trong giáo án:** Hiển thị thứ tự bài tập (1, 2, 3...), tên bài tập, huy hiệu nguồn gốc ("Hệ thống" hoặc "Của tôi"), nhóm cơ, các ô nhập thông số kỹ thuật: Hiệp (Sets), Lần (Reps), Mức tạ (Kg), Thời gian nghỉ (s).
   - **Nút điều hướng & thao tác:** Nút Lên / Xuống để sắp xếp lại trình tự bài tập trong giáo án, nút Xóa để gỡ bỏ bài tập.
-- **Thư viện bài tập hệ thống (Exercise Selector Panel):**
-  - **Ô tìm kiếm & Bộ lọc nhóm cơ:** Lọc bài tập tức thì theo tên hoặc nhóm cơ.
-  - **Danh sách bài tập khả dụng:** Hiển thị thẻ bài tập kèm tên, nhóm cơ chính và nút "Thêm" để đưa bài tập vào giáo án mẫu.
+- **Thư viện bài tập (Exercise Selector Panel):**
+  - **Ô tìm kiếm & Bộ lọc nguồn bài tập:** Ô tìm kiếm tức thì theo tên, cùng bộ lọc 3 chế độ nguồn gốc [Tất cả | Hệ thống | Của tôi] và cụm nút lọc theo nhóm cơ chuyên đề.
+  - **Danh sách bài tập khả dụng:** Hiển thị thẻ bài tập kèm tên, huy hiệu phân định nguồn gốc (Bài tập chuẩn hệ thống OmniGym vs Bài tập do PT tự tạo thêm), nhóm cơ chính, dụng cụ và nút "Thêm" để đưa bài tập vào giáo án mẫu.
 - **Thanh hành động (Action Buttons):**
   - **Nút Quay lại:** Huỷ thao tác và quay về danh sách giáo án.
-  - **Nút Lưu bản nháp:** Lưu giáo án mẫu ở trạng thái `DRAFT` vào kho của HLV.
-  - **Nút Lưu giáo án mẫu:** Lưu giáo án mẫu ở trạng thái `ACTIVE` sẵn sàng áp dụng.
+  - **Nút Lưu giáo án mẫu:** Lưu khung giáo án mẫu vào kho tài liệu rèn luyện của HLV ở trạng thái sẵn sàng sử dụng (`ACTIVE`).
 
 ## 3.41.3.3 Function Details
 
@@ -46,7 +45,7 @@ Giao diện gồm thanh tiêu đề trang, biểu mẫu thông tin giáo án m�
 | `planName` | Tên giáo án rèn luyện mới (Bắt buộc, 1 - 100 ký tự) |
 | `goal` | Mục tiêu thể hình / định hướng buổi tập (Bắt buộc, 1 - 100 ký tự) |
 | `durationWeeks` | Mặc định 1 (giáo án theo buổi chuyên đề) |
-| `status` | Trạng thái giáo án: `DRAFT` (Bản nháp) hoặc `ACTIVE` (Sẵn sàng áp dụng) |
+| `status` | Trạng thái giáo án: `ACTIVE` (Mặc định kích hoạt sẵn sàng áp dụng) |
 | `details` | Mảng danh sách các chi tiết bài tập được thiết lập (Bắt buộc, tối thiểu 1 bài) |
 | `details[].exerciseId` | Mã UUID của bài tập trong thư viện hệ thống (`ex_id`) |
 | `details[].targetSets` | Số hiệp tập luyện mục tiêu (Số nguyên dương $\ge 1$) |
