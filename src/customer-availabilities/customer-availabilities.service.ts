@@ -241,7 +241,7 @@ export class CustomerAvailabilitiesService {
           if (isConflict) {
             const sessDateStr = session.startTime.toLocaleDateString('vi-VN');
             throw new BadRequestException(
-              `Theo quy tắc BR-021, khung giờ rảnh ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) bị trùng với ca tập PT đã lên lịch của bạn vào ngày ${sessDateStr}. Vui lòng chọn khung giờ khác.`,
+              `khung giờ rảnh ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) bị trùng với ca tập PT đã lên lịch của bạn vào ngày ${sessDateStr}. Vui lòng chọn khung giờ khác.`,
             );
           }
         }

@@ -16,7 +16,7 @@ export class UpdateCustomerStatusDto {
   @ApiPropertyOptional({
     description:
       'Lý do khóa hoặc mở khóa tài khoản (lưu vào accounts.lock_reason)',
-    example: 'Vi phạm quy định nội quy phòng tập (BR-083)',
+    example: 'Vi phạm quy định nội quy phòng tập ',
   })
   @IsOptional()
   @IsString()

@@ -1,7 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
+import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 
 @Injectable()
 export class GymInfoService {
@@ -91,6 +98,128 @@ export class GymInfoService {
           reply: r.reply_comment,
           date: new Date(r.created_at).toLocaleDateString('vi-VN'),
         })),
+      },
+    };
+  }
+
+  /**
+   * UC-17: Review Gym (Customer)
+   * Kiểm duyệt từ ngữ thô tục / nội dung nhận xét, điều kiện gói tập và lịch sử check-in
+   */
+  async createGymReview(dto: CreateGymReviewDto, customerId: string) {
+    // 1. Kiểm tra tài khoản Customer có tồn tại và đang hoạt động không
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống (EX-01).');
+    }
+
+    if (customer.accounts?.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ (EX-02).',
+      );
+    }
+
+    // 2. Kiểm tra hội viên đã mua gói phòng gym
+    const purchasedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customerId,
+        status: {
+          in: ['ACTIVE', 'EXPIRED'],
+        },
+      },
+      include: {
+        packages: true,
+      },
+    });
+
+    if (!purchasedPackage) {
+      throw new BadRequestException(
+        'Hội viên cần phải sở hữu gói tập tại phòng gym trước khi có thể gửi đánh giá.',
+      );
+    }
+
+    // 3. Kiểm tra hội viên đã check-in ít nhất 1 lần tại phòng gym
+    const checkInCount = await this.prisma.checkInLog.count({
+      where: {
+        customerId: customerId,
+        status: 'SUCCESS',
+      },
+    });
+
+    if (checkInCount < 1) {
+      throw new BadRequestException(
+        'Hội viên phải hoàn thành ít nhất 1 lần check-in tại phòng gym mới đủ điều kiện gửi đánh giá.',
+      );
+    }
+
+    // 4. Lọc từ ngữ thô tục, công kích trong nội dung nhận xét
+    if (dto.comment && dto.comment.trim().length > 0) {
+      const profanityList = [
+        'đm', 'dm', 'vcl', 'clgt', 'đụ', 'địt', 'lồn', 'buồi', 'cặc', 'chó chết',
+        'fuck', 'shit', 'bitch', 'asshole',
+      ];
+      const lowerComment = dto.comment.toLowerCase();
+      const hasProfanity = profanityList.some((word) =>
+        lowerComment.includes(word),
+      );
+
+      if (hasProfanity) {
+        throw new BadRequestException(
+          'Nội dung đánh giá chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
+        );
+      }
+    }
+
+    // 5. Lưu đánh giá vào bảng gym_reviews
+    const existingReview = await this.prisma.gym_reviews.findFirst({
+      where: { cus_id: customerId },
+      orderBy: { created_at: 'desc' },
+    });
+
+    let review;
+    if (existingReview) {
+      review = await this.prisma.gym_reviews.update({
+        where: { grev_id: existingReview.grev_id },
+        data: {
+          rating: dto.rating,
+          comment: dto.comment?.trim() || null,
+          created_at: new Date(),
+        },
+      });
+    } else {
+      review = await this.prisma.gym_reviews.create({
+        data: {
+          cus_id: customerId,
+          acc_id: customerId,
+          rating: dto.rating,
+          comment: dto.comment?.trim() || null,
+        },
+      });
+    }
+
+    this.logger.log(
+      `[UC-17] Hội viên ${customer.fullName} (${customer.customerCode}) đã gửi đánh giá phòng gym thành công - Rating: ${review.rating} sao`,
+    );
+
+    return {
+      statusCode: 201,
+      message: 'Gửi đánh giá phòng gym thành công.',
+      data: {
+        id: review.grev_id,
+        rating: review.rating,
+        comment: review.comment,
+        createdAt: review.created_at,
       },
     };
   }
