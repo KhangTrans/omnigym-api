@@ -1,84 +1,76 @@
-# 3.55.4 Function: View Trainers Detail (UC-55.4)
+# 3.55.4 Function: View Trainers Detail
 
 ## 3.55.4.1 Function Description
 
-- **Interface:** Management Dashboard Interface (Web Admin / Manager Portal)
+- **Interface:** Web Page (/admin/trainers) — Trainer Management Screen (TrainerDetailModal dialog)
 - **Data Processing Overview:**
-  - Xác thực phiên làm việc và kiểm tra phân quyền người dùng (chỉ cho phép các vai trò `MANAGER`, `SYSTEM_ADMIN`).
-  - Tiếp nhận mã định danh Huấn luyện viên (`id`) từ tham số đường dẫn URL (`GET /api/trainers/admin/:id`).
-  - Truy vấn hồ sơ toàn diện của Huấn luyện viên từ cơ sở dữ liệu PostgreSQL thông qua Prisma ORM:
-    - Bảng `trainers` kết hợp với bảng `accounts` để lấy đầy đủ thông tin cá nhân bao gồm số điện thoại unmasked (`BR-012`), số Căn cước công dân (`identity_number`), ảnh CCCD mặt trước (`identity_card_front`) và ảnh CCCD mặt sau (`identity_card_back`).
-    - Bảng `trainer_certificates` truy xuất toàn bộ danh sách chứng chỉ thể hình của HLV bao gồm thông tin chi tiết và đường dẫn hình ảnh chứng chỉ (`certificate_url`).
-    - Bảng `trainer_reviews` kết hợp với bảng `customers` để lấy danh sách đánh giá, số sao và phản hồi từ học viên.
-    - Bảng `workout_sessions` thống kê tổng số ca dạy đã hoàn thành thực tế (`BR-011`).
-    - Bảng `customer_packages` thống kê tổng số học viên hiện đang kèm (gói tập đang kích hoạt).
-    - Bảng `packages` lấy danh sách các gói dịch vụ PT mở bán.
-  - Trả về đối tượng `TrainerProfileResponseDto` chi tiết, hiển thị trực quan thông qua cửa sổ Modal chi tiết (`TrainerDetailModal`).
+  - Receive trainer identifier parameter (`id`) from route URL.
+  - Validate UUID format and check existence of the trainer entity in the database.
+  - Retrieve detailed trainer profile, unmasked contact credentials, identity documents, and certification records from PostgreSQL.
+  - Compute operational KPI metrics: completed workout sessions, active assigned clients, and star rating average.
+  - Fetch verified client reviews including client names, ratings, comments, and trainer replies.
+  - Return HTTP 200 OK response containing the complete trainer dossier.
+
+---
 
 ## 3.55.4.2 Screen Layout
 
-_Figure 55.4: Cửa sổ Modal chi tiết thành tích và hồ sơ Huấn luyện viên cá nhân (Manager/Admin)_
+*Figure 55.4: Trainer Detail Modal Screen*
 
-Giao diện chi tiết được tổ chức dạng Modal hiện đại, chia thành các phân khu rõ ràng theo nghiệp vụ:
+- **Header Panel:** Dialog title ("Chi Tiết Hồ Sơ Huấn Luyện Viên"), short trainer identifier display (`Mã HLV: {id.slice(0, 8)}...`), and close button (`X`).
+- **Identity & Contact Profile Card:**
+  - Avatar đại diện tròn viền xanh ngọc (bấm vào mở ảnh phóng to).
+  - Họ và tên đầy đủ (`trainer.fullName`).
+  - Huy hiệu trạng thái duyệt hồ sơ: `Đã duyệt` (icon `ShieldCheck`), `Chờ duyệt` (icon `Sparkles`), hoặc `Từ chối` (icon `XCircle`).
+  - Lĩnh vực chuyên môn (`specialization`).
+  - Email liên lạc (icon `Mail`) và Số điện thoại di động font-mono unmasked (icon `Phone`).
+- **KPI Summary Cards:**
+  - *Với HLV đã duyệt / hoạt động:* 4 thẻ thống kê gồm Điểm đánh giá (sao rating kèm số lượng review), Học viên đang kèm, Ca dạy hoàn thành, và Kinh nghiệm (số năm).
+  - *Với HLV đang chờ duyệt (`PENDING`):* 2 thẻ tóm tắt gồm Kinh nghiệm chuyên môn (`X năm huấn luyện`) và Bằng cấp & Chứng chỉ (`X chứng chỉ nộp kèm`).
+- **Tabbed Content Container:**
+  - *Tab 1 (Tiểu sử & CCCD):*
+    - Khối "Tiểu sử & Phong cách huấn luyện": Đoạn giới thiệu bản thân (`bio`).
+    - Khối "Hình ảnh Căn cước công dân (CCCD)": Số CCCD (`identityNumber`), ảnh chụp CCCD mặt trước & mặt sau (kèm nút "Xem lớn" lightbox preview).
+    - Khối thuộc tính phụ: Thẻ hiển thị Giới tính, Ngày sinh, Quê quán và Mã định danh rút gọn.
+  - *Tab 2 (Chứng chỉ chuyên môn):* Danh sách các bằng cấp chứng chỉ với tên chứng chỉ, huy hiệu duyệt (`Đã duyệt`, `Chờ duyệt`, `Từ chối`), tổ chức cấp, ngày cấp, ngày hết hạn, và hình thu nhỏ ảnh chứng chỉ (bấm để xem phóng to).
+  - *Tab 3 (Đánh giá từ học viên):* Danh sách đánh giá thực tế của học viên gồm tên học viên, điểm sao, lời nhận xét, thời gian đánh giá và phản hồi của HLV (chỉ hiển thị khi HLV không ở trạng thái `PENDING`).
+- **Footer Actions:**
+  - Trạng thái `PENDING`: Hiển thị dòng ghi chú *"Hồ sơ đang ở trạng thái chờ duyệt"*, nút **"Từ chối"** (màu đỏ) và nút **"Chấp Nhận"** (màu xanh ngọc).
+  - Nút **"Đóng"** (nền tối viền xám).
 
-- **Khung tiêu đề (Modal Header):** Biểu tượng huy hiệu, tiêu đề "Chi Tiết Hồ Sơ Huấn Luyện Viên", mã định danh HLV và nút đóng modal.
-- **Thẻ định danh HLV (Profile Card):**
-  - Ảnh chân dung đại diện cỡ lớn.
-  - Họ tên đầy đủ và Badge trạng thái phê duyệt hồ sơ (`Đã duyệt`, `Chờ duyệt`, `Từ chối`).
-  - Lĩnh vực chuyên môn chính.
-  - Thông tin liên hệ unmasked: Địa chỉ email và số điện thoại liên lạc trực tiếp của HLV (`BR-012`).
-- **Thống kê chỉ số KPI tổng quan:**
-  - *Với HLV đã được duyệt/hoạt động (4 KPI Cards):*
-    - *Điểm đánh giá trung bình*: Điểm sao (thang 5.0) cùng tổng số lượt học viên đánh giá.
-    - *Số học viên đang kèm*: Số lượng khách hàng đang có gói PT đang hoạt động với HLV.
-    - *Ca dạy hoàn thành*: Tổng số buổi tập đã hoàn thành thực tế (`BR-011`).
-    - *Kinh nghiệm*: Số năm thâm niên làm việc trong ngành huấn luyện thể hình.
-  - *Với HLV đang chờ duyệt (PENDING):*
-    - Tự động ẩn 3 thẻ thống kê vận hành (Điểm đánh giá, Học viên đang kèm, Ca dạy hoàn thành) do HLV mới chưa từng giảng dạy tại phòng gym.
-    - Hiển thị thông số thẩm định hồ sơ: Số năm kinh nghiệm chuyên môn và tổng số chứng chỉ nộp kèm.
-- **Thanh điều hướng phân loại (Navigation Tabs):**
-  - **Tab 1: Tiểu sử & CCCD:** Đoạn giới thiệu bản thân, phong cách huấn luyện; khu vực hiển thị hình ảnh Căn cước công dân (Số CCCD, ảnh CCCD mặt trước và ảnh CCCD mặt sau từ bảng `trainers`) kèm tính năng click xem ảnh lớn (Lightbox); ngày tham gia hệ thống và mã định danh HLV.
-  - **Tab 2: Chứng chỉ chuyên môn:** Danh sách các bằng cấp/chứng chỉ thể hình từ bảng `trainer_certificates` (tên bằng, tổ chức cấp, ngày cấp, hạn hiệu lực, huy hiệu trạng thái và hình ảnh chứng chỉ đính kèm kèm tính năng xem phóng to).
-  - **Tab 3: Đánh giá từ học viên:** Danh sách các phản hồi nhận xét thực tế từ học viên (chỉ hiển thị khi HLV đã duyệt và có lịch sử giảng dạy).
-- **Chân Modal (Modal Footer):**
-  - **Nút Từ chối & Chấp Nhận:** Hai nút điều hướng hành động được thiết kế riêng. *Lưu ý: Chỉ hiển thị khi hồ sơ đang có icon/trạng thái Chờ duyệt (`approvalStatus === 'PENDING'`).*
-  - **Nút Đóng:** Nút đóng modal chi tiết.
+---
 
 ## 3.55.4.3 Function Details
 
 ### Input Data
 
-| Data Name | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `UUID` | Mã định danh duy nhất của Huấn luyện viên cần xem chi tiết |
+| Data Name | Description |
+| :--- | :--- |
+| `id` | Mã định danh duy nhất của huấn luyện viên (route parameter, UUID) |
 
 ### Validation Rules
 
-- Người gửi yêu cầu phải có phiên đăng nhập hợp lệ với JWT Bearer Token.
-- Vai trò tài khoản phải thuộc danh sách được cấp phép: `Role.MANAGER` hoặc `Role.SYSTEM_ADMIN`.
-- Tham số `id` phải là chuỗi UUID hợp lệ và tồn tại hồ sơ Huấn luyện viên trong hệ thống (nếu không tồn tại ném lỗi `404 Not Found`).
+- `id`: Bắt buộc hợp lệ và phải tồn tại trong cơ sở dữ liệu. Lỗi: 404 Not Found — *"Không tìm thấy huấn luyện viên với mã định danh \"{id}\".*".
+- Quyền truy cập: Yêu cầu JWT token hợp lệ của tài khoản mang vai trò `MANAGER` hoặc `SYSTEM_ADMIN`. Lỗi: 401 Unauthorized nếu thiếu/hết hạn token; 403 Forbidden nếu không đủ thẩm quyền.
 
 ### Output Data
 
-| Data Name | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `UUID` | Mã định danh Huấn luyện viên |
-| `fullName` | `string` | Họ và tên đầy đủ |
-| `email` | `string` | Địa chỉ email tài khoản |
-| `phone` | `string` | Số điện thoại liên hệ đầy đủ (không che - BR-012) |
-| `avatarUrl` | `string \| null` | Đường dẫn ảnh đại diện |
-| `identityNumber` | `string \| null` | Số Căn cước công dân / Định danh từ bảng `trainers` |
-| `identityCardFront` | `string \| null` | Đường dẫn hình ảnh CCCD mặt trước từ bảng `trainers` |
-| `identityCardBack` | `string \| null` | Đường dẫn hình ảnh CCCD mặt sau từ bảng `trainers` |
-| `specialization` | `string` | Chuyên môn đào tạo |
-| `experienceYears` | `number` | Số năm kinh nghiệm làm việc |
-| `bio` | `string \| null` | Giới thiệu tóm tắt / tiểu sử cá nhân |
-| `approvalStatus` | `string` | Trạng thái duyệt hồ sơ (`APPROVED`, `PENDING`, `REJECTED`) |
-| `ratingAvg` | `number` | Điểm đánh giá trung bình từ học viên |
-| `reviewCount` | `number` | Tổng số lượng đánh giá nhận được |
-| `completedSessions` | `number` | Tổng số buổi tập đã hướng dẫn thành công (BR-011) |
-| `activeClients` | `number` | Số học viên đang kèm hiện tại |
-| `joinedDate` | `Date` | Ngày tài khoản HLV được khởi tạo |
-| `certificates` | `Array` | Danh sách toàn bộ chứng chỉ từ bảng `trainer_certificates` |
-| `packages` | `Array` | Danh sách gói tập PT do HLV phụ trách |
-| `reviews` | `Array` | Danh sách đánh giá và phản hồi của học viên |
+| Data Name | Description |
+| :--- | :--- |
+| `statusCode` | Mã trạng thái HTTP (200 OK) |
+| `message` | Thông báo kết quả: *"Truy xuất thông tin chi tiết huấn luyện viên thành công."* |
+| `data.id` | Mã định danh huấn luyện viên (UUID) |
+| `data.fullName` | Họ và tên đầy đủ |
+| `data.email` | Địa chỉ email liên lạc |
+| `data.phone` | Số điện thoại liên lạc unmasked (không che) |
+| `data.avatarUrl` | Đường dẫn ảnh đại diện |
+| `data.specialization` | Chuyên môn huấn luyện |
+| `data.experienceYears` | Số năm kinh nghiệm công tác |
+| `data.bio` | Giới thiệu tóm tắt / tiểu sử cá nhân |
+| `data.approvalStatus` | Trạng thái duyệt hồ sơ: `APPROVED`, `PENDING`, `REJECTED` |
+| `data.ratingAvg` | Điểm đánh giá sao trung bình |
+| `data.reviewCount` | Tổng số lượng đánh giá nhận được |
+| `data.completedSessions` | Tổng số buổi tập đã hoàn thành thực tế |
+| `data.activeClients` | Số lượng học viên đang kèm |
+| `data.certificates` | Mảng danh sách chứng chỉ nghiệp vụ (tên bằng, đơn vị cấp, ngày cấp, ảnh chứng chỉ) |
+| `data.reviews` | Mảng danh sách đánh giá từ học viên (tên khách, điểm sao, nhận xét, phản hồi) |

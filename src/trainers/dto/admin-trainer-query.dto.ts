@@ -18,7 +18,8 @@ export enum AdminTrainerSortOrder {
 
 export class AdminTrainerQueryDto {
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo họ tên, email, số điện thoại hoặc chuyên môn',
+    description:
+      'Từ khóa tìm kiếm theo họ tên, email, số điện thoại hoặc chuyên môn',
     example: 'Nguyễn Văn A',
   })
   @IsOptional()
@@ -35,7 +36,8 @@ export class AdminTrainerQueryDto {
   status?: string;
 
   @ApiPropertyOptional({
-    description: 'Bộ lọc trạng thái phê duyệt hồ sơ (ALL, APPROVED, PENDING, REJECTED)',
+    description:
+      'Bộ lọc trạng thái phê duyệt hồ sơ (ALL, APPROVED, PENDING, REJECTED)',
     example: 'ALL',
     enum: ['ALL', 'APPROVED', 'PENDING', 'REJECTED'],
   })
@@ -44,7 +46,18 @@ export class AdminTrainerQueryDto {
   approvalStatus?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo lĩnh vực chuyên môn (Gym thể hình, Giảm cân, Tăng cơ, Yoga,...)',
+    description:
+      'Bộ lọc cấp bậc huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
+    example: 'ALL',
+    enum: ['ALL', 'JUNIOR', 'SENIOR', 'MASTER'],
+  })
+  @IsOptional()
+  @IsString()
+  trainerTier?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Lọc theo lĩnh vực chuyên môn (Gym thể hình, Giảm cân, Tăng cơ, Yoga,...)',
     example: 'Tăng cơ giảm mỡ',
   })
   @IsOptional()

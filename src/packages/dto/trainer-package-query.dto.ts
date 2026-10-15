@@ -19,12 +19,14 @@ export class TrainerPackageQueryDto {
   })
   @IsOptional()
   @IsEnum(trainer_tier_enum, {
-    message: 'Cấp bậc HLV phải là một trong các giá trị: ALL, JUNIOR, SENIOR, MASTER.',
+    message:
+      'Cấp bậc HLV phải là một trong các giá trị: ALL, JUNIOR, SENIOR, MASTER.',
   })
   trainerTier?: trainer_tier_enum;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo trạng thái kinh doanh (true: Đang bán, false: Ngừng bán)',
+    description:
+      'Lọc theo trạng thái kinh doanh (true: Đang bán, false: Ngừng bán)',
     example: 'true',
   })
   @IsOptional()
@@ -54,7 +56,8 @@ export class TrainerPackageQueryDto {
   limit?: number = 10;
 
   @ApiPropertyOptional({
-    description: 'Trường dữ liệu dùng để sắp xếp (price, totalSessions, durationDays, createdAt)',
+    description:
+      'Trường dữ liệu dùng để sắp xếp (price, totalSessions, durationDays, createdAt)',
     default: 'price',
     example: 'price',
   })

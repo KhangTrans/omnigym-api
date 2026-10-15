@@ -25,6 +25,7 @@ import * as bcrypt from 'bcryptjs';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { OtpData, JwtPayload } from './interfaces/auth.interface';
+import { Prisma } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -85,8 +86,12 @@ export class AuthService {
 
   // ─── Tạo cặp Access Token + Refresh Token ───────────────────────────────────
   private async generateTokens(payload: JwtPayload) {
-    const accessExpiresIn = (this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '10m') as any;
-    const refreshExpiresIn = (this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d') as any;
+    const accessExpiresIn = (this.configService.get<string>(
+      'JWT_ACCESS_EXPIRES_IN',
+    ) || '10m') as any;
+    const refreshExpiresIn = (this.configService.get<string>(
+      'JWT_REFRESH_EXPIRES_IN',
+    ) || '7d') as any;
 
     // Access token (ký bằng JWT_SECRET)
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -352,7 +357,8 @@ export class AuthService {
     // Hỗ trợ Grace Period: Chấp nhận cả refresh token hiện tại hoặc refresh token ngay trước đó (trong vòng 60s)
     // nhằm giải quyết triệt để race condition khi nhiều API gọi refresh đồng thời lúc tab được mở lại
     const isCurrentValid = storedToken && storedToken === refreshToken;
-    const isPrevGraceValid = prevStoredToken && prevStoredToken === refreshToken;
+    const isPrevGraceValid =
+      prevStoredToken && prevStoredToken === refreshToken;
 
     if (!isCurrentValid && !isPrevGraceValid) {
       throw new UnauthorizedException(
@@ -815,22 +821,28 @@ export class AuthService {
 
     let specificData: Record<string, any> = {};
     if (account.customers) {
-      const recentMetrics = await this.prisma.bodyMetric.findMany({
+      // 1. Lấy bản ghi mới nhất
+      const latestMetric = await this.prisma.bodyMetric.findFirst({
         where: { customerId: account.customers.id },
         orderBy: [{ recordedDate: 'desc' }, { id: 'desc' }],
-        take: 2,
       });
 
       let latestBodyMetric: Record<string, any> | null = null;
-      if (recentMetrics.length > 0) {
-        const latest = recentMetrics[0];
-        const prev = recentMetrics.length > 1 ? recentMetrics[1] : null;
+      if (latestMetric) {
+        // 2. Tìm bản ghi của NGÀY TRƯỚC ĐÓ để so sánh chênh lệch thực tế
+        const prevMetric = await this.prisma.bodyMetric.findFirst({
+          where: {
+            customerId: account.customers.id,
+            recordedDate: { lt: latestMetric.recordedDate },
+          },
+          orderBy: [{ recordedDate: 'desc' }, { id: 'desc' }],
+        });
 
-        const weight = Number(latest.weightKg);
-        const height = Number(latest.heightCm);
+        const weight = Number(latestMetric.weightKg);
+        const height = Number(latestMetric.heightCm);
         const heightM = height / 100;
-        const bmi = latest.bmi
-          ? Number(latest.bmi)
+        const bmi = latestMetric.bmi
+          ? Number(latestMetric.bmi)
           : Math.round((weight / Math.pow(heightM, 2)) * 10) / 10;
 
         let bmiCategory = 'Bình thường';
@@ -863,7 +875,7 @@ export class AuthService {
         const tdee = Math.round(bmr * 1.55);
 
         latestBodyMetric = {
-          id: latest.id,
+          id: latestMetric.id,
           heightCm: height,
           weightKg: weight,
           bmi,
@@ -871,37 +883,43 @@ export class AuthService {
           bmiCategoryKey,
           bmr,
           tdee,
-          bodyFatPercentage: latest.body_fat_percentage
-            ? Number(latest.body_fat_percentage)
+          bodyFatPercentage: latestMetric.body_fat_percentage
+            ? Number(latestMetric.body_fat_percentage)
             : null,
-          muscleMassKg: latest.muscleMassKg
-            ? Number(latest.muscleMassKg)
+          muscleMassKg: latestMetric.muscleMassKg
+            ? Number(latestMetric.muscleMassKg)
             : null,
-          recordedDate: latest.recordedDate
-            ? latest.recordedDate.toISOString().split('T')[0]
+          recordedDate: latestMetric.recordedDate
+            ? latestMetric.recordedDate.toISOString().split('T')[0]
             : null,
-          weightDiff: prev
-            ? Math.round((weight - Number(prev.weightKg)) * 10) / 10
+          prevWeightKg: prevMetric ? Number(prevMetric.weightKg) : null,
+          prevRecordedDate: prevMetric?.recordedDate
+            ? prevMetric.recordedDate.toISOString().split('T')[0]
+            : null,
+          weightDiff: prevMetric
+            ? Math.round((weight - Number(prevMetric.weightKg)) * 10) / 10
             : null,
           bmiDiff:
-            prev && prev.bmi
-              ? Math.round((bmi - Number(prev.bmi)) * 10) / 10
+            prevMetric && prevMetric.bmi
+              ? Math.round((bmi - Number(prevMetric.bmi)) * 10) / 10
               : null,
         };
       }
 
       // Lấy thông tin gói tập hiện tại & tổng số buổi check-in
-      const activePackageRecord = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: account.customers.id,
-          status: 'ACTIVE',
-          end_date: { gte: new Date() },
+      const activePackageRecord = await this.prisma.customer_packages.findFirst(
+        {
+          where: {
+            cus_id: account.customers.id,
+            status: 'ACTIVE',
+            end_date: { gte: new Date() },
+          },
+          include: {
+            packages: true,
+          },
+          orderBy: { end_date: 'desc' },
         },
-        include: {
-          packages: true,
-        },
-        orderBy: { end_date: 'desc' },
-      });
+      );
 
       const totalCheckIns = await this.prisma.checkInLog.count({
         where: {
@@ -932,7 +950,7 @@ export class AuthService {
         activePackage = {
           hasActivePackage: true,
           packageName: activePackageRecord.packages?.name || 'Gói Hội Viên',
-          tier: (activePackageRecord.packages?.type as string) || 'MEMBERSHIP',
+          tier: activePackageRecord.packages?.type || 'MEMBERSHIP',
           startDate: activePackageRecord.start_date.toISOString().split('T')[0],
           endDate: activePackageRecord.end_date.toISOString().split('T')[0],
           remainingDays,
@@ -956,7 +974,13 @@ export class AuthService {
     } else if (account.trainers) {
       specificData = {
         specialization: account.trainers.specialization || null,
-        experience_years: account.trainers.experience_years || 0,
+        trainer_tier: account.trainers.trainerTier,
+        experience_years:
+          account.trainers.trainerTier === 'MASTER'
+            ? 7
+            : account.trainers.trainerTier === 'SENIOR'
+            ? 3
+            : 1,
         bio: account.trainers.bio || null,
         ratingAvg: account.trainers.ratingAvg
           ? Number(account.trainers.ratingAvg)
@@ -1131,21 +1155,68 @@ export class AuthService {
         });
       }
 
-      return tx.account.findUnique({
-        where: { id: userId },
-        include: {
-          customers: true,
-          trainers: true,
-          staff: true,
-          managers: true,
-          system_admins: true,
-        },
-      });
+      // 4.1. Nếu là Customer và có nhập chiều cao/cân nặng, cập nhật vào body_metrics hôm nay
+      if (
+        account.customers &&
+        (updateProfileDto.height !== undefined ||
+          updateProfileDto.weight !== undefined)
+      ) {
+        const heightNum = Number(updateProfileDto.height);
+        const weightNum = Number(updateProfileDto.weight);
+
+        if (!isNaN(heightNum) && !isNaN(weightNum) && heightNum > 0 && weightNum > 0) {
+          const now = new Date();
+          const year = now.getFullYear();
+          const month = String(now.getMonth() + 1).padStart(2, '0');
+          const day = String(now.getDate()).padStart(2, '0');
+          const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+
+          const heightM = heightNum / 100;
+          const bmiNum =
+            Math.round((weightNum / Math.pow(heightM, 2)) * 10) / 10;
+
+          const todayMetrics = await tx.bodyMetric.findMany({
+            where: {
+              customerId: account.customers.id,
+              recordedDate: todayDate,
+            },
+            orderBy: { id: 'desc' },
+          });
+
+          if (todayMetrics.length > 0) {
+            const [first, ...duplicates] = todayMetrics;
+            await tx.bodyMetric.update({
+              where: { id: first.id },
+              data: {
+                heightCm: new Prisma.Decimal(heightNum),
+                weightKg: new Prisma.Decimal(weightNum),
+                bmi: new Prisma.Decimal(bmiNum),
+              },
+            });
+            if (duplicates.length > 0) {
+              await tx.bodyMetric.deleteMany({
+                where: { id: { in: duplicates.map((d) => d.id) } },
+              });
+            }
+          } else {
+            await tx.bodyMetric.create({
+              data: {
+                customerId: account.customers.id,
+                heightCm: new Prisma.Decimal(heightNum),
+                weightKg: new Prisma.Decimal(weightNum),
+                bmi: new Prisma.Decimal(bmiNum),
+                recordedDate: todayDate,
+              },
+            });
+          }
+        }
+      }
     });
 
+    const fullProfile = await this.getProfile(userId);
     return {
       message: 'Cập nhật thông tin hồ sơ cá nhân thành công.',
-      profile: this.extractAccountInfo(updatedAccount),
+      profile: fullProfile.profile,
     };
   }
 

@@ -66,7 +66,8 @@ export class StaffController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Dữ liệu đầu vào không hợp lệ hoặc mật khẩu quá yếu (EX-02, EX-04).',
+    description:
+      'Dữ liệu đầu vào không hợp lệ hoặc mật khẩu quá yếu (EX-02, EX-04).',
   })
   @ApiResponse({
     status: 401,
@@ -78,7 +79,8 @@ export class StaffController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Email, số điện thoại hoặc mã nhân viên bị trùng lặp (EX-03: Duplicate Credentials).',
+    description:
+      'Email, số điện thoại hoặc mã nhân viên bị trùng lặp (EX-03: Duplicate Credentials).',
   })
   async createStaff(
     @Body() createStaffDto: CreateStaffDto,
@@ -133,7 +135,8 @@ export class StaffController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Email, số điện thoại hoặc mã nhân viên bị trùng lặp (EX-03: Duplicate Contact Information).',
+    description:
+      'Email, số điện thoại hoặc mã nhân viên bị trùng lặp (EX-03: Duplicate Contact Information).',
   })
   async updateStaff(
     @Param('id') id: string,
@@ -181,7 +184,9 @@ export class StaffController {
     status: 404,
     description: 'Không tìm thấy nhân viên (EX-01: Staff Not Found).',
   })
-  async getStaffDetail(@Param('id') id: string): Promise<StaffDetailResponseDto> {
+  async getStaffDetail(
+    @Param('id') id: string,
+  ): Promise<StaffDetailResponseDto> {
     return this.staffService.getStaffDetail(id);
   }
 
@@ -241,7 +246,9 @@ export class StaffController {
     status: 403,
     description: 'Không có quyền truy cập (EX-STF-02: Forbidden Role).',
   })
-  async getStaffList(@Query() query: StaffQueryDto): Promise<StaffListResponseDto> {
+  async getStaffList(
+    @Query() query: StaffQueryDto,
+  ): Promise<StaffListResponseDto> {
     return this.staffService.getStaffList(query);
   }
 }

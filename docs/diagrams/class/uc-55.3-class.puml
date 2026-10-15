@@ -5,102 +5,159 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class AdminTrainersPage {
-  trainers: AdminTrainerItem[]
-  isLoading: boolean
-  search: string
-  approvalFilter: string
-  currentPage: number
-  fetchTrainers(): Promise<void>
-  handleRefresh(): void
+    -trainers: AdminTrainerItemDto[]
+    -totalCount: number
+    -totalPages: number
+    -currentPage: number
+    -searchQuery: string
+    -statusFilter: string
+    -approvalStatusFilter: string
+    -specializationFilter: string
+    +fetchTrainers(silent?: boolean): Promise<void>
+    +handleFilterChange(): void
+    +handlePageChange(page: number): void
+    +handleOpenDetail(trainer: AdminTrainerItemDto): void
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    -_trainersController: TrainersController
+    +getAdminTrainersList(req: Request, res: Response): Promise<void> // GET /api/trainers/admin
 }
 
 ' --- CONTROLLERS ---
-class TrainersController {
-  trainersService: TrainersService
-  getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
-}
-
-' --- GUARDS ---
-class JwtAuthGuard {
-  canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard {
-  canActivate(context: ExecutionContext): boolean
+class TrainersController <<Controller>> {
+    -_trainersService: TrainersService
+    +getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
 }
 
 ' --- SERVICES ---
-class TrainersService {
-  prisma: PrismaService
-  getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+class TrainersService <<Service>> {
+    -_trainerRepository: TrainerRepository
+    -_logger: Logger
+    +getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
 }
 
-' --- MODELS ---
-class Trainer {
-  id: String
-  fullName: String
-  specialization: String
-  experience_years: Int
-  bio: String
-  ratingAvg: Decimal
-  approval_status: trainer_status_enum
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findMany(options: object): Promise<any>
+    +count(where: object): Promise<number>
 }
 
-class Account {
-  id: String
-  email: String
-  phone: String
-  avatarUrl: String
-  status: account_status_enum
-  createdAt: DateTime
+' --- DTOs (Data Transfer Objects) ---
+class AdminTrainerQueryDto <<DTO>> {
+    +search?: string
+    +status?: string
+    +approvalStatus?: string
+    +trainerTier?: string
+    +specialization?: string
+    +page?: number = 1
+    +limit?: number = 10
+    +sortBy?: AdminTrainerSortBy
+    +sortOrder?: AdminTrainerSortOrder
 }
 
-' --- DTOs ---
-class AdminTrainerQueryDto {
-  search: string
-  approvalStatus: string
-  page: number
-  limit: number
+class AdminTrainerListResponseDto <<DTO>> {
+    +summary: AdminTrainerSummaryKpiDto
+    +trainers: AdminTrainerItemDto[]
+    +pagination: AdminTrainerPaginationDto
 }
 
-class AdminTrainerListResponseDto {
-  trainers: AdminTrainerItemDto[]
-  pagination: AdminTrainerPaginationDto
+class AdminTrainerSummaryKpiDto <<DTO>> {
+    +totalTrainers: number
+    +activeTrainers: number
+    +lockedTrainers: number
+    +pendingTrainers: number
 }
 
-class AdminTrainerItemDto {
-  id: string
-  fullName: string
-  email: string
-  phone: string
-  avatarUrl: string
-  specialization: string
-  experienceYears: number
-  ratingAvg: number
-  approvalStatus: string
-  verifiedCertificatesCount: number
+class AdminTrainerItemDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl?: string
+    +specialization: string
+    +experienceYears: number
+    +trainerTier: string
+    +ratingAvg: number
+    +activeClients: number
+    +completedSessions: number
+    +accountStatus: string
+    +lockReason?: string
+    +approvalStatus: string
+    +verifiedCertificatesCount: number
+    +joinedDate: Date
 }
 
-class AdminTrainerPaginationDto {
-  page: number
-  limit: number
-  totalItems: number
-  totalPages: number
+class AdminTrainerPaginationDto <<DTO>> {
+    +page: number
+    +limit: number
+    +totalItems: number
+    +totalPages: number
+}
+
+' --- MODELS / ENTITIES ---
+class Trainer <<Model>> {
+    +id: String
+    +fullName: String
+    +specialization: String
+    +trainerTier: trainer_tier_enum
+    +bio: String
+    +ratingAvg: Decimal
+    +approval_status: trainer_status_enum
+}
+
+class Account <<Model>> {
+    +id: String
+    +email: String
+    +phone: String
+    +avatarUrl: String
+    +status: account_status_enum
+    +createdAt: DateTime
+}
+
+' --- ENUMS ---
+enum AdminTrainerSortBy <<enumeration>> {
+    RATING
+    EXPERIENCE
+    NAME
+    CREATED_AT
+    COMPLETED_SESSIONS
+    ACTIVE_CLIENTS
+}
+
+enum AdminTrainerSortOrder <<enumeration>> {
+    ASC
+    DESC
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage ..> TrainersController : "HTTP GET /api/trainers/admin"
-TrainersController ..> JwtAuthGuard : "Guarded by"
-TrainersController ..> RolesGuard : "Guarded by"
-TrainersController --> TrainersService : "Invokes"
-TrainersController ..> AdminTrainerQueryDto : "Receives"
-TrainersController ..> AdminTrainerListResponseDto : "Returns"
-TrainersService ..> AdminTrainerListResponseDto : "Constructs"
-TrainersService ..> Trainer : "Queries"
-TrainersService ..> Account : "Queries"
-Trainer "1" -- "1" Account : "Extends ISA"
+AdminTrainersPage ..> TrainersRouter : calls GET /api/trainers/admin
+TrainersRouter --> TrainersController : invokes
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainerRepository : queries DB
+
+TrainersRouter ..> AdminTrainerQueryDto
+TrainersController ..> AdminTrainerQueryDto
+TrainersController ..> AdminTrainerListResponseDto
+TrainersService ..> AdminTrainerQueryDto
+TrainersService ..> AdminTrainerListResponseDto
+
+AdminTrainerListResponseDto *-- AdminTrainerSummaryKpiDto
+AdminTrainerListResponseDto *-- AdminTrainerItemDto
+AdminTrainerListResponseDto *-- AdminTrainerPaginationDto
+
+AdminTrainerQueryDto o-- AdminTrainerSortBy
+AdminTrainerQueryDto o-- AdminTrainerSortOrder
+
+TrainerRepository ..> Trainer : queries
+TrainerRepository ..> Account : joins
 
 @enduml

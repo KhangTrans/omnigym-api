@@ -67,7 +67,7 @@ model Trainer {
   id                String               @id @map("trn_id") @db.Uuid
   fullName          String               @map("full_name") @db.VarChar(100)
   specialization    String?              @db.VarChar(100)
-  experience_years    Int?                 @default(0)
+  trainerTier         trainer_tier_enum    @default(JUNIOR) @map("trainer_tier")
   bio                 String?
   identity_number     String?              @map("identity_number") @db.VarChar(20)
   identity_card_front String?              @map("identity_card_front") @db.VarChar(255)

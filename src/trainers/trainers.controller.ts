@@ -470,6 +470,33 @@ export class TrainersController {
   }
 
   /**
+   * Tra cứu lịch bận & ngày nghỉ 14 ngày của Huấn luyện viên (BR-095, BR-096)
+   */
+  @Get(':id/schedule')
+  @ApiOperation({
+    summary:
+      'Xem lịch bận/rảnh 14 ngày của Huấn luyện viên (BR-095: 14-day schedule)',
+    description:
+      'Cho phép khách hàng xem thời gian bận và ngày nghỉ trong 14 ngày tới của HLV để đối chiếu tương thích lịch rảnh.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+    example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất lịch làm việc của HLV thành công.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ HLV hoặc HLV đã ngừng hoạt động.',
+  })
+  async getTrainerPublicSchedule(@Param('id', ParseUUIDPipe) id: string) {
+    return this.trainersService.getTrainerPublicSchedule(id);
+  }
+
+  /**
    * UC-06: View Trainer Profile (Public - Guest & Customer)
    * BR-011: Verified badges, rating score, completed sessions
    * BR-012: Mask phone number, hide private address

@@ -39,11 +39,17 @@ export class PublicTrainerResponseDto {
   })
   specialization!: string;
 
-  @ApiProperty({
-    description: 'Số năm kinh nghiệm huấn luyện thực chiến',
+  @ApiPropertyOptional({
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
+    example: 'MASTER',
+  })
+  trainerTier?: string;
+
+  @ApiPropertyOptional({
+    description: 'Số năm kinh nghiệm huấn luyện thực chiến (tương thích cũ)',
     example: 9,
   })
-  experienceYears!: number;
+  experienceYears?: number;
 
   @ApiProperty({
     description: 'Điểm đánh giá sao trung bình (thang điểm 5.0)',
@@ -63,6 +69,24 @@ export class PublicTrainerResponseDto {
     example: 'Tốt nghiệp Đại học Thể dục Thể thao...',
   })
   bio?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Số lượng học viên active hiện tại của HLV',
+    example: 6,
+  })
+  activeClients?: number;
+
+  @ApiPropertyOptional({
+    description: 'Giới hạn học viên tối đa theo cấp bậc (Junior: 10, Senior: 14, Master: 18)',
+    example: 14,
+  })
+  maxClients?: number;
+
+  @ApiPropertyOptional({
+    description: 'Trạng thái kín lịch học viên (true nếu activeClients >= maxClients)',
+    example: false,
+  })
+  isFullyBooked?: boolean;
 
   @ApiProperty({
     description: 'Danh sách các chứng chỉ chuyên môn đã được kiểm duyệt hợp lệ',

@@ -20,7 +20,13 @@ import {
 import { PaymentService } from './payment.service';
 import { CheckoutMembershipDto } from './dto/checkout-membership.dto';
 import { PurchasedPackageQueryDto } from './dto/purchased-package-query.dto';
+import { PaymentListQueryDto } from './dto/payment-list-query.dto';
+import { PaymentListResponseDto } from './dto/payment-list-response.dto';
+import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('Payments & Transactions (Thanh toán & Giao dịch)')
@@ -44,7 +50,10 @@ export class PaymentController {
     status: 201,
     description: 'Tạo link thanh toán thành công, trả về checkoutUrl của PayOS',
   })
-  @ApiResponse({ status: 400, description: 'Gói tập không hợp lệ hoặc đã ngừng bán' })
+  @ApiResponse({
+    status: 400,
+    description: 'Gói tập không hợp lệ hoặc đã ngừng bán',
+  })
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   async checkoutMembership(
     @CurrentUser('sub') userId: string,
@@ -85,7 +94,8 @@ export class PaymentController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'UC-20: Tra cứu danh sách gói thẻ, gói PT đã mua kèm số buổi còn lại và hạn sử dụng',
+    summary:
+      'UC-20: Tra cứu danh sách gói thẻ, gói PT đã mua kèm số buổi còn lại và hạn sử dụng',
     description:
       'Hiển thị toàn bộ các gói thẻ hội viên và gói PT mà khách hàng đã mua, số buổi tập còn lại, hạn sử dụng, huấn luyện viên phụ trách, mã hóa đơn và trạng thái thanh toán.',
   })
@@ -99,5 +109,74 @@ export class PaymentController {
     @Query() query: PurchasedPackageQueryDto,
   ) {
     return this.paymentService.getMyPurchasedPackages(userId, query);
+  }
+
+  /**
+   * UC-50.1: Xem danh sách giao dịch thanh toán (View Payment List)
+   */
+  @Get('transactions')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'UC-50.1: Xem danh sách giao dịch thanh toán (View Payment List)',
+    description:
+      'Tra cứu và hiển thị danh sách các giao dịch thanh toán trong hệ thống dành cho Lễ tân (Staff) và Quản lý (Manager), hỗ trợ lọc theo trạng thái, phương thức, khoảng ngày ca trực và tìm kiếm.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách giao dịch thanh toán thành công.',
+    type: PaymentListResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập chức năng này',
+  })
+  async getPaymentTransactions(
+    @Query() query: PaymentListQueryDto,
+  ): Promise<PaymentListResponseDto> {
+    return this.paymentService.getPaymentTransactions(query);
+  }
+
+  /**
+   * UC-50.2: Xem chi tiết hóa đơn giao dịch thanh toán (View Payment Detail)
+   */
+  @Get('transactions/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'UC-50.2: Xem chi tiết hóa đơn giao dịch thanh toán (View Payment Detail)',
+    description:
+      'Tra cứu và hiển thị chi tiết hóa đơn giao dịch thanh toán bằng pay_id hoặc invoice_code, bao gồm thông tin thanh toán, khách hàng, gói dịch vụ và huấn luyện viên phụ trách.',
+  })
+  @ApiParam({
+    name: 'id',
+    description:
+      'Mã định danh giao dịch thanh toán (pay_id UUID) hoặc mã hóa đơn (invoice_code, ví dụ INV-1718000)',
+    example: 'INV-1718000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết giao dịch thanh toán thành công.',
+    type: PaymentDetailResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập chức năng này',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+  })
+  async getPaymentTransactionDetail(
+    @Param('id') id: string,
+  ): Promise<PaymentDetailResponseDto> {
+    return await this.paymentService.getPaymentTransactionDetail(id);
   }
 }

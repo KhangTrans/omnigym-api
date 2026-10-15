@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Post,
   Put,
   Param,
   Body,
@@ -21,18 +22,88 @@ import { CustomersService } from './customers.service';
 import { CustomerQueryDto } from './dto/customer-query.dto';
 import { UpdateCustomerStatusDto } from './dto/update-customer-status.dto';
 import { CustomerListResponseDto } from './dto/customer-response.dto';
+import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
-@ApiTags('Quản Lý Khách Hàng (Admin - Customers)')
+@ApiTags('Quản Lý Khách Hàng (Customers)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
+
+  /**
+   * UC-14.1: Tra cứu thông tin khảo sát thể trạng ban đầu của hội viên
+   */
+  @Get('me/assessment')
+  @Roles(Role.CUSTOMER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Tra cứu thông tin khảo sát thể trạng của hội viên hiện tại',
+    description:
+      'Cho phép hội viên đã xác thực xem lại toàn bộ dữ liệu khảo sát thể trạng ban đầu, tiền sử bệnh lý và số đo nhân trắc học đã lưu.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất dữ liệu khảo sát thể trạng thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Tài khoản không có quyền hội viên (Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin khách hàng.',
+  })
+  async getMyAssessment(@CurrentUser('sub') userId: string) {
+    return this.customersService.getInitialAssessment(userId);
+  }
+
+  /**
+   * UC-14.1: Gửi bản khảo sát đánh giá thể trạng ban đầu (Submit Initial Assessment)
+   */
+  @Post('me/assessment')
+  @Roles(Role.CUSTOMER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Gửi khảo sát thể trạng ban đầu (UC-14.1: Submit Initial Assessment)',
+    description:
+      'Hội viên hoàn thành và gửi biểu mẫu đánh giá thể trạng, tiền sử bệnh lý, mục tiêu thể hình và thói quen sinh hoạt. Dữ liệu được xác thực tự động bởi DTO trước khi lưu trữ vào hệ thống.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Ghi nhận khảo sát thể trạng thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc thiếu thông tin bắt buộc.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Tài khoản không có quyền hội viên (Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy tài khoản khách hàng tương ứng.',
+  })
+  async submitMyAssessment(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: SubmitAssessmentDto,
+  ) {
+    return this.customersService.submitInitialAssessment(userId, dto);
+  }
 
   /**
    * UC-60.1: View Customer List (Admin, Staff, Manager)
@@ -71,7 +142,8 @@ export class CustomersController {
   @Roles(Role.SYSTEM_ADMIN, 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Khóa / Mở khóa tài khoản khách hàng (UC-60.2: Lock/Unlock Account)',
+    summary:
+      'Khóa / Mở khóa tài khoản khách hàng (UC-60.2: Lock/Unlock Account)',
     description:
       'Admin thực hiện thao tác khóa tài khoản vi phạm chính sách hoặc mở khóa lại tài khoản sau khi xác minh. Hệ thống cập nhật cờ trạng thái tức thời và chặn hoặc khôi phục quyền đăng nhập của người dùng. (BR-083)',
   })
@@ -86,7 +158,8 @@ export class CustomersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Yêu cầu không hợp lệ hoặc tự khóa tài khoản của chính mình (EX-02).',
+    description:
+      'Yêu cầu không hợp lệ hoặc tự khóa tài khoản của chính mình (EX-02).',
   })
   @ApiResponse({
     status: 401,

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -10,6 +11,8 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateExerciseDto } from './dto/create-exercise.dto';
 import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { ExerciseQueryDto } from './dto/exercise-query.dto';
+import { Role } from '../auth/enums/role.enum';
+import { JwtPayload } from '../auth/interfaces/auth.interface';
 
 @Injectable()
 export class ExercisesService {
@@ -70,6 +73,57 @@ export class ExercisesService {
   }
 
   /**
+   * UC-45.3: Tạo bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   * - Kiểm tra trùng tên bài tập trong kho bài tập tùy chỉnh của chính Trainer đó
+   * - Gán isCustom = true (bài tập tùy chỉnh cá nhân)
+   * - Gán acc_id = ID tài khoản của Trainer
+   */
+  async createCustomExercise(dto: CreateExerciseDto, trainerAccountId: string) {
+    const trimmedName = dto.name.trim();
+
+    // 1. Kiểm tra trùng tên trong các bài tập tùy chỉnh của chính Trainer này (Case-insensitive)
+    const existingExercise = await this.prisma.exercise.findFirst({
+      where: {
+        name: {
+          equals: trimmedName,
+          mode: 'insensitive',
+        },
+        acc_id: trainerAccountId,
+        isCustom: true,
+      },
+    });
+
+    if (existingExercise) {
+      this.logger.warn(
+        `[UC-45.3] Trainer ${trainerAccountId} đã có bài tập tùy chỉnh mang tên "${trimmedName}".`,
+      );
+      throw new ConflictException(
+        'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+      );
+    }
+
+    // 2. Ghi bài tập tùy chỉnh mới vào bảng exercises
+    const newCustomExercise = await this.prisma.exercise.create({
+      data: {
+        name: trimmedName,
+        muscle_group: dto.muscle_group.trim(),
+        equipment: dto.equipment?.trim() || null,
+        level: dto.level?.trim() || 'Mới bắt đầu',
+        videoUrl: dto.videoUrl?.trim() || null,
+        instruction: dto.instruction.trim(),
+        isCustom: true,
+        acc_id: trainerAccountId,
+      },
+    });
+
+    this.logger.log(
+      `[UC-45.3] Trainer ${trainerAccountId} tạo bài tập tùy chỉnh thành công: ${newCustomExercise.name} (${newCustomExercise.id})`,
+    );
+
+    return newCustomExercise;
+  }
+
+  /**
    * Tải tệp video thị phạm bài tập lên CDN Cloudinary
    */
   async uploadExerciseVideo(
@@ -94,9 +148,16 @@ export class ExercisesService {
   }
 
   /**
-   * UC-45.1: Truy xuất danh sách bài tập (Public / Trainer / Manager)
+   * UC-28 / UC-45.1: Truy xuất danh sách bài tập có phân quyền bảo mật dữ liệu (Data Scope)
+   * - CUSTOMER, MANAGER, SYSTEM_ADMIN, STAFF: Chỉ được xem bài tập chuẩn của hệ thống (isCustom = false).
+   *   Tuyệt đối không xem được bài tập tùy chỉnh riêng tư của Trainer.
+   * - TRAINER:
+   *   + Nếu lọc isCustom = false: xem bài tập chuẩn hệ thống.
+   *   + Nếu lọc isCustom = true: CHỈ xem bài tập do chính Trainer đó tạo (acc_id = currentTrainerId).
+   *   + Mặc định (xem tất cả): bài chuẩn hệ thống (isCustom = false) HOẶC bài riêng của chính mình (isCustom = true AND acc_id = currentTrainerId).
+   *   Tuyệt đối không xem được bài tập tùy chỉnh của Trainer khác.
    */
-  async getExercises(query: ExerciseQueryDto) {
+  async getExercises(query: ExerciseQueryDto, currentUser?: JwtPayload) {
     const page = query.page && query.page > 0 ? Number(query.page) : 1;
     const limit = query.limit && query.limit > 0 ? Number(query.limit) : 20;
     const skip = (page - 1) * limit;
@@ -133,8 +194,28 @@ export class ExercisesService {
       };
     }
 
-    if (query.isCustom !== undefined && query.isCustom !== '') {
-      where.isCustom = query.isCustom === 'true';
+    // --- PHÂN QUYỀN TRUY XUẤT PHẠM VI DỮ LIỆU (DATA ACCESS CONTROL) ---
+    const userRole = (currentUser?.role || '').toUpperCase();
+    const isTrainer = userRole === Role.TRAINER;
+    const currentUserId = currentUser?.sub;
+
+    if (!isTrainer) {
+      // Customer, Manager, SystemAdmin, Staff: Tuyệt đối chỉ xem kho bài tập chuẩn hệ thống
+      where.isCustom = false;
+    } else {
+      // Trainer: Có quyền truy cập kho chung + kho bài tập cá nhân riêng tư của mình
+      if (query.isCustom === 'false') {
+        where.isCustom = false;
+      } else if (query.isCustom === 'true') {
+        where.isCustom = true;
+        where.acc_id = currentUserId;
+      } else {
+        // Mặc định hoặc xem tất cả: Bài chuẩn HOẶC Bài riêng của chính mình
+        where.OR = [
+          { isCustom: false },
+          { isCustom: true, acc_id: currentUserId },
+        ];
+      }
     }
 
     const [total, items, standardCount, withVideoCount] = await Promise.all([
@@ -171,17 +252,11 @@ export class ExercisesService {
   }
 
   /**
-   * UC-45.2: Xem chi tiết bài tập theo ID
+   * UC-28 / UC-45.2: Xem chi tiết bài tập theo ID (Bảo vệ tính riêng tư của bài tập custom)
+   * - Nếu bài tập là chuẩn hệ thống (isCustom = false): Cho phép mọi role xem.
+   * - Nếu bài tập là tùy chỉnh (isCustom = true): CHỈ cho phép chính Trainer tạo ra bài tập đó xem.
    */
-  async getExerciseById(id: string) {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!id || !uuidRegex.test(id)) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
-      );
-    }
-
+  async getExerciseById(id: string, currentUser?: JwtPayload) {
     const exercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -190,6 +265,18 @@ export class ExercisesService {
       throw new NotFoundException(
         'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
       );
+    }
+
+    // Kiểm tra tính riêng tư nếu là bài tập tùy chỉnh của Trainer
+    if (exercise.isCustom) {
+      const userRole = (currentUser?.role || '').toUpperCase();
+      const currentUserId = currentUser?.sub;
+
+      if (userRole !== Role.TRAINER || exercise.acc_id !== currentUserId) {
+        throw new NotFoundException(
+          'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+        );
+      }
     }
 
     return exercise;
@@ -206,15 +293,7 @@ export class ExercisesService {
     dto: UpdateExerciseDto,
     managerAccountId?: string,
   ) {
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    if (!id || !uuidRegex.test(id)) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
-      );
-    }
-
-    // 1. Kiểm tra tồn tại bài tập (EX-01)
+    // 1. Kiểm tra tồn tại bài tập
     const existingExercise = await this.prisma.exercise.findUnique({
       where: { id },
     });
@@ -296,5 +375,121 @@ export class ExercisesService {
     );
 
     return updatedExercise;
+  }
+
+  /**
+   * UC-45.4: Cập nhật bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   * - Kiểm tra tồn tại bài tập
+   * - Kiểm tra quyền sở hữu: isCustom = true và acc_id = trainerAccountId
+   * - Kiểm tra trùng tên với bài tập tùy chỉnh khác của chính Trainer này
+   * - Cập nhật dữ liệu từ DTO vào bảng exercises
+   */
+  async updateCustomExercise(
+    id: string,
+    dto: UpdateExerciseDto,
+    trainerAccountId: string,
+  ) {
+    // 1. Kiểm tra tồn tại bài tập
+    const existingExercise = await this.prisma.exercise.findUnique({
+      where: { id },
+    });
+
+    if (!existingExercise) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin bài tập cần cập nhật.',
+      );
+    }
+
+    // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
+    if (
+      !existingExercise.isCustom ||
+      existingExercise.acc_id !== trainerAccountId
+    ) {
+      throw new ForbiddenException(
+        'Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.',
+      );
+    }
+
+    // 3. Kiểm tra trùng tên trong danh mục bài tập tùy chỉnh cá nhân (nếu có đổi tên)
+    if (
+      dto.name &&
+      dto.name.toLowerCase() !== existingExercise.name.toLowerCase()
+    ) {
+      const duplicateExercise = await this.prisma.exercise.findFirst({
+        where: {
+          id: { not: id },
+          name: {
+            equals: dto.name,
+            mode: 'insensitive',
+          },
+          acc_id: trainerAccountId,
+          isCustom: true,
+        },
+      });
+
+      if (duplicateExercise) {
+        throw new ConflictException(
+          'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+        );
+      }
+    }
+
+    // 4. Cập nhật dữ liệu từ DTO vào bảng exercises
+    return this.prisma.exercise.update({
+      where: { id },
+      data: dto,
+    });
+  }
+
+  /**
+   * UC-45.5: Xóa bài tập tùy chỉnh của Huấn luyện viên (Trainer Role)
+   * - Kiểm tra tồn tại bài tập
+   * - Kiểm tra quyền sở hữu: isCustom = true và acc_id = trainerAccountId
+   * - Kiểm tra toàn vẹn dữ liệu: không cho phép xóa nếu đang được sử dụng trong giáo án tập luyện (workout_plan_details)
+   * - Xóa bài tập khỏi cơ sở dữ liệu
+   */
+  async deleteCustomExercise(id: string, trainerAccountId: string) {
+    // 1. Kiểm tra tồn tại bài tập
+    const existingExercise = await this.prisma.exercise.findUnique({
+      where: { id },
+    });
+
+    if (!existingExercise) {
+      throw new NotFoundException('Không tìm thấy thông tin bài tập cần xóa.');
+    }
+
+    // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
+    if (
+      !existingExercise.isCustom ||
+      existingExercise.acc_id !== trainerAccountId
+    ) {
+      throw new ForbiddenException(
+        'Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.',
+      );
+    }
+
+    // 3. Kiểm tra ràng buộc toàn vẹn dữ liệu với giáo án tập luyện
+    const activeUsageCount = await this.prisma.workout_plan_details.count({
+      where: { ex_id: id },
+    });
+
+    if (activeUsageCount > 0) {
+      throw new BadRequestException(
+        'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+      );
+    }
+
+    // 4. Thực hiện xóa bản ghi bài tập
+    await this.prisma.exercise.delete({
+      where: { id },
+    });
+
+    this.logger.log(
+      `[UC-45.5] Huấn luyện viên ${trainerAccountId} đã xóa bài tập tùy chỉnh: ${existingExercise.name} (${id})`,
+    );
+
+    return {
+      message: 'Xóa bài tập tùy chỉnh thành công.',
+    };
   }
 }

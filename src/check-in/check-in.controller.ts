@@ -112,7 +112,8 @@ export class CheckInController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Lấy nhật ký check-in trong ngày (UC-23: Staff Check-in)',
-    description: 'Truy xuất danh sách các lượt quét mã vào cổng hôm nay phục vụ nhân viên tiếp tân theo dõi.',
+    description:
+      'Truy xuất danh sách các lượt quét mã vào cổng hôm nay phục vụ nhân viên tiếp tân theo dõi.',
   })
   async getTodayLogs(@Query('limit') limit?: number) {
     return this.checkInService.getTodayLogs(limit ? Number(limit) : 50);
@@ -125,7 +126,8 @@ export class CheckInController {
   @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem trạng thái check-in và cooldown hiện tại của hội viên (BR-033)',
+    summary:
+      'Xem trạng thái check-in và cooldown hiện tại của hội viên (BR-033)',
     description:
       'Cho phép hội viên kiểm tra tình trạng đủ điều kiện check-in, số giây cooldown còn lại và số lượt check-in trong ngày.',
   })

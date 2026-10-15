@@ -4,7 +4,8 @@ import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class CustomerQueryDto {
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo mã khách hàng, họ tên, email hoặc số điện thoại',
+    description:
+      'Từ khóa tìm kiếm theo mã khách hàng, họ tên, email hoặc số điện thoại',
     example: 'CUS-2026',
   })
   @IsOptional()

@@ -5,95 +5,92 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
 ' --- NEXT.JS UI COMPONENTS ---
 class TrainerDetailModal {
-    activeTab: string
-    previewImage: object
-    isApproveOpen: boolean
-    isRejectOpen: boolean
-    rejectReason: string
-    rejectError: string
-    isSubmitting: boolean
-    handleApproveConfirm(): Promise<void>
-    handleRejectConfirm(): Promise<void>
+    -isApproveOpen: boolean
+    -isRejectOpen: boolean
+    -rejectReason: string
+    -isSubmitting: boolean
+    +handleApproveConfirm(): Promise<void>
+    +handleRejectConfirm(): Promise<void>
 }
 
 ' --- ROUTERS ---
 class TrainersRouter <<Router>> {
-    trainersController: TrainersController
-    patchApproval(id: string, dto: ProcessTrainerApprovalDto): Promise<object>
+    -trainersController: TrainersController
+    +patchApproval(id: string, dto: ProcessTrainerApprovalDto): Promise<object>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    trainersService: TrainersService
-    processTrainerApproval(id: string, dto: ProcessTrainerApprovalDto, userId: string): Promise<object>
+    -trainersService: TrainersService
+    +processTrainerApproval(id: string, dto: ProcessTrainerApprovalDto, userId: string): Promise<object>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    trainerRepository: TrainerRepository
-    mailService: MailService
-    processTrainerApproval(trainerId: string, dto: ProcessTrainerApprovalDto, managerUserId: string): Promise<object>
+    -trainerRepository: TrainerRepository
+    -mailService: MailService
+    +processTrainerApproval(trainerId: string, dto: ProcessTrainerApprovalDto, managerUserId: string): Promise<object>
 }
 
 class MailService <<Service>> {
-    sendTrainerApprovalMail(to: string, fullName: string): Promise<boolean>
-    sendTrainerRejectionMail(to: string, fullName: string, reason: string): Promise<boolean>
+    +sendTrainerApprovalMail(to: string, fullName: string): Promise<boolean>
+    +sendTrainerRejectionMail(to: string, fullName: string, reason: string): Promise<boolean>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    prisma: PrismaService
-    findById(trainerId: string): Promise<Trainer | null>
-    rejectTrainerTransaction(trainerId: string, reason: string): Promise<object>
-    approveTrainerTransaction(trainerId: string, verifiedMgrId: string): Promise<object>
+    -prisma: PrismaService
+    +rejectTrainerTransaction(trainerId: string, reason: string): Promise<object>
+    +approveTrainerTransaction(trainerId: string, verifiedMgrId: string): Promise<object>
 }
 
 ' --- DTOs ---
 class ProcessTrainerApprovalDto <<DTO>> {
-    status: String
-    reason: String
+    +status: String
+    +reason: String
 }
 
 ' --- MODELS ---
 class Trainer <<Model>> {
-    id: String
-    fullName: String
-    specialization: String
-    experience_years: Int
-    bio: String
-    identity_number: String
-    identity_card_front: String
-    identity_card_back: String
-    approval_status: trainer_status_enum
-    ratingAvg: Decimal
+    +id: String
+    +fullName: String
+    +specialization: String
+    +experience_years: Int
+    +bio: String
+    +identity_number: String
+    +identity_card_front: String
+    +identity_card_back: String
+    +approval_status: trainer_status_enum
+    +ratingAvg: Decimal
 }
 
 class TrainerCertificate <<Model>> {
-    id: String
-    trainerId: String
-    certificate_name: String
-    issuingOrg: String
-    certificate_url: String
-    issueDate: DateTime
-    expiryDate: DateTime
-    status: cert_status_enum
-    mgr_id: String
+    +id: String
+    +trainerId: String
+    +certificate_name: String
+    +issuingOrg: String
+    +certificate_url: String
+    +issueDate: DateTime
+    +expiryDate: DateTime
+    +status: cert_status_enum
+    +mgr_id: String
 }
 
 class Account <<Model>> {
-    id: String
-    email: String
-    phone: String
-    status: account_status_enum
+    +id: String
+    +email: String
+    +phone: String
+    +status: account_status_enum
 }
 
 class Manager <<Model>> {
-    mgr_id: String
-    fullName: String
-    managerCode: String
+    +mgr_id: String
+    +fullName: String
+    +managerCode: String
 }
 
 enum trainer_status_enum {
@@ -125,8 +122,8 @@ TrainerRepository --> TrainerCertificate
 TrainerRepository --> Account
 TrainerRepository ..> Manager
 
-Trainer "1" *-- "0..*" TrainerCertificate
-Account "1" -- "1" Trainer
+Trainer *-- TrainerCertificate
+Account -- Trainer
 
 Trainer ..> trainer_status_enum
 TrainerCertificate ..> cert_status_enum

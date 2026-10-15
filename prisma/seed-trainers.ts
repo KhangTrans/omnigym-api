@@ -283,13 +283,14 @@ async function seedTrainers() {
       const trainerId = accRes.rows[0].acc_id;
 
       // 2. Upsert Trainer Profile
+      const tier = item.experienceYears >= 7 ? 'MASTER' : item.experienceYears >= 3 ? 'SENIOR' : 'JUNIOR';
       await pool.query(
-        `INSERT INTO trainers (trn_id, full_name, specialization, experience_years, bio, approval_status, rating_avg)
-         VALUES ($1, $2, $3, $4, $5, 'APPROVED', $6)
-         ON CONFLICT (trn_id) DO UPDATE SET 
+        `INSERT INTO trainers (trn_id, full_name, specialization, trainer_tier, bio, approval_status, rating_avg)
+         VALUES ($1, $2, $3, $4::trainer_tier_enum, $5, 'APPROVED', $6)
+         ON CONFLICT (trn_id) DO UPDATE SET
             full_name = EXCLUDED.full_name,
             specialization = EXCLUDED.specialization,
-            experience_years = EXCLUDED.experience_years,
+            trainer_tier = EXCLUDED.trainer_tier,
             bio = EXCLUDED.bio,
             approval_status = 'APPROVED',
             rating_avg = EXCLUDED.rating_avg;`,
@@ -297,7 +298,7 @@ async function seedTrainers() {
           trainerId,
           item.fullName,
           item.specialization,
-          item.experienceYears,
+          tier,
           item.bio,
           item.ratingAvg,
         ],

@@ -97,6 +97,12 @@ export class TrainerProfileResponseDto {
   experienceYears: number;
 
   @ApiProperty({
+    example: 'JUNIOR',
+    description: 'Cấp bậc Huấn luyện viên (JUNIOR, SENIOR, MASTER)',
+  })
+  trainerTier: string;
+
+  @ApiProperty({
     example:
       'Hơn 4 năm kinh nghiệm huấn luyện cá nhân và phục hồi cơ xương khớp. Cam kết đồng hành cùng học viên đạt mục tiêu.',
   })
@@ -138,6 +144,18 @@ export class TrainerProfileResponseDto {
 
   @ApiProperty({ example: 6, description: 'Số lượng học viên đang hướng dẫn' })
   activeClients: number;
+
+  @ApiPropertyOptional({
+    example: 14,
+    description: 'Giới hạn số học viên active tối đa (BR-097)',
+  })
+  maxClients?: number;
+
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Trạng thái kín lịch học viên (BR-098)',
+  })
+  isFullyBooked?: boolean;
 
   @ApiProperty({ example: '2024-03-01T00:00:00.000Z' })
   joinedDate: Date;

@@ -249,7 +249,8 @@ export class MailService {
     managerCode: string,
     rawPassword: string,
   ): Promise<boolean> {
-    const subject = 'OmniGym - Cấp lại mật khẩu tài khoản Quản lý điều hành (Manager)';
+    const subject =
+      'OmniGym - Cấp lại mật khẩu tài khoản Quản lý điều hành (Manager)';
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
         <div style="text-align: center; margin-bottom: 20px;">
@@ -374,8 +375,7 @@ export class MailService {
     fullName: string,
     reason?: string,
   ): Promise<boolean> {
-    const subject =
-      'OmniGym - Thông báo về hồ sơ đăng ký Huấn luyện viên';
+    const subject = 'OmniGym - Thông báo về hồ sơ đăng ký Huấn luyện viên';
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 12px; background-color: #ffffff;">
         <div style="text-align: center; margin-bottom: 24px;">

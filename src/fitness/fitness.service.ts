@@ -251,18 +251,57 @@ export class FitnessService {
         return { success: false };
       }
 
-      // Tạo bản ghi body_metrics mới
-      const newMetric = await this.prisma.bodyMetric.create({
-        data: {
+      // Xác định ngày hôm nay theo ngày lịch chuẩn UTC YYYY-MM-DD
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+
+      // Kiểm tra xem hôm nay khách hàng đã có bản ghi nào chưa
+      const todayMetrics = await this.prisma.bodyMetric.findMany({
+        where: {
           customerId: customer.id,
-          heightCm: new Prisma.Decimal(heightCm),
-          weightKg: new Prisma.Decimal(weightKg),
-          bmi: new Prisma.Decimal(bmi),
-          recordedDate: new Date(),
+          recordedDate: todayDate,
         },
+        orderBy: { id: 'desc' },
       });
 
-      return { success: true, metricId: newMetric.id };
+      let savedMetricId: string;
+      if (todayMetrics.length > 0) {
+        const [first, ...duplicates] = todayMetrics;
+        // Cập nhật số đo mới nhất của ngày hôm nay (Upsert)
+        const updated = await this.prisma.bodyMetric.update({
+          where: { id: first.id },
+          data: {
+            heightCm: new Prisma.Decimal(heightCm),
+            weightKg: new Prisma.Decimal(weightKg),
+            bmi: new Prisma.Decimal(bmi),
+          },
+        });
+        savedMetricId = updated.id;
+
+        // Dọn dẹp triệt để nếu có bản ghi trùng lặp trong cùng ngày
+        if (duplicates.length > 0) {
+          await this.prisma.bodyMetric.deleteMany({
+            where: { id: { in: duplicates.map((d) => d.id) } },
+          });
+        }
+      } else {
+        // Tạo bản ghi mới cho ngày hôm nay
+        const newMetric = await this.prisma.bodyMetric.create({
+          data: {
+            customerId: customer.id,
+            heightCm: new Prisma.Decimal(heightCm),
+            weightKg: new Prisma.Decimal(weightKg),
+            bmi: new Prisma.Decimal(bmi),
+            recordedDate: todayDate,
+          },
+        });
+        savedMetricId = newMetric.id;
+      }
+
+      return { success: true, metricId: savedMetricId };
     } catch (error) {
       this.logger.warn(
         `Failed to verify token or save body metric: ${(error as Error).message}`,
