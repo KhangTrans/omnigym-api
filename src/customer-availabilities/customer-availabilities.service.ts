@@ -25,6 +25,18 @@ const DAY_LABELS: Record<number, string> = {
   8: 'Chủ nhật',
 };
 
+// 8 Khung giờ tập (Slot) chuẩn cố định của phòng tập OmniGym (mỗi slot 90 phút, nghỉ giữa các slot 30 phút)
+export const STANDARD_SLOTS = [
+  { slotNumber: 1, startTime: '05:00', endTime: '06:30' },
+  { slotNumber: 2, startTime: '07:00', endTime: '08:30' },
+  { slotNumber: 3, startTime: '09:00', endTime: '10:30' },
+  { slotNumber: 4, startTime: '11:00', endTime: '12:30' },
+  { slotNumber: 5, startTime: '13:00', endTime: '14:30' },
+  { slotNumber: 6, startTime: '15:00', endTime: '16:30' },
+  { slotNumber: 7, startTime: '17:00', endTime: '18:30' },
+  { slotNumber: 8, startTime: '19:00', endTime: '20:30' },
+];
+
 @Injectable()
 export class CustomerAvailabilitiesService {
   private readonly logger = new Logger(CustomerAvailabilitiesService.name);
@@ -100,14 +112,14 @@ export class CustomerAvailabilitiesService {
       message: 'Truy xuất danh sách khung giờ rảnh thành công.',
       data,
       totalSlots: data.length,
-      maxAllowedSlots: 3,
+      maxAllowedSlots: 56,
     };
   }
 
   /**
    * UC-14.2: Thiết lập khung giờ rảnh của hội viên (Set Member Availability)
    * Tuân thủ quy tắc nghiệp vụ:
-   * - BR-020: Tối đa 3 khung giờ rảnh ưu tiên trong tuần.
+   * - Hỗ trợ đăng ký full tuần theo 8 slot chuẩn cố định (05:00-20:30, mỗi slot 90 phút).
    * - BR-021: Không trùng lặp với các ca tập PT đã xác nhận trước đó hoặc các khung giờ trong quá khứ.
    */
   async setMyAvailability(
@@ -149,10 +161,10 @@ export class CustomerAvailabilitiesService {
       );
     }
 
-    // 2. Kiểm tra quy tắc BR-020: Tối đa 3 khung giờ rảnh
-    if (!dto.slots || dto.slots.length > 3) {
+    // 2. Cho phép thiết lập full tuần theo 8 slot cố định (tối đa 56 slot: 7 ngày x 8 slot)
+    if (!dto.slots || dto.slots.length > 56) {
       throw new BadRequestException(
-        'Theo quy tắc BR-020, hội viên chỉ được thiết lập tối đa 3 khung giờ rảnh ưu tiên trong tuần.',
+        'Hội viên chỉ được thiết lập tối đa 56 slot rảnh trong tuần (7 ngày x 8 slot chuẩn).',
       );
     }
 
@@ -165,13 +177,6 @@ export class CustomerAvailabilitiesService {
       if (startMin >= endMin) {
         throw new BadRequestException(
           `Khung giờ thứ ${i + 1} (${DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}: ${slot.startTime} - ${slot.endTime}) không hợp lệ: Thời gian bắt đầu phải trước thời gian kết thúc.`,
-        );
-      }
-
-      // Thời lượng tối thiểu mỗi slot là 30 phút
-      if (endMin - startMin < 30) {
-        throw new BadRequestException(
-          `Khung giờ thứ ${i + 1} (${DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}) phải kéo dài tối thiểu 30 phút.`,
         );
       }
     }
