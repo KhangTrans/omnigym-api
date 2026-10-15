@@ -92,6 +92,20 @@ export class UpdateProfileDto {
   health_notes?: string;
 
   @ApiPropertyOptional({
+    description: 'Chiều cao cơ thể tính theo cm (tùy chọn cho Customer)',
+    example: 175,
+  })
+  @IsOptional()
+  height?: number | string;
+
+  @ApiPropertyOptional({
+    description: 'Cân nặng cơ thể tính theo kg (tùy chọn cho Customer)',
+    example: 70,
+  })
+  @IsOptional()
+  weight?: number | string;
+
+  @ApiPropertyOptional({
     description: 'Chuyên môn bộ môn (dành riêng cho Trainer)',
     example: 'Tăng cơ, Giảm mỡ chuyên sâu, Siết cơ chuẩn thi đấu',
     maxLength: 100,
