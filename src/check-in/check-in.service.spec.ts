@@ -183,4 +183,107 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       expect(mockPrismaService.checkInLog.create).toHaveBeenCalled();
     });
   });
+
+  describe('UC-57.3: getCheckInStatistics (Admin/Manager Traffic Analysis)', () => {
+    it('phải kết xuất đầy đủ số liệu KPI, biểu đồ 24 giờ, xu hướng ngày và tỷ trọng phương thức cho 30 ngày', async () => {
+      const now = new Date();
+      const mockLogs = [
+        {
+          chk_id: 'chk-1',
+          customerId: 'cus-1',
+          checkInTime: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 15, 0),
+          checkOutTime: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30, 0),
+          method: 'QR',
+          status: 'SUCCESS',
+        },
+        {
+          chk_id: 'chk-2',
+          customerId: 'cus-2',
+          checkInTime: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 45, 0),
+          checkOutTime: null,
+          method: 'FACE',
+          status: 'SUCCESS',
+        },
+        {
+          chk_id: 'chk-3',
+          customerId: 'cus-1',
+          checkInTime: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 9, 30, 0),
+          checkOutTime: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 10, 45, 0),
+          method: 'MANUAL',
+          status: 'EXPIRED',
+        },
+      ];
+
+      mockPrismaService.checkInLog.findMany.mockResolvedValue(mockLogs);
+      mockPrismaService.checkInLog.count.mockResolvedValue(2); // previous period count
+
+      const res = await service.getCheckInStatistics({});
+
+      expect(res).toBeDefined();
+      expect(res.statusCode).toBe(200);
+      expect(res.data.summary.totalCheckIns).toBe(3);
+      expect(res.data.summary.uniqueMembers).toBe(2);
+      expect(res.data.summary.peakHour).toBe('18:00 - 19:00');
+      expect(res.data.summary.peakHourCheckIns).toBe(2);
+      expect(res.data.summary.periodGrowthRate).toBe(50); // (3 - 2) / 2 * 100 = 50%
+      expect(res.data.summary.successRate).toBeCloseTo(66.7, 1);
+
+      // Hourly Density: 24 items
+      expect(res.data.hourlyDensity).toHaveLength(24);
+      const hour18 = res.data.hourlyDensity.find((h) => h.hour === 18);
+      expect(hour18?.checkIns).toBe(2);
+      expect(hour18?.isPeak).toBe(true);
+      expect(hour18?.intensity).toBe('PEAK');
+
+      // Method Breakdown
+      expect(res.data.methodBreakdown).toHaveLength(3);
+      const qrMethod = res.data.methodBreakdown.find((m) => m.method === 'QR');
+      expect(qrMethod?.count).toBe(1);
+
+      // Status Breakdown
+      const successStatus = res.data.statusBreakdown.find((s) => s.status === 'SUCCESS');
+      expect(successStatus?.count).toBe(2);
+
+      // Day of Week
+      expect(res.data.dayOfWeekBreakdown).toHaveLength(7);
+    });
+
+    it('phải xử lý an toàn khi không có lượt check-in nào trong chu kỳ (Empty State)', async () => {
+      mockPrismaService.checkInLog.findMany.mockResolvedValue([]);
+      mockPrismaService.checkInLog.count.mockResolvedValue(0);
+
+      const res = await service.getCheckInStatistics({
+        preset: 'TODAY' as any,
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.data.summary.totalCheckIns).toBe(0);
+      expect(res.data.summary.uniqueMembers).toBe(0);
+      expect(res.data.summary.peakHourCheckIns).toBe(0);
+      expect(res.data.summary.periodGrowthRate).toBe(0);
+      expect(res.data.hourlyDensity).toHaveLength(24);
+    });
+
+    it('phải ném lỗi BadRequestException nếu preset là CUSTOM nhưng startDate lớn hơn endDate', async () => {
+      await expect(
+        service.getCheckInStatistics({
+          preset: 'CUSTOM' as any,
+          startDate: '2026-10-20',
+          endDate: '2026-10-10',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('phải lọc chính xác khi chỉ định specificDate', async () => {
+      mockPrismaService.checkInLog.findMany.mockResolvedValue([]);
+      mockPrismaService.checkInLog.count.mockResolvedValue(0);
+
+      const res = await service.getCheckInStatistics({
+        specificDate: '2026-10-16',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.data.timeRangeInfo.daysCount).toBe(1);
+    });
+  });
 });
