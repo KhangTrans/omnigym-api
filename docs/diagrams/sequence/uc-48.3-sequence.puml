@@ -1,145 +1,92 @@
 @startuml uc_48_3_sequence
-title UC-48.3: Suggested Plan by AI - Sequence Diagram
+title UC-48.3: Suggested Plan by AI
 
-actor "Trainer" as User
+actor "Trainer" as PT
 participant "TrainerCustomerAiPlan" as Boundary
-participant "TrainersAiPlanProxyRouter" as Router
 participant "TrainerAiPlanController" as Controller
+participant "SuggestPlanAiDto" as DTO
 participant "TrainerAiPlanService" as Service
 participant "GoogleGenAI" as Gemini
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
-== Luồng 1: Huấn luyện viên yêu cầu AI phân tích và đề xuất giáo án ==
-
-User -> Boundary : 1. Chọn mục tiêu, thời lượng, số buổi & nhấn "AI Phân Tích & Sinh Giáo Án"
-activate User
+PT -> Boundary : 1. Select Workout Goal, Duration & Click "AI Phân Tích & Sinh Giáo Án"
+activate PT
 activate Boundary
 
 Boundary -> Boundary : 1.1. Validate input fields (goal, durationWeeks, daysPerWeek)
-opt Client Validation Failed
-    Boundary --> User : 1.2. Hiển thị thông báo lỗi kiểm tra trường dữ liệu
+activate Boundary
+deactivate Boundary
+
+opt [Client Validation Failed]
+    Boundary --> PT : 1.2. Show validation error message
 end
 
-Boundary -> Router : 2. POST /api/trainers/customers/:customerId/ai-suggest-plan\n[Bearer JWT Token, Body: SuggestPlanAiDto]
-activate Router
-
-Router -> Router : 2.1. new SuggestPlanAiDto(data)\nvalidate(data)
-opt Invalid DTO (400 Bad Request)
-    Router --> Boundary : 2.2. Return 400 Bad Request
-    Boundary --> User : 2.3. Hiển thị thông báo dữ liệu không hợp lệ
-end
-
-Router -> Controller : 3. suggestPlanAi(trainerId, customerId, dto)
+Boundary -> Controller : 2. POST /api/trainers/customers/:customerId/ai-suggest-plan (SuggestPlanAiDto)
 activate Controller
 
-Controller -> Service : 4. suggestPlanAi(trainerId, customerId, dto)
+Controller -> DTO : 3. new SuggestPlanAiDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> PT : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. suggestPlanAi(trainerId, customerId, SuggestPlanAiDto)
 activate Service
 
-Service -> DB : 5. findUnique(customers WHERE id = customerId)\nInclude: bodyMetrics (order recordedDate desc, take 1)
+Service -> DB : 7. findUnique(customers WHERE id = customerId)\nInclude: bodyMetrics (order recordedDate desc, take 1)
 activate DB
-DB --> Service : 6. Return Result
+DB --> Service : 8. Return Result
 deactivate DB
 
-alt EX-01: Không tìm thấy học viên
-    Service --> Controller : 7.1. Throw NotFoundException("Không tìm thấy thông tin học viên")
-    Controller --> Router : 7.2. Return 404 Not Found
-    Router --> Boundary : 7.3. Forward 404 Error Response
-    Boundary --> User : 7.4. Hiển thị thông báo không tìm thấy học viên
-else Học viên hợp lệ (Happy Path)
-    Service -> Service : 8. Trích xuất chỉ số BMI, cân nặng, chiều cao, tuổi\n& quét Injury Guard (chấn thương gối, cột sống, vai)
+alt [Customer Not Found (EX-01)]
+    Service --> Controller : 8.1. Throw NotFoundException("Không tìm thấy thông tin học viên")
+    Controller --> Boundary : 8.2. Return 404 Not Found
+    Boundary --> PT : 8.3. Display Customer Not Found Notification
+else [Valid Customer (Happy Path)]
+    Service -> Service : 9. Calculate BMI, Age & Analyze Injury Guard (knee, spine, shoulder)
     activate Service
     deactivate Service
 
-    Service -> DB : 9. findMany(exercises, take 60)\nLấy danh mục bài tập khả dụng của OmniGym
+    Service -> DB : 10. findMany(exercises, take 60)\nFetch Available Exercise Catalog
     activate DB
-    DB --> Service : 10. Return Result (Danh sách bài tập)
+    DB --> Service : 11. Return Result (Exercise Catalog)
     deactivate DB
 
-    Service -> Service : 11. Xây dựng structured prompt với JSON schema nghiêm ngặt
+    Service -> Service : 12. Build Structured JSON Prompt with Schema Constraints
     activate Service
     deactivate Service
 
-    Service -> Gemini : 12. models.generateContent(prompt, model: "gemini-3.5-flash-lite")
+    Service -> Gemini : 13. models.generateContent(prompt, model: "gemini-3.5-flash-lite")
     activate Gemini
 
-    alt Gemini API phản hồi thành công (JSON)
-        Gemini --> Service : 13.1. Trả về JSON giáo án (Chiến lược, Calo, Cảnh báo, Lịch tập)
-    else EX-02: Gemini API gặp sự cố hoặc timeout
-        Gemini --> Service : 13.2. Error Response
-        Service -> Service : 13.3. Tự động kích hoạt Sports Science Heuristic Engine nội bộ dự phòng
+    alt [Gemini API Success]
+        Gemini --> Service : 14.1. Return Generated JSON Plan (Strategy, Calories, Cautions, Schedule)
+    else [Gemini API Error / Timeout (EX-02)]
+        Gemini --> Service : 14.2. Return Error Response
+        Service -> Service : 14.3. Activate Internal Sports Science Heuristic Engine
         activate Service
         deactivate Service
     end
     deactivate Gemini
 
-    Service --> Controller : 14. Return SuggestedPlanAiResponseDto
+    Service --> Controller : 15. Return SuggestedPlanAiResponseDto
     deactivate Service
 
-    Controller --> Router : 15. Return 200 OK (SuggestedPlanAiResponseDto)
+    Controller --> Boundary : 16. Return 200 OK (SuggestedPlanAiResponseDto)
     deactivate Controller
 
-    Router --> Boundary : 16. Forward 200 OK Response
-    deactivate Router
-
-    Boundary --> User : 17. Hiển thị phân tích thể trạng InBody, khuyến cáo an toàn\nvà khung lịch tập theo tab từng ngày (Preview Mode)
+    Boundary --> PT : 17. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
     deactivate Boundary
-    deactivate User
+    deactivate PT
 end
-
-== Luồng 2: Huấn luyện viên lưu và kích hoạt giáo án AI vào hệ thống ==
-
-User -> Boundary : 18. Nhấn "Kích Hoạt Giáo Án Cho Học Viên" (hoặc "Lưu Bản Nháp")
-activate User
-activate Boundary
-
-Boundary -> Router : 19. POST /api/trainers/customers/:customerId/save-ai-plan\n[Bearer JWT Token, Body: SaveAiWorkoutPlanDto]
-activate Router
-
-Router -> Router : 19.1. new SaveAiWorkoutPlanDto(data)\nvalidate(data)
-opt Invalid DTO (400 Bad Request)
-    Router --> Boundary : 19.2. Return 400 Bad Request
-    Boundary --> User : 19.3. Hiển thị thông báo dữ liệu giáo án không hợp lệ
-end
-
-Router -> Controller : 20. saveAiPlan(trainerId, customerId, dto)
-activate Controller
-
-Controller -> Service : 21. saveAiPlan(trainerId, customerId, dto)
-activate Service
-
-Service -> DB : 22. findUnique(customers WHERE id = customerId)\nfindUnique(trainers WHERE id = trainerId)
-activate DB
-DB --> Service : 23. Return Result (Xác nhận học viên & HLV hợp lệ)
-deactivate DB
-
-Service -> DB : 24. $transaction(async (tx) => { ... })
-activate DB
-
-alt activateImmediately = true
-    Service -> DB : 25. updateMany(workout_plans WHERE cus_id = customerId AND status = ACTIVE,\nSET status = ARCHIVED)
-end
-
-Service -> DB : 26. create(workout_plans: plan_name, goal, duration_weeks,\nstatus = ACTIVE, is_ai_generated = true, trn_id, cus_id)
-DB --> Service : 27. Return Result (plan_id)
-
-loop Duyệt từng ngày và từng bài tập trong schedule
-    Service -> DB : 28. create(workout_plan_details: plan_id, day_of_week,\nex_id, target_sets, target_reps, target_weight_kg, rest_seconds)
-end
-
-DB --> Service : 29. Commit Transaction thành công
-deactivate DB
-
-Service --> Controller : 30. Return SavedPlanResponseDto (success = true, planId, status = ACTIVE)
-deactivate Service
-
-Controller --> Router : 31. Return 201 Created (SavedPlanResponseDto)
-deactivate Controller
-
-Router --> Boundary : 32. Forward 201 Created Response
-deactivate Router
-
-Boundary --> User : 33. Hiển thị toast thông báo: "Đã lưu và kích hoạt giáo án thành công cho học viên!"
-deactivate Boundary
-deactivate User
 
 @enduml

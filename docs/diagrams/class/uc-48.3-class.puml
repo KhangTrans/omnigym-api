@@ -1,289 +1,160 @@
 @startuml uc_48_3_class
-title UC-48.3: Suggested Plan by AI - Class Diagram
-
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
 
-' --- NEXT.JS PAGES & COMPONENTS ---
+' --- NEXT.JS CLIENT PAGES ---
 class TrainerCustomerAiPlanPage {
 }
 
 class TrainerCustomerAiPlan {
-    -id: string
-    -goal: string
-    -durationWeeks: number
-    -daysPerWeek: number
-    -focusMuscleGroup: string
-    -customNotes: string
-    -loading: boolean
-    -saving: boolean
-    -aiResult: AiResponseData
-    -activeDayIndex: number
-    +handleGeneratePlan(): Promise<void>
-    +handleSavePlan(activateImmediately: boolean): Promise<void>
-}
-
-' --- ROUTERS ---
-class TrainersAiPlanProxyRouter <<Router>> {
-    +POST(request: NextRequest): Promise<NextResponse>
-    +GET(request: NextRequest): Promise<NextResponse>
-}
-
-' --- MODULES ---
-class TrainersModule <<Module>> {
-}
-
-' --- GUARDS & PIPES ---
-class JwtAuthGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    +canActivate(context: ExecutionContext): boolean
-}
-
-class ParseUUIDPipe <<Pipe>> {
-    +transform(value: string): string
-}
-
-class ValidationPipe <<Pipe>> {
-    +transform(value: any): any
+    id: string
+    goal: string
+    durationWeeks: number
+    daysPerWeek: number
+    focusMuscleGroup: string
+    customNotes: string
+    loading: boolean
+    saving: boolean
+    aiResult: AiResponseData
+    activeDayIndex: number
+    handleGeneratePlan(): Promise<void>
+    handleSavePlan(activateImmediately: boolean): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainerAiPlanController <<Controller>> {
-    -aiPlanService: TrainerAiPlanService
-    +suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
-    +saveAiPlan(trainerId: string, customerId: string, dto: SaveAiWorkoutPlanDto): Promise<SavedPlanResponseDto>
-    +getAiPlanHistory(trainerId: string, customerId: string): Promise<WorkoutPlan[]>
+    _aiPlanService: TrainerAiPlanService
+    suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
+    saveAiPlan(trainerId: string, customerId: string, dto: SaveAiWorkoutPlanDto): Promise<SavedPlanResponseDto>
+    getAiPlanHistory(trainerId: string, customerId: string): Promise<any[]>
 }
 
 ' --- SERVICES ---
 class TrainerAiPlanService <<Service>> {
-    -prisma: PrismaService
-    -configService: ConfigService
-    -aiClient: GoogleGenAI
-    +suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
-    +saveAiPlan(trainerId: string, customerId: string, dto: SaveAiWorkoutPlanDto): Promise<SavedPlanResponseDto>
-    +getAiPlanHistory(trainerId: string, customerId: string): Promise<WorkoutPlan[]>
-    -generateSplitSchedule(daysPerWeek: number, goal: WorkoutGoalEnum, targetSets: number, targetReps: string, restSeconds: number, bodyWeightKg: number, availableExercises: any[], restrictedMuscleGroups: Set<string>): SuggestedDayScheduleDto[]
-    -filterExercises(availableExercises: any[], keywords: string[], fallbackName: string, muscleGroup: string): any[]
+    _prisma: PrismaService
+    _configService: ConfigService
+    _aiClient: GoogleGenAI
+    suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
+    saveAiPlan(trainerId: string, customerId: string, dto: SaveAiWorkoutPlanDto): Promise<SavedPlanResponseDto>
+    getAiPlanHistory(trainerId: string, customerId: string): Promise<any[]>
+    generateSplitSchedule(daysPerWeek: number, goal: string, targetSets: number, targetReps: string, restSeconds: number, bodyWeightKg: number, availableExercises: any[], restrictedMuscleGroups: any): any[]
+    filterExercises(availableExercises: any[], keywords: string[], fallbackName: string, muscleGroup: string): any[]
 }
 
 class PrismaService <<Service>> {
-    +customer: any
-    +bodyMetric: any
-    +exercise: any
-    +workoutPlan: any
-    +workout_plan_details: any
-    +trainer: any
-    +$transaction(actions: any): Promise<any>
+    customer: any
+    bodyMetric: any
+    exercise: any
+    workoutPlan: any
+    workout_plan_details: any
+    trainer: any
+    $transaction(actions: any): Promise<any>
 }
 
 class GoogleGenAI <<External SDK>> {
-    +models: any
-    +generateContent(request: any): Promise<any>
+    models: any
+    generateContent(request: any): Promise<any>
 }
 
-' --- DTOs & INTERFACES ---
+' --- DTOs (Data Transfer Objects) ---
 class SuggestPlanAiDto <<DTO>> {
-    +goal: WorkoutGoalEnum
-    +durationWeeks: number
-    +daysPerWeek: number
-    +focusMuscleGroup: string
-    +customNotes: string
+    goal: string
+    durationWeeks: number
+    daysPerWeek: number
+    focusMuscleGroup?: string
+    customNotes?: string
 }
 
 class SuggestedPlanAiResponseDto <<DTO>> {
-    +success: boolean
-    +message: string
-    +customerSummary: CustomerBiometricSummaryDto
-    +aiInsights: AiInsightsDto
-    +suggestedPlan: SuggestedWorkoutPlanDto
+    success: boolean
+    message: string
+    customerSummary: CustomerBiometricSummaryDto
+    aiInsights: AiInsightsDto
+    suggestedPlan: SuggestedWorkoutPlanDto
 }
 
 class CustomerBiometricSummaryDto <<DTO>> {
-    +customerId: string
-    +fullName: string
-    +gender: gender_enum
-    +age: number
-    +weightKg: number
-    +heightCm: number
-    +bmi: number
-    +bodyFatPercentage: number
-    +healthNotes: string
+    customerId: string
+    fullName: string
+    gender: string
+    age: number
+    weightKg: number
+    heightCm: number
+    bmi: number
+    bodyFatPercentage?: number
+    healthNotes?: string
 }
 
 class AiInsightsDto <<DTO>> {
-    +strategy: string
-    +estimatedCaloriesBurnPerSession: number
-    +recoveryAdvice: string
-    +safetyCautions: string[]
+    strategy: string
+    estimatedCaloriesBurnPerSession: number
+    recoveryAdvice: string
+    safetyCautions: string[]
 }
 
 class SuggestedWorkoutPlanDto <<DTO>> {
-    +planName: string
-    +goal: string
-    +durationWeeks: number
-    +daysPerWeek: number
-    +isAiGenerated: boolean
-    +schedule: SuggestedDayScheduleDto[]
+    planName: string
+    goal: string
+    durationWeeks: number
+    daysPerWeek: number
+    isAiGenerated: boolean
+    schedule: SuggestedDayScheduleDto[]
 }
 
 class SuggestedDayScheduleDto <<DTO>> {
-    +dayOfWeek: number
-    +dayTitle: string
-    +exercises: SuggestedExerciseDto[]
+    dayOfWeek: number
+    dayTitle: string
+    exercises: SuggestedExerciseDto[]
 }
 
 class SuggestedExerciseDto <<DTO>> {
-    +exerciseId: string
-    +exerciseName: string
-    +muscleGroup: string
-    +targetSets: number
-    +targetReps: string
-    +targetWeightKg: number
-    +restSeconds: number
-    +notes: string
+    exerciseId: string
+    exerciseName: string
+    muscleGroup: string
+    targetSets: number
+    targetReps: string
+    targetWeightKg?: number
+    restSeconds?: number
+    notes?: string
 }
 
 class SaveAiWorkoutPlanDto <<DTO>> {
-    +planName: string
-    +goal: string
-    +durationWeeks: number
-    +activateImmediately: boolean
-    +schedule: SaveDayScheduleDto[]
+    planName: string
+    goal: string
+    durationWeeks: number
+    activateImmediately: boolean
+    schedule: any[]
 }
 
 class SavedPlanResponseDto <<DTO>> {
-    +success: boolean
-    +message: string
-    +planId: string
-    +status: string
-    +totalExercisesCount: number
-}
-
-' --- MODELS (PRISMA SCHEMA) ---
-class Customer {
-    +id: String
-    +fullName: String
-    +gender: gender_enum
-    +dob: DateTime
-    +health_notes: String
-}
-
-class BodyMetric {
-    +id: String
-    +customerId: String
-    +recordedDate: DateTime
-    +weightKg: Decimal
-    +heightCm: Decimal
-    +bmi: Decimal
-    +body_fat_percentage: Decimal
-}
-
-class Trainer {
-    +id: String
-    +fullName: String
-    +specialization: String
-    +approval_status: trainer_status_enum
-}
-
-class Exercise {
-    +id: String
-    +name: String
-    +muscle_group: String
-    +equipment: String
-    +instructions: String
-}
-
-class WorkoutPlan {
-    +id: String
-    +trainerId: String
-    +cus_id: String
-    +plan_name: String
-    +goal: String
-    +durationWeeks: Int
-    +version: Int
-    +is_ai_generated: Boolean
-    +status: plan_status_enum
-}
-
-class workout_plan_details {
-    +pld_id: String
-    +plan_id: String
-    +day_of_week: Int
-    +ex_id: String
-    +target_sets: Int
-    +target_reps: String
-    +target_weight_kg: Decimal
-    +rest_seconds: Int
-}
-
-' --- ENUMS ---
-enum WorkoutGoalEnum <<enumeration>> {
-    FAT_LOSS
-    MUSCLE_GAIN
-    STRENGTH
-    GENERAL_FITNESS
-}
-
-enum plan_status_enum <<enumeration>> {
-    DRAFT
-    ACTIVE
-    ARCHIVED
-}
-
-enum gender_enum <<enumeration>> {
-    MALE
-    FEMALE
-    OTHER
-}
-
-enum Role <<enumeration>> {
-    TRAINER
-    SYSTEM_ADMIN
-    MANAGER
+    success: boolean
+    message: string
+    planId: string
+    status: string
+    totalExercisesCount: number
 }
 
 ' --- RELATIONSHIPS ---
 TrainerCustomerAiPlanPage --> TrainerCustomerAiPlan
-TrainerCustomerAiPlan --> TrainersAiPlanProxyRouter : calls via authFetch
-TrainersAiPlanProxyRouter --> TrainerAiPlanController : proxies request
-TrainersModule o-- TrainerAiPlanController
-TrainersModule o-- TrainerAiPlanService
+TrainerCustomerAiPlan ..> TrainerAiPlanController : invokes POST /api/trainers/customers/:id/ai-suggest-plan
+TrainerAiPlanController --> TrainerAiPlanService : delegates
+TrainerAiPlanService --> PrismaService : persists data
+TrainerAiPlanService --> GoogleGenAI : invokes Gemini AI SDK
 
-TrainerAiPlanController --> TrainerAiPlanService : injects
-TrainerAiPlanController ..> JwtAuthGuard : uses
-TrainerAiPlanController ..> RolesGuard : uses
-TrainerAiPlanController ..> ParseUUIDPipe : uses
-TrainerAiPlanController ..> ValidationPipe : uses
-
-TrainerAiPlanController ..> SuggestPlanAiDto : receives
+TrainerAiPlanController ..> SuggestPlanAiDto : validates
 TrainerAiPlanController ..> SuggestedPlanAiResponseDto : returns
-TrainerAiPlanController ..> SaveAiWorkoutPlanDto : receives
+TrainerAiPlanController ..> SaveAiWorkoutPlanDto : validates
 TrainerAiPlanController ..> SavedPlanResponseDto : returns
-
-TrainerAiPlanService --> PrismaService : injects
-TrainerAiPlanService --> GoogleGenAI : invokes SDK
 
 SuggestedPlanAiResponseDto *-- CustomerBiometricSummaryDto
 SuggestedPlanAiResponseDto *-- AiInsightsDto
 SuggestedPlanAiResponseDto *-- SuggestedWorkoutPlanDto
 SuggestedWorkoutPlanDto *-- SuggestedDayScheduleDto
 SuggestedDayScheduleDto *-- SuggestedExerciseDto
-
-Customer "1" *-- "0..*" BodyMetric
-Trainer "1" -- "0..*" WorkoutPlan : creates
-Customer "1" -- "0..*" WorkoutPlan : receives
-WorkoutPlan "1" *-- "1..*" workout_plan_details : details
-workout_plan_details "*" --> "1" Exercise : maps to
-
-WorkoutPlan ..> plan_status_enum
-Customer ..> gender_enum
-SuggestPlanAiDto ..> WorkoutGoalEnum
-TrainerAiPlanController ..> Role
 
 @enduml
