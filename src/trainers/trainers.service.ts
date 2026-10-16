@@ -2615,14 +2615,10 @@ export class TrainersService {
 
     const { search, status } = query || {};
 
-    // 2. Xây dựng điều kiện lọc
+    // 2. Xây dựng điều kiện lọc theo HLV và từ khóa tìm kiếm
     const whereClause: any = {
       trn_id: trainer.id,
     };
-
-    if (status && status !== 'ALL') {
-      whereClause.status = status as customer_package_status_enum;
-    }
 
     if (search && search.trim()) {
       const term = search.trim();
@@ -2634,7 +2630,7 @@ export class TrainersService {
       };
     }
 
-    // 3. Truy vấn các gói tập học viên gán cho HLV
+    // 3. Truy vấn tất cả các gói tập học viên được gán cho HLV
     const assignedPackages = await this.prisma.customer_packages.findMany({
       where: whereClause,
       include: {
@@ -2672,49 +2668,173 @@ export class TrainersService {
       },
     });
 
-    // 4. Sắp xếp ưu tiên: ACTIVE lên đầu, sau đó theo start_date mới nhất
-    const sorted = [...assignedPackages].sort((a, b) => {
+    // 4. Gom nhóm theo từng học viên (Group by Customer) để mỗi học viên chỉ hiển thị 1 dòng duy nhất
+    const customerMap = new Map<string, typeof assignedPackages>();
+    for (const pkg of assignedPackages) {
+      const cusId = pkg.customers.id;
+      if (!customerMap.has(cusId)) {
+        customerMap.set(cusId, []);
+      }
+      customerMap.get(cusId)!.push(pkg);
+    }
+
+    const aggregatedList: MyCustomerResponseDto[] = [];
+    const now = new Date();
+
+    for (const [, pkgs] of customerMap.entries()) {
+      const firstItem = pkgs[0];
+      const customer = firstItem.customers;
+
+      // Phân loại các gói ACTIVE còn hạn
+      const activePkgs = pkgs.filter(
+        (p) =>
+          p.status === customer_package_status_enum.ACTIVE &&
+          new Date(p.end_date) >= now,
+      );
+
+      let effectiveStatus: customer_package_status_enum =
+        customer_package_status_enum.ACTIVE;
+      let primaryPackage = firstItem;
+      let totalSessions = 0;
+      let remainingSessions = 0;
+      let startDateStr = firstItem.start_date.toISOString();
+      let endDateStr = firstItem.end_date.toISOString();
+      let additionalPackages: any[] = [];
+
+      if (activePkgs.length > 0) {
+        effectiveStatus = customer_package_status_enum.ACTIVE;
+        // Sắp xếp các gói active theo start_date tăng dần
+        const sortedActive = [...activePkgs].sort(
+          (a, b) =>
+            new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
+        );
+
+        // Ngày bắt đầu của gói active sớm nhất
+        startDateStr = sortedActive[0].start_date.toISOString();
+
+        // Ngày kết thúc của gói active xa nhất (ngày kết thúc toàn bộ chuỗi gia hạn)
+        const sortedByEnd = [...activePkgs].sort(
+          (a, b) =>
+            new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
+        );
+        endDateStr = sortedByEnd[0].end_date.toISOString();
+
+        // Gói đang diễn ra hiện tại (start_date <= now <= end_date) hoặc gói sớm nhất
+        const currentRunning =
+          activePkgs.find(
+            (p) =>
+              new Date(p.start_date) <= now && new Date(p.end_date) >= now,
+          ) || sortedActive[0];
+
+        primaryPackage = currentRunning;
+
+        // Cộng dồn toàn bộ số buổi tập của các gói active
+        totalSessions = activePkgs.reduce(
+          (sum, p) => sum + (p.total_sessions || 0),
+          0,
+        );
+        remainingSessions = activePkgs.reduce(
+          (sum, p) => sum + (p.remaining_sessions || 0),
+          0,
+        );
+
+        // Trích xuất các gói phụ còn lại
+        additionalPackages = activePkgs
+          .filter((p) => p.cpkg_id !== primaryPackage.cpkg_id)
+          .map((p) => ({
+            customerPackageId: p.cpkg_id,
+            packageId: p.packages.id,
+            packageName: p.packages.name,
+            totalSessions: p.total_sessions || 0,
+            remainingSessions: p.remaining_sessions || 0,
+            endDate: p.end_date.toISOString(),
+            status: p.status,
+          }));
+      } else {
+        // Học viên không có gói ACTIVE, lấy gói gần nhất theo end_date
+        const sortedLatest = [...pkgs].sort(
+          (a, b) =>
+            new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
+        );
+        primaryPackage = sortedLatest[0];
+        effectiveStatus = primaryPackage.status;
+        totalSessions = primaryPackage.total_sessions || 0;
+        remainingSessions = primaryPackage.remaining_sessions || 0;
+        startDateStr = primaryPackage.start_date.toISOString();
+        endDateStr = primaryPackage.end_date.toISOString();
+        additionalPackages = [];
+      }
+
+      const completed = Math.max(0, totalSessions - remainingSessions);
+      const progress =
+        totalSessions > 0
+          ? Math.min(100, Math.round((completed / totalSessions) * 100))
+          : 0;
+
+      // Tìm buổi tập hoàn thành gần nhất của học viên với HLV này
+      let lastSessionDate: string | null = null;
+      for (const p of pkgs) {
+        if (p.workout_sessions && p.workout_sessions.length > 0) {
+          const sessDate = p.workout_sessions[0].startTime;
+          if (
+            !lastSessionDate ||
+            new Date(sessDate).getTime() > new Date(lastSessionDate).getTime()
+          ) {
+            lastSessionDate = sessDate.toISOString();
+          }
+        }
+      }
+
+      aggregatedList.push({
+        id: customer.id,
+        customerPackageId: primaryPackage.cpkg_id,
+        customerId: customer.id,
+        fullName: customer.fullName,
+        customerCode: customer.customerCode,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+        packageId: primaryPackage.packages.id,
+        packageName: primaryPackage.packages.name,
+        totalSessions,
+        remainingSessions,
+        completedSessions: completed,
+        progressPercentage: progress,
+        startDate: startDateStr,
+        endDate: endDateStr,
+        status: effectiveStatus,
+        lastSessionDate,
+        latestWeight: customer.bodyMetrics[0]?.weightKg
+          ? Number(customer.bodyMetrics[0].weightKg)
+          : null,
+        additionalPackages:
+          additionalPackages.length > 0 ? additionalPackages : undefined,
+      });
+    }
+
+    // 5. Áp dụng bộ lọc trạng thái (status filter)
+    let filteredList = aggregatedList;
+    if (status && status !== 'ALL') {
+      filteredList = aggregatedList.filter((item) => {
+        if (status === 'ACTIVE') {
+          return item.status === customer_package_status_enum.ACTIVE;
+        }
+        if (status === 'COMPLETED') {
+          return (
+            item.status === customer_package_status_enum.ACTIVE &&
+            item.remainingSessions === 0
+          );
+        }
+        return item.status === status;
+      });
+    }
+
+    // 6. Sắp xếp ưu tiên: Học viên đang ACTIVE lên đầu, sau đó theo startDate mới nhất
+    return filteredList.sort((a, b) => {
       const aActive = a.status === customer_package_status_enum.ACTIVE ? 1 : 0;
       const bActive = b.status === customer_package_status_enum.ACTIVE ? 1 : 0;
       if (aActive !== bActive) {
         return bActive - aActive;
       }
-      return (
-        new Date(b.start_date).getTime() - new Date(a.start_date).getTime()
-      );
-    });
-
-    // 5. Chuẩn hóa dữ liệu trả về theo DTO (ẩn thông tin liên hệ nhạy cảm: phone, email, address)
-    return sorted.map((item): MyCustomerResponseDto => {
-      const total = item.total_sessions || 0;
-      const remaining = item.remaining_sessions || 0;
-      const completed = Math.max(0, total - remaining);
-      const progress =
-        total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
-
-      return {
-        id: item.cpkg_id,
-        customerPackageId: item.cpkg_id,
-        customerId: item.customers.id,
-        fullName: item.customers.fullName,
-        customerCode: item.customers.customerCode,
-        avatarUrl: item.customers.accounts?.avatarUrl || null,
-        packageId: item.packages.id,
-        packageName: item.packages.name,
-        totalSessions: total,
-        remainingSessions: remaining,
-        completedSessions: completed,
-        progressPercentage: progress,
-        startDate: item.start_date.toISOString(),
-        endDate: item.end_date.toISOString(),
-        status: item.status,
-        lastSessionDate: item.workout_sessions[0]?.startTime
-          ? item.workout_sessions[0].startTime.toISOString()
-          : null,
-        latestWeight: item.customers.bodyMetrics[0]?.weightKg
-          ? Number(item.customers.bodyMetrics[0].weightKg)
-          : null,
-      };
+      return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
     });
   }
 }

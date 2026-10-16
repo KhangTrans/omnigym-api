@@ -1,5 +1,49 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+export class AdditionalPackageDto {
+  @ApiProperty({
+    description: 'Mã hợp đồng gói tập phụ (UUID)',
+    example: 'a1b2c3d4-5678-90ab-cdef-1234567890ab',
+  })
+  customerPackageId: string;
+
+  @ApiProperty({
+    description: 'Mã định danh gói tập PT (UUID)',
+    example: 'f4e6a8d0-1234-5678-9abc-def012345678',
+  })
+  packageId: string;
+
+  @ApiProperty({
+    description: 'Tên gói huấn luyện cá nhân PT',
+    example: 'PT Kickboxing Cơ Bản - 12 Buổi',
+  })
+  packageName: string;
+
+  @ApiProperty({
+    description: 'Tổng số buổi tập theo hợp đồng',
+    example: 12,
+  })
+  totalSessions: number;
+
+  @ApiProperty({
+    description: 'Số buổi tập còn lại',
+    example: 12,
+  })
+  remainingSessions: number;
+
+  @ApiProperty({
+    description: 'Ngày dự kiến kết thúc hợp đồng huấn luyện',
+    example: '2026-12-30T00:00:00.000Z',
+  })
+  endDate: string;
+
+  @ApiProperty({
+    description: 'Trạng thái gói tập',
+    example: 'ACTIVE',
+  })
+  status: string;
+}
+
 export class MyCustomerResponseDto {
   @ApiProperty({
     description: 'Mã định danh duy nhất của dòng dữ liệu (Customer Package ID)',
@@ -105,4 +149,11 @@ export class MyCustomerResponseDto {
     example: 68.5,
   })
   latestWeight: number | null;
+
+  @ApiProperty({
+    description: 'Danh sách các gói tập bổ sung / nối tiếp đang có hiệu lực của học viên',
+    type: [AdditionalPackageDto],
+    required: false,
+  })
+  additionalPackages?: AdditionalPackageDto[];
 }

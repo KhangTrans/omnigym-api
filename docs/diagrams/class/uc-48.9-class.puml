@@ -1,0 +1,117 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- BOUNDARY / UI COMPONENTS ---
+class TrainerCustomerTrainingTab {
+    +customerId: string
+    +currentDate: Date
+    +viewMode: CalendarViewModeEnum
+    +activeFilter: string
+    +handleNextPeriod(): void
+    +handlePrevPeriod(): void
+    +handleToday(): void
+    +handleChangeViewMode(mode: CalendarViewModeEnum): void
+    +handleOpenAddSession(date: string): void
+}
+
+' --- CONTROLLER ---
+class WorkoutPlansController {
+    -workoutPlansService: WorkoutPlansService
+    +getCustomerTrainingCalendar(trainerId: string, customerId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+}
+
+' --- SERVICE ---
+class WorkoutPlansService {
+    -prisma: PrismaService
+    -logger: Logger
+    +getCustomerTrainingCalendar(trainerId: string, customerId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+    -formatDateToYMD(date: Date): string
+    -formatTimeToString(timeVal: any): string
+}
+
+' --- REPOSITORY / DATABASE SERVICE ---
+class PrismaService {
+    +customer: any
+    +workoutSession: any
+    +customerAvailability: any
+    +customer_packages: any
+    +workoutPlan: any
+}
+
+' --- DTOs ---
+class CustomerTrainingCalendarQueryDto {
+    +startDate?: string
+    +endDate?: string
+    +viewMode?: CalendarViewModeEnum
+}
+
+' --- ENUMS ---
+enum CalendarViewModeEnum {
+    ONE_WEEK
+    TWO_WEEKS
+    FOUR_WEEKS
+}
+
+enum session_status_enum {
+    SCHEDULED
+    COMPLETED
+    RESCHEDULED
+    CANCELLED
+}
+
+' --- MODELS / ORM ENTITIES ---
+class Customer {
+    +id: string
+    +fullName: string
+    +customerCode: string
+}
+
+class WorkoutSession {
+    +sess_id: string
+    +cpkg_id: string
+    +trn_id: string
+    +cus_id: string
+    +plan_id: string
+    +startTime: DateTime
+    +endTime: DateTime
+    +status: session_status_enum
+    +session_notes: string
+}
+
+class CustomerAvailability {
+    +cavail_id: string
+    +customerId: string
+    +dayOfWeek: number
+    +startTime: DateTime
+    +endTime: DateTime
+    +is_active: boolean
+}
+
+class CustomerPackage {
+    +cpkg_id: string
+    +cus_id: string
+    +trn_id: string
+    +total_sessions: number
+    +remaining_sessions: number
+    +start_date: Date
+    +end_date: Date
+}
+
+' --- RELATIONSHIPS ---
+TrainerCustomerTrainingTab ..> CustomerTrainingCalendarQueryDto : sends query
+TrainerCustomerTrainingTab --> WorkoutPlansController : calls HTTP GET
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansController ..> CustomerTrainingCalendarQueryDto : validates
+WorkoutPlansService --> PrismaService : queries
+
+PrismaService ..> Customer : finds
+PrismaService ..> WorkoutSession : finds many
+PrismaService ..> CustomerAvailability : finds many
+PrismaService ..> CustomerPackage : finds active
+WorkoutSession --> session_status_enum : status
+CustomerTrainingCalendarQueryDto --> CalendarViewModeEnum : uses
+
+@enduml

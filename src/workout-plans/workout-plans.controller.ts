@@ -29,6 +29,7 @@ import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
+import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -322,5 +323,49 @@ export class WorkoutPlansController {
       dto,
     );
   }
+
+  // =========================================================================
+  // UC-48.9: XEM LỊCH TẬP CỦA HỌC VIÊN (VIEW CUSTOMER TRAINING CALENDAR)
+  // Hiển thị dạng Bàn cờ lịch Calendar Grid theo tuần / 2 tuần / 4 tuần (Ảnh 7)
+  // =========================================================================
+
+  @Get('customers/:customerId/training-calendar')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem Bàn cờ lịch tập của học viên theo tuần (UC-48.9: Calendar Grid View)',
+    description:
+      'Truy xuất toàn bộ ca tập thực tế (WorkoutSession), khung giờ rảnh hàng tuần (CustomerAvailability), thông tin gói PT và giáo án đang áp dụng để render Bàn cờ lịch (Ảnh 7).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất dữ liệu lịch tập học viên thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy học viên tương ứng.',
+  })
+  async getCustomerTrainingCalendar(
+    @CurrentUser('sub') trainerId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query() query: CustomerTrainingCalendarQueryDto,
+  ) {
+    return this.workoutPlansService.getCustomerTrainingCalendar(
+      trainerId,
+      customerId,
+      query,
+    );
+  }
 }
+
 
