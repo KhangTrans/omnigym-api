@@ -90,6 +90,8 @@ deactivate Controller
 
 Boundary --> PT : 21. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
 deactivate Boundary
+
+ref over PT, Boundary, Controller, Service, Repo, DB : UC-48.3 Sub-sequence: Save & Activate AI Workout Plan
 deactivate PT
 
 @enduml
