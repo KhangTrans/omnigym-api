@@ -309,6 +309,86 @@ export class GymInfoService {
   }
 
   /**
+   * UC-52.2: View Gym Reviews Detail (Staff)
+   * BR-054: Giám sát nội dung chi tiết phản ánh của hội viên
+   * BR-087: Hiển thị chi tiết bản ghi đánh giá phòng gym từ CSDL
+   */
+  async getStaffGymReviewDetail(id: string) {
+    const review = await this.prisma.gym_reviews.findUnique({
+      where: { grev_id: id },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            gender: true,
+            dob: true,
+            address: true,
+            health_notes: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                email: true,
+                phone: true,
+                status: true,
+              },
+            },
+            customer_packages: {
+              where: {
+                status: 'ACTIVE',
+              },
+              include: {
+                packages: {
+                  select: {
+                    name: true,
+                    type: true,
+                  },
+                },
+              },
+              take: 1,
+            },
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01).');
+    }
+
+    const currentPackage = review.customers?.customer_packages?.[0];
+
+    return {
+      statusCode: 200,
+      message: 'Lấy thông tin chi tiết đánh giá phòng gym thành công.',
+      data: {
+        id: review.grev_id,
+        rating: review.rating,
+        comment: review.comment || '(Không có nhận xét chi tiết)',
+        replyComment: review.reply_comment || null,
+        createdAt: review.created_at.toISOString(),
+        formattedDate: new Date(review.created_at).toLocaleString('vi-VN'),
+        status: review.reply_comment ? 'Đã phản hồi' : 'Chờ phản hồi',
+        targetType: 'Phòng gym',
+        targetName: 'OmniGym Fitness & Yoga Center',
+        images: [] as string[], // Hỗ trợ mảng ảnh đính kèm (nếu có)
+        customer: {
+          id: review.customers?.id,
+          fullName: review.customers?.fullName || 'Hội viên OmniGym',
+          customerCode: review.customers?.customerCode || '',
+          email: review.customers?.accounts?.email || '',
+          phone: review.customers?.accounts?.phone || '',
+          avatarUrl: review.customers?.accounts?.avatarUrl || null,
+          gender: review.customers?.gender || null,
+          packageName: currentPackage?.packages?.name || 'Hội viên tiêu chuẩn',
+          packageType: currentPackage?.packages?.type || 'MEMBERSHIP',
+        },
+      },
+    };
+  }
+
+  /**
    * UC-17: Review Gym (Customer)
    * Kiểm duyệt từ ngữ thô tục / nội dung nhận xét, điều kiện gói tập và lịch sử check-in
    */

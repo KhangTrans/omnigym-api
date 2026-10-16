@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Param,
   Body,
   Query,
   UseGuards,
@@ -14,6 +15,7 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
+  ApiParam,
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { GymInfoService } from './gym-info.service';
@@ -76,6 +78,46 @@ export class GymInfoController {
   })
   async getStaffGymReviews(@Query() query: StaffGymReviewQueryDto) {
     return this.gymInfoService.getStaffGymReviews(query);
+  }
+
+  /**
+   * UC-52.2: View Gym Reviews Detail (Staff)
+   * BR-054: Giám sát nội dung chi tiết phản ánh của hội viên
+   * BR-087: Hiển thị chi tiết bản ghi đánh giá phòng gym từ CSDL
+   */
+  @Get('reviews/staff/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem chi tiết đánh giá phòng gym (UC-52.2: View Gym Reviews Detail - Staff)',
+    description:
+      'Nhân viên mở xem chi tiết một phản hồi cụ thể của khách hàng về phòng tập. Hệ thống hiển thị toàn bộ nội dung nhận xét, thông tin hội viên phản ánh và các hình ảnh đính kèm (nếu có).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của đánh giá (UUID)',
+    example: 'c1f8a840-7e14-4e2b-bb48-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy thông tin chi tiết đánh giá phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu Staff).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy đánh giá phòng gym trong hệ thống.',
+  })
+  async getStaffGymReviewDetail(@Param('id') id: string) {
+    return this.gymInfoService.getStaffGymReviewDetail(id);
   }
 
   /**
