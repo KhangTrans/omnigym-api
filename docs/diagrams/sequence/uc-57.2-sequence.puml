@@ -1,0 +1,111 @@
+@startuml uc_57_2_sequence
+title UC-57.2: View Total Revenue (Manager)
+
+actor "Manager" as Manager
+participant "TotalRevenuePage" as Boundary
+participant "PaymentController" as Controller
+participant "PaymentStatisticsQueryDto" as DTO
+participant "PaymentService" as Service
+participant ":PaymentRepository" as Repo
+database "Database" as DB
+
+Manager -> Boundary : 1. Select Time Range (e.g., THIS_QUARTER)
+activate Manager
+activate Boundary
+
+Boundary -> Boundary : 1.1. Set query parameters (timeRange)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 2. GET /api/payments/total-revenue?timeRange=THIS_QUARTER
+activate Controller
+
+Controller -> DTO : 3. new PaymentStatisticsQueryDto(query)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 4.1. Return Validation Error
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Manager : 4.3. Display Error Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getTotalRevenue(query)
+activate Service
+
+' 1. Resolve date range & previous period
+Service -> Service : 7. resolveDateRange(timeRange) -> [startDate, endDate, prevStart, prevEnd]
+activate Service
+deactivate Service
+
+' 2. Query transactions for current period
+Service -> Repo : 8. findTransactions(startDate, endDate, status IN ['PAID', 'REFUNDED'])
+activate Repo
+Repo -> DB : 9. SELECT * FROM payment_transactions JOIN customer_packages JOIN packages
+activate DB
+DB --> Repo : 10. Return Current Period Transactions
+deactivate DB
+Repo --> Service : 11. Return Transactions List
+deactivate Repo
+
+' 3. Query transactions for previous period (comparison)
+Service -> Repo : 12. findTransactions(prevStart, prevEnd, status = 'PAID')
+activate Repo
+Repo -> DB : 13. SELECT amount, type FROM payment_transactions ...
+activate DB
+DB --> Repo : 14. Return Previous Period Transactions
+deactivate DB
+Repo --> Service : 15. Return Previous Transactions
+deactivate Repo
+
+' 4. Aggregations & Calculations
+Service -> Service : 16. Aggregate Gross, Refunded & Net Revenue
+activate Service
+deactivate Service
+
+Service -> Service : 17. Split Revenue: MEMBERSHIP vs PT (amounts & contract counts)
+activate Service
+deactivate Service
+
+Service -> Service : 18. Build Continuous Timeline & Map Trend Points
+activate Service
+deactivate Service
+
+Service -> Service : 19. Compute Period Growth Rate (MoM / QoQ)
+activate Service
+deactivate Service
+
+Service -> Service : 20. Extract Top Selling Packages
+activate Service
+deactivate Service
+
+Service --> Controller : 21. Return TotalRevenueResponseDto
+deactivate Service
+
+Controller --> Boundary : 22. Return 200 OK JSON Response
+deactivate Controller
+
+Boundary -> Boundary : 23. Render KPI Cards, Stacked Area Chart, Donut Share & Top Packages
+activate Boundary
+deactivate Boundary
+
+Boundary --> Manager : 24. Display Complete Total Revenue Dashboard
+deactivate Boundary
+deactivate Manager
+
+opt [Manager Requests Financial Report Export]
+    Manager -> Boundary : 25. Click "Xuất Báo Cáo CSV"
+    activate Manager
+    activate Boundary
+    Boundary -> Boundary : 25.1. Generate CSV content with UTF-8 BOM ("\uFEFF")
+    Boundary --> Manager : 25.2. Download "OmniGym_Tong_Doanh_Thu_THIS_QUARTER.csv"
+    deactivate Boundary
+    deactivate Manager
+end
+
+@enduml
