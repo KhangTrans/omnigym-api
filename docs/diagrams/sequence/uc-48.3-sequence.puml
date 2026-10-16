@@ -7,6 +7,7 @@ participant "TrainerAiPlanController" as Controller
 participant "SuggestPlanAiDto" as DTO
 participant "TrainerAiPlanService" as Service
 participant "GoogleGenAI" as Gemini
+participant ":TrainerAiPlanRepository" as Repo
 database "Database" as DB
 
 PT -> Boundary : 1. Select Workout Goal, Duration & Click "AI Phân Tích & Sinh Giáo Án"
@@ -42,44 +43,52 @@ deactivate DTO
 Controller -> Service : 6. suggestPlanAi(trainerId, customerId, SuggestPlanAiDto)
 activate Service
 
-Service -> DB : 7. Fetch Customer Biometrics & InBody Profile
+Service -> Repo : 7. getCustomerBiometrics(customerId)
+activate Repo
+Repo -> DB : 8. Query Customer Biometrics & InBody Record
 activate DB
-DB --> Service : 8. Return Biometric Profile
+DB --> Repo : 9. Return Biometric Record
 deactivate DB
+Repo --> Service : 10. Return Biometric Profile
+deactivate Repo
 
-Service -> Service : 9. Calculate BMI, Age & Analyze Injury Guard (knee, spine, shoulder)
+Service -> Service : 11. Calculate BMI, Age & Analyze Injury Guard (knee, spine, shoulder)
 activate Service
 deactivate Service
 
-Service -> DB : 10. Fetch Available Exercise Catalog
+Service -> Repo : 12. getExerciseCatalog()
+activate Repo
+Repo -> DB : 13. Query Available Exercise Catalog
 activate DB
-DB --> Service : 11. Return Exercise Catalog
+DB --> Repo : 14. Return Exercise Records
 deactivate DB
+Repo --> Service : 15. Return Exercise Catalog
+deactivate Repo
 
-Service -> Service : 12. Build Structured AI Prompt with Constraints
+Service -> Service : 16. Build Structured AI Prompt with Constraints
 activate Service
 deactivate Service
 
-Service -> Gemini : 13. models.generateContent(prompt, model: "gemini-3.5-flash-lite")
+Service -> Gemini : 17. models.generateContent(prompt, model: "gemini-3.5-flash-lite")
 activate Gemini
 
 alt [Gemini AI Success]
-    Gemini --> Service : 14.1. Return Generated Plan (Strategy, Calories, Cautions, Schedule)
+    Gemini --> Service : 18.1. Return Generated Plan (Strategy, Calories, Cautions, Schedule)
 else [Gemini API Error / Timeout]
-    Gemini --> Service : 14.2. Return Error Response
-    Service -> Service : 14.3. Fallback to Internal Sports Science Heuristic Engine
+    Gemini --> Service : 18.2. Return Error Response
+    Service -> Service : 18.3. Fallback to Internal Sports Science Heuristic Engine
     activate Service
     deactivate Service
 end
 deactivate Gemini
 
-Service --> Controller : 15. Return SuggestedPlanAiResponseDto
+Service --> Controller : 19. Return SuggestedPlanAiResponseDto
 deactivate Service
 
-Controller --> Boundary : 16. Return 200 OK (SuggestedPlanAiResponseDto)
+Controller --> Boundary : 20. Return 200 OK (SuggestedPlanAiResponseDto)
 deactivate Controller
 
-Boundary --> PT : 17. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
+Boundary --> PT : 21. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
 deactivate Boundary
 deactivate PT
 

@@ -36,7 +36,7 @@ class TrainerAiPlanController <<Controller>> {
 
 ' --- SERVICES ---
 class TrainerAiPlanService <<Service>> {
-    _prisma: PrismaService
+    _aiPlanRepository: TrainerAiPlanRepository
     _configService: ConfigService
     _aiClient: GoogleGenAI
     suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
@@ -44,6 +44,15 @@ class TrainerAiPlanService <<Service>> {
     getAiPlanHistory(trainerId: string, customerId: string): Promise<any[]>
     generateSplitSchedule(daysPerWeek: number, goal: string, targetSets: number, targetReps: string, restSeconds: number, bodyWeightKg: number, availableExercises: any[], restrictedMuscleGroups: any): any[]
     filterExercises(availableExercises: any[], keywords: string[], fallbackName: string, muscleGroup: string): any[]
+}
+
+' --- REPOSITORIES ---
+class TrainerAiPlanRepository <<Repository>> {
+    _prisma: PrismaService
+    getCustomerBiometrics(customerId: string): Promise<any>
+    getExerciseCatalog(): Promise<any[]>
+    saveWorkoutPlanWithDetails(data: any, activateImmediately: boolean): Promise<any>
+    getWorkoutPlanHistory(customerId: string): Promise<any[]>
 }
 
 class GoogleGenAI <<External SDK>> {
@@ -133,6 +142,7 @@ class SavedPlanResponseDto <<DTO>> {
 TrainerCustomerAiPlanPage --> TrainerCustomerAiPlan
 TrainerCustomerAiPlan ..> TrainerAiPlanController : invokes POST /api/trainers/customers/:id/ai-suggest-plan
 TrainerAiPlanController --> TrainerAiPlanService : delegates
+TrainerAiPlanService --> TrainerAiPlanRepository : persists data
 TrainerAiPlanService --> GoogleGenAI : invokes Gemini AI SDK
 
 TrainerAiPlanController ..> SuggestPlanAiDto : validates

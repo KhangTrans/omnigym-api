@@ -6,6 +6,7 @@ participant "TrainerCustomerAiPlan" as Boundary
 participant "TrainerAiPlanController" as Controller
 participant "SaveAiWorkoutPlanDto" as DTO
 participant "TrainerAiPlanService" as Service
+participant ":TrainerAiPlanRepository" as Repo
 database "Database" as DB
 
 PT -> Boundary : 1. Click "Kích Hoạt Giáo Án Cho Học Viên" (or "Lưu Bản Nháp")
@@ -41,33 +42,39 @@ deactivate DTO
 Controller -> Service : 6. saveAiPlan(trainerId, customerId, SaveAiWorkoutPlanDto)
 activate Service
 
-Service -> DB : 7. Begin Database Transaction
+Service -> Repo : 7. saveWorkoutPlanWithDetails(planData, activateImmediately)
+activate Repo
+
+Repo -> DB : 8. Begin Database Transaction
 activate DB
 
 opt [activateImmediately == true]
-    Service -> DB : 8. Execute UPDATE workout_plans (Archive Active Plans)
-    DB --> Service : 9. Return Result
+    Repo -> DB : 9. Execute UPDATE workout_plans (Archive Active Plans)
+    DB --> Repo : 10. Return Result
 end
 
-Service -> DB : 10. Execute INSERT workout_plans
-DB --> Service : 11. Return Created Plan Record
+Repo -> DB : 11. Execute INSERT workout_plans
+DB --> Repo : 12. Return Created Plan Record
 
 loop [For each day and exercise in schedule]
-    Service -> DB : 12. Execute INSERT workout_plan_details
-    DB --> Service : 13. Return Created Detail Record
+    Repo -> DB : 13. Execute INSERT workout_plan_details
+    DB --> Repo : 14. Return Created Detail Record
 end
 
-Service -> DB : 14. Commit Database Transaction
-DB --> Service : 15. Return Transaction Success
+Repo -> DB : 15. Commit Database Transaction
+DB --> Repo : 16. Return Transaction Result
 deactivate DB
 
-Service --> Controller : 16. Return SavedPlanResponseDto
+Repo --> Service : 17. Return Saved Workout Plan Record
+deactivate Repo
+
+Service --> Controller : 18. Return SavedPlanResponseDto
 deactivate Service
 
-Controller --> Boundary : 17. Return 201 Created (SavedPlanResponseDto)
+Controller --> Boundary : 19. Return 201 Created (SavedPlanResponseDto)
 deactivate Controller
 
-Boundary --> PT : 18. Display Success Toast Notification
+Boundary --> PT : 20. Display Success Toast Notification
 deactivate Boundary
 deactivate PT
 
