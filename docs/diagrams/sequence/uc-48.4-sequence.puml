@@ -1,0 +1,133 @@
+@startuml
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam roundcorner 4
+skinparam sequenceMessageAlign center
+
+title UC-48.4: Assign & Schedule Workout Plan (Gán Giáo Án & Lên Lịch Tập Cho Học Viên)
+
+actor "Trainer" as Trainer
+participant "AssignPlanModal\n:Boundary" as UI
+participant "WorkoutPlansController\n:Boundary" as Controller
+participant "ScheduleSingleSessionDto\n:DTO" as DTO
+participant "WorkoutPlansService\n:Control" as Service
+participant "PrismaService\n:Repository" as Repo
+database "PostgreSQL Database\n:Database" as DB
+
+autonumber
+
+== 1. Khởi Tạo Và Xác Thực Dữ Liệu Lên Lịch ==
+Trainer -> UI : 1. Chọn ngày, chọn giáo án & slot rảnh -> Bấm "Xác nhận gán lịch"
+activate UI
+
+UI -> UI : 1.1. Validate form fields (customerId, planId, date, slot)
+opt Client Validation Failed
+    UI --> Trainer : 1.2. Hiển thị thông báo lỗi trên giao diện
+end
+
+UI -> Controller : 2. POST /api/workout-plans/schedule-single-session (payload)
+activate Controller
+
+Controller -> DTO : 2.1. new ScheduleSingleSessionDto(data)
+activate DTO
+DTO -> DTO : 2.2. validate()
+opt Invalid DTO (Missing / Malformed fields)
+    DTO --> Controller : 2.3. Return Validation Errors
+    Controller --> UI : 2.4. 400: Dữ liệu đầu vào không hợp lệ
+    UI --> Trainer : 2.5. Hiển thị lỗi xác thực dữ liệu
+end
+deactivate DTO
+
+Controller -> Service : 3. scheduleSingleSession(trainerId, dto)
+activate Service
+
+== 2. Kiểm Tra Nghiệp Vụ & Ràng Buộc Hợp Đồng PT (BR-105) ==
+Service -> Repo : 4. findWorkoutPlan(planId)
+activate Repo
+Repo -> DB : 4.1. Execute SELECT FROM workout_plans WHERE id = planId
+activate DB
+DB --> Repo : 4.2. Return Result
+deactivate DB
+Repo --> Service : 4.3. Return Plan / Null
+deactivate Repo
+
+opt Plan Not Found Or Not Owned By Trainer
+    Service --> Controller : 5. Throw 404/403 (Không tìm thấy hoặc không có quyền)
+    Controller --> UI : 5.1. 404/403 Error Response
+    UI --> Trainer : 5.2. Hiển thị thông báo lỗi giáo án
+end
+
+Service -> Repo : 6. findActivePtPackage(customerId, trainerId)
+activate Repo
+Repo -> DB : 6.1. Execute SELECT FROM customer_packages WHERE cus_id = customerId AND trn_id = trainerId AND status = 'ACTIVE'
+activate DB
+DB --> Repo : 6.2. Return Result
+deactivate DB
+Repo --> Service : 6.3. Return Package Record / Null
+deactivate Repo
+
+opt No Active Package Or Out of Sessions Or Expired (BR-105)
+    Service --> Controller : 7. Throw 400 Bad Request (Hết số buổi hoặc gói PT hết hạn)
+    Controller --> UI : 7.1. 400: Học viên không có gói PT hợp lệ hoặc đã hết số buổi
+    UI --> Trainer : 7.2. Hiển thị cảnh báo gói tập học viên
+end
+
+== 3. Chặn Trùng Lịch & Ngày Nghỉ Huấn Luyện Viên (BR-106) ==
+Service -> Repo : 8. checkTrainerDayOff(trainerId, targetDate, dayOfWeek)
+activate Repo
+Repo -> DB : 8.1. Execute SELECT FROM trainer_day_offs WHERE trn_id = trainerId AND status = 'APPROVED'
+activate DB
+DB --> Repo : 8.2. Return Result
+deactivate DB
+Repo --> Service : 8.3. Return DayOff Record / Null
+deactivate Repo
+
+opt Trùng ngày nghỉ của Huấn luyện viên
+    Service --> Controller : 9. Throw 400 Bad Request (Trùng ngày nghỉ của HLV)
+    Controller --> UI : 9.1. 400: Khung giờ trùng vào ngày nghỉ của HLV
+    UI --> Trainer : 9.2. Hiển thị cảnh báo ngày nghỉ
+end
+
+Service -> Repo : 10. checkSessionConflict(trainerId, startTime, endTime)
+activate Repo
+Repo -> DB : 10.1. Execute SELECT FROM workout_sessions WHERE trn_id = trainerId AND status IN ('SCHEDULED','RESCHEDULED') AND overlap
+activate DB
+DB --> Repo : 10.2. Return Result
+deactivate DB
+Repo --> Service : 10.3. Return Conflicting Session / Null
+deactivate Repo
+
+opt Trùng ca dạy khác của Huấn luyện viên
+    Service --> Controller : 11. Throw 400 Bad Request (HLV đã có ca dạy khác)
+    Controller --> UI : 11.1. 400: Trùng ca dạy khác của Huấn luyện viên
+    UI --> Trainer : 11.2. Hiển thị thông báo trùng ca dạy
+end
+
+== 4. Khởi Tạo Buổi Tập Thực Tế (Happy Path) ==
+Service -> Repo : 12. createWorkoutSessionTransaction(sessionData, messageData)
+activate Repo
+Repo -> DB : 12.1. Execute INSERT INTO workout_sessions (sess_id, cpkg_id, trn_id, cus_id, plan_id, start_time, end_time, status)
+activate DB
+DB --> Repo : 12.2. Return Result
+deactivate DB
+
+Repo -> DB : 12.3. Execute INSERT INTO messages (msg_id, cus_id, trn_id, content, sender_type)
+activate DB
+DB --> Repo : 12.4. Return Result
+deactivate DB
+
+Repo --> Service : 12.5. Return Created WorkoutSession
+deactivate Repo
+
+Service --> Controller : 13. Return Success Result & Created Session Info
+deactivate Service
+
+Controller --> UI : 14. 201 Created (Created Session Data)
+deactivate Controller
+
+UI --> Trainer : 15. Hiển thị ca tập mới trên Bàn cờ lịch & thông báo thành công
+deactivate UI
+
+@enduml

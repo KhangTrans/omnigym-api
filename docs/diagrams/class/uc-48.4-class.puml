@@ -1,0 +1,160 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+' --- BOUNDARY / UI COMPONENTS ---
+class AssignPlanModal {
+    +customerId: string
+    +selectedDate: string
+    +selectedPlanId: string
+    +selectedSlot: number
+    +handleSubmitSchedule(): Promise<void>
+    +handleSelectSlot(slotNumber: number): void
+    +closeModal(): void
+}
+
+' --- CONTROLLER ---
+class WorkoutPlansController {
+    -workoutPlansService: WorkoutPlansService
+    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<any>
+    +getSchedulePreview(trainerId: string, planId: string, query: PlanSchedulePreviewQueryDto): Promise<PlanSchedulePreviewResponseDto>
+    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<any>
+}
+
+' --- SERVICE ---
+class WorkoutPlansService {
+    -prisma: PrismaService
+    -logger: Logger
+    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<any>
+    +getSchedulePreview(trainerId: string, planId: string, query: PlanSchedulePreviewQueryDto): Promise<PlanSchedulePreviewResponseDto>
+    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<any>
+    -formatDateToYMD(date: Date): string
+    -formatTimeToString(timeVal: any): string
+}
+
+' --- REPOSITORY / DATABASE SERVICE ---
+class PrismaService {
+    +workoutPlan: any
+    +workout_plan_details: any
+    +customer_packages: any
+    +customerAvailability: any
+    +trainerDayOff: any
+    +workoutSession: any
+    +message: any
+    +$transaction(actions: Function): Promise<any>
+}
+
+' --- DTOs ---
+class ScheduleSingleSessionDto {
+    +customerId: string
+    +planId: string
+    +date: string
+    +slotNumber: number
+    +startTime: string
+    +endTime: string
+    +sessionNotes?: string
+}
+
+class PlanSchedulePreviewQueryDto {
+    +customerId: string
+    +startDate?: string
+}
+
+class AssignAndSchedulePlanDto {
+    +customerId: string
+    +startDate: string
+    +sessionSchedules: DaySlotScheduleItemDto[]
+    +generalNotes?: string
+}
+
+class DaySlotScheduleItemDto {
+    +dayOfWeek: number
+    +slotNumber: number
+    +startTime: string
+    +endTime: string
+}
+
+' --- MODELS / ORM ENTITIES ---
+class WorkoutPlan {
+    +id: string
+    +trainerId: string
+    +cus_id: string
+    +plan_name: string
+    +goal: string
+    +durationWeeks: number
+    +status: plan_status_enum
+}
+
+class WorkoutSession {
+    +sess_id: string
+    +cpkg_id: string
+    +trn_id: string
+    +cus_id: string
+    +plan_id: string
+    +startTime: DateTime
+    +endTime: DateTime
+    +status: session_status_enum
+    +session_notes: string
+}
+
+class CustomerPackage {
+    +cpkg_id: string
+    +cus_id: string
+    +trn_id: string
+    +status: customer_package_status_enum
+    +remaining_sessions: number
+    +total_sessions: number
+    +start_date: Date
+    +end_date: Date
+}
+
+class TrainerDayOff {
+    +tdo_id: string
+    +trainerId: string
+    +off_date: Date
+    +dayOfWeek: number
+    +status: dayoff_status_enum
+}
+
+' --- ENUMS ---
+enum session_status_enum {
+    SCHEDULED
+    COMPLETED
+    RESCHEDULED
+    CANCELLED
+}
+
+enum plan_status_enum {
+    DRAFT
+    ACTIVE
+    ARCHIVED
+}
+
+enum customer_package_status_enum {
+    PENDING
+    ACTIVE
+    EXPIRED
+    CANCELLED
+}
+
+' --- RELATIONSHIPS ---
+AssignPlanModal ..> ScheduleSingleSessionDto : submits
+AssignPlanModal --> WorkoutPlansController : calls HTTP POST
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansController ..> ScheduleSingleSessionDto : validates
+WorkoutPlansController ..> AssignAndSchedulePlanDto : validates
+WorkoutPlansService --> PrismaService : queries
+AssignAndSchedulePlanDto *-- DaySlotScheduleItemDto : contains
+
+PrismaService ..> WorkoutPlan : maps
+PrismaService ..> WorkoutSession : persists
+PrismaService ..> CustomerPackage : verifies
+PrismaService ..> TrainerDayOff : checks
+
+WorkoutSession --> session_status_enum : status
+WorkoutPlan --> plan_status_enum : status
+CustomerPackage --> customer_package_status_enum : status
+
+@enduml

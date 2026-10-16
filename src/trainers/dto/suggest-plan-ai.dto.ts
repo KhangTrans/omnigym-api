@@ -111,6 +111,16 @@ export class SuggestedExerciseDto {
 
   @ApiPropertyOptional({ description: 'Ghi chú kỹ thuật thực hiện' })
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Đường dẫn video thị phạm bài tập (Cloudinary / YouTube)',
+    example:
+      'https://res.cloudinary.com/dsom4uuux/video/upload/v1790698683/omnigym/exercises/videos/ozvjko3lsvi4livf0t81.mp4',
+  })
+  videoUrl?: string;
+
+  @ApiPropertyOptional({ description: 'Hướng dẫn kỹ thuật chi tiết bài tập' })
+  instruction?: string;
 }
 
 export class SuggestedDayScheduleDto {

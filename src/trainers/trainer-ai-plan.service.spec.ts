@@ -38,24 +38,28 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       name: 'Barbell Bench Press',
       muscle_group: 'Ngực',
       instruction: 'Đẩy ngực tạ đòn',
+      videoUrl: 'https://res.cloudinary.com/omnigym/video/upload/bench_press.mp4',
     },
     {
       id: 'ex-lat-pulldown',
       name: 'Lat Pulldown',
       muscle_group: 'Lưng',
       instruction: 'Kéo xô rộng tay',
+      videoUrl: 'https://res.cloudinary.com/omnigym/video/upload/lat_pulldown.mp4',
     },
     {
       id: 'ex-leg-press',
       name: 'Leg Press 45',
       muscle_group: 'Chân',
       instruction: 'Đạp đùi góc 45 độ',
+      videoUrl: 'https://res.cloudinary.com/omnigym/video/upload/leg_press.mp4',
     },
     {
       id: 'ex-shoulder-press',
       name: 'Dumbbell Shoulder Press',
       muscle_group: 'Vai',
       instruction: 'Đẩy vai tạ đơn',
+      videoUrl: 'https://res.cloudinary.com/omnigym/video/upload/shoulder_press.mp4',
     },
   ];
 
@@ -129,6 +133,12 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       expect(result.suggestedPlan.isAiGenerated).toBe(true);
       expect(result.suggestedPlan.schedule.length).toBe(4);
       expect(result.aiInsights.strategy).toContain('Tối ưu hóa đốt mỡ thâm hụt calo');
+      expect(result.suggestedPlan.schedule[0].exercises[0].videoUrl).toBe(
+        'https://res.cloudinary.com/omnigym/video/upload/bench_press.mp4',
+      );
+      expect(result.suggestedPlan.schedule[0].exercises[0].instruction).toBe(
+        'Đẩy ngực tạ đòn',
+      );
     });
 
     it('Scenario 2: Nên phát hiện tiền sử chấn thương khớp gối và cảnh báo giảm tải', async () => {
