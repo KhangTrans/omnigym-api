@@ -1,17 +1,14 @@
 @startuml uc_48_3_sequence
-title UC-48.3: Suggested Plan by AI & Save Workout Plan
+title UC-48.3: Suggested Plan by AI
 
 actor "Trainer" as PT
 participant "TrainerCustomerAiPlan" as Boundary
 participant "TrainerAiPlanController" as Controller
-participant "SuggestPlanAiDto" as SuggestDto
-participant "SaveAiWorkoutPlanDto" as SaveDto
+participant "SuggestPlanAiDto" as DTO
 participant "TrainerAiPlanService" as Service
 participant "GoogleGenAI" as Gemini
 participant ":TrainerAiPlanRepository" as Repo
 database "Database" as DB
-
-== Phase 1: AI Analysis & Workout Plan Suggestion ==
 
 PT -> Boundary : 1. Select Workout Goal, Duration & Click "AI Phân Tích & Sinh Giáo Án"
 activate PT
@@ -28,20 +25,20 @@ end
 Boundary -> Controller : 2. POST /api/trainers/customers/:customerId/ai-suggest-plan (SuggestPlanAiDto)
 activate Controller
 
-Controller -> SuggestDto : 3. new SuggestPlanAiDto(data)
-activate SuggestDto
-SuggestDto -> SuggestDto : 4. validate()
-activate SuggestDto
-deactivate SuggestDto
+Controller -> DTO : 3. new SuggestPlanAiDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
 
 opt [Invalid DTO]
-    SuggestDto --> Controller : 4.1. Return Validation Errors
+    DTO --> Controller : 4.1. Return Validation Errors
     Controller --> Boundary : 4.2. Return 400 Bad Request
     Boundary --> PT : 4.3. Display Input Validation Errors
 end
 
-SuggestDto --> Controller : 5. Return Validated DTO
-deactivate SuggestDto
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
 
 Controller -> Service : 6. suggestPlanAi(trainerId, customerId, SuggestPlanAiDto)
 activate Service
@@ -92,75 +89,6 @@ Controller --> Boundary : 20. Return 200 OK (SuggestedPlanAiResponseDto)
 deactivate Controller
 
 Boundary --> PT : 21. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
-deactivate Boundary
-
-== Phase 2: Save & Activate Workout Plan ==
-
-PT -> Boundary : 22. Click "Kích Hoạt Giáo Án Cho Học Viên" (or "Lưu Bản Nháp")
-activate Boundary
-
-Boundary -> Boundary : 22.1. Validate planName and non-empty schedule
-activate Boundary
-deactivate Boundary
-
-opt [Client Validation Failed]
-    Boundary --> PT : 22.2. Show validation error message
-end
-
-Boundary -> Controller : 23. POST /api/trainers/customers/:customerId/save-ai-plan (SaveAiWorkoutPlanDto)
-activate Controller
-
-Controller -> SaveDto : 24. new SaveAiWorkoutPlanDto(data)
-activate SaveDto
-SaveDto -> SaveDto : 25. validate()
-activate SaveDto
-deactivate SaveDto
-
-opt [Invalid DTO]
-    SaveDto --> Controller : 25.1. Return Validation Errors
-    Controller --> Boundary : 25.2. Return 400 Bad Request
-    Boundary --> PT : 25.3. Display Input Validation Errors
-end
-
-SaveDto --> Controller : 26. Return Validated DTO
-deactivate SaveDto
-
-Controller -> Service : 27. saveAiPlan(trainerId, customerId, SaveAiWorkoutPlanDto)
-activate Service
-
-Service -> Repo : 28. saveWorkoutPlanWithDetails(planData, activateImmediately)
-activate Repo
-
-Repo -> DB : 29. Begin Database Transaction
-activate DB
-
-opt [activateImmediately == true]
-    Repo -> DB : 30. Execute UPDATE workout_plans (Archive Active Plans)
-    DB --> Repo : 31. Return Result
-end
-
-Repo -> DB : 32. Execute INSERT workout_plans
-DB --> Repo : 33. Return Created Plan Record
-
-loop [For each day and exercise in schedule]
-    Repo -> DB : 34. Execute INSERT workout_plan_details
-    DB --> Repo : 35. Return Created Detail Record
-end
-
-Repo -> DB : 36. Commit Database Transaction
-DB --> Repo : 37. Return Transaction Result
-deactivate DB
-
-Repo --> Service : 38. Return Saved Workout Plan Record
-deactivate Repo
-
-Service --> Controller : 39. Return SavedPlanResponseDto
-deactivate Service
-
-Controller --> Boundary : 40. Return 201 Created (SavedPlanResponseDto)
-deactivate Controller
-
-Boundary --> PT : 41. Display Success Toast Notification
 deactivate Boundary
 deactivate PT
 
