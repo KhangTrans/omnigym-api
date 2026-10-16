@@ -38,6 +38,7 @@ import {
   GroupByInterval,
 } from './dto/payment-statistics-query.dto';
 import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
+import { TotalRevenueResponseDto } from './dto/total-revenue-response.dto';
 
 @Injectable()
 export class PaymentService {
@@ -1274,6 +1275,11 @@ export class PaymentService {
           999,
         );
         break;
+      case TimeRangePreset.THIS_QUARTER: {
+        const currentQuarter = Math.floor(now.getMonth() / 3);
+        startDate = new Date(now.getFullYear(), currentQuarter * 3, 1, 0, 0, 0, 0);
+        break;
+      }
       case TimeRangePreset.THIS_YEAR:
         startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
         break;
@@ -1767,6 +1773,423 @@ export class PaymentService {
       paymentMethodBreakdown,
       statusBreakdown,
       topPackages,
+    };
+  }
+
+  /**
+   * UC-57.2: Xem Báo Cáo Tổng Doanh Thu Phòng Tập (View Total Revenue)
+   * Tính toán chi tiết nguồn thu từ bán gói thẻ hội viên, doanh thu bán gói PT và xuất dữ liệu báo cáo tài chính.
+   */
+  async getTotalRevenue(
+    query: PaymentStatisticsQueryDto,
+  ): Promise<TotalRevenueResponseDto> {
+    const timeRange = query.timeRange || TimeRangePreset.LAST_30_DAYS;
+    const now = new Date();
+    let startDate: Date;
+    let endDate: Date = new Date(now);
+
+    switch (timeRange) {
+      case TimeRangePreset.TODAY:
+        startDate = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          0,
+          0,
+          0,
+          0,
+        );
+        break;
+      case TimeRangePreset.LAST_7_DAYS:
+        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case TimeRangePreset.LAST_30_DAYS:
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        break;
+      case TimeRangePreset.THIS_MONTH:
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+        break;
+      case TimeRangePreset.LAST_MONTH:
+        startDate = new Date(
+          now.getFullYear(),
+          now.getMonth() - 1,
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
+        endDate = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          0,
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      case TimeRangePreset.THIS_QUARTER: {
+        const currentQuarter = Math.floor(now.getMonth() / 3);
+        startDate = new Date(now.getFullYear(), currentQuarter * 3, 1, 0, 0, 0, 0);
+        break;
+      }
+      case TimeRangePreset.THIS_YEAR:
+        startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+        break;
+      case TimeRangePreset.CUSTOM:
+        if (!query.startDate) {
+          throw new BadRequestException(
+            'Vui lòng chọn ngày bắt đầu (startDate) khi chọn khoảng thời gian tùy chỉnh.',
+          );
+        }
+        startDate = new Date(query.startDate);
+        if (isNaN(startDate.getTime())) {
+          throw new BadRequestException('Ngày bắt đầu không đúng định dạng.');
+        }
+        startDate.setHours(0, 0, 0, 0);
+        if (query.endDate) {
+          endDate = new Date(query.endDate);
+          if (isNaN(endDate.getTime())) {
+            throw new BadRequestException('Ngày kết thúc không đúng định dạng.');
+          }
+          endDate.setHours(23, 59, 59, 999);
+        }
+        if (startDate.getTime() > endDate.getTime()) {
+          throw new BadRequestException(
+            'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+          );
+        }
+        break;
+      default:
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+
+    const durationMs = Math.max(
+      endDate.getTime() - startDate.getTime(),
+      24 * 60 * 60 * 1000,
+    );
+    const durationDays = durationMs / (1000 * 60 * 60 * 24);
+
+    let groupBy = query.groupBy;
+    if (!groupBy) {
+      if (durationDays <= 31) {
+        groupBy = GroupByInterval.DAY;
+      } else if (durationDays <= 90) {
+        groupBy = GroupByInterval.WEEK;
+      } else {
+        groupBy = GroupByInterval.MONTH;
+      }
+    }
+
+    const previousEndDate = new Date(startDate.getTime());
+    const previousStartDate = new Date(previousEndDate.getTime() - durationMs);
+
+    const whereCondition: Prisma.PaymentTransactionWhereInput = {
+      payment_time: {
+        gte: startDate,
+        lte: endDate,
+      },
+    };
+
+    const [currentTransactions, previousTransactions] = await Promise.all([
+      this.prisma.paymentTransaction.findMany({
+        where: whereCondition,
+        include: {
+          customer_packages: {
+            include: {
+              packages: true,
+              customers: true,
+            },
+          },
+        },
+        orderBy: { payment_time: 'asc' },
+      }),
+      this.prisma.paymentTransaction.findMany({
+        where: {
+          payment_time: {
+            gte: previousStartDate,
+            lte: previousEndDate,
+          },
+        },
+        include: {
+          customer_packages: {
+            include: {
+              packages: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    // 1. Phân loại và tổng hợp doanh thu theo 2 nguồn thu cốt lõi: Gói Thẻ Hội Viên vs Gói PT
+    let grossRevenue = 0;
+    let totalRefunded = 0;
+    let membershipRevenue = 0;
+    let membershipTransactions = 0;
+    let ptRevenue = 0;
+    let ptTransactions = 0;
+    let totalPaidTransactions = 0;
+
+    const packageSalesMap = new Map<
+      string,
+      {
+        packageId: string;
+        packageName: string;
+        packageType: string;
+        unitsSold: number;
+        totalRevenue: number;
+      }
+    >();
+
+    for (const tx of currentTransactions) {
+      const amount = Number(tx.amount);
+      if (tx.status === payment_status_enum.PAID) {
+        grossRevenue += amount;
+        totalPaidTransactions++;
+        const pkg = tx.customer_packages?.packages;
+        const pkgType = pkg?.type;
+
+        if (pkgType === package_type_enum.PT) {
+          ptRevenue += amount;
+          ptTransactions++;
+        } else {
+          membershipRevenue += amount;
+          membershipTransactions++;
+        }
+
+        if (pkg) {
+          const existing = packageSalesMap.get(pkg.id) || {
+            packageId: pkg.id,
+            packageName: pkg.name,
+            packageType: pkg.type === package_type_enum.PT ? 'PT' : 'MEMBERSHIP',
+            unitsSold: 0,
+            totalRevenue: 0,
+          };
+          existing.unitsSold++;
+          existing.totalRevenue += amount;
+          packageSalesMap.set(pkg.id, existing);
+        }
+      } else if (tx.status === payment_status_enum.REFUNDED) {
+        totalRefunded += amount;
+      }
+    }
+
+    const netRevenue = grossRevenue - totalRefunded;
+    const membershipPercentage =
+      grossRevenue > 0
+        ? Number(((membershipRevenue / grossRevenue) * 100).toFixed(1))
+        : 0;
+    const ptPercentage =
+      grossRevenue > 0
+        ? Number(((ptRevenue / grossRevenue) * 100).toFixed(1))
+        : 0;
+    const averageOrderValue =
+      totalPaidTransactions > 0
+        ? Math.round(grossRevenue / totalPaidTransactions)
+        : 0;
+
+    // 2. Tính toán kỳ trước & Tỷ lệ tăng trưởng (Growth Rates)
+    let prevGross = 0;
+    let prevRefunded = 0;
+    let prevMembershipRevenue = 0;
+    let prevPtRevenue = 0;
+
+    for (const tx of previousTransactions) {
+      const amount = Number(tx.amount);
+      if (tx.status === payment_status_enum.PAID) {
+        prevGross += amount;
+        const pkgType = tx.customer_packages?.packages?.type;
+        if (pkgType === package_type_enum.PT) {
+          prevPtRevenue += amount;
+        } else {
+          prevMembershipRevenue += amount;
+        }
+      } else if (tx.status === payment_status_enum.REFUNDED) {
+        prevRefunded += amount;
+      }
+    }
+
+    const prevNet = prevGross - prevRefunded;
+
+    const calculateGrowth = (current: number, previous: number): number | null => {
+      if (previous > 0) {
+        return Number((((current - previous) / previous) * 100).toFixed(1));
+      } else if (previous === 0 && current > 0) {
+        return 100;
+      } else if (previous === 0 && current === 0) {
+        return 0;
+      }
+      return null;
+    };
+
+    const periodGrowthRate = calculateGrowth(netRevenue, prevNet);
+    const membershipGrowthRate = calculateGrowth(
+      membershipRevenue,
+      prevMembershipRevenue,
+    );
+    const ptGrowthRate = calculateGrowth(ptRevenue, prevPtRevenue);
+
+    // 3. Xây dựng trục thời gian và biểu đồ xu hướng phân tách nguồn thu (Trend)
+    const formatKey = (d: Date, mode: GroupByInterval) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const date = String(d.getDate()).padStart(2, '0');
+      if (mode === GroupByInterval.DAY) {
+        return { key: `${y}-${m}-${date}`, label: `${date}/${m}` };
+      } else if (mode === GroupByInterval.WEEK) {
+        const firstDayOfYear = new Date(y, 0, 1);
+        const pastDaysOfYear =
+          (d.getTime() - firstDayOfYear.getTime()) / 86400000;
+        const weekNum = Math.ceil(
+          (pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7,
+        );
+        return {
+          key: `${y}-W${String(weekNum).padStart(2, '0')}`,
+          label: `Tuần ${weekNum}`,
+        };
+      } else {
+        return { key: `${y}-${m}`, label: `T${m}/${y}` };
+      }
+    };
+
+    const trendMap = new Map<
+      string,
+      {
+        label: string;
+        membershipRevenue: number;
+        ptRevenue: number;
+        grossRevenue: number;
+        refunded: number;
+        netRevenue: number;
+        transactionCount: number;
+      }
+    >();
+
+    const cursor = new Date(startDate);
+    while (cursor <= endDate) {
+      const { key, label } = formatKey(cursor, groupBy);
+      if (!trendMap.has(key)) {
+        trendMap.set(key, {
+          label,
+          membershipRevenue: 0,
+          ptRevenue: 0,
+          grossRevenue: 0,
+          refunded: 0,
+          netRevenue: 0,
+          transactionCount: 0,
+        });
+      }
+      if (groupBy === GroupByInterval.DAY) {
+        cursor.setDate(cursor.getDate() + 1);
+      } else if (groupBy === GroupByInterval.WEEK) {
+        cursor.setDate(cursor.getDate() + 7);
+      } else {
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+    }
+
+    for (const tx of currentTransactions) {
+      const { key, label } = formatKey(new Date(tx.payment_time), groupBy);
+      let point = trendMap.get(key);
+      if (!point) {
+        point = {
+          label,
+          membershipRevenue: 0,
+          ptRevenue: 0,
+          grossRevenue: 0,
+          refunded: 0,
+          netRevenue: 0,
+          transactionCount: 0,
+        };
+        trendMap.set(key, point);
+      }
+      const amount = Number(tx.amount);
+      if (tx.status === payment_status_enum.PAID) {
+        point.grossRevenue += amount;
+        point.netRevenue += amount;
+        point.transactionCount++;
+        const pkgType = tx.customer_packages?.packages?.type;
+        if (pkgType === package_type_enum.PT) {
+          point.ptRevenue += amount;
+        } else {
+          point.membershipRevenue += amount;
+        }
+      } else if (tx.status === payment_status_enum.REFUNDED) {
+        point.refunded += amount;
+        point.netRevenue -= amount;
+      }
+    }
+
+    const trend = Array.from(trendMap.entries()).map(([period, data]) => ({
+      period,
+      label: data.label,
+      membershipRevenue: data.membershipRevenue,
+      ptRevenue: data.ptRevenue,
+      grossRevenue: data.grossRevenue,
+      refunded: data.refunded,
+      netRevenue: data.netRevenue,
+      transactionCount: data.transactionCount,
+    }));
+
+    // 4. Phân bổ cơ cấu nguồn thu
+    const revenueBySource = [
+      {
+        type: 'MEMBERSHIP',
+        typeName: 'Gói Thẻ Hội Viên',
+        revenue: membershipRevenue,
+        percentage: membershipPercentage,
+        transactionCount: membershipTransactions,
+      },
+      {
+        type: 'PT',
+        typeName: 'Gói Huấn Luyện Viên (PT)',
+        revenue: ptRevenue,
+        percentage: ptPercentage,
+        transactionCount: ptTransactions,
+      },
+    ];
+
+    // 5. Top gói tập đóng góp doanh thu lớn nhất
+    const topRevenuePackages = Array.from(packageSalesMap.values())
+      .map((item) => ({
+        ...item,
+        percentage:
+          grossRevenue > 0
+            ? Number(((item.totalRevenue / grossRevenue) * 100).toFixed(1))
+            : 0,
+      }))
+      .sort((a, b) => b.totalRevenue - a.totalRevenue)
+      .slice(0, 5);
+
+    return {
+      timeRangeInfo: {
+        timeRange,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        groupBy,
+        previousStartDate: previousStartDate.toISOString(),
+        previousEndDate: previousEndDate.toISOString(),
+      },
+      summary: {
+        grossRevenue,
+        netRevenue,
+        totalRefunded,
+        membershipRevenue,
+        membershipTransactions,
+        membershipPercentage,
+        ptRevenue,
+        ptTransactions,
+        ptPercentage,
+        totalPaidTransactions,
+        periodGrowthRate,
+        membershipGrowthRate,
+        ptGrowthRate,
+        averageOrderValue,
+      },
+      trend,
+      revenueBySource,
+      topRevenuePackages,
     };
   }
 }

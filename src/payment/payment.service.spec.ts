@@ -408,4 +408,111 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
       expect(res.trend.length).toBeGreaterThan(0);
     });
   });
+
+  describe('getTotalRevenue (UC-57.2: View Total Revenue)', () => {
+    it('Scenario 1: should calculate total revenue with membership vs PT breakdown and growth', async () => {
+      const mockCurrent = [
+        {
+          pay_id: 'pay-1',
+          amount: 5000000,
+          status: payment_status_enum.PAID,
+          payment_time: new Date('2026-10-05T10:00:00Z'),
+          customer_packages: {
+            packages: {
+              id: 'pkg-1',
+              name: 'Gói Hội Viên Tháng',
+              type: package_type_enum.MEMBERSHIP,
+            },
+          },
+        },
+        {
+          pay_id: 'pay-2',
+          amount: 10000000,
+          status: payment_status_enum.PAID,
+          payment_time: new Date('2026-10-08T15:00:00Z'),
+          customer_packages: {
+            packages: {
+              id: 'pkg-2',
+              name: 'Gói PT 20 Buổi',
+              type: package_type_enum.PT,
+            },
+          },
+        },
+        {
+          pay_id: 'pay-3',
+          amount: 1000000,
+          status: payment_status_enum.REFUNDED,
+          payment_time: new Date('2026-10-10T12:00:00Z'),
+          customer_packages: {
+            packages: {
+              id: 'pkg-1',
+              name: 'Gói Hội Viên Tháng',
+              type: package_type_enum.MEMBERSHIP,
+            },
+          },
+        },
+      ];
+
+      const mockPrevious = [
+        {
+          pay_id: 'prev-1',
+          amount: 10000000,
+          status: payment_status_enum.PAID,
+          payment_time: new Date('2026-09-05T10:00:00Z'),
+          customer_packages: {
+            packages: {
+              id: 'pkg-1',
+              name: 'Gói Hội Viên Tháng',
+              type: package_type_enum.MEMBERSHIP,
+            },
+          },
+        },
+      ];
+
+      mockPrismaService.paymentTransaction.findMany
+        .mockResolvedValueOnce(mockCurrent)
+        .mockResolvedValueOnce(mockPrevious);
+
+      const res = await service.getTotalRevenue({
+        timeRange: 'THIS_MONTH' as any,
+      });
+
+      expect(res.summary.grossRevenue).toBe(15000000);
+      expect(res.summary.netRevenue).toBe(14000000); // 15m - 1m refunded
+      expect(res.summary.totalRefunded).toBe(1000000);
+      expect(res.summary.membershipRevenue).toBe(5000000);
+      expect(res.summary.membershipTransactions).toBe(1);
+      expect(res.summary.ptRevenue).toBe(10000000);
+      expect(res.summary.ptTransactions).toBe(1);
+      expect(res.summary.totalPaidTransactions).toBe(2);
+      expect(res.summary.membershipPercentage).toBe(33.3);
+      expect(res.summary.ptPercentage).toBe(66.7);
+      expect(res.summary.periodGrowthRate).toBe(40); // (14m - 10m) / 10m = +40%
+      expect(res.topRevenuePackages.length).toBe(2);
+      expect(res.revenueBySource.length).toBe(2);
+      expect(res.trend.length).toBeGreaterThan(0);
+    });
+
+    it('Scenario 2: should handle THIS_QUARTER preset and custom range validation', async () => {
+      mockPrismaService.paymentTransaction.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+
+      const res = await service.getTotalRevenue({
+        timeRange: 'THIS_QUARTER' as any,
+      });
+
+      expect(res.timeRangeInfo.timeRange).toBe('THIS_QUARTER');
+      expect(res.summary.grossRevenue).toBe(0);
+      expect(res.summary.netRevenue).toBe(0);
+
+      await expect(
+        service.getTotalRevenue({
+          timeRange: 'CUSTOM' as any,
+          startDate: '2026-12-01',
+          endDate: '2026-11-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
 });
