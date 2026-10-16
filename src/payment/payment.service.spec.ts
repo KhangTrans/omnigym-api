@@ -118,6 +118,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
         count: 0,
       });
       mockPrismaService.customer_packages.findMany
+        .mockResolvedValueOnce([]) // for pending sync query
         .mockResolvedValueOnce(mockPackages) // for filtered query
         .mockResolvedValueOnce(mockPackages); // for allUserPackages summary
 
@@ -174,6 +175,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
         count: 1,
       });
       mockPrismaService.customer_packages.findMany
+        .mockResolvedValueOnce([]) // for pending sync query
         .mockResolvedValueOnce(mockPackages)
         .mockResolvedValueOnce(mockPackages);
 
@@ -184,6 +186,226 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
       );
       expect(res.data.packages[0].isExpired).toBe(true);
       expect(res.data.packages[0].daysRemaining).toBe(0);
+    });
+  });
+
+  describe('UC-57.1: View Payment Statistics (getPaymentStatistics)', () => {
+    it('Scenario 1: should return complete payment statistics for default 30 days preset', async () => {
+      const now = new Date();
+      const txDate1 = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+      const txDate2 = new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000);
+      const txDate3 = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+
+      const mockCurrentTransactions = [
+        {
+          pay_id: 'tx-1',
+          invoice_code: 'INV-1001',
+          amount: 10000000,
+          payment_method: payment_method_enum.PAYOS,
+          status: payment_status_enum.PAID,
+          payment_time: txDate1,
+          customer_packages: {
+            packages: {
+              id: 'pkg-1',
+              name: 'Gói Diamond 12 Tháng',
+              type: package_type_enum.MEMBERSHIP,
+              price: 10000000,
+            },
+            customers: { id: 'cus-1', fullName: 'Nguyen Van A' },
+          },
+        },
+        {
+          pay_id: 'tx-2',
+          invoice_code: 'INV-1002',
+          amount: 5000000,
+          payment_method: payment_method_enum.VNPAY,
+          status: payment_status_enum.PAID,
+          payment_time: txDate2,
+          customer_packages: {
+            packages: {
+              id: 'pkg-2',
+              name: 'Gói PT 12 Buổi',
+              type: package_type_enum.PT,
+              price: 5000000,
+            },
+            customers: { id: 'cus-2', fullName: 'Tran Thi B' },
+          },
+        },
+        {
+          pay_id: 'tx-3',
+          invoice_code: 'INV-1003',
+          amount: 3000000,
+          payment_method: payment_method_enum.CASH,
+          status: payment_status_enum.PAID,
+          payment_time: txDate3,
+          customer_packages: {
+            packages: {
+              id: 'pkg-3',
+              name: 'Gói Classic 3 Tháng',
+              type: package_type_enum.MEMBERSHIP,
+              price: 3000000,
+            },
+            customers: { id: 'cus-3', fullName: 'Le Van C' },
+          },
+        },
+        {
+          pay_id: 'tx-4',
+          invoice_code: 'INV-1004',
+          amount: 2000000,
+          payment_method: payment_method_enum.PAYOS,
+          status: payment_status_enum.REFUNDED,
+          payment_time: txDate1,
+          refund_reason: 'Khách đổi lịch công tác',
+          customer_packages: {
+            packages: {
+              id: 'pkg-3',
+              name: 'Gói Classic 3 Tháng',
+              type: package_type_enum.MEMBERSHIP,
+              price: 3000000,
+            },
+            customers: { id: 'cus-4', fullName: 'Pham Van D' },
+          },
+        },
+        {
+          pay_id: 'tx-5',
+          invoice_code: 'INV-1005',
+          amount: 4000000,
+          payment_method: payment_method_enum.PAYOS,
+          status: payment_status_enum.PENDING,
+          payment_time: txDate1,
+          customer_packages: null,
+        },
+      ];
+
+      const mockPreviousTransactions = [
+        {
+          amount: 12000000,
+          status: payment_status_enum.PAID,
+        },
+      ];
+
+      mockPrismaService.paymentTransaction.findMany
+        .mockResolvedValueOnce(mockCurrentTransactions)
+        .mockResolvedValueOnce(mockPreviousTransactions);
+
+      const res = await service.getPaymentStatistics({});
+
+      expect(res.success).toBe(true);
+      expect(res.summary).toBeDefined();
+
+      // Kiểm tra KPI tài chính
+      expect(res.summary.grossRevenue).toBe(18000000); // 10m + 5m + 3m
+      expect(res.summary.totalRefunded).toBe(2000000);
+      expect(res.summary.netCashFlow).toBe(16000000); // 18m - 2m
+      expect(res.summary.totalPaidTransactions).toBe(3);
+      expect(res.summary.refundedTransactions).toBe(1);
+      expect(res.summary.pendingTransactions).toBe(1);
+      expect(res.summary.averageOrderValue).toBe(6000000); // 18m / 3
+
+      // Kiểm tra tỷ lệ không tiền mặt (PayOS: 10m, VNPay: 5m -> 15m / 18m = 83.3%)
+      expect(res.summary.cashlessRatio).toBe(83.3);
+
+      // Tăng trưởng so với kỳ trước: (16m - 12m) / 12m * 100 = 33.3%
+      expect(res.summary.periodGrowthRate).toBe(33.3);
+
+      // Kiểm tra cơ cấu nguồn thu (Membership: 13m = 72.2%, PT: 5m = 27.8%)
+      expect(res.revenueBySource).toHaveLength(2);
+      const membershipSource = res.revenueBySource.find(
+        (s) => s.type === 'MEMBERSHIP',
+      );
+      const ptSource = res.revenueBySource.find((s) => s.type === 'PT');
+      expect(membershipSource?.revenue).toBe(13000000);
+      expect(membershipSource?.percentage).toBe(72.2);
+      expect(ptSource?.revenue).toBe(5000000);
+      expect(ptSource?.percentage).toBe(27.8);
+
+      // Kiểm tra phân tích hình thức thanh toán & cơ cấu trạng thái
+      expect(res.paymentMethodBreakdown).toHaveLength(3);
+      const payos = res.paymentMethodBreakdown.find((m) => m.method === 'PAYOS');
+      expect(payos?.revenue).toBe(10000000);
+      expect(payos?.percentage).toBe(55.6);
+
+      // Kiểm tra tỷ lệ chuyển đổi và phân bổ trạng thái đơn hàng (PAID, PENDING, REFUNDED)
+      expect(res.summary.conversionRate).toBe(60);
+      expect(res.summary.pendingRevenue).toBe(4000000);
+      expect(res.statusBreakdown).toBeDefined();
+      expect(res.statusBreakdown).toHaveLength(3);
+      const paidStatus = res.statusBreakdown?.find((s) => s.status === 'PAID');
+      const pendingStatus = res.statusBreakdown?.find((s) => s.status === 'PENDING');
+      expect(paidStatus?.transactionCount).toBe(3);
+      expect(paidStatus?.percentage).toBe(60);
+      expect(pendingStatus?.transactionCount).toBe(1);
+      expect(pendingStatus?.revenue).toBe(4000000);
+      expect(pendingStatus?.percentage).toBe(20);
+
+      // Kiểm tra xếp hạng gói tập
+      expect(res.topPackages.length).toBeGreaterThan(0);
+      expect(res.topPackages[0].packageName).toBe('Gói Diamond 12 Tháng');
+      expect(res.topPackages[0].totalRevenue).toBe(10000000);
+
+      // Kiểm tra mốc xu hướng biểu đồ
+      expect(res.trend.length).toBeGreaterThan(0);
+    });
+
+    it('Scenario 2: should apply packageType and paymentMethod filters to Prisma query', async () => {
+      mockPrismaService.paymentTransaction.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+
+      await service.getPaymentStatistics({
+        packageType: 'PT',
+        paymentMethod: 'PAYOS',
+      });
+
+      expect(mockPrismaService.paymentTransaction.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            payment_method: payment_method_enum.PAYOS,
+            customer_packages: {
+              packages: {
+                type: package_type_enum.PT,
+              },
+            },
+          }),
+        }),
+      );
+    });
+
+    it('Scenario 3: should throw BadRequestException when custom range has startDate > endDate', async () => {
+      await expect(
+        service.getPaymentStatistics({
+          timeRange: 'CUSTOM' as any,
+          startDate: '2026-10-25',
+          endDate: '2026-10-10',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Scenario 4: should throw BadRequestException when custom range lacks startDate', async () => {
+      await expect(
+        service.getPaymentStatistics({
+          timeRange: 'CUSTOM' as any,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Scenario 5: should handle empty transaction period gracefully without division by zero', async () => {
+      mockPrismaService.paymentTransaction.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([]);
+
+      const res = await service.getPaymentStatistics({});
+
+      expect(res.success).toBe(true);
+      expect(res.summary.grossRevenue).toBe(0);
+      expect(res.summary.netCashFlow).toBe(0);
+      expect(res.summary.totalRefunded).toBe(0);
+      expect(res.summary.totalPaidTransactions).toBe(0);
+      expect(res.summary.averageOrderValue).toBe(0);
+      expect(res.summary.cashlessRatio).toBe(0);
+      expect(res.summary.periodGrowthRate).toBe(0);
+      expect(res.topPackages).toEqual([]);
+      expect(res.trend.length).toBeGreaterThan(0);
     });
   });
 });

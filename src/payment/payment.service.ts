@@ -32,6 +32,12 @@ import {
   PaymentTransactionItemDto,
 } from './dto/payment-list-response.dto';
 import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
+import {
+  PaymentStatisticsQueryDto,
+  TimeRangePreset,
+  GroupByInterval,
+} from './dto/payment-statistics-query.dto';
+import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
 
 @Injectable()
 export class PaymentService {
@@ -887,12 +893,13 @@ export class PaymentService {
       },
     });
 
-    const activePackages = allUserPackages.filter(
+    const userPackagesList = allUserPackages || [];
+    const activePackages = userPackagesList.filter(
       (p) => p.status === customer_package_status_enum.ACTIVE,
     );
 
-    const totalSpent = allUserPackages.reduce((sum, p) => {
-      const paidTx = p.payment_transactions.find(
+    const totalSpent = userPackagesList.reduce((sum, p) => {
+      const paidTx = (p.payment_transactions || []).find(
         (t) => t.status === payment_status_enum.PAID,
       );
       return sum + (paidTx ? Number(paidTx.amount) : 0);
@@ -903,7 +910,7 @@ export class PaymentService {
       .reduce((sum, p) => sum + p.remaining_sessions, 0);
 
     const summary = {
-      totalPurchased: allUserPackages.length,
+      totalPurchased: userPackagesList.length,
       activeCount: activePackages.length,
       hasActiveMembership: activePackages.some(
         (p) => p.packages.type === package_type_enum.MEMBERSHIP,
@@ -1213,4 +1220,554 @@ export class PaymentService {
       trainerPhone: trainer?.accounts?.phone || null,
     };
   }
+
+  /**
+   * UC-57.1: Xem biểu đồ thống kê cơ cấu các nguồn thu & phân tích xu hướng dòng tiền
+   * View Payment Statistics
+   */
+  async getPaymentStatistics(
+    query: PaymentStatisticsQueryDto,
+  ): Promise<PaymentStatisticsResponseDto> {
+    const timeRange = query.timeRange || TimeRangePreset.LAST_30_DAYS;
+    const now = new Date();
+    let startDate: Date;
+    let endDate: Date = new Date(now);
+
+    switch (timeRange) {
+      case TimeRangePreset.TODAY:
+        startDate = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          0,
+          0,
+          0,
+          0,
+        );
+        break;
+      case TimeRangePreset.LAST_7_DAYS:
+        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        break;
+      case TimeRangePreset.LAST_30_DAYS:
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        break;
+      case TimeRangePreset.THIS_MONTH:
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+        break;
+      case TimeRangePreset.LAST_MONTH:
+        startDate = new Date(
+          now.getFullYear(),
+          now.getMonth() - 1,
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
+        endDate = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          0,
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      case TimeRangePreset.THIS_YEAR:
+        startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+        break;
+      case TimeRangePreset.CUSTOM:
+        if (!query.startDate) {
+          throw new BadRequestException(
+            'Vui lòng chọn ngày bắt đầu (startDate) khi chọn khoảng thời gian tùy chỉnh.',
+          );
+        }
+        startDate = new Date(query.startDate);
+        if (isNaN(startDate.getTime())) {
+          throw new BadRequestException('Ngày bắt đầu không đúng định dạng.');
+        }
+        startDate.setHours(0, 0, 0, 0);
+        if (query.endDate) {
+          endDate = new Date(query.endDate);
+          if (isNaN(endDate.getTime())) {
+            throw new BadRequestException('Ngày kết thúc không đúng định dạng.');
+          }
+          endDate.setHours(23, 59, 59, 999);
+        }
+        if (startDate.getTime() > endDate.getTime()) {
+          throw new BadRequestException(
+            'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+          );
+        }
+        break;
+      default:
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+
+    const durationMs = Math.max(
+      endDate.getTime() - startDate.getTime(),
+      24 * 60 * 60 * 1000,
+    );
+    const durationDays = durationMs / (1000 * 60 * 60 * 24);
+
+    let groupBy = query.groupBy;
+    if (!groupBy) {
+      if (durationDays <= 31) {
+        groupBy = GroupByInterval.DAY;
+      } else if (durationDays <= 90) {
+        groupBy = GroupByInterval.WEEK;
+      } else {
+        groupBy = GroupByInterval.MONTH;
+      }
+    }
+
+    // Tính khoảng thời gian kỳ trước tương ứng để tính tỷ lệ tăng trưởng
+    const previousEndDate = new Date(startDate.getTime());
+    const previousStartDate = new Date(previousEndDate.getTime() - durationMs);
+
+    // Build filter điều kiện truy vấn
+    const whereCondition: Prisma.PaymentTransactionWhereInput = {
+      payment_time: {
+        gte: startDate,
+        lte: endDate,
+      },
+    };
+
+    if (query.paymentMethod && query.paymentMethod !== 'ALL') {
+      whereCondition.payment_method = query.paymentMethod as payment_method_enum;
+    }
+
+    if (query.packageType && query.packageType !== 'ALL') {
+      whereCondition.customer_packages = {
+        packages: {
+          type: query.packageType as package_type_enum,
+        },
+      };
+    }
+
+    const [currentTransactions, previousTransactions] = await Promise.all([
+      this.prisma.paymentTransaction.findMany({
+        where: whereCondition,
+        include: {
+          customer_packages: {
+            include: {
+              packages: true,
+              customers: true,
+            },
+          },
+        },
+        orderBy: { payment_time: 'asc' },
+      }),
+      this.prisma.paymentTransaction.findMany({
+        where: {
+          payment_time: {
+            gte: previousStartDate,
+            lte: previousEndDate,
+          },
+          ...(query.paymentMethod && query.paymentMethod !== 'ALL'
+            ? {
+                payment_method: query.paymentMethod as payment_method_enum,
+              }
+            : {}),
+          ...(query.packageType && query.packageType !== 'ALL'
+            ? {
+                customer_packages: {
+                  packages: {
+                    type: query.packageType as package_type_enum,
+                  },
+                },
+              }
+            : {}),
+        },
+        select: {
+          amount: true,
+          status: true,
+        },
+      }),
+    ]);
+
+    // 1. Tổng hợp số liệu KPI kỳ hiện tại
+    let grossRevenue = 0;
+    let totalRefunded = 0;
+    let totalPaidTransactions = 0;
+    let pendingTransactions = 0;
+    let pendingRevenue = 0;
+    let refundedTransactions = 0;
+    let cashlessRevenue = 0;
+
+    for (const tx of currentTransactions) {
+      const amount = Number(tx.amount);
+      if (tx.status === payment_status_enum.PAID) {
+        grossRevenue += amount;
+        totalPaidTransactions++;
+        if (
+          tx.payment_method === payment_method_enum.PAYOS ||
+          tx.payment_method === payment_method_enum.VNPAY
+        ) {
+          cashlessRevenue += amount;
+        }
+      } else if (tx.status === payment_status_enum.REFUNDED) {
+        totalRefunded += amount;
+        refundedTransactions++;
+      } else if (tx.status === payment_status_enum.PENDING) {
+        pendingTransactions++;
+        pendingRevenue += amount;
+      }
+    }
+
+    const netCashFlow = grossRevenue - totalRefunded;
+    const averageOrderValue =
+      totalPaidTransactions > 0
+        ? Math.round(grossRevenue / totalPaidTransactions)
+        : 0;
+    const cashlessRatio =
+      grossRevenue > 0
+        ? Number(((cashlessRevenue / grossRevenue) * 100).toFixed(1))
+        : 0;
+
+    const totalTransactionsCount = currentTransactions.length;
+    const conversionRate =
+      totalTransactionsCount > 0
+        ? Number(
+            ((totalPaidTransactions / totalTransactionsCount) * 100).toFixed(1),
+          )
+        : 0;
+
+    // 2. Tổng hợp số liệu kỳ trước & tính tỷ lệ tăng trưởng
+    let prevGross = 0;
+    let prevRefunded = 0;
+    let prevPaidCount = 0;
+
+    for (const tx of previousTransactions) {
+      const amt = Number(tx.amount);
+      if (tx.status === payment_status_enum.PAID) {
+        prevGross += amt;
+        prevPaidCount++;
+      } else if (tx.status === payment_status_enum.REFUNDED) {
+        prevRefunded += amt;
+      }
+    }
+
+    const prevNet = prevGross - prevRefunded;
+
+    let periodGrowthRate: number | null = null;
+    if (prevNet > 0) {
+      periodGrowthRate = Number(
+        (((netCashFlow - prevNet) / prevNet) * 100).toFixed(1),
+      );
+    } else if (prevNet === 0 && netCashFlow > 0) {
+      periodGrowthRate = 100;
+    } else if (prevNet === 0 && netCashFlow === 0) {
+      periodGrowthRate = 0;
+    }
+
+    let transactionGrowthRate: number | null = null;
+    if (prevPaidCount > 0) {
+      transactionGrowthRate = Number(
+        (
+          ((totalPaidTransactions - prevPaidCount) / prevPaidCount) *
+          100
+        ).toFixed(1),
+      );
+    } else if (prevPaidCount === 0 && totalPaidTransactions > 0) {
+      transactionGrowthRate = 100;
+    } else if (prevPaidCount === 0 && totalPaidTransactions === 0) {
+      transactionGrowthRate = 0;
+    }
+
+    // 3. Khởi tạo mốc biểu đồ xu hướng dòng tiền (Trend Points)
+    const formatKey = (d: Date, mode: GroupByInterval) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const date = String(d.getDate()).padStart(2, '0');
+      if (mode === GroupByInterval.DAY) {
+        return { key: `${y}-${m}-${date}`, label: `${date}/${m}` };
+      } else if (mode === GroupByInterval.WEEK) {
+        const firstDayOfYear = new Date(y, 0, 1);
+        const pastDaysOfYear =
+          (d.getTime() - firstDayOfYear.getTime()) / 86400000;
+        const weekNum = Math.ceil(
+          (pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7,
+        );
+        return {
+          key: `${y}-W${String(weekNum).padStart(2, '0')}`,
+          label: `Tuần ${weekNum}`,
+        };
+      } else {
+        return { key: `${y}-${m}`, label: `T${m}/${y}` };
+      }
+    };
+
+    const trendMap = new Map<
+      string,
+      {
+        label: string;
+        inflow: number;
+        outflow: number;
+        netFlow: number;
+        count: number;
+      }
+    >();
+
+    // Đổ trước các mốc thời gian liên tục để biểu đồ không bị gãy
+    const cursor = new Date(startDate);
+    while (cursor <= endDate) {
+      const { key, label } = formatKey(cursor, groupBy);
+      if (!trendMap.has(key)) {
+        trendMap.set(key, {
+          label,
+          inflow: 0,
+          outflow: 0,
+          netFlow: 0,
+          count: 0,
+        });
+      }
+      if (groupBy === GroupByInterval.DAY) {
+        cursor.setDate(cursor.getDate() + 1);
+      } else if (groupBy === GroupByInterval.WEEK) {
+        cursor.setDate(cursor.getDate() + 7);
+      } else {
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+    }
+
+    // Điền dữ liệu thực tế vào các mốc
+    for (const tx of currentTransactions) {
+      const { key, label } = formatKey(new Date(tx.payment_time), groupBy);
+      let point = trendMap.get(key);
+      if (!point) {
+        point = {
+          label,
+          inflow: 0,
+          outflow: 0,
+          netFlow: 0,
+          count: 0,
+        };
+        trendMap.set(key, point);
+      }
+      const amt = Number(tx.amount);
+      if (tx.status === payment_status_enum.PAID) {
+        point.inflow += amt;
+        point.count++;
+      } else if (tx.status === payment_status_enum.REFUNDED) {
+        point.outflow += amt;
+      }
+      point.netFlow = point.inflow - point.outflow;
+    }
+
+    const trend = Array.from(trendMap.entries()).map(([period, data]) => ({
+      period,
+      label: data.label,
+      inflow: data.inflow,
+      outflow: data.outflow,
+      netFlow: data.netFlow,
+      transactionCount: data.count,
+    }));
+
+    // 4. Cơ cấu nguồn thu theo loại gói dịch vụ (Membership vs PT)
+    const sourceMap = {
+      MEMBERSHIP: {
+        type: 'MEMBERSHIP',
+        typeName: 'Gói Thẻ Hội Viên',
+        revenue: 0,
+        count: 0,
+      },
+      PT: {
+        type: 'PT',
+        typeName: 'Gói Huấn Luyện Viên Cá Nhân (PT)',
+        revenue: 0,
+        count: 0,
+      },
+    };
+
+    for (const tx of currentTransactions) {
+      if (tx.status === payment_status_enum.PAID) {
+        const pkgType = tx.customer_packages?.packages?.type;
+        const amt = Number(tx.amount);
+        if (pkgType === package_type_enum.PT) {
+          sourceMap.PT.revenue += amt;
+          sourceMap.PT.count++;
+        } else {
+          sourceMap.MEMBERSHIP.revenue += amt;
+          sourceMap.MEMBERSHIP.count++;
+        }
+      }
+    }
+
+    const revenueBySource = Object.values(sourceMap).map((item) => ({
+      type: item.type,
+      typeName: item.typeName,
+      revenue: item.revenue,
+      percentage:
+        grossRevenue > 0
+          ? Number(((item.revenue / grossRevenue) * 100).toFixed(1))
+          : 0,
+      transactionCount: item.count,
+    }));
+
+    // 5. Thống kê theo hình thức / phương thức thanh toán
+    const methodNames: Record<string, string> = {
+      PAYOS: 'PayOS (QR Ngân hàng)',
+      VNPAY: 'Cổng VNPay',
+      CASH: 'Tiền mặt tại quầy',
+    };
+
+    const methodMap = new Map<string, { revenue: number; count: number }>();
+    methodMap.set(payment_method_enum.PAYOS, { revenue: 0, count: 0 });
+    methodMap.set(payment_method_enum.VNPAY, { revenue: 0, count: 0 });
+    methodMap.set(payment_method_enum.CASH, { revenue: 0, count: 0 });
+
+    for (const tx of currentTransactions) {
+      if (tx.status === payment_status_enum.PAID) {
+        const m = tx.payment_method;
+        const amt = Number(tx.amount);
+        const curr = methodMap.get(m) || { revenue: 0, count: 0 };
+        curr.revenue += amt;
+        curr.count++;
+        methodMap.set(m, curr);
+      }
+    }
+
+    const paymentMethodBreakdown = Array.from(methodMap.entries()).map(
+      ([method, data]) => ({
+        method,
+        methodName: methodNames[method] || method,
+        revenue: data.revenue,
+        percentage:
+          grossRevenue > 0
+            ? Number(((data.revenue / grossRevenue) * 100).toFixed(1))
+            : 0,
+        transactionCount: data.count,
+      }),
+    );
+
+    // 6. Xếp hạng Top gói tập sinh lời cao nhất
+    const pkgMap = new Map<
+      string,
+      {
+        packageName: string;
+        packageType: string;
+        price: number;
+        subscriptionsCount: number;
+        totalRevenue: number;
+      }
+    >();
+
+    for (const tx of currentTransactions) {
+      if (
+        tx.status === payment_status_enum.PAID &&
+        tx.customer_packages?.packages
+      ) {
+        const p = tx.customer_packages.packages;
+        const amt = Number(tx.amount);
+        const existing = pkgMap.get(p.id) || {
+          packageName: p.name,
+          packageType: p.type,
+          price: Number(p.price),
+          subscriptionsCount: 0,
+          totalRevenue: 0,
+        };
+        existing.subscriptionsCount++;
+        existing.totalRevenue += amt;
+        pkgMap.set(p.id, existing);
+      }
+    }
+
+    const topPackages = Array.from(pkgMap.entries())
+      .map(([packageId, data]) => ({
+        packageId,
+        packageName: data.packageName,
+        packageType: data.packageType,
+        price: data.price,
+        subscriptionsCount: data.subscriptionsCount,
+        totalRevenue: data.totalRevenue,
+        percentage:
+          grossRevenue > 0
+            ? Number(((data.totalRevenue / grossRevenue) * 100).toFixed(1))
+            : 0,
+      }))
+      .sort((a, b) => b.totalRevenue - a.totalRevenue)
+      .slice(0, 10);
+
+    const statusBreakdown = [
+      {
+        status: payment_status_enum.PAID,
+        statusName: 'Đã thanh toán',
+        revenue: grossRevenue,
+        percentage:
+          totalTransactionsCount > 0
+            ? Number(
+                (
+                  (totalPaidTransactions / totalTransactionsCount) *
+                  100
+                ).toFixed(1),
+              )
+            : 0,
+        transactionCount: totalPaidTransactions,
+      },
+      {
+        status: payment_status_enum.PENDING,
+        statusName: 'Chờ thanh toán',
+        revenue: pendingRevenue,
+        percentage:
+          totalTransactionsCount > 0
+            ? Number(
+                (
+                  (pendingTransactions / totalTransactionsCount) *
+                  100
+                ).toFixed(1),
+              )
+            : 0,
+        transactionCount: pendingTransactions,
+      },
+      {
+        status: payment_status_enum.REFUNDED,
+        statusName: 'Đã hoàn tiền',
+        revenue: totalRefunded,
+        percentage:
+          totalTransactionsCount > 0
+            ? Number(
+                (
+                  (refundedTransactions / totalTransactionsCount) *
+                  100
+                ).toFixed(1),
+              )
+            : 0,
+        transactionCount: refundedTransactions,
+      },
+    ];
+
+    return {
+      success: true,
+      timeRangeInfo: {
+        timeRange,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        groupBy,
+        previousStartDate: previousStartDate.toISOString(),
+        previousEndDate: previousEndDate.toISOString(),
+      },
+      summary: {
+        grossRevenue,
+        netCashFlow,
+        totalRefunded,
+        totalPaidTransactions,
+        pendingTransactions,
+        refundedTransactions,
+        averageOrderValue,
+        cashlessRatio,
+        periodGrowthRate,
+        transactionGrowthRate,
+        pendingRevenue,
+        conversionRate,
+      },
+      trend,
+      revenueBySource,
+      paymentMethodBreakdown,
+      statusBreakdown,
+      topPackages,
+    };
+  }
 }
+
