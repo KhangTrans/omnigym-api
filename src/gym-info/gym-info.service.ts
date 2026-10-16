@@ -10,6 +10,7 @@ import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
+import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 
 @Injectable()
 export class GymInfoService {
@@ -190,6 +191,117 @@ export class GymInfoService {
           page,
           limit,
           total: totalReviews,
+          totalPages,
+        },
+      },
+    };
+  }
+
+  /**
+   * UC-52.1: View Gym Reviews List (Staff)
+   * BR-054: Giám sát nội dung nhận xét của hội viên
+   * BR-087: Hiển thị các đánh giá thực tế của phòng gym từ CSDL
+   */
+  async getStaffGymReviews(query?: StaffGymReviewQueryDto) {
+    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
+    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 20;
+    const skip = (page - 1) * limit;
+
+    const whereClause: any = {};
+
+    if (query?.rating && query.rating >= 1 && query.rating <= 5) {
+      whereClause.rating = Number(query.rating);
+    }
+
+    if (query?.search && query.search.trim().length > 0) {
+      const keyword = query.search.trim();
+      whereClause.OR = [
+        { comment: { contains: keyword, mode: 'insensitive' } },
+        { customers: { fullName: { contains: keyword, mode: 'insensitive' } } },
+      ];
+    }
+
+    if (query?.startDate || query?.endDate) {
+      whereClause.created_at = {};
+      if (query.startDate) {
+        const start = new Date(query.startDate);
+        start.setHours(0, 0, 0, 0);
+        whereClause.created_at.gte = start;
+      }
+      if (query.endDate) {
+        const end = new Date(query.endDate);
+        end.setHours(23, 59, 59, 999);
+        whereClause.created_at.lte = end;
+      }
+    }
+
+    const [totalMatching, reviews, totalAll, allRatings, unrepliedCount] =
+      await Promise.all([
+        this.prisma.gym_reviews.count({ where: whereClause }),
+        this.prisma.gym_reviews.findMany({
+          where: whereClause,
+          include: {
+            customers: {
+              select: {
+                fullName: true,
+                customerCode: true,
+                accounts: {
+                  select: {
+                    avatarUrl: true,
+                    phone: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+          },
+          orderBy: { created_at: 'desc' },
+          skip,
+          take: limit,
+        }),
+        this.prisma.gym_reviews.count(),
+        this.prisma.gym_reviews.findMany({ select: { rating: true } }),
+        this.prisma.gym_reviews.count({ where: { reply_comment: null } }),
+      ]);
+
+    const overallTotal = allRatings.length;
+    let averageRating = '5.0';
+    if (overallTotal > 0) {
+      const sum = allRatings.reduce((acc, curr) => acc + curr.rating, 0);
+      averageRating = (sum / overallTotal).toFixed(1);
+    }
+
+    const totalPages = Math.ceil(totalMatching / limit) || 1;
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+      data: {
+        summary: {
+          totalReviews: totalAll,
+          averageRating: Number(averageRating),
+          unrepliedCount,
+        },
+        reviews: reviews.map((r) => ({
+          id: r.grev_id,
+          memberName: r.customers?.fullName || 'Hội viên OmniGym',
+          customerCode: r.customers?.customerCode || '',
+          memberPhone: r.customers?.accounts?.phone || '',
+          memberEmail: r.customers?.accounts?.email || '',
+          memberAvatar: r.customers?.accounts?.avatarUrl || null,
+          targetType: 'Phòng gym',
+          targetName: 'OmniGym Fitness Center',
+          rating: r.rating,
+          comment: r.comment || '(Không có nhận xét chi tiết)',
+          replyText: r.reply_comment || null,
+          status: r.reply_comment ? 'Đã trả lời' : 'Chưa trả lời',
+          createdAt: r.created_at.toISOString(),
+          formattedDate: new Date(r.created_at).toLocaleDateString('vi-VN'),
+        })),
+        pagination: {
+          page,
+          limit,
+          total: totalMatching,
           totalPages,
         },
       },

@@ -21,6 +21,7 @@ import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
+import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -44,6 +45,37 @@ export class GymInfoController {
   })
   async getGymInfo() {
     return this.gymInfoService.getGymInfo();
+  }
+
+  /**
+   * UC-52.1: View Gym Reviews List (Staff)
+   * BR-054: Giám sát nội dung đánh giá của hội viên
+   * BR-087: Hiển thị các đánh giá thực tế của phòng gym từ CSDL
+   */
+  @Get('reviews/staff')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem danh sách đánh giá phòng gym cho nhân viên (UC-52.1: View Gym Reviews List - Staff)',
+    description:
+      'Nhân viên quầy lễ tân tra cứu danh sách các lượt bình luận và đánh giá về cơ sở vật chất, vệ sinh của phòng gym. Hệ thống hiển thị số điểm đánh giá theo ngày kèm nội dung phản ánh thực tế của hội viên.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu Staff).',
+  })
+  async getStaffGymReviews(@Query() query: StaffGymReviewQueryDto) {
+    return this.gymInfoService.getStaffGymReviews(query);
   }
 
   /**
