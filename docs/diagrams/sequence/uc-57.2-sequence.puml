@@ -46,7 +46,7 @@ deactivate Service
 ' 2. Query transactions for current period
 Service -> Repo : 8. findTransactions(startDate, endDate, status IN ['PAID', 'REFUNDED'])
 activate Repo
-Repo -> DB : 9. SELECT * FROM payment_transactions JOIN customer_packages JOIN packages
+Repo -> DB : 9. Query Payment Transactions Record
 activate DB
 DB --> Repo : 10. Return Current Period Transactions
 deactivate DB
@@ -56,7 +56,7 @@ deactivate Repo
 ' 3. Query transactions for previous period (comparison)
 Service -> Repo : 12. findTransactions(prevStart, prevEnd, status = 'PAID')
 activate Repo
-Repo -> DB : 13. SELECT amount, type FROM payment_transactions ...
+Repo -> DB : 13. Query Previous Period Transactions Record
 activate DB
 DB --> Repo : 14. Return Previous Period Transactions
 deactivate DB

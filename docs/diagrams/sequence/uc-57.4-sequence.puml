@@ -42,7 +42,7 @@ deactivate Service
 ' 2. Find active trainers
 Service -> Repo : 8. findActiveTrainers()
 activate Repo
-Repo -> DB : 9. SELECT * FROM trainers WHERE status = 'APPROVED'
+Repo -> DB : 9. Query Active Trainers Record
 activate DB
 DB --> Repo : 10. Return Active Trainers List
 deactivate DB
@@ -53,7 +53,7 @@ deactivate Repo
 loop For Each Active Trainer
     Service -> Repo : 12. countCompletedTeachingHours(trainerId, startDate, endDate)
     activate Repo
-    Repo -> DB : 13. SELECT SUM(duration) FROM bookings WHERE status = 'COMPLETED'
+    Repo -> DB : 13. Query Completed Bookings Record
     activate DB
     DB --> Repo : 14. Return Teaching Hours
     deactivate DB
@@ -62,7 +62,7 @@ loop For Each Active Trainer
 
     Service -> Repo : 16. sumPtRevenue(trainerId, startDate, endDate)
     activate Repo
-    Repo -> DB : 17. SELECT SUM(actual_price) FROM customer_packages WHERE trn_id = ...
+    Repo -> DB : 17. Query Package Sales Record
     activate DB
     DB --> Repo : 18. Return PT Revenue
     deactivate DB
@@ -71,7 +71,7 @@ loop For Each Active Trainer
 
     Service -> Repo : 20. getAverageRating(trainerId)
     activate Repo
-    Repo -> DB : 21. SELECT AVG(rating), COUNT(*) FROM trainer_reviews WHERE trn_id = ...
+    Repo -> DB : 21. Query Trainer Reviews Record
     activate DB
     DB --> Repo : 22. Return Rating & Review Count
     deactivate DB
