@@ -7,6 +7,7 @@ export enum TimeRangePreset {
   LAST_30_DAYS = 'LAST_30_DAYS',
   THIS_MONTH = 'THIS_MONTH',
   LAST_MONTH = 'LAST_MONTH',
+  THIS_QUARTER = 'THIS_QUARTER',
   THIS_YEAR = 'THIS_YEAR',
   CUSTOM = 'CUSTOM',
 }

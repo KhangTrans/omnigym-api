@@ -1,0 +1,142 @@
+@startuml uc_57_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class PaymentStatisticsPage {
+    data: PaymentStatisticsResponseDto | null
+    loading: boolean
+    filters: FilterState
+    fetchStatistics(): Promise<void>
+    handleFilterChange(newFilters: FilterState): void
+    handleExportCSV(): void
+    handlePrint(): void
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    _paymentService: PaymentService
+    getPaymentStatistics(query: PaymentStatisticsQueryDto): Promise<PaymentStatisticsResponseDto>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    _prisma: PrismaService
+    getPaymentStatistics(query: PaymentStatisticsQueryDto): Promise<PaymentStatisticsResponseDto>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class PaymentRepository <<Repository>> {
+    _prisma: PrismaService
+    findTransactions(where: object): Promise<any[]>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class PaymentStatisticsQueryDto <<DTO>> {
+    timeRange?: TimeRangePreset
+    startDate?: string
+    endDate?: string
+    groupBy?: GroupByInterval
+    packageType?: string
+    paymentMethod?: string
+}
+
+class PaymentStatisticsResponseDto <<DTO>> {
+    success: boolean
+    timeRangeInfo: PaymentTimeRangeInfoDto
+    summary: PaymentStatisticsSummaryDto
+    trend: PaymentTrendPointDto[]
+    revenueBySource: RevenueBySourceDto[]
+    paymentMethodBreakdown: PaymentMethodBreakdownDto[]
+    statusBreakdown?: PaymentStatusBreakdownDto[]
+    topPackages: TopPackageStatDto[]
+}
+
+class PaymentTimeRangeInfoDto <<DTO>> {
+    timeRange: string
+    startDate: string
+    endDate: string
+    groupBy: string
+    previousStartDate: string
+    previousEndDate: string
+}
+
+class PaymentStatisticsSummaryDto <<DTO>> {
+    grossRevenue: number
+    netCashFlow: number
+    totalRefunded: number
+    totalPaidTransactions: number
+    pendingTransactions: number
+    refundedTransactions: number
+    averageOrderValue: number
+    cashlessRatio: number
+    periodGrowthRate: number | null
+    transactionGrowthRate: number | null
+    pendingRevenue?: number
+    conversionRate?: number
+}
+
+class PaymentTrendPointDto <<DTO>> {
+    period: string
+    label: string
+    inflow: number
+    outflow: number
+    netFlow: number
+    transactionCount: number
+}
+
+class RevenueBySourceDto <<DTO>> {
+    type: string
+    typeName: string
+    revenue: number
+    percentage: number
+    transactionCount: number
+}
+
+class PaymentMethodBreakdownDto <<DTO>> {
+    method: string
+    methodName: string
+    revenue: number
+    percentage: number
+    transactionCount: number
+}
+
+class PaymentStatusBreakdownDto <<DTO>> {
+    status: string
+    statusName: string
+    revenue: number
+    percentage: number
+    transactionCount: number
+}
+
+class TopPackageStatDto <<DTO>> {
+    packageId: string
+    packageName: string
+    packageType: string
+    price: number
+    subscriptionsCount: number
+    totalRevenue: number
+    percentage: number
+}
+
+' --- RELATIONSHIPS ---
+PaymentStatisticsPage ..> PaymentController : invokes GET /api/payments/statistics
+PaymentController --> PaymentService : delegates
+PaymentService --> PaymentRepository : queries via Prisma
+
+PaymentController ..> PaymentStatisticsQueryDto : validates query
+PaymentController ..> PaymentStatisticsResponseDto : returns
+PaymentService ..> PaymentStatisticsResponseDto : builds & maps
+PaymentStatisticsResponseDto *-- PaymentTimeRangeInfoDto
+PaymentStatisticsResponseDto *-- PaymentStatisticsSummaryDto
+PaymentStatisticsResponseDto *-- PaymentTrendPointDto
+PaymentStatisticsResponseDto *-- RevenueBySourceDto
+PaymentStatisticsResponseDto *-- PaymentMethodBreakdownDto
+PaymentStatisticsResponseDto *-- TopPackageStatDto
+
+@enduml
