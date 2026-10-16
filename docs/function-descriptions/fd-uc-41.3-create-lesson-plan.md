@@ -27,7 +27,7 @@ Giao diện gồm thanh tiêu đề trang, biểu mẫu thông tin giáo án m�
   - **Tên giáo án:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Giáo án tập Ngực").
   - **Mục tiêu thể hình:** Ô nhập văn bản có dấu sao bắt buộc (ví dụ: "Phát triển và định hình nhóm cơ Ngực").
 - **Khu vực thiết lập danh sách bài tập (Exercises List Panel):**
-  - **Danh sách bài tập trong giáo án:** Hiển thị thứ tự bài tập (1, 2, 3...), tên bài tập, huy hiệu nguồn gốc ("Hệ thống" hoặc "Của tôi"), nhóm cơ, các ô nhập thông số kỹ thuật: Hiệp (Sets), Lần (Reps), Mức tạ (Kg), Thời gian nghỉ (s).
+  - **Danh sách bài tập trong giáo án:** Hiển thị thứ tự bài tập (1, 2, 3...), tên bài tập, huy hiệu nguồn gốc ("Hệ thống" hoặc "Của tôi"), nhóm cơ, các ô nhập thông số kỹ thuật: Hiệp (Sets), Lần (Reps), Mức tạ (Kg), Nghỉ (phút).
   - **Nút điều hướng & thao tác:** Nút Lên / Xuống để sắp xếp lại trình tự bài tập trong giáo án, nút Xóa để gỡ bỏ bài tập.
 - **Thư viện bài tập (Exercise Selector Panel):**
   - **Ô tìm kiếm & Bộ lọc nguồn bài tập:** Ô tìm kiếm tức thì theo tên, cùng bộ lọc 3 chế độ nguồn gốc [Tất cả | Hệ thống | Của tôi] và cụm nút lọc theo nhóm cơ chuyên đề.
