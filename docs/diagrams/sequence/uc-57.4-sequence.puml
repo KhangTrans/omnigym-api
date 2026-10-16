@@ -1,0 +1,109 @@
+@startuml uc_57_4_sequence
+title UC-57.4: View Top Trainers (Manager)
+
+actor "Manager" as Manager
+participant "TopTrainersPodium" as Boundary
+participant "TrainersController" as Controller
+participant "TopTrainersQueryDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+Manager -> Boundary : 1. Open Admin Dashboard or Trainers Ranking
+activate Manager
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/trainers/admin/top-trainers?timeRange=THIS_MONTH&limit=5
+activate Controller
+
+Controller -> DTO : 3. new TopTrainersQueryDto(query)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 4.1. Return Validation Error
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Manager : 4.3. Display Error Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getTopTrainers(query)
+activate Service
+
+' 1. Resolve date range
+Service -> Service : 7. resolveDateRange(timeRange) -> [startDate, endDate]
+activate Service
+deactivate Service
+
+' 2. Find active trainers
+Service -> Repo : 8. findActiveTrainers()
+activate Repo
+Repo -> DB : 9. Query Active Trainers Record
+activate DB
+DB --> Repo : 10. Return Active Trainers List
+deactivate DB
+Repo --> Service : 11. Return Trainers
+deactivate Repo
+
+' 3. Loop compute metrics for each trainer
+loop For Each Active Trainer
+    Service -> Repo : 12. countCompletedTeachingHours(trainerId, startDate, endDate)
+    activate Repo
+    Repo -> DB : 13. Query Completed Bookings Record
+    activate DB
+    DB --> Repo : 14. Return Teaching Hours
+    deactivate DB
+    Repo --> Service : 15. Return Hours
+    deactivate Repo
+
+    Service -> Repo : 16. sumPtRevenue(trainerId, startDate, endDate)
+    activate Repo
+    Repo -> DB : 17. Query Package Sales Record
+    activate DB
+    DB --> Repo : 18. Return PT Revenue
+    deactivate DB
+    Repo --> Service : 19. Return Revenue
+    deactivate Repo
+
+    Service -> Repo : 20. getAverageRating(trainerId)
+    activate Repo
+    Repo -> DB : 21. Query Trainer Reviews Record
+    activate DB
+    DB --> Repo : 22. Return Rating & Review Count
+    deactivate DB
+    Repo --> Service : 23. Return Rating
+    deactivate Repo
+
+    Service -> Service : 24. calculatePerformanceScore(teachingHours, revenue, rating)
+    activate Service
+    deactivate Service
+end
+
+' 4. Rank and sort
+Service -> Service : 25. Sort Trainers Descending by OPS & Assign Rank (#1, #2, #3...)
+activate Service
+deactivate Service
+
+Service -> Service : 26. Slice Top N Trainers (limit = 5)
+activate Service
+deactivate Service
+
+Service --> Controller : 27. Return TopTrainersResponseDto
+deactivate Service
+
+Controller --> Boundary : 28. Return 200 OK JSON Response
+deactivate Controller
+
+Boundary -> Boundary : 29. Render Podium View (Gold, Silver, Bronze) & Key Stats
+activate Boundary
+deactivate Boundary
+
+Boundary --> Manager : 30. Display Top Performing Trainers Leaderboard
+deactivate Boundary
+deactivate Manager
+
+@enduml

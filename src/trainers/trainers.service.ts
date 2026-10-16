@@ -18,6 +18,7 @@ import {
   customer_package_status_enum,
   package_type_enum,
   session_status_enum,
+  payment_status_enum,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import {
@@ -40,6 +41,15 @@ import {
   AdminTrainerSortBy,
   AdminTrainerSortOrder,
 } from './dto/admin-trainer-query.dto';
+import {
+  TopTrainersQueryDto,
+  TopTrainersTimeRangePreset,
+  TopTrainersSortBy,
+} from './dto/top-trainers-query.dto';
+import {
+  TopTrainersResponseDto,
+  TopTrainerItemDto,
+} from './dto/top-trainers-response.dto';
 import {
   AdminTrainerItemDto,
   AdminTrainerListResponseDto,
@@ -2716,5 +2726,421 @@ export class TrainersService {
           : null,
       };
     });
+  }
+
+  /**
+   * UC-57.4: View Top Trainers (Reporting & Analytics)
+   * Quản lý xem bảng xếp hạng những huấn luyện viên xuất sắc nhất của trung tâm.
+   * Hệ thống xếp thứ hạng PT dựa trên tổng số giờ dạy hoàn thành, doanh thu gói PT bán được và điểm số đánh giá hài lòng từ học viên.
+   */
+  async getTopTrainers(
+    query: TopTrainersQueryDto,
+  ): Promise<TopTrainersResponseDto> {
+    const preset =
+      query.timeRange || query.preset || TopTrainersTimeRangePreset.THIS_MONTH;
+    const now = new Date();
+    let startDateTime: Date;
+    let endDateTime: Date;
+
+    switch (preset) {
+      case TopTrainersTimeRangePreset.TODAY: {
+        startDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          0,
+          0,
+          0,
+          0,
+        );
+        endDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      }
+      case TopTrainersTimeRangePreset.LAST_7_DAYS: {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        d.setDate(d.getDate() - 6);
+        startDateTime = new Date(
+          d.getFullYear(),
+          d.getMonth(),
+          d.getDate(),
+          0,
+          0,
+          0,
+          0,
+        );
+        endDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      }
+      case TopTrainersTimeRangePreset.LAST_30_DAYS: {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        d.setDate(d.getDate() - 29);
+        startDateTime = new Date(
+          d.getFullYear(),
+          d.getMonth(),
+          d.getDate(),
+          0,
+          0,
+          0,
+          0,
+        );
+        endDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          now.getDate(),
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      }
+      case TopTrainersTimeRangePreset.LAST_MONTH: {
+        startDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth() - 1,
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
+        endDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          0,
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      }
+      case TopTrainersTimeRangePreset.THIS_YEAR: {
+        startDateTime = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+        endDateTime = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+        break;
+      }
+      case TopTrainersTimeRangePreset.ALL_TIME: {
+        startDateTime = new Date(2020, 0, 1, 0, 0, 0, 0);
+        endDateTime = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+        break;
+      }
+      case TopTrainersTimeRangePreset.CUSTOM: {
+        if (!query.startDate || !query.endDate) {
+          throw new BadRequestException(
+            'startDate và endDate là bắt buộc khi chọn khoảng thời gian CUSTOM',
+          );
+        }
+        startDateTime = new Date(`${query.startDate}T00:00:00.000Z`);
+        endDateTime = new Date(`${query.endDate}T23:59:59.999Z`);
+        if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
+          throw new BadRequestException(
+            'Định dạng startDate hoặc endDate không hợp lệ (YYYY-MM-DD)',
+          );
+        }
+        if (startDateTime > endDateTime) {
+          throw new BadRequestException(
+            'Ngày bắt đầu không được lớn hơn ngày kết thúc',
+          );
+        }
+        break;
+      }
+      case TopTrainersTimeRangePreset.THIS_MONTH:
+      default: {
+        startDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth(),
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
+        endDateTime = new Date(
+          now.getFullYear(),
+          now.getMonth() + 1,
+          0,
+          23,
+          59,
+          59,
+          999,
+        );
+        break;
+      }
+    }
+
+    // Build filter criteria
+    const whereClause: any = {
+      approval_status: trainer_status_enum.APPROVED,
+    };
+
+    if (query.tier && query.tier !== 'ALL') {
+      whereClause.trainerTier = query.tier as trainer_tier_enum;
+    }
+
+    if (query.search && query.search.trim()) {
+      const s = query.search.trim();
+      whereClause.OR = [
+        { fullName: { contains: s, mode: 'insensitive' } },
+        { specialization: { contains: s, mode: 'insensitive' } },
+      ];
+    }
+
+    // Query trainers with their completed sessions, PT packages with payments, and reviews
+    const trainers = await this.prisma.trainer.findMany({
+      where: whereClause,
+      include: {
+        accounts: {
+          select: {
+            avatarUrl: true,
+            status: true,
+          },
+        },
+        workout_sessions: {
+          where: {
+            status: session_status_enum.COMPLETED,
+            startTime: {
+              gte: startDateTime,
+              lte: endDateTime,
+            },
+          },
+          select: {
+            sess_id: true,
+            startTime: true,
+            endTime: true,
+            cus_id: true,
+          },
+        },
+        customer_packages: {
+          where: {
+            packages: {
+              type: package_type_enum.PT,
+            },
+          },
+          select: {
+            cpkg_id: true,
+            cus_id: true,
+            status: true,
+            payment_transactions: {
+              where: {
+                status: payment_status_enum.PAID,
+                payment_time: {
+                  gte: startDateTime,
+                  lte: endDateTime,
+                },
+              },
+              select: {
+                amount: true,
+                payment_time: true,
+              },
+            },
+          },
+        },
+        reviews: {
+          where: {
+            createdAt: {
+              gte: startDateTime,
+              lte: endDateTime,
+            },
+          },
+          select: {
+            rating: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    // Compute raw metrics for each trainer
+    const trainerMetrics = trainers.map((t) => {
+      // 1. Completed teaching hours & sessions
+      const completedSessionsCount = t.workout_sessions.length;
+      let totalHours = 0;
+      for (const sess of t.workout_sessions) {
+        if (sess.startTime && sess.endTime) {
+          const diffMs = sess.endTime.getTime() - sess.startTime.getTime();
+          const hours = diffMs / (1000 * 60 * 60);
+          totalHours += hours > 0 ? hours : 1.0;
+        } else {
+          totalHours += 1.0;
+        }
+      }
+      const completedTeachingHours = Number(totalHours.toFixed(1));
+
+      // 2. PT Revenue & packages sold
+      let ptRevenue = 0;
+      let ptPackagesSold = 0;
+      const activeMemberIds = new Set<string>();
+
+      for (const sess of t.workout_sessions) {
+        if (sess.cus_id) activeMemberIds.add(sess.cus_id);
+      }
+
+      for (const cpkg of t.customer_packages) {
+        if (
+          cpkg.cus_id &&
+          cpkg.status === customer_package_status_enum.ACTIVE
+        ) {
+          activeMemberIds.add(cpkg.cus_id);
+        }
+        if (cpkg.payment_transactions && cpkg.payment_transactions.length > 0) {
+          for (const tx of cpkg.payment_transactions) {
+            ptRevenue += Number(tx.amount || 0);
+            ptPackagesSold += 1;
+          }
+        }
+      }
+
+      // 3. Rating & reviews
+      let ratingAvg = 5.0;
+      const reviewCount = t.reviews.length;
+      if (reviewCount > 0) {
+        const sumRating = t.reviews.reduce(
+          (acc, r) => acc + (r.rating || 0),
+          0,
+        );
+        ratingAvg = Number((sumRating / reviewCount).toFixed(2));
+      } else if (t.ratingAvg) {
+        ratingAvg = Number(Number(t.ratingAvg).toFixed(2));
+      }
+
+      return {
+        id: t.id,
+        fullName: t.fullName,
+        avatarUrl: t.accounts?.avatarUrl || null,
+        specialization: t.specialization || 'Huấn luyện viên cá nhân',
+        trainerTier: t.trainerTier,
+        completedTeachingHours,
+        completedSessionsCount,
+        ptRevenue,
+        ptPackagesSold,
+        ratingAvg,
+        reviewCount,
+        activeMembersCount: activeMemberIds.size,
+      };
+    });
+
+    // Compute max for normalization
+    const maxHours = Math.max(
+      ...trainerMetrics.map((t) => t.completedTeachingHours),
+      0,
+    );
+    const maxRevenue = Math.max(
+      ...trainerMetrics.map((t) => t.ptRevenue),
+      0,
+    );
+
+    // Compute OmniGym Performance Score (OPS)
+    const evaluatedTrainers = trainerMetrics.map((t) => {
+      const scoreH =
+        maxHours > 0 ? (t.completedTeachingHours / maxHours) * 100 : 0;
+      const scoreR = maxRevenue > 0 ? (t.ptRevenue / maxRevenue) * 100 : 0;
+      // Rating normalized from 1..5 scale to 0..100
+      const scoreS = Math.max(
+        0,
+        Math.min(100, ((t.ratingAvg - 1) / (5 - 1)) * 100),
+      );
+
+      const ops = 0.35 * scoreH + 0.40 * scoreR + 0.25 * scoreS;
+      const performanceScore = Number(ops.toFixed(1));
+
+      return {
+        ...t,
+        performanceScore,
+      };
+    });
+
+    // Sort according to query.sortBy
+    const sortBy = query.sortBy || TopTrainersSortBy.OPS;
+    evaluatedTrainers.sort((a, b) => {
+      if (sortBy === TopTrainersSortBy.REVENUE) {
+        if (b.ptRevenue !== a.ptRevenue) return b.ptRevenue - a.ptRevenue;
+        return b.performanceScore - a.performanceScore;
+      }
+      if (sortBy === TopTrainersSortBy.HOURS) {
+        if (b.completedTeachingHours !== a.completedTeachingHours) {
+          return b.completedTeachingHours - a.completedTeachingHours;
+        }
+        return b.performanceScore - a.performanceScore;
+      }
+      if (sortBy === TopTrainersSortBy.RATING) {
+        if (b.ratingAvg !== a.ratingAvg) return b.ratingAvg - a.ratingAvg;
+        return b.performanceScore - a.performanceScore;
+      }
+      // Default: OPS
+      if (b.performanceScore !== a.performanceScore) {
+        return b.performanceScore - a.performanceScore;
+      }
+      if (b.ptRevenue !== a.ptRevenue) return b.ptRevenue - a.ptRevenue;
+      return b.completedTeachingHours - a.completedTeachingHours;
+    });
+
+    // Assign rank
+    const rankedList: TopTrainerItemDto[] = evaluatedTrainers.map(
+      (item, index) => ({
+        rank: index + 1,
+        ...item,
+      }),
+    );
+
+    // Overall summary KPIs
+    const totalTrainers = rankedList.length;
+    const totalPtRevenue = rankedList.reduce((acc, t) => acc + t.ptRevenue, 0);
+    const totalTeachingHours = Number(
+      rankedList
+        .reduce((acc, t) => acc + t.completedTeachingHours, 0)
+        .toFixed(1),
+    );
+    const totalCompletedSessions = rankedList.reduce(
+      (acc, t) => acc + t.completedSessionsCount,
+      0,
+    );
+    const averageRating =
+      totalTrainers > 0
+        ? Number(
+            (
+              rankedList.reduce((acc, t) => acc + t.ratingAvg, 0) /
+              totalTrainers
+            ).toFixed(2),
+          )
+        : 5.0;
+
+    const topPerformer = rankedList.length > 0 ? rankedList[0] : null;
+
+    const limit = query.limit || 50;
+    const pagedRankings = rankedList.slice(0, limit);
+
+    return {
+      summary: {
+        totalTrainers,
+        totalPtRevenue,
+        totalTeachingHours,
+        totalCompletedSessions,
+        averageRating,
+        topPerformer,
+      },
+      rankings: pagedRankings,
+      timeRangeInfo: {
+        preset,
+        startDate: startDateTime.toISOString(),
+        endDate: endDateTime.toISOString(),
+      },
+    };
   }
 }

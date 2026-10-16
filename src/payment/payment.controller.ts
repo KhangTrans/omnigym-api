@@ -25,6 +25,7 @@ import { PaymentListResponseDto } from './dto/payment-list-response.dto';
 import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 import { PaymentStatisticsQueryDto } from './dto/payment-statistics-query.dto';
 import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
+import { TotalRevenueResponseDto } from './dto/total-revenue-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -171,6 +172,37 @@ export class PaymentController {
     @Query() query: PaymentStatisticsQueryDto,
   ): Promise<PaymentStatisticsResponseDto> {
     return this.paymentService.getPaymentStatistics(query);
+  }
+
+  /**
+   * UC-57.2: Xem Báo Cáo Tổng Doanh Thu Phòng Tập (View Total Revenue)
+   */
+  @Get('total-revenue')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'UC-57.2: Xem Báo Cáo Tổng Doanh Thu Phòng Tập (View Total Revenue)',
+    description:
+      'Quản lý theo dõi tổng doanh thu của toàn phòng tập trong kỳ báo cáo (ngày/tháng/quý/năm). Hệ thống tính toán chi tiết nguồn thu từ bán gói thẻ hội viên, doanh thu bán gói PT và xuất dữ liệu báo cáo tài chính.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất báo cáo tổng doanh thu phòng tập thành công.',
+    type: TotalRevenueResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền truy cập chức năng này (chỉ dành cho Quản lý và Admin)',
+  })
+  async getTotalRevenue(
+    @Query() query: PaymentStatisticsQueryDto,
+  ): Promise<TotalRevenueResponseDto> {
+    return this.paymentService.getTotalRevenue(query);
   }
 
   /**
