@@ -170,7 +170,7 @@ export class TrainerAiPlanService {
 
     // 4. Lấy danh sách bài tập từ kho Exercise của OmniGym
     const availableExercises = await this.prisma.exercise.findMany({
-      take: 100,
+      take: 200,
     });
 
     const goal = dto.goal || WorkoutGoalEnum.FAT_LOSS;
@@ -199,7 +199,7 @@ export class TrainerAiPlanService {
           `[Gemini AI] Gửi prompt phân tích học viên ${customer.fullName} tới model gemini-3.5-flash-lite...`,
         );
 
-        const exerciseCatalogSample = availableExercises.slice(0, 30).map((e) => ({
+        const exerciseCatalogSample = availableExercises.map((e) => ({
           id: e.id,
           name: e.name,
           muscleGroup: e.muscle_group,
@@ -283,8 +283,46 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       }
     }
 
-    // 6. NẾU GEMINI AI TRẢ VỀ KẾT QUẢ -> SỬ DỤNG TRỰC TIẾP
+    // 6. NẾU GEMINI AI TRẢ VỀ KẾT QUẢ -> ÁNH XẠ VÀO KHO BÀI TẬP ĐỂ GẮN VIDEO_URL VÀ INSTRUCTION
     if (aiGeneratedResult) {
+      const enrichedSchedule: SuggestedDayScheduleDto[] = (
+        aiGeneratedResult.schedule || []
+      ).map((day) => ({
+        ...day,
+        exercises: (day.exercises || []).map((ex) => {
+          const matched =
+            availableExercises.find(
+              (e) =>
+                e.id === ex.exerciseId ||
+                e.name.toLowerCase().trim() ===
+                  (ex.exerciseName || '').toLowerCase().trim(),
+            ) ||
+            availableExercises.find(
+              (e) =>
+                (ex.exerciseName || '')
+                  .toLowerCase()
+                  .includes(e.name.toLowerCase()) ||
+                e.name
+                  .toLowerCase()
+                  .includes((ex.exerciseName || '').toLowerCase()),
+            ) ||
+            availableExercises.find(
+              (e) =>
+                (e.muscle_group || '').toLowerCase() ===
+                (ex.muscleGroup || '').toLowerCase(),
+            );
+
+          return {
+            ...ex,
+            exerciseId: matched ? matched.id : ex.exerciseId,
+            exerciseName: matched ? matched.name : ex.exerciseName,
+            muscleGroup: matched ? matched.muscle_group : ex.muscleGroup,
+            videoUrl: matched?.videoUrl || undefined,
+            instruction: matched?.instruction || undefined,
+          };
+        }),
+      }));
+
       return {
         success: true,
         message: 'Google Gemini AI đã phân tích hồ sơ và đề xuất giáo án tối ưu thành công.',
@@ -305,7 +343,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           durationWeeks,
           daysPerWeek,
           isAiGenerated: true,
-          schedule: aiGeneratedResult.schedule,
+          schedule: enrichedSchedule,
         },
       };
     }
@@ -807,6 +845,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           targetWeightKg: actualWeight,
           restSeconds: actualRest,
           notes,
+          videoUrl: ex.videoUrl || undefined,
+          instruction: ex.instruction || undefined,
         };
       });
   }
