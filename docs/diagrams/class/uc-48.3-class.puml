@@ -1,0 +1,159 @@
+@startuml uc_48_3_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerCustomerAiPlanPage {
+}
+
+class TrainerCustomerAiPlan {
+    id: string
+    goal: string
+    durationWeeks: number
+    daysPerWeek: number
+    focusMuscleGroup: string
+    customNotes: string
+    loading: boolean
+    saving: boolean
+    aiResult: AiResponseData
+    activeDayIndex: number
+    handleGeneratePlan(): Promise<void>
+    handleSavePlan(activateImmediately: boolean): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class TrainerAiPlanController <<Controller>> {
+    _aiPlanService: TrainerAiPlanService
+    suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
+    saveAiPlan(trainerId: string, customerId: string, dto: SaveAiWorkoutPlanDto): Promise<SavedPlanResponseDto>
+    getAiPlanHistory(trainerId: string, customerId: string): Promise<any[]>
+}
+
+' --- SERVICES ---
+class TrainerAiPlanService <<Service>> {
+    _aiPlanRepository: TrainerAiPlanRepository
+    _configService: ConfigService
+    _aiClient: GoogleGenAI
+    suggestPlanAi(trainerId: string, customerId: string, dto: SuggestPlanAiDto): Promise<SuggestedPlanAiResponseDto>
+    saveAiPlan(trainerId: string, customerId: string, dto: SaveAiWorkoutPlanDto): Promise<SavedPlanResponseDto>
+    getAiPlanHistory(trainerId: string, customerId: string): Promise<any[]>
+    generateSplitSchedule(daysPerWeek: number, goal: string, targetSets: number, targetReps: string, restSeconds: number, bodyWeightKg: number, availableExercises: any[], restrictedMuscleGroups: any): any[]
+    filterExercises(availableExercises: any[], keywords: string[], fallbackName: string, muscleGroup: string): any[]
+}
+
+' --- REPOSITORIES ---
+class TrainerAiPlanRepository <<Repository>> {
+    _prisma: PrismaService
+    getCustomerBiometrics(customerId: string): Promise<any>
+    getExerciseCatalog(): Promise<any[]>
+    saveWorkoutPlanWithDetails(data: any, activateImmediately: boolean): Promise<any>
+    getWorkoutPlanHistory(customerId: string): Promise<any[]>
+}
+
+class GoogleGenAI <<External SDK>> {
+    models: any
+    generateContent(request: any): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class SuggestPlanAiDto <<DTO>> {
+    goal: string
+    durationWeeks: number
+    daysPerWeek: number
+    focusMuscleGroup?: string
+    customNotes?: string
+}
+
+class SuggestedPlanAiResponseDto <<DTO>> {
+    success: boolean
+    message: string
+    customerSummary: CustomerBiometricSummaryDto
+    aiInsights: AiInsightsDto
+    suggestedPlan: SuggestedWorkoutPlanDto
+}
+
+class CustomerBiometricSummaryDto <<DTO>> {
+    customerId: string
+    fullName: string
+    gender: string
+    age: number
+    weightKg: number
+    heightCm: number
+    bmi: number
+    bodyFatPercentage?: number
+    healthNotes?: string
+}
+
+class AiInsightsDto <<DTO>> {
+    strategy: string
+    estimatedCaloriesBurnPerSession: number
+    recoveryAdvice: string
+    safetyCautions: string[]
+}
+
+class SuggestedWorkoutPlanDto <<DTO>> {
+    planName: string
+    goal: string
+    durationWeeks: number
+    daysPerWeek: number
+    isAiGenerated: boolean
+    schedule: SuggestedDayScheduleDto[]
+}
+
+class SuggestedDayScheduleDto <<DTO>> {
+    dayOfWeek: number
+    dayTitle: string
+    exercises: SuggestedExerciseDto[]
+}
+
+class SuggestedExerciseDto <<DTO>> {
+    exerciseId: string
+    exerciseName: string
+    muscleGroup: string
+    targetSets: number
+    targetReps: string
+    targetWeightKg?: number
+    restSeconds?: number
+    notes?: string
+}
+
+class SaveAiWorkoutPlanDto <<DTO>> {
+    planName: string
+    goal: string
+    durationWeeks: number
+    activateImmediately: boolean
+    schedule: any[]
+}
+
+class SavedPlanResponseDto <<DTO>> {
+    success: boolean
+    message: string
+    planId: string
+    status: string
+    totalExercisesCount: number
+}
+
+' --- RELATIONSHIPS ---
+TrainerCustomerAiPlanPage --> TrainerCustomerAiPlan
+TrainerCustomerAiPlan ..> TrainerAiPlanController : invokes POST /api/trainers/customers/:id/ai-suggest-plan
+TrainerAiPlanController --> TrainerAiPlanService : delegates
+TrainerAiPlanService --> TrainerAiPlanRepository : persists data
+TrainerAiPlanService --> GoogleGenAI : invokes Gemini AI SDK
+
+TrainerAiPlanController ..> SuggestPlanAiDto : validates
+TrainerAiPlanController ..> SuggestedPlanAiResponseDto : returns
+TrainerAiPlanController ..> SaveAiWorkoutPlanDto : validates
+TrainerAiPlanController ..> SavedPlanResponseDto : returns
+
+SuggestedPlanAiResponseDto *-- CustomerBiometricSummaryDto
+SuggestedPlanAiResponseDto *-- AiInsightsDto
+SuggestedPlanAiResponseDto *-- SuggestedWorkoutPlanDto
+SuggestedWorkoutPlanDto *-- SuggestedDayScheduleDto
+SuggestedDayScheduleDto *-- SuggestedExerciseDto
+
+@enduml
