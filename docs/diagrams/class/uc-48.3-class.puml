@@ -46,16 +46,6 @@ class TrainerAiPlanService <<Service>> {
     filterExercises(availableExercises: any[], keywords: string[], fallbackName: string, muscleGroup: string): any[]
 }
 
-class PrismaService <<Service>> {
-    customer: any
-    bodyMetric: any
-    exercise: any
-    workoutPlan: any
-    workout_plan_details: any
-    trainer: any
-    $transaction(actions: any): Promise<any>
-}
-
 class GoogleGenAI <<External SDK>> {
     models: any
     generateContent(request: any): Promise<any>
@@ -143,7 +133,6 @@ class SavedPlanResponseDto <<DTO>> {
 TrainerCustomerAiPlanPage --> TrainerCustomerAiPlan
 TrainerCustomerAiPlan ..> TrainerAiPlanController : invokes POST /api/trainers/customers/:id/ai-suggest-plan
 TrainerAiPlanController --> TrainerAiPlanService : delegates
-TrainerAiPlanService --> PrismaService : persists data
 TrainerAiPlanService --> GoogleGenAI : invokes Gemini AI SDK
 
 TrainerAiPlanController ..> SuggestPlanAiDto : validates
