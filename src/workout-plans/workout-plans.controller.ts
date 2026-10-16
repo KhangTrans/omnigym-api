@@ -26,6 +26,9 @@ import {
 } from './dto/workout-plan-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
+import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
+import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
+import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -225,4 +228,99 @@ export class WorkoutPlansController {
   ): Promise<WorkoutPlanDetailResponseDto> {
     return this.workoutPlansService.updateLessonPlan(trainerId, planId, dto);
   }
+
+  // =========================================================================
+  // UC-48.4: GÁN GIÁO ÁN & LÊN LỊCH TẬP CHO HỌC VIÊN (ASSIGN & SCHEDULE)
+  // BR-047: Plan Publishing (Tự động lưu trữ giáo án cũ khi kích hoạt mới)
+  // BR-105: Session Schedule Package Boundary (Ràng buộc số buổi và hạn gói PT)
+  // BR-106: Trainer Double-Booking & Day-Off Prevention (Chặn trùng lịch & ngày nghỉ)
+  // =========================================================================
+
+  /**
+   * UC-48.4: Gán buổi tập lẻ vào ngày cụ thể trên Lịch học viên (Nút +)
+   */
+  @Post('schedule-single-session')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Gán buổi tập vào ngày cụ thể trên Lịch học viên (UC-48.4: Nút +)',
+    description:
+      'Huấn luyện viên chọn ngày, chọn giáo án có sẵn và chọn 1 slot rảnh của học viên trong ngày hôm đó để tạo ca tập (BR-105, BR-106).',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Thêm buổi tập thành công vào lịch học viên.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Gói PT không hợp lệ, hết số buổi, hoặc trùng lịch dạy/ngày nghỉ của PT (BR-105, BR-106).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền sử dụng giáo án của Huấn luyện viên khác.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy giáo án hoặc học viên tương ứng.',
+  })
+  async scheduleSingleSession(
+    @CurrentUser('sub') trainerId: string,
+    @Body() dto: ScheduleSingleSessionDto,
+  ) {
+    return this.workoutPlansService.scheduleSingleSession(trainerId, dto);
+  }
+
+  /**
+   * UC-48.4: Xem trước lịch tập bán tự động khi gán cả giáo án vào học viên
+   */
+  @Get(':id/schedule-preview')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem trước lịch tập bán tự động khi gán giáo án vào học viên (UC-48.4)',
+    description:
+      'Tự động khớp ngày tập của giáo án với slot rảnh của học viên và gợi ý slot tốt nhất.',
+  })
+  async getSchedulePreview(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+    @Query() query: PlanSchedulePreviewQueryDto,
+  ) {
+    return this.workoutPlansService.getSchedulePreview(
+      trainerId,
+      planId,
+      query,
+    );
+  }
+
+  /**
+   * UC-48.4: Gán toàn bộ giáo án và tạo hàng loạt buổi tập theo lịch rảnh
+   */
+  @Post(':id/assign-and-schedule')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Gán toàn bộ giáo án và tạo hàng loạt buổi tập theo lịch rảnh (UC-48.4)',
+    description:
+      'Kích hoạt giáo án (ACTIVE), lưu trữ giáo án cũ (ARCHIVED theo BR-047) và sinh hàng loạt workout_sessions (BR-105, BR-106).',
+  })
+  async assignAndSchedulePlan(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+    @Body() dto: AssignAndSchedulePlanDto,
+  ) {
+    return this.workoutPlansService.assignAndSchedulePlan(
+      trainerId,
+      planId,
+      dto,
+    );
+  }
 }
+
