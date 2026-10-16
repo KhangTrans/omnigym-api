@@ -23,6 +23,8 @@ import { PurchasedPackageQueryDto } from './dto/purchased-package-query.dto';
 import { PaymentListQueryDto } from './dto/payment-list-query.dto';
 import { PaymentListResponseDto } from './dto/payment-list-response.dto';
 import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
+import { PaymentStatisticsQueryDto } from './dto/payment-statistics-query.dto';
+import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -138,6 +140,37 @@ export class PaymentController {
     @Query() query: PaymentListQueryDto,
   ): Promise<PaymentListResponseDto> {
     return this.paymentService.getPaymentTransactions(query);
+  }
+
+  /**
+   * UC-57.1: Xem biểu đồ thống kê cơ cấu các nguồn thu & phân tích dòng tiền (View Payment Statistics)
+   */
+  @Get('statistics')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'UC-57.1: Xem biểu đồ thống kê cơ cấu các nguồn thu & phân tích dòng tiền (View Payment Statistics)',
+    description:
+      'Quản lý và admin xem biểu đồ thống kê cơ cấu các nguồn thu của trung tâm (Gói hội viên vs Gói PT), phân tích số liệu theo từng hình thức thanh toán (PayOS, VNPay, Tiền mặt) và xu hướng dòng tiền theo mốc thời gian.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất dữ liệu thống kê thanh toán & dòng tiền thành công.',
+    type: PaymentStatisticsResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền truy cập chức năng này (chỉ dành cho Quản lý và Admin)',
+  })
+  async getPaymentStatistics(
+    @Query() query: PaymentStatisticsQueryDto,
+  ): Promise<PaymentStatisticsResponseDto> {
+    return this.paymentService.getPaymentStatistics(query);
   }
 
   /**

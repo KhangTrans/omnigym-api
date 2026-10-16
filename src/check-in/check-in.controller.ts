@@ -24,6 +24,8 @@ import {
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
 import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
+import { CheckInStatisticsQueryDto } from './dto/check-in-statistics-query.dto';
+import { CheckInStatisticsResponseDto } from './dto/check-in-statistics-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -165,5 +167,38 @@ export class CheckInController {
     @Query() query: CheckInHistoryQueryDto,
   ): Promise<CheckInHistoryListResponseDto> {
     return this.checkInService.getCustomerHistory(user, query);
+  }
+
+  /**
+   * UC-57.3: View Daily Check-ins (Admin/Manager/Staff)
+   * Quản lý giám sát mật độ lưu lượng khách hàng đến phòng tập theo từng ngày.
+   * Hệ thống kết xuất biểu đồ số lượt check-in theo các khung giờ cao điểm giúp quản lý điều phối nhân sự và máy móc tối ưu.
+   */
+  @Get('statistics')
+  @Roles(Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Thống kê mật độ lưu lượng check-in theo ngày và khung giờ (UC-57.3: View Daily Check-ins)',
+    description:
+      'Quản lý giám sát mật độ lưu lượng khách hàng đến phòng tập theo từng ngày và 24 khung giờ. Hệ thống kết xuất biểu đồ số lượt check-in theo các khung giờ cao điểm (Peak Hours), xu hướng ngày, tỷ lệ phương thức và trạng thái thẻ giúp quản lý điều phối nhân sự và máy móc tối ưu.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất báo cáo thống kê check-in thành công.',
+    type: CheckInStatisticsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Tham số ngày không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập báo cáo quản trị.',
+  })
+  async getStatistics(
+    @Query() query: CheckInStatisticsQueryDto,
+  ): Promise<CheckInStatisticsResponseDto> {
+    return this.checkInService.getCheckInStatistics(query);
   }
 }

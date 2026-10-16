@@ -21,6 +21,11 @@ import {
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
 import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
+import {
+  CheckInStatisticsQueryDto,
+  CheckInTimeRangePreset,
+} from './dto/check-in-statistics-query.dto';
+import { CheckInStatisticsResponseDto } from './dto/check-in-statistics-response.dto';
 
 @Injectable()
 export class CheckInService {
@@ -741,6 +746,527 @@ export class CheckInService {
         limit,
         total: totalMatching,
         totalPages,
+      },
+    };
+  }
+
+  /**
+   * UC-57.3: View Daily Check-ins (Admin/Manager/Staff)
+   * Quản lý giám sát mật độ lưu lượng khách hàng đến phòng tập theo từng ngày.
+   * Hệ thống kết xuất biểu đồ số lượt check-in theo các khung giờ cao điểm giúp quản lý điều phối nhân sự và máy móc tối ưu.
+   */
+  async getCheckInStatistics(
+    query: CheckInStatisticsQueryDto,
+  ): Promise<CheckInStatisticsResponseDto> {
+    const preset =
+      query?.preset || query?.timeRange || CheckInTimeRangePreset.LAST_30_DAYS;
+    this.logger.log(
+      `[UC-57.3] Thống kê lưu lượng check-in: preset=${preset}, specificDate=${query?.specificDate}`,
+    );
+
+    const now = new Date();
+    let startDateTime: Date;
+    let endDateTime: Date;
+
+    if (query?.specificDate) {
+      const parts = query.specificDate.split('-').map(Number);
+      if (
+        parts.length !== 3 ||
+        isNaN(parts[0]) ||
+        isNaN(parts[1]) ||
+        isNaN(parts[2])
+      ) {
+        throw new BadRequestException(
+          'specificDate must be in format YYYY-MM-DD',
+        );
+      }
+      startDateTime = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+      endDateTime = new Date(
+        parts[0],
+        parts[1] - 1,
+        parts[2],
+        23,
+        59,
+        59,
+        999,
+      );
+    } else if (preset === CheckInTimeRangePreset.CUSTOM) {
+      if (!query.startDate || !query.endDate) {
+        throw new BadRequestException(
+          'startDate and endDate are required when preset is CUSTOM',
+        );
+      }
+      const startParts = query.startDate.split('-').map(Number);
+      const endParts = query.endDate.split('-').map(Number);
+      if (
+        startParts.length !== 3 ||
+        isNaN(startParts[0]) ||
+        isNaN(startParts[1]) ||
+        isNaN(startParts[2]) ||
+        endParts.length !== 3 ||
+        isNaN(endParts[0]) ||
+        isNaN(endParts[1]) ||
+        isNaN(endParts[2])
+      ) {
+        throw new BadRequestException('Dates must be in format YYYY-MM-DD');
+      }
+      startDateTime = new Date(
+        startParts[0],
+        startParts[1] - 1,
+        startParts[2],
+        0,
+        0,
+        0,
+        0,
+      );
+      endDateTime = new Date(
+        endParts[0],
+        endParts[1] - 1,
+        endParts[2],
+        23,
+        59,
+        59,
+        999,
+      );
+
+      if (startDateTime.getTime() > endDateTime.getTime()) {
+        throw new BadRequestException('startDate cannot be after endDate');
+      }
+    } else if (preset === CheckInTimeRangePreset.TODAY) {
+      startDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        0,
+        0,
+        0,
+        0,
+      );
+      endDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        23,
+        59,
+        59,
+        999,
+      );
+    } else if (preset === CheckInTimeRangePreset.LAST_7_DAYS) {
+      const past7 = new Date(now);
+      past7.setDate(now.getDate() - 6);
+      startDateTime = new Date(
+        past7.getFullYear(),
+        past7.getMonth(),
+        past7.getDate(),
+        0,
+        0,
+        0,
+        0,
+      );
+      endDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        23,
+        59,
+        59,
+        999,
+      );
+    } else if (preset === CheckInTimeRangePreset.THIS_MONTH) {
+      startDateTime = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      endDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        23,
+        59,
+        59,
+        999,
+      );
+    } else if (preset === CheckInTimeRangePreset.LAST_MONTH) {
+      startDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth() - 1,
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
+      const lastDayOfPrevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      endDateTime = new Date(
+        lastDayOfPrevMonth.getFullYear(),
+        lastDayOfPrevMonth.getMonth(),
+        lastDayOfPrevMonth.getDate(),
+        23,
+        59,
+        59,
+        999,
+      );
+    } else {
+      // LAST_30_DAYS default
+      const past30 = new Date(now);
+      past30.setDate(now.getDate() - 29);
+      startDateTime = new Date(
+        past30.getFullYear(),
+        past30.getMonth(),
+        past30.getDate(),
+        0,
+        0,
+        0,
+        0,
+      );
+      endDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+        23,
+        59,
+        59,
+        999,
+      );
+    }
+
+    // Previous period for growth comparison
+    const durationMs = endDateTime.getTime() - startDateTime.getTime() + 1;
+    const prevEndDateTime = new Date(startDateTime.getTime() - 1);
+    const prevStartDateTime = new Date(
+      prevEndDateTime.getTime() - durationMs + 1,
+    );
+
+    const filterWhere: any = {};
+    if (query?.method && (query.method as any) !== 'ALL') {
+      if (query.method === 'MANUAL') {
+        filterWhere.method = { in: ['MANUAL', 'FACE'] };
+      } else {
+        filterWhere.method = query.method;
+      }
+    }
+    if (query?.status && (query.status as any) !== 'ALL') {
+      filterWhere.status = query.status;
+    }
+
+    const currentWhere = {
+      ...filterWhere,
+      checkInTime: {
+        gte: startDateTime,
+        lte: endDateTime,
+      },
+    };
+
+    const prevWhere = {
+      ...filterWhere,
+      checkInTime: {
+        gte: prevStartDateTime,
+        lte: prevEndDateTime,
+      },
+    };
+
+    const [currentLogs, prevCount] = await Promise.all([
+      this.prisma.checkInLog.findMany({
+        where: currentWhere,
+        select: {
+          chk_id: true,
+          customerId: true,
+          checkInTime: true,
+          checkOutTime: true,
+          method: true,
+          status: true,
+        },
+        orderBy: { checkInTime: 'asc' },
+      }),
+      this.prisma.checkInLog.count({
+        where: prevWhere,
+      }),
+    ]);
+
+    const totalCheckIns = currentLogs.length;
+
+    // Growth rate
+    let periodGrowthRate: number | null = null;
+    if (prevCount === 0) {
+      periodGrowthRate = totalCheckIns > 0 ? 100 : 0;
+    } else {
+      periodGrowthRate =
+        Math.round(((totalCheckIns - prevCount) / prevCount) * 1000) / 10;
+    }
+
+    const uniqueMembers = new Set(currentLogs.map((l) => l.customerId)).size;
+
+    // Status Counts & Success Rate
+    const successCount = currentLogs.filter(
+      (l) => l.status === 'SUCCESS',
+    ).length;
+    const expiredCount = currentLogs.filter(
+      (l) => l.status === 'EXPIRED',
+    ).length;
+    const successRate =
+      totalCheckIns > 0
+        ? Math.round((successCount / totalCheckIns) * 1000) / 10
+        : 100;
+
+    // 24-hour Density Breakdown
+    const hourlyCounts = new Array(24).fill(0);
+    for (const log of currentLogs) {
+      const h = log.checkInTime.getHours();
+      if (h >= 0 && h < 24) {
+        hourlyCounts[h]++;
+      }
+    }
+
+    const avgPerHour = totalCheckIns / 24;
+    let maxHourCount = -1;
+    let peakHourIndex = 18;
+
+    for (let h = 0; h < 24; h++) {
+      if (hourlyCounts[h] > maxHourCount) {
+        maxHourCount = hourlyCounts[h];
+        peakHourIndex = h;
+      }
+    }
+
+    const hourlyDensity = hourlyCounts.map((count, hour) => {
+      let intensity: 'PEAK' | 'HIGH' | 'NORMAL' | 'LOW' = 'LOW';
+      if (count >= avgPerHour * 1.5 && count > 0) {
+        intensity = 'PEAK';
+      } else if (count >= avgPerHour * 1.0 && count > 0) {
+        intensity = 'HIGH';
+      } else if (count >= avgPerHour * 0.4 && count > 0) {
+        intensity = 'NORMAL';
+      }
+
+      const percentage =
+        totalCheckIns > 0 ? Math.round((count / totalCheckIns) * 1000) / 10 : 0;
+      const nextH = (hour + 1) % 24;
+      return {
+        hour,
+        label: `${hour.toString().padStart(2, '0')}:00`,
+        displayRange: `${hour.toString().padStart(2, '0')}:00 - ${nextH.toString().padStart(2, '0')}:00`,
+        checkIns: count,
+        percentage,
+        isPeak: count === maxHourCount && maxHourCount > 0,
+        intensity,
+      };
+    });
+
+    const nextPeakHour = (peakHourIndex + 1) % 24;
+    const peakHour = `${peakHourIndex.toString().padStart(2, '0')}:00 - ${nextPeakHour.toString().padStart(2, '0')}:00`;
+    const peakHourCheckIns = maxHourCount > 0 ? maxHourCount : 0;
+    const peakHourPercentage =
+      totalCheckIns > 0
+        ? Math.round((peakHourCheckIns / totalCheckIns) * 1000) / 10
+        : 0;
+
+    // Daily Trend
+    const formatDateKey = (d: Date) => {
+      const y = d.getFullYear();
+      const m = (d.getMonth() + 1).toString().padStart(2, '0');
+      const day = d.getDate().toString().padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const dayOfWeekNames = [
+      'Chủ Nhật',
+      'Thứ Hai',
+      'Thứ Ba',
+      'Thứ Tư',
+      'Thứ Năm',
+      'Thứ Sáu',
+      'Thứ Bảy',
+    ];
+
+    const dailyMap = new Map<string, typeof currentLogs>();
+
+    const cursorDate = new Date(startDateTime);
+    while (cursorDate.getTime() <= endDateTime.getTime()) {
+      const key = formatDateKey(cursorDate);
+      dailyMap.set(key, []);
+      cursorDate.setDate(cursorDate.getDate() + 1);
+    }
+
+    for (const log of currentLogs) {
+      const key = formatDateKey(log.checkInTime);
+      const arr = dailyMap.get(key);
+      if (arr) {
+        arr.push(log);
+      }
+    }
+
+    const dailyTrend = Array.from(dailyMap.entries()).map(([dateStr, logs]) => {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayOfWeek = dayOfWeekNames[dt.getDay()];
+      const label = `${d.toString().padStart(2, '0')}/${m.toString().padStart(2, '0')}`;
+      const dailyUnique = new Set(logs.map((l) => l.customerId)).size;
+      const dailySuccess = logs.filter((l) => l.status === 'SUCCESS').length;
+      const dailyExpired = logs.filter((l) => l.status === 'EXPIRED').length;
+
+      // Find peak hour for this specific day
+      const dailyHourly = new Array(24).fill(0);
+      for (const l of logs) {
+        dailyHourly[l.checkInTime.getHours()]++;
+      }
+      let dayMaxHour = 18;
+      let dayMaxCount = -1;
+      for (let h = 0; h < 24; h++) {
+        if (dailyHourly[h] > dayMaxCount) {
+          dayMaxCount = dailyHourly[h];
+          dayMaxHour = h;
+        }
+      }
+      const dayPeakHour = `${dayMaxHour.toString().padStart(2, '0')}:00 - ${((dayMaxHour + 1) % 24).toString().padStart(2, '0')}:00`;
+
+      return {
+        date: dateStr,
+        label,
+        dayOfWeek,
+        checkIns: logs.length,
+        uniqueMembers: dailyUnique,
+        successCount: dailySuccess,
+        expiredCount: dailyExpired,
+        peakHour: dayPeakHour,
+      };
+    });
+
+    const daysCount = dailyTrend.length || 1;
+    const averageDailyCheckIns =
+      Math.round((totalCheckIns / daysCount) * 10) / 10;
+
+    // Average duration in gym
+    let totalDurationMinutes = 0;
+    let completedSessionsCount = 0;
+    for (const log of currentLogs) {
+      if (
+        log.checkOutTime &&
+        log.checkOutTime.getTime() > log.checkInTime.getTime()
+      ) {
+        const diffMinutes = Math.round(
+          (log.checkOutTime.getTime() - log.checkInTime.getTime()) / (1000 * 60),
+        );
+        if (diffMinutes > 0 && diffMinutes < 1440) {
+          totalDurationMinutes += diffMinutes;
+          completedSessionsCount++;
+        }
+      }
+    }
+    const averageDurationMinutes =
+      completedSessionsCount > 0
+        ? Math.round(totalDurationMinutes / completedSessionsCount)
+        : null;
+
+    // Day of week breakdown (1: Thứ Hai -> 7: Chủ Nhật)
+    const daysMeta = [
+      { dayIndex: 1, jsDay: 1, dayName: 'Thứ Hai' },
+      { dayIndex: 2, jsDay: 2, dayName: 'Thứ Ba' },
+      { dayIndex: 3, jsDay: 3, dayName: 'Thứ Tư' },
+      { dayIndex: 4, jsDay: 4, dayName: 'Thứ Năm' },
+      { dayIndex: 5, jsDay: 5, dayName: 'Thứ Sáu' },
+      { dayIndex: 6, jsDay: 6, dayName: 'Thứ Bảy' },
+      { dayIndex: 7, jsDay: 0, dayName: 'Chủ Nhật' },
+    ];
+
+    const dayOccurrences = new Array(7).fill(0);
+    dailyTrend.forEach((item) => {
+      const [y, m, d] = item.date.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dayOccurrences[dt.getDay()]++;
+    });
+
+    const dayCounts = daysMeta.map((dm) => {
+      return currentLogs.filter((l) => l.checkInTime.getDay() === dm.jsDay)
+        .length;
+    });
+    const maxDayCount = Math.max(...dayCounts, 0);
+
+    const dayOfWeekBreakdown = daysMeta.map((dm, idx) => {
+      const count = dayCounts[idx];
+      const occurrences = Math.max(1, dayOccurrences[dm.jsDay]);
+      const average = Math.round((count / occurrences) * 10) / 10;
+      const percentage =
+        totalCheckIns > 0 ? Math.round((count / totalCheckIns) * 1000) / 10 : 0;
+      return {
+        dayIndex: dm.dayIndex,
+        dayName: dm.dayName,
+        totalCheckIns: count,
+        averageCheckIns: average,
+        percentage,
+        isBusiest: count > 0 && count === maxDayCount,
+      };
+    });
+
+    // Method Breakdown (Chỉ gồm QR và Thủ Công - Loại bỏ gương mặt theo yêu cầu)
+    const qrCount = currentLogs.filter((l) => l.method === 'QR').length;
+    const manualCount = currentLogs.filter(
+      (l) => l.method === 'MANUAL' || l.method === 'FACE',
+    ).length;
+
+    const methodBreakdown = [
+      {
+        method: 'QR',
+        methodName: 'Mã QR Động',
+        count: qrCount,
+        percentage:
+          totalCheckIns > 0 ? Math.round((qrCount / totalCheckIns) * 1000) / 10 : 0,
+      },
+      {
+        method: 'MANUAL',
+        methodName: 'Thủ Công (Lễ Tân)',
+        count: manualCount,
+        percentage:
+          totalCheckIns > 0
+            ? Math.round((manualCount / totalCheckIns) * 1000) / 10
+            : 0,
+      },
+    ];
+
+    // Status Breakdown
+    const statusBreakdown = [
+      {
+        status: 'SUCCESS',
+        statusName: 'Hợp lệ',
+        count: successCount,
+        percentage:
+          totalCheckIns > 0
+            ? Math.round((successCount / totalCheckIns) * 1000) / 10
+            : 0,
+      },
+      {
+        status: 'EXPIRED',
+        statusName: 'Hết hạn / Từ chối',
+        count: expiredCount,
+        percentage:
+          totalCheckIns > 0
+            ? Math.round((expiredCount / totalCheckIns) * 1000) / 10
+            : 0,
+      },
+    ];
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất thống kê lưu lượng check-in thành công',
+      data: {
+        summary: {
+          totalCheckIns,
+          uniqueMembers,
+          peakHour,
+          peakHourCheckIns,
+          peakHourPercentage,
+          successRate,
+          averageDailyCheckIns,
+          averageDurationMinutes,
+          periodGrowthRate,
+        },
+        hourlyDensity,
+        dailyTrend,
+        dayOfWeekBreakdown,
+        methodBreakdown,
+        statusBreakdown,
+        timeRangeInfo: {
+          timeRange: preset,
+          startDate: startDateTime.toISOString(),
+          endDate: endDateTime.toISOString(),
+          daysCount,
+        },
       },
     };
   }
