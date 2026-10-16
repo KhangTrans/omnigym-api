@@ -42,51 +42,45 @@ deactivate DTO
 Controller -> Service : 6. suggestPlanAi(trainerId, customerId, SuggestPlanAiDto)
 activate Service
 
-Service -> DB : 7. findUnique(customers WHERE id = customerId)\nInclude: bodyMetrics (order recordedDate desc, take 1)
+Service -> DB : 7. Fetch Customer Biometrics & InBody Profile
 activate DB
-DB --> Service : 8. Return Result
+DB --> Service : 8. Return Biometric Profile
 deactivate DB
 
-alt [Customer Not Found (EX-01)]
-    Service --> Controller : 8.1. Throw NotFoundException("Không tìm thấy thông tin học viên")
-    Controller --> Boundary : 8.2. Return 404 Not Found
-    Boundary --> PT : 8.3. Display Customer Not Found Notification
-else [Valid Customer (Happy Path)]
-    Service -> Service : 9. Calculate BMI, Age & Analyze Injury Guard (knee, spine, shoulder)
+Service -> Service : 9. Calculate BMI, Age & Analyze Injury Guard (knee, spine, shoulder)
+activate Service
+deactivate Service
+
+Service -> DB : 10. Fetch Available Exercise Catalog
+activate DB
+DB --> Service : 11. Return Exercise Catalog
+deactivate DB
+
+Service -> Service : 12. Build Structured AI Prompt with Constraints
+activate Service
+deactivate Service
+
+Service -> Gemini : 13. models.generateContent(prompt, model: "gemini-3.5-flash-lite")
+activate Gemini
+
+alt [Gemini AI Success]
+    Gemini --> Service : 14.1. Return Generated Plan (Strategy, Calories, Cautions, Schedule)
+else [Gemini API Error / Timeout]
+    Gemini --> Service : 14.2. Return Error Response
+    Service -> Service : 14.3. Fallback to Internal Sports Science Heuristic Engine
     activate Service
     deactivate Service
-
-    Service -> DB : 10. findMany(exercises, take 60)\nFetch Available Exercise Catalog
-    activate DB
-    DB --> Service : 11. Return Result (Exercise Catalog)
-    deactivate DB
-
-    Service -> Service : 12. Build Structured JSON Prompt with Schema Constraints
-    activate Service
-    deactivate Service
-
-    Service -> Gemini : 13. models.generateContent(prompt, model: "gemini-3.5-flash-lite")
-    activate Gemini
-
-    alt [Gemini API Success]
-        Gemini --> Service : 14.1. Return Generated JSON Plan (Strategy, Calories, Cautions, Schedule)
-    else [Gemini API Error / Timeout (EX-02)]
-        Gemini --> Service : 14.2. Return Error Response
-        Service -> Service : 14.3. Activate Internal Sports Science Heuristic Engine
-        activate Service
-        deactivate Service
-    end
-    deactivate Gemini
-
-    Service --> Controller : 15. Return SuggestedPlanAiResponseDto
-    deactivate Service
-
-    Controller --> Boundary : 16. Return 200 OK (SuggestedPlanAiResponseDto)
-    deactivate Controller
-
-    Boundary --> PT : 17. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
-    deactivate Boundary
-    deactivate PT
 end
+deactivate Gemini
+
+Service --> Controller : 15. Return SuggestedPlanAiResponseDto
+deactivate Service
+
+Controller --> Boundary : 16. Return 200 OK (SuggestedPlanAiResponseDto)
+deactivate Controller
+
+Boundary --> PT : 17. Render InBody Biometrics, Safety Warnings & Daily Schedule Tabs (Preview Mode)
+deactivate Boundary
+deactivate PT
 
 @enduml

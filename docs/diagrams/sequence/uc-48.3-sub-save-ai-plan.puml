@@ -41,45 +41,34 @@ deactivate DTO
 Controller -> Service : 6. saveAiPlan(trainerId, customerId, SaveAiWorkoutPlanDto)
 activate Service
 
-Service -> DB : 7. findUnique(customers WHERE id = customerId)\nfindUnique(trainers WHERE id = trainerId)
+Service -> DB : 7. Begin Database Transaction
 activate DB
-DB --> Service : 8. Return Result
+
+opt [activateImmediately == true]
+    Service -> DB : 8. Execute UPDATE workout_plans (Archive Active Plans)
+    DB --> Service : 9. Return Result
+end
+
+Service -> DB : 10. Execute INSERT workout_plans
+DB --> Service : 11. Return Created Plan Record
+
+loop [For each day and exercise in schedule]
+    Service -> DB : 12. Execute INSERT workout_plan_details
+    DB --> Service : 13. Return Created Detail Record
+end
+
+Service -> DB : 14. Commit Database Transaction
+DB --> Service : 15. Return Transaction Success
 deactivate DB
 
-alt [Customer Not Found or Not Authorized Trainer (EX-01)]
-    Service --> Controller : 8.1. Throw NotFoundException / ForbiddenException
-    Controller --> Boundary : 8.2. Return 404 / 403 Response
-    Boundary --> PT : 8.3. Display Error Notification
-else [Valid Customer & Trainer (Happy Path)]
-    Service -> DB : 9. Begin Database Transaction ($transaction)
-    activate DB
+Service --> Controller : 16. Return SavedPlanResponseDto
+deactivate Service
 
-    alt [activateImmediately == true]
-        Service -> DB : 10. updateMany(workout_plans WHERE cus_id = customerId AND status = ACTIVE,\nSET status = ARCHIVED)
-        DB --> Service : 11. Return Result
-    end
+Controller --> Boundary : 17. Return 201 Created (SavedPlanResponseDto)
+deactivate Controller
 
-    Service -> DB : 12. create(workout_plans: plan_name, goal, duration_weeks,\nstatus, is_ai_generated: true, trn_id, cus_id)
-    DB --> Service : 13. Return Created Record (planId)
-
-    loop [For each day and exercise in schedule]
-        Service -> DB : 14. create(workout_plan_details: plan_id, day_of_week,\nex_id, target_sets, target_reps, target_weight_kg, rest_seconds)
-        DB --> Service : 15. Return Created Detail Record
-    end
-
-    Service -> DB : 16. Commit Database Transaction
-    DB --> Service : 17. Return Transaction Result
-    deactivate DB
-
-    Service --> Controller : 18. Return SavedPlanResponseDto (success = true, planId, status)
-    deactivate Service
-
-    Controller --> Boundary : 19. Return 201 Created (SavedPlanResponseDto)
-    deactivate Controller
-
-    Boundary --> PT : 20. Display Success Toast Notification
-    deactivate Boundary
-    deactivate PT
-end
+Boundary --> PT : 18. Display Success Toast Notification
+deactivate Boundary
+deactivate PT
 
 @enduml
