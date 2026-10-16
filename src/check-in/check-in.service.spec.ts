@@ -235,8 +235,8 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       expect(hour18?.isPeak).toBe(true);
       expect(hour18?.intensity).toBe('PEAK');
 
-      // Method Breakdown
-      expect(res.data.methodBreakdown).toHaveLength(3);
+      // Method Breakdown (QR and MANUAL)
+      expect(res.data.methodBreakdown).toHaveLength(2);
       const qrMethod = res.data.methodBreakdown.find((m) => m.method === 'QR');
       expect(qrMethod?.count).toBe(1);
 

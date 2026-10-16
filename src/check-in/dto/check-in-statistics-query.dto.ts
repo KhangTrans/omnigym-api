@@ -29,7 +29,7 @@ export class CheckInStatisticsQueryDto {
     message:
       'timeRange phải là một trong các giá trị: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, CUSTOM',
   })
-  timeRange?: CheckInTimeRangePreset = CheckInTimeRangePreset.LAST_30_DAYS;
+  timeRange?: CheckInTimeRangePreset;
 
   @ApiPropertyOptional({
     description: 'Khoảng thời gian thống kê đặt trước (Alias cho timeRange)',
@@ -44,7 +44,7 @@ export class CheckInStatisticsQueryDto {
       'Ngày bắt đầu thống kê (Định dạng YYYY-MM-DD). Bắt buộc nếu timeRange là CUSTOM.',
     example: '2026-09-15',
   })
-  @ValidateIf((o) => o.timeRange === CheckInTimeRangePreset.CUSTOM)
+  @ValidateIf((o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM)
   @IsISO8601(
     { strict: true },
     { message: 'startDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
@@ -57,7 +57,7 @@ export class CheckInStatisticsQueryDto {
       'Ngày kết thúc thống kê (Định dạng YYYY-MM-DD). Bắt buộc nếu timeRange là CUSTOM.',
     example: '2026-10-15',
   })
-  @ValidateIf((o) => o.timeRange === CheckInTimeRangePreset.CUSTOM)
+  @ValidateIf((o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM)
   @IsISO8601(
     { strict: true },
     { message: 'endDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
@@ -78,14 +78,14 @@ export class CheckInStatisticsQueryDto {
   specificDate?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo phương thức check-in (ALL, QR, FACE, MANUAL)',
-    enum: ['ALL', 'QR', 'FACE', 'MANUAL'],
+    description: 'Lọc theo phương thức check-in (ALL, QR, MANUAL)',
+    enum: ['ALL', 'QR', 'MANUAL'],
     default: 'ALL',
     example: 'ALL',
   })
   @IsOptional()
   @IsString()
-  method?: string = 'ALL';
+  method?: string;
 
   @ApiPropertyOptional({
     description: 'Lọc theo trạng thái check-in (ALL, SUCCESS, EXPIRED)',
@@ -95,5 +95,5 @@ export class CheckInStatisticsQueryDto {
   })
   @IsOptional()
   @IsString()
-  status?: string = 'ALL';
+  status?: string;
 }

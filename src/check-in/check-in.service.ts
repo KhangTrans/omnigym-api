@@ -759,7 +759,7 @@ export class CheckInService {
     query: CheckInStatisticsQueryDto,
   ): Promise<CheckInStatisticsResponseDto> {
     const preset =
-      query?.timeRange || query?.preset || CheckInTimeRangePreset.LAST_30_DAYS;
+      query?.preset || query?.timeRange || CheckInTimeRangePreset.LAST_30_DAYS;
     this.logger.log(
       `[UC-57.3] Thống kê lưu lượng check-in: preset=${preset}, specificDate=${query?.specificDate}`,
     );
@@ -936,7 +936,11 @@ export class CheckInService {
 
     const filterWhere: any = {};
     if (query?.method && (query.method as any) !== 'ALL') {
-      filterWhere.method = query.method;
+      if (query.method === 'MANUAL') {
+        filterWhere.method = { in: ['MANUAL', 'FACE'] };
+      } else {
+        filterWhere.method = query.method;
+      }
     }
     if (query?.status && (query.status as any) !== 'ALL') {
       filterWhere.status = query.status;
@@ -1190,10 +1194,11 @@ export class CheckInService {
       };
     });
 
-    // Method Breakdown
+    // Method Breakdown (Chỉ gồm QR và Thủ Công - Loại bỏ gương mặt theo yêu cầu)
     const qrCount = currentLogs.filter((l) => l.method === 'QR').length;
-    const faceCount = currentLogs.filter((l) => l.method === 'FACE').length;
-    const manualCount = currentLogs.filter((l) => l.method === 'MANUAL').length;
+    const manualCount = currentLogs.filter(
+      (l) => l.method === 'MANUAL' || l.method === 'FACE',
+    ).length;
 
     const methodBreakdown = [
       {
@@ -1202,15 +1207,6 @@ export class CheckInService {
         count: qrCount,
         percentage:
           totalCheckIns > 0 ? Math.round((qrCount / totalCheckIns) * 1000) / 10 : 0,
-      },
-      {
-        method: 'FACE',
-        methodName: 'Nhận Diện Khuôn Mặt (FaceID)',
-        count: faceCount,
-        percentage:
-          totalCheckIns > 0
-            ? Math.round((faceCount / totalCheckIns) * 1000) / 10
-            : 0,
       },
       {
         method: 'MANUAL',
