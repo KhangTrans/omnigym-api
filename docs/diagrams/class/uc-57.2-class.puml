@@ -33,9 +33,6 @@ class PaymentController <<Controller>> {
 class PaymentService <<Service>> {
     _prisma: PrismaService
     getTotalRevenue(query: PaymentStatisticsQueryDto): Promise<TotalRevenueResponseDto>
-    -resolveDateRange(timeRange: string, start?: string, end?: string): object
-    -buildContinuousTimeline(start: Date, end: Date, groupBy: string): object[]
-    -calculateGrowthRate(current: number, previous: number): number | null
 }
 
 ' --- REPOSITORIES / PRISMA ---

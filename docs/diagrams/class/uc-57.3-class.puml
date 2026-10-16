@@ -34,9 +34,6 @@ class CheckInService <<Service>> {
     _prisma: PrismaService
     getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
     getTodayOverview(): Promise<TodayOverviewResponseDto>
-    -resolveDateRange(preset: string, start?: string, end?: string): object
-    -aggregateHourlyDensity(records: any[]): HourlyDistributionItemDto[]
-    -findPeakHours(distribution: HourlyDistributionItemDto[]): PeakHourDto
 }
 
 ' --- REPOSITORIES / PRISMA ---

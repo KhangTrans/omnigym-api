@@ -35,8 +35,6 @@ class TrainersController <<Controller>> {
 class TrainersService <<Service>> {
     _prisma: PrismaService
     getTopTrainers(query: TopTrainersQueryDto): Promise<TopTrainersResponseDto>
-    -calculatePerformanceScore(teachingHours: number, revenue: number, rating: number): number
-    -resolveDateRange(timeRange: string): object
 }
 
 ' --- REPOSITORIES / PRISMA ---
