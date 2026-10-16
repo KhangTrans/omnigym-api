@@ -1,0 +1,115 @@
+@startuml uc_57_1_sequence
+title UC-57.1: View Payment Statistics (Manager)
+
+actor "Manager" as Manager
+participant "PaymentStatisticsPage" as Boundary
+participant "PaymentController" as Controller
+participant "PaymentStatisticsQueryDto" as DTO
+participant "PaymentService" as Service
+participant ":PaymentRepository" as Repo
+database "Database" as DB
+
+Manager -> Boundary : 1. Select Time Range (e.g., LAST_30_DAYS) & Filters
+activate Manager
+activate Boundary
+
+Boundary -> Boundary : 1.1. Set query parameters (timeRange, packageType, paymentMethod)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 2. GET /api/payments/statistics?timeRange=LAST_30_DAYS
+activate Controller
+
+Controller -> DTO : 3. new PaymentStatisticsQueryDto(query)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 4.1. Return Validation Error
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Manager : 4.3. Display Error Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getPaymentStatistics(query)
+activate Service
+
+' 1. Resolve date range & previous period
+Service -> Service : 7. resolveDateRange(timeRange) -> [startDate, endDate, prevStart, prevEnd]
+activate Service
+deactivate Service
+
+' 2. Query transactions for current period
+Service -> Repo : 8. findTransactions(whereCondition)
+activate Repo
+Repo -> DB : 9. Query Payment Transactions Record
+activate DB
+DB --> Repo : 10. Return Current Period Transactions
+deactivate DB
+Repo --> Service : 11. Return Transactions List
+deactivate Repo
+
+' 3. Query transactions for previous period (comparison)
+Service -> Repo : 12. findPreviousTransactions(prevCondition)
+activate Repo
+Repo -> DB : 13. Query Previous Period Transactions Record
+activate DB
+DB --> Repo : 14. Return Previous Period Transactions
+deactivate DB
+Repo --> Service : 15. Return Previous Transactions
+deactivate Repo
+
+' 4. Aggregations & Calculations
+Service -> Service : 16. Aggregate Gross Revenue, Net Flow, Refunded & Cashless Ratio
+activate Service
+deactivate Service
+
+Service -> Service : 17. Compute Period Growth Rate & Transaction Growth Rate
+activate Service
+deactivate Service
+
+Service -> Service : 18. Build Continuous Timeline & Map Trend Points (Inflow, Outflow, Net)
+activate Service
+deactivate Service
+
+Service -> Service : 19. Categorize Revenue by Source (Membership vs PT)
+activate Service
+deactivate Service
+
+Service -> Service : 20. Categorize by Payment Method (PayOS, VNPay, Cash)
+activate Service
+deactivate Service
+
+Service -> Service : 21. Rank Top Revenue-Generating Packages
+activate Service
+deactivate Service
+
+Service --> Controller : 22. Return PaymentStatisticsResponseDto
+deactivate Service
+
+Controller --> Boundary : 23. Return 200 OK JSON Response
+deactivate Controller
+
+Boundary -> Boundary : 24. Render KPI Cards, Cash Flow Trend Chart, Donut Share, Method Breakdown & Top Packages
+activate Boundary
+deactivate Boundary
+
+Boundary --> Manager : 25. Display Complete Payment Statistics & Cash Flow Dashboard
+deactivate Boundary
+deactivate Manager
+
+opt [Manager Requests Statistics Export]
+    Manager -> Boundary : 26. Click "Xuất Dữ Liệu CSV"
+    activate Manager
+    activate Boundary
+    Boundary -> Boundary : 26.1. Generate CSV content with UTF-8 BOM ("\uFEFF")
+    Boundary --> Manager : 26.2. Download "OmniGym_Thong_Ke_Thanh_Toan_LAST_30_DAYS.csv"
+    deactivate Boundary
+    deactivate Manager
+end
+
+@enduml
