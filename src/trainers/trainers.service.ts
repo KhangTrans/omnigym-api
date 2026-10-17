@@ -72,6 +72,10 @@ import {
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
+import {
+  TrainerCustomerMetricResponseDto,
+  MetricHistoryItemDto,
+} from './dto/customer-metrics-response.dto';
 
 @Injectable()
 export class TrainersService {
@@ -2846,6 +2850,254 @@ export class TrainersService {
       }
       return new Date(b.startDate).getTime() - new Date(a.startDate).getTime();
     });
+  }
+
+  /**
+   * UC-48.2: View Customer Metrics
+   * Primary Actor: Trainer
+   * Lấy chi tiết hồ sơ sức khỏe, chỉ số InBody và lịch sử biến động hình thể của học viên
+   * Business Rules: BR-101, BR-102, BR-103, BR-104
+   */
+  async getCustomerMetrics(
+    trainerAccountId: string,
+    customerId: string,
+  ): Promise<TrainerCustomerMetricResponseDto> {
+    this.logger.log(
+      `[UC-48.2] Trainer account: ${trainerAccountId} fetching metrics for customer: ${customerId}`,
+    );
+
+    // 1. Kiểm tra tài khoản HLV trong hệ thống
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+    }
+
+    // 2. Kiểm tra học viên tồn tại
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        accounts: {
+          select: {
+            phone: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(
+        `Không tìm thấy thông tin học viên với mã '${customerId}' (EX-01).`,
+      );
+    }
+
+    // 3. BR-101: Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
+    const assignedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+      },
+      include: {
+        packages: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        start_date: 'desc',
+      },
+    });
+
+    if (!assignedPackage) {
+      throw new ForbiddenException(
+        'Bạn không được phân công hướng dẫn học viên này (BR-101).',
+      );
+    }
+
+    // 4. Lấy lịch sử chỉ số InBody (BodyMetrics) sắp xếp theo thời gian tăng dần
+    const bodyMetrics = await this.prisma.bodyMetric.findMany({
+      where: { customerId: customer.id },
+      orderBy: { recordedDate: 'asc' },
+    });
+
+    // 5. Lấy ca tập hoàn thành gần nhất
+    const lastSession = await this.prisma.workoutSession.findFirst({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+        status: session_status_enum.COMPLETED,
+      },
+      orderBy: { startTime: 'desc' },
+    });
+
+    // 6. Lấy danh sách giáo án được áp dụng cho học viên
+    const workoutPlans = await this.prisma.workoutPlan.findMany({
+      where: {
+        cus_id: customer.id,
+        trainerId: trainer.id,
+      },
+    });
+
+    // 7. Tính toán tuổi từ ngày sinh
+    let age: number | null = null;
+    if (customer.dob) {
+      const birthYear = new Date(customer.dob).getFullYear();
+      age = Math.max(10, new Date().getFullYear() - birthYear);
+    }
+
+    // 8. Định dạng giới tính thân thiện
+    const genderMap: Record<string, string> = {
+      MALE: 'Nam',
+      FEMALE: 'Nữ',
+      OTHER: 'Khác',
+    };
+    const genderStr = genderMap[customer.gender] || 'Khác';
+
+    // 8.1 Phân tích và chuẩn hóa dữ liệu khảo sát thể trạng / chấn thương (Onboarding Assessment)
+    let parsedNotes: any = null;
+    let injuriesText = 'Không có chấn thương';
+    let goalText = 'Rèn luyện thể lực';
+    let assessmentPayload: any = null;
+
+    if (customer.health_notes) {
+      try {
+        parsedNotes = JSON.parse(customer.health_notes);
+        assessmentPayload = parsedNotes;
+
+        // Trích xuất bệnh lý & chấn thương
+        const medical = parsedNotes.medicalHistory || parsedNotes.medical || {};
+        const injuryList: string[] = [];
+
+        if (medical.hasSevereInjury) {
+          injuryList.push(medical.injuryDetails?.trim() || 'Chấn thương nghiêm trọng');
+        } else if (medical.hasSpineOrJointInjuries || medical.hasJointOrBoneIssues) {
+          injuryList.push(medical.injuryDetails?.trim() || medical.jointIssuesDetails?.trim() || 'Chấn thương cột sống / xương khớp');
+        }
+
+        if (medical.hasCardiovascularIssues) {
+          injuryList.push('Có tiền sử tim mạch');
+        }
+        if (medical.hasAsthmaOrRespiratory || medical.hasAsthmaOrBreathingIssues) {
+          injuryList.push('Có vấn đề hô hấp / hen suyễn');
+        }
+        if (medical.bloodPressure && medical.bloodPressure !== 'NORMAL') {
+          injuryList.push(medical.bloodPressure === 'HIGH' ? 'Huyết áp cao' : 'Huyết áp thấp');
+        }
+        if (medical.otherNotes && typeof medical.otherNotes === 'string' && medical.otherNotes.trim()) {
+          injuryList.push(medical.otherNotes.trim());
+        }
+
+        if (injuryList.length > 0) {
+          injuriesText = injuryList.join('; ');
+        } else {
+          injuriesText = 'Không có chấn thương';
+        }
+
+        // Trích xuất mục tiêu rèn luyện
+        const goals = parsedNotes.fitnessGoals || parsedNotes.goals || {};
+        const rawGoal = goals.primaryGoal || parsedNotes.primaryGoal;
+        if (rawGoal) {
+          const goalMap: Record<string, string> = {
+            'Muscle Hypertrophy': 'Tăng cơ (Hypertrophy)',
+            'HYPERTROPHY': 'Tăng cơ (Hypertrophy)',
+            'Fat Loss': 'Giảm mỡ',
+            'FAT_LOSS': 'Giảm mỡ',
+            'Weight Loss': 'Giảm cân',
+            'WEIGHT_LOSS': 'Giảm cân',
+            'Endurance': 'Tăng sức bền',
+            'ENDURANCE': 'Tăng sức bền',
+            'General Fitness': 'Thể lực toàn diện',
+            'GENERAL_FITNESS': 'Thể lực toàn diện',
+          };
+          const translatedGoal = goalMap[rawGoal] || rawGoal;
+          if (goals.targetWeightKg) {
+            goalText = `${translatedGoal} (Mục tiêu: ${goals.targetWeightKg} kg)`;
+          } else {
+            goalText = translatedGoal;
+          }
+        }
+      } catch {
+        // Nếu là văn bản thường do nhân viên nhập tay
+        injuriesText = customer.health_notes || 'Không có chấn thương';
+      }
+    }
+
+    // 9. Tính toán các chỉ số InBody hiện tại và biến động (Trend)
+    const metricCount = bodyMetrics.length;
+    const latestMetric = metricCount > 0 ? bodyMetrics[metricCount - 1] : null;
+    const firstMetric = metricCount > 0 ? bodyMetrics[0] : null;
+
+    const currentWeight = latestMetric?.weightKg
+      ? Number(latestMetric.weightKg)
+      : (parsedNotes?.bodyMetrics?.weightKg ? Number(parsedNotes.bodyMetrics.weightKg) : 0);
+    const initialWeight = firstMetric?.weightKg ? Number(firstMetric.weightKg) : currentWeight;
+    const weightTrend = Number((currentWeight - initialWeight).toFixed(1));
+
+    const bodyFat = latestMetric?.body_fat_percentage && Number(latestMetric.body_fat_percentage) > 0
+      ? Number(latestMetric.body_fat_percentage)
+      : null;
+
+    const muscle = latestMetric?.muscleMassKg && Number(latestMetric.muscleMassKg) > 0
+      ? Number(latestMetric.muscleMassKg)
+      : null;
+
+    // 10. Tiến độ số buổi tập
+    const totalSessions = assignedPackage.total_sessions || 0;
+    const remainingSessions = assignedPackage.remaining_sessions || 0;
+    const sessionsDone = Math.max(0, totalSessions - remainingSessions);
+
+    // 11. Chuẩn hóa chuỗi lịch sử chỉ số cho biểu đồ
+    const metricHistory: MetricHistoryItemDto[] = bodyMetrics.map((m) => {
+      const recDate = new Date(m.recordedDate);
+      const day = String(recDate.getDate()).padStart(2, '0');
+      const month = String(recDate.getMonth() + 1).padStart(2, '0');
+      return {
+        date: `${day}/${month}`,
+        recordedDate: m.recordedDate.toISOString(),
+        weight: Number(m.weightKg),
+        bodyFat: m.body_fat_percentage && Number(m.body_fat_percentage) > 0 ? Number(m.body_fat_percentage) : null,
+        muscle: m.muscleMassKg && Number(m.muscleMassKg) > 0 ? Number(m.muscleMassKg) : null,
+      };
+    });
+
+    return {
+      profile: {
+        id: customer.id,
+        fullName: customer.fullName,
+        age,
+        gender: genderStr,
+        phone: customer.accounts?.phone || 'Chưa cập nhật',
+        email: customer.accounts?.email || null,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+        goal: goalText,
+        injuries: injuriesText,
+        package: assignedPackage.packages?.name || 'Gói PT Kèm Riêng',
+        lastSession: lastSession?.startTime ? lastSession.startTime.toISOString() : null,
+        assessment: assessmentPayload,
+      },
+      metrics: {
+        weight: currentWeight,
+        startWeight: initialWeight,
+        trend: weightTrend,
+        bodyFat,
+        muscle,
+        sessionsDone,
+        sessionsTotal: totalSessions,
+      },
+      metricHistory,
+      lessonPlans: workoutPlans.map((p) => ({
+        id: p.id,
+        name: p.plan_name,
+        version: (p as any).version ?? 1,
+        weeks: p.durationWeeks,
+        status: p.status,
+      })),
+    };
   }
 
   /**
