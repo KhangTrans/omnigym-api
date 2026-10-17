@@ -18,6 +18,7 @@ import { KycModule } from './kyc/kyc.module';
 import { PaymentModule } from './payment/payment.module';
 import { CheckInModule } from './check-in/check-in.module';
 import { CustomerAvailabilitiesModule } from './customer-availabilities/customer-availabilities.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { CustomerAvailabilitiesModule } from './customer-availabilities/customer
     PaymentModule,
     CheckInModule,
     CustomerAvailabilitiesModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService],
