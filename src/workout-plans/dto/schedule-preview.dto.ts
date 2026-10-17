@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsDateString,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 
 export class PlanSchedulePreviewQueryDto {
   @ApiProperty({
@@ -17,6 +22,14 @@ export class PlanSchedulePreviewQueryDto {
   @IsOptional()
   @IsDateString({}, { message: 'startDate phải có định dạng YYYY-MM-DD' })
   startDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mã gói PT cụ thể muốn áp dụng (UUID)',
+    example: '1c6ee3df-0f95-4383-bee6-63d9bcd24a61',
+  })
+  @IsOptional()
+  @IsString()
+  cpkgId?: string;
 }
 
 export interface AvailableSlotDto {
@@ -25,6 +38,7 @@ export interface AvailableSlotDto {
   endTime: string; // "08:30"
   isCustomerAvailable: boolean;
   hasTrainerConflict: boolean;
+  isBooked?: boolean;
   conflictReason?: string;
 }
 
@@ -33,6 +47,7 @@ export interface DayPlanSchedulePreviewDto {
   dayLabel: string; // "Thứ 2"
   exercisesCount: number;
   exerciseNames: string[];
+  hasCustomerAvailability?: boolean;
   availableSlots: AvailableSlotDto[];
   recommendedSlot: AvailableSlotDto | null;
 }
@@ -70,6 +85,16 @@ export interface PlanSchedulePreviewResponseDto {
     endDate: string;
     isExpiringSoon: boolean;
   };
+  availablePackages?: Array<{
+    cpkgId: string;
+    packageName: string;
+    trainerTier: string;
+    remainingSessions: number;
+    totalSessions: number;
+    startDate: string;
+    endDate: string;
+    isCurrentSelected: boolean;
+  }>;
   totalExpectedSessions: number;
   totalSchedulableSessions: number;
   isQuotaExceeded: boolean;

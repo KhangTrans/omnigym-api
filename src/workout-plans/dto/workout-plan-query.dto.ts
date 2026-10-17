@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export enum PlanStatusQueryEnum {
   DRAFT = 'DRAFT',
@@ -32,6 +33,14 @@ export class WorkoutPlanQueryDto {
   @IsOptional()
   @IsString()
   goal?: string;
+
+  @ApiPropertyOptional({
+    description: 'Lọc theo nguồn gốc tạo bởi AI (true/false)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  isAiGenerated?: boolean;
 
   @ApiPropertyOptional({
     description: 'Số trang (bắt đầu từ 1)',

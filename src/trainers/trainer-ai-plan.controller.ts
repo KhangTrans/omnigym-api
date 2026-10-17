@@ -128,4 +128,23 @@ export class TrainerAiPlanController {
   ) {
     return this.aiPlanService.getAiPlanHistory(trainerId, customerId);
   }
+
+  /**
+   * Lấy hồ sơ thể trạng và các ngày rảnh của học viên phục vụ màn hình AI Plan
+   */
+  @Get('customers/:customerId/ai-profile')
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiOperation({
+    summary: 'Lấy hồ sơ thể trạng và lịch rảnh học viên phục vụ Trợ lý AI',
+  })
+  @ApiParam({
+    name: 'customerId',
+    description: 'Mã định danh học viên (UUID)',
+    type: String,
+  })
+  async getCustomerAiProfile(
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+  ) {
+    return this.aiPlanService.getCustomerAiProfile(customerId);
+  }
 }

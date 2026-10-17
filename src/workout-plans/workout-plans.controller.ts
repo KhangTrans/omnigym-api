@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
   Query,
@@ -275,6 +276,48 @@ export class WorkoutPlansController {
   }
 
   /**
+   * UC-48.11: Hủy / Xóa buổi tập đã lên lịch (Cancel Scheduled Workout Session)
+   * Tuân thủ BR-107: Chỉ được hủy ca tập SCHEDULED/RESCHEDULED, cấm xóa ca COMPLETED.
+   * Ràng buộc 12 tiếng: Phải hủy trước giờ bắt đầu tối thiểu 12 tiếng.
+   */
+  @Delete('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Hủy hoặc xóa ca tập đã lên lịch (UC-48.11 / BR-107)',
+    description:
+      'Huấn luyện viên hủy ca tập đã lên lịch trước giờ tập tối thiểu 12 tiếng. Ca tập đã hoàn thành (COMPLETED) bị chặn theo BR-107.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Đã xóa ca tập khỏi lịch học viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Ca tập đã hoàn thành (COMPLETED) hoặc hủy dưới 12 tiếng trước giờ bắt đầu.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền xóa ca dạy của Huấn luyện viên khác.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy ca tập tương ứng.',
+  })
+  async cancelScheduledSession(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return this.workoutPlansService.cancelScheduledSession(
+      trainerId,
+      sessionId,
+    );
+  }
+
+  /**
    * UC-48.4: Xem trước lịch tập bán tự động khi gán cả giáo án vào học viên
    */
   @Get(':id/schedule-preview')
@@ -283,7 +326,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem trước lịch tập bán tự động khi gán giáo án vào học viên (UC-48.4)',
+    summary:
+      'Xem trước lịch tập bán tự động khi gán giáo án vào học viên (UC-48.4)',
     description:
       'Tự động khớp ngày tập của giáo án với slot rảnh của học viên và gợi ý slot tốt nhất.',
   })
@@ -308,7 +352,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Gán toàn bộ giáo án và tạo hàng loạt buổi tập theo lịch rảnh (UC-48.4)',
+    summary:
+      'Gán toàn bộ giáo án và tạo hàng loạt buổi tập theo lịch rảnh (UC-48.4)',
     description:
       'Kích hoạt giáo án (ACTIVE), lưu trữ giáo án cũ (ARCHIVED theo BR-047) và sinh hàng loạt workout_sessions (BR-105, BR-106).',
   })
@@ -335,7 +380,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem Bàn cờ lịch tập của học viên theo tuần (UC-48.9: Calendar Grid View)',
+    summary:
+      'Xem Bàn cờ lịch tập của học viên theo tuần (UC-48.9: Calendar Grid View)',
     description:
       'Truy xuất toàn bộ ca tập thực tế (WorkoutSession), khung giờ rảnh hàng tuần (CustomerAvailability), thông tin gói PT và giáo án đang áp dụng để render Bàn cờ lịch (Ảnh 7).',
   })
@@ -367,5 +413,3 @@ export class WorkoutPlansController {
     );
   }
 }
-
-
