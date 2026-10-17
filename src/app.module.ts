@@ -19,6 +19,7 @@ import { PaymentModule } from './payment/payment.module';
 import { WorkoutPlansModule } from './workout-plans/workout-plans.module';
 import { CheckInModule } from './check-in/check-in.module';
 import { CustomerAvailabilitiesModule } from './customer-availabilities/customer-availabilities.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { CustomerAvailabilitiesModule } from './customer-availabilities/customer
     WorkoutPlansModule,
     CheckInModule,
     CustomerAvailabilitiesModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService],

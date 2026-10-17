@@ -45,6 +45,7 @@ import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
+import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-response.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -371,6 +372,50 @@ export class TrainersController {
     @Query() query: MyCustomerQueryDto,
   ): Promise<MyCustomerResponseDto[]> {
     return this.trainersService.getMyCustomers(userId, query);
+  }
+
+  /**
+   * UC-48.2: View Customer Metrics
+   * Primary Actor: Trainer
+   * Business Rules: BR-101, BR-102, BR-103, BR-104
+   */
+  @Get('me/customers/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem hồ sơ sức khỏe và chỉ số đo lường hình thể của học viên (UC-48.2: View Customer Metrics)',
+    description:
+      'Cho phép Huấn luyện viên mở hồ sơ sức khỏe, các thông số cân nặng, số đo InBody và lịch sử biến động cơ thể qua các lần kiểm tra của học viên được phân công.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của học viên (UUID)',
+    example: 'f6f6085f-24f7-4dea-8e74-f33cf0d72826',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất hồ sơ và chỉ số hình thể học viên thành công.',
+    type: TrainerCustomerMetricResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (EX-01).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập hoặc không phụ trách học viên này (BR-101, EX-02).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin học viên (EX-01).',
+  })
+  async getCustomerMetrics(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+  ): Promise<TrainerCustomerMetricResponseDto> {
+    return this.trainersService.getCustomerMetrics(userId, customerId);
   }
 
   /**
