@@ -32,6 +32,7 @@ import {
 } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
+import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
 import {
   CustomerTrainingCalendarQueryDto,
   CalendarViewModeEnum,
@@ -1340,6 +1341,175 @@ export class WorkoutPlansService {
         exercisesCount: createdSession.exercisesCount,
       },
     };
+  }
+
+  /**
+   * UC-48.10: Cập nhật nội dung ca tập đã lên lịch (Update Scheduled Session)
+   * Không giới hạn 12 tiếng để PT linh hoạt thay đổi bài tập/mức tạ khi học viên có nhu cầu điều chỉnh.
+   */
+  async updateScheduledSession(
+    trainerId: string,
+    sessionId: string,
+    dto: UpdateScheduledSessionDto,
+  ) {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        workout_plans: true,
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Không tìm thấy ca tập cần cập nhật.');
+    }
+
+    if (session.trn_id !== trainerId) {
+      throw new ForbiddenException(
+        'Bạn không có quyền chỉnh sửa ca dạy của Huấn luyện viên khác.',
+      );
+    }
+
+    if (session.status === session_status_enum.COMPLETED) {
+      throw new BadRequestException(
+        'Không thể chỉnh sửa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+      );
+    }
+
+    const { planId, workoutTitle, customExercises, sessionNotes } = dto;
+
+    return this.prisma.$transaction(async (tx) => {
+      let finalPlanId: string | null = session.plan_id;
+      let finalPlanName = session.workout_plans?.plan_name || 'Buổi tập cá nhân';
+
+      if (planId) {
+        const targetPlan = await tx.workoutPlan.findUnique({
+          where: { id: planId },
+          include: { workout_plan_details: true },
+        });
+
+        if (!targetPlan) {
+          throw new NotFoundException('Không tìm thấy giáo án được chỉ định.');
+        }
+
+        if (targetPlan.trainerId !== trainerId && targetPlan.cus_id !== null) {
+          throw new ForbiddenException(
+            'Bạn không có quyền sử dụng giáo án riêng của Huấn luyện viên khác.',
+          );
+        }
+
+        finalPlanId = targetPlan.id;
+        finalPlanName = targetPlan.plan_name;
+      } else if (customExercises && customExercises.length > 0) {
+        // HLV tự soạn bài tập mới cho ca này
+        const exIds = Array.from(new Set(customExercises.map((e) => e.exerciseId)));
+        const count = await tx.exercise.count({
+          where: { id: { in: exIds } },
+        });
+        if (count !== exIds.length) {
+          throw new BadRequestException('Một hoặc nhiều bài tập không tồn tại.');
+        }
+
+        const jsDay = session.startTime.getDay();
+        const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+
+        // Nếu ca tập trước đó đã có plan loại CUSTOM_SESSION riêng của ca này, cập nhật lại
+        if (
+          session.workout_plans &&
+          (session.workout_plans.plan_type === 'CUSTOM_SESSION' ||
+            (session.workout_plans.status === plan_status_enum.DRAFT && session.workout_plans.cus_id === session.cus_id))
+        ) {
+          await tx.workout_plan_details.deleteMany({
+            where: { plan_id: session.workout_plans.id },
+          });
+
+          await tx.workoutPlan.update({
+            where: { id: session.workout_plans.id },
+            data: {
+              plan_name: workoutTitle || session.workout_plans.plan_name,
+              plan_type: 'CUSTOM_SESSION',
+              workout_plan_details: {
+                create: customExercises.map((ex) => ({
+                  day_of_week: omniDay,
+                  ex_id: ex.exerciseId,
+                  target_sets: ex.sets || 3,
+                  target_reps: String(ex.reps || '10-12'),
+                  target_weight_kg: ex.weightKg ?? null,
+                  rest_seconds: ex.restSeconds || 60,
+                })),
+              },
+            },
+          });
+          finalPlanId = session.workout_plans.id;
+          finalPlanName = workoutTitle || session.workout_plans.plan_name;
+        } else {
+          // Tạo một CUSTOM_SESSION plan mới
+          const adhocPlan = await tx.workoutPlan.create({
+            data: {
+              trainerId,
+              cus_id: session.cus_id,
+              plan_name: workoutTitle || 'Buổi tập cá nhân (Đã cập nhật)',
+              goal: 'Rèn luyện theo ca',
+              durationWeeks: 1,
+              plan_type: 'CUSTOM_SESSION',
+              status: plan_status_enum.DRAFT,
+              workout_plan_details: {
+                create: customExercises.map((ex) => ({
+                  day_of_week: omniDay,
+                  ex_id: ex.exerciseId,
+                  target_sets: ex.sets || 3,
+                  target_reps: String(ex.reps || '10-12'),
+                  target_weight_kg: ex.weightKg ?? null,
+                  rest_seconds: ex.restSeconds || 60,
+                })),
+              },
+            },
+          });
+          finalPlanId = adhocPlan.id;
+          finalPlanName = adhocPlan.plan_name;
+        }
+      }
+
+      // Giữ lại prefix [Slot X | HH:MM - HH:MM] nếu có
+      let updatedSessionNotes = session.session_notes || '';
+      const slotPrefixMatch = updatedSessionNotes.match(/^(\[Slot\s+\d+\s*\|[^\]]+\])/i);
+      const slotPrefix = slotPrefixMatch ? `${slotPrefixMatch[1]} ` : '';
+
+      if (sessionNotes !== undefined) {
+        updatedSessionNotes = `${slotPrefix}${finalPlanName}. ${sessionNotes.trim()}`.trim();
+      } else if (workoutTitle || planId) {
+        updatedSessionNotes = `${slotPrefix}${finalPlanName}`;
+      }
+
+      const updatedSession = await tx.workoutSession.update({
+        where: { sess_id: sessionId },
+        data: {
+          plan_id: finalPlanId,
+          session_notes: updatedSessionNotes,
+        },
+        include: {
+          workout_plans: {
+            include: {
+              workout_plan_details: {
+                include: { exercises: true },
+              },
+            },
+          },
+        },
+      });
+
+      return {
+        statusCode: 200,
+        message: 'Cập nhật nội dung ca tập thành công!',
+        data: {
+          sessionId: updatedSession.sess_id,
+          planId: updatedSession.plan_id,
+          planName: finalPlanName,
+          sessionNotes: updatedSession.session_notes,
+          exercisesCount:
+            updatedSession.workout_plans?.workout_plan_details?.length || 0,
+        },
+      };
+    });
   }
 
   /**

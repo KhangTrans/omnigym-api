@@ -28,6 +28,7 @@ import {
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
+import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
@@ -273,6 +274,51 @@ export class WorkoutPlansController {
     @Body() dto: ScheduleSingleSessionDto,
   ) {
     return this.workoutPlansService.scheduleSingleSession(trainerId, dto);
+  }
+
+  /**
+   * UC-48.10: Cập nhật ca tập đã lên lịch (Update Scheduled Workout Session)
+   * Cho phép Huấn luyện viên chỉnh sửa giáo án, bài tập, hiệp, reps, tạ, nghỉ và ghi chú của ca tập
+   * Không bị giới hạn thời gian 12 tiếng để linh hoạt xử lý khi học viên gặp sự cố sức khỏe/thay đổi bài tập.
+   */
+  @Put('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Cập nhật nội dung giáo án / bài tập cho ca tập đã lên lịch (UC-48.10: Update Scheduled Workout Session)',
+    description:
+      'Huấn luyện viên điều chỉnh nội dung buổi tập (đổi giáo án, chỉnh sửa bài tập, hiệp, mức tạ, thời gian nghỉ và ghi chú dặn dò) mà không bị giới hạn thời gian.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật ca tập thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Ca tập đã hoàn thành (COMPLETED) hoặc dữ liệu cập nhật không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền chỉnh sửa ca dạy của Huấn luyện viên khác.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy ca tập tương ứng.',
+  })
+  async updateScheduledSession(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: UpdateScheduledSessionDto,
+  ) {
+    return this.workoutPlansService.updateScheduledSession(
+      trainerId,
+      sessionId,
+      dto,
+    );
   }
 
   /**
