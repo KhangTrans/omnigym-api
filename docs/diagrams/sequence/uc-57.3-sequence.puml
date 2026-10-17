@@ -1,0 +1,97 @@
+@startuml uc_57_3_sequence
+title UC-57.3: View Daily Check-ins (Manager)
+
+actor "Manager" as Manager
+participant "CheckInStatisticsPage" as Boundary
+participant "CheckInController" as Controller
+participant "CheckInStatisticsQueryDto" as DTO
+participant "CheckInService" as Service
+participant ":CheckInRepository" as Repo
+database "Database" as DB
+
+Manager -> Boundary : 1. Access Check-in Statistics View
+activate Manager
+activate Boundary
+
+Boundary -> Boundary : 1.1. Initialize default filter (LAST_7_DAYS)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 2. GET /api/check-in/statistics?timeRange=LAST_7_DAYS
+activate Controller
+
+Controller -> DTO : 3. new CheckInStatisticsQueryDto(query)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 4.1. Return Validation Error
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Manager : 4.3. Display Error Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getCheckInStatistics(query)
+activate Service
+
+' 1. Resolve date range
+Service -> Service : 7. resolveDateRange(timeRange) -> [startDate, endDate, prevStartDate, prevEndDate]
+activate Service
+deactivate Service
+
+' 2. Query check-in history records
+Service -> Repo : 8. findCheckInRecords(startDate, endDate, status = 'SUCCESS')
+activate Repo
+Repo -> DB : 9. Query Check-in History Records
+activate DB
+DB --> Repo : 10. Return Check-in Records List
+deactivate DB
+Repo --> Service : 11. Return Records
+deactivate Repo
+
+' 3. Query comparison period records
+Service -> Repo : 12. countPreviousPeriodCheckIns(prevStartDate, prevEndDate)
+activate Repo
+Repo -> DB : 13. Query Previous Check-in Count
+activate DB
+DB --> Repo : 14. Return Previous Count
+deactivate DB
+Repo --> Service : 15. Return Count
+deactivate Repo
+
+' 4. Aggregations & Density Calculations
+Service -> Service : 16. Aggregate Hourly Distribution (0h - 23h slots)
+activate Service
+deactivate Service
+
+Service -> Service : 17. Identify Peak Hours & Overcrowding Density Levels
+activate Service
+deactivate Service
+
+Service -> Service : 18. Build Daily Trend & Count Unique Members
+activate Service
+deactivate Service
+
+Service -> Service : 19. Compute Period Growth Rate %
+activate Service
+deactivate Service
+
+Service --> Controller : 20. Return CheckInStatisticsResponseDto
+deactivate Service
+
+Controller --> Boundary : 21. Return 200 OK JSON Response
+deactivate Controller
+
+Boundary -> Boundary : 22. Render Hourly Density Bar Chart, Summary Cards & Daily Trend
+activate Boundary
+deactivate Boundary
+
+Boundary --> Manager : 23. Display Peak Hour Density & Attendance Analytics
+deactivate Boundary
+deactivate Manager
+
+@enduml

@@ -5,8 +5,12 @@ import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { RedisService } from '../redis/redis.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { session_status_enum } from '@prisma/client';
+import { session_status_enum, trainer_tier_enum } from '@prisma/client';
 import { TrainerScheduleTimeSlotFilter } from './dto/admin-trainer-schedule-query.dto';
+import {
+  TopTrainersSortBy,
+  TopTrainersTimeRangePreset,
+} from './dto/top-trainers-query.dto';
 
 describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
   let service: TrainersService;
@@ -205,6 +209,162 @@ describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
         timeSlot: TrainerScheduleTimeSlotFilter.EVENING,
       });
       expect(eveningResult.sessions).toHaveLength(0);
+    });
+  });
+
+  describe('getTopTrainers (UC-57.4: View Top Trainers)', () => {
+    const trainerA = {
+      id: 't-1111',
+      fullName: 'Huấn Luyện Viên Vàng',
+      specialization: 'Bodybuilding & Fitness',
+      trainerTier: trainer_tier_enum.MASTER,
+      ratingAvg: 4.9,
+      accounts: {
+        avatarUrl: 'https://cloudinary.com/t1.jpg',
+        status: 'ACTIVE',
+      },
+      workout_sessions: [
+        {
+          sess_id: 'sess-1',
+          startTime: new Date('2026-10-01T08:00:00Z'),
+          endTime: new Date('2026-10-01T09:00:00Z'),
+          cus_id: 'cus-1',
+        },
+        {
+          sess_id: 'sess-2',
+          startTime: new Date('2026-10-02T10:00:00Z'),
+          endTime: new Date('2026-10-02T12:00:00Z'),
+          cus_id: 'cus-2',
+        },
+      ],
+      customer_packages: [
+        {
+          cpkg_id: 'cpkg-1',
+          cus_id: 'cus-1',
+          status: 'ACTIVE',
+          payment_transactions: [
+            {
+              amount: 15000000,
+              payment_time: new Date('2026-10-03T10:00:00Z'),
+            },
+            {
+              amount: 10000000,
+              payment_time: new Date('2026-10-04T10:00:00Z'),
+            },
+          ],
+        },
+      ],
+      reviews: [
+        { rating: 5, createdAt: new Date('2026-10-05T10:00:00Z') },
+        { rating: 5, createdAt: new Date('2026-10-06T10:00:00Z') },
+      ],
+    };
+
+    const trainerB = {
+      id: 't-2222',
+      fullName: 'Huấn Luyện Viên Bạc',
+      specialization: 'Yoga & Pilates',
+      trainerTier: trainer_tier_enum.SENIOR,
+      ratingAvg: 4.6,
+      accounts: {
+        avatarUrl: 'https://cloudinary.com/t2.jpg',
+        status: 'ACTIVE',
+      },
+      workout_sessions: [
+        {
+          sess_id: 'sess-3',
+          startTime: new Date('2026-10-01T14:00:00Z'),
+          endTime: new Date('2026-10-01T15:00:00Z'),
+          cus_id: 'cus-3',
+        },
+      ],
+      customer_packages: [
+        {
+          cpkg_id: 'cpkg-2',
+          cus_id: 'cus-3',
+          status: 'ACTIVE',
+          payment_transactions: [
+            {
+              amount: 5000000,
+              payment_time: new Date('2026-10-03T10:00:00Z'),
+            },
+          ],
+        },
+      ],
+      reviews: [{ rating: 4, createdAt: new Date('2026-10-05T10:00:00Z') }],
+    };
+
+    it('should return complete ranking and summary with OPS score for valid query', async () => {
+      mockPrisma.trainer.findMany.mockResolvedValue([trainerA, trainerB]);
+
+      const result = await service.getTopTrainers({
+        timeRange: TopTrainersTimeRangePreset.THIS_MONTH,
+      });
+
+      expect(result).toBeDefined();
+      expect(result.summary.totalTrainers).toBe(2);
+      expect(result.summary.totalPtRevenue).toBe(30000000);
+      expect(result.summary.totalTeachingHours).toBe(4.0);
+      expect(result.summary.totalCompletedSessions).toBe(3);
+      expect(result.rankings).toHaveLength(2);
+
+      // Trainer A should be rank 1
+      expect(result.rankings[0].rank).toBe(1);
+      expect(result.rankings[0].id).toBe(trainerA.id);
+      expect(result.rankings[0].completedTeachingHours).toBe(3.0);
+      expect(result.rankings[0].ptRevenue).toBe(25000000);
+      expect(result.rankings[0].ratingAvg).toBe(5.0);
+      expect(result.rankings[0].performanceScore).toBeGreaterThan(
+        result.rankings[1].performanceScore,
+      );
+
+      // Top performer
+      expect(result.summary.topPerformer).toBeDefined();
+      expect(result.summary.topPerformer?.id).toBe(trainerA.id);
+    });
+
+    it('should sort by REVENUE when sortBy is REVENUE', async () => {
+      mockPrisma.trainer.findMany.mockResolvedValue([trainerB, trainerA]);
+
+      const result = await service.getTopTrainers({
+        sortBy: TopTrainersSortBy.REVENUE,
+      });
+
+      expect(result.rankings[0].id).toBe(trainerA.id);
+      expect(result.rankings[0].ptRevenue).toBe(25000000);
+    });
+
+    it('should sort by HOURS when sortBy is HOURS', async () => {
+      mockPrisma.trainer.findMany.mockResolvedValue([trainerB, trainerA]);
+
+      const result = await service.getTopTrainers({
+        sortBy: TopTrainersSortBy.HOURS,
+      });
+
+      expect(result.rankings[0].id).toBe(trainerA.id);
+      expect(result.rankings[0].completedTeachingHours).toBe(3.0);
+    });
+
+    it('should throw BadRequestException when CUSTOM startDate > endDate', async () => {
+      await expect(
+        service.getTopTrainers({
+          timeRange: TopTrainersTimeRangePreset.CUSTOM,
+          startDate: '2026-10-31',
+          endDate: '2026-10-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should handle empty trainers gracefully without NaN or errors', async () => {
+      mockPrisma.trainer.findMany.mockResolvedValue([]);
+
+      const result = await service.getTopTrainers({});
+
+      expect(result.summary.totalTrainers).toBe(0);
+      expect(result.summary.totalPtRevenue).toBe(0);
+      expect(result.summary.totalTeachingHours).toBe(0);
+      expect(result.summary.topPerformer).toBeNull();
+      expect(result.rankings).toHaveLength(0);
     });
   });
 });

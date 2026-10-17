@@ -43,6 +43,8 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
+import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
+import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -152,6 +154,45 @@ export class TrainersController {
     @Query() query: AdminTrainerScheduleQueryDto,
   ): Promise<AdminTrainerScheduleResponseDto> {
     return this.trainersService.getTrainerSchedules(query);
+  }
+
+  /**
+   * UC-57.4: View Top Trainers (Reporting & Analytics)
+   * Primary Actor: Manager, Admin
+   * Quản lý xem bảng xếp hạng những huấn luyện viên xuất sắc nhất của trung tâm.
+   * Hệ thống xếp thứ hạng PT dựa trên tổng số giờ dạy hoàn thành, doanh thu gói PT bán được và điểm số đánh giá hài lòng từ học viên.
+   */
+  @Get('admin/top-trainers')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem bảng xếp hạng Huấn luyện viên xuất sắc nhất trung tâm (UC-57.4: View Top Trainers)',
+    description:
+      'Cho phép Manager hoặc Admin xem bảng xếp hạng và bục vinh danh HLV dựa trên các chỉ số: tổng giờ dạy hoàn thành, doanh thu gói PT bán được, điểm đánh giá hài lòng học viên và điểm hiệu suất tổng hợp OmniGym (OPS).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất bảng xếp hạng HLV xuất sắc thành công.',
+    type: TopTrainersResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Tham số khoảng thời gian hoặc bộ lọc không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không đủ quyền hạn truy cập (chỉ dành cho Manager và Admin).',
+  })
+  async getTopTrainers(
+    @Query() query: TopTrainersQueryDto,
+  ): Promise<TopTrainersResponseDto> {
+    return this.trainersService.getTopTrainers(query);
   }
 
   /**

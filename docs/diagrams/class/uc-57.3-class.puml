@@ -1,0 +1,106 @@
+@startuml uc_57_3_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class CheckInStatisticsPage {
+    data: CheckInStatisticsResponseDto | null
+    loading: boolean
+    filters: CheckInFilterState
+    fetchStatistics(): Promise<void>
+    handleExportData(): void
+}
+
+class AdminDashboardPage {
+    todayCheckIns: TodayCheckInSummary
+    isCheckInLoading: boolean
+    fetchTodayCheckIns(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class CheckInController <<Controller>> {
+    _checkInService: CheckInService
+    getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
+    getTodayOverview(): Promise<TodayOverviewResponseDto>
+}
+
+' --- SERVICES ---
+class CheckInService <<Service>> {
+    _prisma: PrismaService
+    getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
+    getTodayOverview(): Promise<TodayOverviewResponseDto>
+}
+
+' --- REPOSITORIES / PRISMA ---
+class CheckInRepository <<Repository>> {
+    _prisma: PrismaService
+    findCheckInRecordsInRange(start: Date, end: Date, method?: string): Promise<any[]>
+    countTodayUniqueMembers(todayStart: Date, todayEnd: Date): Promise<number>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CheckInStatisticsQueryDto <<DTO>> {
+    timeRange?: CheckInTimeRangePreset
+    startDate?: string
+    endDate?: string
+    method?: string
+}
+
+class CheckInStatisticsResponseDto <<DTO>> {
+    timeRangeInfo: CheckInTimeRangeInfoDto
+    summary: CheckInSummaryDto
+    hourlyDistribution: HourlyDistributionItemDto[]
+    dailyTrend: DailyCheckInTrendDto[]
+    peakHour: PeakHourDto
+}
+
+class CheckInSummaryDto <<DTO>> {
+    totalCheckIns: number
+    uniqueMembers: number
+    growthRate: number | null
+    averageDailyCheckIns: number
+    peakHourLabel: string
+}
+
+class HourlyDistributionItemDto <<DTO>> {
+    hour: number
+    formattedHour: string
+    checkInCount: number
+    percentage: number
+    densityLevel: string
+}
+
+class DailyCheckInTrendDto <<DTO>> {
+    date: string
+    label: string
+    checkInCount: number
+    uniqueMembers: number
+}
+
+class PeakHourDto <<DTO>> {
+    hour: number
+    formattedHour: string
+    checkInCount: number
+    recommendation: string
+}
+
+' --- RELATIONSHIPS ---
+CheckInStatisticsPage ..> CheckInController : invokes GET /api/check-in/statistics
+AdminDashboardPage ..> CheckInController : invokes GET /api/check-in/today-overview
+CheckInController --> CheckInService : delegates
+CheckInService --> CheckInRepository : queries via Prisma
+
+CheckInController ..> CheckInStatisticsQueryDto : validates query
+CheckInController ..> CheckInStatisticsResponseDto : returns
+CheckInService ..> CheckInStatisticsResponseDto : builds & maps
+CheckInStatisticsResponseDto *-- CheckInSummaryDto
+CheckInStatisticsResponseDto *-- HourlyDistributionItemDto
+CheckInStatisticsResponseDto *-- DailyCheckInTrendDto
+CheckInStatisticsResponseDto *-- PeakHourDto
+
+@enduml
