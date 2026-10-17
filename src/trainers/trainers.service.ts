@@ -2816,7 +2816,6 @@ export class TrainersService {
         cus_id: customer.id,
         trainerId: trainer.id,
       },
-      orderBy: { version: 'desc' },
     });
 
     // 7. Tính toán tuổi từ ngày sinh
@@ -2969,7 +2968,7 @@ export class TrainersService {
       lessonPlans: workoutPlans.map((p) => ({
         id: p.id,
         name: p.plan_name,
-        version: p.version,
+        version: (p as any).version ?? 1,
         weeks: p.durationWeeks,
         status: p.status,
       })),
