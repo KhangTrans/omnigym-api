@@ -1547,6 +1547,11 @@ export class WorkoutPlansService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Xóa các bản ghi workout_logs nếu có trước để đảm bảo toàn vẹn ràng buộc khóa ngoại
+      await tx.workout_logs.deleteMany({
+        where: { sess_id: sessionId },
+      });
+
       await tx.workoutSession.delete({
         where: { sess_id: sessionId },
       });
