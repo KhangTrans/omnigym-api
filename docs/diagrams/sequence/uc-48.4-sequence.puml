@@ -9,7 +9,7 @@ skinparam sequenceMessageAlign center
 title UC-48.4: Assign & Schedule Workout Plan (Gán Giáo Án & Lên Lịch Tập Cho Học Viên)
 
 actor "Trainer" as Trainer
-participant "AssignPlanModal\n:Boundary" as UI
+participant "ScheduleSingleSessionModal\n:Boundary" as UI
 participant "WorkoutPlansController\n:Boundary" as Controller
 participant "ScheduleSingleSessionDto\n:DTO" as DTO
 participant "WorkoutPlansService\n:Control" as Service
@@ -19,12 +19,12 @@ database "PostgreSQL Database\n:Database" as DB
 autonumber
 
 == 1. Khởi Tạo Và Xác Thực Dữ Liệu Lên Lịch ==
-Trainer -> UI : 1. Chọn ngày, chọn giáo án & slot rảnh -> Bấm "Xác nhận gán lịch"
+Trainer -> UI : 1. Chọn ngày, chọn giáo án/bài tập riêng & chọn 1 trong 8 Slot -> Bấm "Thêm ca tập"
 activate UI
 
-UI -> UI : 1.1. Validate form fields (customerId, planId, date, slot)
-opt Client Validation Failed
-    UI --> Trainer : 1.2. Hiển thị thông báo lỗi trên giao diện
+UI -> UI : 1.1. Validate slot status (Slot không bị khóa, không trùng ca tập)
+opt Slot bị khóa do học viên bận hoặc đã có ca tập
+    UI --> Trainer : 1.2. Vô hiệu hóa nút và thông báo trạng thái
 end
 
 UI -> Controller : 2. POST /api/workout-plans/schedule-single-session (payload)
@@ -43,91 +43,112 @@ deactivate DTO
 Controller -> Service : 3. scheduleSingleSession(trainerId, dto)
 activate Service
 
-== 2. Kiểm Tra Nghiệp Vụ & Ràng Buộc Hợp Đồng PT (BR-105) ==
-Service -> Repo : 4. findWorkoutPlan(planId)
-activate Repo
-Repo -> DB : 4.1. Execute SELECT FROM workout_plans WHERE id = planId
-activate DB
-DB --> Repo : 4.2. Return Result
-deactivate DB
-Repo --> Service : 4.3. Return Plan / Null
-deactivate Repo
-
-opt Plan Not Found Or Not Owned By Trainer
-    Service --> Controller : 5. Throw 404/403 (Không tìm thấy hoặc không có quyền)
-    Controller --> UI : 5.1. 404/403 Error Response
-    UI --> Trainer : 5.2. Hiển thị thông báo lỗi giáo án
+== 2. Chuẩn Hóa Slot Chuẩn 90 Phút & Kiểm Tra Gói PT (BR-105) ==
+Service -> Service : 4. Match slotNumber with STANDARD_SLOTS (1..8)
+opt Invalid slotNumber (< 1 or > 8)
+    Service --> Controller : 4.1. Throw 400 (Mã slot tập không hợp lệ)
 end
 
-Service -> Repo : 6. findActivePtPackage(customerId, trainerId)
+Service -> Repo : 5. findActivePtPackage(customerId, trainerId)
 activate Repo
-Repo -> DB : 6.1. Execute SELECT FROM customer_packages WHERE cus_id = customerId AND trn_id = trainerId AND status = 'ACTIVE'
+Repo -> DB : 5.1. Execute SELECT FROM customer_packages WHERE cus_id = customerId AND trn_id = trainerId AND status = 'ACTIVE' AND remaining_sessions > 0
 activate DB
-DB --> Repo : 6.2. Return Result
+DB --> Repo : 5.2. Return Result
 deactivate DB
-Repo --> Service : 6.3. Return Package Record / Null
+Repo --> Service : 5.3. Return Package Record / Null
 deactivate Repo
 
 opt No Active Package Or Out of Sessions Or Expired (BR-105)
-    Service --> Controller : 7. Throw 400 Bad Request (Hết số buổi hoặc gói PT hết hạn)
-    Controller --> UI : 7.1. 400: Học viên không có gói PT hợp lệ hoặc đã hết số buổi
-    UI --> Trainer : 7.2. Hiển thị cảnh báo gói tập học viên
+    Service --> Controller : 6. Throw 400 Bad Request (Hết số buổi hoặc gói PT hết hạn)
+    Controller --> UI : 6.1. 400: Học viên không có gói PT hợp lệ hoặc đã hết số buổi
+    UI --> Trainer : 6.2. Hiển thị cảnh báo gói tập học viên
 end
 
-== 3. Chặn Trùng Lịch & Ngày Nghỉ Huấn Luyện Viên (BR-106) ==
-Service -> Repo : 8. checkTrainerDayOff(trainerId, targetDate, dayOfWeek)
+== 3. Chặn Trùng Ngày Nghỉ Huấn Luyện Viên (BR-106) ==
+Service -> Repo : 7. checkTrainerDayOff(trainerId, targetDate, dayOfWeek)
 activate Repo
-Repo -> DB : 8.1. Execute SELECT FROM trainer_day_offs WHERE trn_id = trainerId AND status = 'APPROVED'
+Repo -> DB : 7.1. Execute SELECT FROM trainer_day_offs WHERE trn_id = trainerId AND status = 'APPROVED'
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 7.2. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return DayOff Record / Null
+Repo --> Service : 7.3. Return DayOff Record / Null
 deactivate Repo
 
 opt Trùng ngày nghỉ của Huấn luyện viên
-    Service --> Controller : 9. Throw 400 Bad Request (Trùng ngày nghỉ của HLV)
-    Controller --> UI : 9.1. 400: Khung giờ trùng vào ngày nghỉ của HLV
-    UI --> Trainer : 9.2. Hiển thị cảnh báo ngày nghỉ
+    Service --> Controller : 8. Throw 400 Bad Request (Trùng ngày nghỉ của HLV)
+    Controller --> UI : 8.1. 400: Khung giờ trùng vào ngày nghỉ của HLV
+    UI --> Trainer : 8.2. Hiển thị cảnh báo ngày nghỉ
 end
 
-Service -> Repo : 10. checkSessionConflict(trainerId, startTime, endTime)
+== 4. Bảo Vệ Lịch Rảnh Học Viên & Chống Trùng Ca Tập ==
+Service -> Repo : 9. getCustomerAvailabilities(customerId, dayOfWeek)
 activate Repo
-Repo -> DB : 10.1. Execute SELECT FROM workout_sessions WHERE trn_id = trainerId AND status IN ('SCHEDULED','RESCHEDULED') AND overlap
+Repo -> DB : 9.1. Execute SELECT FROM customer_availabilities WHERE cus_id = customerId AND day_of_week = omniDay AND is_active = true
 activate DB
-DB --> Repo : 10.2. Return Result
+DB --> Repo : 9.2. Return Result
 deactivate DB
-Repo --> Service : 10.3. Return Conflicting Session / Null
+Repo --> Service : 9.3. Return Availabilities List
 deactivate Repo
 
-opt Trùng ca dạy khác của Huấn luyện viên
-    Service --> Controller : 11. Throw 400 Bad Request (HLV đã có ca dạy khác)
-    Controller --> UI : 11.1. 400: Trùng ca dạy khác của Huấn luyện viên
-    UI --> Trainer : 11.2. Hiển thị thông báo trùng ca dạy
+opt Học viên đã cài lịch rảnh và slot KHÔNG thuộc giờ rảnh
+    Service --> Controller : 10. Throw 400 Bad Request (Học viên bận trong khung giờ này)
+    Controller --> UI : 10.1. 400: Khung giờ không nằm trong lịch rảnh của học viên
+    UI --> Trainer : 10.2. Hiển thị cảnh báo học viên bận
 end
 
-== 4. Khởi Tạo Buổi Tập Thực Tế (Happy Path) ==
-Service -> Repo : 12. createWorkoutSessionTransaction(sessionData, messageData)
+Service -> Repo : 11. checkCustomerConflict(customerId, startTime, endTime)
 activate Repo
-Repo -> DB : 12.1. Execute INSERT INTO workout_sessions (sess_id, cpkg_id, trn_id, cus_id, plan_id, start_time, end_time, status)
+Repo -> DB : 11.1. Execute SELECT FROM workout_sessions WHERE cus_id = customerId AND status != 'CANCELLED' AND overlap
 activate DB
-DB --> Repo : 12.2. Return Result
+DB --> Repo : 11.2. Return Result
 deactivate DB
-
-Repo -> DB : 12.3. Execute INSERT INTO messages (msg_id, cus_id, trn_id, content, sender_type)
-activate DB
-DB --> Repo : 12.4. Return Result
-deactivate DB
-
-Repo --> Service : 12.5. Return Created WorkoutSession
+Repo --> Service : 11.3. Return Conflict / Null
 deactivate Repo
 
-Service --> Controller : 13. Return Success Result & Created Session Info
+opt Học viên đã có ca tập trùng khung giờ slot này
+    Service --> Controller : 12. Throw 400 Bad Request (Học viên đã có ca tập trong slot này)
+    Controller --> UI : 12.1. 400: Trùng ca tập đã xếp trước đó
+    UI --> Trainer : 12.2. Hiển thị cảnh báo ca tập trùng
+end
+
+Service -> Repo : 13. checkTrainerConflict(trainerId, startTime, endTime)
+activate Repo
+Repo -> DB : 13.1. Execute SELECT FROM workout_sessions WHERE trn_id = trainerId AND status != 'CANCELLED' AND overlap
+activate DB
+DB --> Repo : 13.2. Return Result
+deactivate DB
+Repo --> Service : 13.3. Return Conflict / Null
+deactivate Repo
+
+opt Huấn luyện viên đã có ca dạy khác
+    Service --> Controller : 14. Throw 400 Bad Request (HLV đã có ca dạy khác trùng giờ)
+    Controller --> UI : 14.1. 400: Trùng ca dạy khác của HLV
+    UI --> Trainer : 14.2. Hiển thị thông báo trùng ca dạy
+end
+
+== 5. Khởi Tạo Buổi Tập Thực Tế (Happy Path) ==
+Service -> Repo : 15. createWorkoutSessionTransaction(sessionData, messageData)
+activate Repo
+Repo -> DB : 15.1. Execute INSERT INTO workout_sessions (sess_id, cpkg_id, trn_id, cus_id, plan_id, start_time, end_time, status)
+activate DB
+DB --> Repo : 15.2. Return Result
+deactivate DB
+
+Repo -> DB : 15.3. Execute INSERT INTO messages (msg_id, cus_id, trn_id, content, sender_type)
+activate DB
+DB --> Repo : 15.4. Return Result
+deactivate DB
+
+Repo --> Service : 15.5. Return Created WorkoutSession
+deactivate Repo
+
+Service --> Controller : 16. Return Success Result & Created Session Info
 deactivate Service
 
-Controller --> UI : 14. 201 Created (Created Session Data)
+Controller --> UI : 17. 201 Created (Created Session Data)
 deactivate Controller
 
-UI --> Trainer : 15. Hiển thị ca tập mới trên Bàn cờ lịch & thông báo thành công
+UI --> Trainer : 18. Hiển thị ca tập mới trên Bàn cờ lịch & thông báo thành công
 deactivate UI
 
 @enduml

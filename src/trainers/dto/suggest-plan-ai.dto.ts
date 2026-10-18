@@ -171,6 +171,15 @@ export class CustomerBiometricSummaryDto {
 
   @ApiPropertyOptional()
   healthNotes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Danh sách các ngày rảnh trong tuần của học viên',
+  })
+  availableDays?: Array<{
+    dayOfWeek: number;
+    dayLabel: string;
+    timeRange: string;
+  }>;
 }
 
 export class AiInsightsDto {

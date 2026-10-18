@@ -23,6 +23,16 @@ import {
 } from './dto/save-ai-plan.dto';
 import { plan_status_enum } from '@prisma/client';
 
+const DAY_LABELS: Record<number, string> = {
+  2: 'Thứ 2',
+  3: 'Thứ 3',
+  4: 'Thứ 4',
+  5: 'Thứ 5',
+  6: 'Thứ 6',
+  7: 'Thứ 7',
+  8: 'Chủ Nhật',
+};
+
 @Injectable()
 export class TrainerAiPlanService {
   private readonly logger = new Logger(TrainerAiPlanService.name);
@@ -39,7 +49,7 @@ export class TrainerAiPlanService {
         this.logger.log(
           '✅ Đã khởi tạo Google Gemini Generative AI SDK thành công cho OmniGym!',
         );
-      } catch (err) {
+      } catch (err: any) {
         this.logger.error(`Lỗi khi khởi tạo GoogleGenAI: ${err.message}`);
       }
     } else {
@@ -47,6 +57,17 @@ export class TrainerAiPlanService {
         '⚠️ GEMINI_API_KEY chưa được cấu hình. Hệ thống sẽ sử dụng Rule-based Engine dự phòng.',
       );
     }
+  }
+
+  private formatTimeToString(time: Date | string | null | undefined): string {
+    if (!time) return '00:00';
+    if (typeof time === 'string') {
+      const match = time.match(/(\d{2}):(\d{2})/);
+      return match ? `${match[1]}:${match[2]}` : time.slice(0, 5);
+    }
+    const h = String(time.getUTCHours()).padStart(2, '0');
+    const m = String(time.getUTCMinutes()).padStart(2, '0');
+    return `${h}:${m}`;
   }
 
   /**
@@ -69,6 +90,10 @@ export class TrainerAiPlanService {
         bodyMetrics: {
           orderBy: { recordedDate: 'desc' },
           take: 1,
+        },
+        customerAvailabilities: {
+          where: { is_active: true },
+          orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
         },
       },
     });
@@ -105,6 +130,26 @@ export class TrainerAiPlanService {
       ? Number(latestMetric.body_fat_percentage)
       : undefined;
 
+    // Trích xuất lịch rảnh học viên
+    const activeAvailabilities = customer.customerAvailabilities || [];
+    const customerAvailableDays = Array.from(
+      new Set(activeAvailabilities.map((a) => a.dayOfWeek)),
+    ).sort((a, b) => a - b);
+
+    const availableDaysSummary = customerAvailableDays.map((d) => {
+      const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
+      return {
+        dayOfWeek: d,
+        dayLabel: DAY_LABELS[d] || `Thứ ${d}`,
+        timeRange: slots
+          .map(
+            (s) =>
+              `${this.formatTimeToString(s.startTime)} - ${this.formatTimeToString(s.endTime)}`,
+          )
+          .join(', '),
+      };
+    });
+
     const biometricSummary: CustomerBiometricSummaryDto = {
       customerId: customer.id,
       fullName: customer.fullName,
@@ -115,6 +160,7 @@ export class TrainerAiPlanService {
       bmi,
       bodyFatPercentage,
       healthNotes: customer.health_notes || undefined,
+      availableDays: availableDaysSummary,
     };
 
     // 3. Phân tích chấn thương và các vùng nguy cơ (Injury & Safety Guard)
@@ -175,7 +221,11 @@ export class TrainerAiPlanService {
 
     const goal = dto.goal || WorkoutGoalEnum.FAT_LOSS;
     const durationWeeks = dto.durationWeeks || 4;
-    const daysPerWeek = dto.daysPerWeek || 4;
+    const daysPerWeek =
+      dto.daysPerWeek ||
+      (customerAvailableDays.length > 0
+        ? Math.min(Math.max(customerAvailableDays.length, 2), 6)
+        : 4);
 
     const goalNameVi: Record<string, string> = {
       FAT_LOSS: 'Giảm Mỡ & Săn Chắc',
@@ -183,6 +233,19 @@ export class TrainerAiPlanService {
       STRENGTH: 'Tăng Sức Mạnh Cực Đại',
       GENERAL_FITNESS: 'Thể Lực & Sức Khỏe Toàn Diện',
     };
+
+    // Chuẩn bị thông tin lịch rảnh cho Prompt AI
+    const availabilityPrompt =
+      customerAvailableDays.length > 0
+        ? `
+=== LỊCH RẢNH THỰC TẾ CỦA HỌC VIÊN ===
+- Học viên CHỈ CÓ THỂ ĐẾN TẬP vào các ngày: ${customerAvailableDays.map((d) => DAY_LABELS[d] || `Thứ ${d}`).join(', ')}.
+- YÊU CẦU BẮT BUỘC: Bạn PHẢI thiết kế các buổi tập (schedule) phân bổ chính xác vào đúng các ngày này (dayOfWeek bắt buộc phải là một trong các số: [${customerAvailableDays.join(', ')}]). Tuyệt đối không được xếp vào các thứ mà học viên không rảnh!
+`
+        : `
+=== LỊCH TẬP MẶC ĐỊNH ===
+- Học viên chưa đăng ký lịch rảnh cố định. Hãy phân bổ các buổi tập cách ngày khoa học trong tuần.
+`;
 
     // 5. GỌI GOOGLE GEMINI AI THỰC TẾ (NẾU ĐÃ KHỞI TẠO AI CLIENT)
     let aiGeneratedResult: {
@@ -218,7 +281,7 @@ Nhiệm vụ: Phân tích sâu sắc hồ sơ sinh trắc học của học viê
 - Chỉ số khối cơ thể (BMI): ${bmi}
 - Tỷ lệ mỡ: ${bodyFatPercentage ? bodyFatPercentage + '%' : 'Chưa có số đo'}
 - Tiền sử chấn thương & bệnh lý: "${customer.health_notes || 'Không ghi nhận chấn thương'}"
-
+${availabilityPrompt}
 === MỤC TIÊU & YÊU CẦU LỘ TRÌNH TỪ HLV ===
 - Mục tiêu: ${goal} (${goalNameVi[goal] || goal})
 - Thời lượng lộ trình: ${durationWeeks} tuần
@@ -231,7 +294,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
 === QUY TẮC BẮT BUỘC KHI PHÂN TÍCH ===
 1. Hãy phân tích kỹ tiền sử chấn thương (đặc biệt khớp gối, cột sống, vai). Đưa ra các cảnh báo an toàn rõ ràng trong safetyCautions.
-2. Thiết kế chính xác ${daysPerWeek} buổi tập. Mỗi buổi từ 3 đến 5 bài tập, có sets, reps, mức tạ đề xuất (kg) dựa trên thể trạng học viên, và thời gian nghỉ (giây).
+2. Thiết kế chính xác ${daysPerWeek} buổi tập. ${
+          customerAvailableDays.length > 0
+            ? `BẮT BUỘC gán dayOfWeek vào danh sách ngày rảnh [${customerAvailableDays.join(', ')}].`
+            : ''
+        } Mỗi buổi từ 3 đến 5 bài tập, có sets, reps, mức tạ đề xuất (kg) dựa trên thể trạng học viên, và thời gian nghỉ (giây).
 3. Sử dụng exerciseId có trong danh sách kho bài tập trên nếu phù hợp.
 4. Trả về định dạng JSON thuần túy (JSON Schema):
 {
@@ -276,7 +343,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
             this.logger.log('✅ Google Gemini AI đã phân tích và sinh giáo án thành công!');
           }
         }
-      } catch (geminiError) {
+      } catch (geminiError: any) {
         this.logger.error(
           `⚠️ Gọi Gemini AI gặp sự cố (${geminiError.message}). Tự động kích hoạt Heuristic Engine nội bộ dự phòng!`,
         );
@@ -285,9 +352,31 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
     // 6. NẾU GEMINI AI TRẢ VỀ KẾT QUẢ -> ÁNH XẠ VÀO KHO BÀI TẬP ĐỂ GẮN VIDEO_URL VÀ INSTRUCTION
     if (aiGeneratedResult) {
-      const enrichedSchedule: SuggestedDayScheduleDto[] = (
-        aiGeneratedResult.schedule || []
-      ).map((day) => ({
+      // Đảm bảo nếu học viên có lịch rảnh cố định thì các buổi tập phải rơi đúng vào ngày rảnh
+      let scheduleToEnrich = aiGeneratedResult.schedule || [];
+      if (customerAvailableDays.length > 0) {
+        scheduleToEnrich = scheduleToEnrich.map((day, idx) => {
+          let assignedDay = day.dayOfWeek;
+          if (!customerAvailableDays.includes(assignedDay)) {
+            assignedDay =
+              customerAvailableDays[idx % customerAvailableDays.length];
+          }
+          const dayLabel = DAY_LABELS[assignedDay] || `Thứ ${assignedDay}`;
+          let updatedTitle = day.dayTitle || '';
+          if (!updatedTitle.startsWith(dayLabel)) {
+            const cleanTitle = updatedTitle
+              .replace(/^(Thứ\s+\d+|Chủ\s+Nhật):?\s*/i, '');
+            updatedTitle = `${dayLabel}: ${cleanTitle || 'Rèn luyện'}`;
+          }
+          return {
+            ...day,
+            dayOfWeek: assignedDay,
+            dayTitle: updatedTitle,
+          };
+        });
+      }
+
+      const enrichedSchedule: SuggestedDayScheduleDto[] = scheduleToEnrich.map((day) => ({
         ...day,
         exercises: (day.exercises || []).map((ex) => {
           const matched =
@@ -412,6 +501,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       weightKg,
       availableExercises,
       restrictedMuscleGroups,
+      customerAvailableDays,
     );
 
     const suggestedPlan: SuggestedWorkoutPlanDto = {
@@ -585,13 +675,14 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
    */
   private generateSplitSchedule(
     daysPerWeek: number,
-    goal: WorkoutGoalEnum,
+    _goal: WorkoutGoalEnum,
     targetSets: number,
     targetReps: string,
     restSeconds: number,
     bodyWeightKg: number,
     availableExercises: any[],
     restrictedMuscleGroups: Set<string>,
+    availableDays: number[] = [],
   ): SuggestedDayScheduleDto[] {
     const schedule: SuggestedDayScheduleDto[] = [];
 
@@ -637,11 +728,32 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
     const baseCompoundWeight = Math.round(bodyWeightKg * 0.5);
     const baseIsolationWeight = Math.round(bodyWeightKg * 0.2);
 
+    // Xác định các thứ trong tuần được ưu tiên dựa trên lịch rảnh của học viên
+    const targetDays: number[] = [];
+    if (availableDays && availableDays.length >= daysPerWeek) {
+      targetDays.push(...availableDays.slice(0, daysPerWeek));
+    } else if (availableDays && availableDays.length > 0) {
+      targetDays.push(...availableDays);
+      const allDays = [2, 3, 4, 5, 6, 7, 8];
+      for (const d of allDays) {
+        if (targetDays.length >= daysPerWeek) break;
+        if (!targetDays.includes(d)) targetDays.push(d);
+      }
+      targetDays.sort((a, b) => a - b);
+    } else {
+      if (daysPerWeek === 2) targetDays.push(2, 5);
+      else if (daysPerWeek === 3) targetDays.push(2, 4, 6);
+      else if (daysPerWeek === 4) targetDays.push(2, 3, 5, 6);
+      else if (daysPerWeek === 5) targetDays.push(2, 3, 4, 5, 6);
+      else targetDays.push(2, 3, 4, 5, 6, 7);
+    }
+
     if (daysPerWeek === 2) {
-      // 2 buổi: Full Body A & Full Body B
+      const d1 = targetDays[0] || 2;
+      const d2 = targetDays[1] || 5;
       schedule.push({
-        dayOfWeek: 2,
-        dayTitle: 'Thứ 2: Toàn Thân Sức Mạnh A (Full Body A)',
+        dayOfWeek: d1,
+        dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`}: Toàn Thân Sức Mạnh A (Full Body A)`,
         exercises: this.buildDayExercises(
           [chestExercises[0], backExercises[0], legExercises[0], coreExercises[0]],
           targetSets,
@@ -652,8 +764,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
       schedule.push({
-        dayOfWeek: 5,
-        dayTitle: 'Thứ 5: Toàn Thân Sức Bền B (Full Body B)',
+        dayOfWeek: d2,
+        dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`}: Toàn Thân Sức Bền B (Full Body B)`,
         exercises: this.buildDayExercises(
           [
             shoulderExercises[0],
@@ -669,10 +781,12 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
     } else if (daysPerWeek === 3) {
-      // 3 buổi: Push / Pull / Legs
+      const d1 = targetDays[0] || 2;
+      const d2 = targetDays[1] || 4;
+      const d3 = targetDays[2] || 6;
       schedule.push({
-        dayOfWeek: 2,
-        dayTitle: 'Thứ 2: Đẩy Thân Trên (Push Day - Ngực & Vai & Tay sau)',
+        dayOfWeek: d1,
+        dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`}: Đẩy Thân Trên (Push Day - Ngực & Vai & Tay sau)`,
         exercises: this.buildDayExercises(
           [chestExercises[0], chestExercises[1] || chestExercises[0], shoulderExercises[0], armExercises[0]],
           targetSets,
@@ -683,8 +797,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
       schedule.push({
-        dayOfWeek: 4,
-        dayTitle: 'Thứ 4: Kéo Thân Trên (Pull Day - Lưng & Tay trước)',
+        dayOfWeek: d2,
+        dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`}: Kéo Thân Trên (Pull Day - Lưng & Tay trước)`,
         exercises: this.buildDayExercises(
           [backExercises[0], backExercises[1] || backExercises[0], armExercises[1] || armExercises[0], coreExercises[0]],
           targetSets,
@@ -695,8 +809,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
       schedule.push({
-        dayOfWeek: 6,
-        dayTitle: 'Thứ 6: Thân Dưới & Cơ Lõi (Legs & Core Day)',
+        dayOfWeek: d3,
+        dayTitle: `${DAY_LABELS[d3] || `Thứ ${d3}`}: Thân Dưới & Cơ Lõi (Legs & Core Day)`,
         exercises: this.buildDayExercises(
           [legExercises[0], legExercises[1] || legExercises[0], coreExercises[0]],
           targetSets,
@@ -707,10 +821,14 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
     } else {
-      // 4 buổi: Upper / Lower A & B
+      const d1 = targetDays[0] || 2;
+      const d2 = targetDays[1] || 3;
+      const d3 = targetDays[2] || 5;
+      const d4 = targetDays[3] || 6;
+
       schedule.push({
-        dayOfWeek: 2,
-        dayTitle: 'Thứ 2: Thân Trên Cường Độ Cao (Upper Body Power)',
+        dayOfWeek: d1,
+        dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`}: Thân Trên Cường Độ Cao (Upper Body Power)`,
         exercises: this.buildDayExercises(
           [chestExercises[0], backExercises[0], shoulderExercises[0], armExercises[0]],
           targetSets,
@@ -721,8 +839,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
       schedule.push({
-        dayOfWeek: 3,
-        dayTitle: 'Thứ 3: Thân Dưới & Cơ Đùi (Lower Body Focus)',
+        dayOfWeek: d2,
+        dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`}: Thân Dưới & Cơ Đùi (Lower Body Focus)`,
         exercises: this.buildDayExercises(
           [legExercises[0], legExercises[1] || legExercises[0], coreExercises[0]],
           targetSets,
@@ -733,8 +851,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
       schedule.push({
-        dayOfWeek: 5,
-        dayTitle: 'Thứ 5: Thân Trên Phì Đại Cơ (Upper Body Hypertrophy)',
+        dayOfWeek: d3,
+        dayTitle: `${DAY_LABELS[d3] || `Thứ ${d3}`}: Thân Trên Phì Đại Cơ (Upper Body Hypertrophy)`,
         exercises: this.buildDayExercises(
           [
             chestExercises[1] || chestExercises[0],
@@ -750,8 +868,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ),
       });
       schedule.push({
-        dayOfWeek: 6,
-        dayTitle: 'Thứ 6: Thân Dưới & Sức Bền Cơ Lõi (Lower Body & Core Endurance)',
+        dayOfWeek: d4,
+        dayTitle: `${DAY_LABELS[d4] || `Thứ ${d4}`}: Thân Dưới & Sức Bền Cơ Lõi (Lower Body & Core Endurance)`,
         exercises: this.buildDayExercises(
           [legExercises[0], coreExercises[0], coreExercises[1] || coreExercises[0]],
           targetSets,
@@ -763,9 +881,10 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
 
       if (daysPerWeek >= 5) {
+        const d5 = targetDays[4] || 7;
         schedule.push({
-          dayOfWeek: 7,
-          dayTitle: 'Thứ 7: Bổ Trợ & Thể Lực Chức Năng (Functional Conditioning)',
+          dayOfWeek: d5,
+          dayTitle: `${DAY_LABELS[d5] || `Thứ ${d5}`}: Bổ Trợ & Thể Lực Chức Năng (Functional Conditioning)`,
           exercises: this.buildDayExercises(
             [coreExercises[0], armExercises[0], shoulderExercises[0]],
             targetSets,
@@ -776,9 +895,105 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           ),
         });
       }
+
+      if (daysPerWeek >= 6) {
+        const d6 = targetDays[5] || 8;
+        schedule.push({
+          dayOfWeek: d6,
+          dayTitle: `${DAY_LABELS[d6] || `Thứ ${d6}`}: Kéo Giãn Phục Hồi & Cơ Lõi (Active Recovery & Mobility)`,
+          exercises: this.buildDayExercises(
+            [coreExercises[0], coreExercises[1] || coreExercises[0], legExercises[0]],
+            3,
+            '12-15',
+            45,
+            baseIsolationWeight,
+            restrictedMuscleGroups,
+          ),
+        });
+      }
     }
 
     return schedule;
+  }
+
+  /**
+   * Lấy hồ sơ thể trạng và lịch rảnh của học viên phục vụ chuẩn bị sinh giáo án AI
+   */
+  async getCustomerAiProfile(customerId: string) {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        bodyMetrics: {
+          orderBy: { recordedDate: 'desc' },
+          take: 1,
+        },
+        customerAvailabilities: {
+          where: { is_active: true },
+          orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+    }
+
+    const latestMetric = customer.bodyMetrics?.[0];
+    let age = 25;
+    if (customer.dob) {
+      const birthYear = new Date(customer.dob).getFullYear();
+      age = Math.max(15, new Date().getFullYear() - birthYear);
+    }
+
+    const weightKg = latestMetric?.weightKg
+      ? Number(latestMetric.weightKg)
+      : customer.gender === 'MALE'
+        ? 72.0
+        : 55.0;
+
+    const heightCm = latestMetric?.heightCm
+      ? Number(latestMetric.heightCm)
+      : customer.gender === 'MALE'
+        ? 172.0
+        : 160.0;
+
+    const bmi = latestMetric?.bmi
+      ? Number(latestMetric.bmi)
+      : Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1));
+
+    const activeAvailabilities = customer.customerAvailabilities || [];
+    const customerAvailableDays = Array.from(
+      new Set(activeAvailabilities.map((a) => a.dayOfWeek)),
+    ).sort((a, b) => a - b);
+
+    const availableDays = customerAvailableDays.map((d) => {
+      const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
+      return {
+        dayOfWeek: d,
+        dayLabel: DAY_LABELS[d] || `Thứ ${d}`,
+        timeRange: slots
+          .map(
+            (s) =>
+              `${this.formatTimeToString(s.startTime)} - ${this.formatTimeToString(s.endTime)}`,
+          )
+          .join(', '),
+      };
+    });
+
+    return {
+      customerId: customer.id,
+      fullName: customer.fullName,
+      gender: customer.gender,
+      age,
+      weightKg,
+      heightCm,
+      bmi,
+      bodyFatPercentage: latestMetric?.body_fat_percentage
+        ? Number(latestMetric.body_fat_percentage)
+        : undefined,
+      healthNotes: customer.health_notes || undefined,
+      availableDays,
+    };
   }
 
   private filterExercises(

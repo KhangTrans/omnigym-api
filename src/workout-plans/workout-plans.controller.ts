@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
   Query,
@@ -27,8 +28,10 @@ import {
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
+import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
+import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -274,6 +277,93 @@ export class WorkoutPlansController {
   }
 
   /**
+   * UC-48.10: Cập nhật ca tập đã lên lịch (Update Scheduled Workout Session)
+   * Cho phép Huấn luyện viên chỉnh sửa giáo án, bài tập, hiệp, reps, tạ, nghỉ và ghi chú của ca tập
+   * Không bị giới hạn thời gian 12 tiếng để linh hoạt xử lý khi học viên gặp sự cố sức khỏe/thay đổi bài tập.
+   */
+  @Put('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Cập nhật nội dung giáo án / bài tập cho ca tập đã lên lịch (UC-48.10: Update Scheduled Workout Session)',
+    description:
+      'Huấn luyện viên điều chỉnh nội dung buổi tập (đổi giáo án, chỉnh sửa bài tập, hiệp, mức tạ, thời gian nghỉ và ghi chú dặn dò) mà không bị giới hạn thời gian.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật ca tập thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Ca tập đã hoàn thành (COMPLETED) hoặc dữ liệu cập nhật không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền chỉnh sửa ca dạy của Huấn luyện viên khác.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy ca tập tương ứng.',
+  })
+  async updateScheduledSession(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: UpdateScheduledSessionDto,
+  ) {
+    return this.workoutPlansService.updateScheduledSession(
+      trainerId,
+      sessionId,
+      dto,
+    );
+  }
+
+  /**
+   * UC-48.11: Hủy / Xóa buổi tập đã lên lịch (Cancel Scheduled Workout Session)
+   * Tuân thủ BR-107: Chỉ được hủy ca tập SCHEDULED/RESCHEDULED, cấm xóa ca COMPLETED.
+   * Ràng buộc 12 tiếng: Phải hủy trước giờ bắt đầu tối thiểu 12 tiếng.
+   */
+  @Delete('sessions/:sessionId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Hủy hoặc xóa ca tập đã lên lịch (UC-48.11 / BR-107)',
+    description:
+      'Huấn luyện viên hủy ca tập đã lên lịch trước giờ tập tối thiểu 12 tiếng. Ca tập đã hoàn thành (COMPLETED) bị chặn theo BR-107.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Đã xóa ca tập khỏi lịch học viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Ca tập đã hoàn thành (COMPLETED) hoặc hủy dưới 12 tiếng trước giờ bắt đầu.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền xóa ca dạy của Huấn luyện viên khác.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy ca tập tương ứng.',
+  })
+  async cancelScheduledSession(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return this.workoutPlansService.cancelScheduledSession(
+      trainerId,
+      sessionId,
+    );
+  }
+
+  /**
    * UC-48.4: Xem trước lịch tập bán tự động khi gán cả giáo án vào học viên
    */
   @Get(':id/schedule-preview')
@@ -282,7 +372,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem trước lịch tập bán tự động khi gán giáo án vào học viên (UC-48.4)',
+    summary:
+      'Xem trước lịch tập bán tự động khi gán giáo án vào học viên (UC-48.4)',
     description:
       'Tự động khớp ngày tập của giáo án với slot rảnh của học viên và gợi ý slot tốt nhất.',
   })
@@ -307,7 +398,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Gán toàn bộ giáo án và tạo hàng loạt buổi tập theo lịch rảnh (UC-48.4)',
+    summary:
+      'Gán toàn bộ giáo án và tạo hàng loạt buổi tập theo lịch rảnh (UC-48.4)',
     description:
       'Kích hoạt giáo án (ACTIVE), lưu trữ giáo án cũ (ARCHIVED theo BR-047) và sinh hàng loạt workout_sessions (BR-105, BR-106).',
   })
@@ -322,5 +414,48 @@ export class WorkoutPlansController {
       dto,
     );
   }
-}
 
+  // =========================================================================
+  // UC-48.9: XEM LỊCH TẬP CỦA HỌC VIÊN (VIEW CUSTOMER TRAINING CALENDAR)
+  // Hiển thị dạng Bàn cờ lịch Calendar Grid theo tuần / 2 tuần / 4 tuần (Ảnh 7)
+  // =========================================================================
+
+  @Get('customers/:customerId/training-calendar')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Xem Bàn cờ lịch tập của học viên theo tuần (UC-48.9: Calendar Grid View)',
+    description:
+      'Truy xuất toàn bộ ca tập thực tế (WorkoutSession), khung giờ rảnh hàng tuần (CustomerAvailability), thông tin gói PT và giáo án đang áp dụng để render Bàn cờ lịch (Ảnh 7).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất dữ liệu lịch tập học viên thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy học viên tương ứng.',
+  })
+  async getCustomerTrainingCalendar(
+    @CurrentUser('sub') trainerId: string,
+    @Param('customerId', ParseUUIDPipe) customerId: string,
+    @Query() query: CustomerTrainingCalendarQueryDto,
+  ) {
+    return this.workoutPlansService.getCustomerTrainingCalendar(
+      trainerId,
+      customerId,
+      query,
+    );
+  }
+}

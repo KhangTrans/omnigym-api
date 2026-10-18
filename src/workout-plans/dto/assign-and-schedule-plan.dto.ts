@@ -15,7 +15,8 @@ import { Type } from 'class-transformer';
 
 export class DaySlotScheduleItemDto {
   @ApiProperty({
-    description: 'Thứ trong tuần (2: Thứ 2, 3: Thứ 3, ..., 7: Thứ 7, 8: Chủ nhật)',
+    description:
+      'Thứ trong tuần (2: Thứ 2, 3: Thứ 3, ..., 7: Thứ 7, 8: Chủ nhật)',
     example: 2,
     minimum: 2,
     maximum: 8,
@@ -73,6 +74,14 @@ export class AssignAndSchedulePlanDto {
   @IsNotEmpty({ message: 'startDate không được để trống' })
   @IsDateString({}, { message: 'startDate phải có định dạng YYYY-MM-DD' })
   startDate: string;
+
+  @ApiPropertyOptional({
+    description: 'Mã hợp đồng gói PT cụ thể muốn trừ buổi (UUID)',
+    example: '1c6ee3df-0f95-4383-bee6-63d9bcd24a61',
+  })
+  @IsOptional()
+  @IsString()
+  cpkgId?: string;
 
   @ApiProperty({
     description:

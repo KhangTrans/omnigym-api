@@ -1,5 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsEnum, IsOptional } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
 
 export enum CalendarViewModeEnum {
   ONE_WEEK = '1week',
@@ -23,6 +23,14 @@ export class CustomerTrainingCalendarQueryDto {
   @IsOptional()
   @IsDateString({}, { message: 'endDate phải có định dạng YYYY-MM-DD' })
   endDate?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mã gói PT cụ thể cần xem (UUID)',
+    example: '1c6ee3df-0f95-4383-bee6-63d9bcd24a61',
+  })
+  @IsOptional()
+  @IsString()
+  cpkgId?: string;
 
   @ApiPropertyOptional({
     description: 'Chế độ xem lịch (1week, 2weeks, 4weeks)',

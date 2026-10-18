@@ -1,14 +1,64 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsDateString,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
+
+export class CustomSessionExerciseDto {
+  @ApiProperty({
+    description: 'Mã bài tập từ thư viện (UUID)',
+    example: '0316627e-070b-42e6-81ef-dbdb3aa07713',
+  })
+  @IsNotEmpty({ message: 'exerciseId không được để trống' })
+  @IsString()
+  exerciseId: string;
+
+  @ApiPropertyOptional({
+    description: 'Số hiệp tập (sets)',
+    example: 3,
+    default: 3,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  sets?: number;
+
+  @ApiPropertyOptional({
+    description: 'Số lần lặp mỗi hiệp (reps)',
+    example: '10-12',
+    default: '10-12',
+  })
+  @IsOptional()
+  @IsString()
+  reps?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mức tạ đề xuất (kg)',
+    example: 20,
+  })
+  @IsOptional()
+  @IsNumber()
+  weightKg?: number;
+
+  @ApiPropertyOptional({
+    description: 'Thời gian nghỉ giữa hiệp (giây)',
+    example: 60,
+    default: 60,
+  })
+  @IsOptional()
+  @IsInt()
+  restSeconds?: number;
+}
 
 export class ScheduleSingleSessionDto {
   @ApiProperty({
@@ -19,13 +69,39 @@ export class ScheduleSingleSessionDto {
   @IsString()
   customerId: string;
 
-  @ApiProperty({
-    description: 'Mã giáo án bài tập được gán vào ngày này (UUID)',
+  @ApiPropertyOptional({
+    description: 'Mã gói PT áp dụng (UUID)',
+    example: '1c6ee3df-0f95-4383-bee6-63d9bcd24a61',
+  })
+  @IsOptional()
+  @IsString()
+  cpkgId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mã giáo án bài tập có sẵn được gán vào ngày này (UUID)',
     example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
   })
-  @IsNotEmpty({ message: 'planId không được để trống' })
+  @IsOptional()
   @IsString()
-  planId: string;
+  planId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tên buổi tập (nếu tự soạn riêng cho buổi này)',
+    example: 'Ngực và tay sau',
+  })
+  @IsOptional()
+  @IsString()
+  workoutTitle?: string;
+
+  @ApiPropertyOptional({
+    description: 'Danh sách bài tập tự chọn cho riêng buổi tập này',
+    type: [CustomSessionExerciseDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CustomSessionExerciseDto)
+  customExercises?: CustomSessionExerciseDto[];
 
   @ApiProperty({
     description: 'Ngày diễn ra buổi tập (YYYY-MM-DD)',
@@ -41,30 +117,33 @@ export class ScheduleSingleSessionDto {
     minimum: 1,
     maximum: 8,
   })
-  @IsInt()
-  @Min(1)
-  @Max(8)
+  @IsNotEmpty({ message: 'slotNumber không được để trống' })
+  @IsInt({ message: 'slotNumber phải là số nguyên' })
+  @Min(1, { message: 'slotNumber tối thiểu là 1' })
+  @Max(8, { message: 'slotNumber tối đa là 8' })
   slotNumber: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Giờ bắt đầu buổi tập (HH:mm)',
     example: '07:00',
   })
+  @IsOptional()
   @IsString()
   @Matches(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, {
     message: 'startTime phải theo định dạng HH:mm',
   })
-  startTime: string;
+  startTime?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Giờ kết thúc buổi tập (HH:mm)',
     example: '08:30',
   })
+  @IsOptional()
   @IsString()
   @Matches(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, {
     message: 'endTime phải theo định dạng HH:mm',
   })
-  endTime: string;
+  endTime?: string;
 
   @ApiPropertyOptional({
     description: 'Ghi chú thêm cho ca tập',
