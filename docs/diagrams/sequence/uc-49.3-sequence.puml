@@ -1,0 +1,71 @@
+@startuml uc_49_3_create_trainer_package
+title UC-49.3: Create Trainer Package
+
+actor "System Admin" as User
+participant "CreateTrainerPackageModal" as Boundary
+participant "PackagesController" as Controller
+participant "CreateTrainerPackageDto" as DTO
+participant "PackagesService" as Service
+participant ":PackageRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Fill Trainer Package Info & Click "Save"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. POST /api/packages/trainer
+activate Controller
+
+Controller -> DTO : 4. new CreateTrainerPackageDto(data)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. createTrainerPackage(CreateTrainerPackageDto, adminId)
+activate Service
+
+Service -> Repo : 8. createTrainerPackage(data)
+activate Repo
+
+Repo -> DB : 9. Execute INSERT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 11.1. Return Created Record
+    Service --> Controller : 11.1.1. Return CreateTrainerPackageResponseDto
+    Controller --> Boundary : 11.1.2. Return 201 Created
+    Boundary --> User : 11.1.4. Display Success Toast
+
+else Execute Failed
+    Repo --> Service : 11.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 11.2.1. Throw BadRequestException
+    deactivate Service
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 11.2.4. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

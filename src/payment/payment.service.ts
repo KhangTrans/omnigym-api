@@ -199,9 +199,47 @@ export class PaymentService {
       throw new BadRequestException('Gói tập này hiện đang ngừng mở bán');
     }
 
+    // 1.0 Kiểm tra giới hạn số lượng gói tối đa (BR-025, BR-105): Tối đa 2 gói còn hiệu lực
+    if (pkg.type === package_type_enum.MEMBERSHIP) {
+      const activeMembershipCount = await this.prisma.customer_packages.count({
+        where: {
+          cus_id: userId,
+          status: customer_package_status_enum.ACTIVE,
+          packages: {
+            type: package_type_enum.MEMBERSHIP,
+          },
+          end_date: { gte: getTodayUtc() },
+        },
+      });
+
+      if (activeMembershipCount >= 2) {
+        throw new BadRequestException(
+          'Bạn đang sở hữu tối đa 2 gói thẻ hội viên còn hiệu lực (bao gồm 1 gói đang sử dụng và 1 gói gia hạn nối tiếp theo quy định BR-025). Vui lòng sử dụng hết hạn thẻ trước khi mua thêm.',
+        );
+      }
+    }
+
     // Kiểm tra HLV nếu là gói PT và có truyền trainerId (UC-19)
     let trainerId: string | null = null;
     if (pkg.type === package_type_enum.PT) {
+      // BR-025 & BR-105: Kiểm tra tối đa 2 gói PT còn hiệu lực và còn buổi
+      const activePtPackagesCount = await this.prisma.customer_packages.count({
+        where: {
+          cus_id: userId,
+          status: customer_package_status_enum.ACTIVE,
+          packages: {
+            type: package_type_enum.PT,
+          },
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: getTodayUtc() },
+        },
+      });
+
+      if (activePtPackagesCount >= 2) {
+        throw new BadRequestException(
+          'Bạn đang sở hữu tối đa 2 gói tập PT còn hiệu lực (bao gồm 1 gói đang tập và 1 gói gia hạn nối tiếp). Vui lòng hoàn thành các buổi tập hiện tại trước khi đăng ký mua thêm gói mới.',
+        );
+      }
       if (!dto.trainerId) {
         throw new BadRequestException(
           'Vui lòng chọn huấn luyện viên cho gói tập PT.',

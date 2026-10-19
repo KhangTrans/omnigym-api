@@ -1,97 +1,69 @@
-@startuml
+@startuml uc_53_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-
-' --- ROUTERS ---
-class PackagesRouter <<Router>> {
-    packagesController: PackagesController
-    getMembershipPackages(req: Request, res: Response): Promise<void> // GET /api/packages/membership
-}
+hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    packagesService: PackagesService
-    getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
+    -_packagesService: PackagesService
+    --
+    +getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
+    -_prisma: PrismaService
+    -_logger: Logger
+    --
+    +getMembershipPackages(query: MembershipPackageQueryDto): Promise<PaginatedMembershipPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    repository: Repository<Package>
-    findMany(params: object): Promise<Package[]>
-    count(params: object): Promise<number>
-}
-
-' --- MODELS ---
-class Package {
-    id: string
-    name: string
-    type: package_type_enum
-    price: Decimal
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
-    description?: string
-    benefits?: Json
-    facilityPrivileges?: Json
-    createdAt: Date
-    updatedAt: Date
-}
-
-class CustomerPackage {
-    id: string
-    customerId: string
-    packageId: string
-    status: customer_package_status_enum
-    startDate: Date
-    endDate: Date
+    -_prisma: PrismaService
+    --
+    +findManyAndCount(where: object, skip: number, limit: number, sort: object): Promise<any>
 }
 
 ' --- DTOs ---
 class MembershipPackageQueryDto <<DTO>> {
-    search?: string
-    isActive?: string
-    page?: number
-    limit?: number
-    sortBy?: string
-    sortOrder?: string
+    +search?: string
+    +isActive?: string
+    +page?: number
+    +limit?: number
+    +sortBy?: string
+    +sortOrder?: string
 }
 
 class PaginatedMembershipPackageResponseDto <<DTO>> {
-    statusCode: number
-    message: string
-    data: MembershipPackageItemDto[]
-    pagination: PaginationMetaDto
-}
-
-class PaginationMetaDto <<DTO>> {
-    totalItems: number
-    totalPages: number
-    currentPage: number
-    limit: number
+    +statusCode: number
+    +message: string
+    +data: MembershipPackageItemDto[]
+    +pagination: PaginationMetaDto
 }
 
 class MembershipPackageItemDto <<DTO>> {
-    id: string
-    name: string
-    type: string
-    price: number
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
-    description?: string
-    benefits?: string[]
-    facilityPrivileges?: string[]
-    soldCount: number
-    activeCount: number
+    +id: string
+    +name: string
+    +type: package_type_enum
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+    +isActive: boolean
+    +description?: string
+    +benefits?: string[]
+    +facilityPrivileges?: string[]
+    +soldCount: number
+    +activeCount: number
+}
+
+class PaginationMetaDto <<DTO>> {
+    +totalItems: number
+    +totalPages: number
+    +currentPage: number
+    +limit: number
 }
 
 ' --- ENUMS ---
@@ -100,24 +72,12 @@ enum package_type_enum <<enumeration>> {
     PT
 }
 
-enum customer_package_status_enum <<enumeration>> {
-    ACTIVE
-    EXPIRED
-    CANCELLED
-}
-
 ' --- RELATIONSHIPS ---
-PackagesRouter --> PackagesController
 PackagesController --> PackagesService
 PackagesService --> PackageRepository
-PackageRepository --> Package
 
-Package "1" *-- "0..*" CustomerPackage
-Package --> package_type_enum
-CustomerPackage --> customer_package_status_enum
+MembershipPackageItemDto --> package_type_enum
 
-PackagesRouter ..> MembershipPackageQueryDto
-PackagesRouter ..> PaginatedMembershipPackageResponseDto
 PackagesController ..> MembershipPackageQueryDto
 PackagesController ..> PaginatedMembershipPackageResponseDto
 PackagesService ..> MembershipPackageQueryDto

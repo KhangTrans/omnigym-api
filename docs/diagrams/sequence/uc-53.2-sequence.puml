@@ -1,13 +1,11 @@
-@startuml
+@startuml uc_53_2_view_membership_package_detail
 title UC-53.2: View Membership Package Detail
 
 actor "Staff / Admin" as User
 participant "MembershipPackageDetailModal" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
-participant "Package" as Model
+participant ":PackageRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click Package Row / Eye Action Button (id)
@@ -18,51 +16,44 @@ Boundary -> Boundary : 2. Set isLoading = true & Reset Errors
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. GET /api/packages/membership/:id
-activate Router
-
-Router -> Controller : 4. getMembershipPackageDetail(id)
+Boundary -> Controller : 3. GET /api/packages/membership/:id
 activate Controller
-Controller -> Service : 5. getMembershipPackageDetail(id)
+
+Controller -> Service : 4. getMembershipPackageDetail(id)
 activate Service
 
-Service -> Repo : 6. findFirst(id, type = MEMBERSHIP, include = customer_packages)
+Service -> Repo : 5. findFirst(id, type = MEMBERSHIP, include = customer_packages)
 activate Repo
-Repo -> Model : 7. Query Package By ID With Contract Relations
-activate Model
-Model -> DB : 8. Execute Select Query
+
+Repo -> DB : 6. Execute SELECT Query
 activate DB
-DB --> Model : 9. Return Package Record & Contracts / Null
+DB --> Repo : 7. Return Result
 deactivate DB
-Model --> Repo : 10. Return Package Entity / Null
-deactivate Model
-Repo --> Service : 11. Return Existing Package Entity / Null
+
+Repo --> Service : 8. Return Package Entity / Null
 deactivate Repo
 
-Service -> Service : 12. Evaluate Package Existence
+Service -> Service : 9. Evaluate Package Existence
 activate Service
 deactivate Service
 
-alt [Package Not Found]
-    Service --> Controller : 12.1. Throw NotFoundException ("Package not found")
-    Controller --> Router : 12.1.1. Return 404 Not Found
-    Router --> Boundary : 12.1.2. Forward 404 Error Response
-    Boundary --> User : 12.1.3. Display Package Not Found Error Alert (EX-01)
+alt Package Not Found
+    Service --> Controller : 9.1. Throw NotFoundException ("Package not found")
+    Controller --> Boundary : 9.1.1. Return 404 Not Found
+    Boundary --> User : 9.1.2. Display Package Not Found Alert (EX-01)
 
-else [Package Exists]
-    Service -> Service : 12.2. Calculate Statistics (soldCount, activeCount)
+else Package Exists
+    Service -> Service : 9.2. Calculate Statistics (soldCount, activeCount)
     activate Service
     deactivate Service
 
-    Service --> Controller : 12.3. Return Package Detail Response
+    Service --> Controller : 9.3. Return PackageDetailResponseDto
     deactivate Service
-    Controller --> Router : 12.4. Return 200 OK (PackageDetailResponse)
+    Controller --> Boundary : 9.4. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 12.5. Forward 200 OK Response
-    deactivate Router
-
-    Boundary --> User : 12.6. Render Package Specifications, Amenities & Privileges
+    Boundary --> User : 9.5. Render Package Specifications, Amenities & Privileges
     deactivate Boundary
     deactivate User
 end
+
 @enduml
