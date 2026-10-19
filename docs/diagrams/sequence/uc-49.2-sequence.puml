@@ -1,0 +1,55 @@
+@startuml uc_49_2_view_trainer_package_detail
+title UC-49.2: View Trainer Package Detail
+
+actor "Staff / Manager / Admin" as User
+participant "TrainerPackageDetailModal" as Boundary
+participant "PackagesController" as Controller
+participant "PackagesService" as Service
+participant ":PackageRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click Package Row / Eye Action Button (id)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Set isLoading = true & Reset Errors
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 3. GET /api/packages/trainer/:id
+activate Controller
+
+Controller -> Service : 4. getTrainerPackageDetail(id)
+activate Service
+
+Service -> Repo : 5. findFirst(id, type = PT)
+activate Repo
+
+Repo -> DB : 6. Execute SELECT Query
+activate DB
+DB --> Repo : 7. Return Result
+deactivate DB
+
+Repo --> Service : 8. Return Package Entity / Null
+deactivate Repo
+
+Service -> Service : 9. Evaluate Package Existence
+activate Service
+deactivate Service
+
+alt Package Not Found
+    Service --> Controller : 9.1. Throw NotFoundException ("Trainer package not found")
+    Controller --> Boundary : 9.1.1. Return 404 Not Found
+    Boundary --> User : 9.1.2. Display Package Not Found Alert (EX-01)
+
+else Package Exists
+    Service --> Controller : 9.2. Return TrainerPackageDetailResponseDto
+    deactivate Service
+    Controller --> Boundary : 9.3. Return 200 OK
+    deactivate Controller
+    Boundary --> User : 9.4. Render Package Specifications, Privileges & Tier Details
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

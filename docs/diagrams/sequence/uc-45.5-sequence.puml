@@ -1,74 +1,65 @@
-@startuml
+@startuml uc_45_5_delete_custom_exercises
 title UC-45.5: Delete Custom Exercises
 
 actor "Trainer" as User
-participant "TrainerExercises" as Boundary
-participant "ExercisesRouter" as Router
+participant "TrainerExercisesPage" as Boundary
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
-participant "ExerciseRepository" as Repo
-database "PostgreSQL Database" as DB
+participant ":ExerciseRepository" as Repo
+database "Database" as DB
 
 User -> Boundary : 1. Click delete exercise icon & Confirm dialog
 activate User
 activate Boundary
 
-Boundary -> Router : 2. DELETE /api/exercises/custom/:id
-activate Router
-
-Router -> Controller : 3. deleteCustomExercise(id, trainerAccountId)
+Boundary -> Controller : 2. DELETE /api/exercises/custom/:id
 activate Controller
 
-Controller -> Service : 4. deleteCustomExercise(id, trainerAccountId)
+Controller -> Service : 3. deleteCustomExercise(id, trainerAccountId)
 activate Service
 
-Service -> Repo : 5. findUnique(id)
+Service -> Repo : 4. countWorkoutPlanDetails(ex_id = id)
 activate Repo
 
-Repo -> DB : 6. SELECT * FROM exercises WHERE ex_id = id
+Repo -> DB : 5. Execute COUNT Query
 activate DB
-
-DB --> Repo : 7. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
 
-Repo --> Service : 8. Return exercise
+opt Exercise In Use By Workout Plans
+    Repo --> Service : 6.1. Return Count (> 0)
+    Service --> Controller : 6.1.1. Throw BadRequestException (400)
+    Controller --> Boundary : 6.1.2. Return 400 Bad Request
+    Boundary --> User : 6.1.3. Display Exercise In Use Error Toast
+end
+
+Repo --> Service : 7. Return Count (0)
 deactivate Repo
 
-alt [[Non-owner or System Exercise]]
-    Service --> Controller : 8.1 Throw ForbiddenException
-    Controller --> Router : 8.1.1 Return 403 Forbidden
-    Router --> Boundary : 8.1.2 Forward Error Payload
-    Boundary --> User : 8.1.3 Display Error Toast
-else [[Exercise In Use By Workout Plans]]
-    Service -> Repo : 8.2 countWorkoutPlanDetails(ex_id = id)
-    activate Repo
-    Repo -> DB : 8.2.1 SELECT COUNT(*) FROM workout_plan_details WHERE ex_id = id
-    activate DB
-    DB --> Repo : 8.2.2 Return Result
-    deactivate DB
-    Repo --> Service : 8.2.3 Return count (> 0)
+Service -> Repo : 8. deleteCustomExercise(id)
+activate Repo
+
+Repo -> DB : 9. Execute DELETE Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 11.1. Return Deleted Record
+    Service --> Controller : 11.1.1. Return DeleteExerciseResponseDto
+    Controller --> Boundary : 11.1.2. Return 200 OK
+    Boundary --> User : 11.1.4. Close Dialog, Show Success Toast & Refresh Exercises Table
+
+else Execute Failed
+    Repo --> Service : 11.2. Throw Exception
     deactivate Repo
-    Service --> Controller : 8.2.4 Throw BadRequestException
-    Controller --> Router : 8.2.5 Return 400 Bad Request
-    Router --> Boundary : 8.2.6 Forward Error Payload
-    Boundary --> User : 8.2.7 Display Error Toast
-else [[Valid Custom Exercise & Not In Use]]
-    Service -> Repo : 8.3 delete(id)
-    activate Repo
-    Repo -> DB : 8.3.1 DELETE FROM exercises WHERE ex_id = id
-    activate DB
-    DB --> Repo : 8.3.2 Return Result
-    deactivate DB
-    Repo --> Service : 8.3.3 Confirm deleted
-    deactivate Repo
-    Service --> Controller : 8.3.4 Return { message: "Xóa bài tập tùy chỉnh thành công." }
+    Service --> Controller : 11.2.1. Throw BadRequestException
     deactivate Service
-    Controller --> Router : 8.3.5 Return 200 OK
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
     deactivate Controller
-    Router --> Boundary : 8.3.6 Forward Success Payload
-    deactivate Router
-    Boundary --> User : 8.3.7 Close Dialog, Show Success Toast & Refresh Exercises Table
+    Boundary --> User : 11.2.4. Display Error Toast
     deactivate Boundary
     deactivate User
 end
+
 @enduml

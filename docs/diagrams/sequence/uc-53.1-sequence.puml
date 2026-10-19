@@ -1,73 +1,71 @@
-@startuml
+@startuml uc_53_1_view_membership_package_list
 title UC-53.1: View Membership Package List
 
 actor "Staff / Admin" as User
 participant "AdminMembershipsPage" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
+participant "MembershipPackageQueryDto" as DTO
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
-participant "Package" as Model
+participant ":PackageRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Access /admin/memberships (or Change Search/Filter)
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Build Query Parameters (search, isActive, page, limit)
+Boundary -> Boundary : 1.1. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. GET /api/packages/membership?search=&isActive=&page=&limit=
-activate Router
-
-Router -> Router : 4. Execute ValidationPipe (MembershipPackageQueryDto)
-activate Router
-deactivate Router
-
-opt [Invalid Query Parameters]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Display Query Validation Error
+opt Client Validation Failed
+    Boundary --> User : 1.2. Show validation error message
 end
 
-Router -> Controller : 5. getMembershipPackages(query)
+Boundary -> Controller : 2. GET /api/packages/membership?search=&isActive=&page=&limit=
 activate Controller
-Controller -> Service : 6. getMembershipPackages(query)
+
+Controller -> DTO : 3. new MembershipPackageQueryDto(query)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid Query Parameters
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Query Validation Error
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getMembershipPackages(MembershipPackageQueryDto)
 activate Service
 
 Service -> Repo : 7. findManyAndCount(where, skip, limit, sort)
 activate Repo
-Repo -> Model : 8. Query Membership Packages & Count
-activate Model
-Model -> DB : 9. Execute Select Query
+
+Repo -> DB : 8. Execute SELECT Query
 activate DB
-DB --> Model : 10. Return Package Records & Total Count
+DB --> Repo : 9. Return Result
 deactivate DB
-Model --> Repo : 11. Return Package Entities & Count
-deactivate Model
-Repo --> Service : 12. Return Packages With Customer Count
-deactivate Repo
 
-Service -> Service : 13. Calculate Statistics (soldCount, activeCount) & Pagination
-activate Service
-deactivate Service
+alt Execute Success
+    Repo --> Service : 10.1. Return Packages With Customer Count
+    Service --> Controller : 10.1.1. Return PaginatedPackagesResponseDto
+    Controller --> Boundary : 10.1.2. Return 200 OK
+    Boundary --> User : 10.1.4. Render Package Table & Pagination Controls
 
-Service --> Controller : 14. Return Paginated Packages Response
-deactivate Service
-Controller --> Router : 15. Return 200 OK (PaginatedPackagesResponse)
-deactivate Controller
-Router --> Boundary : 16. Forward 200 OK Response
-deactivate Router
-
-Boundary -> Boundary : 17. Evaluate Package List Result
-activate Boundary
-deactivate Boundary
-
-alt [No Packages Found]
-    Boundary --> User : 17.1. Render Empty State Message (EX-01)
-else [Packages Found]
-    Boundary --> User : 17.2. Render Package Table & Pagination Controls
+else Execute Failed
+    Repo --> Service : 10.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 10.2.1. Throw InternalServerErrorException
+    deactivate Service
+    Controller --> Boundary : 10.2.2. Return 500 Internal Server Error
+    deactivate Controller
+    Boundary --> User : 10.2.4. Display Error Toast
     deactivate Boundary
     deactivate User
 end
+
 @enduml
