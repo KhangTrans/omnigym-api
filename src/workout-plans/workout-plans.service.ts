@@ -1111,7 +1111,7 @@ export class WorkoutPlansService {
       }
     }
 
-    // 2. Kiểm tra gói PT ACTIVE của học viên
+    // 2. Kiểm tra gói PT ACTIVE của học viên (FIFO: ưu tiên gói hết hạn sớm trước)
     const ptPackage = await this.prisma.customer_packages.findFirst({
       where: {
         cus_id: customerId,
@@ -1126,14 +1126,66 @@ export class WorkoutPlansService {
         customers: {
           select: { id: true, fullName: true, customerCode: true },
         },
+        packages: true,
       },
-      orderBy: { end_date: 'desc' },
+      orderBy: { end_date: 'asc' },
     });
 
     if (!ptPackage) {
       throw new BadRequestException(
         'Học viên không có gói tập PT nào đang hoạt động với bạn hoặc đã sử dụng hết số buổi.',
       );
+    }
+
+    let targetCpkgId = ptPackage.cpkg_id;
+
+    // Kiểm tra số buổi đã giữ chỗ (SCHEDULED) của gói để đảm bảo không vượt quá remaining_sessions (BR-105)
+    const scheduledCount = await this.prisma.workoutSession.count({
+      where: {
+        cpkg_id: targetCpkgId,
+        status: session_status_enum.SCHEDULED,
+      },
+    });
+
+    if (scheduledCount >= ptPackage.remaining_sessions) {
+      // Nếu gói này đã lên lịch hết số buổi, kiểm tra xem học viên có gói gia hạn tiếp theo cùng loại không (FIFO)
+      const nextPtPackage = await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customerId,
+          trn_id: trainerId,
+          pkg_id: ptPackage.pkg_id,
+          cpkg_id: { not: ptPackage.cpkg_id },
+          status: customer_package_status_enum.ACTIVE,
+          packages: { type: package_type_enum.PT },
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: new Date() },
+        },
+        include: {
+          packages: true,
+        },
+        orderBy: { end_date: 'asc' },
+      });
+
+      if (!nextPtPackage) {
+        throw new BadRequestException(
+          `Gói PT "${ptPackage.packages?.name || ''}" đã được lên lịch kín số buổi khả dụng (${ptPackage.remaining_sessions} buổi). Vui lòng hoàn thành các buổi tập hiện tại trước khi lên lịch thêm.`,
+        );
+      }
+
+      const nextScheduledCount = await this.prisma.workoutSession.count({
+        where: {
+          cpkg_id: nextPtPackage.cpkg_id,
+          status: session_status_enum.SCHEDULED,
+        },
+      });
+
+      if (nextScheduledCount >= nextPtPackage.remaining_sessions) {
+        throw new BadRequestException(
+          'Học viên đã sử dụng hết toàn bộ số buổi khả dụng của các gói tập PT hiện có.',
+        );
+      }
+
+      targetCpkgId = nextPtPackage.cpkg_id;
     }
 
     // 3. Chuẩn hóa Slot tập theo 8 khung giờ cố định của OmniGym
@@ -1292,7 +1344,7 @@ export class WorkoutPlansService {
 
       const sess = await tx.workoutSession.create({
         data: {
-          cpkg_id: ptPackage.cpkg_id,
+          cpkg_id: targetCpkgId,
           trn_id: trainerId,
           cus_id: customerId,
           plan_id: finalPlanId,
@@ -1652,31 +1704,6 @@ export class WorkoutPlansService {
       );
     }
 
-    // Nếu HLV chọn gói cụ thể theo cpkgId, dùng gói đó; ngược lại lấy gói đầu tiên
-    let ptPackage = query.cpkgId
-      ? availablePtPackages.find((p) => p.cpkg_id === query.cpkgId)
-      : null;
-
-    if (!ptPackage) {
-      ptPackage =
-        availablePtPackages.find(
-          (p) => p.status === customer_package_status_enum.ACTIVE,
-        ) || availablePtPackages[0];
-    }
-
-    const customerAvailabilities =
-      await this.prisma.customerAvailability.findMany({
-        where: { customerId, is_active: true },
-        orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
-      });
-
-    const trainerDayOffs = await this.prisma.trainerDayOff.findMany({
-      where: {
-        trainerId,
-        status: 'APPROVED',
-      },
-    });
-
     let startDateObj = new Date();
     if (query.startDate) {
       startDateObj = new Date(query.startDate);
@@ -1695,6 +1722,98 @@ export class WorkoutPlansService {
       startDateObj = todayDate;
     }
 
+    // 1. Kiểm tra giáo án ACTIVE hiện tại của học viên và số ca chưa diễn ra (BR-047, BR-109)
+    const activePlan = await this.prisma.workoutPlan.findFirst({
+      where: {
+        cus_id: customerId,
+        status: plan_status_enum.ACTIVE,
+      },
+      select: {
+        id: true,
+        plan_name: true,
+      },
+    });
+
+    let activePlanInfo: {
+      planId: string;
+      planName: string;
+      futureScheduledSessionsCount: number;
+    } | null = null;
+
+    let futureOldPlanSessionIds = new Set<string>();
+
+    if (activePlan) {
+      const futureSessions = await this.prisma.workoutSession.findMany({
+        where: {
+          cus_id: customerId,
+          plan_id: activePlan.id,
+          status: session_status_enum.SCHEDULED,
+          startTime: { gte: startDateObj },
+        },
+        select: { sess_id: true, cpkg_id: true },
+      });
+
+      futureOldPlanSessionIds = new Set(futureSessions.map((s) => s.sess_id));
+
+      activePlanInfo = {
+        planId: activePlan.id,
+        planName: activePlan.plan_name,
+        futureScheduledSessionsCount: futureSessions.length,
+      };
+    }
+
+    // 2. Tính toán chính xác số ca đã xếp (SCHEDULED) và số buổi khả dụng (bookable) cho từng gói (Hold Quota theo BR-105)
+    // Lưu ý: Các ca tập SCHEDULED của giáo án cũ sắp bị thay thế sẽ được xóa và giải phóng hạn mức
+    const packageStats = await Promise.all(
+      availablePtPackages.map(async (p) => {
+        const scheduledSessions = await this.prisma.workoutSession.count({
+          where: {
+            cpkg_id: p.cpkg_id,
+            status: session_status_enum.SCHEDULED,
+            sess_id: { notIn: Array.from(futureOldPlanSessionIds) },
+          },
+        });
+        const bookableSessions = Math.max(0, p.remaining_sessions - scheduledSessions);
+        return {
+          cpkgId: p.cpkg_id,
+          scheduledSessions,
+          bookableSessions,
+        };
+      }),
+    );
+    const packageStatsMap = new Map(packageStats.map((s) => [s.cpkgId, s]));
+
+    // Nếu HLV chọn gói cụ thể theo cpkgId, dùng gói đó; ngược lại lấy gói đầu tiên
+    let ptPackage = query.cpkgId
+      ? availablePtPackages.find((p) => p.cpkg_id === query.cpkgId)
+      : null;
+
+    if (!ptPackage) {
+      ptPackage =
+        availablePtPackages.find(
+          (p) =>
+            p.status === customer_package_status_enum.ACTIVE &&
+            (packageStatsMap.get(p.cpkg_id)?.bookableSessions ?? 0) > 0,
+        ) ||
+        availablePtPackages.find(
+          (p) => p.status === customer_package_status_enum.ACTIVE,
+        ) ||
+        availablePtPackages[0];
+    }
+
+    const customerAvailabilities =
+      await this.prisma.customerAvailability.findMany({
+        where: { customerId, is_active: true },
+        orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+      });
+
+    const trainerDayOffs = await this.prisma.trainerDayOff.findMany({
+      where: {
+        trainerId,
+        status: 'APPROVED',
+      },
+    });
+
     const planDaysMap = new Map<number, string[]>();
     for (const d of plan.workout_plan_details) {
       if (!planDaysMap.has(d.day_of_week)) {
@@ -1706,16 +1825,13 @@ export class WorkoutPlansService {
     const sortedPlanDays = Array.from(planDaysMap.keys()).sort((a, b) => a - b);
     const totalDaysPerWeek = sortedPlanDays.length;
     const durationWeeks = plan.durationWeeks || 4;
-    // Kiểm tra và cộng dồn số buổi nếu có nhiều hợp đồng PT cùng loại gói (gia hạn nối tiếp)
+
+    // Kiểm tra và cộng dồn số buổi khả dụng nếu có nhiều hợp đồng PT cùng loại gói (gia hạn nối tiếp)
     const sameTypePackages = availablePtPackages.filter(
       (p) => p.pkg_id === ptPackage.pkg_id,
     );
-    const pooledRemainingSessions = sameTypePackages.reduce(
-      (sum, p) => sum + p.remaining_sessions,
-      0,
-    );
-    const pooledTotalSessions = sameTypePackages.reduce(
-      (sum, p) => sum + p.total_sessions,
+    const pooledBookableSessions = sameTypePackages.reduce(
+      (sum, p) => sum + (packageStatsMap.get(p.cpkg_id)?.bookableSessions ?? 0),
       0,
     );
     const maxEndDate = sameTypePackages.reduce(
@@ -1726,14 +1842,18 @@ export class WorkoutPlansService {
     const totalExpectedSessions = totalDaysPerWeek * durationWeeks;
     const totalSchedulableSessions = Math.min(
       totalExpectedSessions,
-      pooledRemainingSessions,
+      pooledBookableSessions,
     );
-    const isQuotaExceeded = totalExpectedSessions > pooledRemainingSessions;
+    const isQuotaExceeded = totalExpectedSessions > pooledBookableSessions;
 
     const warnings: string[] = [];
-    if (isQuotaExceeded) {
+    if (pooledBookableSessions === 0) {
       warnings.push(
-        `Giáo án yêu cầu ${totalExpectedSessions} buổi tập (${durationWeeks} tuần x ${totalDaysPerWeek} buổi/tuần), nhưng học viên chỉ còn ${pooledRemainingSessions} buổi trong gói PT. Hệ thống sẽ tự động giới hạn lên lịch tối đa ${pooledRemainingSessions} buổi.`,
+        `Gói PT "${ptPackage.packages.name}" đã được lên lịch kín toàn bộ ${ptPackage.remaining_sessions} buổi khả dụng. Vui lòng hoàn thành các buổi tập hiện tại hoặc chọn gói gia hạn tiếp theo.`,
+      );
+    } else if (isQuotaExceeded) {
+      warnings.push(
+        `Gói hiện tại còn ${pooledBookableSessions} buổi khả dụng, hệ thống sẽ tự động lên lịch trước cho ${pooledBookableSessions} buổi đầu tiên.`,
       );
     }
 
@@ -1751,6 +1871,7 @@ export class WorkoutPlansService {
         sess_id: true,
         cus_id: true,
         trn_id: true,
+        plan_id: true,
         startTime: true,
         endTime: true,
       },
@@ -1777,8 +1898,9 @@ export class WorkoutPlansService {
           return cStart <= slot.startTime && cEnd >= slot.endTime;
         });
 
-        // Kiểm tra xem slot này vào thứ dayOfWeek trong khoảng xem trước đã có ca tập chưa
-        const isBooked = existingSessions.some((sess) => {
+        // 1. Kiểm tra HLV bận dạy học viên khác (Vấn đề 3)
+        const isTrainerBusy = existingSessions.some((sess) => {
+          if (sess.trn_id !== trainerId || sess.cus_id === customerId) return false;
           const jsD = sess.startTime.getDay();
           const omniD = jsD === 0 ? 8 : jsD + 1;
           if (omniD !== dayOfWeek) return false;
@@ -1787,12 +1909,37 @@ export class WorkoutPlansService {
           return sTime < slot.endTime && eTime > slot.startTime;
         });
 
-        const hasTrainerConflict = hasTrainerWeeklyOff;
+        // 2. Kiểm tra học viên có ca tập khác KHÔNG thuộc giáo án cũ sắp thay thế (Vấn đề 1)
+        const isCustomerBookedOther = existingSessions.some((sess) => {
+          if (sess.cus_id !== customerId) return false;
+          // Nếu ca tập thuộc giáo án cũ sắp bị thay thế -> BỎ QUA (không coi là bận để cho phép đè giáo án mới)
+          if (futureOldPlanSessionIds.has(sess.sess_id)) return false;
+          const jsD = sess.startTime.getDay();
+          const omniD = jsD === 0 ? 8 : jsD + 1;
+          if (omniD !== dayOfWeek) return false;
+          const sTime = this.formatTimeToString(sess.startTime);
+          const eTime = this.formatTimeToString(sess.endTime);
+          return sTime < slot.endTime && eTime > slot.startTime;
+        });
+
+        const hasTrainerConflict = hasTrainerWeeklyOff || isTrainerBusy;
+        const isBooked = isCustomerBookedOther;
+
         let conflictReason: string | undefined = undefined;
+        let conflictType: AvailableSlotDto['conflictType'] = 'NONE';
+
         if (hasTrainerWeeklyOff) {
-          conflictReason = 'Trùng ngày nghỉ hàng tuần của Huấn luyện viên';
-        } else if (isBooked) {
-          conflictReason = 'Đã có ca tập trong khung giờ này';
+          conflictReason = 'HLV nghỉ phép';
+          conflictType = 'TRAINER_DAY_OFF';
+        } else if (isTrainerBusy) {
+          conflictReason = 'HLV trùng ca dạy';
+          conflictType = 'TRAINER_SESSION';
+        } else if (isCustomerBookedOther) {
+          conflictReason = 'Học viên đã có ca khác';
+          conflictType = 'CUSTOMER_SESSION';
+        } else if (!isCustomerFree && custSlotsForDay.length > 0) {
+          conflictReason = 'Học viên bận';
+          conflictType = 'CUSTOMER_BUSY';
         }
 
         return {
@@ -1801,8 +1948,10 @@ export class WorkoutPlansService {
           endTime: slot.endTime,
           isCustomerAvailable: isCustomerFree,
           hasTrainerConflict,
+          isTrainerBusy,
           isBooked,
           conflictReason,
+          conflictType,
         };
       });
 
@@ -1812,9 +1961,6 @@ export class WorkoutPlansService {
         ) ||
         availableSlots.find(
           (s) => !s.hasTrainerConflict && !s.isBooked,
-        ) ||
-        availableSlots.find(
-          (s) => !s.isBooked,
         ) ||
         availableSlots[0];
 
@@ -1896,27 +2042,35 @@ export class WorkoutPlansService {
         packageName: ptPackage.packages.name,
         remainingSessions: ptPackage.remaining_sessions,
         totalSessions: ptPackage.total_sessions,
+        scheduledSessions: packageStatsMap.get(ptPackage.cpkg_id)?.scheduledSessions ?? 0,
+        bookableSessions: packageStatsMap.get(ptPackage.cpkg_id)?.bookableSessions ?? ptPackage.remaining_sessions,
         startDate: this.formatDateToYMD(ptPackage.start_date),
         endDate: this.formatDateToYMD(ptPackage.end_date),
         isExpiringSoon:
           (ptPackage.end_date.getTime() - Date.now()) / (1000 * 3600 * 24) <= 7,
       },
-      availablePackages: availablePtPackages.map((p) => ({
-        cpkgId: p.cpkg_id,
-        packageName: p.packages.name,
-        trainerTier: p.packages.trainerTier || 'ALL',
-        remainingSessions: p.remaining_sessions,
-        totalSessions: p.total_sessions,
-        startDate: this.formatDateToYMD(p.start_date),
-        endDate: this.formatDateToYMD(p.end_date),
-        isCurrentSelected: p.cpkg_id === ptPackage.cpkg_id,
-      })),
+      availablePackages: availablePtPackages.map((p) => {
+        const stats = packageStatsMap.get(p.cpkg_id);
+        return {
+          cpkgId: p.cpkg_id,
+          packageName: p.packages.name,
+          trainerTier: p.packages.trainerTier || 'ALL',
+          remainingSessions: p.remaining_sessions,
+          totalSessions: p.total_sessions,
+          scheduledSessions: stats?.scheduledSessions ?? 0,
+          bookableSessions: stats?.bookableSessions ?? p.remaining_sessions,
+          startDate: this.formatDateToYMD(p.start_date),
+          endDate: this.formatDateToYMD(p.end_date),
+          isCurrentSelected: p.cpkg_id === ptPackage.cpkg_id,
+        };
+      }),
       totalExpectedSessions,
       totalSchedulableSessions,
       isQuotaExceeded,
       startDate: this.formatDateToYMD(startDateObj),
       daySchedules,
       projectedSessions,
+      activePlanInfo,
       warnings,
     };
   }
@@ -2051,7 +2205,33 @@ export class WorkoutPlansService {
     }
 
     const durationWeeks = plan.durationWeeks || 4;
-    // Tìm tất cả các gói cùng loại của học viên với HLV (nếu học viên gia hạn cùng loại gói -> tự động phân bổ)
+
+    // 1. Tìm các giáo án cũ đang ACTIVE của học viên để chuẩn bị thay thế (BR-047, BR-109)
+    const oldActivePlans = await this.prisma.workoutPlan.findMany({
+      where: {
+        cus_id: customerId,
+        id: { not: plan.id },
+        status: plan_status_enum.ACTIVE,
+      },
+      select: { id: true, plan_name: true },
+    });
+    const oldPlanIds = oldActivePlans.map((p) => p.id);
+    const shouldReplaceOld = dto.replaceOldPlan ?? true;
+
+    // 2. Tìm danh sách các ca tập SCHEDULED trong tương lai của giáo án cũ sẽ bị hủy
+    // (Những ca này sẽ được xóa nên được giải phóng hạn mức và không bị coi là trùng giờ khi đè lên)
+    const futureOldSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: customerId,
+        plan_id: { in: oldPlanIds },
+        status: session_status_enum.SCHEDULED,
+        startTime: { gte: startObj },
+      },
+      select: { sess_id: true },
+    });
+    const futureOldSessionIds = new Set(futureOldSessions.map((s) => s.sess_id));
+
+    // 3. Tìm tất cả các gói cùng loại của học viên với HLV (nếu học viên gia hạn cùng loại gói -> tự động phân bổ)
     const sameTypePackages = await this.prisma.customer_packages.findMany({
       where: {
         cus_id: customerId,
@@ -2069,25 +2249,48 @@ export class WorkoutPlansService {
       orderBy: { end_date: 'asc' },
     });
 
-    const packageQueue = sameTypePackages.map((p) => ({
-      cpkgId: p.cpkg_id,
-      remaining: p.remaining_sessions,
-      endDate: p.end_date,
-    }));
+    // 4. Tính toán số buổi khả dụng (bookable) chính xác cho từng gói (Hold Quota theo BR-105)
+    const packageStats = await Promise.all(
+      sameTypePackages.map(async (p) => {
+        const scheduledOther = await this.prisma.workoutSession.count({
+          where: {
+            cpkg_id: p.cpkg_id,
+            status: session_status_enum.SCHEDULED,
+            sess_id: { notIn: Array.from(futureOldSessionIds) },
+          },
+        });
+        const bookableRemaining = Math.max(0, p.remaining_sessions - scheduledOther);
+        return {
+          cpkgId: p.cpkg_id,
+          remaining: bookableRemaining,
+          endDate: p.end_date,
+        };
+      }),
+    );
 
+    const packageQueue = packageStats.filter((p) => p.remaining > 0);
     const maxSessions = packageQueue.reduce((sum, p) => sum + p.remaining, 0);
+
+    if (maxSessions === 0) {
+      throw new BadRequestException(
+        'Gói tập PT đã chọn không còn số buổi khả dụng để lên lịch mới (đã được lên lịch kín số buổi). Vui lòng hoàn thành các buổi tập hiện tại trước khi lên lịch thêm.',
+      );
+    }
+
     const maxEndDate = packageQueue.reduce(
       (max, p) => (p.endDate > max ? p.endDate : max),
       activePackage.end_date,
     );
     let sessionCount = 0;
 
-    // Lấy các ca tập hiện có của học viên hoặc HLV để chống gán chồng giờ (double-booking)
+    // 5. Lấy các ca tập hiện có của học viên hoặc HLV để chống gán chồng giờ (double-booking)
+    // Lưu ý: Bỏ qua các ca tập cũ sắp bị hủy (futureOldSessionIds) để cho phép đè giáo án mới lên đúng slot đó!
     const existingSessions = await this.prisma.workoutSession.findMany({
       where: {
         OR: [{ cus_id: customerId }, { trn_id: trainerId }],
         status: { not: session_status_enum.CANCELLED },
         startTime: { gte: startObj },
+        sess_id: { notIn: Array.from(futureOldSessionIds) },
       },
       select: {
         sess_id: true,
@@ -2234,6 +2437,15 @@ export class WorkoutPlansService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // 1. Tự động xóa các ca tập SCHEDULED trong tương lai của giáo án cũ trước
+      if (futureOldSessionIds.size > 0 && shouldReplaceOld) {
+        await tx.workoutSession.deleteMany({
+          where: {
+            sess_id: { in: Array.from(futureOldSessionIds) },
+          },
+        });
+      }
+
       await tx.workoutPlan.updateMany({
         where: {
           cus_id: customerId,

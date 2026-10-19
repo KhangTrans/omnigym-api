@@ -127,7 +127,12 @@ export class PaymentService {
         orderBy: { end_date: 'desc' },
       });
 
-      if (activeSamePt && activeSamePt.end_date > new Date()) {
+      // BR-105: Chỉ nối tiếp nếu gói cũ còn buổi tập. Nếu gói cũ đã hết buổi trước hạn (remaining = 0), kích hoạt sớm từ hôm nay
+      if (
+        activeSamePt &&
+        activeSamePt.remaining_sessions > 0 &&
+        activeSamePt.end_date > new Date()
+      ) {
         startDate = addDaysUtc(activeSamePt.end_date, 1);
         endDate = addDaysUtc(startDate, durationDays);
       }

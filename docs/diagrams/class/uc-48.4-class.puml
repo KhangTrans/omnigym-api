@@ -1,67 +1,40 @@
-@startuml
+@startuml uc_48_4_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+hide circle
 
-' --- BOUNDARY / UI COMPONENTS ---
-class ScheduleSingleSessionModal {
-    +customerId: string
-    +customerName: string
-    +selectedDate: string
-    +slotNumber: number
-    +startTime: string
-    +endTime: string
-    +workoutMode: string
-    +availabilities: CustomerAvailabilitySlot[]
-    +existingSessions: WorkoutSessionItem[]
-    +slotStatuses: any[]
-    +handleSubmit(): Promise<void>
-    +handleSelectSlot(slotNumber: number): void
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    -_workoutPlansService: WorkoutPlansService
+    --
+    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<SingleSessionResponseDto>
+    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<AssignPlanResponseDto>
 }
 
-class TrainerCustomerTrainingTab {
-    +customerId: string
-    +viewMode: CalendarViewMode
-    +calendarData: CalendarData
-    +handleOpenAddSession(dateStr: string, daySessions: WorkoutSessionItem[]): void
-}
-
-' --- CONTROLLER ---
-class WorkoutPlansController {
-    -workoutPlansService: WorkoutPlansService
-    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<any>
-    +cancelScheduledSession(trainerId: string, sessionId: string): Promise<any>
-    +getSchedulePreview(trainerId: string, planId: string, query: PlanSchedulePreviewQueryDto): Promise<PlanSchedulePreviewResponseDto>
-    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<any>
-}
-
-' --- SERVICE ---
-class WorkoutPlansService {
-    -prisma: PrismaService
-    -logger: Logger
-    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<any>
-    +cancelScheduledSession(trainerId: string, sessionId: string): Promise<any>
-    +getSchedulePreview(trainerId: string, planId: string, query: PlanSchedulePreviewQueryDto): Promise<PlanSchedulePreviewResponseDto>
-    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<any>
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    -_prisma: PrismaService
+    -_logger: Logger
+    --
+    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<SingleSessionResponseDto>
+    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<AssignPlanResponseDto>
     -formatDateToYMD(date: Date): string
     -formatTimeToString(timeVal: any): string
 }
 
-' --- REPOSITORY / DATABASE SERVICE ---
-class PrismaService {
-    +workoutPlan: any
-    +workout_plan_details: any
-    +customer_packages: any
-    +customerAvailability: any
-    +trainerDayOff: any
-    +workoutSession: any
-    +message: any
-    +$transaction(actions: Function): Promise<any>
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    -_prisma: PrismaService
+    --
+    +findAvailablePtPackage(customerId: string, trainerId: string): Promise<any>
+    +checkTrainerDayOffAndConflicts(trainerId: string, customerId: string, date: string, slotTime: object): Promise<number>
+    +createWorkoutSession(sessionData: object, cpkgId: string): Promise<any>
 }
 
 ' --- DTOs ---
-class ScheduleSingleSessionDto {
+class ScheduleSingleSessionDto <<DTO>> {
     +customerId: string
     +planId?: string
     +workoutTitle?: string
@@ -73,7 +46,7 @@ class ScheduleSingleSessionDto {
     +sessionNotes?: string
 }
 
-class CustomSessionExerciseDto {
+class CustomSessionExerciseDto <<DTO>> {
     +exerciseId: string
     +sets?: number
     +reps?: string
@@ -81,69 +54,55 @@ class CustomSessionExerciseDto {
     +restSeconds?: number
 }
 
-' --- MODELS / ORM ENTITIES ---
-class WorkoutSession {
-    +sess_id: string
-    +cpkg_id: string
-    +trn_id: string
-    +cus_id: string
-    +plan_id: string
-    +startTime: DateTime
-    +endTime: DateTime
-    +status: session_status_enum
-    +session_notes: string
+class SingleSessionResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: SessionDataDto
 }
 
-class CustomerAvailability {
-    +cavail_id: string
-    +customerId: string
-    +dayOfWeek: number
-    +startTime: DateTime
-    +endTime: DateTime
-    +is_active: boolean
-}
-
-class CustomerPackage {
-    +cpkg_id: string
-    +cus_id: string
-    +trn_id: string
-    +status: customer_package_status_enum
-    +remaining_sessions: number
-    +total_sessions: number
-    +start_date: Date
-    +end_date: Date
-}
-
-class TrainerDayOff {
-    +tdo_id: string
-    +trainerId: string
-    +off_date: Date
-    +dayOfWeek: number
-    +status: dayoff_status_enum
+class SessionDataDto <<DTO>> {
+    +sessionId: string
+    +cpkgId: string
+    +planName: string
+    +customerName: string
+    +date: string
+    +startTime: string
+    +endTime: string
 }
 
 ' --- ENUMS ---
-enum session_status_enum {
+enum session_status_enum <<enumeration>> {
     SCHEDULED
     COMPLETED
     RESCHEDULED
     CANCELLED
 }
 
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+enum plan_status_enum <<enumeration>> {
+    DRAFT
+    ACTIVE
+    ARCHIVED
+}
+
 ' --- RELATIONSHIPS ---
-TrainerCustomerTrainingTab --> ScheduleSingleSessionModal : opens with daySessions
-ScheduleSingleSessionModal ..> ScheduleSingleSessionDto : submits
-ScheduleSingleSessionModal --> WorkoutPlansController : calls HTTP POST
-WorkoutPlansController --> WorkoutPlansService : delegates
-WorkoutPlansController ..> ScheduleSingleSessionDto : validates
-ScheduleSingleSessionDto *-- CustomSessionExerciseDto : contains
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
 
-WorkoutPlansService --> PrismaService : queries
-PrismaService ..> WorkoutSession : persists
-PrismaService ..> CustomerAvailability : checks
-PrismaService ..> CustomerPackage : verifies
-PrismaService ..> TrainerDayOff : checks
+ScheduleSingleSessionDto *-- CustomSessionExerciseDto
+SingleSessionResponseDto *-- SessionDataDto
 
-WorkoutSession --> session_status_enum : status
+WorkoutPlansController ..> ScheduleSingleSessionDto
+WorkoutPlansController ..> SingleSessionResponseDto
+WorkoutPlansService ..> ScheduleSingleSessionDto
+WorkoutPlansService ..> SingleSessionResponseDto
+
+WorkoutPlanRepository ..> session_status_enum
+WorkoutPlanRepository ..> package_type_enum
+WorkoutPlanRepository ..> plan_status_enum
 
 @enduml

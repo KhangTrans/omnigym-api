@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsInt,
   IsNotEmpty,
@@ -92,6 +93,14 @@ export class AssignAndSchedulePlanDto {
   @ValidateNested({ each: true })
   @Type(() => DaySlotScheduleItemDto)
   sessionSchedules: DaySlotScheduleItemDto[];
+
+  @ApiPropertyOptional({
+    description: "Xác nhận thay thế giáo án cũ và hủy các ca tập chưa diễn ra của giáo án cũ",
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceOldPlan?: boolean;
 
   @ApiPropertyOptional({
     description: 'Ghi chú tổng quan cho các buổi tập',
