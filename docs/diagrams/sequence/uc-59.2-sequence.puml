@@ -1,156 +1,96 @@
-@startuml
+@startuml uc_59_2_sequence
 title UC-59.2: Update Manager
 
-actor "Admin (SystemAdmin)" as Actor
-participant "UpdateManagerModal\n(/admin/managers)" as Boundary
-participant "ManagersRouter\n(/api/managers)" as Router
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
-participant "ValidationPipe" as Pipe
-participant "ManagersController" as Controller
-participant "ManagersService" as Service
-participant "MailService" as Mail
-participant "PrismaService" as Prisma
-database "Database\n(PostgreSQL)" as DB
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-Actor -> Boundary : 1. Chọn nút "Sửa" tại dòng quản lý, điều chỉnh thông tin và nhấn "Lưu thay đổi"
-activate Actor
+actor "Admin" as User
+participant "UpdateManagerModal" as Boundary
+participant "ManagersController" as Controller
+participant "UpdateManagerDto" as DTO
+participant "ManagersService" as Service
+participant ":ManagerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Submit Updated Manager Form
+activate User
 activate Boundary
 
-Boundary -> Router : 2. PUT /api/managers/:id\n[Authorization: Bearer <token>]\nBody: { fullName, managerCode, email, phone, gender, dob, hometown, status }
-activate Router
+Boundary -> Controller : 2. PUT /api/managers/:id (UpdateManagerDto)
+activate Controller
 
-Router -> JwtGuard : 3. Xác thực JWT Access Token
-activate JwtGuard
+Controller -> DTO : 3. new UpdateManagerDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
 
-alt Token không hợp lệ / Hết hạn [EX-01]
-    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
-    Router --> Boundary : 3.2. Phản hồi HTTP 401
-    Boundary --> Actor : 3.3. Thông báo phiên hết hạn & Chuyển hướng /login
-else Token hợp lệ
-    JwtGuard --> Router : 3.4. Xác thực thành công
-    deactivate JwtGuard
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
 
-    Router -> RolesGuard : 4. Kiểm tra quyền hạn vai trò (Role Check)
-    activate RolesGuard
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
 
-    alt Vai trò không phải SYSTEM_ADMIN hoặc ADMIN [EX-01]
-        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
-        Router --> Boundary : 4.2. Phản hồi HTTP 403
-        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền thực hiện"
-    else Vai trò hợp lệ (SYSTEM_ADMIN / ADMIN)
-        RolesGuard --> Router : 4.4. Cấp quyền truy cập
-        deactivate RolesGuard
+Controller -> Service : 6. updateManager(id, UpdateManagerDto)
+activate Service
 
-        Router -> Pipe : 5. Kiểm tra định dạng dữ liệu (UpdateManagerDto)
-        activate Pipe
+Service -> Repo : 7. findManagerById(id)
+activate Repo
+Repo -> DB : 8. Execute SELECT FROM managers
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Manager Entity / Null
+deactivate Repo
 
-        alt Dữ liệu không hợp lệ [EX-02]
-            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
-            Router --> Boundary : 5.2. Phản hồi HTTP 400 kèm thông báo lỗi
-            Boundary --> Actor : 5.3. Hiển thị lỗi nhập liệu trên form
-        else DTO hợp lệ
-            Pipe --> Router : 5.4. Dữ liệu chuẩn hóa
-            deactivate Pipe
+alt Manager Not Found
+    Service --> Controller : 10.1. Throw NotFoundException
+    Controller --> Boundary : 10.2. Return 404 Not Found
+    Boundary --> User : 10.3. Display Not Found Alert
 
-            Router -> Controller : 6. updateManager(id, updateManagerDto)
-            activate Controller
+else Manager Exists
+    Service -> Repo : 11. checkUniqueEmailPhone(...)
+    activate Repo
+    Repo -> DB : 12. Execute SELECT FROM accounts
+    activate DB
+    DB --> Repo : 13. Return Result
+    deactivate DB
+    Repo --> Service : 14. Return Conflict Count
+    deactivate Repo
 
-            Controller -> Service : 7. updateManager(id, updateManagerDto)
-            activate Service
+    alt Email or Phone Conflict
+        Service --> Controller : 14.1. Throw ConflictException
+        Controller --> Boundary : 14.2. Return 409 Conflict
+        Boundary --> User : 14.3. Display Duplicate Error
 
-            Service -> Prisma : 8. Kiểm tra sự tồn tại của Quản lý mục tiêu
-            activate Prisma
-            Prisma -> DB : 8.1. SELECT * FROM managers WHERE mgr_id = $1
-            activate DB
-            DB --> Prisma : 8.2. Kết quả quản lý
-            deactivate DB
-            Prisma --> Service : 8.3. Đối tượng Manager hoặc null
+    else Contacts Unique
+        Service -> Repo : 15. updateManagerTransaction(...)
+        activate Repo
+        Repo -> DB : 16. Execute BEGIN TRANSACTION
+        activate DB
+        Repo -> DB : 17. Execute UPDATE accounts
+        Repo -> DB : 18. Execute UPDATE managers
+        Repo -> DB : 19. Execute COMMIT TRANSACTION
+        DB --> Repo : 20. Return Result
+        deactivate DB
+        Repo --> Service : 21. Return Updated Manager Entity
+        deactivate Repo
 
-            alt Không tìm thấy tài khoản quản lý [EX-01]
-                Service --> Controller : 8.4. Ném lỗi 404 Not Found
-                Controller --> Router : 8.5. Phản hồi HTTP 404
-                Router --> Boundary : 8.6. Hiển thị thông báo không tìm thấy
-                Boundary --> Actor : 8.7. Đóng modal và tải lại danh sách
-            else Quản lý tồn tại
-                Service -> Prisma : 9. Kiểm tra tính duy nhất của Email, Phone, managerCode (loại trừ self)
-                Prisma -> DB : 9.1. SELECT * FROM accounts WHERE (email = $1 OR phone = $2) AND acc_id != $3
-                activate DB
-                DB --> Prisma : 9.2. Kết quả kiểm tra
-                deactivate DB
-                Prisma --> Service : 9.3. Danh sách trùng lặp
+        Service -> Service : 22. Logger.log
+        activate Service
+        deactivate Service
 
-                alt Dữ liệu bị trùng lặp với người dùng khác [EX-03]
-                    Service --> Controller : 9.4. Ném lỗi 409 Conflict
-                    Controller --> Router : 9.5. Phản hồi HTTP 409
-                    Router --> Boundary : 9.6. Hiển thị cảnh báo trùng lặp thông tin
-                    Boundary --> Actor : 9.7. Yêu cầu nhập thông tin khác
-                else Dữ liệu hợp lệ và duy nhất
-                    Service -> Prisma : 10. Thực thi $transaction cập nhật đồng bộ Account và Manager
-                    Prisma -> DB : 10.1. UPDATE accounts SET email = $1, phone = $2, status = $3 WHERE acc_id = $4
-                    activate DB
-                    DB --> Prisma : 10.2. Cập nhật Account thành công
-                    deactivate DB
-
-                    Prisma -> DB : 10.3. UPDATE managers SET full_name = $1, manager_code = $2, gender = $3, dob = $4, hometown = $5 WHERE mgr_id = $6
-                    activate DB
-                    DB --> Prisma : 10.4. Cập nhật Manager thành công
-                    deactivate DB
-                    Prisma --> Service : 10.5. Transaction hoàn tất
-                    deactivate Prisma
-
-                    Service --> Controller : 11. Trả về UpdateManagerResponseDto (loại bỏ passwordHash)
-                    deactivate Service
-
-                    Controller --> Router : 12. Phản hồi HTTP 200 OK
-                    deactivate Controller
-
-                    Router --> Boundary : 13. Dữ liệu quản lý đã cập nhật
-                    deactivate Router
-
-                    Boundary --> Actor : 14. Đóng modal, hiển thị Toast "Cập nhật thành công"\nvà cập nhật danh sách tại chỗ
-                    deactivate Boundary
-                end
-            end
-        end
+        Service --> Controller : 23. Return UpdateManagerResponseDto
+        deactivate Service
+        Controller --> Boundary : 24. Return 200 OK
+        deactivate Controller
+        Boundary --> User : 25. Display Success & Close Modal
+        deactivate Boundary
+        deactivate User
     end
 end
-
-opt Nhánh Cấp lại mật khẩu qua Email (Reset Password)
-    Actor -> Boundary : A.1. Nhấn nút "Cấp lại mật khẩu qua Email"
-    activate Boundary
-    Boundary -> Router : A.2. POST /api/managers/:id/reset-password\n[Authorization: Bearer <token>]
-    activate Router
-    Router -> Controller : A.3. resetManagerPassword(id)
-    activate Controller
-    Controller -> Service : A.4. resetManagerPassword(id)
-    activate Service
-
-    Service -> Service : A.5. Sinh mật khẩu ngẫu nhiên an toàn (>= 10 ký tự)\nvà băm bằng bcrypt
-
-    Service -> Prisma : A.6. Cập nhật password_hash vào bảng accounts
-    activate Prisma
-    Prisma -> DB : A.6.1. UPDATE accounts SET password_hash = $1 WHERE acc_id = $2
-    activate DB
-    DB --> Prisma : A.6.2. Hoàn tất
-    deactivate DB
-    Prisma --> Service : A.6.3. Cập nhật thành công
-    deactivate Prisma
-
-    Service -> Mail : A.7. Gửi email mật khẩu mới (sendManagerPasswordResetMail)
-    activate Mail
-    Mail --> Service : A.7.1. Đã gửi email (async/safe)
-    deactivate Mail
-
-    Service --> Controller : A.8. Trả về thông báo thành công
-    deactivate Service
-    Controller --> Router : A.9. Phản hồi HTTP 200 OK
-    deactivate Controller
-    Router --> Boundary : A.10. Kết quả
-    deactivate Router
-    Boundary --> Actor : A.11. Hiển thị Toast "Mật khẩu mới đã được gửi trực tiếp đến email"
-    deactivate Boundary
-end
-
-deactivate Actor
 @enduml

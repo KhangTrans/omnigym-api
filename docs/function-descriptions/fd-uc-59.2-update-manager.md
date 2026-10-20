@@ -118,3 +118,14 @@ Giao diện cửa sổ nổi (Modal Popup) căn giữa màn hình với nền m�
 | `data.scope` | String | Phạm vi phụ trách ("Vận hành chung, nhân sự và tài chính") |
 | `data.status` | Enum | Trạng thái hoạt động tài khoản (`ACTIVE`, `LOCKED`) |
 | `data.createdAt` | Date | Thời gian tạo tài khoản |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-075, BR-077, BR-081, BR-082
+
+- **BR-075 (Staff, Manager send password):** Khi đăng kí tài khoản hoặc cập nhật mật khẩu tài khoản Staff và Managerr thì mật khẩu sẻ được random và gửi về mail của tài khoản đó
+- **BR-077 (Staff, Manager input validation):** khi tạo tài khoản và update thông tin của Staff và Manager thì mọi thông tin đều không được bỏ trống và phải đúng với qui định của phòng gym
+- **BR-081 (Manager Privileges):** Quản lý phòng gym không có thẩm quyền sửa đổi cấu hình toàn cục hệ thống hay tài khoản của Admin.
+- **BR-082 (User Administration):** Admin có toàn quyền tra cứu, tìm kiếm, kiểm tra và trích xuất dữ liệu người dùng của mọi vai trò trên toàn hệ thống phòng gym.

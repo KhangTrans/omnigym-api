@@ -105,3 +105,12 @@ Giao diện được thiết kế theo phong cách tối giản, tinh tế của
 | `summaryStats.total` | Integer | Tổng số tài khoản nhân sự quầy trong cơ sở |
 | `summaryStats.active` | Integer | Số lượng nhân sự đang hoạt động bình thường (`ACTIVE`) |
 | `summaryStats.locked` | Integer | Số lượng nhân sự đang bị khóa hoặc tạm đình chỉ (`LOCKED`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-075, BR-076
+
+- **BR-075 (Staff, Manager send password):** Khi đăng kí tài khoản hoặc cập nhật mật khẩu tài khoản Staff và Managerr thì mật khẩu sẻ được random và gửi về mail của tài khoản đó
+- **BR-076 (Account Deactivation):** Khi một tài khoản bị vô hiệu hóa, toàn bộ phiên đăng nhập (JWT token) sẽ bị thu hồi và đăng xuất khỏi mọi thiết bị ngay lập tức.

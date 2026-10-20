@@ -74,3 +74,12 @@
 | `data.activeClients` | Số lượng học viên đang kèm |
 | `data.certificates` | Mảng danh sách chứng chỉ nghiệp vụ (tên bằng, đơn vị cấp, ngày cấp, ảnh chứng chỉ) |
 | `data.reviews` | Mảng danh sách đánh giá từ học viên (tên khách, điểm sao, nhận xét, phản hồi) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-011, BR-012
+
+- **BR-011 (Trainer Profile):** Hồ sơ PT bắt buộc hiển thị huy hiệu xác thực bằng cấp, điểm đánh giá trung bình và tổng số buổi dạy thực tế đã hoàn thành.
+- **BR-012 (Trainer Profile):** Số điện thoại cá nhân và địa chỉ riêng của Huấn luyện viên phải được che giấu, chỉ hiển thị kênh nhắn tin nội bộ của ứng dụng.

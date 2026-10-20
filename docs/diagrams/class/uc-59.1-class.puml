@@ -1,138 +1,86 @@
-@startuml
+@startuml uc_59_1_class
+title UC-59.1: Create Manager - Class Diagram
+hide circle
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
-class CreateManagerModal <<Next.js Component>> {
-    formData: Object
-    isSubmitting: boolean
-    formError: string | null
-    handleSubmit(e: React.FormEvent): Promise<void>
-    onClose(): void
-    onSuccess(newManager: Manager): void
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class CreateManagerModal <<React Component>> {
+    -formData: Object
+    -isSubmitting: boolean
+    -formError: string | null
+    +handleSubmit(e: React.FormEvent): Promise<void>
+    +onClose(): void
+    +onSuccess(newManager: any): void
 }
 
-class AdminManagersPage <<Next.js Page>> {
-    managerList: Manager[]
-    isCreateOpen: boolean
-    fetchManagerList(silent: boolean): Promise<void>
-}
-
-AdminManagersPage *-- CreateManagerModal
-
-' --- API CONTROLLER & ROUTER LAYER ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class ManagersController <<Controller>> {
-    managersService: ManagersService
-    createManager(createManagerDto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    -_managersService: ManagersService
+    +createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
 }
 
-class JwtAuthGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-    transform(value: any, metadata: ArgumentMetadata): any
-}
-
-CreateManagerModal ..> ManagersController : sends HTTP POST /api/managers
-ManagersController ..> JwtAuthGuard : guarded by
-ManagersController ..> RolesGuard : guarded by
-ManagersController ..> ValidationPipe : validates input
-
-' --- DTO LAYER ---
-class CreateManagerDto <<DTO>> {
-    fullName: string
-    email: string
-    phone: string
-    gender: gender_enum
-    dob: string
-    hometown: string
-}
-
-class ManagerListItemDto <<DTO>> {
-    mgr_id: string
-    managerCode: string
-    fullName: string
-    email: string
-    phone: string | null
-    gender?: gender_enum | null
-    dob?: Date | string | null
-    hometown?: string | null
-    avatarUrl: string | null
-    scope: string
-    status: account_status_enum
-    createdAt: Date
-}
-
-class CreateManagerResponseDto <<DTO>> {
-    statusCode: number = 201
-    message: string
-    data: ManagerListItemDto
-}
-
-CreateManagerResponseDto *-- ManagerListItemDto
-ManagersController ..> CreateManagerDto : receives
-ManagersController ..> CreateManagerResponseDto : returns
-
-' --- SERVICE & DATABASE LAYER ---
-class ManagersService <<Injectable Service>> {
-    prisma: PrismaService
-    mailService: MailService
-    logger: Logger
-    generateSecureRandomPassword(): string
-    createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class ManagersService <<Service>> {
+    -_managerRepository: ManagerRepository
+    -_mailService: MailService
+    -_logger: Logger
+    +createManager(dto: CreateManagerDto): Promise<CreateManagerResponseDto>
+    -generateSecureRandomPassword(): string
 }
 
 class MailService <<Service>> {
-    sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, rawPassword: string): Promise<boolean>
+    +sendManagerAccountCreatedMail(to: string, fullName: string, managerCode: string, pass: string): Promise<boolean>
 }
 
-class PrismaService <<Service>> {
-    manager: Object
-    account: Object
-    $transaction(fn: Function): Promise<any>
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class ManagerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findByEmailOrPhone(email: string, phone: string): Promise<any>
+    +createManagerTransaction(accountData: any, managerData: any): Promise<any>
 }
 
-class Account <<Prisma Model>> {
-    id: UUID [PK]
-    email: VARCHAR(100) [UQ]
-    phone: VARCHAR(20) [UQ]
-    passwordHash: VARCHAR(255)
-    avatarUrl: VARCHAR(255)
-    status: account_status_enum
-    createdAt: DateTime
+' --- DTO LAYER ---
+class CreateManagerDto <<DTO>> {
+    +fullName: string
+    +email: string
+    +phone: string
+    +gender: gender_enum
+    +dob: string
+    +hometown: string
 }
 
-class Manager <<Prisma Model>> {
-    mgr_id: UUID [PK, FK -> Account.id]
-    fullName: VARCHAR(100)
-    managerCode: VARCHAR(50) [UQ]
-    gender: gender_enum
-    dob: DATE
-    hometown: VARCHAR(255)
+class CreateManagerResponseDto <<DTO>> {
+    +statusCode: number = 201
+    +message: string
+    +data: ManagerListItemDto
 }
 
-enum gender_enum {
-    MALE
-    FEMALE
+class ManagerListItemDto <<DTO>> {
+    +mgr_id: string
+    +managerCode: string
+    +fullName: string
+    +email: string
+    +phone: string | null
+    +status: account_status_enum
 }
 
-Account "1" <|-- "1" Manager : ISA Inheritance (mgr_id = acc_id)
-ManagersController --> ManagersService : calls
-ManagersService --> PrismaService : injects
-ManagersService --> MailService : injects
-PrismaService ..> Account : manages
-PrismaService ..> Manager : manages
+CreateManagerResponseDto *-- ManagerListItemDto
 
-enum account_status_enum {
-    ACTIVE
-    LOCKED
-}
+' --- RELATIONSHIPS ---
+CreateManagerModal ..> ManagersController : invokes POST /api/managers
+ManagersController --> ManagersService : delegates
+ManagersService --> ManagerRepository : persists data
+ManagersService --> MailService : sends account email
+
+ManagersController ..> CreateManagerDto : validates
+ManagersController ..> CreateManagerResponseDto : returns
+ManagersService ..> CreateManagerDto : receives
+ManagersService ..> CreateManagerResponseDto : returns
 
 @enduml

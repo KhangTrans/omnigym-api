@@ -25,12 +25,6 @@ class TrainerDetailModal {
     +handleRejectConfirm(): Promise<void>
 }
 
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -_trainersController: TrainersController
-    +getAdminTrainerDetail(req: Request, res: Response): Promise<void> // GET /api/trainers/admin/:id
-}
-
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
     -_trainersService: TrainersService
@@ -104,83 +98,17 @@ class TrainerPackageDto <<DTO>> {
     +totalSessions?: number
 }
 
-' --- MODELS / ENTITIES ---
-class Trainer <<Model>> {
-    +id: String
-    +fullName: String
-    +specialization: String
-    +trainerTier: trainer_tier_enum
-    +bio: String
-    +identity_number: String
-    +identity_card_front: String
-    +identity_card_back: String
-    +ratingAvg: Decimal
-    +approval_status: trainer_status_enum
-}
-
-class Account <<Model>> {
-    +id: String
-    +email: String
-    +phone: String
-    +avatarUrl: String
-    +status: account_status_enum
-    +createdAt: DateTime
-}
-
-class TrainerCertificate <<Model>> {
-    +id: String
-    +trn_id: String
-    +certificate_name: String
-    +issuingOrg: String
-    +certificate_url: String
-    +issueDate: DateTime
-    +expiryDate: DateTime
-    +status: cert_status_enum
-}
-
-class TrainerReview <<Model>> {
-    +id: String
-    +trainerId: String
-    +customerId: String
-    +rating: Int
-    +comment: String
-    +reply_comment: String
-    +createdAt: DateTime
-}
-
-class WorkoutSession <<Model>> {
-    +id: String
-    +trn_id: String
-    +status: session_status_enum
-}
-
-class CustomerPackage <<Model>> {
-    +id: String
-    +trn_id: String
-    +cus_id: String
-    +status: customer_package_status_enum
-}
-
 ' --- RELATIONSHIPS ---
 AdminTrainersPage *-- TrainerDetailModal
-TrainerDetailModal ..> TrainersRouter : calls GET /api/trainers/admin/:id
-TrainersRouter --> TrainersController : invokes
+TrainerDetailModal ..> TrainersController : calls GET /api/trainers/admin/:id
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries DB
 
-TrainersRouter ..> TrainerProfileResponseDto
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> TrainerProfileResponseDto
 
 TrainerProfileResponseDto *-- TrainerCertificateDto
 TrainerProfileResponseDto *-- TrainerReviewDto
 TrainerProfileResponseDto *-- TrainerPackageDto
-
-TrainerRepository ..> Trainer : queries
-TrainerRepository ..> Account : joins
-TrainerRepository ..> TrainerCertificate : includes
-TrainerRepository ..> TrainerReview : includes
-TrainerRepository ..> WorkoutSession : counts
-TrainerRepository ..> CustomerPackage : counts
 
 @enduml

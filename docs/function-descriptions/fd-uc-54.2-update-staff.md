@@ -142,3 +142,12 @@ Cửa sổ pop-up biểu mẫu cập nhật thông tin nhân viên được thi�
 | `409 Conflict` | *"Địa chỉ email này đã được sử dụng bởi tài khoản khác trong hệ thống."* | `email` mới bị trùng với một tài khoản khác | `StaffService` |
 | `409 Conflict` | *"Số điện thoại này đã được sử dụng bởi tài khoản khác trong hệ thống."* | `phone` mới bị trùng với một tài khoản khác | `StaffService` |
 | `409 Conflict` | *"Mã nhân viên '{staffCode}' đã tồn tại trong hệ thống."* | `staffCode` mới bị trùng với một nhân sự khác | `StaffService` |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-075, BR-077
+
+- **BR-075 (Staff, Manager send password):** Khi đăng kí tài khoản hoặc cập nhật mật khẩu tài khoản Staff và Managerr thì mật khẩu sẻ được random và gửi về mail của tài khoản đó
+- **BR-077 (Staff, Manager input validation):** khi tạo tài khoản và update thông tin của Staff và Manager thì mọi thông tin đều không được bỏ trống và phải đúng với qui định của phòng gym

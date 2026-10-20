@@ -1,97 +1,62 @@
-@startuml
+@startuml uc_60_1_sequence
 title UC-60.1: View Customer List
 
-actor "Admin / Staff" as Actor
-participant "AdminCustomersPage\n(/admin/customers)" as Boundary
-participant "CustomersRouter\n(/api/customers)" as Router
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
-participant "ValidationPipe" as Pipe
-participant "CustomersController" as Controller
-participant "CustomersService" as Service
-participant "PrismaService" as Prisma
-database "Database\n(PostgreSQL)" as DB
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-Actor -> Boundary : 1. Truy cập trang Quản lý danh sách Khách hàng (/admin/customers)
-activate Actor
+actor "Admin / Staff" as User
+participant "AdminCustomersPage" as Boundary
+participant "CustomersController" as Controller
+participant "CustomerQueryDto" as DTO
+participant "CustomersService" as Service
+participant ":CustomerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Open Customer Management Page & Apply Filters
+activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/customers?page=1&limit=8&search=&status=ALL\n[Authorization: Bearer <token>]
-activate Router
+Boundary -> Controller : 2. GET /api/customers (CustomerQueryDto)
+activate Controller
 
-Router -> JwtGuard : 3. Xác thực JWT Access Token
-activate JwtGuard
+Controller -> DTO : 3. new CustomerQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
 
-alt Token không hợp lệ / Hết hạn [EX-01]
-    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
-    Router --> Boundary : 3.2. Trả về mã lỗi 401
-    Boundary --> Actor : 3.3. Thông báo phiên hết hạn & Chuyển hướng /login
-else Token hợp lệ
-    JwtGuard --> Router : 3.4. Xác thực thành công (Inject User Context)
-    deactivate JwtGuard
-
-    Router -> RolesGuard : 4. Kiểm tra phân quyền vai trò (Role Check)
-    activate RolesGuard
-
-    alt Vai trò không hợp lệ (TRAINER, CUSTOMER, GUEST) [EX-01]
-        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
-        Router --> Boundary : 4.2. Trả về mã lỗi 403
-        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền truy cập"
-    else Vai trò hợp lệ (SYSTEM_ADMIN, ADMIN, MANAGER, STAFF)
-        RolesGuard --> Router : 4.4. Cấp quyền truy cập
-        deactivate RolesGuard
-
-        Router -> Pipe : 5. Kiểm tra tính hợp lệ tham số Query (CustomerQueryDto)
-        activate Pipe
-
-        alt Tham số không hợp lệ (limit < 1 hoặc limit > 50) [EX-02]
-            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
-            Router --> Boundary : 5.2. Trả về thông báo lỗi kiểm tra dữ liệu
-            Boundary --> Actor : 5.3. Hiển thị cảnh báo bộ lọc không hợp lệ
-        else Tham số hợp lệ
-            Pipe --> Router : 5.4. DTO hợp lệ đã chuẩn hóa
-            deactivate Pipe
-
-            Router -> Controller : 6. getCustomerList(query)
-            activate Controller
-
-            Controller -> Service : 7. getCustomerList(query)
-            activate Service
-
-            Service -> Prisma : 8. Truy vấn cơ sở dữ liệu kết hợp ISA (Customer, Account)
-            activate Prisma
-
-            Prisma -> DB : 8.1. SELECT c.*, a.email, a.phone, a.avatar_url, a.status, a.created_at\nFROM customers c JOIN accounts a ON c.cus_id = a.acc_id\nWHERE (c.customer_code ILIKE %s% OR c.full_name ILIKE %s% OR a.email ILIKE %s% OR a.phone ILIKE %s%)\nORDER BY a.created_at DESC OFFSET skip LIMIT limit
-            activate DB
-            DB --> Prisma : 8.2. Danh sách khách hàng và tài khoản
-            deactivate DB
-
-            Prisma -> DB : 8.3. SELECT a.status, COUNT(*) FROM accounts a JOIN customers c ON a.acc_id = c.cus_id GROUP BY a.status
-            activate DB
-            DB --> Prisma : 8.4. Dữ liệu tổng hợp thống kê KPI (total, active, locked)
-            deactivate DB
-
-            Prisma --> Service : 8.5. Kết quả truy vấn thực thể
-            deactivate Prisma
-
-            Service -> Service : 9. Xử lý che giấu trường nhạy cảm (omit passwordHash)\nvà tổng hợp KPI
-            activate Service
-            deactivate Service
-
-            Service --> Controller : 10. Trả về CustomerListResponseDto (data, meta, summaryStats)
-            deactivate Service
-
-            Controller --> Router : 11. Phản hồi HTTP 200 OK kèm dữ liệu
-            deactivate Controller
-
-            Router --> Boundary : 12. Dữ liệu danh sách khách hàng JSON
-            deactivate Router
-
-            Boundary --> Actor : 13. Hiển thị danh sách khách hàng dạng Bảng giao diện phẳng\n(Avatar, Họ tên, Mã KH, SĐT, Giới tính, Ngày sinh, Địa chỉ, Ngày tham gia, Trạng thái)
-            deactivate Boundary
-        end
-    end
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
 end
 
-deactivate Actor
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getCustomerList(CustomerQueryDto)
+activate Service
+
+Service -> Repo : 7. findManyCustomers(query)
+activate Repo
+Repo -> DB : 8. Execute SELECT (Customers, Accounts)
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Customers Data & KPI Summary
+deactivate Repo
+
+Service -> Service : 11. Mask Sensitive Data & Format DTO
+activate Service
+deactivate Service
+
+Service --> Controller : 12. Return CustomerListResponseDto
+deactivate Service
+Controller --> Boundary : 13. Return 200 OK
+deactivate Controller
+
+Boundary --> User : 8. Render Customer Data Table & KPI Stats Cards
+deactivate Boundary
+deactivate User
 @enduml

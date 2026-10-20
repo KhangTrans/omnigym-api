@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_41_4_class
 title UC-41.4: Update Lesson Plans - Class Diagram
 hide circle
 
@@ -6,219 +6,90 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- NEXT.JS UI COMPONENTS ---
-class TrainerLessonPlanEdit <<React Page>> {
-  id: string
-  initialData: LessonPlanInitial
-  planInfo: PlanInfo
-  loading: boolean
-  errorMsg: string
-  fetchPlan(): Promise<void>
-  render(): JSX.Element
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class TrainerLessonPlanEditPage <<React Page>> {
+  -id: string
+  +render(): JSX.Element
 }
 
-class PlanBuilder <<React Component>> {
-  mode: "create" | "edit"
-  initial?: LessonPlanInitial
-  planName: string
-  customerId: string
-  goal: string
-  durationWeeks: number
-  days: PlanDay[]
-  exercisesList: ExerciseOption[]
-  customersList: CustomerOption[]
-  isSubmitting: boolean
-  loadData(): Promise<void>
-  handleSubmitPlan(targetStatus: string): Promise<void>
-  parseDayOfWeek(dayStr: string, index: number): number
+class PlanEditBuilder <<React Component>> {
+  -planName: string
+  -goal: string
+  -durationWeeks: number
+  -days: PlanDay[]
+  -isSubmitting: boolean
+  +handleUpdatePlan(status: string): Promise<void>
 }
 
-TrainerLessonPlanEdit ..> PlanBuilder : embeds (mode="edit")
+TrainerLessonPlanEditPage *-- PlanEditBuilder
 
-' --- NEXT.JS API ROUTE PROXY ---
-class WorkoutPlansIdRouter <<Route Handler>> {
-  GET(request: Request, context: { params: { id: string } }): Promise<Response>
-  PUT(request: Request, context: { params: { id: string } }): Promise<Response>
-}
-
-PlanBuilder ..> WorkoutPlansIdRouter : "HTTP PUT /api/workout-plans/:id"
-
-' --- GUARDS & PIPES ---
-class JwtAuthGuard <<Guard>> {
-  canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-  canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-  transform(value: any, metadata: ArgumentMetadata): any
-}
-
-' --- CONTROLLER LAYER ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  workoutPlansService: WorkoutPlansService
-  getLessonPlanDetail(trainerId: string, id: string): Promise<WorkoutPlanDetailResponseDto>
-  updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+  -_workoutPlansService: WorkoutPlansService
+  +updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
 }
 
-WorkoutPlansIdRouter ..> WorkoutPlansController : forwards to
-WorkoutPlansController ..> JwtAuthGuard : guarded by
-WorkoutPlansController ..> RolesGuard : guarded by
-WorkoutPlansController ..> ValidationPipe : validates input
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class WorkoutPlansService <<Service>> {
+  -_workoutPlansRepository: WorkoutPlansRepository
+  -_logger: Logger
+  +updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+}
+
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class WorkoutPlansRepository <<Repository>> {
+  -_prisma: PrismaService
+  +findPlanById(id: string): Promise<any>
+  +updatePlanTransaction(id: string, dto: any, currentStatus: string): Promise<any>
+}
 
 ' --- DTO LAYER ---
 class UpdateWorkoutPlanDto <<DTO>> {
-  planName: string {3..100 chars, mandatory}
-  goal: string {2..100 chars, mandatory}
-  durationWeeks?: number {1..52, default 4}
-  customerId?: string {UUID v4}
-  status?: plan_status_enum {DRAFT, ACTIVE}
-  details: CreateWorkoutPlanDetailDto[] {min 1 item}
+  +planName?: string
+  +goal?: string
+  +durationWeeks?: number
+  +targetStatus?: string
+  +details?: UpdateWorkoutPlanDetailDto[]
 }
 
-class CreateWorkoutPlanDetailDto <<DTO>> {
-  dayOfWeek: number {2..8, mandatory}
-  exerciseId: string {UUID v4, mandatory}
-  targetSets: number {1..20, mandatory}
-  targetReps: string {max 50 chars, mandatory}
-  targetWeightKg?: number {min 0}
-  restSeconds?: number {min 0, default 60}
+class UpdateWorkoutPlanDetailDto <<DTO>> {
+  +dayOfWeek: number
+  +exerciseId: string
+  +targetSets: number
+  +targetReps: string
+  +targetWeightKg?: number
+  +restSeconds?: number
 }
 
 class WorkoutPlanDetailResponseDto <<DTO>> {
-  statusCode: number = 200
-  message: string
-  data: WorkoutPlanFullDetailDto
+  +statusCode: number = 200
+  +message: string
+  +data: WorkoutPlanFullDetailDto
 }
 
 class WorkoutPlanFullDetailDto <<DTO>> {
-  id: string
-  trainerId: string
-  planName: string
-  goal: string
-  durationWeeks: number
-  version: number
-  isAiGenerated: boolean
-  status: plan_status_enum
-  parentPlanId?: string
-  customer?: CustomerBasicDto
-  details: WorkoutPlanDetailItemResponseDto[]
+  +id: string
+  +planName: string
+  +goal: string
+  +durationWeeks: number
+  +version: number
+  +status: plan_status_enum
 }
 
-class WorkoutPlanDetailItemResponseDto <<DTO>> {
-  id: string
-  dayOfWeek: number
-  targetSets: number
-  targetReps: string
-  targetWeightKg?: number
-  restSeconds?: number
-  exercise: ExerciseBasicDto
-}
-
-class ExerciseBasicDto <<DTO>> {
-  id: string
-  name: string
-  muscleGroup: string
-  equipment?: string
-  videoUrl?: string
-}
-
-class CustomerBasicDto <<DTO>> {
-  id: string
-  fullName: string
-  customerCode: string
-  avatarUrl?: string
-}
-
-UpdateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto
+UpdateWorkoutPlanDto *-- UpdateWorkoutPlanDetailDto
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
-WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
-WorkoutPlanFullDetailDto o-- CustomerBasicDto
-WorkoutPlanDetailItemResponseDto *-- ExerciseBasicDto
 
-WorkoutPlansController ..> UpdateWorkoutPlanDto : receives
+' --- RELATIONSHIPS ---
+PlanEditBuilder ..> WorkoutPlansController : invokes PUT /api/workout-plans/:id
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlansRepository : updates data
+
+WorkoutPlansController ..> UpdateWorkoutPlanDto : validates
 WorkoutPlansController ..> WorkoutPlanDetailResponseDto : returns
-
-' --- SERVICE LAYER ---
-class WorkoutPlansService <<Injectable Service>> {
-  prisma: PrismaService
-  logger: Logger
-  getLessonPlanDetail(trainerId: string, id: string): Promise<WorkoutPlanDetailResponseDto>
-  updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
-}
-
-class PrismaService <<Service>> {
-  workoutPlan: Object
-  workout_plan_details: Object
-  exercise: Object
-  trainer: Object
-  customer: Object
-  $transaction(fn: Function): Promise<any>
-}
-
-WorkoutPlansController --> WorkoutPlansService : calls
-WorkoutPlansService --> PrismaService : injects
-
-' --- DATABASE / PRISMA MODELS ---
-class WorkoutPlan <<Prisma Model>> {
-  id: UUID [PK]
-  trainerId: UUID [FK -> Trainer.id]
-  cus_id: UUID [FK -> Customer.id]
-  parent_plan_id: UUID [FK -> WorkoutPlan.id, BR-046]
-  plan_name: VARCHAR(100)
-  goal: VARCHAR(100)
-  durationWeeks: INT
-  version: INT [BR-046]
-  is_ai_generated: BOOLEAN
-  status: plan_status_enum [DRAFT, ACTIVE, ARCHIVED]
-}
-
-class workout_plan_details <<Prisma Model>> {
-  pld_id: UUID [PK]
-  plan_id: UUID [FK -> WorkoutPlan.id]
-  day_of_week: INT [2..8]
-  ex_id: UUID [FK -> Exercise.id]
-  target_sets: INT
-  target_reps: VARCHAR(50)
-  target_weight_kg: DECIMAL(5,2)
-  rest_seconds: INT
-}
-
-class Exercise <<Prisma Model>> {
-  id: UUID [PK]
-  name: VARCHAR(100)
-  muscle_group: VARCHAR(50)
-  equipment: VARCHAR(50)
-  level: VARCHAR(50)
-  videoUrl: VARCHAR(255)
-  isCustom: BOOLEAN
-}
-
-class Customer <<Prisma Model>> {
-  id: UUID [PK, FK -> Account.id]
-  fullName: VARCHAR(100)
-  customerCode: VARCHAR(50)
-}
-
-class Trainer <<Prisma Model>> {
-  id: UUID [PK, FK -> Account.id]
-  fullName: VARCHAR(100)
-}
-
-enum plan_status_enum {
-  DRAFT
-  ACTIVE
-  ARCHIVED
-}
-
-WorkoutPlan "1" *-- "0..*" workout_plan_details : contains
-WorkoutPlan "0..1" --> "1" WorkoutPlan : parent_plan_id (BR-046)
-workout_plan_details "0..*" --> "1" Exercise : ex_id
-WorkoutPlan "0..*" --> "0..1" Customer : cus_id
-WorkoutPlan "0..*" --> "1" Trainer : trainerId
-WorkoutPlan --> plan_status_enum : status
+WorkoutPlansService ..> UpdateWorkoutPlanDto : receives
+WorkoutPlansService ..> WorkoutPlanDetailResponseDto : returns
 
 @enduml

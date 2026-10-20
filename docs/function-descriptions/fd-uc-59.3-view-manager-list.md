@@ -97,3 +97,11 @@ Giao diện được thiết kế theo phong cách tối giản, tinh tế của
 | `summaryStats.total` | Integer | Tổng số tài khoản quản lý |
 | `summaryStats.active` | Integer | Số lượng quản lý đang hoạt động (`ACTIVE`) |
 | `summaryStats.locked` | Integer | Số lượng quản lý đang bị khóa (`LOCKED`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-081
+
+- **BR-081 (Manager Privileges):** Quản lý phòng gym không có thẩm quyền sửa đổi cấu hình toàn cục hệ thống hay tài khoản của Admin.
