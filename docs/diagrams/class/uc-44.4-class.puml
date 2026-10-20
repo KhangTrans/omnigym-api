@@ -1,0 +1,92 @@
+@startuml uc_44_4_class
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class AddCertificateModal {
+    -name: string
+    -issuer: string
+    -certificateUrl: string
+    -issueDate: string
+    -expiryDate: string
+    -isSubmitting: boolean
+    +handleFileChange(event: any): void
+    +handleSubmit(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -_trainersService: TrainersService
+    +addCertificate(userId: string, dto: AddTrainerCertificateDto): Promise<TrainerCertificateDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -_trainerRepository: TrainerRepository
+    -_cloudinaryService: CloudinaryService
+    +addCertificate(userId: string, dto: AddTrainerCertificateDto): Promise<TrainerCertificateDto>
+}
+
+class CloudinaryService <<Service>> {
+    +uploadImage(file: string, folder: string): Promise<string>
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findTrainerById(id: string): Promise<any>
+    +createCertificate(data: object): Promise<any>
+    +updateTrainerStatus(id: string, status: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class AddTrainerCertificateDto <<DTO>> {
+    +name: string
+    +issuer: string
+    +certificateUrl: string
+    +issueDate: string
+    +expiryDate?: string
+}
+
+class TrainerCertificateDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl: string
+    +issueDate: Date
+    +expiryDate?: Date
+    +status: string
+}
+
+enum cert_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+}
+
+enum trainer_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+    SUSPENDED
+}
+
+' --- RELATIONSHIPS ---
+AddCertificateModal ..> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+TrainersService --> CloudinaryService
+
+TrainersController ..> AddTrainerCertificateDto
+TrainersController ..> TrainerCertificateDto
+TrainersService ..> AddTrainerCertificateDto
+TrainersService ..> TrainerCertificateDto
+TrainerCertificateDto ..> cert_status_enum
+TrainerRepository ..> cert_status_enum
+TrainerRepository ..> trainer_status_enum
+
+@enduml

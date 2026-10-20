@@ -1,0 +1,82 @@
+@startuml uc_44_3_sequence
+title UC-44.3: Delete Certificates
+
+actor "Trainer" as User
+participant "TrainerProfilePage" as Boundary
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Xóa chứng chỉ" & Xác nhận\n(certId: string)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. DELETE /api/trainers/certificates/:id
+activate Controller
+
+Controller -> Service : 3. deleteCertificate(userId, certId)
+activate Service
+
+Service -> Repo : 4. findCertificateById(certId)
+activate Repo
+Repo -> DB : 5. Execute SELECT Query
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Certificate Record / Null
+deactivate Repo
+
+Service -> Service : 8. Check Certificate Existence & Ownership
+activate Service
+deactivate Service
+
+opt Certificate Status is APPROVED
+    Service -> Repo : 9. countApprovedCertificates(userId)
+    activate Repo
+    Repo -> DB : 9.1. Execute COUNT Query
+    activate DB
+    DB --> Repo : 9.2. Return Result
+    deactivate DB
+    Repo --> Service : 9.3. Return Approved Count
+    deactivate Repo
+end
+
+alt Eligible to Delete (Happy Path First)
+    Service -> Repo : 10.1. deleteCertificate(certId)
+    activate Repo
+    Repo -> DB : 10.1.1. Execute DELETE Query
+    activate DB
+    DB --> Repo : 10.1.2. Return Result
+    deactivate DB
+    Repo --> Service : 10.1.3. Return Delete Result
+    deactivate Repo
+
+    Service --> Controller : 10.1.4. Return DeleteResponseDto
+    deactivate Service
+    Controller --> Boundary : 10.1.5. Return 200 OK (DeleteResponseDto)
+    deactivate Controller
+    Boundary --> User : 10.1.6. Display Success Toast &\nRemove Certificate from List
+    deactivate Boundary
+    deactivate User
+
+else Not Found or Unauthorized Access
+    Service --> Controller : 10.2. Throw NotFoundException (404)
+    deactivate Service
+    Controller --> Boundary : 10.2.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+    Boundary --> User : 10.2.2. Display Error Toast
+    deactivate Boundary
+    deactivate User
+
+else Minimum Approved Certificate Constraint (approvedCount <= 1)
+    Service --> Controller : 10.3. Throw BadRequestException (400)
+    deactivate Service
+    Controller --> Boundary : 10.3.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 10.3.2. Display Warning Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

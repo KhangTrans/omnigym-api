@@ -1,0 +1,104 @@
+@startuml uc_10_class
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class GymReviewsTab {
+    -rating: number
+    -totalReviews: number
+    -reviews: GymReviewItemDto[]
+    -starDistribution: StarDistributionDto[]
+    -selectedRating: number
+    +handleFilterByRating(rating: number): void
+    +handlePageChange(page: number): void
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    -_gymInfoService: GymInfoService
+    +getGymReviews(query: GymReviewQueryDto): Promise<GymReviewsResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    -_gymInfoRepository: GymInfoRepository
+    +getGymReviews(query: GymReviewQueryDto): Promise<GymReviewsResponseDto>
+}
+
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findManyAndCount(where: object, skip: number, limit: number): Promise<any>
+    +findAllRatings(): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class GymReviewQueryDto <<DTO>> {
+    +page?: number
+    +limit?: number
+    +rating?: number
+}
+
+class GymReviewsResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: GymReviewsDataDto
+}
+
+class GymReviewsDataDto <<DTO>> {
+    +summary: ReviewSummaryDto
+    +reviews: GymReviewItemDto[]
+    +pagination: PaginationDto
+}
+
+class ReviewSummaryDto <<DTO>> {
+    +averageRating: number
+    +totalReviews: number
+    +starDistribution: StarDistributionDto[]
+}
+
+class StarDistributionDto <<DTO>> {
+    +star: string
+    +count: number
+    +pct: number
+}
+
+class GymReviewItemDto <<DTO>> {
+    +id: string
+    +user: string
+    +avatarUrl: string
+    +rating: number
+    +comment: string
+    +reply: string
+    +date: string
+    +tier: string
+}
+
+class PaginationDto <<DTO>> {
+    +page: number
+    +limit: number
+    +total: number
+    +totalPages: number
+}
+
+' --- RELATIONSHIPS ---
+GymReviewsTab ..> GymInfoController
+GymInfoController --> GymInfoService
+GymInfoService --> GymInfoRepository
+
+GymInfoController ..> GymReviewQueryDto
+GymInfoController ..> GymReviewsResponseDto
+GymInfoService ..> GymReviewQueryDto
+GymInfoService ..> GymReviewsResponseDto
+
+GymReviewsResponseDto *-- GymReviewsDataDto
+GymReviewsDataDto *-- ReviewSummaryDto
+GymReviewsDataDto *-- "0..*" GymReviewItemDto
+GymReviewsDataDto *-- PaginationDto
+ReviewSummaryDto *-- "1..5" StarDistributionDto
+
+@enduml
