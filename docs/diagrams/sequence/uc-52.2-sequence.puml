@@ -1,0 +1,59 @@
+@startuml uc_52_2_sequence
+title UC-52.2: View Gym Reviews Detail (Staff)
+
+actor "Staff" as User
+participant "AdminBlogReviewsPage" as Boundary
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Chi tiết"\n(id: string)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/gym-info/reviews/staff/:id
+activate Controller
+
+Controller -> Service : 3. getStaffGymReviewDetail(id)
+activate Service
+
+Service -> Repo : 4. findGymReviewDetail(id)
+activate Repo
+Repo -> DB : 5. Execute SELECT Query
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Review Entity / Null
+deactivate Repo
+
+Service -> Service : 8. Check Review Record Existence
+activate Service
+deactivate Service
+
+alt Review Record Exists
+    Service -> Service : 8.1. Format Detailed Review Data &\nActive Package Info
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 8.2. Return StaffGymReviewDetailResponseDto
+    deactivate Service
+    Controller --> Boundary : 8.3. Return 200 OK (StaffGymReviewDetailResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 8.4. Render Review Detail Modal\nwith Customer Profile & Package
+    deactivate Boundary
+    deactivate User
+
+else Review Record Not Found
+    Service --> Controller : 8.5. Throw NotFoundException (Uncaught)
+    deactivate Service
+    Controller --> Boundary : 8.5.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+
+    Boundary --> User : 8.5.2. Display Error Toast Notification
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
