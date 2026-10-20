@@ -78,3 +78,11 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
 | `data.details[].targetWeightKg` | Mức tạ mục tiêu (kg) |
 | `data.details[].restSeconds` | Thời gian nghỉ giữa các hiệp (giây) |
 | `data.details[].exercise` | Thông tin bài tập (`id`, `name`, `muscleGroup`, `equipment`, `level`, `videoUrl`, `instruction`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-047
+
+- **BR-047 (Plan Publishing):** Khi bấm kích hoạt giáo án mới, toàn bộ các giáo án đang hoạt động trước đó của học viên đó sẽ tự động chuyển sang lưu trữ (Archived).

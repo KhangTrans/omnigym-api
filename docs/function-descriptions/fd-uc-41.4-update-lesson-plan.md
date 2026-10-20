@@ -96,3 +96,12 @@ Giao diện bao gồm tiêu đề, mô tả phiên bản tự động điều ch
 | `data` | Đối tượng chi tiết giáo án sau khi cập nhật (`WorkoutPlanDetailResponseDto`) bao gồm `id`, `planName`, `goal`, `durationWeeks`, `version`, `status`, `customer`, `details` |
 | `data.version` | Số hiệu phiên bản mới của giáo án (Tự động tăng lên 1 nếu sửa đổi từ giáo án `ACTIVE`) |
 | `data.status` | Trạng thái hiện tại của giáo án sau cập nhật (`ACTIVE` hoặc `DRAFT`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-046, BR-047
+
+- **BR-046 (Plan Versioning):** Khi chỉnh sửa giáo án đang kích hoạt, hệ thống tự động nhảy version (v1.0 -> v1.1) và lưu trữ bản cũ để đối chiếu lịch sử tập.
+- **BR-047 (Plan Publishing):** Khi bấm kích hoạt giáo án mới, toàn bộ các giáo án đang hoạt động trước đó của học viên đó sẽ tự động chuyển sang lưu trữ (Archived).

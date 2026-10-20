@@ -1,101 +1,75 @@
-@startuml
+@startuml uc_60_2_class
+title UC-60.2: Lock/Unlock Account - Class Diagram
+hide circle
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
-class AdminCustomersPage <<Next.js Page>> {
-    customerList: Customer[]
-    isStatusModalOpen: boolean
-    customerToToggle: Customer | null
-    isReasonModalOpen: boolean
-    customerToViewReason: Customer | null
-    handleOpenToggleStatus(customer: Customer): void
-    handleConfirmToggleStatus(reason?: string): Promise<void>
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class AdminCustomersPage <<React Page>> {
+    -customerList: CustomerListItemDto[]
+    -isStatusModalOpen: boolean
+    +handleConfirmToggleStatus(reason?: string): Promise<void>
 }
 
 class CustomerStatusModal <<React Component>> {
-    isSubmitting: boolean
-    reason: string
-    onClose(): void
-    onConfirm(reason?: string): Promise<void>
-}
-
-class ViewLockReasonModal <<React Component>> {
-    customer: Customer | null
-    isOpen: boolean
-    onClose(): void
+    -isSubmitting: boolean
+    -reason: string
+    +handleSubmit(e: FormEvent): Promise<void>
 }
 
 AdminCustomersPage *-- CustomerStatusModal
-AdminCustomersPage *-- ViewLockReasonModal
 
-' --- API CONTROLLER & ROUTER LAYER ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class CustomersController <<Controller>> {
-    customersService: CustomersService
-    updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto, adminId: string): Promise<any>
+    -_customersService: CustomersService
+    +updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto): Promise<UpdateCustomerStatusResponseDto>
 }
 
-class JwtAuthGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-    transform(value: any, metadata: ArgumentMetadata): any
-}
-
-AdminCustomersPage ..> CustomersController : sends HTTP PUT /api/customers/:id/status
-CustomersController ..> JwtAuthGuard : guarded by
-CustomersController ..> RolesGuard : guarded by (ADMIN, SYSTEM_ADMIN)
-CustomersController ..> ValidationPipe : validates input
-
-' --- DTO LAYER ---
-class UpdateCustomerStatusDto <<DTO>> {
-    status?: account_status_enum
-    reason?: string
-}
-
-CustomersController ..> UpdateCustomerStatusDto : receives
-
-' --- SERVICE & DATABASE LAYER ---
-class CustomersService <<Injectable Service>> {
-    prisma: PrismaService
-    redisService: RedisService
-    logger: Logger
-    updateCustomerStatus(targetId: string, currentAdminId: string, dto?: UpdateCustomerStatusDto): Promise<any>
-}
-
-class PrismaService <<Service>> {
-    customer: Object
-    account: Object
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class CustomersService <<Service>> {
+    -_customerRepository: CustomerRepository
+    -_redisService: RedisService
+    -_logger: Logger
+    +updateCustomerStatus(id: string, adminId: string, dto: UpdateCustomerStatusDto): Promise<UpdateCustomerStatusResponseDto>
 }
 
 class RedisService <<Service>> {
-    del(key: string): Promise<boolean>
+    +del(key: string): Promise<boolean>
 }
 
-class Account <<Prisma Model>> {
-    id: UUID [PK]
-    email: VARCHAR(100) [UQ]
-    status: account_status_enum
-    lockReason: VARCHAR(255)
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class CustomerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findCustomerAccountById(id: string): Promise<any>
+    +updateAccountStatus(id: string, status: string, reason?: string): Promise<any>
 }
 
-class Customer <<Prisma Model>> {
-    id: UUID [PK, FK -> Account.id]
-    customerCode: VARCHAR(50) [UQ]
-    fullName: VARCHAR(100)
+' --- DTO LAYER ---
+class UpdateCustomerStatusDto <<DTO>> {
+    +status: account_status_enum
+    +reason?: string
 }
 
-Account "1" <|-- "1" Customer : ISA Inheritance (cus_id = acc_id)
-CustomersController --> CustomersService : injects
-CustomersService --> PrismaService : updates status
-CustomersService --> RedisService : revokes session
-PrismaService --> Account : updates
+class UpdateCustomerStatusResponseDto <<DTO>> {
+    +statusCode: number = 200
+    +message: string
+    +data: object
+}
+
+' --- RELATIONSHIPS ---
+CustomerStatusModal ..> CustomersController : invokes PUT /api/customers/:id/status
+CustomersController --> CustomersService : delegates
+CustomersService --> CustomerRepository : updates data
+CustomersService --> RedisService : revokes token
+
+CustomersController ..> UpdateCustomerStatusDto : validates
+CustomersController ..> UpdateCustomerStatusResponseDto : returns
+CustomersService ..> UpdateCustomerStatusDto : receives
+CustomersService ..> UpdateCustomerStatusResponseDto : returns
 
 @enduml

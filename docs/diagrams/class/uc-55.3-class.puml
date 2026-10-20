@@ -25,12 +25,6 @@ class AdminTrainersPage {
     +handleOpenDetail(trainer: AdminTrainerItemDto): void
 }
 
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -_trainersController: TrainersController
-    +getAdminTrainersList(req: Request, res: Response): Promise<void> // GET /api/trainers/admin
-}
-
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
     -_trainersService: TrainersService
@@ -103,26 +97,6 @@ class AdminTrainerPaginationDto <<DTO>> {
     +totalPages: number
 }
 
-' --- MODELS / ENTITIES ---
-class Trainer <<Model>> {
-    +id: String
-    +fullName: String
-    +specialization: String
-    +trainerTier: trainer_tier_enum
-    +bio: String
-    +ratingAvg: Decimal
-    +approval_status: trainer_status_enum
-}
-
-class Account <<Model>> {
-    +id: String
-    +email: String
-    +phone: String
-    +avatarUrl: String
-    +status: account_status_enum
-    +createdAt: DateTime
-}
-
 ' --- ENUMS ---
 enum AdminTrainerSortBy <<enumeration>> {
     RATING
@@ -139,12 +113,10 @@ enum AdminTrainerSortOrder <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage ..> TrainersRouter : calls GET /api/trainers/admin
-TrainersRouter --> TrainersController : invokes
+AdminTrainersPage ..> TrainersController : calls GET /api/trainers/admin
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries DB
 
-TrainersRouter ..> AdminTrainerQueryDto
 TrainersController ..> AdminTrainerQueryDto
 TrainersController ..> AdminTrainerListResponseDto
 TrainersService ..> AdminTrainerQueryDto
@@ -156,8 +128,5 @@ AdminTrainerListResponseDto *-- AdminTrainerPaginationDto
 
 AdminTrainerQueryDto o-- AdminTrainerSortBy
 AdminTrainerQueryDto o-- AdminTrainerSortOrder
-
-TrainerRepository ..> Trainer : queries
-TrainerRepository ..> Account : joins
 
 @enduml

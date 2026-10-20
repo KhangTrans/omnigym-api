@@ -68,3 +68,11 @@ Cửa sổ xem chi tiết được thiết kế đồng bộ 100% theo phong cá
 | `data.currentShift` | String | Ca trực làm việc tiêu chuẩn |
 | `data.checkInCount` | Integer | Số lượt điểm danh đã ghi nhận |
 
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-075, BR-076
+
+- **BR-075 (Staff, Manager send password):** Khi đăng kí tài khoản hoặc cập nhật mật khẩu tài khoản Staff và Managerr thì mật khẩu sẻ được random và gửi về mail của tài khoản đó
+- **BR-076 (Account Deactivation):** Khi một tài khoản bị vô hiệu hóa, toàn bộ phiên đăng nhập (JWT token) sẽ bị thu hồi và đăng xuất khỏi mọi thiết bị ngay lập tức.

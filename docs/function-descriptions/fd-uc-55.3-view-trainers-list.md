@@ -61,3 +61,12 @@
 | `meta.page` | Số thứ tự trang hiện tại |
 | `meta.limit` | Số lượng bản ghi trên một trang |
 | `meta.totalPages` | Tổng số trang khả dụng |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-009, BR-010
+
+- **BR-009 (Trainer Directory):** Chỉ những Huấn luyện viên có trạng thái hoạt động (Active) và đã được Quản lý duyệt bằng cấp mới hiển thị trên danh mục công khai.
+- **BR-010 (Trainer Directory):** Bộ lọc tìm kiếm PT phải hỗ trợ sắp xếp linh hoạt theo điểm đánh giá sao, đơn giá, chuyên môn bộ môn và khung giờ làm việc.

@@ -91,3 +91,12 @@ Giao diện được xây dựng tương đồng hoàn toàn với màn hình Qu
    - Lọc theo enum `account_status_enum` nếu tham số `status` hợp lệ và khác `ALL`.
 3. **Information Hiding:**
    - Áp dụng triệt để nguyên tắc che giấu dữ liệu bí mật: Trường `passwordHash` bị loại bỏ hoàn toàn trong câu truy vấn Prisma `select`.
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-083, BR-084
+
+- **BR-083 (Data Privacy (GDPR)):** Việc kết xuất dữ liệu hội viên phải tuân thủ bảo mật dữ liệu; mật khẩu và thông tin thẻ thanh toán bắt buộc phải bị che/xóa.
+- **BR-084 (Membership Pricing):** Việc điều chỉnh giá gói tập gym chỉ áp dụng cho các giao dịch mua mới; các gói hội viên đang chạy giữ nguyên theo giá hợp đồng cũ.

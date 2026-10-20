@@ -89,3 +89,12 @@ Giao diện gồm thanh tiêu đề trang, biểu mẫu thông tin giáo án m�
 | `data.details[].targetWeightKg` | Mức tạ mục tiêu (kg) |
 | `data.details[].restSeconds` | Thời gian nghỉ (giây) |
 | `data.details[].exercise` | Thông tin bài tập (`id`, `name`, `muscleGroup`, `equipment`, `videoUrl`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-046, BR-047
+
+- **BR-046 (Plan Versioning):** Khi chỉnh sửa giáo án đang kích hoạt, hệ thống tự động nhảy version (v1.0 -> v1.1) và lưu trữ bản cũ để đối chiếu lịch sử tập.
+- **BR-047 (Plan Publishing):** Khi bấm kích hoạt giáo án mới, toàn bộ các giáo án đang hoạt động trước đó của học viên đó sẽ tự động chuyển sang lưu trữ (Archived).

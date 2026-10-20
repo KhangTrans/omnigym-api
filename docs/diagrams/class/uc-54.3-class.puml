@@ -1,174 +1,99 @@
-@startuml
-skinparam classAttributeIconSize 0
-skinparam linetype ortho
-skinparam packageStyle rectangle
-skinparam shadowing false
+    @startuml uc_54_3_class
+    title UC-54.3: View Staff List - Class Diagram
+    hide circle
 
-' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
-class AdminStaffPage <<Next.js Page>> {
-    staffList: Staff[]
-    viewMode: "table" | "grid"
-    search: string
-    statusFilter: string
-    currentPage: number
-    stats: StaffStats
-    handleOpenEdit(staff: Staff): void
-    handleOpenToggleStatus(staff: Staff): void
-    fetchStaffList(): Promise<void>
-}
+    skinparam classAttributeIconSize 0
+    skinparam linetype ortho
+    skinparam packageStyle rectangle
+    skinparam shadowing false
+    skinparam nodesep 60
+    skinparam ranksep 60
 
-class StaffStatusModal <<React Component>> {
-    staff: Staff
-    isLocking: boolean
-    handleConfirm(): void
-}
+    ' --- CLIENT VIEW LAYER (NEXT.JS) ---
+    class StaffListPage <<React Page>> {
+        -staffList: StaffListItemDto[]
+        -totalCount: number
+        -totalPages: number
+        -currentPage: number
+        -search: string
+        -status: string
+        +fetchStaffList(): Promise<void>
+    }
 
-AdminStaffPage ..> StaffStatusModal : opens
+    ' --- API CONTROLLER LAYER (NESTJS) ---
+    class StaffController <<Controller>> {
+        -_staffService: StaffService
+        +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+    }
 
-' --- API CONTROLLER & ROUTER LAYER ---
-class StaffController <<Controller>> {
-    staffService: StaffService
-    getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
-    getStaffDetail(id: string): Promise<StaffDetailResponseDto>
-}
+    ' --- SERVICE LAYER (BUSINESS LOGIC) ---
+    class StaffService <<Service>> {
+        -_staffRepository: StaffRepository
+        -_logger: Logger
+        +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+    }
 
-class JwtAuthGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
+    ' --- REPOSITORY LAYER (DATA ACCESS) ---
+    class StaffRepository <<Repository>> {
+        -_prisma: PrismaService
+        +findManyStaff(where: any, skip: number, take: number): Promise<any[]>
+        +countStaff(where: any): Promise<number>
+    }
 
-class RolesGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
+    ' --- DTO LAYER ---
+    class StaffQueryDto <<DTO>> {
+        +search?: string
+        +status?: string
+        +page?: number = 1
+        +limit?: number = 10
+        +sortBy?: string
+        +sortOrder?: string
+    }
 
-class ValidationPipe <<Pipe>> {
-    transform(value: any, metadata: ArgumentMetadata): any
-}
+    class StaffListResponseDto <<DTO>> {
+        +statusCode: number = 200
+        +message: string
+        +data: StaffListItemDto[]
+        +meta: PaginationMetaDto
+        +summaryStats: StaffSummaryStatsDto
+    }
 
-StaffController ..> JwtAuthGuard : guarded by
-StaffController ..> RolesGuard : guarded by
-StaffController ..> ValidationPipe : validates input
+    class StaffListItemDto <<DTO>> {
+        +staff_id: string
+        +staffCode: string
+        +fullName: string
+        +email: string
+        +phone: string
+        +status: account_status_enum
+        +currentShift: string
+        +checkInCount: number
+    }
 
-' --- DTO LAYER ---
-class StaffQueryDto <<DTO>> {
-    page?: number = 1
-    limit?: number = 10
-    search?: string
-    status?: AccountStatus | "ALL"
-    sortBy?: string = "createdAt"
-    sortOrder?: "asc" | "desc" = "desc"
-}
+    class PaginationMetaDto <<DTO>> {
+        +total: number
+        +page: number
+        +limit: number
+        +totalPages: number
+    }
 
-class StaffListItemDto <<DTO>> {
-    staff_id: string
-    staffCode: string
-    fullName: string
-    email: string
-    phone: string
-    avatarUrl: string | null
-    status: AccountStatus
-    createdAt: Date
-    currentShift: string
-    checkInCount: number
-}
+    class StaffSummaryStatsDto <<DTO>> {
+        +total: number
+        +active: number
+        +locked: number
+    }
 
-class PaginationMetaDto <<DTO>> {
-    total: number
-    page: number
-    limit: number
-    totalPages: number
-}
+    StaffListResponseDto *-- StaffListItemDto
+    StaffListResponseDto *-- PaginationMetaDto
+    StaffListResponseDto *-- StaffSummaryStatsDto
 
-class StaffSummaryStatsDto <<DTO>> {
-    total: number
-    active: number
-    unverified: number
-    locked: number
-}
+    ' --- RELATIONSHIPS ---
+    StaffListPage ..> StaffController : invokes GET /api/staff
+    StaffController --> StaffService : delegates
+    StaffService --> StaffRepository : queries data
 
-class StaffListResponseDto <<DTO>> {
-    statusCode: number
-    message: string
-    data: StaffListItemDto[]
-    meta: PaginationMetaDto
-    summaryStats: StaffSummaryStatsDto
-}
+    StaffController ..> StaffQueryDto : validates
+    StaffController ..> StaffListResponseDto : returns
+    StaffService ..> StaffQueryDto : receives
+    StaffService ..> StaffListResponseDto : returns
 
-StaffListResponseDto *-- StaffListItemDto
-StaffListResponseDto *-- PaginationMetaDto
-StaffListResponseDto *-- StaffSummaryStatsDto
-StaffController ..> StaffQueryDto : consumes
-StaffController ..> StaffListResponseDto : produces
-
-' --- SERVICE & DATABASE ACCESS LAYER ---
-class StaffService <<Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
-    getStaffDetail(id: string): Promise<StaffDetailResponseDto>
-    resolveDefaultShift(role: string): string
-}
-
-class PrismaService <<Service>> {
-    staff: any
-    account: any
-    checkInLog: any
-}
-
-StaffController --> StaffService : delegates to
-StaffService --> PrismaService : queries
-
-' --- PRISMA ENTITIES & ENUMS (ISA INHERITANCE) ---
-class Account <<Prisma Entity>> {
-    id: string (UUID) [PK]
-    email: string [UQ]
-    phone: string [UQ]
-    passwordHash: string
-    avatarUrl: string | null
-    status: AccountStatus
-    createdAt: DateTime
-}
-
-class Staff <<Prisma Entity>> {
-    id: string (UUID) [PK, FK]
-    fullName: string
-    staffCode: string [UQ]
-}
-
-class CheckInLog <<Prisma Entity>> {
-    chk_id: string (UUID) [PK]
-    cus_id: string (UUID) [FK]
-    staff_id: string (UUID) [FK, Nullable]
-    checkInTime: DateTime
-    checkOutTime: DateTime | null
-    method: CheckInMethod
-    status: CheckInStatus
-}
-
-enum AccountStatus <<Enum>> {
-    UNVERIFIED
-    ACTIVE
-    LOCKED
-}
-
-enum CheckInMethod <<Enum>> {
-    QR
-    FACE
-    MANUAL
-}
-
-enum CheckInStatus <<Enum>> {
-    SUCCESS
-    FAILED
-    ALREADY_CHECKED_IN
-}
-
-Account <|-- Staff : ISA Inheritance (staff_id = acc_id)
-Staff "1" o-- "0..*" CheckInLog : records
-Account --> AccountStatus
-CheckInLog --> CheckInMethod
-CheckInLog --> CheckInStatus
-PrismaService ..> Staff : manages
-PrismaService ..> Account : manages
-PrismaService ..> CheckInLog : manages
-
-@enduml
+    @enduml

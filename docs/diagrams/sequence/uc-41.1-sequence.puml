@@ -1,69 +1,62 @@
-@startuml
+@startuml uc_41_1_sequence
 title UC-41.1: View Lesson Plan List
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Trainer" as User
 participant "TrainerLessonPlans" as Boundary
-participant "WorkoutPlansRouter" as Router
 participant "WorkoutPlansController" as Controller
+participant "WorkoutPlanQueryDto" as DTO
 participant "WorkoutPlansService" as Service
-participant "WorkoutPlansRepository" as Repo
-participant "WorkoutPlan" as Model
+participant ":WorkoutPlansRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Access Lesson Plans Page
+User -> Boundary : 1. Access Lesson Plans Page & Filter Plans
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Initialize Query Parameters
-activate Boundary
-deactivate Boundary
+Boundary -> Controller : 2. GET /api/workout-plans/my-plans (QueryDto)
+activate Controller
 
-Boundary -> Router : 3. GET /api/workout-plans/my-plans (WorkoutPlanQueryDto)
-activate Router
+Controller -> DTO : 3. new WorkoutPlanQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
 
-Router -> Router : 4. Execute ValidationPipe (WorkoutPlanQueryDto)
-activate Router
-deactivate Router
-
-opt [Invalid Query Parameters]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Display Validation Error Notice
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
 end
 
-Router -> Controller : 5. getMyLessonPlans(trainerId, query)
-activate Controller
-Controller -> Service : 6. getMyLessonPlans(trainerId, query)
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getMyLessonPlans(trainerId, QueryDto)
 activate Service
 
-Service -> Repo : 7. findAndCountPlans(trainerId, query)
+Service -> Repo : 7. findAndCountPlans(trainerId, WorkoutPlanQueryDto)
 activate Repo
-Repo -> Model : 8. Query Workout Plans by Trainer ID
-activate Model
-Model -> DB : 9. Execute SELECT Query
+Repo -> DB : 8. Execute SELECT (WorkoutPlans, Customer, PlanDetails)
 activate DB
-DB --> Model : 10. Return Plans and Total Count
+DB --> Repo : 9. Return Result
 deactivate DB
-Model --> Repo : 11. Return Entity List and Count
-deactivate Model
-Repo --> Service : 12. Return Data and Total Count
+Repo --> Service : 10. Return Plans Data & Total Count
 deactivate Repo
 
-Service -> Service : 13. Map Entity to WorkoutPlanListItemDto
+Service -> Service : 11. Map Entities & Calculate Statistics
 activate Service
 deactivate Service
 
-Service --> Controller : 14. Return WorkoutPlanListResponseDto
+Service --> Controller : 12. Return WorkoutPlanListResponseDto
 deactivate Service
-Controller --> Router : 15. Return 200 OK Response
+Controller --> Boundary : 13. Return 200 OK
 deactivate Controller
-Router --> Boundary : 16. Forward Response Data
-deactivate Router
 
-Boundary -> Boundary : 17. Render Data Table & Filters
-activate Boundary
-deactivate Boundary
-
-Boundary --> User : 18. Display Lesson Plans Table
+Boundary --> User : 14. Display Lesson Plans Table & KPI Cards
 deactivate Boundary
 deactivate User
 

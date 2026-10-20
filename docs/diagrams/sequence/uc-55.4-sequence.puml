@@ -1,48 +1,46 @@
 @startuml uc_55_4_sequence
 title UC-55.4: View Trainers Detail
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Manager / Admin" as User
 participant "TrainerDetailModal" as Boundary
-participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
 participant ":TrainerRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 User -> Boundary : 1. Click "Chi tiết" Button on Trainer Row
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/trainers/admin/:id
-activate Router
-
-Router -> Controller : 3. getAdminTrainerDetail(id)
+Boundary -> Controller : 2. GET /api/trainers/admin/:id
 activate Controller
 
-Controller -> Service : 4. getAdminTrainerDetail(id)
+Controller -> Service : 3. getAdminTrainerDetail(id)
 activate Service
 
-Service -> Repo : 5. findTrainerDetailById(id)
+Service -> Repo : 4. findTrainerDetailById(id)
 activate Repo
-Repo -> DB : 5.1. Execute SELECT Query (Trainer, Accounts, Certificates, Reviews)
+Repo -> DB : 4.1. Execute SELECT FROM trainers
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 4.2. Return Result
 deactivate DB
-Repo --> Service : 5.3. Return Trainer Profile & Relations
+Repo --> Service : 4.3. Return Trainer Profile & Relations
 deactivate Repo
 
-Service -> Service : 6. Calculate Completed Sessions, Active Clients & Review Metrics
+Service -> Service : 5. Calculate Metrics
 activate Service
 deactivate Service
 
-Service --> Controller : 7. Return TrainerProfileResponseDto
+Service --> Controller : 6. Return TrainerProfileResponseDto
 deactivate Service
-Controller --> Router : 8. Return 200 OK (TrainerProfileResponseDto)
+Controller --> Boundary : 7. Return 200 OK
 deactivate Controller
-Router --> Boundary : 9. Forward JSON Payload
-deactivate Router
 
-Boundary --> User : 10. Render Trainer Detail Modal (Unmasked Phone, Certificates & Reviews)
+Boundary --> User : 8. Display Trainer Detail Modal
 deactivate Boundary
 deactivate User
 

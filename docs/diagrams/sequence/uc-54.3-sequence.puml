@@ -1,97 +1,62 @@
-@startuml
+@startuml uc_54_3_sequence
 title UC-54.3: View Staff List
 
-actor "Manager / Admin" as Actor
-participant "StaffListPage\n(/admin/staff)" as Boundary
-participant "StaffRouter\n(/api/staff)" as Router
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
-participant "ValidationPipe" as Pipe
-participant "StaffController" as Controller
-participant "StaffService" as Service
-participant "PrismaService" as Prisma
-database "Database\n(PostgreSQL)" as DB
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-Actor -> Boundary : 1. Truy cập trang Quản lý Nhân viên (/admin/staff)
-activate Actor
+actor "Manager / Admin" as User
+participant "StaffListPage" as Boundary
+participant "StaffController" as Controller
+participant "StaffQueryDto" as DTO
+participant "StaffService" as Service
+participant ":StaffRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Open Staff Management Page & Filter Staff
+activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/staff?page=1&limit=10&search=&status=ALL\n(Authorization: Bearer <token>)
-activate Router
+Boundary -> Controller : 2. GET /api/staff (StaffQueryDto)
+activate Controller
 
-Router -> JwtGuard : 3. Xác thực JWT Access Token
-activate JwtGuard
+Controller -> DTO : 3. new StaffQueryDto(params)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
 
-alt Token không hợp lệ / Hết hạn [EX-STF-01]
-    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
-    Router --> Boundary : 3.2. Trả về mã lỗi 401
-    Boundary --> Actor : 3.3. Hiển thị thông báo phiên hết hạn & Chuyển hướng /login
-else Token hợp lệ
-    JwtGuard --> Router : 3.4. Xác thực thành công (Inject User Context)
-    deactivate JwtGuard
-
-    Router -> RolesGuard : 4. Kiểm tra phân quyền vai trò (Role Check)
-    activate RolesGuard
-
-    alt Vai trò không phải MANAGER hoặc SYSTEM_ADMIN [EX-STF-02]
-        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
-        Router --> Boundary : 4.2. Trả về mã lỗi 403
-        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền truy cập"
-    else Vai trò hợp lệ (MANAGER / SYSTEM_ADMIN)
-        RolesGuard --> Router : 4.4. Cấp quyền truy cập
-        deactivate RolesGuard
-
-        Router -> Pipe : 5. Kiểm tra tính hợp lệ tham số Query (StaffQueryDto)
-        activate Pipe
-
-        alt Tham số không hợp lệ (limit < 1 hoặc limit > 50) [EX-STF-03]
-            Pipe --> Router : 5.1. Ném lỗi 400 Bad Request
-            Router --> Boundary : 5.2. Trả về thông báo lỗi kiểm tra dữ liệu
-            Boundary --> Actor : 5.3. Hiển thị cảnh báo bộ lọc không hợp lệ
-        else Tham số hợp lệ
-            Pipe --> Router : 5.4. DTO hợp lệ đã chuẩn hóa
-            deactivate Pipe
-
-            Router -> Controller : 6. getStaffList(query)
-            activate Controller
-
-            Controller -> Service : 7. getStaffList(query)
-            activate Service
-
-            Service -> Prisma : 8. Truy vấn cơ sở dữ liệu kết hợp ISA (Staff & Account)
-            activate Prisma
-
-            Prisma -> DB : 8.1. SELECT s.staff_id, s.full_name, s.staff_code,\na.email, a.phone, a.avatar_url, a.status, a.created_at\nFROM staff s JOIN accounts a ON s.staff_id = a.acc_id\nWHERE (a.status = filterStatus) AND (s.staff_code ILIKE %s% OR s.full_name ILIKE %s%)\nORDER BY a.created_at DESC OFFSET skip LIMIT limit
-            activate DB
-            DB --> Prisma : 8.2. Danh sách nhân sự & Thống kê CheckInLog
-            deactivate DB
-
-            Prisma -> DB : 8.3. SELECT status, COUNT(*) FROM accounts a JOIN staff s ON a.acc_id = s.staff_id GROUP BY status
-            activate DB
-            DB --> Prisma : 8.4. Dữ liệu tổng hợp KPI stats
-            deactivate DB
-
-            Prisma --> Service : 8.5. Kết quả truy vấn thực thể
-            deactivate Prisma
-
-            Service -> Service : 9. Xử lý che giấu trường nhạy cảm (omit passwordHash),\ngán thông tin ca trực tiêu chuẩn & tổng hợp KPI
-            activate Service
-            deactivate Service
-
-            Service --> Controller : 10. Trả về StaffListResponseDto (data, meta, summaryStats)
-            deactivate Service
-
-            Controller --> Router : 11. Phản hồi HTTP 200 OK kèm dữ liệu
-            deactivate Controller
-
-            Router --> Boundary : 12. Dữ liệu danh sách nhân viên JSON
-            deactivate Router
-
-            Boundary --> Actor : 13. Hiển thị danh sách nhân viên dạng Bảng/Thẻ\ncùng các thẻ thống kê KPI (Tổng NV, Hoạt động, Chưa kích hoạt, Đã khoá)
-            deactivate Boundary
-        end
-    end
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
 end
 
-deactivate Actor
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getStaffList(StaffQueryDto)
+activate Service
+
+Service -> Repo : 7. findManyStaff(where, skip, take) & count(where)
+activate Repo
+Repo -> DB : 8. Execute SELECT (Staff, Accounts, Shift, CheckIns)
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Staff Data & KPI Counts
+deactivate Repo
+
+Service -> Service : 11. Calculate Current Shift & Summary Stats
+activate Service
+deactivate Service
+
+Service --> Controller : 12. Return StaffListResponseDto
+deactivate Service
+Controller --> Boundary : 13. Return 200 OK
+deactivate Controller
+
+Boundary --> User : 14. Render Staff Data Table & Summary Cards
+deactivate Boundary
+deactivate User
 @enduml

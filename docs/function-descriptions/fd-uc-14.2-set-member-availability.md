@@ -84,3 +84,12 @@ Giao diện gồm thanh tiêu đề hồ sơ, thanh điều hướng tab cài đ
 | `data[].isActive` | Cờ trạng thái kích hoạt (`true`) |
 | `totalSlots` | Tổng số khung giờ rảnh đã thiết lập |
 | `maxAllowedSlots` | Giới hạn tối đa khung giờ được phép thiết lập (3 khung giờ theo BR-020) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-020, BR-021
+
+- **BR-020 (Member Availability):** Hội viên được cài đặt khung giờ rảnh theo 8 slot cố định của phòng gym để hệ thống tự động gợi ý lịch tập phù hợp với PT.
+- **BR-021 (Member Availability):** Khung giờ rảnh thiết lập không được trùng lặp với các ca tập PT đã xác nhận trước đó hoặc các khung giờ trong quá khứ.
