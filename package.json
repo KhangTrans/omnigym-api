@@ -23,7 +23,7 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "test:ci": "jest src/test/ --coverage --collectCoverageFrom=\"auth/auth.service.ts\" --collectCoverageFrom=\"trainers/trainers.service.ts\" --collectCoverageFrom=\"packages/packages.service.ts\" --collectCoverageFrom=\"gym-info/gym-info.service.ts\" --collectCoverageFrom=\"fitness/fitness.service.ts\" --collectCoverageFrom=\"staff/staff.service.ts\" --collectCoverageFrom=\"managers/managers.service.ts\" --collectCoverageFrom=\"customers/customers.service.ts\" --collectCoverageFrom=\"exercises/exercises.service.ts\""
+    "test:ci": "jest src/test/ --coverage --collectCoverageFrom=\"auth/auth.service.ts\" --collectCoverageFrom=\"trainers/trainers.service.ts\" --collectCoverageFrom=\"packages/packages.service.ts\" --collectCoverageFrom=\"gym-info/gym-info.service.ts\" --collectCoverageFrom=\"fitness/fitness.service.ts\" --collectCoverageFrom=\"staff/staff.service.ts\" --collectCoverageFrom=\"managers/managers.service.ts\" --collectCoverageFrom=\"customers/customers.service.ts\" --collectCoverageFrom=\"exercises/exercises.service.ts\" --collectCoverageFrom=\"facilities/facilities.service.ts\""
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.1128.0",
