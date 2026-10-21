@@ -146,7 +146,18 @@ Cửa sổ pop-up biểu mẫu tạo tài khoản nhân viên được thiết k
 
 ## Business Rules
 
-**Applicable Business Rules:** BR-075, BR-077
+**Applicable Business Rules:** BR-002, BR-074, BR-075, BR-077, BR-080, BR-082, BR-083
+
+- **BR-002 (Authentication):** Email và số điện thoại phải là duy nhất trên toàn bộ cơ sở dữ liệu người dùng, không được phép trùng lặp giữa các tài khoản.
+
+- **BR-074 (Staff Management):** Quản lý phòng gym có quyền tạo và điều hành các tài khoản nhân viên lễ tân trực thuộc phòng gym phụ trách.
 
 - **BR-075 (Staff, Manager send password):** Khi đăng kí tài khoản hoặc cập nhật mật khẩu tài khoản Staff và Managerr thì mật khẩu sẻ được random và gửi về mail của tài khoản đó
+
 - **BR-077 (Staff, Manager input validation):** khi tạo tài khoản và update thông tin của Staff và Manager thì mọi thông tin đều không được bỏ trống và phải đúng với qui định của phòng gym
+
+- **BR-080 (Manager Assignment):** Admin phân quyền cho Quản lý phòng gym; mỗi người dùng chỉ được truy cập và thực hiện các chức năng phù hợp với quyền hạn được cấp.
+
+- **BR-082 (User Administration):** Admin có toàn quyền tra cứu, tìm kiếm, kiểm tra và trích xuất dữ liệu người dùng của mọi vai trò trên toàn hệ thống phòng gym.
+
+- **BR-083 (Data Privacy (GDPR)):** Việc kết xuất dữ liệu hội viên phải tuân thủ bảo mật dữ liệu; mật khẩu và thông tin thẻ thanh toán bắt buộc phải bị che/xóa.
