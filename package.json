@@ -26,7 +26,10 @@
     "test:auth": "jest src/test/auth/auth.service.spec.ts --verbose",
     "test:auth:cov": "jest src/test/auth/auth.service.spec.ts --coverage --collectCoverageFrom=\"auth/auth.service.ts\"",
     "ta": "jest src/test/auth/auth.service.spec.ts --verbose",
-    "tac": "jest src/test/auth/auth.service.spec.ts --coverage --collectCoverageFrom=\"auth/auth.service.ts\""
+    "tac": "jest src/test/auth/auth.service.spec.ts --coverage --collectCoverageFrom=\"auth/auth.service.ts\"",
+    "tall": "jest src/test/ --verbose",
+    "tc": "jest src/test/ --coverage --collectCoverageFrom=\"auth/auth.service.ts\" --collectCoverageFrom=\"trainers/trainers.service.ts\"",
+    "tt": "jest src/test/trainers/ --verbose"
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.1128.0",
