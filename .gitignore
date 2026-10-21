@@ -28,3 +28,7 @@ Thumbs.db
 .idea
 .vscode
 *.sublime-workspace
+
+# Test coverage
+coverage/
+
