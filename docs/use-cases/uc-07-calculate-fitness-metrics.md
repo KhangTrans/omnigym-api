@@ -49,7 +49,10 @@ Medium
 **Frequency of Use:**  
 High (Daily)
 
-**Business Rules:**
+**Business Rules:**  
+BR-038
+
+- **BR-038 (Physiological Biometric Range):** Dữ liệu đo chỉ số cơ thể phải nằm trong khoảng sinh lý cho phép của con người: tuổi từ 10 đến 120, chiều cao từ 50 đến 250 cm, cân nặng từ 20 đến 300 kg (Body measurement inputs and physical assessment metrics must enforce realistic human physiological bounds).
 
 **Other Information:**  
 - Security: Calculations are executed in-session; guest biometric inputs are not permanently stored in the database.
