@@ -1,0 +1,110 @@
+@startuml uc_44_4_sequence
+title UC-44.4: Upload Certificates
+
+actor "Trainer" as User
+participant "AddCertificateModal" as Boundary
+participant "TrainersController" as Controller
+participant "AddTrainerCertificateDto" as DTO
+participant "TrainersService" as Service
+participant "CloudinaryService" as Cloudinary
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Fill Certificate Form & Attach File,\nClick "Tải lên chứng chỉ" (formData)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/trainers/certificates\n(formData)
+activate Controller
+
+Controller -> DTO : 3. new AddTrainerCertificateDto(formData)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. addCertificate(userId, dto)
+activate Service
+
+Service -> Repo : 7. findTrainerById(userId)
+activate Repo
+Repo -> DB : 8. Execute SELECT Query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Trainer Record / Null
+deactivate Repo
+
+Service -> Service : 11. Validate Issue & Expiry Dates\n(issueDate <= today, expiryDate > issueDate)
+activate Service
+deactivate Service
+
+alt Valid Input & Business Rules (Happy Path First)
+    opt Base64 Image Upload
+        Service -> Cloudinary : 12.1. uploadImage(fileUrl, folder)
+        activate Cloudinary
+        Cloudinary --> Service : 12.2. Return Cloudinary Secure URL
+        deactivate Cloudinary
+    end
+
+    Service -> Repo : 12.3. createCertificate(certData)
+    activate Repo
+    Repo -> DB : 12.4. Execute INSERT Query
+    activate DB
+    DB --> Repo : 12.5. Return Result
+    deactivate DB
+    Repo --> Service : 12.6. Return New Certificate (status: PENDING)
+    deactivate Repo
+
+    opt Trainer was Previously REJECTED
+        Service -> Repo : 12.7. updateTrainerStatus(userId, PENDING)
+        activate Repo
+        Repo -> DB : 12.8. Execute UPDATE Query
+        activate DB
+        DB --> Repo : 12.9. Return Result
+        deactivate DB
+        Repo --> Service : 12.10. Return Update Result
+        deactivate Repo
+    end
+
+    Service --> Controller : 12.11. Return TrainerCertificateDto
+    deactivate Service
+    Controller --> Boundary : 12.12. Return 201 Created (TrainerCertificateDto)
+    deactivate Controller
+    Boundary -> Boundary : 12.13. Close Modal & Reset Form
+    activate Boundary
+    deactivate Boundary
+    Boundary --> User : 12.14. Display Success Toast &\nAdd Pending Certificate to List
+    deactivate Boundary
+    deactivate User
+
+else Invalid Dates (Future Issue Date or Expiry <= Issue Date)
+    Service --> Controller : 12.15. Throw BadRequestException (400)
+    deactivate Service
+    Controller --> Boundary : 12.16. Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 12.17. Display Date Validation Error Toast
+    deactivate Boundary
+    deactivate User
+
+else Trainer Profile Not Found
+    Service --> Controller : 12.18. Throw NotFoundException (404)
+    deactivate Service
+    Controller --> Boundary : 12.19. Return 404 Not Found
+    deactivate Controller
+    Boundary --> User : 12.20. Display Error Alert
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
