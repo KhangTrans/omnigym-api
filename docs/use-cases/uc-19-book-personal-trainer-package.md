@@ -61,13 +61,16 @@ High
 Frequent
 
 **Business Rules:**  
-- BR-026: PT packages are sold in session bundles (10, 20, 30 sessions) with explicit maximum validity windows.
-- BR-027: Unused PT sessions automatically expire when package duration reaches zero.
-- BR-085: PT bundle rates must conform to gym minimum base price floors.
-- BR-097: Each Trainer is restricted to a maximum concurrent active client capacity based on rank (Junior: 10, Senior: 14, Master: 18).
-- BR-098: When active clients reach maximum quota, system sets Trainer status to FULLY_BOOKED and disables the booking button.
-- BR-101: PT package automatically grants general gym entry and facility access privileges (Membership Access) throughout its duration.
-- BR-102: When a customer purchases a new PT package while an existing membership package is still active, the validity duration of the new package is automatically accumulated and appended to the end date of the current active membership contract.
+- **BR-025 (Concurrent Package Limit):** Ràng buộc tối đa 2 hợp đồng gói tập cùng phân hạng còn hiệu lực đồng thời.  
+- **BR-026 (PT Session Bundles):** PT packages are sold in session bundles (10, 20, 30 sessions) with explicit maximum validity windows.  
+- **BR-028 (Electronic Receipt):** Hóa đơn điện tử duy nhất và giao dịch tài chính bất biến.  
+- **BR-029 (Payment Gateway Webhook):** Tiếp nhận và xác thực thông báo giao dịch an toàn qua webhook IPN PayOS.  
+- **BR-030 (15-Minute Timeout):** Tự động hủy đơn hàng và giải phóng giữ chỗ nếu không thanh toán sau 15 phút.  
+- **BR-096 (Schedule Compatibility Check):** Tự động đối chiếu lịch rảnh học viên với lịch HLV; cảnh báo nếu số khung giờ tương thích < 2 buổi/tuần.  
+- **BR-097 (Trainer Active Client Limit):** Hạn mức số lượng học viên kèm cặp đồng thời theo cấp bậc HLV (Junior: 10, Senior: 14, Master: 18).  
+- **BR-098 (Fully Booked Status):** Tự động chuyển HLV sang FULLY_BOOKED và khóa nút đăng ký mua gói khi đã đạt công suất tối đa.  
+- **BR-101 (Package Entitlement):** Gói PT mặc định bao gồm quyền vào phòng gym và sử dụng tiện ích (Membership Access) trong suốt thời hạn gói.  
+- **BR-102 (Package Extension):** Tự động cộng dồn thời hạn sử dụng nối tiếp nếu hội viên đang có thẻ hội viên còn hiệu lực.
 
 **Other Information:**  
 - Security: Transaction integrity guaranteed via PayOS checksum signature (`PAYOS_CHECKSUM_KEY`).
