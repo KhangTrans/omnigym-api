@@ -11,76 +11,76 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class AdminCustomersPage <<React Page>> {
-    -customerList: CustomerListItemDto[]
-    -isInitialLoading: boolean
-    -currentPage: number
-    -totalPages: number
-    -totalCount: number
-    -summaryStats: CustomerSummaryStatsDto
-    +fetchCustomerList(silent?: boolean): Promise<void>
+    − customerList: CustomerListItemDto[]
+    − isInitialLoading: boolean
+    − currentPage: number
+    − totalPages: number
+    − totalCount: number
+    − summaryStats: CustomerSummaryStatsDto
+    ﹢ fetchCustomerList(silent?: boolean): Promise<void>
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class CustomersController <<Controller>> {
-    -_customersService: CustomersService
-    +getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
+    − _customersService: CustomersService
+    ﹢ getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class CustomersService <<Service>> {
-    -_customerRepository: CustomerRepository
-    -_logger: Logger
-    +getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
+    − _customerRepository: CustomerRepository
+    − _logger: Logger
+    ﹢ getCustomerList(query: CustomerQueryDto): Promise<CustomerListResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class CustomerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findManyCustomers(where: any, skip: number, take: number): Promise<any[]>
-    +countCustomers(where: any): Promise<number>
-    +getCustomerStats(): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findManyCustomers(where: any, skip: number, take: number): Promise<any[]>
+    ﹢ countCustomers(where: any): Promise<number>
+    ﹢ getCustomerStats(): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class CustomerQueryDto <<DTO>> {
-    +search?: string
-    +status?: string = "ALL"
-    +page?: number = 1
-    +limit?: number = 10
+    ﹢ search?: string
+    ﹢ status?: string = "ALL"
+    ﹢ page?: number = 1
+    ﹢ limit?: number = 10
 }
 
 class CustomerListResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: CustomerListItemDto[]
-    +meta: PaginationMetaDto
-    +summaryStats: CustomerSummaryStatsDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: CustomerListItemDto[]
+    ﹢ meta: PaginationMetaDto
+    ﹢ summaryStats: CustomerSummaryStatsDto
 }
 
 class CustomerListItemDto <<DTO>> {
-    +cus_id: string
-    +customerCode: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +gender: gender_enum
-    +dob: Date
-    +avatarUrl: string | null
-    +status: account_status_enum
-    +createdAt: Date
+    ﹢ cus_id: string
+    ﹢ customerCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ gender: gender_enum
+    ﹢ dob: Date
+    ﹢ avatarUrl: string | null
+    ﹢ status: account_status_enum
+    ﹢ createdAt: Date
 }
 
 class PaginationMetaDto <<DTO>> {
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
+    ﹢ total: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ totalPages: number
 }
 
 class CustomerSummaryStatsDto <<DTO>> {
-    +total: number
-    +active: number
-    +locked: number
+    ﹢ total: number
+    ﹢ active: number
+    ﹢ locked: number
 }
 
 CustomerListResponseDto *-- CustomerListItemDto

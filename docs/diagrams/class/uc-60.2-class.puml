@@ -11,54 +11,54 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class AdminCustomersPage <<React Page>> {
-    -customerList: CustomerListItemDto[]
-    -isStatusModalOpen: boolean
-    +handleConfirmToggleStatus(reason?: string): Promise<void>
+    − customerList: CustomerListItemDto[]
+    − isStatusModalOpen: boolean
+    ﹢ handleConfirmToggleStatus(reason?: string): Promise<void>
 }
 
 class CustomerStatusModal <<React Component>> {
-    -isSubmitting: boolean
-    -reason: string
-    +handleSubmit(e: FormEvent): Promise<void>
+    − isSubmitting: boolean
+    − reason: string
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
 }
 
 AdminCustomersPage *-- CustomerStatusModal
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class CustomersController <<Controller>> {
-    -_customersService: CustomersService
-    +updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto): Promise<UpdateCustomerStatusResponseDto>
+    − _customersService: CustomersService
+    ﹢ updateCustomerStatus(id: string, dto: UpdateCustomerStatusDto): Promise<UpdateCustomerStatusResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class CustomersService <<Service>> {
-    -_customerRepository: CustomerRepository
-    -_redisService: RedisService
-    -_logger: Logger
-    +updateCustomerStatus(id: string, adminId: string, dto: UpdateCustomerStatusDto): Promise<UpdateCustomerStatusResponseDto>
+    − _customerRepository: CustomerRepository
+    − _redisService: RedisService
+    − _logger: Logger
+    ﹢ updateCustomerStatus(id: string, adminId: string, dto: UpdateCustomerStatusDto): Promise<UpdateCustomerStatusResponseDto>
 }
 
 class RedisService <<Service>> {
-    +del(key: string): Promise<boolean>
+    ﹢ del(key: string): Promise<boolean>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class CustomerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findCustomerAccountById(id: string): Promise<any>
-    +updateAccountStatus(id: string, status: string, reason?: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findCustomerAccountById(id: string): Promise<any>
+    ﹢ updateAccountStatus(id: string, status: string, reason?: string): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class UpdateCustomerStatusDto <<DTO>> {
-    +status: account_status_enum
-    +reason?: string
+    ﹢ status: account_status_enum
+    ﹢ reason?: string
 }
 
 class UpdateCustomerStatusResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: object
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: object
 }
 
 ' --- RELATIONSHIPS ---

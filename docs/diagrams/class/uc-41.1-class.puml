@@ -11,83 +11,83 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlansPage <<React Page>> {
-    -plans: WorkoutPlanListItemDto[]
-    -loading: boolean
-    -search: string
-    -statusFilter: string
-    -page: number
-    +fetchLessonPlans(): Promise<void>
-    +handleFilterChange(): void
-    +handlePageChange(page: number): void
+    − plans: WorkoutPlanListItemDto[]
+    − loading: boolean
+    − search: string
+    − statusFilter: string
+    − page: number
+    ﹢ fetchLessonPlans(): Promise<void>
+    ﹢ handleFilterChange(): void
+    ﹢ handlePageChange(page: number): void
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-    -_workoutPlansService: WorkoutPlansService
-    +getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-    -_workoutPlansRepository: WorkoutPlansRepository
-    -_logger: Logger
-    +getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
+    − _workoutPlansRepository: WorkoutPlansRepository
+    − _logger: Logger
+    ﹢ getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class WorkoutPlansRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findAndCountPlans(trainerId: string, query: object): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findAndCountPlans(trainerId: string, query: object): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class WorkoutPlanQueryDto <<DTO>> {
-    +search?: string
-    +status?: PlanStatusQueryEnum
-    +goal?: string
-    +page?: number = 1
-    +limit?: number = 10
+    ﹢ search?: string
+    ﹢ status?: PlanStatusQueryEnum
+    ﹢ goal?: string
+    ﹢ page?: number = 1
+    ﹢ limit?: number = 10
 }
 
 class WorkoutPlanListResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: WorkoutPlanListItemDto[]
-    +meta: PaginationMetaDto
-    +stats?: LessonPlanStatsDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: WorkoutPlanListItemDto[]
+    ﹢ meta: PaginationMetaDto
+    ﹢ stats?: LessonPlanStatsDto
 }
 
 class WorkoutPlanListItemDto <<DTO>> {
-    +id: string
-    +planName: string
-    +goal: string
-    +durationWeeks: number
-    +version: number
-    +isAiGenerated: boolean
-    +status: string
-    +daysPerWeek: number
-    +customer?: CustomerBasicDto
+    ﹢ id: string
+    ﹢ planName: string
+    ﹢ goal: string
+    ﹢ durationWeeks: number
+    ﹢ version: number
+    ﹢ isAiGenerated: boolean
+    ﹢ status: string
+    ﹢ daysPerWeek: number
+    ﹢ customer?: CustomerBasicDto
 }
 
 class CustomerBasicDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +customerCode: string
-    +avatarUrl?: string
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ customerCode: string
+    ﹢ avatarUrl?: string
 }
 
 class PaginationMetaDto <<DTO>> {
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
+    ﹢ total: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ totalPages: number
 }
 
 class LessonPlanStatsDto <<DTO>> {
-    +total: number
-    +active: number
-    +draft: number
-    +archived: number
+    ﹢ total: number
+    ﹢ active: number
+    ﹢ draft: number
+    ﹢ archived: number
 }
 
 ' --- ENUMS ---

@@ -11,57 +11,57 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class StaffFormModal <<React Component>> {
-    -formData: Object
-    -isSubmitting: boolean
-    -isEdit: boolean
-    +handleSubmit(e: FormEvent): Promise<void>
+    − formData: Object
+    − isSubmitting: boolean
+    − isEdit: boolean
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class StaffController <<Controller>> {
-    -_staffService: StaffService
-    +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    − _staffService: StaffService
+    ﹢ updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class StaffService <<Service>> {
-    -_staffRepository: StaffRepository
-    -_logger: Logger
-    +updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
+    − _staffRepository: StaffRepository
+    − _logger: Logger
+    ﹢ updateStaff(id: string, dto: UpdateStaffDto): Promise<UpdateStaffResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class StaffRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findStaffById(id: string): Promise<any>
-    +checkUniqueEmailPhoneExcludeSelf(id: string, email: string, phone: string): Promise<number>
-    +updateStaffTransaction(id: string, dto: any): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findStaffById(id: string): Promise<any>
+    ﹢ checkUniqueEmailPhoneExcludeSelf(id: string, email: string, phone: string): Promise<number>
+    ﹢ updateStaffTransaction(id: string, dto: any): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class UpdateStaffDto <<DTO>> {
-    +fullName?: string
-    +email?: string
-    +phone?: string
-    +gender?: gender_enum
-    +dob?: string
-    +hometown?: string
-    +status?: account_status_enum
+    ﹢ fullName?: string
+    ﹢ email?: string
+    ﹢ phone?: string
+    ﹢ gender?: gender_enum
+    ﹢ dob?: string
+    ﹢ hometown?: string
+    ﹢ status?: account_status_enum
 }
 
 class UpdateStaffResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: StaffListItemDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: StaffListItemDto
 }
 
 class StaffListItemDto <<DTO>> {
-    +staff_id: string
-    +staffCode: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +status: account_status_enum
+    ﹢ staff_id: string
+    ﹢ staffCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ status: account_status_enum
 }
 
 UpdateStaffResponseDto *-- StaffListItemDto

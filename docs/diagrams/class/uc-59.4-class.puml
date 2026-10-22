@@ -11,48 +11,48 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class ManagerDetailModal <<React Component>> {
-    -manager: ManagerDetailResponseDto | null
-    -isOpen: boolean
-    +onClose(): void
-    +onEdit(manager: any): void
+    − manager: ManagerDetailResponseDto | null
+    − isOpen: boolean
+    ﹢ onClose(): void
+    ﹢ onEdit(manager: any): void
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class ManagersController <<Controller>> {
-    -_managersService: ManagersService
-    +getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
+    − _managersService: ManagersService
+    ﹢ getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class ManagersService <<Service>> {
-    -_managerRepository: ManagerRepository
-    -_logger: Logger
-    +getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
+    − _managerRepository: ManagerRepository
+    − _logger: Logger
+    ﹢ getManagerDetail(id: string): Promise<ManagerDetailResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class ManagerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findManagerDetailById(id: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findManagerDetailById(id: string): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class ManagerDetailResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: ManagerDetailItemDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: ManagerDetailItemDto
 }
 
 class ManagerDetailItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +gender: gender_enum
-    +dob: Date
-    +hometown: string
-    +status: account_status_enum
+    ﹢ mgr_id: string
+    ﹢ managerCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string | null
+    ﹢ gender: gender_enum
+    ﹢ dob: Date
+    ﹢ hometown: string
+    ﹢ status: account_status_enum
 }
 
 ManagerDetailResponseDto *-- ManagerDetailItemDto
