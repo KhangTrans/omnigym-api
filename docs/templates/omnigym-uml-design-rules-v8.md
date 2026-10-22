@@ -1,4 +1,4 @@
-# BỘ QUY CHUẨN THIẾT KẾ UML HỆ THỐNG OMNIGYM (CHUẨN V8.0)
+﻿# BỘ QUY CHUẨN THIẾT KẾ UML HỆ THỐNG OMNIGYM (CHUẨN V8.0)
 ## *(Tài liệu hợp nhất: Sequence Diagram & Class Diagram)*
 
 ---
@@ -150,6 +150,13 @@ ListResponseDto *-- PaginationMetaDto
 ' 4. Không vẽ Model (Repository đóng vai trò ranh giới dữ liệu cuối cùng của ứng dụng)
 ```
 
+### 4. Quy tắc khắc phục lỗi Draw.io tự động đổi dấu + / - thành hình tròn xanh / vuông đỏ
+- **Nguyên nhân:** Draw.io tự động phân tích ký tự bàn phím ASCII 43 (+) và 45 (-) ở đầu dòng thành UML Visibility Icons (tròn xanh lá / vuông đỏ).
+- **Giải pháp chuẩn:** Trong định nghĩa thuộc tính và phương thức của Class, sử dụng ký tự toán học Unicode thay thế:
+  - Dấu trừ: Ký tự Unicode Minus − (U+2212).
+  - Dấu cộng: Ký tự Unicode Small Plus ﹢ (U+FE62).
+  $\rightarrow$ Draw.io sẽ nhận diện đây là văn bản thuần túy và hiển thị **chữ in đen bình thường**, không bị đổi màu.
+
 ---
 
 ## PHẦN 4: BẢNG CHECKLIST ĐỐI CHIẾU CHUẨN ĐẦU RA
@@ -165,6 +172,7 @@ ListResponseDto *-- PaginationMetaDto
 | **Màu sắc điều kiện** | Chữ in đậm màu đen `#000000` | N/A |
 | **Cột Activation Bar** | Kéo dài liên tục đến cuối sơ đồ | N/A |
 | **Đường nối liên kết** | Mũi tên tuần tự kèm số thứ tự phân cấp | Vuông góc (`ortho`), đúng ký hiệu (`..>`, `-->`, `*--`, `<|--`) |
+| **Ký hiệu Visibility (Draw.io)** | N/A | Dùng Unicode Minus `−` (U+2212) và Small Plus `﹢` (U+FE62) |
 
 ---
 
@@ -291,56 +299,56 @@ skinparam ranksep 60
 
 ' --- 1. CLIENT VIEW LAYER (NEXT.JS) ---
 class StaffFormModal <<React Modal>> {
-    -formData: CreateStaffDto
-    -isLoading: boolean
-    -errorMessage: string
-    +handleSubmit(): Promise<void>
-    +handleClose(): void
+    − formData: CreateStaffDto
+    − isLoading: boolean
+    − errorMessage: string
+    ﹢ handleSubmit(): Promise<void>
+    ﹢ handleClose(): void
 }
 
 ' --- 2. API CONTROLLER LAYER (NESTJS) ---
 class StaffController <<Controller>> {
-    -_staffService: StaffService
-    +createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
+    − _staffService: StaffService
+    ﹢ createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
 }
 
 ' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
 class StaffService <<Service>> {
-    -_staffRepository: StaffRepository
-    -_mailService: MailService
-    -_logger: Logger
-    +createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
+    − _staffRepository: StaffRepository
+    − _mailService: MailService
+    − _logger: Logger
+    ﹢ createStaff(dto: CreateStaffDto): Promise<CreateStaffResponseDto>
 }
 
 ' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
 class StaffRepository <<Repository>> {
-    -_prisma: PrismaService
-    +createStaffTransaction(accountData: any, staffData: any): Promise<any>
-    +findByEmailOrPhone(email: string, phone: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ createStaffTransaction(accountData: any, staffData: any): Promise<any>
+    ﹢ findByEmailOrPhone(email: string, phone: string): Promise<any>
 }
 
 ' --- 5. DTO LAYER (DATA TRANSFER OBJECTS) ---
 class CreateStaffDto <<DTO>> {
-    +fullName: string
-    +email: string
-    +phone: string
-    +gender: gender_enum
-    +dob: Date
-    +hometown?: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ gender: gender_enum
+    ﹢ dob: Date
+    ﹢ hometown?: string
 }
 
 class CreateStaffResponseDto <<DTO>> {
-    +statusCode: number = 201
-    +message: string
-    +data: StaffItemDto
+    ﹢ statusCode: number = 201
+    ﹢ message: string
+    ﹢ data: StaffItemDto
 }
 
 class StaffItemDto <<DTO>> {
-    +staff_id: string
-    +staffCode: string
-    +fullName: string
-    +email: string
-    +status: account_status_enum
+    ﹢ staff_id: string
+    ﹢ staffCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ status: account_status_enum
 }
 
 CreateStaffResponseDto *-- StaffItemDto

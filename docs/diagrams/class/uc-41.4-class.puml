@@ -11,72 +11,72 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlanEditPage <<React Page>> {
-  -id: string
-  +render(): JSX.Element
+  − id: string
+  ﹢ render(): JSX.Element
 }
 
 class PlanEditBuilder <<React Component>> {
-  -planName: string
-  -goal: string
-  -durationWeeks: number
-  -days: PlanDay[]
-  -isSubmitting: boolean
-  +handleUpdatePlan(status: string): Promise<void>
+  − planName: string
+  − goal: string
+  − durationWeeks: number
+  − days: PlanDay[]
+  − isSubmitting: boolean
+  ﹢ handleUpdatePlan(status: string): Promise<void>
 }
 
 TrainerLessonPlanEditPage *-- PlanEditBuilder
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  -_workoutPlansService: WorkoutPlansService
-  +updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansService: WorkoutPlansService
+  ﹢ updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-  -_workoutPlansRepository: WorkoutPlansRepository
-  -_logger: Logger
-  +updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansRepository: WorkoutPlansRepository
+  − _logger: Logger
+  ﹢ updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class WorkoutPlansRepository <<Repository>> {
-  -_prisma: PrismaService
-  +findPlanById(id: string): Promise<any>
-  +updatePlanTransaction(id: string, dto: any, currentStatus: string): Promise<any>
+  − _prisma: PrismaService
+  ﹢ findPlanById(id: string): Promise<any>
+  ﹢ updatePlanTransaction(id: string, dto: any, currentStatus: string): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class UpdateWorkoutPlanDto <<DTO>> {
-  +planName?: string
-  +goal?: string
-  +durationWeeks?: number
-  +targetStatus?: string
-  +details?: UpdateWorkoutPlanDetailDto[]
+  ﹢ planName?: string
+  ﹢ goal?: string
+  ﹢ durationWeeks?: number
+  ﹢ targetStatus?: string
+  ﹢ details?: UpdateWorkoutPlanDetailDto[]
 }
 
 class UpdateWorkoutPlanDetailDto <<DTO>> {
-  +dayOfWeek: number
-  +exerciseId: string
-  +targetSets: number
-  +targetReps: string
-  +targetWeightKg?: number
-  +restSeconds?: number
+  ﹢ dayOfWeek: number
+  ﹢ exerciseId: string
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
 }
 
 class WorkoutPlanDetailResponseDto <<DTO>> {
-  +statusCode: number = 200
-  +message: string
-  +data: WorkoutPlanFullDetailDto
+  ﹢ statusCode: number = 200
+  ﹢ message: string
+  ﹢ data: WorkoutPlanFullDetailDto
 }
 
 class WorkoutPlanFullDetailDto <<DTO>> {
-  +id: string
-  +planName: string
-  +goal: string
-  +durationWeeks: number
-  +version: number
-  +status: plan_status_enum
+  ﹢ id: string
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ version: number
+  ﹢ status: plan_status_enum
 }
 
 UpdateWorkoutPlanDto *-- UpdateWorkoutPlanDetailDto

@@ -11,57 +11,57 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class UpdateManagerModal <<React Component>> {
-    -formData: Object
-    -isSubmitting: boolean
-    -isEdit: boolean
-    +handleSubmit(e: React.FormEvent): Promise<void>
+    − formData: Object
+    − isSubmitting: boolean
+    − isEdit: boolean
+    ﹢ handleSubmit(e: React.FormEvent): Promise<void>
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class ManagersController <<Controller>> {
-    -_managersService: ManagersService
-    +updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
+    − _managersService: ManagersService
+    ﹢ updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class ManagersService <<Service>> {
-    -_managerRepository: ManagerRepository
-    -_logger: Logger
-    +updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
+    − _managerRepository: ManagerRepository
+    − _logger: Logger
+    ﹢ updateManager(id: string, dto: UpdateManagerDto): Promise<UpdateManagerResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class ManagerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findManagerById(id: string): Promise<any>
-    +checkUniqueEmailPhoneExcludeSelf(id: string, email: string, phone: string): Promise<number>
-    +updateManagerTransaction(id: string, dto: any): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findManagerById(id: string): Promise<any>
+    ﹢ checkUniqueEmailPhoneExcludeSelf(id: string, email: string, phone: string): Promise<number>
+    ﹢ updateManagerTransaction(id: string, dto: any): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class UpdateManagerDto <<DTO>> {
-    +fullName?: string
-    +email?: string
-    +phone?: string
-    +gender?: gender_enum
-    +dob?: string
-    +hometown?: string
-    +status?: account_status_enum
+    ﹢ fullName?: string
+    ﹢ email?: string
+    ﹢ phone?: string
+    ﹢ gender?: gender_enum
+    ﹢ dob?: string
+    ﹢ hometown?: string
+    ﹢ status?: account_status_enum
 }
 
 class UpdateManagerResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: ManagerListItemDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: ManagerListItemDto
 }
 
 class ManagerListItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +status: account_status_enum
+    ﹢ mgr_id: string
+    ﹢ managerCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string | null
+    ﹢ status: account_status_enum
 }
 
 UpdateManagerResponseDto *-- ManagerListItemDto

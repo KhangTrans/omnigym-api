@@ -11,75 +11,75 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlanCreate <<React Page>> {
-  +render(): JSX.Element
+  ﹢ render(): JSX.Element
 }
 
 class PlanBuilder <<React Component>> {
-  -planName: string
-  -goal: string
-  -durationWeeks: number
-  -days: PlanDay[]
-  -exercisesList: ExerciseOption[]
-  -isSubmitting: boolean
-  -errors: Record<string, string>
-  +loadData(): Promise<void>
-  +handleSavePlan(targetStatus: string): Promise<void>
+  − planName: string
+  − goal: string
+  − durationWeeks: number
+  − days: PlanDay[]
+  − exercisesList: ExerciseOption[]
+  − isSubmitting: boolean
+  − errors: Record<string, string>
+  ﹢ loadData(): Promise<void>
+  ﹢ handleSavePlan(targetStatus: string): Promise<void>
 }
 
 TrainerLessonPlanCreate *-- PlanBuilder
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  -_workoutPlansService: WorkoutPlansService
-  +createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansService: WorkoutPlansService
+  ﹢ createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-  -_workoutPlansRepository: WorkoutPlansRepository
-  -_logger: Logger
-  +createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansRepository: WorkoutPlansRepository
+  − _logger: Logger
+  ﹢ createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class WorkoutPlansRepository <<Repository>> {
-  -_prisma: PrismaService
-  +verifyExercisesExist(exerciseIds: string[]): Promise<any[]>
-  +createMasterPlanTransaction(planData: any, detailsData: any[]): Promise<any>
+  − _prisma: PrismaService
+  ﹢ verifyExercisesExist(exerciseIds: string[]): Promise<any[]>
+  ﹢ createMasterPlanTransaction(planData: any, detailsData: any[]): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class CreateWorkoutPlanDto <<DTO>> {
-  +planName: string
-  +goal: string
-  +durationWeeks: number
-  +targetStatus?: string
-  +details: CreateWorkoutPlanDetailDto[]
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ targetStatus?: string
+  ﹢ details: CreateWorkoutPlanDetailDto[]
 }
 
 class CreateWorkoutPlanDetailDto <<DTO>> {
-  +dayOfWeek: number
-  +exerciseId: string
-  +targetSets: number
-  +targetReps: string
-  +targetWeightKg?: number
-  +restSeconds?: number
+  ﹢ dayOfWeek: number
+  ﹢ exerciseId: string
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
 }
 
 class WorkoutPlanDetailResponseDto <<DTO>> {
-  +statusCode: number = 201
-  +message: string
-  +data: WorkoutPlanFullDetailDto
+  ﹢ statusCode: number = 201
+  ﹢ message: string
+  ﹢ data: WorkoutPlanFullDetailDto
 }
 
 class WorkoutPlanFullDetailDto <<DTO>> {
-  +id: string
-  +trainerId: string
-  +planName: string
-  +goal: string
-  +durationWeeks: number
-  +version: number
-  +status: plan_status_enum
+  ﹢ id: string
+  ﹢ trainerId: string
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ version: number
+  ﹢ status: plan_status_enum
 }
 
 CreateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto

@@ -11,75 +11,75 @@
 
     ' --- CLIENT VIEW LAYER (NEXT.JS) ---
     class StaffListPage <<React Page>> {
-        -staffList: StaffListItemDto[]
-        -totalCount: number
-        -totalPages: number
-        -currentPage: number
-        -search: string
-        -status: string
-        +fetchStaffList(): Promise<void>
+        − staffList: StaffListItemDto[]
+        − totalCount: number
+        − totalPages: number
+        − currentPage: number
+        − search: string
+        − status: string
+        ﹢ fetchStaffList(): Promise<void>
     }
 
     ' --- API CONTROLLER LAYER (NESTJS) ---
     class StaffController <<Controller>> {
-        -_staffService: StaffService
-        +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+        − _staffService: StaffService
+        ﹢ getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
     }
 
     ' --- SERVICE LAYER (BUSINESS LOGIC) ---
     class StaffService <<Service>> {
-        -_staffRepository: StaffRepository
-        -_logger: Logger
-        +getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
+        − _staffRepository: StaffRepository
+        − _logger: Logger
+        ﹢ getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto>
     }
 
     ' --- REPOSITORY LAYER (DATA ACCESS) ---
     class StaffRepository <<Repository>> {
-        -_prisma: PrismaService
-        +findManyStaff(where: any, skip: number, take: number): Promise<any[]>
-        +countStaff(where: any): Promise<number>
+        − _prisma: PrismaService
+        ﹢ findManyStaff(where: any, skip: number, take: number): Promise<any[]>
+        ﹢ countStaff(where: any): Promise<number>
     }
 
     ' --- DTO LAYER ---
     class StaffQueryDto <<DTO>> {
-        +search?: string
-        +status?: string
-        +page?: number = 1
-        +limit?: number = 10
-        +sortBy?: string
-        +sortOrder?: string
+        ﹢ search?: string
+        ﹢ status?: string
+        ﹢ page?: number = 1
+        ﹢ limit?: number = 10
+        ﹢ sortBy?: string
+        ﹢ sortOrder?: string
     }
 
     class StaffListResponseDto <<DTO>> {
-        +statusCode: number = 200
-        +message: string
-        +data: StaffListItemDto[]
-        +meta: PaginationMetaDto
-        +summaryStats: StaffSummaryStatsDto
+        ﹢ statusCode: number = 200
+        ﹢ message: string
+        ﹢ data: StaffListItemDto[]
+        ﹢ meta: PaginationMetaDto
+        ﹢ summaryStats: StaffSummaryStatsDto
     }
 
     class StaffListItemDto <<DTO>> {
-        +staff_id: string
-        +staffCode: string
-        +fullName: string
-        +email: string
-        +phone: string
-        +status: account_status_enum
-        +currentShift: string
-        +checkInCount: number
+        ﹢ staff_id: string
+        ﹢ staffCode: string
+        ﹢ fullName: string
+        ﹢ email: string
+        ﹢ phone: string
+        ﹢ status: account_status_enum
+        ﹢ currentShift: string
+        ﹢ checkInCount: number
     }
 
     class PaginationMetaDto <<DTO>> {
-        +total: number
-        +page: number
-        +limit: number
-        +totalPages: number
+        ﹢ total: number
+        ﹢ page: number
+        ﹢ limit: number
+        ﹢ totalPages: number
     }
 
     class StaffSummaryStatsDto <<DTO>> {
-        +total: number
-        +active: number
-        +locked: number
+        ﹢ total: number
+        ﹢ active: number
+        ﹢ locked: number
     }
 
     StaffListResponseDto *-- StaffListItemDto
