@@ -25,6 +25,8 @@ async function bootstrap() {
     ...envOrigins,
     'http://localhost:5000',
     'http://127.0.0.1:5000',
+    'http://localhost:5001',
+    'http://127.0.0.1:5001',
   ];
 
   app.enableCors({
@@ -66,7 +68,7 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
 
-  const port = process.env.PORT ?? 5000;
+  const port = process.env.PORT ?? 5001;
   await app.listen(port);
   console.log(`🚀 Server đang chạy tại: http://localhost:${port}/api`);
   console.log(`📖 Swagger UI sẵn sàng tại: http://localhost:${port}/docs`);
