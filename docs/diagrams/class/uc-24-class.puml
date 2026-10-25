@@ -1,0 +1,165 @@
+@startuml uc_24_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+title UC-24: View Calendar Schedule (Sơ đồ lớp - Class Diagram)
+
+' --- BOUNDARY / UI COMPONENTS (TIER 1) ---
+package "Client UI Layer" {
+    class ClientWorkoutsPage {
+        ﹢activeTab: string
+        ﹢viewMode: CalendarViewModeEnum
+        ﹢startDate: string
+        ﹢endDate: string
+        ﹢sessions: CustomerScheduleSession[]
+        ﹢availabilities: CustomerAvailabilitySlot[]
+        ﹢ptPackage: PTPackageSummary
+        ﹢activePlan: ActivePlanSummary
+        ﹢loading: boolean
+        ﹢selectedSessionId: string
+        ﹢libFilters: ExerciseFilters
+        ﹢libPage: int
+        ﹢handlePrevPeriod(): void
+        ﹢handleNextPeriod(): void
+        ﹢handleToday(): void
+        ﹢handleOpenExerciseGuide(name: string, category: string): Promise<void>
+    }
+
+    class CustomerScheduleCalendar {
+        ﹢sessions: CustomerScheduleSession[]
+        ﹢availabilities: CustomerAvailabilitySlot[]
+        ﹢startDate: string
+        ﹢endDate: string
+        ﹢viewMode: CalendarViewModeEnum
+        ﹢onPrevPeriod(): void
+        ﹢onNextPeriod(): void
+        ﹢onToday(): void
+        ﹢onChangeViewMode(mode: string): void
+        ﹢onSelectSession(session: any): void
+        ﹢selectedSessionId: string
+    }
+}
+
+' --- CONTROLLER (TIER 2) ---
+package "Controller Layer" {
+    class WorkoutPlansController {
+        −workoutPlansService: WorkoutPlansService
+        ﹢getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+        ﹢getCustomerTrainingCalendar(trainerId: string, customerId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+    }
+}
+
+' --- SERVICE / CONTROL (TIER 3) ---
+package "Service Layer" {
+    class WorkoutPlansService {
+        −prisma: PrismaService
+        −logger: Logger
+        ﹢getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+        ﹢getCustomerTrainingCalendar(trainerId: string, customerId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+        −formatDateToYMD(date: Date): string
+        −formatTimeToString(val: any): string
+    }
+}
+
+' --- REPOSITORY / DATABASE SERVICE (TIER 4) ---
+package "Repository Layer" {
+    class PrismaService {
+        ﹢customer: any
+        ﹢workoutSession: any
+        ﹢customerAvailability: any
+        ﹢customer_packages: any
+        ﹢workoutPlan: any
+        ﹢exercise: any
+    }
+}
+
+' --- DTOs & ENUMS (TIER 5) ---
+package "DTOs & Enums" {
+    class CustomerTrainingCalendarQueryDto {
+        ﹢startDate?: string
+        ﹢endDate?: string
+        ﹢cpkgId?: string
+        ﹢viewMode?: CalendarViewModeEnum
+    }
+
+    enum CalendarViewModeEnum {
+        ONE_WEEK
+        TWO_WEEKS
+        FOUR_WEEKS
+    }
+
+    enum session_status_enum {
+        SCHEDULED
+        COMPLETED
+        RESCHEDULED
+        CANCELLED
+    }
+}
+
+' --- DOMAIN MODELS / ORM ENTITIES ---
+package "Domain Models" {
+    class Customer {
+        ﹢id: string
+        ﹢fullName: string
+        ﹢customerCode: string
+    }
+
+    class WorkoutSession {
+        ﹢sess_id: string
+        ﹢cpkg_id: string
+        ﹢trn_id: string
+        ﹢cus_id: string
+        ﹢plan_id: string
+        ﹢startTime: DateTime
+        ﹢endTime: DateTime
+        ﹢status: session_status_enum
+        ﹢session_notes: string
+    }
+
+    class CustomerAvailability {
+        ﹢cavail_id: string
+        ﹢customerId: string
+        ﹢dayOfWeek: int
+        ﹢startTime: DateTime
+        ﹢endTime: DateTime
+        ﹢is_active: boolean
+    }
+
+    class CustomerPackage {
+        ﹢cpkg_id: string
+        ﹢cus_id: string
+        ﹢pkg_id: string
+        ﹢remaining_sessions: int
+        ﹢total_sessions: int
+        ﹢start_date: DateTime
+        ﹢end_date: DateTime
+        ﹢status: string
+    }
+
+    class WorkoutPlan {
+        ﹢id: string
+        ﹢plan_name: string
+        ﹢goal: string
+        ﹢durationWeeks: int
+        ﹢status: string
+    }
+}
+
+' --- RELATIONSHIPS ---
+ClientWorkoutsPage ..> CustomerScheduleCalendar : renders
+ClientWorkoutsPage ..> WorkoutPlansController : calls HTTP GET /api/workout-plans/my-calendar
+WorkoutPlansController --> WorkoutPlansService : delegates to
+WorkoutPlansController ..> CustomerTrainingCalendarQueryDto : validates with
+CustomerTrainingCalendarQueryDto --> CalendarViewModeEnum : uses
+WorkoutPlansService --> PrismaService : queries through
+PrismaService --> Customer : manages
+PrismaService --> WorkoutSession : manages
+PrismaService --> CustomerAvailability : manages
+PrismaService --> CustomerPackage : manages
+PrismaService --> WorkoutPlan : manages
+WorkoutSession --> session_status_enum : status
+
+@enduml
