@@ -176,6 +176,38 @@ export class SuggestedDayScheduleDto {
   exercises: SuggestedExerciseDto[];
 }
 
+export class CustomerActivePackageDto {
+  @ApiProperty({ description: 'Mã đăng ký gói của học viên' })
+  cpkgId: string;
+
+  @ApiProperty({ description: 'Tên gói tập' })
+  packageName: string;
+
+  @ApiProperty({ description: 'Loại gói (PT hoặc MEMBERSHIP)' })
+  packageType: string;
+
+  @ApiProperty({ description: 'Tổng số ngày hiệu lực của gói' })
+  durationDays: number;
+
+  @ApiProperty({ description: 'Tổng số buổi tập trong gói' })
+  totalSessions: number;
+
+  @ApiProperty({ description: 'Số buổi tập còn lại' })
+  remainingSessions: number;
+
+  @ApiProperty({ description: 'Số tuần tính toán dựa theo gói mua' })
+  packageWeeks: number;
+
+  @ApiProperty({ description: 'Trạng thái gói' })
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Ngày bắt đầu gói' })
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'Ngày kết thúc gói' })
+  endDate?: string;
+}
+
 export class CustomerBiometricSummaryDto {
   @ApiProperty()
   customerId: string;
@@ -238,6 +270,24 @@ export class CustomerBiometricSummaryDto {
     dayLabel: string;
     timeRange: string;
   }>;
+
+  @ApiPropertyOptional({
+    description: 'Thông tin gói tập đang kích hoạt của học viên',
+  })
+  activePackage?: CustomerActivePackageDto;
+
+  @ApiPropertyOptional({
+    description: 'Thời lượng khuyến nghị (số tuần) dựa theo mục tiêu sinh học',
+    example: 8,
+  })
+  recommendedDurationWeeks?: number;
+
+  @ApiPropertyOptional({
+    description: 'Lý giải đề xuất thời lượng theo mục tiêu rèn luyện',
+    example:
+      'Mục tiêu Giảm Mỡ cần tối thiểu 8-12 tuần để kích hoạt chuyển hóa calo sâu và bảo toàn khối cơ.',
+  })
+  recommendedDurationReason?: string;
 }
 
 export class AiInsightsDto {
