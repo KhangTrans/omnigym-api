@@ -69,7 +69,7 @@ Giao diện được thiết kế hiện đại, khoa học, tối ưu trải ng
   - Hiển thị chi tiết: Thời gian ca tập, trạng thái, thông tin học viên (Avatar, họ tên, mã học viên, SĐT liên hệ), thông tin gói tập (tên gói, số buổi còn lại/tổng buổi), thông tin giáo án (tên giáo án, điểm RPE), kiểm soát quy định đạt chuẩn đặt trước 12 tiếng (`BR-040`), trạng thái xác thực kép OTP/chữ ký (`BR-041`) và ghi chú ca tập.
   - **Bố cục thanh nút hành động dạng lưới 3 cột đồng đều (`grid-cols-3`):**
     1. **Nút "Đóng":** Đóng cửa sổ modal.
-    2. **Nút "Xem giáo án hôm đó":** Cho phép HLV xem toàn bộ bài tập của buổi tập hôm đó (hoạt động ở mọi trạng thái: sắp diễn ra, đã hoàn thành, chờ xác nhận).
+    2. **Nút "Xem giáo án":** Cho phép HLV xem toàn bộ bài tập của buổi tập hôm đó (hoạt động ở mọi trạng thái: sắp diễn ra, đã hoàn thành, chờ xác nhận).
     3. **Nút hành động theo ca tập:** `Chưa tới giờ (hh:mm)` (disabled), `Bắt đầu ca dạy`, `Xác nhận hoàn thành`, hoặc `Xem & Đánh giá`. Cả 3 nút có chiều cao đồng nhất `h-10`, căn đều 100% chiều ngang modal.
 
 - **Cửa Sổ Modal Xem Giáo Án Buổi Tập (Session Workout Plan Modal):**
