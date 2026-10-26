@@ -12,19 +12,25 @@ skinparam ranksep 60
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlanEditPage <<React Page>> {
   − id: string
+  − initialData: LessonPlanInitial
+  − planInfo: any
+  ﹢ fetchPlan(): Promise<void>
   ﹢ render(): JSX.Element
 }
 
-class PlanEditBuilder <<React Component>> {
+class PlanBuilder <<React Component>> {
   − planName: string
   − goal: string
-  − durationWeeks: number
-  − days: PlanDay[]
+  − items: PlanExerciseItem[]
   − isSubmitting: boolean
-  ﹢ handleUpdatePlan(status: string): Promise<void>
+  ﹢ handleAddExercise(exerciseId: string): void
+  ﹢ addSetToExercise(exerciseIndex: number): void
+  ﹢ removeSetFromExercise(exerciseIndex: number, setIndex: number): void
+  ﹢ updateSetInExercise(exerciseIndex: number, setIndex: number, field: string, value: any): void
+  ﹢ handleSubmitPlan(status: string): Promise<void>
 }
 
-TrainerLessonPlanEditPage *-- PlanEditBuilder
+TrainerLessonPlanEditPage *-- PlanBuilder
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
@@ -51,17 +57,24 @@ class UpdateWorkoutPlanDto <<DTO>> {
   ﹢ planName?: string
   ﹢ goal?: string
   ﹢ durationWeeks?: number
-  ﹢ targetStatus?: string
-  ﹢ details?: UpdateWorkoutPlanDetailDto[]
+  ﹢ status?: plan_status_enum
+  ﹢ details?: CreateWorkoutPlanDetailDto[]
 }
 
-class UpdateWorkoutPlanDetailDto <<DTO>> {
+class CreateWorkoutPlanDetailDto <<DTO>> {
   ﹢ dayOfWeek: number
   ﹢ exerciseId: string
   ﹢ targetSets: number
   ﹢ targetReps: string
   ﹢ targetWeightKg?: number
   ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
+}
+
+class SetDetailDto <<DTO>> {
+  ﹢ set: number
+  ﹢ reps: string
+  ﹢ weight?: number
 }
 
 class WorkoutPlanDetailResponseDto <<DTO>> {
@@ -77,10 +90,23 @@ class WorkoutPlanFullDetailDto <<DTO>> {
   ﹢ durationWeeks: number
   ﹢ version: number
   ﹢ status: plan_status_enum
+  ﹢ details: WorkoutPlanDetailItemResponseDto[]
 }
 
-UpdateWorkoutPlanDto *-- UpdateWorkoutPlanDetailDto
+class WorkoutPlanDetailItemResponseDto <<DTO>> {
+  ﹢ id: string
+  ﹢ dayOfWeek: number
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
+}
+
+UpdateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto
+CreateWorkoutPlanDetailDto *-- SetDetailDto
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
+WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
 
 ' --- RELATIONSHIPS ---
 PlanEditBuilder ..> WorkoutPlansController : invokes PUT /api/workout-plans/:id

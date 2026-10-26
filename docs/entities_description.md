@@ -38,7 +38,7 @@ Bảng mô tả chi tiết toàn bộ **37 thực thể (Entities)** trong hệ 
 | 26 | **WorkoutPlan** | Structured training program designed by a trainer or generated via AI Copilot to achieve specific fitness goals. |
 | 27 | **CustomerPlanAssignment** | Associative entity linking a customized workout plan to a specific member with start/end dates and coach instructions. |
 | 28 | **WorkoutPlanDay** | Specific training day within a workout plan (e.g., Day 1: Chest & Triceps, Day 2: Back & Biceps). |
-| 29 | **WorkoutPlanExercise** | Prescribes exercise details for a workout day, specifying target sets, rep ranges, suggested weights, and rest intervals. |
+| 29 | **WorkoutPlanExercise** | Prescribes exercise details for a workout day, specifying target sets, rep ranges, suggested weights, rest intervals, and granular set-by-set parameters (set_details JSONB). |
 | 30 | **Exercise** | Standardized exercise library entity storing exercise names, target muscle groups, required equipment, and video demonstration URLs. |
 | 31 | **WorkoutLog** | Summary execution log recorded during a workout session, capturing duration, estimated calorie burn, and general feedback. |
 | 32 | **WorkoutSetLog** | Granular set-by-set execution tracking, logging actual weight lifted, actual repetitions completed, RPE, and set completion status. |
@@ -84,7 +84,7 @@ Bảng mô tả chi tiết toàn bộ **37 thực thể (Entities)** trong hệ 
 | 26 | **WorkoutPlan** | Giáo án tập luyện tổng thể do HLV thiết kế hoặc sinh tự động bởi AI Copilot nhằm đạt được mục tiêu thể hình cụ thể. |
 | 27 | **CustomerPlanAssignment** | Bảng phân bổ giáo án tập luyện riêng biệt cho học viên, quản lý thời gian áp dụng và lời dặn dò của HLV. |
 | 28 | **WorkoutPlanDay** | Chi tiết phân chia ngày tập trong giáo án (ví dụ: Buổi 1: Ngực - Tay sau, Buổi 2: Lưng - Tay trước, Buổi 3: Chân - Bụng). |
-| 29 | **WorkoutPlanExercise** | Chi tiết từng bài tập chỉ định trong ngày, quy định số hiệp (sets), số lần lặp (reps), mức tạ mục tiêu và thời gian nghỉ. |
+| 29 | **WorkoutPlanExercise** | Chi tiết từng bài tập chỉ định trong ngày, quy định số hiệp (sets), số lần lặp (reps), mức tạ mục tiêu, thời gian nghỉ và cấu hình chi tiết từng hiệp riêng biệt (set_details JSONB hỗ trợ Pyramid / Drop set). |
 | 30 | **Exercise** | Thư viện bài tập chuẩn hóa, lưu tên động tác, nhóm cơ tác động, dụng cụ hỗ trợ và đường dẫn video hướng dẫn kỹ thuật chuẩn. |
 | 31 | **WorkoutLog** | Nhật ký tổng quan buổi tập thực tế do học viên ghi nhận, bao gồm tổng thời lượng tập, lượng calo tiêu thụ và đánh giá chung. |
 | 32 | **WorkoutSetLog** | Dữ liệu chi tiết từng hiệp tập thực tế (mức tạ thực nâng, số lần lặp reps thực tế đạt được, điểm RPE và trạng thái hoàn thành). |

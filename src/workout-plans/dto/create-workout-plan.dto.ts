@@ -17,6 +17,25 @@ import {
 import { Type } from 'class-transformer';
 import { plan_status_enum } from '@prisma/client';
 
+
+export class SetDetailDto {
+  @ApiProperty({ description: 'Số thứ tự hiệp', example: 1 })
+  @IsInt({ message: 'Số thứ tự hiệp phải là số nguyên' })
+  @Min(1, { message: 'Số thứ tự hiệp tối thiểu là 1' })
+  set: number;
+
+  @ApiProperty({ description: 'Số lần lặp của hiệp này (VD: "12" hoặc "10-12")', example: '12' })
+  @IsString({ message: 'Số lần lặp của hiệp phải là chuỗi' })
+  @IsNotEmpty({ message: 'Số lần lặp không được để trống' })
+  reps: string;
+
+  @ApiPropertyOptional({ description: 'Mức tạ của hiệp này tính theo kg', example: 20 })
+  @IsOptional()
+  @IsNumber({}, { message: 'Mức tạ phải là số' })
+  @Min(0, { message: 'Mức tạ không được âm' })
+  weight?: number;
+}
+
 export class CreateWorkoutPlanDetailDto {
   @ApiProperty({
     description:
@@ -75,6 +94,16 @@ export class CreateWorkoutPlanDetailDto {
   @IsInt({ message: 'Thời gian nghỉ (restSeconds) phải là số nguyên' })
   @Min(0, { message: 'Thời gian nghỉ không được là số âm' })
   restSeconds?: number;
+
+  @ApiPropertyOptional({
+    description: 'Chi tiết thông số từng hiệp riêng biệt (reps, weight)',
+    type: [SetDetailDto],
+  })
+  @IsOptional()
+  @IsArray({ message: 'Danh sách chi tiết hiệp phải là mảng' })
+  @ValidateNested({ each: true })
+  @Type(() => SetDetailDto)
+  setDetails?: SetDetailDto[];
 }
 
 export class CreateWorkoutPlanDto {
