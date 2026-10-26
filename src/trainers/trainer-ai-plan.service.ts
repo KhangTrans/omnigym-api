@@ -336,7 +336,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         } Mỗi buổi từ 3 đến 5 bài tập.
 3. YÊU CẦU ĐẶC BIỆT VỀ CHI TIẾT TỪNG HIỆP TẬP (SET-BY-SET PROGRESSIVE OVERLOAD / PYRAMID TRAINING):
    Đối với MỖI bài tập, bạn BẮT BUỘC PHẢI lên kế hoạch chi tiết từng hiệp trong mảng "setDetails" (Ví dụ bài chân có bàn chân sau / Squat / Leg Press: Hiệp 1 bao nhiêu cái bao nhiêu ký, Hiệp 2 bao nhiêu cái bao nhiêu ký...).
-   - Nguyên tắc: Mức tạ tăng dần qua từng hiệp (ví dụ: Hiệp 1 = 15 cái x 20kg khởi động, Hiệp 2 = 12 cái x 30kg tăng tải, Hiệp 3 = 10 cái x 38kg hiệp chính, Hiệp 4 = 8 cái x 45kg hiệp nặng nhất).
+   - Nguyên tắc: Mức tạ tăng dần qua từng hiệp (mô hình Pyramid / Progressive Overload).
+   - Trường "note" của mỗi hiệp BẮT BUỘC ghi rõ hướng dẫn mục tiêu kỹ thuật cụ thể (ví dụ: "Khởi động khớp & làm quen biên độ chuyển động", "Tăng tải vừa sức, kiểm soát nhịp hạ eccentric", "Hiệp tải trọng chính, gồng cơ bùng nổ", "Hiệp tạ nặng nhất (Top Set), tập trung cơ đích"). TUYỆT ĐỐI KHÔNG chỉ ghi 1-2 từ cộc lốc như "Khởi động" hay "Tăng tải".
    - Nếu bài tập thể trọng Bodyweight (như Plank, Hít đất): weightKg là 0.
    - Nếu học viên có chấn thương (đau gối, đau lưng): giảm tải tạ an toàn và ghi chú rõ trong note của từng hiệp.
 4. Trả về định dạng JSON thuần túy (JSON Schema):
