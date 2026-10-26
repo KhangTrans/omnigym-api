@@ -3686,6 +3686,24 @@ export class TrainersService {
             select: {
               id: true,
               plan_name: true,
+              goal: true,
+              workout_plan_details: {
+                include: {
+                  exercises: {
+                    select: {
+                      id: true,
+                      name: true,
+                      muscle_group: true,
+                      equipment: true,
+                      videoUrl: true,
+                      instruction: true,
+                    },
+                  },
+                },
+                orderBy: {
+                  day_of_week: 'asc',
+                },
+              },
             },
           },
         },
@@ -3719,7 +3737,54 @@ export class TrainersService {
       }),
     ]);
 
-    // 5. Chuẩn hóa danh sách ca tập & kiểm tra Business Rules (BR-040, BR-041)
+    // 5. Tra cứu thêm giáo án ACTIVE của học viên nếu ca tập chưa liên kết trực tiếp plan_id
+    const customerIdsWithoutPlan = [
+      ...new Set(
+        rawSessions
+          .filter((s) => !s.workout_plans && s.cus_id)
+          .map((s) => s.cus_id),
+      ),
+    ];
+
+    const activeCustomerPlans: Record<string, any> = {};
+    if (customerIdsWithoutPlan.length > 0) {
+      const activePlans = await this.prisma.workoutPlan.findMany({
+        where: {
+          cus_id: { in: customerIdsWithoutPlan },
+          status: 'ACTIVE',
+        },
+        select: {
+          id: true,
+          cus_id: true,
+          plan_name: true,
+          goal: true,
+          workout_plan_details: {
+            include: {
+              exercises: {
+                select: {
+                  id: true,
+                  name: true,
+                  muscle_group: true,
+                  equipment: true,
+                  videoUrl: true,
+                  instruction: true,
+                },
+              },
+            },
+            orderBy: {
+              day_of_week: 'asc',
+            },
+          },
+        },
+      });
+      for (const p of activePlans) {
+        if (p.cus_id && !activeCustomerPlans[p.cus_id]) {
+          activeCustomerPlans[p.cus_id] = p;
+        }
+      }
+    }
+
+    // Chuẩn hóa danh sách ca tập & kiểm tra Business Rules (BR-040, BR-041)
     const sessions: TrainerPersonalSessionItemDto[] = rawSessions.map(
       (sess) => {
         // BR-040: Học viên phải đặt lịch hẹn buổi tập trước thời điểm bắt đầu tối thiểu 12 tiếng
@@ -3728,6 +3793,30 @@ export class TrainersService {
         // BR-041: Buổi tập chỉ chuyển sang "Hoàn thành" khi cả Hội viên và PT cùng xác nhận qua OTP hoặc chữ ký kép
         const isVerifiedCompleted =
           sess.status === session_status_enum.COMPLETED;
+
+        const plan =
+          sess.workout_plans ||
+          (sess.cus_id ? activeCustomerPlans[sess.cus_id] : null);
+
+        const workoutPlanDetails = plan?.workout_plan_details
+          ? plan.workout_plan_details.map((d: any) => ({
+              id: d.pld_id,
+              dayOfWeek: d.day_of_week,
+              targetSets: d.target_sets,
+              targetReps: d.target_reps,
+              targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+              restSeconds: d.rest_seconds,
+              setDetails: d.set_details,
+              exercise: {
+                id: d.exercises.id,
+                name: d.exercises.name,
+                muscleGroup: d.exercises.muscle_group,
+                equipment: d.exercises.equipment,
+                videoUrl: d.exercises.videoUrl,
+                instruction: d.exercises.instruction,
+              },
+            }))
+          : [];
 
         return {
           sessionId: sess.sess_id,
@@ -3751,7 +3840,9 @@ export class TrainersService {
             remainingSessions: sess.customer_packages.remaining_sessions || 0,
             totalSessions: sess.customer_packages.total_sessions || 0,
           },
-          workoutPlanTitle: sess.workout_plans?.plan_name || null,
+          workoutPlanId: plan?.id || null,
+          workoutPlanTitle: plan?.plan_name || null,
+          workoutPlanDetails,
           isAdvanceBookingCompliant,
           isVerifiedCompleted,
         };

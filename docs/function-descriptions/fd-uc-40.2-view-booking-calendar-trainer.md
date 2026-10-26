@@ -2,7 +2,7 @@
 
 ## 3.40.2.1 Function Description
 
-- **Interface:** Web Client Interface (Trainer Portal - `/trainer/schedule` hoặc `/trainer/calendar`)
+- **Interface:** Web Client Interface (Trainer Portal - `/trainer/calendar` hoặc `/trainer/schedule`)
 - **Data Processing Overview:**
   - **Xác thực & Phân quyền bảo mật:**
     - Kiểm tra tính hợp lệ của mã thông báo JWT Bearer token và quyền vai trò Huấn luyện viên (`Role.TRAINER`).
@@ -20,7 +20,7 @@
     - Bảng `workout_sessions`: Lấy danh sách các ca tập có `trn_id = trainer.id` và `startTime` nằm trong khoảng thời gian `[startDate, endDate]`.
     - Join bảng `customers` và `accounts` để lấy thông tin chi tiết học viên (ảnh đại diện `avatarUrl`, họ tên `fullName`, mã học viên `customerCode`, số điện thoại liên hệ `phone`).
     - Join bảng `customer_packages` và `packages` để lấy thông tin hợp đồng PT (tên gói tập `name`, số buổi còn lại `remaining_sessions`, tổng số buổi `total_sessions`).
-    - Join bảng `workout_plans` để lấy tên giáo án rèn luyện (`plan_name`).
+    - Join bảng `workout_plans` để lấy tên giáo án rèn luyện (`plan_name`), kèm bảng `workout_plan_details` và `exercises` (tên bài tập, nhóm cơ, dụng cụ, video thị phạm `videoUrl`, hướng dẫn kỹ thuật `instruction`, cấu hình chi tiết từng hiệp `set_details`). Trường hợp ca tập chưa gán `plan_id`, hệ thống tự động tra cứu giáo án `ACTIVE` hiện tại của học viên để bổ sung danh mục bài tập.
     - Bảng `trainer_day_offs`: Lấy danh sách các ngày nghỉ phép hoặc thứ nghỉ cố định trong tuần đã được phê duyệt (`status = 'APPROVED'`).
   - **Tổng hợp chỉ số KPI & Đối chiếu Business Rules:**
     - Thống kê tổng số ca dạy trong kỳ (`totalSessions`), số ca sắp diễn ra (`scheduledSessions`), số ca hoàn thành (`completedSessions`), số ca dời lịch (`rescheduledSessions`), số ca hủy (`cancelledSessions`), tổng số giờ huấn luyện (`totalTeachingHours`) và số lượng học viên duy nhất (`activeClientsCount`).
@@ -37,17 +37,17 @@
 Giao diện được thiết kế hiện đại, khoa học, tối ưu trải nghiệm người dùng với Dark Mode chuẩn học thuật:
 - **Thanh tiêu đề (Page Header):**
   - Tiêu đề: "Lịch huấn luyện".
-  - Bộ 3 nút chuyển đổi chế độ xem: `Bàn cờ 8 Slot` (mặc định), `Cột ngày`, `Tháng` và nút Làm mới dữ liệu tức thì.
+  - Bộ nút chuyển đổi chế độ xem: `Tuần`, `Tháng` và nút Làm mới dữ liệu tức thì.
 - **Hàng 4 Thẻ Thống Kê KPI (Summary KPI Cards):**
   - *Tổng ca dạy:* Hiển thị tổng số ca trong kỳ cùng tổng số giờ huấn luyện.
   - *Sắp diễn ra:* Thẻ viền xanh ngọc (Emerald), hiển thị số lượng ca chờ dạy và số học viên đặt lịch.
   - *Đã hoàn thành:* Thẻ viền xanh dương (Cyan), ghi nhận số ca đã xác thực hoàn thành theo BR-041.
   - *Dời / Hủy:* Thẻ viền vàng hổ phách (Amber), thống kê số ca có phát sinh dời lịch hoặc hủy.
 - **Thanh Điều Hướng & Bộ Lọc Thời Gian (Navigation & Filter Bar):**
-  - Cụm nút chuyển tuần: "Tuần trước", "Hôm nay", "Tuần sau".
+  - Cụm nút chuyển tuần: "Hôm nay", mũi tên "Tuần trước", "Tuần sau".
   - Nhãn hiển thị khoảng ngày hiện tại (ví dụ: `19/10/2026 – 25/10/2026`).
   - Cụm nút lọc trạng thái ca tập: `Tất cả`, `Sắp tới`, `Hoàn thành`.
-  - Ô tìm kiếm nhanh theo tên học viên hoặc số điện thoại.
+  - Ô tìm kiếm nhanh theo tên học viên hoặc số điện thoại có nút xóa nhanh.
 - **Bàn Cờ Lịch Ma Trận 8 Khung Giờ Cố Định (Timetable 8 Slots Grid):**
   - **Trục dọc (8 Slot chuẩn 90 phút):**
     + *Buổi Sáng:* Slot 1 (05:00 – 06:30), Slot 2 (07:00 – 08:30), Slot 3 (09:00 – 10:30).
@@ -55,7 +55,7 @@ Giao diện được thiết kế hiện đại, khoa học, tối ưu trải ng
     + *Buổi Tối:* Slot 7 (17:00 – 18:30), Slot 8 (19:00 – 20:30).
   - **Trục ngang (7 ngày trong tuần):** Thứ Hai đến Chủ Nhật, hiển thị ngày trong tháng và đánh dấu ngày "Hôm nay", huy hiệu "Nghỉ" nếu ngày đó HLV nghỉ phép.
   - Mỗi ô giao nhau giữa Slot và Ngày:
-    + Nếu có ca tập (ví dụ: Slot 8 Thứ Năm lúc 19:00 - 20:30, Slot 5 Thứ Bảy lúc 13:00 - 14:30): Hiển thị thẻ ca tập chuẩn sắc nét, khung giờ, avatar, tên học viên, gói tập PT.
+    + Nếu có ca tập: Hiển thị thẻ ca tập chuẩn sắc nét, khung giờ, badge trạng thái, avatar, tên học viên, gói tập PT.
     + Kiểm soát trạng thái thời gian thông minh:
       * Nếu chưa tới giờ tập: Huy hiệu `Sắp diễn ra`, nút bị khóa `🔒 Chưa tới giờ` (chỉ cho phép vào trước 15 phút).
       * Nếu đang trong giờ tập: Huy hiệu `Đang diễn ra`, nút hành động sáng `Dạy ngay →`.
@@ -63,11 +63,28 @@ Giao diện được thiết kế hiện đại, khoa học, tối ưu trải ng
       * Nếu đã hoàn thành: Huy hiệu màu xanh dương `Hoàn thành`, nút chuyển thành `Đánh giá →` mở trang phản hồi buổi tập.
     + Nếu là ngày nghỉ phép: Hiển thị ô màu đỏ nhạt "Nghỉ phép".
     + Nếu rảnh: Hiển thị ô trống tinh tế với ký hiệu `—`.
+
 - **Cửa Sổ Modal Chi Tiết Ca Tập (Session Detail Modal):**
   - Mở ra khi bấm vào bất kỳ ca tập nào trên lịch.
-  - Hiển thị chi tiết: Thời gian, thông tin học viên (Avatar, tên, mã, SĐT), gói tập, số buổi còn lại, giáo án rèn luyện, điểm đánh giá nỗ lực RPE, ghi chú ca tập.
-  - Khung kiểm soát quy định nghiệp vụ: Xác nhận đạt chuẩn quy định đặt trước 12 tiếng (`BR-040`) và trạng thái xác thực kép OTP/chữ ký (`BR-041`).
-  - Nút "Bắt đầu ca dạy" trực tiếp từ modal.
+  - Hiển thị chi tiết: Thời gian ca tập, trạng thái, thông tin học viên (Avatar, họ tên, mã học viên, SĐT liên hệ), thông tin gói tập (tên gói, số buổi còn lại/tổng buổi), thông tin giáo án (tên giáo án, điểm RPE), kiểm soát quy định đạt chuẩn đặt trước 12 tiếng (`BR-040`), trạng thái xác thực kép OTP/chữ ký (`BR-041`) và ghi chú ca tập.
+  - **Bố cục thanh nút hành động dạng lưới 3 cột đồng đều (`grid-cols-3`):**
+    1. **Nút "Đóng":** Đóng cửa sổ modal.
+    2. **Nút "Xem giáo án hôm đó":** Cho phép HLV xem toàn bộ bài tập của buổi tập hôm đó (hoạt động ở mọi trạng thái: sắp diễn ra, đã hoàn thành, chờ xác nhận).
+    3. **Nút hành động theo ca tập:** `Chưa tới giờ (hh:mm)` (disabled), `Bắt đầu ca dạy`, `Xác nhận hoàn thành`, hoặc `Xem & Đánh giá`. Cả 3 nút có chiều cao đồng nhất `h-10`, căn đều 100% chiều ngang modal.
+
+- **Cửa Sổ Modal Xem Giáo Án Buổi Tập (Session Workout Plan Modal):**
+  - Tự động lọc danh sách bài tập được chỉ định cho thứ trong tuần tương ứng với ca tập của ngày hôm đó (ví dụ ca tập Thứ Ba -> nạp danh mục bài tập Thứ Ba).
+  - Bố cục dạng lưới 2 cột (`grid-cols-2`) tối ưu không gian hiển thị.
+  - Mỗi thẻ bài tập gồm:
+    + Tên bài tập, badge Nhóm cơ (xanh lá), badge Dụng cụ (xám).
+    + Nút **"Xem video"** ở góc phải trên: Mở modal video thị phạm và hướng dẫn kỹ thuật.
+    + Dòng tóm tắt: Tổng số hiệp • Số reps mục tiêu • Thời gian nghỉ giữa hiệp.
+    + **Bảng chi tiết từng hiệp (Sets Table):** Gồm 3 cột rõ ràng: `Hiệp` (Hiệp 1, Hiệp 2, Hiệp 3...), `Lần lặp (reps)` và `Mức tạ đề xuất` (hiển thị mức tạ tăng/hạ riêng biệt cho từng hiệp hoặc "Tự do").
+  - Footer modal có nút "Đóng" và nút "Xem toàn bộ giáo án" chuyển hướng tới trang chi tiết giáo án `/trainer/lesson-plans/[id]`.
+
+- **Cửa Sổ Modal Xem Video Thị Phạm & Hướng Dẫn Kỹ Thuật Bài Tập:**
+  - Tích hợp trình phát video `ExerciseVideoPlayer` cho phép HLV và học viên xem chuyển động mẫu của động tác.
+  - Vùng văn bản hiển thị chi tiết các bước hướng dẫn kỹ thuật và các lưu ý an toàn khi thực hiện bài tập.
 
 ---
 
@@ -97,5 +114,6 @@ Giao diện được thiết kế hiện đại, khoa học, tối ưu trải ng
 | :--- | :--- | :--- |
 | `timeRange` | Object | Chứa `startDate` và `endDate` tính toán theo chuẩn ISO 8601. |
 | `kpi` | Object | Bộ chỉ số: `totalSessions`, `scheduledSessions`, `completedSessions`, `rescheduledSessions`, `cancelledSessions`, `totalTeachingHours`, `activeClientsCount`. |
-| `sessions` | Array | Danh sách chi tiết các ca tập (`sessionId`, `startTime`, `endTime`, `status`, `customer`, `package`, `workoutPlanTitle`, `isAdvanceBookingCompliant`, `isVerifiedCompleted`). |
+| `sessions` | Array | Danh sách chi tiết các ca tập (`sessionId`, `startTime`, `endTime`, `status`, `customer`, `package`, `workoutPlanId`, `workoutPlanTitle`, `workoutPlanDetails`, `isAdvanceBookingCompliant`, `isVerifiedCompleted`). |
+| `sessions[].workoutPlanDetails` | Array | Danh mục bài tập của giáo án: `id`, `dayOfWeek`, `targetSets`, `targetReps`, `targetWeightKg`, `restSeconds`, `setDetails` (mảng `{ set, reps, weight }`), `exercise` (`id`, `name`, `muscleGroup`, `equipment`, `videoUrl`, `instruction`). |
 | `dayOffs` | Array | Danh sách ngày nghỉ phép của HLV trong khoảng thời gian (`id`, `offDate`, `dayOfWeek`, `reason`, `status`). |

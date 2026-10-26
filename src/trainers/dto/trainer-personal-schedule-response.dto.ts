@@ -140,11 +140,24 @@ export class TrainerPersonalSessionItemDto {
   package: PersonalPackageDto;
 
   @ApiProperty({
+    description: 'Mã giáo án tập luyện nếu có',
+    nullable: true,
+    example: 'p0b1c2d3-e4f5-6789-abcd-ef0123456789',
+  })
+  workoutPlanId?: string | null;
+
+  @ApiProperty({
     description: 'Tên giáo án tập luyện nếu có',
     nullable: true,
     example: 'Giáo án Tăng cơ 12 tuần',
   })
   workoutPlanTitle: string | null;
+
+  @ApiProperty({
+    description: 'Danh sách bài tập trong giáo án của ca tập',
+    required: false,
+  })
+  workoutPlanDetails?: any[];
 
   @ApiProperty({
     description: 'Tuân thủ quy định đặt trước 12 tiếng theo BR-040',
