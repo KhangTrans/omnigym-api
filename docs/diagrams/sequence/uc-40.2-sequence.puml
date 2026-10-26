@@ -81,7 +81,7 @@ Boundary --> User : 22. Render Weekly Schedule Grid (8 Slots), KPI Cards & Day O
 User -> Boundary : 23. Click on a Scheduled Session
 Boundary --> User : 24. Open Session Detail Modal with 3 Equal Action Buttons (Close, View Plan, Session Action)
 
-User -> Boundary : 25. Click "Xem giáo án hôm đó"
+User -> Boundary : 25. Click "Xem giáo án"
 Boundary -> Boundary : 26. Filter Exercises by Session Day of Week
 activate Boundary
 deactivate Boundary
