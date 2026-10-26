@@ -74,6 +74,10 @@ Giao diện bao gồm tiêu đề, mô tả phiên bản tự động điều ch
 | `details[].targetReps` | Số lần lặp lại mục tiêu trong mỗi hiệp (Chuỗi ký tự, ví dụ: "10-12 reps") |
 | `details[].targetWeightKg` | Mức tạ gợi ý tính bằng kilôgam (Số thực hoặc số nguyên dương >= 0, tùy chọn) |
 | `details[].restSeconds` | Thời gian nghỉ giữa các hiệp tính bằng giây (Số nguyên dương >= 0, tùy chọn) |
+| `details[].setDetails` | Danh sách cấu hình chi tiết từng hiệp riêng biệt (Tùy chọn, mảng các đối tượng `SetDetailDto`) |
+| `details[].setDetails[].set` | Số thứ tự hiệp tập (Bắt buộc, số nguyên dương $\ge 1$) |
+| `details[].setDetails[].reps` | Số lần lặp của hiệp này (Bắt buộc, chuỗi không rỗng, ví dụ: "12", "10", "8") |
+| `details[].setDetails[].weight` | Mức tạ của hiệp này tính theo kg (Tùy chọn, số dương $\ge 0$, để trống nếu tập tự do) |
 
 ### Validation Rules
 - **Rule 1 (Mã giáo án hợp lệ):** `id` trên đường dẫn URL bắt buộc phải là định dạng UUID phiên bản 4 hợp lệ.
@@ -87,6 +91,7 @@ Giao diện bao gồm tiêu đề, mô tả phiên bản tự động điều ch
 - **Rule 9 (Ngày trong tuần):** `dayOfWeek` phải là số nguyên trong khoảng [2..8] tuân thủ Check Constraint của PostgreSQL.
 - **Rule 10 (Số hiệp và số lần lặp):** `targetSets` là số nguyên từ 1 đến 20; `targetReps` không được để trống (tối đa 50 ký tự).
 - **Rule 11 (Mức tạ và thời gian nghỉ):** `targetWeightKg` và `restSeconds` nếu có phải là số không âm.
+- **Rule 12 (Chi tiết từng hiệp riêng biệt):** `setDetails` nếu có phải là mảng hợp lệ (`SetDetailDto[]`), mỗi phần tử gồm `set` ($\ge 1$), `reps` (không rỗng) và `weight` (số $\ge 0$). Khi thêm bài tập mới từ thư viện, hệ thống mặc định tạo 1 hiệp duy nhất ("Hiệp 1") và có nút "Thêm hiệp" để mở rộng các hiệp tiếp theo. Khung danh sách hiệp hỗ trợ thanh cuộn dọc mượt mà (`max-h-56 overflow-y-auto`).
 
 ### Output Data
 | Data Name | Description |

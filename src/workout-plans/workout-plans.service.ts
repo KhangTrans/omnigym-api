@@ -294,16 +294,41 @@ export class WorkoutPlansService {
       });
 
       // Tạo các bản ghi chi tiết bài tập trong bảng workout_plan_details
-      const detailsData = dto.details.map((item) => ({
-        plan_id: plan.id,
-        day_of_week: item.dayOfWeek,
-        ex_id: item.exerciseId,
-        target_sets: item.targetSets,
-        target_reps: item.targetReps.trim(),
-        target_weight_kg:
-          item.targetWeightKg !== undefined ? item.targetWeightKg : null,
-        rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
-      }));
+      const detailsData = dto.details.map((item) => {
+        let setsCount = item.targetSets;
+        if (item.setDetails && item.setDetails.length > 0) {
+          setsCount = item.setDetails.length;
+        }
+
+        let repsSummary = String(item.targetReps || '10-12').trim();
+        if (item.setDetails && item.setDetails.length > 0) {
+          const allReps = item.setDetails.map((s) => s.reps).filter(Boolean);
+          if (allReps.length > 0) {
+            const joined = allReps.join('-');
+            repsSummary = joined.length <= 20 ? joined : allReps[0];
+          }
+        }
+
+        let firstWeight = item.targetWeightKg;
+        if (
+          item.setDetails &&
+          item.setDetails.length > 0 &&
+          item.setDetails[0]?.weight !== undefined
+        ) {
+          firstWeight = item.setDetails[0].weight;
+        }
+
+        return {
+          plan_id: plan.id,
+          day_of_week: item.dayOfWeek,
+          ex_id: item.exerciseId,
+          target_sets: setsCount,
+          target_reps: repsSummary,
+          target_weight_kg: firstWeight !== undefined && firstWeight !== null ? firstWeight : null,
+          rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
+          set_details: item.setDetails && item.setDetails.length > 0 ? (item.setDetails as any) : null,
+        };
+      });
 
       await tx.workout_plan_details.createMany({
         data: detailsData,
@@ -350,14 +375,24 @@ export class WorkoutPlansService {
             avatarUrl: createdPlan.customers.accounts?.avatarUrl || null,
           }
         : null,
-      details: createdPlan.workout_plan_details.map((d) => ({
-        id: d.pld_id,
-        dayOfWeek: d.day_of_week,
-        targetSets: d.target_sets,
-        targetReps: d.target_reps,
-        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
-        restSeconds: d.rest_seconds,
-        exercise: {
+      details: createdPlan.workout_plan_details.map((d) => {
+        let setDetails = (d as any).set_details;
+        if (!setDetails || !Array.isArray(setDetails) || setDetails.length === 0) {
+          setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
+            set: sIdx + 1,
+            reps: d.target_reps || '10-12',
+            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
+          }));
+        }
+        return {
+          id: d.pld_id,
+          dayOfWeek: d.day_of_week,
+          targetSets: d.target_sets,
+          targetReps: d.target_reps,
+          targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          restSeconds: d.rest_seconds,
+          setDetails,
+          exercise: {
           id: d.exercises.id,
           name: d.exercises.name,
           muscleGroup: d.exercises.muscle_group,
@@ -365,8 +400,9 @@ export class WorkoutPlansService {
           level: d.exercises.level,
           videoUrl: d.exercises.videoUrl,
           instruction: d.exercises.instruction,
-        },
-      })),
+          },
+        };
+      }),
     };
 
     let successMessage = 'Lưu bản nháp khung giáo án mẫu thành công.';
@@ -542,14 +578,24 @@ export class WorkoutPlansService {
             avatarUrl: plan.customers.accounts?.avatarUrl || null,
           }
         : null,
-      details: plan.workout_plan_details.map((d) => ({
-        id: d.pld_id,
-        dayOfWeek: d.day_of_week,
-        targetSets: d.target_sets,
-        targetReps: d.target_reps,
-        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
-        restSeconds: d.rest_seconds,
-        exercise: {
+      details: plan.workout_plan_details.map((d) => {
+        let setDetails = (d as any).set_details;
+        if (!setDetails || !Array.isArray(setDetails) || setDetails.length === 0) {
+          setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
+            set: sIdx + 1,
+            reps: d.target_reps || '10-12',
+            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
+          }));
+        }
+        return {
+          id: d.pld_id,
+          dayOfWeek: d.day_of_week,
+          targetSets: d.target_sets,
+          targetReps: d.target_reps,
+          targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          restSeconds: d.rest_seconds,
+          setDetails,
+          exercise: {
           id: d.exercises.id,
           name: d.exercises.name,
           muscleGroup: d.exercises.muscle_group,
@@ -557,8 +603,9 @@ export class WorkoutPlansService {
           level: d.exercises.level,
           videoUrl: d.exercises.videoUrl,
           instruction: d.exercises.instruction,
-        },
-      })),
+          },
+        };
+      }),
     };
 
     return {
@@ -633,16 +680,41 @@ export class WorkoutPlansService {
           where: { plan_id: planId },
         });
 
-        const detailsData = dto.details.map((item) => ({
-          plan_id: planId,
-          day_of_week: item.dayOfWeek || 2,
-          ex_id: item.exerciseId,
-          target_sets: item.targetSets,
-          target_reps: String(item.targetReps || '10-12').trim(),
-          target_weight_kg:
-            item.targetWeightKg !== undefined ? item.targetWeightKg : null,
-          rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
-        }));
+        const detailsData = dto.details.map((item) => {
+          let setsCount = item.targetSets;
+          if (item.setDetails && item.setDetails.length > 0) {
+            setsCount = item.setDetails.length;
+          }
+
+          let repsSummary = String(item.targetReps || '10-12').trim();
+          if (item.setDetails && item.setDetails.length > 0) {
+            const allReps = item.setDetails.map((s) => s.reps).filter(Boolean);
+            if (allReps.length > 0) {
+              const joined = allReps.join('-');
+              repsSummary = joined.length <= 20 ? joined : allReps[0];
+            }
+          }
+
+          let firstWeight = item.targetWeightKg;
+          if (
+            item.setDetails &&
+            item.setDetails.length > 0 &&
+            item.setDetails[0]?.weight !== undefined
+          ) {
+            firstWeight = item.setDetails[0].weight;
+          }
+
+          return {
+            plan_id: planId,
+            day_of_week: item.dayOfWeek,
+            ex_id: item.exerciseId,
+            target_sets: setsCount,
+            target_reps: repsSummary,
+            target_weight_kg: firstWeight !== undefined && firstWeight !== null ? firstWeight : null,
+            rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
+            set_details: item.setDetails && item.setDetails.length > 0 ? (item.setDetails as any) : null,
+          };
+        });
 
         await tx.workout_plan_details.createMany({
           data: detailsData,
@@ -689,14 +761,24 @@ export class WorkoutPlansService {
             avatarUrl: updatedPlan.customers.accounts?.avatarUrl || null,
           }
         : null,
-      details: updatedPlan.workout_plan_details.map((d) => ({
-        id: d.pld_id,
-        dayOfWeek: d.day_of_week,
-        targetSets: d.target_sets,
-        targetReps: d.target_reps,
-        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
-        restSeconds: d.rest_seconds,
-        exercise: {
+      details: updatedPlan.workout_plan_details.map((d) => {
+        let setDetails = (d as any).set_details;
+        if (!setDetails || !Array.isArray(setDetails) || setDetails.length === 0) {
+          setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
+            set: sIdx + 1,
+            reps: d.target_reps || '10-12',
+            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
+          }));
+        }
+        return {
+          id: d.pld_id,
+          dayOfWeek: d.day_of_week,
+          targetSets: d.target_sets,
+          targetReps: d.target_reps,
+          targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          restSeconds: d.rest_seconds,
+          setDetails,
+          exercise: {
           id: d.exercises.id,
           name: d.exercises.name,
           muscleGroup: d.exercises.muscle_group,
@@ -704,8 +786,9 @@ export class WorkoutPlansService {
           level: d.exercises.level,
           videoUrl: d.exercises.videoUrl,
           instruction: d.exercises.instruction,
-        },
-      })),
+          },
+        };
+      }),
     };
 
     return {

@@ -15,8 +15,10 @@ class TrainerLessonPlanDetail <<React Page>> {
   − plan: LessonPlanDetailData
   − loading: boolean
   − errorMsg: string
+  − selectedExercise: ExerciseDetail
   ﹢ fetchPlanDetail(): Promise<void>
-  ﹢ groupedDays: Map<number, ExerciseDetail[]>
+  ﹢ getWeightSummary(item: ExerciseDetail): string
+  ﹢ getRepsSummary(item: ExerciseDetail): string
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
@@ -66,7 +68,14 @@ class WorkoutPlanDetailItemResponseDto <<DTO>> {
   ﹢ targetReps: string
   ﹢ targetWeightKg?: number
   ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
   ﹢ exercise: ExerciseBasicDto
+}
+
+class SetDetailDto <<DTO>> {
+  ﹢ set: number
+  ﹢ reps: string
+  ﹢ weight?: number
 }
 
 class ExerciseBasicDto <<DTO>> {
@@ -86,6 +95,7 @@ class CustomerBasicDto <<DTO>> {
 
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
 WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
+WorkoutPlanDetailItemResponseDto *-- SetDetailDto
 WorkoutPlanFullDetailDto o-- CustomerBasicDto
 WorkoutPlanDetailItemResponseDto *-- ExerciseBasicDto
 

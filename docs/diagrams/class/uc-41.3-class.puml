@@ -17,13 +17,17 @@ class TrainerLessonPlanCreate <<React Page>> {
 class PlanBuilder <<React Component>> {
   − planName: string
   − goal: string
-  − durationWeeks: number
-  − days: PlanDay[]
+  − muscleGroup: string
+  − items: PlanExerciseItem[]
   − exercisesList: ExerciseOption[]
   − isSubmitting: boolean
   − errors: Record<string, string>
   ﹢ loadData(): Promise<void>
-  ﹢ handleSavePlan(targetStatus: string): Promise<void>
+  ﹢ handleAddExercise(exerciseId: string): void
+  ﹢ addSetToExercise(exerciseIndex: number): void
+  ﹢ removeSetFromExercise(exerciseIndex: number, setIndex: number): void
+  ﹢ updateSetInExercise(exerciseIndex: number, setIndex: number, field: string, value: any): void
+  ﹢ handleSubmitPlan(targetStatus: string): Promise<void>
 }
 
 TrainerLessonPlanCreate *-- PlanBuilder
@@ -53,7 +57,7 @@ class CreateWorkoutPlanDto <<DTO>> {
   ﹢ planName: string
   ﹢ goal: string
   ﹢ durationWeeks: number
-  ﹢ targetStatus?: string
+  ﹢ status?: plan_status_enum
   ﹢ details: CreateWorkoutPlanDetailDto[]
 }
 
@@ -64,6 +68,13 @@ class CreateWorkoutPlanDetailDto <<DTO>> {
   ﹢ targetReps: string
   ﹢ targetWeightKg?: number
   ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
+}
+
+class SetDetailDto <<DTO>> {
+  ﹢ set: number
+  ﹢ reps: string
+  ﹢ weight?: number
 }
 
 class WorkoutPlanDetailResponseDto <<DTO>> {
@@ -80,10 +91,23 @@ class WorkoutPlanFullDetailDto <<DTO>> {
   ﹢ durationWeeks: number
   ﹢ version: number
   ﹢ status: plan_status_enum
+  ﹢ details: WorkoutPlanDetailItemResponseDto[]
+}
+
+class WorkoutPlanDetailItemResponseDto <<DTO>> {
+  ﹢ id: string
+  ﹢ dayOfWeek: number
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
 }
 
 CreateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto
+CreateWorkoutPlanDetailDto *-- SetDetailDto
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
+WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
 
 ' --- RELATIONSHIPS ---
 PlanBuilder ..> WorkoutPlansController : invokes POST /api/workout-plans

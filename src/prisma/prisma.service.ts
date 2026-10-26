@@ -71,6 +71,7 @@ export class PrismaService
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS version INT DEFAULT 1;
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT false;
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'TEMPLATE';
+        ALTER TABLE workout_plan_details ADD COLUMN IF NOT EXISTS set_details JSONB;
       `);
     } catch (error) {
       this.logger.error(`❌ Failed to connect to database: ${error.message}`);
