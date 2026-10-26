@@ -12,6 +12,7 @@ import {
   CustomerBiometricSummaryDto,
   SuggestedDayScheduleDto,
   SuggestedExerciseDto,
+  SuggestedSetDto,
   SuggestedPlanAiResponseDto,
   SuggestedWorkoutPlanDto,
   SuggestPlanAiDto,
@@ -150,6 +151,9 @@ export class TrainerAiPlanService {
       };
     });
 
+    // Trích xuất mục tiêu rèn luyện và tiền sử từ khảo sát thể trạng học viên
+    const extractedGoalInfo = this.extractCustomerGoal(customer);
+
     const biometricSummary: CustomerBiometricSummaryDto = {
       customerId: customer.id,
       fullName: customer.fullName,
@@ -160,6 +164,11 @@ export class TrainerAiPlanService {
       bmi,
       bodyFatPercentage,
       healthNotes: customer.health_notes || undefined,
+      customerGoal: extractedGoalInfo.customerGoal,
+      customerGoalLabel: extractedGoalInfo.customerGoalLabel,
+      rawGoalText: extractedGoalInfo.rawGoalText,
+      targetWeightKg: extractedGoalInfo.targetWeightKg,
+      hasAssessment: extractedGoalInfo.hasAssessment,
       availableDays: availableDaysSummary,
     };
 
@@ -219,7 +228,9 @@ export class TrainerAiPlanService {
       take: 200,
     });
 
-    const goal = dto.goal || WorkoutGoalEnum.FAT_LOSS;
+    // Ưu tiên mục tiêu được chọn bởi HLV nếu có; nếu không có thì tự động dùng mục tiêu từ khảo sát của học viên
+    const goal =
+      dto.goal || extractedGoalInfo.customerGoal || WorkoutGoalEnum.FAT_LOSS;
     const durationWeeks = dto.durationWeeks || 4;
     const daysPerWeek =
       dto.daysPerWeek ||
@@ -282,8 +293,10 @@ Nhiệm vụ: Phân tích sâu sắc hồ sơ sinh trắc học của học viê
 - Tỷ lệ mỡ: ${bodyFatPercentage ? bodyFatPercentage + '%' : 'Chưa có số đo'}
 - Tiền sử chấn thương & bệnh lý: "${customer.health_notes || 'Không ghi nhận chấn thương'}"
 ${availabilityPrompt}
-=== MỤC TIÊU & YÊU CẦU LỘ TRÌNH TỪ HLV ===
-- Mục tiêu: ${goal} (${goalNameVi[goal] || goal})
+=== MỤC TIÊU & YÊU CẦU LỘ TRÌNH TỪ HỌC VIÊN & HLV ===
+- Mục tiêu chính: ${goal} (${goalNameVi[goal] || goal})
+${extractedGoalInfo.rawGoalText ? `- Mục tiêu nguyên bản học viên tự khai: "${extractedGoalInfo.rawGoalText}"` : ''}
+${extractedGoalInfo.targetWeightKg ? `- Cân nặng mục tiêu học viên muốn đạt: ${extractedGoalInfo.targetWeightKg} kg` : ''}
 - Thời lượng lộ trình: ${durationWeeks} tuần
 - Tần suất: ${daysPerWeek} buổi / tuần
 - Vùng ưu tiên: ${dto.focusMuscleGroup || 'Cân đối toàn diện'}
@@ -293,13 +306,17 @@ ${availabilityPrompt}
 ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
 === QUY TẮC BẮT BUỘC KHI PHÂN TÍCH ===
-1. Hãy phân tích kỹ tiền sử chấn thương (đặc biệt khớp gối, cột sống, vai). Đưa ra các cảnh báo an toàn rõ ràng trong safetyCautions.
+1. Hãy phân tích kỹ mục tiêu và tiền sử chấn thương (đặc biệt khớp gối, cột sống, vai). Đưa ra các cảnh báo an toàn rõ ràng trong safetyCautions.
 2. Thiết kế chính xác ${daysPerWeek} buổi tập. ${
           customerAvailableDays.length > 0
             ? `BẮT BUỘC gán dayOfWeek vào danh sách ngày rảnh [${customerAvailableDays.join(', ')}].`
             : ''
-        } Mỗi buổi từ 3 đến 5 bài tập, có sets, reps, mức tạ đề xuất (kg) dựa trên thể trạng học viên, và thời gian nghỉ (giây).
-3. Sử dụng exerciseId có trong danh sách kho bài tập trên nếu phù hợp.
+        } Mỗi buổi từ 3 đến 5 bài tập.
+3. YÊU CẦU ĐẶC BIỆT VỀ CHI TIẾT TỪNG HIỆP TẬP (SET-BY-SET PROGRESSIVE OVERLOAD / PYRAMID TRAINING):
+   Đối với MỖI bài tập, bạn BẮT BUỘC PHẢI lên kế hoạch chi tiết từng hiệp trong mảng "setDetails" (Ví dụ bài chân có bàn chân sau / Squat / Leg Press: Hiệp 1 bao nhiêu cái bao nhiêu ký, Hiệp 2 bao nhiêu cái bao nhiêu ký...).
+   - Nguyên tắc: Mức tạ tăng dần qua từng hiệp (ví dụ: Hiệp 1 = 15 cái x 20kg khởi động, Hiệp 2 = 12 cái x 30kg tăng tải, Hiệp 3 = 10 cái x 38kg hiệp chính, Hiệp 4 = 8 cái x 45kg hiệp nặng nhất).
+   - Nếu bài tập thể trọng Bodyweight (như Plank, Hít đất): weightKg là 0.
+   - Nếu học viên có chấn thương (đau gối, đau lưng): giảm tải tạ an toàn và ghi chú rõ trong note của từng hiệp.
 4. Trả về định dạng JSON thuần túy (JSON Schema):
 {
   "strategy": "string - Phân tích chiến lược cá nhân hóa cho học viên",
@@ -316,10 +333,16 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           "exerciseName": "string",
           "muscleGroup": "string",
           "targetSets": 4,
-          "targetReps": "10-12",
-          "targetWeightKg": 30,
+          "targetReps": "15-12-10-8",
+          "targetWeightKg": 45,
           "restSeconds": 60,
-          "notes": "string hoặc để trống"
+          "notes": "string hoặc để trống",
+          "setDetails": [
+            { "setNumber": 1, "reps": 15, "weightKg": 20, "note": "Khởi động làm quen biên độ khớp" },
+            { "setNumber": 2, "reps": 12, "weightKg": 30, "note": "Tăng tải vừa sức" },
+            { "setNumber": 3, "reps": 10, "weightKg": 40, "note": "Hiệp tải trọng chính" },
+            { "setNumber": 4, "reps": 8, "weightKg": 45, "note": "Hiệp tạ nặng nhất (Top Set)" }
+          ]
         }
       ]
     }
@@ -401,6 +424,21 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
                 (ex.muscleGroup || '').toLowerCase(),
             );
 
+          const setsCount = ex.targetSets || 4;
+          const baseWeight = ex.targetWeightKg || 0;
+          const finalSetDetails =
+            ex.setDetails &&
+            Array.isArray(ex.setDetails) &&
+            ex.setDetails.length > 0
+              ? ex.setDetails
+              : this.generateProgressiveSets(
+                  setsCount,
+                  ex.targetReps || '10-12',
+                  baseWeight,
+                  matched?.muscle_group || ex.muscleGroup || '',
+                  restrictedMuscleGroups,
+                );
+
           return {
             ...ex,
             exerciseId: matched ? matched.id : ex.exerciseId,
@@ -408,6 +446,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
             muscleGroup: matched ? matched.muscle_group : ex.muscleGroup,
             videoUrl: matched?.videoUrl || undefined,
             instruction: matched?.instruction || undefined,
+            setDetails: finalSetDetails,
           };
         }),
       }));
@@ -980,6 +1019,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       };
     });
 
+    const goalInfo = this.extractCustomerGoal(customer);
+
     return {
       customerId: customer.id,
       fullName: customer.fullName,
@@ -992,8 +1033,183 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         ? Number(latestMetric.body_fat_percentage)
         : undefined,
       healthNotes: customer.health_notes || undefined,
+      customerGoal: goalInfo.customerGoal,
+      customerGoalLabel: goalInfo.customerGoalLabel,
+      rawGoalText: goalInfo.rawGoalText,
+      targetWeightKg: goalInfo.targetWeightKg,
+      hasAssessment: goalInfo.hasAssessment,
       availableDays,
     };
+  }
+
+  /**
+   * Helper trích xuất mục tiêu rèn luyện và tiền sử từ khảo sát thể trạng học viên
+   */
+  private extractCustomerGoal(customer: any): {
+    customerGoal: WorkoutGoalEnum;
+    customerGoalLabel: string;
+    rawGoalText?: string;
+    targetWeightKg?: number;
+    hasAssessment: boolean;
+  } {
+    let rawGoalText: string | undefined = undefined;
+    let targetWeightKg: number | undefined = undefined;
+    let hasAssessment = false;
+
+    if (customer.health_notes) {
+      try {
+        const parsed = JSON.parse(customer.health_notes);
+        if (parsed && typeof parsed === 'object') {
+          hasAssessment = true;
+          if (parsed.fitnessGoals?.primaryGoal) {
+            rawGoalText = String(parsed.fitnessGoals.primaryGoal);
+          }
+          if (parsed.fitnessGoals?.targetWeightKg) {
+            targetWeightKg = Number(parsed.fitnessGoals.targetWeightKg);
+          }
+        }
+      } catch {
+        rawGoalText = customer.health_notes;
+      }
+    }
+
+    let goal = WorkoutGoalEnum.GENERAL_FITNESS;
+    const text = (rawGoalText || '').toLowerCase();
+
+    if (
+      text.includes('mỡ') ||
+      text.includes('fat') ||
+      text.includes('giảm cân') ||
+      text.includes('weight loss') ||
+      text.includes('siết') ||
+      text.includes('săn chắc')
+    ) {
+      goal = WorkoutGoalEnum.FAT_LOSS;
+    } else if (
+      text.includes('cơ') ||
+      text.includes('muscle') ||
+      text.includes('hypertrophy') ||
+      text.includes('tăng cân') ||
+      text.includes('xả cơ') ||
+      text.includes('bulk')
+    ) {
+      goal = WorkoutGoalEnum.MUSCLE_GAIN;
+    } else if (
+      text.includes('sức mạnh') ||
+      text.includes('strength') ||
+      text.includes('power') ||
+      text.includes('nặng')
+    ) {
+      goal = WorkoutGoalEnum.STRENGTH;
+    } else if (
+      text.includes('thể lực') ||
+      text.includes('fitness') ||
+      text.includes('endurance') ||
+      text.includes('dẻo dai')
+    ) {
+      goal = WorkoutGoalEnum.GENERAL_FITNESS;
+    } else {
+      // Nếu chưa có khảo sát, suy luận thông minh theo BMI
+      const latestMetric = customer.bodyMetrics?.[0];
+      const bmi = latestMetric?.bmi ? Number(latestMetric.bmi) : 24;
+      if (bmi >= 25.0) {
+        goal = WorkoutGoalEnum.FAT_LOSS;
+      } else if (bmi < 19.0) {
+        goal = WorkoutGoalEnum.MUSCLE_GAIN;
+      } else {
+        goal = WorkoutGoalEnum.FAT_LOSS;
+      }
+    }
+
+    const goalNameVi: Record<WorkoutGoalEnum, string> = {
+      [WorkoutGoalEnum.FAT_LOSS]: 'Giảm Mỡ & Săn Chắc (Fat Loss)',
+      [WorkoutGoalEnum.MUSCLE_GAIN]: 'Tăng Cơ & Phì Đại (Hypertrophy)',
+      [WorkoutGoalEnum.STRENGTH]: 'Tăng Sức Mạnh Cực Đại (Strength)',
+      [WorkoutGoalEnum.GENERAL_FITNESS]:
+        'Thể Lực & Sức Khỏe Toàn Diện (General Fitness)',
+    };
+
+    return {
+      customerGoal: goal,
+      customerGoalLabel: goalNameVi[goal],
+      rawGoalText,
+      targetWeightKg,
+      hasAssessment,
+    };
+  }
+
+  /**
+   * Sinh cấu trúc chi tiết từng hiệp (Progressive Overload / Pyramid System)
+   * Hiệp 1 bao nhiêu cái bao nhiêu ký, Hiệp 2 bao nhiêu cái bao nhiêu ký...
+   */
+  private generateProgressiveSets(
+    sets: number,
+    _repsRange: string,
+    topWeightKg: number,
+    muscleGroup: string,
+    restricted: Set<string>,
+  ): SuggestedSetDto[] {
+    const isBodyweight =
+      topWeightKg <= 0 ||
+      muscleGroup.toLowerCase().includes('bụng') ||
+      muscleGroup.toLowerCase().includes('core');
+    const result: SuggestedSetDto[] = [];
+    const count = Math.max(1, sets || 3);
+
+    // Dải tỷ lệ tăng tạ theo mô hình Kim tự tháp thể hình chuẩn
+    const percentages = [0.5, 0.7, 0.85, 1.0, 1.05];
+    const repsProgression = [15, 12, 10, 8, 6];
+
+    for (let i = 1; i <= count; i++) {
+      let reps: number | string = 10;
+      let weight = 0;
+      let note: string | undefined = undefined;
+
+      if (isBodyweight) {
+        weight = 0;
+        reps =
+          count === 3
+            ? [15, 12, 12][i - 1] || 12
+            : [15, 12, 10, 10][i - 1] || 10;
+        note =
+          i === 1
+            ? 'Khởi động làm quen biên độ'
+            : i === count
+              ? 'Hiệp cuối gồng tối đa'
+              : 'Hiệp chính duy trì form chuẩn';
+      } else {
+        const pct = percentages[i - 1] || 1.0;
+        weight = Math.max(5, Math.round((topWeightKg * pct) / 2.5) * 2.5);
+        reps = repsProgression[i - 1] || 8;
+        if (i === 1) {
+          note = 'Khởi động làm quen khớp & cảm nhận cơ';
+        } else if (i === 2) {
+          note = 'Tăng tải làm nóng khối cơ (Feeder Set)';
+        } else if (i === count) {
+          note = 'Hiệp tạ nặng nhất (Top Working Set)';
+        } else {
+          note = `Hiệp tải trọng chính ${i - 1}`;
+        }
+      }
+
+      if (
+        restricted.has('HEAVY_KNEE') &&
+        (muscleGroup.toLowerCase().includes('chân') ||
+          muscleGroup.toLowerCase().includes('đùi'))
+      ) {
+        weight = Math.min(weight, Math.max(10, Math.round(topWeightKg * 0.5)));
+        note = `${note ? note + ' • ' : ''}Giảm tạ an toàn bảo vệ gối`;
+      }
+
+      result.push({
+        setNumber: i,
+        reps,
+        weightKg: weight,
+        note,
+      });
+    }
+
+    return result;
   }
 
   private filterExercises(
@@ -1051,6 +1267,14 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           notes = '⚠️ Điều chỉnh: Giảm tạ an toàn do tiền sử khớp gối, tập trung cảm nhận cơ.';
         }
 
+        const setDetails = this.generateProgressiveSets(
+          sets,
+          reps,
+          actualWeight,
+          ex.muscle_group || '',
+          restricted,
+        );
+
         return {
           exerciseId: ex.id,
           exerciseName: ex.name,
@@ -1062,6 +1286,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           notes,
           videoUrl: ex.videoUrl || undefined,
           instruction: ex.instruction || undefined,
+          setDetails,
         };
       });
   }

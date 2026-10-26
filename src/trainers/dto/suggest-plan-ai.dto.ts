@@ -84,6 +84,31 @@ export class SuggestPlanAiDto {
   customNotes?: string;
 }
 
+export class SuggestedSetDto {
+  @ApiProperty({ description: 'Hiệp số (1, 2, 3...)', example: 1 })
+  setNumber: number;
+
+  @ApiProperty({
+    description: 'Số lần lặp đề xuất cho hiệp này (Reps)',
+    example: 12,
+  })
+  reps: number | string;
+
+  @ApiProperty({
+    description:
+      'Mức tạ đề xuất cho hiệp này (kg). Đặt bằng 0 nếu là bài tập thể trọng Bodyweight',
+    example: 30,
+  })
+  weightKg: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Ghi chú kỹ thuật hoặc vai trò hiệp (Khởi động, Tăng tải, Hiệp chính...)',
+    example: 'Khởi động làm quen biên độ khớp',
+  })
+  note?: string;
+}
+
 export class SuggestedExerciseDto {
   @ApiProperty({ description: 'Mã định danh bài tập trong kho OmniGym' })
   exerciseId: string;
@@ -121,6 +146,13 @@ export class SuggestedExerciseDto {
 
   @ApiPropertyOptional({ description: 'Hướng dẫn kỹ thuật chi tiết bài tập' })
   instruction?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Chi tiết từng hiệp tập (Progressive Overload / Pyramid Sets: Hiệp 1 bao nhiêu cái bao nhiêu kg, Hiệp 2...)',
+    type: [SuggestedSetDto],
+  })
+  setDetails?: SuggestedSetDto[];
 }
 
 export class SuggestedDayScheduleDto {
@@ -171,6 +203,32 @@ export class CustomerBiometricSummaryDto {
 
   @ApiPropertyOptional()
   healthNotes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mục tiêu rèn luyện tự động trích xuất từ khảo sát học viên',
+    enum: WorkoutGoalEnum,
+  })
+  customerGoal?: WorkoutGoalEnum;
+
+  @ApiPropertyOptional({
+    description: 'Tên mục tiêu tiếng Việt hiển thị trên giao diện',
+  })
+  customerGoalLabel?: string;
+
+  @ApiPropertyOptional({
+    description: 'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
+  })
+  rawGoalText?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cân nặng mục tiêu kỳ vọng đạt được (kg)',
+  })
+  targetWeightKg?: number;
+
+  @ApiPropertyOptional({
+    description: 'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
+  })
+  hasAssessment?: boolean;
 
   @ApiPropertyOptional({
     description: 'Danh sách các ngày rảnh trong tuần của học viên',
