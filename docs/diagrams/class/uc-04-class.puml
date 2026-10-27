@@ -7,51 +7,45 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- ROUTERS ---
-class PackagesRouter <<Router>> {
-    -_packagesController: PackagesController
-    +getPackageDetail(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    -_packagesService: PackagesService
-    +getPackageDetail(id: string): Promise<PackageDetailResponseDto>
+    −_packagesService: PackagesService
+    ﹢getPackageDetail(id: string): Promise<PackageDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    -_packageRepository: PackageRepository
-    -_logger: Logger
-    +getPackageById(id: string): Promise<PackageDetailResponseDto | null>
-    -formatDuration(days: number): string
+    −_packageRepository: PackageRepository
+    −_logger: Logger
+    ﹢getPackageById(id: string): Promise<PackageDetailResponseDto | null>
+    −formatDuration(days: number): string
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findUnique(id: string): Promise<object | null>
+    −_prisma: PrismaService
+    ﹢findUnique(id: string): Promise<object | null>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class PackageDetailResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +type: package_type_enum
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-    +isActive: boolean
-    +durationDisplay?: string
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
-    +termsAndPolicies?: PackagePolicyItemDto[]
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢durationDisplay?: string
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢termsAndPolicies?: PackagePolicyItemDto[]
 }
 
 class PackagePolicyItemDto <<DTO>> {
-    +title: string
-    +content: string
+    ﹢title: string
+    ﹢content: string
 }
 
 ' --- ENUMS ---
@@ -61,11 +55,9 @@ enum package_type_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-PackagesRouter --> PackagesController : invokes
 PackagesController --> PackagesService : delegates
 PackagesService --> PackageRepository : queries data
 
-PackagesRouter ..> PackageDetailResponseDto
 PackagesController ..> PackageDetailResponseDto
 PackagesService ..> PackageDetailResponseDto
 

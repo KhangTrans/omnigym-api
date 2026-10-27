@@ -1,169 +1,107 @@
-@startuml uc_28_sequence
+@startuml
 title UC-28: View Exercise Guides/Videos
 
 actor "Customer" as User
 participant "ClientExercisesPage" as Boundary
 participant "ExerciseDetailModal" as Modal
-participant "ExercisesRouter" as Router
-participant "JwtAuthGuard\n& RolesGuard" as Guard
-participant "ParseUUIDPipe" as Pipe
-participant "ExerciseQueryDto" as DTO
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
 participant ":ExerciseRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
 == 1. Tra cứu & Lọc Danh mục Bài tập ==
 
-User -> Boundary : 1. Truy cập Thư viện bài tập & chọn bộ lọc
+User -> Boundary : 1. Access Exercise Library & Select Filter
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/exercises (params + Bearer JWT)
-activate Router
+Boundary -> Boundary : 2. Set loading state & reset grid
 
-Router -> Guard : 3. Xác thực Token & Phân quyền (RolesGuard)
-activate Guard
-alt Token không hợp lệ hoặc thuộc vai trò STAFF
-    Guard --> Router : 3.1. 401 Unauthorized / 403 Forbidden
-    Router --> Boundary : 3.2. Chặn truy cập
-    Boundary --> User : 3.3. Thông báo từ chối quyền truy cập
-end
-Guard --> Router : 3.4. Token & Role hợp lệ (CUSTOMER/TRAINER/MANAGER/ADMIN)
-deactivate Guard
-
-Router -> DTO : 4. new ExerciseQueryDto(params)
-activate DTO
-DTO -> DTO : 5. validate()
-activate DTO
-deactivate DTO
-
-opt Dữ liệu truy vấn không hợp lệ
-    DTO --> Router : 5.1. Trả về danh sách lỗi kiểm tra
-    Router --> Boundary : 5.2. 400 Bad Request
-    Boundary --> User : 5.3. Hiển thị thông báo tham số không hợp lệ
-end
-
-DTO --> Router : 6. Trả về DTO hợp lệ
-deactivate DTO
-
-Router -> Controller : 7. getExercises(queryDto, currentUser)
+Boundary -> Controller : 3. GET /api/exercises
 activate Controller
 
-Controller -> Service : 8. getExercises(queryDto, currentUser)
+Controller -> Service : 4. getExercises(queryDto, currentUser)
 activate Service
 
-Service -> Service : 9. Kiểm soát phạm vi dữ liệu (Data Access Control)\n- CUSTOMER/MANAGER/ADMIN: ép isCustom = false (chỉ xem bài tập chuẩn)\n- TRAINER: bài tập chuẩn HOẶC bài riêng của chính Trainer
-activate Service
-deactivate Service
-
-Service -> Service : 10. Xây dựng điều kiện lọc (whereClause) & Phân trang
+Service -> Service : 5. Data Access Control & Filter (isCustom = false for Customer)
 activate Service
 deactivate Service
 
-Service -> Repo : 11. findMany(where, skip, take) & count(where)
+Service -> Repo : 6. findMany(where, skip, take) & count(where)
 activate Repo
 
-Repo -> DB : 12. Execute COUNT & SELECT Query (bảng exercises)
+Repo -> DB : 7. Execute COUNT & SELECT Query (exercises)
 activate DB
-DB --> Repo : 13. Return Result
+
+DB --> Repo : 8. Return Result
 deactivate DB
 
-Repo --> Service : 14. Trả về danh sách bài tập & Tổng số bản ghi
-deactivate Repo
+alt [Exercise Not Found]
+    Repo --> Service : 8.1. Return Empty Result
+    deactivate Repo
+    Service --> Controller : 8.1.1. Return Empty ExerciseListResponseDto
+    deactivate Service
+    Controller --> Boundary : 8.1.2. Return 200 OK (Empty List)
+    deactivate Controller
+    Boundary --> User : 8.1.3. Display Empty State Message
+    deactivate Boundary
 
-Service -> Service : 15. Tính toán siêu dữ liệu phân trang (totalPages, standardCount, withVideoCount)
-activate Service
-deactivate Service
-
-alt Không tìm thấy bài tập phù hợp
-    Service --> Controller : 16. Trả về mảng rỗng (data: [], total: 0)
-    Controller --> Router : 17. 200 OK (Danh sách bài tập rỗng)
-    Router --> Boundary : 18. Chuyển tiếp phản hồi HTTP 200 OK
-    Boundary --> User : 19. Hiển thị trạng thái rỗng "Không tìm thấy bài tập phù hợp"
-else Có bài tập thỏa mãn điều kiện
-    Service --> Controller : 20. Trả về ExerciseListResponse (data, total, totalPages, metrics)
-    Controller --> Router : 21. 200 OK (ExerciseListResponse)
-    Router --> Boundary : 22. Chuyển tiếp phản hồi dữ liệu JSON
-    Boundary --> User : 23. Hiển thị lưới thẻ bài tập (Exercise Cards) & Phân trang
+else [Exercises Exist]
+    Repo --> Service : 8.2. Return Exercise List & Total Count
+    deactivate Repo
+    Service --> Controller : 8.2.1. Return ExerciseListResponseDto
+    deactivate Service
+    Controller --> Boundary : 8.2.2. Return 200 OK
+    deactivate Controller
+    Boundary --> User : 8.2.3. Render Exercise Cards Grid & Pagination
+    deactivate Boundary
+    deactivate User
 end
 
-deactivate Service
-deactivate Controller
-deactivate Router
-deactivate Boundary
-deactivate User
+== 2. Xem Chi tiết Kỹ thuật & Video Bài tập ==
 
-== 2. Xem Chi tiết Kỹ thuật & Video Thị phạm Bài tập (Modal) ==
-
-User -> Boundary : 24. Nhấp vào thẻ bài tập
+User -> Boundary : 9. Click Exercise Card
 activate User
 activate Boundary
 
-Boundary -> Modal : 25. Mở ExerciseDetailModal(exercise)
+Boundary -> Modal : 10. Open ExerciseDetailModal(id)
 activate Modal
 
-alt Modal hiển thị dữ liệu bài tập đã có
-    Modal -> Modal : 26. Phân tách hướng dẫn kỹ thuật (Tư thế, Nhịp thở, Lỗi sai)
-    activate Modal
-    deactivate Modal
-    alt Bài tập có video thị phạm hợp lệ
-        Modal --> User : 27. Trình chiếu Video CDN chuẩn & Hướng dẫn kỹ thuật
-    else Video lỗi kết nối hoặc chưa có video
-        Modal --> User : 28. Hiển thị thông báo thân thiện và hướng dẫn kỹ thuật văn bản
-    end
-else Cần nạp chi tiết bổ sung qua API
-    Modal -> Router : 29. GET /api/exercises/:id (Bearer JWT)
-    activate Router
-    Router -> Guard : 30. Xác thực & Phân quyền
-    activate Guard
-    Guard --> Router : 30.1. Hợp lệ
-    deactivate Guard
+Modal -> Controller : 11. GET /api/exercises/:id
+activate Controller
 
-    Router -> Pipe : 31. transform(id)
-    activate Pipe
-    alt ID không đúng định dạng UUID
-        Pipe --> Router : 31.1. ParseUUIDPipe validation failed
-        Router --> Modal : 31.2. 400 Bad Request
-        Modal --> User : 31.3. Báo lỗi định dạng mã bài tập không hợp lệ
-    end
-    Pipe --> Router : 31.4. Valid UUID
-    deactivate Pipe
+Controller -> Service : 12. getExerciseById(id, currentUser)
+activate Service
 
-    Router -> Controller : 32. getExerciseById(id, currentUser)
-    activate Controller
-    Controller -> Service : 33. getExerciseById(id, currentUser)
-    activate Service
+Service -> Repo : 13. findUnique(id)
+activate Repo
 
-    Service -> Repo : 34. findUnique(id)
-    activate Repo
-    Repo -> DB : 35. Execute SELECT Query by Primary Key (id)
-    activate DB
-    DB --> Repo : 36. Return Result
-    deactivate DB
-    Repo --> Service : 37. Trả về bản ghi bài tập
+Repo -> DB : 14. Execute SELECT Query
+activate DB
+
+DB --> Repo : 15. Return Result
+deactivate DB
+
+alt [Exercise Not Found]
+    Repo --> Service : 15.1. Return Null
     deactivate Repo
-
-    alt Bài tập không tồn tại HOẶC (isCustom == true VÀ không phải tác giả Trainer)
-        Service --> Controller : 38. Ném NotFoundException (404)
-        Controller --> Router : 39. 404 Not Found
-        Router --> Modal : 40. Báo lỗi không tìm thấy bài tập
-        Modal --> User : 41. Hiển thị thông báo bài tập không tồn tại
-    else Bài tập chuẩn hệ thống HOẶC bài tập tùy chỉnh do chính Trainer tạo
-        Service --> Controller : 42. Trả về chi tiết bài tập (Exercise)
-        Controller --> Router : 43. 200 OK (Exercise Detail)
-        Router --> Modal : 44. Chuyển tiếp dữ liệu bài tập
-        Modal --> User : 45. Hiển thị video và toàn văn kỹ thuật trên Modal
-    end
+    Service --> Controller : 15.1.1. Throw NotFoundException
     deactivate Service
+    Controller --> Modal : 15.1.2. Return 404 Not Found
     deactivate Controller
-    deactivate Router
+    Modal --> User : 15.1.3. Display Exercise Not Found Alert
+    deactivate Modal
+
+else [Exercise Exists]
+    Repo --> Service : 15.2. Return Exercise Record
+    deactivate Repo
+    Service --> Controller : 15.2.1. Return ExerciseItemDto
+    deactivate Service
+    Controller --> Modal : 15.2.2. Return 200 OK
+    deactivate Controller
+    Modal --> User : 15.2.3. Render Technical Instructions & CDN Video Player
+    deactivate Modal
+    deactivate Boundary
+    deactivate User
 end
-
-User -> Modal : 46. Nhấp "Đóng cửa sổ"
-Modal --> Boundary : 47. Đóng Modal, giữ nguyên ngữ cảnh danh mục/buổi tập
-deactivate Modal
-deactivate Boundary
-deactivate User
-
 @enduml

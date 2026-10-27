@@ -7,55 +7,49 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -_trainersController: TrainersController
-    +getPublicTrainers(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -_trainersService: TrainersService
-    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    −_trainersService: TrainersService
+    ﹢getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -_trainerRepository: TrainerRepository
-    -_logger: Logger
-    +getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
-    -maskPhone(phone?: string | null): string
+    −_trainerRepository: TrainerRepository
+    −_logger: Logger
+    ﹢getPublicTrainers(query: TrainerQueryDto): Promise<PublicTrainerResponseDto[]>
+    −maskPhone(phone?: string | null): string
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findMany(whereClause: object, orderBy: object): Promise<object[]>
+    −_prisma: PrismaService
+    ﹢findMany(whereClause: object, orderBy: object): Promise<object[]>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class TrainerQueryDto <<DTO>> {
-    search?: string
-    specialization?: string
-    sortBy?: TrainerSortBy
-    sortOrder?: SortOrder
+    ﹢search?: string
+    ﹢specialization?: string
+    ﹢sortBy?: TrainerSortBy
+    ﹢sortOrder?: SortOrder
 }
 
 class PublicTrainerResponseDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +avatarUrl?: string
-    +specialization: string
-    +experienceYears: number
-    +ratingAvg: number
-    +totalReviews: number
-    +bio?: string
-    +verifiedCertificates: PublicTrainerCertificateDto[]
+    ﹢id: string
+    ﹢fullName: string
+    ﹢avatarUrl?: string
+    ﹢specialization: string
+    ﹢experienceYears: number
+    ﹢ratingAvg: number
+    ﹢totalReviews: number
+    ﹢bio?: string
+    ﹢verifiedCertificates: PublicTrainerCertificateDto[]
 }
 
 class PublicTrainerCertificateDto <<DTO>> {
-    +name: string
-    +issuingOrg: string
+    ﹢name: string
+    ﹢issuingOrg: string
 }
 
 ' --- ENUMS ---
@@ -71,12 +65,9 @@ enum SortOrder <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-TrainersRouter --> TrainersController : invokes
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries data
 
-TrainersRouter ..> TrainerQueryDto
-TrainersRouter ..> PublicTrainerResponseDto
 TrainersController ..> TrainerQueryDto
 TrainersController ..> PublicTrainerResponseDto
 TrainersService ..> TrainerQueryDto
