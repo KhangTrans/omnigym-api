@@ -68,3 +68,14 @@ Cửa sổ xem chi tiết được thiết kế đồng bộ 100% theo phong cá
 | `data.currentShift` | String | Ca trực làm việc tiêu chuẩn |
 | `data.checkInCount` | Integer | Số lượt điểm danh đã ghi nhận |
 
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-080, BR-082, BR-083
+
+- **BR-080 (Manager Assignment):** Admin phân quyền cho Quản lý phòng gym; mỗi người dùng chỉ được truy cập và thực hiện các chức năng phù hợp với quyền hạn được cấp.
+
+- **BR-082 (User Administration):** Admin có toàn quyền tra cứu, tìm kiếm, kiểm tra và trích xuất dữ liệu người dùng của mọi vai trò trên toàn hệ thống phòng gym.
+
+- **BR-083 (Data Privacy (GDPR)):** Việc kết xuất dữ liệu hội viên phải tuân thủ bảo mật dữ liệu; mật khẩu và thông tin thẻ thanh toán bắt buộc phải bị che/xóa.

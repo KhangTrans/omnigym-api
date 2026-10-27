@@ -88,3 +88,13 @@ Giao diện cửa sổ nổi (Modal Popup) căn giữa màn hình với nền m�
 | `data.scope` | String | Phạm vi phụ trách ("Vận hành chung, nhân sự và tài chính") |
 | `data.status` | Enum | Trạng thái hoạt động tài khoản (`ACTIVE`, `LOCKED`, `UNVERIFIED`) |
 | `data.createdAt` | Date | Thời gian tạo tài khoản |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-082, BR-083
+
+- **BR-082 (User Administration):** Admin có toàn quyền tra cứu, tìm kiếm, kiểm tra và trích xuất dữ liệu người dùng của mọi vai trò trên toàn hệ thống phòng gym.
+
+- **BR-083 (Data Privacy (GDPR)):** Việc kết xuất dữ liệu hội viên phải tuân thủ bảo mật dữ liệu; mật khẩu và thông tin thẻ thanh toán bắt buộc phải bị che/xóa.

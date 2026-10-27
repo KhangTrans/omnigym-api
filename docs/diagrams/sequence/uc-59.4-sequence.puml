@@ -1,85 +1,53 @@
-@startuml
+@startuml uc_59_4_sequence
 title UC-59.4: View Manager Detail
 
-actor "Admin (SystemAdmin)" as Actor
-participant "ManagerDetailModal\n(/admin/managers)" as Boundary
-participant "ManagersRouter\n(/api/managers)" as Router
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Admin" as User
+participant "ManagerDetailModal" as Boundary
 participant "ManagersController" as Controller
 participant "ManagersService" as Service
-participant "PrismaService" as Prisma
-database "Database\n(PostgreSQL)" as DB
+participant ":ManagerRepository" as Repo
+database "Database" as DB
 
-Actor -> Boundary : 1. Bấm vào tên quản lý hoặc nhấn nút "Chi tiết" tại danh sách
-activate Actor
+User -> Boundary : 1. Click Detail Icon on Manager Row
+activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/managers/:id\n[Authorization: Bearer <token>]
-activate Router
+Boundary -> Controller : 2. GET /api/managers/:id
+activate Controller
 
-Router -> JwtGuard : 3. Xác thực JWT Access Token
-activate JwtGuard
+Controller -> Service : 3. getManagerDetail(id)
+activate Service
 
-alt Token không hợp lệ / Hết hạn [EX-02]
-    JwtGuard --> Router : 3.1. Ném lỗi 401 Unauthorized
-    Router --> Boundary : 3.2. Phản hồi HTTP 401
-    Boundary --> Actor : 3.3. Thông báo phiên hết hạn & Chuyển hướng /login
-else Token hợp lệ
-    JwtGuard --> Router : 3.4. Xác thực thành công
-    deactivate JwtGuard
+Service -> Repo : 4. findManagerDetailById(id)
+activate Repo
+Repo -> DB : 4.1. Execute SELECT (Manager, Account)
+activate DB
+DB --> Repo : 4.2. Return Result
+deactivate DB
+Repo --> Service : 4.3. Return Manager Detail Record / Null
+deactivate Repo
 
-    Router -> RolesGuard : 4. Kiểm tra quyền hạn vai trò (Role Check)
-    activate RolesGuard
+alt Manager Not Found
+    Service --> Controller : 4.4. Throw NotFoundException
+    Controller --> Boundary : 4.5. Return 404 Not Found
+    Boundary --> User : 4.6. Display Not Found Alert
 
-    alt Vai trò không hợp lệ [EX-02]
-        RolesGuard --> Router : 4.1. Ném lỗi 403 Forbidden
-        Router --> Boundary : 4.2. Phản hồi HTTP 403
-        Boundary --> Actor : 4.3. Hiển thị thông báo "Bạn không có quyền thực hiện"
-    else Vai trò hợp lệ (SYSTEM_ADMIN / ADMIN / MANAGER)
-        RolesGuard --> Router : 4.4. Cấp quyền truy cập
-        deactivate RolesGuard
+else Manager Exists
+    Service -> Service : 5. Map Entity to ManagerDetailResponseDto
+    activate Service
+    deactivate Service
 
-        Router -> Controller : 5. getManagerDetail(id)
-        activate Controller
+    Service --> Controller : 6. Return ManagerDetailResponseDto
+    deactivate Service
+    Controller --> Boundary : 7. Return 200 OK
+    deactivate Controller
 
-        Controller -> Service : 6. getManagerDetail(id)
-        activate Service
-
-        Service -> Prisma : 7. Truy vấn hồ sơ tài khoản và quản lý theo id
-        activate Prisma
-        Prisma -> DB : 7.1. SELECT * FROM managers m INNER JOIN accounts a ON m.mgr_id = a.acc_id WHERE m.mgr_id = $1
-        activate DB
-        DB --> Prisma : 7.2. Kết quả bản ghi
-        deactivate DB
-        Prisma --> Service : 7.3. Đối tượng Manager hoặc null
-        deactivate Prisma
-
-        alt Không tìm thấy tài khoản quản lý [EX-01]
-            Service --> Controller : 7.4. Ném lỗi 404 Not Found
-            Controller --> Router : 7.5. Phản hồi HTTP 404
-            Router --> Boundary : 7.6. Hiển thị thông báo "Không tìm thấy tài khoản quản lý"
-            Boundary --> Actor : 7.7. Đóng modal và tải lại danh sách
-        else Tìm thấy hồ sơ quản lý
-            Service --> Controller : 8. Trả về ManagerDetailResponseDto (loại bỏ passwordHash)
-            deactivate Service
-
-            Controller --> Router : 9. Phản hồi HTTP 200 OK
-            deactivate Controller
-
-            Router --> Boundary : 10. Dữ liệu chi tiết quản lý (fullName, managerCode, email, phone, gender, dob, hometown, status, scope)
-            deactivate Router
-
-            Boundary --> Actor : 11. Hiển thị toàn bộ thông tin chi tiết trên modal
-        end
-    end
+    Boundary --> User : 8. Render Manager Detail Modal with Profile Info
+    deactivate Boundary
+    deactivate User
 end
-
-opt Chuyển sang chỉnh sửa thông tin (Edit Action)
-    Actor -> Boundary : A.1. Nhấn nút "Chỉnh sửa thông tin"
-    Boundary --> Actor : A.2. Đóng modal chi tiết và mở trực tiếp UpdateManagerModal
-end
-
-deactivate Boundary
-deactivate Actor
 @enduml

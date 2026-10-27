@@ -7,13 +7,12 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import {
   SetAvailabilityDto,
-  AvailabilitySlotDto,
 } from './dto/set-availability.dto';
 import {
   CustomerAvailabilityListResponseDto,
   AvailabilitySlotResponseDto,
 } from './dto/availability-response.dto';
-import { session_status_enum } from '@prisma/client';
+import { session_status_enum, customer_package_status_enum, package_type_enum } from '@prisma/client';
 
 const DAY_LABELS: Record<number, string> = {
   2: 'Thứ 2',
@@ -42,6 +41,44 @@ export class CustomerAvailabilitiesService {
   private readonly logger = new Logger(CustomerAvailabilitiesService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Tra cứu gói PT đang có hiệu lực của hội viên:
+   * - Trạng thái: ACTIVE
+   * - Còn buổi tập: remaining_sessions > 0
+   * - Chưa hết hạn: end_date >= today
+   * - Là gói PT hoặc có huấn luyện viên được phân công
+   */
+  async getActivePtPackage(customerId: string) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    return this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customerId,
+        status: customer_package_status_enum.ACTIVE,
+        remaining_sessions: { gt: 0 },
+        end_date: { gte: today },
+        OR: [
+          { packages: { type: package_type_enum.PT } },
+          { trn_id: { not: null } },
+        ],
+      },
+      include: {
+        packages: {
+          select: { name: true, type: true },
+        },
+        trainers: {
+          include: {
+            accounts: { select: { phone: true, avatarUrl: true } },
+          },
+        },
+      },
+      orderBy: {
+        end_date: "desc",
+      },
+    });
+  }
 
   /**
    * Chuyển đổi chuỗi "HH:mm" thành số phút trong ngày để so sánh
@@ -107,12 +144,45 @@ export class CustomerAvailabilitiesService {
       isActive: item.is_active,
     }));
 
+    // Kiểm tra gói PT đang active và trạng thái khóa lịch rảnh
+    const activePtPackage = await this.getActivePtPackage(customerId);
+    const hasExistingSlots = data.length > 0;
+    const isLocked = Boolean(activePtPackage && hasExistingSlots);
+
+    let lockReason: string | null = null;
+    let activePackageSummary: any = null;
+
+    if (activePtPackage) {
+      const pkgName = activePtPackage.packages?.name || "Gói Huấn luyện viên";
+      const trainerName =
+        activePtPackage.trainers?.fullName ||
+        "Huấn luyện viên";
+      const endDateStr = activePtPackage.end_date.toLocaleDateString("vi-VN");
+
+      activePackageSummary = {
+        cpkgId: activePtPackage.cpkg_id,
+        packageName: pkgName,
+        trainerName,
+        totalSessions: activePtPackage.total_sessions,
+        remainingSessions: activePtPackage.remaining_sessions,
+        startDate: activePtPackage.start_date.toISOString().slice(0, 10),
+        endDate: activePtPackage.end_date.toISOString().slice(0, 10),
+      };
+
+      if (isLocked) {
+        lockReason = `Bạn đang trong thời hạn gói tập PT "${pkgName}" cùng ${trainerName} (còn ${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} buổi, hạn dùng đến ${endDateStr}). Để tránh xung đột với lịch dạy của Huấn luyện viên và đảm bảo không bị mất slot tập, bạn không thể thay đổi lịch rảnh trong khi gói tập còn hiệu lực. Lịch rảnh sẽ được mở khóa lại khi gói tập này hết hạn.`;
+      }
+    }
+
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách khung giờ rảnh thành công.',
+      message: "Truy xuất danh sách khung giờ rảnh thành công.",
       data,
       totalSlots: data.length,
       maxAllowedSlots: 56,
+      canEdit: !isLocked,
+      lockReason,
+      activePackage: activePackageSummary,
     };
   }
 
@@ -158,6 +228,26 @@ export class CustomerAvailabilitiesService {
     if (!isAssessmentCompleted) {
       throw new BadRequestException(
         'Theo tiêu chuẩn an toàn y tế thể thao, hội viên bắt buộc phải hoàn thành khảo sát thể trạng ban đầu trước khi thiết lập lịch rảnh cùng Huấn luyện viên.',
+      );
+    }
+
+    // 1.1. Quy tắc nghiệp vụ: Khóa thay đổi lịch rảnh khi gói tập PT còn hiệu lực
+    const currentSlotsCount = await this.prisma.customerAvailability.count({
+      where: { customerId, is_active: true },
+    });
+
+    const activePtPackage = await this.getActivePtPackage(customerId);
+
+    // Nếu học viên ĐÃ CÓ lịch rảnh và gói PT đang ACTIVE thì CHẶN TUYỆT ĐỐI không cho sửa / xóa / thay đổi
+    if (activePtPackage && currentSlotsCount > 0) {
+      const pkgName = activePtPackage.packages?.name || "Gói Huấn luyện viên";
+      const trainerName =
+        activePtPackage.trainers?.fullName ||
+        "Huấn luyện viên";
+      const endDateStr = activePtPackage.end_date.toLocaleDateString("vi-VN");
+
+      throw new BadRequestException(
+        `Không thể thay đổi lịch rảnh: Bạn đang trong thời hạn gói tập PT "${pkgName}" cùng ${trainerName} (còn ${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} buổi, hạn đến ${endDateStr}). Việc thay đổi lịch rảnh sẽ gây xung đột với lịch dạy của Huấn luyện viên và khiến không có ngày để book slot. Lịch rảnh chỉ có thể được cập nhật lại sau khi gói PT hết hạn.`,
       );
     }
 

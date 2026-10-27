@@ -1,0 +1,71 @@
+@startuml uc_10_sequence
+title UC-10: View Gym Reviews List
+
+actor "Customer / Guest" as User
+participant "GymReviewsTab" as Boundary
+participant "GymInfoController" as Controller
+participant "GymReviewQueryDto" as DTO
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Đánh giá" Tab & Filter/Search\n(GymReviewQueryDto)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/gym-info/reviews?page=1&limit=10&rating=5
+activate Controller
+
+Controller -> DTO : 3. new GymReviewQueryDto(query)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Toast
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getGymReviews(GymReviewQueryDto)
+activate Service
+
+Service -> Repo : 7. findManyAndCount(where, skip, limit) &\nfindAllRatings()
+activate Repo
+Repo -> DB : 8. Execute SELECT Query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 10.1. Return Reviews, Count & Ratings
+    Service -> Service : 10.1.1. Calculate Average Rating &\nStar Distribution
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 10.1.2. Return GymReviewsResponseDto
+    deactivate Service
+    Controller --> Boundary : 10.1.3. Return 200 OK
+    deactivate Controller
+    Boundary --> User : 10.1.4. Render Review Cards, Star Distribution\n& Rating Summary
+    deactivate Boundary
+    deactivate User
+
+else Execute Failed
+    Repo --> Service : 10.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 10.2.1. Throw InternalServerErrorException
+    deactivate Service
+    Controller --> Boundary : 10.2.2. Return 500 Internal Server Error
+    deactivate Controller
+    Boundary --> User : 10.2.4. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

@@ -84,6 +84,31 @@ export class SuggestPlanAiDto {
   customNotes?: string;
 }
 
+export class SuggestedSetDto {
+  @ApiProperty({ description: 'Hiệp số (1, 2, 3...)', example: 1 })
+  setNumber: number;
+
+  @ApiProperty({
+    description: 'Số lần lặp đề xuất cho hiệp này (Reps)',
+    example: 12,
+  })
+  reps: number | string;
+
+  @ApiProperty({
+    description:
+      'Mức tạ đề xuất cho hiệp này (kg). Đặt bằng 0 nếu là bài tập thể trọng Bodyweight',
+    example: 30,
+  })
+  weightKg: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Ghi chú kỹ thuật hoặc vai trò hiệp (Khởi động, Tăng tải, Hiệp chính...)',
+    example: 'Khởi động làm quen biên độ khớp',
+  })
+  note?: string;
+}
+
 export class SuggestedExerciseDto {
   @ApiProperty({ description: 'Mã định danh bài tập trong kho OmniGym' })
   exerciseId: string;
@@ -121,6 +146,13 @@ export class SuggestedExerciseDto {
 
   @ApiPropertyOptional({ description: 'Hướng dẫn kỹ thuật chi tiết bài tập' })
   instruction?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Chi tiết từng hiệp tập (Progressive Overload / Pyramid Sets: Hiệp 1 bao nhiêu cái bao nhiêu kg, Hiệp 2...)',
+    type: [SuggestedSetDto],
+  })
+  setDetails?: SuggestedSetDto[];
 }
 
 export class SuggestedDayScheduleDto {
@@ -142,6 +174,38 @@ export class SuggestedDayScheduleDto {
     type: [SuggestedExerciseDto],
   })
   exercises: SuggestedExerciseDto[];
+}
+
+export class CustomerActivePackageDto {
+  @ApiProperty({ description: 'Mã đăng ký gói của học viên' })
+  cpkgId: string;
+
+  @ApiProperty({ description: 'Tên gói tập' })
+  packageName: string;
+
+  @ApiProperty({ description: 'Loại gói (PT hoặc MEMBERSHIP)' })
+  packageType: string;
+
+  @ApiProperty({ description: 'Tổng số ngày hiệu lực của gói' })
+  durationDays: number;
+
+  @ApiProperty({ description: 'Tổng số buổi tập trong gói' })
+  totalSessions: number;
+
+  @ApiProperty({ description: 'Số buổi tập còn lại' })
+  remainingSessions: number;
+
+  @ApiProperty({ description: 'Số tuần tính toán dựa theo gói mua' })
+  packageWeeks: number;
+
+  @ApiProperty({ description: 'Trạng thái gói' })
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Ngày bắt đầu gói' })
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'Ngày kết thúc gói' })
+  endDate?: string;
 }
 
 export class CustomerBiometricSummaryDto {
@@ -173,6 +237,32 @@ export class CustomerBiometricSummaryDto {
   healthNotes?: string;
 
   @ApiPropertyOptional({
+    description: 'Mục tiêu rèn luyện tự động trích xuất từ khảo sát học viên',
+    enum: WorkoutGoalEnum,
+  })
+  customerGoal?: WorkoutGoalEnum;
+
+  @ApiPropertyOptional({
+    description: 'Tên mục tiêu tiếng Việt hiển thị trên giao diện',
+  })
+  customerGoalLabel?: string;
+
+  @ApiPropertyOptional({
+    description: 'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
+  })
+  rawGoalText?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cân nặng mục tiêu kỳ vọng đạt được (kg)',
+  })
+  targetWeightKg?: number;
+
+  @ApiPropertyOptional({
+    description: 'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
+  })
+  hasAssessment?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Danh sách các ngày rảnh trong tuần của học viên',
   })
   availableDays?: Array<{
@@ -180,6 +270,24 @@ export class CustomerBiometricSummaryDto {
     dayLabel: string;
     timeRange: string;
   }>;
+
+  @ApiPropertyOptional({
+    description: 'Thông tin gói tập đang kích hoạt của học viên',
+  })
+  activePackage?: CustomerActivePackageDto;
+
+  @ApiPropertyOptional({
+    description: 'Thời lượng khuyến nghị (số tuần) dựa theo mục tiêu sinh học',
+    example: 8,
+  })
+  recommendedDurationWeeks?: number;
+
+  @ApiPropertyOptional({
+    description: 'Lý giải đề xuất thời lượng theo mục tiêu rèn luyện',
+    example:
+      'Mục tiêu Giảm Mỡ cần tối thiểu 8-12 tuần để kích hoạt chuyển hóa calo sâu và bảo toàn khối cơ.',
+  })
+  recommendedDurationReason?: string;
 }
 
 export class AiInsightsDto {

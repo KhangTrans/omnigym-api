@@ -97,3 +97,13 @@ Giao diện được thiết kế theo phong cách tối giản, tinh tế của
 | `summaryStats.total` | Integer | Tổng số tài khoản quản lý |
 | `summaryStats.active` | Integer | Số lượng quản lý đang hoạt động (`ACTIVE`) |
 | `summaryStats.locked` | Integer | Số lượng quản lý đang bị khóa (`LOCKED`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-082, BR-083
+
+- **BR-082 (User Administration):** Admin có toàn quyền tra cứu, tìm kiếm, kiểm tra và trích xuất dữ liệu người dùng của mọi vai trò trên toàn hệ thống phòng gym.
+
+- **BR-083 (Data Privacy (GDPR)):** Việc kết xuất dữ liệu hội viên phải tuân thủ bảo mật dữ liệu; mật khẩu và thông tin thẻ thanh toán bắt buộc phải bị che/xóa.

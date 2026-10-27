@@ -1,127 +1,101 @@
 @startuml uc_14_2_sequence
-title UC-14.2: Set Member Availability - Sequence Diagram
+title UC-14.2: Set Member Availability
 
-actor "Customer (Hội viên)" as User
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
 participant "AvailabilityTab" as Boundary
-participant "NextApiProxy\n(/api/customer-availabilities/...)" as Proxy
 participant "CustomerAvailabilitiesController" as Controller
+participant "SetAvailabilityDto" as DTO
 participant "CustomerAvailabilitiesService" as Service
-participant "PrismaService" as Prisma
-database "Database (PostgreSQL)" as DB
+participant ":CustomerAvailabilityRepository" as Repo
+database "Database" as DB
 
-== 1. Tra cứu danh sách khung giờ rảnh hiện có (Get Availability) ==
-
-User -> Boundary : 1. Truy cập tab "Lịch Rảnh & Giờ Tập"
+User -> Boundary : 1. Select Time Slots & Save
 activate User
 activate Boundary
 
-Boundary -> Proxy : 2. GET /api/customer-availabilities/my-availability
-activate Proxy
-
-Proxy -> Controller : 3. getMyAvailability(customerId) [Bearer JWT]
+Boundary -> Controller : 2. PUT /api/customer-availabilities/my-availability (SetDto)
 activate Controller
 
-Controller -> Service : 4. getMyAvailability(customerId)
+Controller -> DTO : 3. new SetAvailabilityDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. setMyAvailability(customerId, SetDto)
 activate Service
 
-Service -> Prisma : 5. customer.findUnique({ where: { id: customerId } })
-activate Prisma
-Prisma -> DB : 6. SELECT FROM customers WHERE cus_id = customerId
+Service -> Repo : 7. findActivePtPackage(customerId)
+activate Repo
+Repo -> DB : 8. SELECT FROM customer_packages WHERE status=ACTIVE
 activate DB
-DB --> Prisma : 7. Return Customer Record
+DB --> Repo : 9. Return Active PT Package Info
 deactivate DB
-Prisma --> Service : 8. Customer Entity
-deactivate Prisma
+Repo --> Service : 10. Return Active PT Package
+deactivate Repo
 
-Service -> Prisma : 9. customerAvailability.findMany({ where: { customerId, is_active: true } })
-activate Prisma
-Prisma -> DB : 10. SELECT FROM customer_availabilities WHERE cus_id = customerId AND is_active = true
-activate DB
-DB --> Prisma : 11. Return Availability Records
-deactivate DB
-Prisma --> Service : 12. List of CustomerAvailability
-deactivate Prisma
+alt Active PT Package & Has Existing Slots (BR-110 Lock Policy)
+    Service --> Controller : 10.1. Throw BadRequestException (BR-110: Locked Schedule)
+    Controller --> Boundary : 10.2. Return 400 Bad Request
+    Boundary --> User : 10.3. Display Lock Reason Alert & Disable Slots
 
-Service --> Controller : 13. CustomerAvailabilityListResponseDto
-deactivate Service
+else Allowed to Update (No Active PT or Initial Setup)
+    Service -> Service : 11. Validate Slot Constraints & Self-Overlap Check
+    activate Service
+    deactivate Service
 
-Controller --> Proxy : 14. 200 OK (List of Slots)
-deactivate Controller
+    Service -> Repo : 12. findUpcomingConfirmedSessions(...)
+    activate Repo
+    Repo -> DB : 13. SELECT FROM workout_sessions WHERE cus_id=customerId
+    activate DB
+    DB --> Repo : 14. Return Confirmed Sessions List
+    deactivate DB
+    Repo --> Service : 15. Return Confirmed Sessions List
+    deactivate Repo
 
-Proxy --> Boundary : 15. 200 OK (List of Slots)
-deactivate Proxy
+    alt Conflict with Confirmed PT Session (BR-021)
+        Service --> Controller : 15.1. Throw ConflictException (BR-021)
+        Controller --> Boundary : 15.2. Return 409 Conflict
+        Boundary --> User : 15.3. Display Session Conflict Alert
 
-Boundary --> User : 16. Hiển thị danh sách khung giờ rảnh & form thêm slot
-deactivate Boundary
+    else No Conflicts
+        Service -> Repo : 16. replaceAvailabilitySlotsTransaction(...)
+        activate Repo
+        Repo -> DB : 17. BEGIN TRANSACTION
+        activate DB
+        Repo -> DB : 18. DELETE FROM customer_availabilities
+        Repo -> DB : 19. INSERT INTO customer_availabilities
+        Repo -> DB : 20. COMMIT TRANSACTION
+        DB --> Repo : 21. Return Success Result
+        deactivate DB
+        Repo --> Service : 22. Return Updated Availability Entities
+        deactivate Repo
 
-== 2. Thiết lập / Cập nhật khung giờ rảnh (Set Availability - 8 Slots chuẩn, Full tuần tối đa 56 slots) ==
+        Service -> Service : 23. Logger.log
+        activate Service
+        deactivate Service
 
-User -> Boundary : 17. Chọn các slot tập theo ngày (hoặc chọn cả tuần) & Click slot/nút thao tác
-activate Boundary
+        Service --> Controller : 24. Return CustomerAvailabilityListResponseDto
+        deactivate Service
+        Controller --> Boundary : 25. Return 200 OK
+        deactivate Controller
 
-Boundary -> Boundary : 18. Client Optimistic Update (0ms):\n- Cập nhật UI ngay lập tức\n- Validate 8 Slots chuẩn cố định (tối đa 56 slots full tuần)
-activate Boundary
-deactivate Boundary
-
-Boundary -> Proxy : 19. PUT /api/customer-availabilities/my-availability (SetAvailabilityDto)
-activate Proxy
-
-Proxy -> Controller : 20. setMyAvailability(customerId, dto) [Bearer JWT]
-activate Controller
-
-Controller -> Service : 21. setMyAvailability(customerId, dto)
-activate Service
-
-Service -> Service : 22. Validate slots limit (slots.length <= 56) & Health Assessment
-activate Service
-deactivate Service
-
-Service -> Service : 23. Validate Time Bounds & No Self-Overlap in same day
-activate Service
-deactivate Service
-
-Service -> Prisma : 24. workoutSession.findMany({ where: { cus_id: customerId, status: SCHEDULED/RESCHEDULED, startTime >= now } })
-activate Prisma
-Prisma -> DB : 25. SELECT FROM workout_sessions WHERE cus_id = customerId AND status IN (...)
-activate DB
-DB --> Prisma : 26. Return Upcoming Sessions
-deactivate DB
-Prisma --> Service : 27. List of Upcoming Sessions
-deactivate Prisma
-
-Service -> Service : 28. Validate BR-021 (Ensure no conflict with upcoming PT sessions)
-activate Service
-deactivate Service
-
-Service -> Prisma : 29. $transaction(deleteMany old slots, createMany new slots)
-activate Prisma
-Prisma -> DB : 30. DELETE FROM customer_availabilities WHERE cus_id = customerId
-activate DB
-DB --> Prisma : 31. Delete Acknowledged
-deactivate DB
-
-Prisma -> DB : 32. INSERT INTO customer_availabilities (cus_id, day_of_week, start_time, end_time, note, is_active)
-activate DB
-DB --> Prisma : 33. Insert Acknowledged
-deactivate DB
-Prisma --> Service : 34. Transaction Committed
-deactivate Prisma
-
-Service -> Service : 35. getMyAvailability(customerId)
-activate Service
-deactivate Service
-
-Service --> Controller : 36. CustomerAvailabilityListResponseDto (Updated Slots)
-deactivate Service
-
-Controller --> Proxy : 37. 200 OK (Updated Availability)
-deactivate Controller
-
-Proxy --> Boundary : 38. 200 OK (Updated Availability)
-deactivate Proxy
-
-Boundary --> User : 39. Hiển thị thông báo Toast "Lưu thiết lập khung giờ rảnh thành công!"
-deactivate Boundary
-deactivate User
-
+        Boundary --> User : 26. Display Success Toast & Synchronize State
+        deactivate Boundary
+        deactivate User
+    end
+end
 @enduml

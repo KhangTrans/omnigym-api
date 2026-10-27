@@ -72,3 +72,11 @@ Màn hình quản lý kho giáo án mẫu gồm tiêu đề trang, thanh công c
 | `stats.active` | Tổng số giáo án đang áp dụng |
 | `stats.draft` | Tổng số giáo án bản nháp |
 | `stats.archived` | Tổng số giáo án đã lưu trữ |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-047
+
+- **BR-047 (Plan Publishing):** Khi bấm kích hoạt giáo án mới, toàn bộ các giáo án đang hoạt động trước đó của học viên đó sẽ tự động chuyển sang lưu trữ (Archived).

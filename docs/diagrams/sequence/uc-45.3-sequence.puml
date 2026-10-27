@@ -1,0 +1,89 @@
+@startuml uc_45_3_create_custom_exercises
+title UC-45.3: Create Custom Exercises
+
+actor "Trainer" as User
+participant "CreateCustomExerciseModal" as Boundary
+participant "ExercisesController" as Controller
+participant "CreateExerciseDto" as DTO
+participant "ExercisesService" as Service
+participant ":ExerciseRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Fill Exercise Information & Click "Save"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. POST /api/exercises/custom
+activate Controller
+
+Controller -> DTO : 4. new CreateExerciseDto(data)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. createCustomExercise(CreateExerciseDto, trainerAccountId)
+activate Service
+
+Service -> Repo : 8. findFirst(name, acc_id, isCustom=true)
+activate Repo
+
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+
+opt Duplicate Custom Exercise Name
+    Repo --> Service : 10.1. Return Existing Record
+    Service --> Controller : 10.1.1. Throw ConflictException (409)
+    Controller --> Boundary : 10.1.2. Return 409 Conflict
+    Boundary --> User : 10.1.3. Display Duplicate Name Error Toast
+end
+
+Repo --> Service : 11. Return null
+deactivate Repo
+
+Service -> Repo : 12. createCustomExercise(data, isCustom=true, acc_id)
+activate Repo
+
+Repo -> DB : 13. Execute INSERT Query
+activate DB
+DB --> Repo : 14. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 15.1. Return Created Record
+    Service --> Controller : 15.1.1. Return CreateExerciseResponseDto
+    Controller --> Boundary : 15.1.2. Return 201 Created
+    Boundary --> User : 15.1.4. Display Success Toast
+
+else Execute Failed
+    Repo --> Service : 15.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 15.2.1. Throw BadRequestException
+    deactivate Service
+    Controller --> Boundary : 15.2.2. Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 15.2.4. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

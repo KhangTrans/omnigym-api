@@ -3,75 +3,45 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 70
-skinparam ranksep 70
 hide circle
-
-' --- NEXT.JS CLIENT PAGES & MODALS ---
-class TrainerDetailPage {
-    trainerId: string
-    selectedPackage: PackageItem
-    matchingSlotsCount: number
-    showLowCompatibilityModal: boolean
-    showCheckoutModal: boolean
-    handleSelectPackage(pkg): Promise<void>
-    handleProceedPayment(): Promise<void>
-}
-
-class SelectTrainerModal {
-    packageItem: PackageSelectTarget
-    selectedTier: string
-    matchingSlotsCount: number
-    handleSelectTrainer(trainer): Promise<void>
-    handleConfirmCheckout(): Promise<void>
-}
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    _paymentService: PaymentService
-    checkoutMembership(user, dto: CheckoutMembershipDto): Promise<any>
-    handleWebhook(body: any): Promise<any>
-    getOrderStatus(orderCode: number): Promise<any>
-}
-
-class TrainersController <<Controller>> {
-    _trainersService: TrainersService
-    getPublicTrainers(query): Promise<any>
-    getPublicTrainerDetail(id: string): Promise<any>
-    getTrainerPublicSchedule(id: string): Promise<any>
-}
-
-class CustomerAvailabilitiesController <<Controller>> {
-    _availabilitiesService: CustomerAvailabilitiesService
-    getMyAvailability(req): Promise<any>
+    -_paymentService: PaymentService
+    --
+    +checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    _prisma: PrismaService
-    _payos: PayOS
-    checkoutMembership(customerId: string, dto: CheckoutMembershipDto): Promise<any>
-    handleWebhook(body: any): Promise<any>
-    activatePaidOrder(orderCode: number): Promise<any>
-    getOrderStatus(orderCode: number): Promise<any>
+    -_prisma: PrismaService
+    -_configService: ConfigService
+    -_logger: Logger
+    -_payos: PayOS
+    --
+    +checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
 }
 
-class TrainersService <<Service>> {
-    _prisma: PrismaService
-    getPublicTrainers(query): Promise<any>
-    getPublicTrainerDetail(id: string): Promise<any>
-    getTrainerPublicSchedule(id: string): Promise<any>
+' --- REPOSITORIES ---
+class PaymentRepository <<Repository>> {
+    -_prisma: PrismaService
+    --
+    +countActivePtPackages(userId: string): Promise<number>
+    +countTrainerActiveClients(trainerId: string): Promise<number>
+    +createPendingRecords(data: object): Promise<any>
+    +updateTransactionRef(payId: string, ref: string): Promise<any>
 }
 
 ' --- THIRD PARTY SERVICE ---
 class PayOS <<SDK>> {
-    paymentRequests: PaymentRequests
-    webhooks: Webhooks
-    create(data): Promise<any>
-    verify(body): Promise<any>
+    +paymentRequests: object
+    +webhooks: object
+    --
+    +create(data: object): Promise<any>
+    +verify(body: object): Promise<any>
 }
 
-' --- DTOs (Data Transfer Objects) ---
+' --- DTOs ---
 class CheckoutMembershipDto <<DTO>> {
     +packageId: string
     +trainerId?: string
@@ -80,74 +50,58 @@ class CheckoutMembershipDto <<DTO>> {
     +cancelUrl?: string
 }
 
-class TrainerPublicScheduleDto <<DTO>> {
-    +trainerId: string
-    +trainerName: string
-    +activeClientsCount: number
-    +maxClients: number
-    +isFullyBooked: boolean
-    +busySessions: Array
-    +dayOffs: Array
+class CheckoutResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: CheckoutDataDto
 }
 
-' --- MODELS / PRISMA ENTITIES ---
-class Trainer <<Model>> {
-    +id: string
-    +fullName: string
-    +specialization: string
-    +trainerTier: trainer_tier_enum
-    +approval_status: trainer_status_enum
-    +ratingAvg: Decimal
+class CheckoutDataDto <<DTO>> {
+    +checkoutUrl: string
+    +orderCode: number
+    +transactionId: string
 }
 
-class Package <<Model>> {
-    +id: string
-    +name: string
-    +type: package_type_enum
-    +price: Decimal
-    +durationDays: number
-    +totalSessions: number
-    +trainerTier: trainer_tier_enum
-    +isActive: boolean
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
 }
 
-class CustomerPackage <<Model>> {
-    +cpkg_id: string
-    +cus_id: string
-    +pkg_id: string
-    +trn_id: string
-    +start_date: DateTime
-    +end_date: DateTime
-    +total_sessions: number
-    +remaining_sessions: number
-    +status: customer_package_status_enum
+enum trainer_tier_enum <<enumeration>> {
+    ALL
+    JUNIOR
+    SENIOR
+    MASTER
 }
 
-class CustomerAvailability <<Model>> {
-    +cavail_id: string
-    +customerId: string
-    +dayOfWeek: number
-    +startTime: DateTime
-    +endTime: DateTime
-    +is_active: boolean
+enum customer_package_status_enum <<enumeration>> {
+    PENDING
+    ACTIVE
+    EXPIRED
+    CANCELLED
+}
+
+enum payment_status_enum <<enumeration>> {
+    PENDING
+    PAID
+    REFUNDED
 }
 
 ' --- RELATIONSHIPS ---
-TrainerDetailPage ..> PaymentController : invokes POST /api/payments/checkout-membership
-TrainerDetailPage ..> TrainersController : invokes GET /api/trainers/:id/schedule
-TrainerDetailPage ..> CustomerAvailabilitiesController : invokes GET /api/customer-availabilities/my-availability
-SelectTrainerModal ..> PaymentController : invokes POST /api/payments/checkout-membership
+PaymentController --> PaymentService
+PaymentService --> PaymentRepository
+PaymentService --> PayOS
 
-PaymentController --> PaymentService : delegates business logic
-TrainersController --> TrainersService : delegates business logic
-PaymentService --> PayOS : integrates VietQR gateway
+PaymentController ..> CheckoutMembershipDto
+PaymentController ..> CheckoutResponseDto
+PaymentService ..> CheckoutMembershipDto
+PaymentService ..> CheckoutResponseDto
+CheckoutResponseDto *-- CheckoutDataDto
 
-PaymentController ..> CheckoutMembershipDto : validates
-PaymentService ..> Trainer : verifies tier & capacity (10/14/18)
-PaymentService ..> Package : checks PT package
-PaymentService ..> CustomerPackage : creates & extends (BR-101, BR-102)
-
-CustomerPackage --> Trainer : references trn_id
-CustomerPackage --> Package : references pkg_id
+PaymentRepository ..> package_type_enum
+PaymentRepository ..> trainer_tier_enum
+PaymentRepository ..> customer_package_status_enum
+PaymentRepository ..> payment_status_enum
 
 @enduml

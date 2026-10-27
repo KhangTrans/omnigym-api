@@ -1,31 +1,31 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsDateString,
   IsNotEmpty,
   IsOptional,
   IsString,
-} from 'class-validator';
+} from "class-validator";
 
 export class PlanSchedulePreviewQueryDto {
   @ApiProperty({
-    description: 'Mã định danh học viên (UUID)',
-    example: 'c4e4708e-ff61-46df-9a25-83fae6ea3656',
+    description: "Mã định danh học viên (UUID)",
+    example: "c4e4708e-ff61-46df-9a25-83fae6ea3656",
   })
-  @IsNotEmpty({ message: 'customerId không được để trống' })
+  @IsNotEmpty({ message: "customerId không được để trống" })
   @IsString()
   customerId: string;
 
   @ApiPropertyOptional({
-    description: 'Ngày bắt đầu dự kiến (YYYY-MM-DD)',
-    example: '2026-10-19',
+    description: "Ngày bắt đầu dự kiến (YYYY-MM-DD)",
+    example: "2026-10-19",
   })
   @IsOptional()
-  @IsDateString({}, { message: 'startDate phải có định dạng YYYY-MM-DD' })
+  @IsDateString({}, { message: "startDate phải có định dạng YYYY-MM-DD" })
   startDate?: string;
 
   @ApiPropertyOptional({
-    description: 'Mã gói PT cụ thể muốn áp dụng (UUID)',
-    example: '1c6ee3df-0f95-4383-bee6-63d9bcd24a61',
+    description: "Mã gói PT cụ thể muốn áp dụng (UUID)",
+    example: "1c6ee3df-0f95-4383-bee6-63d9bcd24a61",
   })
   @IsOptional()
   @IsString()
@@ -38,8 +38,10 @@ export interface AvailableSlotDto {
   endTime: string; // "08:30"
   isCustomerAvailable: boolean;
   hasTrainerConflict: boolean;
+  isTrainerBusy?: boolean;
   isBooked?: boolean;
   conflictReason?: string;
+  conflictType?: "TRAINER_SESSION" | "TRAINER_DAY_OFF" | "CUSTOMER_BUSY" | "CUSTOMER_SESSION" | "NONE";
 }
 
 export interface DayPlanSchedulePreviewDto {
@@ -81,6 +83,8 @@ export interface PlanSchedulePreviewResponseDto {
     packageName: string;
     remainingSessions: number;
     totalSessions: number;
+    scheduledSessions: number;
+    bookableSessions: number;
     startDate: string;
     endDate: string;
     isExpiringSoon: boolean;
@@ -91,6 +95,8 @@ export interface PlanSchedulePreviewResponseDto {
     trainerTier: string;
     remainingSessions: number;
     totalSessions: number;
+    scheduledSessions: number;
+    bookableSessions: number;
     startDate: string;
     endDate: string;
     isCurrentSelected: boolean;
@@ -101,5 +107,10 @@ export interface PlanSchedulePreviewResponseDto {
   startDate: string;
   daySchedules: DayPlanSchedulePreviewDto[];
   projectedSessions: ProjectedSessionDto[];
+  activePlanInfo?: {
+    planId: string;
+    planName: string;
+    futureScheduledSessionsCount: number;
+  } | null;
   warnings: string[];
 }

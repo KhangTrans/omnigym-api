@@ -1,69 +1,60 @@
-@startuml
+@startuml uc_49_4_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-
-' --- ROUTERS ---
-class PackagesRouter <<Router>> {
-    packagesController: PackagesController
-    updateTrainerPackage(req: Request, res: Response): Promise<void> // PUT /api/packages/trainer/:id
-}
+hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    packagesService: PackagesService
-    updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId: string): Promise<UpdateTrainerPackageResponseDto>
+    -_packagesService: PackagesService
+    --
+    +updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId: string): Promise<UpdateTrainerPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    prisma: PrismaService
-    logger: Logger
-    updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId?: string): Promise<UpdateTrainerPackageResponseDto>
+    -_prisma: PrismaService
+    -_logger: Logger
+    --
+    +updateTrainerPackage(id: string, dto: UpdateTrainerPackageDto, adminId?: string): Promise<UpdateTrainerPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    repository: Repository<Package>
-    findFirst(params: object): Promise<Package | null>
-    update(id: string, data: object): Promise<Package>
-}
-
-' --- MODELS ---
-class Package {
-    id: string
-    name: string
-    type: package_type_enum
-    trainerTier?: trainer_tier_enum
-    price: Decimal
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
-    description?: string
-    benefits?: Json
-    facilityPrivileges?: Json
-    createdAt: Date
-    updatedAt: Date
+    -_prisma: PrismaService
+    --
+    +findFirst(params: object): Promise<any>
+    +updateTrainerPackage(id: string, data: object): Promise<any>
 }
 
 ' --- DTOs ---
 class UpdateTrainerPackageDto <<DTO>> {
-    name?: string
-    price?: number
-    totalSessions?: number
-    durationDays?: number
-    trainerTier?: trainer_tier_enum
-    isActive?: boolean
-    description?: string
-    benefits?: string[]
-    facilityPrivileges?: string[]
+    +name?: string
+    +price?: number
+    +totalSessions?: number
+    +durationDays?: number
+    +trainerTier?: trainer_tier_enum
+    +isActive?: boolean
+    +description?: string
+    +benefits?: string[]
+    +facilityPrivileges?: string[]
 }
 
 class UpdateTrainerPackageResponseDto <<DTO>> {
-    statusCode: number
-    message: string
-    data: Package
+    +id: string
+    +name: string
+    +type: package_type_enum
+    +trainerTier: trainer_tier_enum
+    +price: number
+    +durationDays: number
+    +totalSessions: number
+    +isActive: boolean
+    +description?: string
+    +benefits?: string[]
+    +facilityPrivileges?: string[]
+    +createdAt: Date
+    +updatedAt: Date
 }
 
 ' --- ENUMS ---
@@ -80,16 +71,13 @@ enum trainer_tier_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-PackagesRouter --> PackagesController
 PackagesController --> PackagesService
 PackagesService --> PackageRepository
-PackageRepository --> Package
 
-Package --> package_type_enum
-Package --> trainer_tier_enum
+UpdateTrainerPackageDto --> trainer_tier_enum
+UpdateTrainerPackageResponseDto --> package_type_enum
+UpdateTrainerPackageResponseDto --> trainer_tier_enum
 
-PackagesRouter ..> UpdateTrainerPackageDto
-PackagesRouter ..> UpdateTrainerPackageResponseDto
 PackagesController ..> UpdateTrainerPackageDto
 PackagesController ..> UpdateTrainerPackageResponseDto
 PackagesService ..> UpdateTrainerPackageDto

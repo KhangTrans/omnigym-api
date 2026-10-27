@@ -1,137 +1,96 @@
-@startuml
+@startuml uc_41_1_class
+title UC-41.1: View Lesson Plan List - Class Diagram
+hide circle
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- NEXT.JS PAGES & BOUNDARIES ---
-class TrainerLessonPlansPage {
-    + render(): JSX.Element
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class TrainerLessonPlansPage <<React Page>> {
+    − plans: WorkoutPlanListItemDto[]
+    − loading: boolean
+    − search: string
+    − statusFilter: string
+    − page: number
+    ﹢ fetchLessonPlans(): Promise<void>
+    ﹢ handleFilterChange(): void
+    ﹢ handlePageChange(page: number): void
 }
 
-class TrainerLessonPlans {
-    - plans: UiLessonPlanItem[]
-    - loading: boolean
-    - refreshTrigger: number
-    + fetchLessonPlans(): Promise<void>
-}
-
-' --- ROUTERS ---
-class WorkoutPlansRouter <<Router>> {
-    - workoutPlansController: WorkoutPlansController
-    + getMyLessonPlans(req: Request, res: Response): Promise<void> // GET /api/workout-plans/my-plans
-}
-
-' --- CONTROLLERS ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-    - workoutPlansService: WorkoutPlansService
-    + getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
 }
 
-' --- SERVICES ---
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-    - prisma: PrismaService
-    - logger: Logger
-    + getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
+    − _workoutPlansRepository: WorkoutPlansRepository
+    − _logger: Logger
+    ﹢ getMyLessonPlans(trainerId: string, query: WorkoutPlanQueryDto): Promise<WorkoutPlanListResponseDto>
 }
 
-' --- REPOSITORIES ---
+' --- REPOSITORY LAYER (DATA ACCESS) ---
 class WorkoutPlansRepository <<Repository>> {
-    - repository: Repository<WorkoutPlan>
-    + findAndCountPlans(trainerId: string, query: object): Promise<[WorkoutPlan[], number]>
+    − _prisma: PrismaService
+    ﹢ findAndCountPlans(trainerId: string, query: object): Promise<any>
 }
 
-' --- MODELS ---
-class WorkoutPlan {
-    + plan_id: string
-    + trn_id: string
-    + cus_id?: string
-    + parentPlan_id?: string
-    + planName: string
-    + goal: string
-    + durationWeeks: number
-    + version: number
-    + isAiGenerated: boolean
-    + status: plan_status_enum
-}
-
-class Customer {
-    + id: string
-    + fullName: string
-    + customerCode: string
-}
-
-class Account {
-    + id: string
-    + avatarUrl?: string
-    + status: account_status_enum
-}
-
-class workout_plan_details {
-    + pld_id: string
-    + plan_id: string
-    + day_of_week: number
-    + target_sets: number
-    + target_reps: string
-}
-
-' --- DTOs ---
+' --- DTO LAYER ---
 class WorkoutPlanQueryDto <<DTO>> {
-    + search?: string
-    + status?: PlanStatusQueryEnum
-    + goal?: string
-    + page?: number = 1
-    + limit?: number = 10
+    ﹢ search?: string
+    ﹢ status?: PlanStatusQueryEnum
+    ﹢ goal?: string
+    ﹢ page?: number = 1
+    ﹢ limit?: number = 10
 }
 
 class WorkoutPlanListResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: WorkoutPlanListItemDto[]
-    + meta: PaginationMetaDto
-    + stats?: LessonPlanStatsDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: WorkoutPlanListItemDto[]
+    ﹢ meta: PaginationMetaDto
+    ﹢ stats?: LessonPlanStatsDto
 }
 
 class WorkoutPlanListItemDto <<DTO>> {
-    + id: string
-    + planName: string
-    + goal: string
-    + durationWeeks: number
-    + version: number
-    + isAiGenerated: boolean
-    + status: string
-    + daysPerWeek: number
-    + customer?: CustomerBasicDto
+    ﹢ id: string
+    ﹢ planName: string
+    ﹢ goal: string
+    ﹢ durationWeeks: number
+    ﹢ version: number
+    ﹢ isAiGenerated: boolean
+    ﹢ status: string
+    ﹢ daysPerWeek: number
+    ﹢ customer?: CustomerBasicDto
 }
 
 class CustomerBasicDto <<DTO>> {
-    + id: string
-    + fullName: string
-    + customerCode: string
-    + avatarUrl?: string
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ customerCode: string
+    ﹢ avatarUrl?: string
 }
 
 class PaginationMetaDto <<DTO>> {
-    + total: number
-    + page: number
-    + limit: number
-    + totalPages: number
+    ﹢ total: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ totalPages: number
 }
 
 class LessonPlanStatsDto <<DTO>> {
-    + total: number
-    + active: number
-    + draft: number
-    + archived: number
+    ﹢ total: number
+    ﹢ active: number
+    ﹢ draft: number
+    ﹢ archived: number
 }
 
 ' --- ENUMS ---
-enum plan_status_enum <<enumeration>> {
-    DRAFT
-    ACTIVE
-    ARCHIVED
-}
-
 enum PlanStatusQueryEnum <<enumeration>> {
     DRAFT
     ACTIVE
@@ -139,28 +98,16 @@ enum PlanStatusQueryEnum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-TrainerLessonPlansPage --> TrainerLessonPlans
-TrainerLessonPlans --> WorkoutPlansRouter
-WorkoutPlansRouter --> WorkoutPlansController
-WorkoutPlansController --> WorkoutPlansService
-WorkoutPlansService --> WorkoutPlansRepository
-WorkoutPlansRepository --> WorkoutPlan
-WorkoutPlansRepository --> Customer
-WorkoutPlansRepository --> Account
-WorkoutPlansRepository --> workout_plan_details
+TrainerLessonPlansPage ..> WorkoutPlansController : invokes GET /api/workout-plans/my-plans
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlansRepository : queries data
 
-WorkoutPlan "1" *-- "0..*" workout_plan_details
-WorkoutPlan "0..*" --> "0..1" Customer
-Customer "1" -- "1" Account
-WorkoutPlan --> plan_status_enum
 WorkoutPlanQueryDto --> PlanStatusQueryEnum
+WorkoutPlansController ..> WorkoutPlanQueryDto : validates
+WorkoutPlansController ..> WorkoutPlanListResponseDto : returns
+WorkoutPlansService ..> WorkoutPlanQueryDto : receives
+WorkoutPlansService ..> WorkoutPlanListResponseDto : maps & returns
 
-WorkoutPlansRouter ..> WorkoutPlanQueryDto
-WorkoutPlansRouter ..> WorkoutPlanListResponseDto
-WorkoutPlansController ..> WorkoutPlanQueryDto
-WorkoutPlansController ..> WorkoutPlanListResponseDto
-WorkoutPlansService ..> WorkoutPlanQueryDto
-WorkoutPlansService ..> WorkoutPlanListResponseDto
 WorkoutPlanListResponseDto *-- WorkoutPlanListItemDto
 WorkoutPlanListResponseDto *-- PaginationMetaDto
 WorkoutPlanListResponseDto *-- LessonPlanStatsDto

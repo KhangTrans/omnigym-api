@@ -1,124 +1,70 @@
-@startuml
+@startuml uc_54_4_class
+title UC-54.4: View Staff Detail - Class Diagram
+hide circle
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- NEXT.JS UI COMPONENTS ---
-class AdminStaffPage <<React Page>> {
-    staffList: Staff[]
-    isDetailOpen: boolean
-    selectedStaffForDetail: Staff | null
-    handleOpenDetail(staff: Staff): void
-}
-
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class StaffDetailModal <<React Component>> {
-    staff: Staff | null
-    isOpen: boolean
-    onClose(): void
-    onEdit(staff: Staff): void
+    − staff: StaffDetailResponseDto | null
+    − isOpen: boolean
+    ﹢ onClose(): void
+    ﹢ onEdit(staff: any): void
 }
 
-AdminStaffPage ..> StaffDetailModal : opens
-
-' --- NEXT.JS PROXY ROUTE ---
-class StaffDynamicRouter <<Route Handler>> {
-    GET(request: Request, context: { params: { id: string } }): Promise<NextResponse>
-}
-
-StaffDetailModal ..> StaffDynamicRouter : sends HTTP GET /api/staff/:id
-
-' --- GUARDS ---
-class JwtAuthGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
-}
-
-' --- CONTROLLER LAYER ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class StaffController <<Controller>> {
-    staffService: StaffService
-    getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    − _staffService: StaffService
+    ﹢ getStaffDetail(id: string): Promise<StaffDetailResponseDto>
 }
 
-StaffDynamicRouter ..> StaffController : forwards to
-StaffController ..> JwtAuthGuard : guarded by
-StaffController ..> RolesGuard : guarded by
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class StaffService <<Service>> {
+    − _staffRepository: StaffRepository
+    − _logger: Logger
+    ﹢ getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+}
+
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class StaffRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findStaffDetailById(id: string): Promise<any>
+}
 
 ' --- DTO LAYER ---
 class StaffDetailResponseDto <<DTO>> {
-    statusCode: number = 200
-    message: string
-    data: StaffListItemDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: StaffDetailItemDto
 }
 
-class StaffListItemDto <<DTO>> {
-    staff_id: string
-    staffCode: string
-    fullName: string
-    email: string
-    phone: string
-    avatarUrl: string
-    status: account_status_enum
-    createdAt: Date
-    currentShift: string
-    checkInCount: number
+class StaffDetailItemDto <<DTO>> {
+    ﹢ staff_id: string
+    ﹢ staffCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ gender: gender_enum
+    ﹢ dob: Date
+    ﹢ hometown: string
+    ﹢ status: account_status_enum
+    ﹢ currentShift: string
+    ﹢ checkInCount: number
 }
 
-StaffDetailResponseDto *-- StaffListItemDto
+StaffDetailResponseDto *-- StaffDetailItemDto
+
+' --- RELATIONSHIPS ---
+StaffDetailModal ..> StaffController : invokes GET /api/staff/:id
+StaffController --> StaffService : delegates
+StaffService --> StaffRepository : queries data
+
 StaffController ..> StaffDetailResponseDto : returns
-
-' --- SERVICE LAYER ---
-class StaffService <<Injectable Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getStaffDetail(id: string): Promise<StaffDetailResponseDto>
-}
-
-class PrismaService <<Service>> {
-    account: Object
-    staff: Object
-}
-
-StaffController --> StaffService : calls
-StaffService --> PrismaService : injects
-
-' --- MODEL / DATABASE LAYER (ISA INHERITANCE) ---
-class Account <<Prisma Model>> {
-    id: UUID [PK]
-    email: VARCHAR(100) [UQ]
-    phone: VARCHAR(20) [UQ]
-    passwordHash: VARCHAR(255)
-    avatarUrl: VARCHAR(255)
-    status: account_status_enum
-    createdAt: DateTime
-}
-
-class Staff <<Prisma Model>> {
-    id: UUID [PK, FK -> Account.id]
-    fullName: VARCHAR(100)
-    staffCode: VARCHAR(50) [UQ]
-}
-
-Account "1" <|-- "1" Staff : ISA Inheritance (staff_id = acc_id)
-PrismaService ..> Account : manages
-PrismaService ..> Staff : manages
-
-' --- ENUMS ---
-enum account_status_enum {
-    ACTIVE
-    LOCKED
-}
-
-enum Role {
-    SYSTEM_ADMIN
-    MANAGER
-    STAFF
-    TRAINER
-    CUSTOMER
-    GUEST
-}
+StaffService ..> StaffDetailResponseDto : returns
 
 @enduml

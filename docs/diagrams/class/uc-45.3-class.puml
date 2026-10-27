@@ -1,0 +1,63 @@
+@startuml uc_45_3_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class ExercisesController <<Controller>> {
+    -_exercisesService: ExercisesService
+    --
+    +createCustomExercise(dto: CreateExerciseDto, userId: string): Promise<CreateExerciseResponseDto>
+}
+
+' --- SERVICES ---
+class ExercisesService <<Service>> {
+    -_prisma: PrismaService
+    -_logger: Logger
+    -_cloudinaryService: CloudinaryService
+    --
+    +createCustomExercise(dto: CreateExerciseDto, trainerAccountId: string): Promise<CreateExerciseResponseDto>
+}
+
+' --- REPOSITORIES ---
+class ExerciseRepository <<Repository>> {
+    -_prisma: PrismaService
+    --
+    +findFirst(where: object): Promise<any>
+    +createCustomExercise(data: object): Promise<any>
+}
+
+' --- DTOs ---
+class CreateExerciseDto <<DTO>> {
+    +name: string
+    +muscle_group: string
+    +equipment?: string
+    +level?: string
+    +videoUrl?: string
+    +instruction: string
+}
+
+class CreateExerciseResponseDto <<DTO>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment?: string
+    +level?: string
+    +videoUrl?: string
+    +instruction?: string
+    +isCustom: boolean
+    +acc_id?: string
+}
+
+' --- RELATIONSHIPS ---
+ExercisesController --> ExercisesService
+ExercisesService --> ExerciseRepository
+
+ExercisesController ..> CreateExerciseDto
+ExercisesController ..> CreateExerciseResponseDto
+ExercisesService ..> CreateExerciseDto
+ExercisesService ..> CreateExerciseResponseDto
+
+@enduml

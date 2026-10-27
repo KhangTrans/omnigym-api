@@ -1,89 +1,71 @@
-@startuml
+@startuml uc_53_3_create_membership_package
 title UC-53.3: Create Membership Package
 
-actor "Admin" as User
+actor "System Admin" as User
 participant "CreateMembershipPackageModal" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
+participant "CreateMembershipPackageDto" as DTO
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
-participant "Package" as Model
+participant ":PackageRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Submit Create Membership Package Form
+User -> Boundary : 1. Fill Membership Package Info & Click "Save"
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Form Data (Client)
+Boundary -> Boundary : 2. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. POST /api/packages/membership (CreateMembershipPackageDto)
-activate Router
-
-Router -> Router : 4. Execute ValidationPipe (CreateMembershipPackageDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
 end
 
-Router -> Controller : 5. createMembershipPackage(dto, adminId)
+Boundary -> Controller : 3. POST /api/packages/membership
 activate Controller
-Controller -> Service : 6. createMembershipPackage(dto, adminId)
+
+Controller -> DTO : 4. new CreateMembershipPackageDto(data)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. createMembershipPackage(CreateMembershipPackageDto, adminId)
 activate Service
 
-Service -> Repo : 7. findByName(trimmedName)
+Service -> Repo : 8. createMembershipPackage(data)
 activate Repo
-Repo -> Model : 8. Query Package By Name
-activate Model
-Model -> DB : 9. Execute Select Query
+
+Repo -> DB : 9. Execute INSERT Query
 activate DB
-DB --> Model : 10. Return Matching Record / Null
+DB --> Repo : 10. Return Result
 deactivate DB
-Model --> Repo : 11. Return Package Record / Null
-deactivate Model
-Repo --> Service : 12. Return Existing Package / Null
-deactivate Repo
 
-Service -> Service : 13. Check Package Name Uniqueness
-activate Service
-deactivate Service
+alt Execute Success
+    Repo --> Service : 11.1. Return Created Record
+    Service --> Controller : 11.1.1. Return CreateMembershipPackageResponseDto
+    Controller --> Boundary : 11.1.2. Return 201 Created
+    Boundary --> User : 11.1.4. Display Success Toast
 
-alt [Duplicate Package Name]
-    Service --> Controller : 13.1. Throw BadRequestException ("Package name already exists")
-    Controller --> Router : 13.1.1. Return 400 Bad Request
-    Router --> Boundary : 13.1.2. Forward 400 Error Response
-    Boundary --> User : 13.1.3. Display Duplicate Name Error Toast
-
-else [Package Name Unique]
-    Service -> Repo : 13.2. create(newPackageData)
-    activate Repo
-    Repo -> Model : 13.2.1. Insert New Package Record
-    activate Model
-    Model -> DB : 13.2.2. Execute Insert Query
-    activate DB
-    DB --> Model : 13.2.3. Return Created Package Record
-    deactivate DB
-    Model --> Repo : 13.2.4. Return New Package Entity
-    deactivate Model
-    Repo --> Service : 13.2.5. Return New Package Entity
+else Execute Failed
+    Repo --> Service : 11.2. Throw Exception
     deactivate Repo
-
-    Service -> Service : 13.2.6. Logger.log
-    activate Service
+    Service --> Controller : 11.2.1. Throw BadRequestException
     deactivate Service
-
-    Service --> Controller : 13.2.7. Return Package Response
-    deactivate Service
-    Controller --> Router : 13.2.8. Return 201 Created
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
     deactivate Controller
-    Router --> Boundary : 13.2.9. Forward 201 Created Response
-    deactivate Router
-    Boundary --> User : 13.2.10. Display Success Toast & Render New Package In Table
+    Boundary --> User : 11.2.4. Display Error Toast
     deactivate Boundary
     deactivate User
 end
+
 @enduml

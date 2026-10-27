@@ -34,11 +34,13 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
   - **Danh sách bài tập chi tiết:**
     - Thứ tự và Tên bài tập (nhấn vào tên hoặc nút "Hướng dẫn" để mở Dialog xem chi tiết).
     - Thẻ nhóm cơ chính, dụng cụ và cấp độ tập luyện.
-    - Nút "Hướng dẫn" mở Modal/Dialog kích thước mở rộng cố định trên màn hình (không bị cuộn thanh trượt tổng):
-      + **Cột bên trái:** Video thị phạm chuyển động sinh học của bài tập kèm thẻ thông số kỹ thuật được áp dụng trong giáo án (Hiệp, Lần lặp, Mức tạ, Thời gian nghỉ) đặt ngay bên dưới khung video.
-      + **Cột bên phải:** Khối hướng dẫn kỹ thuật dạng Tab chuyển đổi linh hoạt (Tư thế & Các bước thực hiện, Kỹ thuật thở chuẩn khi vận động, Lưu ý an toàn & Lỗi sai thường gặp) giúp giao diện tinh gọn và hiển thị trọn vẹn không cần cuộn trang.
-    - Số hiệp tập và số lần lặp mục tiêu (ví dụ: `3 hiệp × 10-12`).
-    - Mức tạ đề xuất (ví dụ: `25 kg` hoặc `Tạ tự do`) và thời gian nghỉ giữa các hiệp (ví dụ: `Nghỉ 60s`).
+    - **Thông số hiển thị tóm tắt trên thẻ bên ngoài:**
+      + Số hiệp tập và lần lặp: hiển thị số hiệp kết hợp dải reps tổng hợp (ví dụ: `8 hiệp × 10-12` hoặc `3 hiệp × 8 - 12`).
+      + Mức tạ và thời gian nghỉ: hiển thị dải mức tạ tổng hợp từ các hiệp (ví dụ: `20 - 25 kg` khi có tăng tạ, `20 kg` khi cùng mức tạ, hoặc `Tạ tự do`) kèm thời gian nghỉ giữa hiệp.
+    - **Nút "Hướng dẫn" mở Modal/Dialog chi tiết:**
+      + Modal được thiết kế thanh lịch với thanh cuộn dọc tối màu (`[scrollbar-color] / dark scheme`), thanh tiêu đề và nút đóng [X] cố định trên cùng (Sticky Header).
+      + **Cột bên trái:** Video thị phạm chuyển động sinh học, cụm 4 thẻ chỉ số tổng quan (Hiệp, Lần lặp, Mức tạ theo dải thực tế, Thời gian nghỉ), và hộp cấu hình chi tiết từng hiệp riêng biệt ("Hiệp 1", "Hiệp 2"... với reps và kg tương ứng).
+      + **Cột bên phải:** Khối hướng dẫn kỹ thuật dạng Tab chuyển đổi linh hoạt (Tư thế & Các bước thực hiện, Kỹ thuật thở chuẩn khi vận động, Lưu ý an toàn & Lỗi sai thường gặp).
 
 ## 3.41.2.3 Function Details
 
@@ -77,4 +79,13 @@ Giao diện bao gồm tiêu đề trang, thanh hành động điều hướng, k
 | `data.details[].targetReps` | Số lần lặp lại mục tiêu |
 | `data.details[].targetWeightKg` | Mức tạ mục tiêu (kg) |
 | `data.details[].restSeconds` | Thời gian nghỉ giữa các hiệp (giây) |
+| `data.details[].setDetails` | Danh sách chi tiết từng hiệp riêng biệt (`[{ set, reps, weight }]`) |
 | `data.details[].exercise` | Thông tin bài tập (`id`, `name`, `muscleGroup`, `equipment`, `level`, `videoUrl`, `instruction`) |
+
+---
+
+## Business Rules
+
+**Applicable Business Rules:** BR-047
+
+- **BR-047 (Plan Publishing):** Khi bấm kích hoạt giáo án mới, toàn bộ các giáo án đang hoạt động trước đó của học viên đó sẽ tự động chuyển sang lưu trữ (Archived).

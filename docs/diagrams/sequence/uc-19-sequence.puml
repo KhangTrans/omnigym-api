@@ -1,171 +1,115 @@
 @startuml uc_19_sequence
-title UC-19: Book Personal Trainer Package (Customer)
+title UC-19: Book Personal Trainer Package
 
 actor "Customer" as User
 participant "TrainerDetailPage" as Boundary
-participant "CustomerAvailabilitiesController" as AvailController
-participant "TrainersController" as TrainerController
-participant "PaymentController" as PaymentController
-participant "PaymentService" as PaymentService
-participant "PrismaService" as Prisma
+participant "PaymentController" as Controller
+participant "CheckoutMembershipDto" as DTO
+participant "PaymentService" as Service
+participant ":PaymentRepository" as Repo
 participant "PayOS API" as PayOS
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
-User -> Boundary : 1. Chọn gói PT & Bấm "Mua gói PT" (pkg, trainerId)
+User -> Boundary : 1. Select PT Package & Click "Payment" (packageId, trainerId)
 activate User
 activate Boundary
 
-Boundary -> AvailController : 2. GET /api/customer-availabilities/my-availability
-activate AvailController
-AvailController -> DB : 2.1. SELECT * FROM customer_availabilities WHERE cus_id = customerId AND is_active = true
-activate DB
-DB --> AvailController : 2.2. Trả về danh sách khung giờ rảnh (tối đa 3 slot)
-deactivate DB
-AvailController --> Boundary : 2.3. Return Customer Availability Slots
-deactivate AvailController
+Boundary -> Boundary : 2. Validate input fields
+activate Boundary
+deactivate Boundary
 
-Boundary -> TrainerController : 3. GET /api/trainers/:id/schedule
-activate TrainerController
-TrainerController -> DB : 3.1. SELECT busySessions FROM workout_sessions WHERE trn_id = trainerId
-activate DB
-DB --> TrainerController : 3.2. Trả về lịch bận 14 ngày & ngày nghỉ định kỳ
-deactivate DB
-TrainerController --> Boundary : 3.3. Return Trainer Schedule Details
-deactivate TrainerController
-
-Boundary -> Boundary : 4. Đối chiếu khung giờ rảnh hàng tuần với lịch HLV
-
-alt Trùng khớp < 2 ca/tuần (Mức độ tương thích thấp)
-    Boundary --> User : 4.1. Hiển thị Modal Cảnh báo Độ Tương Thích Lịch Thấp
-    User -> Boundary : 4.2. Chọn "Vẫn tiếp tục mua"
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
 end
 
-Boundary -> Boundary : 5. Hiển thị Modal Xác nhận Đơn hàng & Quyền lợi phòng gym
-User -> Boundary : 6. Bấm "Thanh Toán VietQR Qua PayOS"
+Boundary -> Controller : 3. POST /api/payments/checkout-membership
+activate Controller
 
-Boundary -> PaymentController : 7. POST /api/payments/checkout-membership (packageId, trainerId, paymentMethod)
-activate PaymentController
+Controller -> DTO : 4. new CheckoutMembershipDto(data)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
 
-PaymentController -> PaymentService : 8. checkoutMembership(customerId, dto)
-activate PaymentService
-
-PaymentService -> Prisma : 9. Kiểm tra gói PT & Huấn luyện viên
-activate Prisma
-Prisma -> DB : 9.1. SELECT * FROM packages WHERE pkg_id = packageId AND type = 'PT'
-activate DB
-DB --> Prisma : 9.2. Trả về thông tin gói PT
-deactivate DB
-
-Prisma -> DB : 9.3. SELECT * FROM trainers WHERE id = trainerId AND approval_status = 'APPROVED'
-activate DB
-DB --> Prisma : 9.4. Trả về thông tin HLV & trainerTier
-deactivate DB
-Prisma --> PaymentService : 9.5. Xác nhận gói & HLV hợp lệ
-deactivate Prisma
-
-alt Gói không khớp Tier với HLV
-    PaymentService --> PaymentController : 9.6. Throw BadRequestException ("Gói PT chỉ áp dụng cho HLV cấp tương ứng")
-    PaymentController --> Boundary : 9.7. 400 Bad Request
-    Boundary --> User : 9.8. Hiển thị thông báo lỗi
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
 end
 
-PaymentService -> Prisma : 10. Đếm số học viên active của HLV
-activate Prisma
-Prisma -> DB : 10.1. SELECT cus_id FROM customer_packages WHERE trn_id = trainerId AND status = 'ACTIVE' AND remaining_sessions > 0 AND end_date >= now
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. checkoutMembership(userId, CheckoutMembershipDto)
+activate Service
+
+Service -> Repo : 8. countActivePtPackages(userId)
+activate Repo
+Repo -> DB : 9. Execute COUNT Query
 activate DB
-DB --> Prisma : 10.2. Trả về danh sách học viên
+DB --> Repo : 10. Return Result
 deactivate DB
-Prisma --> PaymentService : 10.3. activeClientsCount
-deactivate Prisma
+Repo --> Service : 11. Return Active Packages Count
+deactivate Repo
 
-alt HLV đã đạt giới hạn học viên (Junior >= 10, Senior >= 14, Master >= 18)
-    PaymentService --> PaymentController : 10.4. Throw BadRequestException ("HLV đã đạt giới hạn học viên tối đa")
-    PaymentController --> Boundary : 10.5. 400 Bad Request
-    Boundary --> User : 10.6. Hiển thị thông báo HLV đã kín lịch
-else HLV còn chỗ trống
-    PaymentService -> PaymentService : 11. Sinh mã đơn hàng duy nhất (orderCode)
+opt Max 2 Active PT Packages Reached
+    Service --> Controller : 11.1. Throw BadRequestException (400)
+    Controller --> Boundary : 11.1.1. Return 400 Bad Request
+    Boundary --> User : 11.1.2. Display Max 2 Packages Limit Toast
+end
 
-    PaymentService -> Prisma : 12. Tạo bản ghi customer_packages (PENDING) & payment_transactions (PENDING)
-    activate Prisma
-    Prisma -> DB : 12.1. INSERT INTO customer_packages & payment_transactions
-    activate DB
-    DB --> Prisma : 12.2. Trả về bản ghi đã tạo
-    deactivate DB
-    Prisma --> PaymentService : 12.3. Created Records
-    deactivate Prisma
+Service -> Repo : 12. countTrainerActiveClients(trainerId)
+activate Repo
+Repo -> DB : 13. Execute COUNT Query
+activate DB
+DB --> Repo : 14. Return Result
+deactivate DB
+Repo --> Service : 15. Return Active Clients Count
+deactivate Repo
 
-    PaymentService -> PayOS : 13. paymentRequests.create(orderCode, amount, returnUrl, cancelUrl)
-    activate PayOS
-    PayOS --> PaymentService : 13.1. Trả về link thanh toán (checkoutUrl)
+opt Trainer Capacity Limit Reached
+    Service --> Controller : 15.1. Throw BadRequestException (400)
+    Controller --> Boundary : 15.1.1. Return 400 Bad Request
+    Boundary --> User : 15.1.2. Display Trainer Fully Booked Toast
+end
+
+Service -> Repo : 16. createPendingRecords(data)
+activate Repo
+Repo -> DB : 17. Execute INSERT Query (customer_packages & payment_transactions)
+activate DB
+DB --> Repo : 18. Return Result
+deactivate DB
+Repo --> Service : 19. Return Created Pending Records
+deactivate Repo
+
+Service -> PayOS : 20. paymentRequests.create(orderCode, amount, returnUrl, cancelUrl)
+activate PayOS
+
+alt Execute Success
+    PayOS --> Service : 20.1. Return checkoutUrl
     deactivate PayOS
-
-    PaymentService -> Prisma : 14. Cập nhật transaction_ref = paymentLinkId
-    activate Prisma
-    Prisma -> DB : 14.1. UPDATE payment_transactions SET transaction_ref = paymentLinkId
+    Service -> Repo : 20.1.1. updateTransactionRef(payId, paymentLinkId)
+    activate Repo
+    Repo -> DB : 20.1.2. Execute UPDATE Query
     activate DB
-    DB --> Prisma : 14.2. Updated
+    DB --> Repo : 20.1.3. Return Result
     deactivate DB
-    Prisma --> PaymentService : 14.3. Done
-    deactivate Prisma
+    Repo --> Service : 20.1.4. Return Updated Transaction
+    deactivate Repo
+    Service --> Controller : 20.1.5. Return CheckoutResponseDto(checkoutUrl, orderCode)
+    Controller --> Boundary : 20.1.6. Return 201 Created
+    Boundary --> User : 20.1.7. Redirect Browser To PayOS VietQR Payment Gateway
 
-    PaymentService --> PaymentController : 15. Return Checkout Response (checkoutUrl, orderCode)
-    deactivate PaymentService
-    PaymentController --> Boundary : 16. 201 Created (checkoutUrl)
-    deactivate PaymentController
-
-    Boundary --> User : 17. Chuyển hướng trình duyệt tới cổng thanh toán VietQR PayOS
+else Execute Failed
+    PayOS --> Service : 20.2. Throw Exception
+    deactivate PayOS
+    Service --> Controller : 20.2.1. Throw InternalServerErrorException
+    deactivate Service
+    Controller --> Boundary : 20.2.2. Return 500 Internal Server Error
+    deactivate Controller
+    Boundary --> User : 20.2.3. Display Payment Gateway Error Toast
     deactivate Boundary
     deactivate User
 end
-
-== Luồng Xử Lý Webhook PayOS & Kích Hoạt Gói PT ==
-
-PayOS -> PaymentController : 18. POST /api/payments/webhook (verifiedData)
-activate PaymentController
-PaymentController -> PaymentService : 19. handleWebhook(body)
-activate PaymentService
-
-PaymentService -> PayOS : 20. webhooks.verify(body)
-activate PayOS
-PayOS --> PaymentService : 20.1. verifiedData (code = '00', orderCode)
-deactivate PayOS
-
-PaymentService -> PaymentService : 21. activatePaidOrder(orderCode)
-activate PaymentService
-
-PaymentService -> Prisma : 22. Tìm gói thẻ hội viên (MEMBERSHIP) còn hiệu lực của khách
-activate Prisma
-Prisma -> DB : 22.1. SELECT * FROM customer_packages WHERE cus_id = customerId AND status = 'ACTIVE' AND end_date > now
-activate DB
-DB --> Prisma : 22.2. activeMembership (nếu có)
-deactivate DB
-Prisma --> PaymentService : 22.3. Trả về kết quả thẻ cũ
-deactivate Prisma
-
-alt Khách có thẻ hội viên cũ còn hạn
-    PaymentService -> PaymentService : 23. Cộng dồn thời hạn: endDate = activeMembership.end_date + durationDays
-else Khách chưa có thẻ hội viên
-    PaymentService -> PaymentService : 24. Thời hạn bình thường: endDate = now + durationDays
-end
-
-PaymentService -> Prisma : 25. Cập nhật transaction (PAID) & customer_packages (ACTIVE)
-activate Prisma
-Prisma -> DB : 25.1. UPDATE payment_transactions SET status = 'PAID', payment_time = now
-activate DB
-DB --> Prisma : 25.2. Transaction Updated
-deactivate DB
-
-Prisma -> DB : 25.3. UPDATE customer_packages SET status = 'ACTIVE', start_date = now, end_date = endDate
-activate DB
-DB --> Prisma : 25.4. Customer Package Activated
-deactivate DB
-Prisma --> PaymentService : 25.5. Hoàn tất kích hoạt
-deactivate Prisma
-
-deactivate PaymentService
-PaymentService --> PaymentController : 26. Webhook processed successfully
-deactivate PaymentService
-PaymentController --> PayOS : 27. 200 OK
-deactivate PaymentController
 
 @enduml

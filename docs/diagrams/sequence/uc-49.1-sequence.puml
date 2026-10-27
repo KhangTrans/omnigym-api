@@ -1,0 +1,63 @@
+@startuml uc_49_1_view_trainer_package_list
+title UC-49.1: View Trainer Package List
+
+actor "Staff / Manager / Admin" as User
+participant "TrainerPackageListTab" as Boundary
+participant "PackagesController" as Controller
+participant "TrainerPackageQueryDto" as DTO
+participant "PackagesService" as Service
+participant ":PackageRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Access /admin/packages?tab=trainer & Filter/Search
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/packages/trainer?search=&trainerTier=&page=&limit=
+activate Controller
+
+Controller -> DTO : 3. new TrainerPackageQueryDto(query)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Toast
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. getTrainerPackages(TrainerPackageQueryDto)
+activate Service
+
+Service -> Repo : 7. findManyAndCount(where, skip, limit, sort)
+activate Repo
+
+Repo -> DB : 8. Execute SELECT Query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 10.1. Return Trainer Packages & Count
+    Service --> Controller : 10.1.1. Return PaginatedTrainerPackageResponseDto
+    Controller --> Boundary : 10.1.2. Return 200 OK
+    Boundary --> User : 10.1.4. Render Trainer Package Table & Pagination
+
+else Execute Failed
+    Repo --> Service : 10.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 10.2.1. Throw InternalServerErrorException
+    deactivate Service
+    Controller --> Boundary : 10.2.2. Return 500 Internal Server Error
+    deactivate Controller
+    Boundary --> User : 10.2.4. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

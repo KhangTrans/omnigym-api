@@ -1,6 +1,6 @@
-# Hiệu chỉnh Rule Sequence V6.4 — OmniGym
+# Hiệu chỉnh Rule Sequence V6.5 — OmniGym
 
-_(Bản Chuẩn hóa Toàn diện: Tiếp thu Đóng góp Mentor, Đồng bộ Lifecycle DTO, Chuẩn hóa CSDL & Tối ưu Luồng Nghiệp vụ)_
+_(Bản Chuẩn hóa Toàn diện: Bỏ Router trong NestJS, Thêm dấu ":" cho Repository Object, Đồng bộ DTO Lifecycle & Chuẩn hóa Activation)_
 
 Tài liệu này hiệu chỉnh và nâng cấp bộ quy tắc **V6.3**, giải quyết dứt điểm các lỗi logic luồng, mâu thuẫn giữa quy ước học thuật và source code, lỗi activation PlantUML và tích hợp trọn vẹn 5 nhóm nhận xét từ **Mentor**:
 1. **DTO Lifecycle**: Khởi tạo object trước rồi mới thực hiện validate (`new XDto(data)` -> `validate()`).
@@ -17,6 +17,16 @@ Các quy tắc nền tảng của OmniGym:
 - Database chỉ trả về kết quả truy vấn thô (`Return Result`), ứng dụng kiểm tra đánh giá dữ liệu.
 - Không dùng stereotype `<<...>>`.
 - Không tự thêm `JwtAuthGuard` nếu dự án xử lý Auth ở tầng Middleware/Router.
+
+
+### 0. Nâng cấp chuẩn hóa kiến trúc V6.5 (NestJS Controller Direct Dispatch & Object Lifeline)
+1. **BỎ HOÀN TOÀN LIFELINE ROUTER**: Trong NestJS, `@Controller()` chính là router tiếp nhận HTTP request trực tiếp từ Client (Boundary). Không tồn tại tầng/file Router riêng biệt trong mã nguồn. Client gửi request thẳng tới Controller: `Boundary -> Controller : POST/GET/PUT/DELETE /api/...`.
+2. **KÝ HIỆU OBJECT CHO REPOSITORY (`:RepositoryName`)**: Vì Repository đóng vai trò là một thể hiện (Instance/Object) cụ thể trong UML Sequence, tên của Repository lifeline bắt buộc có dấu hai chấm ở trước, ví dụ: `participant ":PackageRepository" as Repo`, `participant ":AccountRepository" as Repo`.
+3. **DTO LIFECYCLE & ACTIVATION CHUẨN**:
+   - Controller khởi tạo DTO: `Controller -> DTO : new XDto(data)` (`activate DTO`).
+   - DTO tự validate: `DTO -> DTO : validate()` (`activate DTO` rồi `deactivate DTO`).
+   - Nhánh lỗi `opt Invalid DTO`: DTO trả lỗi, Controller trả `400 Bad Request`, Boundary hiển thị lỗi.
+   - Nhánh hợp lệ: `DTO --> Controller : Return Validated DTO` (`deactivate DTO`), sau đó Controller gọi thẳng sang Service.
 
 ---
 
@@ -53,7 +63,7 @@ Ví dụ mẫu chuẩn:
 ```plantuml
 @startuml
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
+participant ":PackageRepository" as Repo
 database "PostgreSQL Database" as DB
 
 Service -> Repo : 8. findByName(trimmedName)
@@ -148,7 +158,6 @@ title UC-53.3: Create Membership Package
 
 actor "Admin" as User
 participant "CreateMembershipPackageModal" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
 participant "PackageRepository" as Repo

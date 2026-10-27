@@ -1,4 +1,4 @@
-@startuml
+@startuml uc_41_3_class
 title UC-41.3: Create Master Lesson Plan - Class Diagram
 hide circle
 
@@ -6,182 +6,117 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- NEXT.JS UI COMPONENTS ---
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlanCreate <<React Page>> {
-  render(): JSX.Element
+  ﹢ render(): JSX.Element
 }
 
 class PlanBuilder <<React Component>> {
-  planName: string
-  goal: string
-  durationWeeks: number
-  days: PlanDay[]
-  exercisesList: ExerciseOption[]
-  active: number
-  isSubmitting: boolean
-  errors: Record<string, string>
-  loadData(): Promise<void>
-  handleSavePlan(targetStatus: string): Promise<void>
-  parseDayOfWeek(dayStr: string, index: number): number
+  − planName: string
+  − goal: string
+  − muscleGroup: string
+  − items: PlanExerciseItem[]
+  − exercisesList: ExerciseOption[]
+  − isSubmitting: boolean
+  − errors: Record<string, string>
+  ﹢ loadData(): Promise<void>
+  ﹢ handleAddExercise(exerciseId: string): void
+  ﹢ addSetToExercise(exerciseIndex: number): void
+  ﹢ removeSetFromExercise(exerciseIndex: number, setIndex: number): void
+  ﹢ updateSetInExercise(exerciseIndex: number, setIndex: number, field: string, value: any): void
+  ﹢ handleSubmitPlan(targetStatus: string): Promise<void>
 }
 
-TrainerLessonPlanCreate ..> PlanBuilder : embeds
+TrainerLessonPlanCreate *-- PlanBuilder
 
-' --- NEXT.JS API ROUTE PROXY ---
-class WorkoutPlansRouter <<Route Handler>> {
-  POST(request: Request): Promise<Response>
-}
-
-PlanBuilder ..> WorkoutPlansRouter : "HTTP POST /api/workout-plans"
-
-' --- GUARDS & PIPES ---
-class JwtAuthGuard <<Guard>> {
-  canActivate(context: ExecutionContext): boolean
-}
-
-class RolesGuard <<Guard>> {
-  canActivate(context: ExecutionContext): boolean
-}
-
-class ValidationPipe <<Pipe>> {
-  transform(value: any, metadata: ArgumentMetadata): any
-}
-
-' --- CONTROLLER LAYER ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  workoutPlansService: WorkoutPlansService
-  createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansService: WorkoutPlansService
+  ﹢ createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
 }
 
-WorkoutPlansRouter ..> WorkoutPlansController : forwards to
-WorkoutPlansController ..> JwtAuthGuard : guarded by
-WorkoutPlansController ..> RolesGuard : guarded by
-WorkoutPlansController ..> ValidationPipe : validates input
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class WorkoutPlansService <<Service>> {
+  − _workoutPlansRepository: WorkoutPlansRepository
+  − _logger: Logger
+  ﹢ createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+}
+
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class WorkoutPlansRepository <<Repository>> {
+  − _prisma: PrismaService
+  ﹢ verifyExercisesExist(exerciseIds: string[]): Promise<any[]>
+  ﹢ createMasterPlanTransaction(planData: any, detailsData: any[]): Promise<any>
+}
 
 ' --- DTO LAYER ---
 class CreateWorkoutPlanDto <<DTO>> {
-  planName: string {1..100 chars, mandatory}
-  goal: string {1..100 chars, mandatory}
-  durationWeeks?: number {1..52, default 4}
-  parentPlanId?: string {UUID v4, BR-046}
-  status?: plan_status_enum {DRAFT, ACTIVE, default DRAFT}
-  details: CreateWorkoutPlanDetailDto[] {min 1 item}
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ status?: plan_status_enum
+  ﹢ details: CreateWorkoutPlanDetailDto[]
 }
 
 class CreateWorkoutPlanDetailDto <<DTO>> {
-  dayOfWeek: number {2..8}
-  exerciseId: string {UUID v4, mandatory}
-  targetSets: number {min 1, mandatory}
-  targetReps: string {max 20 chars, mandatory}
-  targetWeightKg?: number {min 0}
-  restSeconds?: number {min 0, default 60}
+  ﹢ dayOfWeek: number
+  ﹢ exerciseId: string
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
+}
+
+class SetDetailDto <<DTO>> {
+  ﹢ set: number
+  ﹢ reps: string
+  ﹢ weight?: number
 }
 
 class WorkoutPlanDetailResponseDto <<DTO>> {
-  statusCode: number = 201
-  message: string
-  data: WorkoutPlanFullDetailDto
+  ﹢ statusCode: number = 201
+  ﹢ message: string
+  ﹢ data: WorkoutPlanFullDetailDto
 }
 
 class WorkoutPlanFullDetailDto <<DTO>> {
-  id: string
-  trainerId: string
-  planName: string
-  goal: string
-  durationWeeks: number
-  isAiGenerated: boolean
-  status: plan_status_enum
-  parentPlanId?: string
-  customer?: CustomerBasicDto
-  details: WorkoutPlanDetailItemResponseDto[]
+  ﹢ id: string
+  ﹢ trainerId: string
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ version: number
+  ﹢ status: plan_status_enum
+  ﹢ details: WorkoutPlanDetailItemResponseDto[]
 }
 
 class WorkoutPlanDetailItemResponseDto <<DTO>> {
-  id: string
-  dayOfWeek: number
-  targetSets: number
-  targetReps: string
-  targetWeightKg?: number
-  restSeconds?: number
-  exercise: ExerciseBasicDto
-}
-
-class ExerciseBasicDto <<DTO>> {
-  id: string
-  name: string
-  muscleGroup: string
-  equipment?: string
-  videoUrl?: string
-}
-
-class CustomerBasicDto <<DTO>> {
-  id: string
-  fullName: string
-  customerCode: string
-  avatarUrl?: string
+  ﹢ id: string
+  ﹢ dayOfWeek: number
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
+  ﹢ setDetails?: SetDetailDto[]
 }
 
 CreateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto
+CreateWorkoutPlanDetailDto *-- SetDetailDto
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
 WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
-WorkoutPlanFullDetailDto o-- CustomerBasicDto
-WorkoutPlanDetailItemResponseDto *-- ExerciseBasicDto
 
-WorkoutPlansController ..> CreateWorkoutPlanDto : receives
+' --- RELATIONSHIPS ---
+PlanBuilder ..> WorkoutPlansController : invokes POST /api/workout-plans
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlansRepository : persists data
+
+WorkoutPlansController ..> CreateWorkoutPlanDto : validates
 WorkoutPlansController ..> WorkoutPlanDetailResponseDto : returns
-
-' --- SERVICE LAYER ---
-class WorkoutPlansService <<Injectable Service>> {
-  prisma: PrismaService
-  logger: Logger
-  createLessonPlan(trainerId: string, dto: CreateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
-}
-
-class PrismaService <<Service>> {
-  trainer: Object
-  exercise: Object
-  workoutPlan: Object
-  workout_plan_details: Object
-  $transaction(fn: Function): Promise<any>
-}
-
-WorkoutPlansController --> WorkoutPlansService : calls
-WorkoutPlansService --> PrismaService : injects
-
-' --- DATABASE / PRISMA MODELS ---
-class WorkoutPlan <<Prisma Model>> {
-  id: UUID [PK]
-  trainerId: UUID [FK -> Trainer.id]
-  cus_id: UUID [FK -> Customer.id, NULL cho giáo án mẫu]
-  parent_plan_id: UUID [FK -> WorkoutPlan.id]
-  plan_name: VARCHAR(100)
-  goal: VARCHAR(100)
-  durationWeeks: INT
-  is_ai_generated: BOOLEAN
-  status: plan_status_enum
-}
-
-class workout_plan_details <<Prisma Model>> {
-  pld_id: UUID [PK]
-  plan_id: UUID [FK -> WorkoutPlan.id]
-  day_of_week: INT (2..8)
-  ex_id: UUID [FK -> Exercise.id]
-  target_sets: INT
-  target_reps: VARCHAR(20)
-  target_weight_kg: DECIMAL(5,2)
-  rest_seconds: INT
-}
-
-class Exercise <<Prisma Model>> {
-  id: UUID [PK]
-  name: VARCHAR(100)
-  muscle_group: VARCHAR(50)
-  equipment: VARCHAR(50)
-  videoUrl: VARCHAR(255)
-}
-
-WorkoutPlan "1" *-- "many" workout_plan_details : contains
-Exercise "1" -- "many" workout_plan_details : referenced by
+WorkoutPlansService ..> CreateWorkoutPlanDto : receives
+WorkoutPlansService ..> WorkoutPlanDetailResponseDto : returns
 
 @enduml

@@ -1,131 +1,97 @@
-@startuml
+@startuml uc_59_3_class
+title UC-59.3: View Manager List - Class Diagram
+hide circle
+
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-' --- CLIENT VIEW LAYER (OMNIGYM ADMIN) ---
-class AdminManagersPage <<Next.js Page>> {
-    managerList: Manager[]
-    isInitialLoading: boolean
-    isFetching: boolean
-    search: string
-    debouncedSearch: string
-    currentPage: number
-    totalPages: number
-    totalCount: number
-    fetchManagerList(silent: boolean): Promise<void>
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class AdminManagersPage <<React Page>> {
+    − managerList: ManagerListItemDto[]
+    − isInitialLoading: boolean
+    − currentPage: number
+    − totalPages: number
+    − totalCount: number
+    ﹢ fetchManagerList(silent?: boolean): Promise<void>
 }
 
-' --- API CONTROLLER & ROUTER LAYER ---
+' --- API CONTROLLER LAYER (NESTJS) ---
 class ManagersController <<Controller>> {
-    managersService: ManagersService
-    getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    − _managersService: ManagersService
+    ﹢ getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
-class JwtAuthGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class ManagersService <<Service>> {
+    − _managerRepository: ManagerRepository
+    − _logger: Logger
+    ﹢ getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
-class RolesGuard <<Guard>> {
-    canActivate(context: ExecutionContext): boolean
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class ManagerRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findManyManagers(where: any, skip: number, take: number): Promise<any[]>
+    ﹢ countManagers(where: any): Promise<number>
 }
-
-class ValidationPipe <<Pipe>> {
-    transform(value: any, metadata: ArgumentMetadata): any
-}
-
-AdminManagersPage ..> ManagersController : sends HTTP GET /api/managers
-ManagersController ..> JwtAuthGuard : guarded by
-ManagersController ..> RolesGuard : guarded by
-ManagersController ..> ValidationPipe : validates input
 
 ' --- DTO LAYER ---
 class ManagerQueryDto <<DTO>> {
-    page?: number = 1
-    limit?: number = 10
-    search?: string
-    status?: string = "ALL"
-    sortBy?: string = "createdAt"
-    sortOrder?: "asc" | "desc" = "desc"
-}
-
-class ManagerListItemDto <<DTO>> {
-    mgr_id: string
-    managerCode: string
-    fullName: string
-    email: string
-    phone: string | null
-    avatarUrl: string | null
-    scope: string
-    status: account_status_enum
-    createdAt: Date
-}
-
-class PaginationMetaDto <<DTO>> {
-    total: number
-    page: number
-    limit: number
-    totalPages: number
-}
-
-class ManagerSummaryStatsDto <<DTO>> {
-    total: number
-    active: number
-    locked: number
+    ﹢ page?: number = 1
+    ﹢ limit?: number = 10
+    ﹢ search?: string
+    ﹢ status?: string = "ALL"
+    ﹢ sortBy?: string = "createdAt"
+    ﹢ sortOrder?: "asc" | "desc" = "desc"
 }
 
 class ManagerListResponseDto <<DTO>> {
-    statusCode: number = 200
-    message: string
-    data: ManagerListItemDto[]
-    meta: PaginationMetaDto
-    summaryStats: ManagerSummaryStatsDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: ManagerListItemDto[]
+    ﹢ meta: PaginationMetaDto
+    ﹢ summaryStats: ManagerSummaryStatsDto
+}
+
+class ManagerListItemDto <<DTO>> {
+    ﹢ mgr_id: string
+    ﹢ managerCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string | null
+    ﹢ status: account_status_enum
+    ﹢ createdAt: Date
+}
+
+class PaginationMetaDto <<DTO>> {
+    ﹢ total: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ totalPages: number
+}
+
+class ManagerSummaryStatsDto <<DTO>> {
+    ﹢ total: number
+    ﹢ active: number
+    ﹢ locked: number
 }
 
 ManagerListResponseDto *-- ManagerListItemDto
 ManagerListResponseDto *-- PaginationMetaDto
 ManagerListResponseDto *-- ManagerSummaryStatsDto
-ManagersController ..> ManagerQueryDto : receives
+
+' --- RELATIONSHIPS ---
+AdminManagersPage ..> ManagersController : invokes GET /api/managers
+ManagersController --> ManagersService : delegates
+ManagersService --> ManagerRepository : queries data
+
+ManagersController ..> ManagerQueryDto : validates
 ManagersController ..> ManagerListResponseDto : returns
-
-' --- SERVICE & DATABASE LAYER ---
-class ManagersService <<Injectable Service>> {
-    prisma: PrismaService
-    logger: Logger
-    getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
-}
-
-class PrismaService <<Service>> {
-    manager: Object
-    account: Object
-}
-
-class Account <<Prisma Model>> {
-    id: UUID [PK]
-    email: VARCHAR(100) [UQ]
-    phone: VARCHAR(20) [UQ]
-    passwordHash: VARCHAR(255)
-    avatarUrl: VARCHAR(255)
-    status: account_status_enum
-    createdAt: DateTime
-}
-
-class Manager <<Prisma Model>> {
-    mgr_id: UUID [PK, FK -> Account.id]
-    fullName: VARCHAR(100)
-    managerCode: VARCHAR(50) [UQ]
-}
-
-Account "1" <|-- "1" Manager : ISA Inheritance (mgr_id = acc_id)
-ManagersController --> ManagersService : calls
-ManagersService --> PrismaService : injects
-PrismaService ..> Account : manages
-PrismaService ..> Manager : manages
-
-enum account_status_enum {
-    ACTIVE
-    LOCKED
-}
+ManagersService ..> ManagerQueryDto : receives
+ManagersService ..> ManagerListResponseDto : returns
 
 @enduml

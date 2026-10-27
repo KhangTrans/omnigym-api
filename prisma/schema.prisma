@@ -384,6 +384,7 @@ model workout_plan_details {
   target_reps      String         @db.VarChar(20)
   target_weight_kg Decimal?       @db.Decimal(5, 2)
   rest_seconds     Int?           @default(60)
+  set_details      Json?
   workout_logs     workout_logs[]
   exercises        Exercise       @relation(fields: [ex_id], references: [id], onUpdate: NoAction)
   workout_plans    WorkoutPlan    @relation(fields: [plan_id], references: [id], onDelete: Cascade, onUpdate: NoAction)

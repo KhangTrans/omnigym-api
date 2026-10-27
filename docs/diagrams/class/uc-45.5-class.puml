@@ -1,21 +1,14 @@
-@startuml
+@startuml uc_45_5_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
 hide circle
-
-' --- ROUTERS ---
-class ExercisesRouter <<Router>> {
-    -_exercisesController: ExercisesController
-    +deleteCustomExercise(req: Request, res: Response): Promise<void>
-}
 
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
     -_exercisesService: ExercisesService
+    --
     +deleteCustomExercise(id: string, userId: string): Promise<DeleteExerciseResponseDto>
 }
 
@@ -23,54 +16,29 @@ class ExercisesController <<Controller>> {
 class ExercisesService <<Service>> {
     -_prisma: PrismaService
     -_logger: Logger
+    --
     +deleteCustomExercise(id: string, trainerAccountId: string): Promise<DeleteExerciseResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ExerciseRepository <<Repository>> {
     -_prisma: PrismaService
-    +findUnique(id: string): Promise<Exercise | null>
+    --
+    +findUnique(id: string): Promise<any>
     +countWorkoutPlanDetails(exId: string): Promise<number>
-    +delete(id: string): Promise<Exercise>
+    +deleteCustomExercise(id: string): Promise<any>
 }
 
-' --- DTOs (Data Transfer Objects) ---
+' --- DTOs ---
 class DeleteExerciseResponseDto <<DTO>> {
     +message: string
 }
 
-' --- MODELS ---
-class Exercise <<Model>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment: string | null
-    +level: string | null
-    +videoUrl: string | null
-    +instruction: string | null
-    +isCustom: boolean
-    +acc_id: string | null
-}
-
-class WorkoutPlanDetail <<Model>> {
-    +pld_id: string
-    +plan_id: string
-    +day_of_week: number
-    +ex_id: string
-    +target_sets: number
-    +target_reps: string
-}
-
 ' --- RELATIONSHIPS ---
-ExercisesRouter --> ExercisesController : invokes
-ExercisesController --> ExercisesService : delegates
-ExercisesService --> ExerciseRepository : queries & deletes
+ExercisesController --> ExercisesService
+ExercisesService --> ExerciseRepository
 
 ExercisesController ..> DeleteExerciseResponseDto
 ExercisesService ..> DeleteExerciseResponseDto
-ExerciseRepository ..> Exercise
-ExerciseRepository ..> WorkoutPlanDetail
-
-WorkoutPlanDetail --> Exercise : references ex_id
 
 @enduml

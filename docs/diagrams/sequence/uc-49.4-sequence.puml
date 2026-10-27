@@ -1,115 +1,71 @@
-@startuml
+@startuml uc_49_4_update_trainer_package
 title UC-49.4: Update Trainer Package
 
-actor "Admin" as User
+actor "System Admin" as User
 participant "EditTrainerPackageModal" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
+participant "UpdateTrainerPackageDto" as DTO
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
-participant "Package" as Model
+participant ":PackageRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Submit Edit Trainer Package Form
+User -> Boundary : 1. Modify Trainer Package & Click "Save"
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Form Data (Client)
+Boundary -> Boundary : 2. Validate input fields
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 3. PUT /api/packages/trainer/:id (UpdateTrainerPackageDto)
-activate Router
-
-Router -> Router : 4. Execute ValidationPipe (UpdateTrainerPackageDto)
-activate Router
-deactivate Router
-
-opt [Invalid DTO]
-    Router --> Boundary : 4.1. Return 400 Bad Request
-    Boundary --> User : 4.1.1. Highlight Errors & Display Alert
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
 end
 
-Router -> Controller : 5. updateTrainerPackage(id, dto, adminId)
+Boundary -> Controller : 3. PUT /api/packages/trainer/:id
 activate Controller
-Controller -> Service : 6. updateTrainerPackage(id, dto, adminId)
+
+Controller -> DTO : 4. new UpdateTrainerPackageDto(data)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. updateTrainerPackage(UpdateTrainerPackageDto, adminId)
 activate Service
 
-Service -> Repo : 7. findFirst(id, type = PT)
+Service -> Repo : 8. updateTrainerPackage(id, data)
 activate Repo
-Repo -> Model : 8. Query Package By ID
-activate Model
-Model -> DB : 9. Execute Select Query
+
+Repo -> DB : 9. Execute UPDATE Query
 activate DB
-DB --> Model : 10. Return Package Record / Null
+DB --> Repo : 10. Return Result
 deactivate DB
-Model --> Repo : 11. Return Package Entity / Null
-deactivate Model
-Repo --> Service : 12. Return Existing Package / Null
-deactivate Repo
 
-Service -> Service : 13. Evaluate Package Existence
-activate Service
-deactivate Service
+alt Execute Success
+    Repo --> Service : 11.1. Return Updated Record
+    Service --> Controller : 11.1.1. Return UpdateTrainerPackageResponseDto
+    Controller --> Boundary : 11.1.2. Return 200 OK
+    Boundary --> User : 11.1.4. Display Success Toast
 
-alt [Package not exist]
-    Service --> Controller : 13.1. Throw NotFoundException ("Trainer package not found")
-    Controller --> Router : 13.1.1. Return 404 Not Found
-    Router --> Boundary : 13.1.2. Forward 404 Error Response
-    Boundary --> User : 13.1.3. Display Package Not Found Alert
-
-else [Package Exists]
-    opt [Package Name Changed]
-        Service -> Repo : 13.2. findFirst(name = trimmedName, id != currentId)
-        activate Repo
-        Repo -> Model : 13.2.1. Query Duplicate Package Name
-        activate Model
-        Model -> DB : 13.2.2. Execute Select Query
-        activate DB
-        DB --> Model : 13.2.3. Return Matching Record / Null
-        deactivate DB
-        Model --> Repo : 13.2.4. Return Duplicate Result
-        deactivate Model
-        Repo --> Service : 13.2.5. Return Duplicate Package / Null
-        deactivate Repo
-
-        Service -> Service : 13.2.6. Check Package Name Uniqueness
-        activate Service
-        deactivate Service
-
-        alt [Duplicate Package Name]
-            Service --> Controller : 13.2.6.1. Throw BadRequestException ("Name already exists")
-            Controller --> Router : 13.2.6.1.1. Return 400 Bad Request
-            Router --> Boundary : 13.2.6.1.2. Forward 400 Error Response
-            Boundary --> User : 13.2.6.1.3. Display Duplicate Name Error Toast
-        end
-    end
-
-    Service -> Repo : 13.3. update(id, updateData)
-    activate Repo
-    Repo -> Model : 13.3.1. Update Trainer Package Record
-    activate Model
-    Model -> DB : 13.3.2. Execute Update Query
-    activate DB
-    DB --> Model : 13.3.3. Return Updated Record
-    deactivate DB
-    Model --> Repo : 13.3.4. Return Updated Package
-    deactivate Model
-    Repo --> Service : 13.3.5. Return Updated Package
+else Execute Failed
+    Repo --> Service : 11.2. Throw Exception
     deactivate Repo
-
-    Service -> Service : 13.3.6. Logger.log
-    activate Service
+    Service --> Controller : 11.2.1. Throw BadRequestException
     deactivate Service
-
-    Service --> Controller : 13.3.7. Return Package Response
-    deactivate Service
-    Controller --> Router : 13.3.8. Return 200 OK
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
     deactivate Controller
-    Router --> Boundary : 13.3.9. Forward 200 OK Response
-    deactivate Router
-    Boundary --> User : 13.3.10. Display Success Toast & Update Table Row
+    Boundary --> User : 11.2.4. Display Error Toast
     deactivate Boundary
     deactivate User
 end
+
 @enduml

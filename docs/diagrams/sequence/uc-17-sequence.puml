@@ -1,0 +1,87 @@
+@startuml uc_17_sequence
+title UC-17: Review Gym
+
+actor "Customer" as User
+participant "ReviewModal" as Boundary
+participant "GymInfoController" as Controller
+participant "CreateGymReviewDto" as DTO
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Select Rating, Enter Comment &\nClick "Gửi đánh giá" (CreateGymReviewDto)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. POST /api/gym-info/reviews\n(CreateGymReviewDto)
+activate Controller
+
+Controller -> DTO : 4. new CreateGymReviewDto(data)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. createGymReview(CreateGymReviewDto, customerId)
+activate Service
+
+Service -> Repo : 8. findEligibilityData(customerId)
+activate Repo
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Eligibility Records
+deactivate Repo
+
+Service -> Service : 12. Validate Package, Check-in &\nFilter Profanity
+activate Service
+deactivate Service
+
+alt Customer Eligible & Content Valid
+    Service -> Repo : 13.1. saveGymReview(customerId, dto)
+    activate Repo
+    Repo -> DB : 13.1.1. Execute INSERT/UPDATE Query
+    activate DB
+    DB --> Repo : 13.1.2. Return Result
+    deactivate DB
+    Repo --> Service : 13.1.3. Return Review Entity
+    deactivate Repo
+
+    Service --> Controller : 13.1.4. Return CreateGymReviewResponseDto
+    deactivate Service
+    Controller --> Boundary : 13.1.5. Return 201 Created
+    deactivate Controller
+    Boundary --> User : 13.1.6. Display Success Modal &\nClose Dialog
+    deactivate Boundary
+    deactivate User
+
+else Ineligible / Content Restricted
+    Service --> Controller : 13.2. Throw BadRequestException
+    deactivate Service
+    Controller --> Boundary : 13.2.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 13.2.2. Display Error Alert
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
