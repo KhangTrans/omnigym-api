@@ -1,0 +1,51 @@
+@startuml uc_37_sequence
+title UC-37: Logout
+
+actor "User" as User
+participant "AppHeader / UserMenu" as Boundary
+participant "AuthProvider" as AuthContext
+participant "AuthController" as Controller
+participant "AuthService" as Service
+participant "RedisService" as Redis
+database "Database" as DB
+
+User -> Boundary : 1. Click "Đăng xuất" (Logout button)
+activate User
+activate Boundary
+
+Boundary -> AuthContext : 2. logout()
+activate AuthContext
+
+AuthContext -> Controller : 3. POST /api/auth/logout (Bearer Token)
+activate Controller
+
+Controller -> Service : 4. logout(userId)
+activate Service
+
+Service -> Redis : 5. del(`auth:refresh_token:${userId}`)
+activate Redis
+Redis --> Service : 6. OK
+deactivate Redis
+
+Service -> Redis : 7. del(`auth:prev_refresh_token:${userId}`)
+activate Redis
+Redis --> Service : 8. OK
+deactivate Redis
+
+Service --> Controller : 9. Return { message: "Đăng xuất thành công!" }
+deactivate Service
+
+Controller --> AuthContext : 10. Return 200 OK
+deactivate Controller
+
+AuthContext -> AuthContext : 11. Clear localStorage (accessToken, refreshToken, user)
+AuthContext -> AuthContext : 12. Reset user state (user = null, isSignedIn = false)
+
+AuthContext --> Boundary : 13. State cleared
+deactivate AuthContext
+
+Boundary -> User : 14. Redirect to /login & Show Success Toast
+deactivate Boundary
+deactivate User
+
+@enduml

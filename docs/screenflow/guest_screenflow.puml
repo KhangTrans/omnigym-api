@@ -1,0 +1,52 @@
+@startuml Guest_Screen_Flow
+title Sơ đồ Luồng Màn hình - Khách vãng lai (Guest)
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ranksep 35
+skinparam nodesep 30
+skinparam arrowThickness 1.3
+skinparam arrowColor #334155
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    BorderThickness 1.5
+    FontColor #0F172A
+}
+
+' Danh sách màn hình (Chỉ tên màn hình)
+rectangle "Trang chủ" as Home
+rectangle "Đăng nhập" as Login
+rectangle "Đăng ký" as Register
+rectangle "Quên mật khẩu & OTP" as ForgotPwd
+rectangle "Đăng ký Ứng tuyển" as TrainerApply
+rectangle "Bảng giá Gói tập & Dịch vụ" as PackageList
+rectangle "Chi tiết Quyền lợi Gói tập" as PackageDetail
+rectangle "Danh sách Huấn luyện viên" as TrainerList
+rectangle "Hồ sơ Huấn luyện viên" as TrainerDetail
+rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
+rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
+rectangle "Cẩm nang Kiến thức Thể hình" as Blog
+
+' Luồng điều hướng giữa các màn hình
+Home --> Login : Đăng nhập
+Home --> Register : Đăng ký
+Home --> TrainerApply : Ứng tuyển HLV
+
+Login --> ForgotPwd : Quên mật khẩu
+Login <--> Register : Chuyển đổi Đăng nhập / Đăng ký
+
+Home --> PackageList : Xem gói tập
+PackageList --> PackageDetail : Chọn xem chi tiết gói
+PackageDetail --> Login : Đăng ký gói (Yêu cầu đăng nhập)
+
+Home --> TrainerList : Xem danh sách HLV
+TrainerList --> TrainerDetail : Chọn xem hồ sơ HLV
+
+Home --> GymInfo : Thông tin phòng gym
+Home --> FitnessCalculator : Tính BMI / BMR / TDEE
+Home --> Blog : Đọc kiến thức thể hình
+
+@enduml

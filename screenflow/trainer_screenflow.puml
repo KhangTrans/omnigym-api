@@ -1,0 +1,63 @@
+@startuml Trainer_Screen_Flow
+title Sơ đồ Luồng Màn hình - Huấn luyện viên (Trainer)
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ranksep 35
+skinparam nodesep 28
+skinparam arrowThickness 1.3
+skinparam arrowColor #334155
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #059669
+    BorderThickness 1.5
+    FontColor #065F46
+}
+
+' Danh sách màn hình (Chỉ tên màn hình)
+rectangle "Lịch Huấn luyện & Ca Dạy" as TeachingCalendar
+rectangle "Xử lý Đổi lịch Ca dạy" as RescheduleRequests
+rectangle "Đăng ký Ngày nghỉ / Nghỉ phép" as DaysOff
+rectangle "Buổi tập Trực tiếp (Live Session)" as LiveSession
+rectangle "Xác nhận & Nhận xét Buổi tập" as VerifySession
+rectangle "Quản lý Danh sách Học viên" as StudentList
+rectangle "Hồ sơ Chi tiết Học viên" as StudentDetail
+rectangle "Khởi tạo Lộ trình bằng AI" as AiPlan
+rectangle "Thiết kế Kế hoạch Dinh dưỡng" as NutritionPlan
+rectangle "Báo cáo Tiến độ Học viên" as ProgressReport
+rectangle "Quản lý Thư viện Giáo án" as LessonPlans
+rectangle "Studio Thiết kế Giáo án Nâng cao" as WorkoutBuilder
+rectangle "Kho Bài tập Tùy biến" as CustomExercises
+rectangle "Hộp thư Trao đổi Học viên" as TrainerChat
+rectangle "Đánh giá & Phản hồi Dịch vụ" as TrainerReviews
+rectangle "Hồ sơ Chuyên môn" as TrainerProfile
+rectangle "Quản lý Chứng chỉ & Bằng cấp" as Certificates
+
+' Luồng điều hướng giữa các màn hình
+TeachingCalendar --> RescheduleRequests : Xử lý đổi lịch
+TeachingCalendar --> DaysOff : Đăng ký ngày nghỉ
+
+TeachingCalendar --> LiveSession : Bắt đầu buổi tập
+LiveSession --> VerifySession : Hoàn thành buổi tập
+VerifySession --> TeachingCalendar : Xác nhận & trừ buổi
+
+TeachingCalendar --> StudentList : Quản lý học viên
+StudentList --> StudentDetail : Xem chi tiết học viên
+StudentDetail --> AiPlan : Lộ trình AI
+StudentDetail --> NutritionPlan : Kế hoạch dinh dưỡng
+StudentDetail --> ProgressReport : Biểu đồ tiến độ
+StudentList --> ProgressReport : Báo cáo tiến độ
+
+TeachingCalendar --> LessonPlans : Thư viện giáo án
+LessonPlans --> WorkoutBuilder : Thiết kế giáo án
+TeachingCalendar --> CustomExercises : Kho bài tập
+
+TeachingCalendar --> TrainerChat : Hộp thư học viên
+TeachingCalendar --> TrainerReviews : Đánh giá & phản hồi
+
+TeachingCalendar --> TrainerProfile : Hồ sơ chuyên môn
+TrainerProfile --> Certificates : Chứng chỉ & bằng cấp
+
+@enduml
