@@ -1,0 +1,90 @@
+@startuml uc_48_2_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerCustomerProgressPage <<Boundary>> {
+    + customerId: string
+    + metrics: MetricSummaryDto
+    + profile: CustomerProfileDto
+    + inbodyHistory: InbodyRecordDto[]
+    + fetchCustomerMetrics(): Promise<void>
+    + renderMetricsCharts(): JSX.Element
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    - trainersService: TrainersService
+    + getCustomerMetrics(userId: string, customerId: string): Promise<TrainerCustomerMetricResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    - prisma: PrismaService
+    + getCustomerMetrics(trainerAccountId: string, customerId: string): Promise<TrainerCustomerMetricResponseDto>
+}
+
+' --- DATABASE SERVICE ---
+class PrismaService <<Service>> {
+    + customer: any
+    + user: any
+    + bodyMetric: any
+    + customerTrainerPackage: any
+    + userAssessment: any
+}
+
+' --- DTOs ---
+class TrainerCustomerMetricResponseDto <<DTO>> {
+    + customer: CustomerProfileDto
+    + metrics: MetricSummaryDto
+    + inbodyHistory: InbodyRecordDto[]
+    + availableExercises: ExerciseCatalogDto[]
+}
+
+class CustomerProfileDto <<DTO>> {
+    + id: string
+    + fullName: string
+    + age: number
+    + gender: string
+    + phone: string
+    + email: string
+    + avatarUrl: string
+    + goal: string
+    + package: string
+}
+
+class MetricSummaryDto <<DTO>> {
+    + weight: number
+    + startWeight: number
+    + trend: number
+    + bodyFat: number
+    + muscle: number
+    + sessionsDone: number
+    + sessionsTotal: number
+}
+
+class InbodyRecordDto <<DTO>> {
+    + date: string
+    + weight: number
+    + bodyFat: number
+    + muscle: number
+}
+
+' --- RELATIONSHIPS ---
+TrainerCustomerProgressPage ..> TrainersController : invokes GET /api/trainers/customers/:id/metrics
+TrainersController --> TrainersService : delegates
+TrainersService --> PrismaService : queries DB entities
+
+TrainersController ..> TrainerCustomerMetricResponseDto : returns
+TrainersService ..> TrainerCustomerMetricResponseDto : constructs
+
+TrainerCustomerMetricResponseDto *-- CustomerProfileDto : contains
+TrainerCustomerMetricResponseDto *-- MetricSummaryDto : contains
+TrainerCustomerMetricResponseDto *-- InbodyRecordDto : contains
+
+@enduml

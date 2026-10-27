@@ -1,0 +1,53 @@
+@startuml uc_37_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES & CONTEXT ---
+class AppHeader <<Boundary>> {
+    + handleLogout(): void
+    + showToast(message: string, type: string): void
+}
+
+class AuthProvider <<Context>> {
+    - user: AuthUser | null
+    - isSignedIn: boolean
+    + logout(): void
+    + clearLocalStorage(): void
+}
+
+' --- CONTROLLERS ---
+class AuthController <<Controller>> {
+    - authService: AuthService
+    + logout(userId: string): Promise<ApiResponseDto>
+}
+
+' --- SERVICES ---
+class AuthService <<Service>> {
+    - redisService: RedisService
+    + logout(userId: string): Promise<ApiResponseDto>
+}
+
+class RedisService <<Service>> {
+    + del(key: string): Promise<number>
+}
+
+' --- DTOs ---
+class ApiResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+}
+
+' --- RELATIONSHIPS ---
+AppHeader ..> AuthProvider : calls logout()
+AuthProvider ..> AuthController : invokes POST /api/auth/logout
+AuthController --> AuthService : delegates
+AuthService --> RedisService : invalidates cached refresh tokens
+AuthController ..> ApiResponseDto : returns
+AuthService ..> ApiResponseDto : maps & returns
+
+@enduml
