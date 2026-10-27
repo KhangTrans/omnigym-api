@@ -7,80 +7,74 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- ROUTERS ---
-class FitnessRouter <<Router>> {
-    -_fitnessController: FitnessController
-    +calculateFitness(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class FitnessController <<Controller>> {
-    -_fitnessService: FitnessService
-    +calculateFitness(dto: CalculateFitnessDto, req: Request): Promise<FitnessMetricResponseDto>
+    −_fitnessService: FitnessService
+    ﹢calculateFitness(dto: CalculateFitnessDto, req: Request): Promise<FitnessMetricResponseDto>
 }
 
 ' --- SERVICES ---
 class FitnessService <<Service>> {
-    -_customerRepository: CustomerRepository
-    -_bodyMetricRepository: BodyMetricRepository
-    +calculateFitness(dto: CalculateFitnessDto, authHeader?: string): Promise<FitnessMetricResponseDto>
-    -calculateMacronutrients(tdee: number, category: string): MacronutrientsDto
-    -generateAdvice(category: string, gender: string, targets: CaloriesTargetDto): FitnessAdviceDto
+    −_customerRepository: CustomerRepository
+    −_bodyMetricRepository: BodyMetricRepository
+    ﹢calculateFitness(dto: CalculateFitnessDto, authHeader?: string): Promise<FitnessMetricResponseDto>
+    −calculateMacronutrients(tdee: number, category: string): MacronutrientsDto
+    −generateAdvice(category: string, gender: string, targets: CaloriesTargetDto): FitnessAdviceDto
 }
 
 ' --- REPOSITORIES ---
 class CustomerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findUnique(customerId: string): Promise<object | null>
+    −_prisma: PrismaService
+    ﹢findUnique(customerId: string): Promise<object | null>
 }
 
 class BodyMetricRepository <<Repository>> {
-    -_prisma: PrismaService
-    +upsert(metricData: object): Promise<object>
+    −_prisma: PrismaService
+    ﹢upsert(metricData: object): Promise<object>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CalculateFitnessDto <<DTO>> {
-    gender: GenderType
-    age: number
-    heightCm: number
-    weightKg: number
-    activityLevel: ActivityLevelType
-    saveToProfile?: boolean
+    ﹢gender: GenderType
+    ﹢age: number
+    ﹢heightCm: number
+    ﹢weightKg: number
+    ﹢activityLevel: ActivityLevelType
+    ﹢saveToProfile?: boolean
 }
 
 class FitnessMetricResponseDto <<DTO>> {
-    bmi: number
-    bmiCategory: string
-    bmiCategoryKey: string
-    bmr: number
-    tdee: number
-    activityMultiplier: number
-    caloriesTarget: CaloriesTargetDto
-    macronutrients: MacronutrientsDto
-    advice: FitnessAdviceDto
-    savedToProfile: boolean
-    metricId?: string
-    message: string
+    ﹢bmi: number
+    ﹢bmiCategory: string
+    ﹢bmiCategoryKey: string
+    ﹢bmr: number
+    ﹢tdee: number
+    ﹢activityMultiplier: number
+    ﹢caloriesTarget: CaloriesTargetDto
+    ﹢macronutrients: MacronutrientsDto
+    ﹢advice: FitnessAdviceDto
+    ﹢savedToProfile: boolean
+    ﹢metricId?: string
+    ﹢message: string
 }
 
 class CaloriesTargetDto <<DTO>> {
-    maintain: number
-    weightLoss: number
-    muscleGain: number
+    ﹢maintain: number
+    ﹢weightLoss: number
+    ﹢muscleGain: number
 }
 
 class MacronutrientsDto <<DTO>> {
-    proteinGrams: number
-    carbGrams: number
-    fatGrams: number
-    ratio: string
+    ﹢proteinGrams: number
+    ﹢carbGrams: number
+    ﹢fatGrams: number
+    ﹢ratio: string
 }
 
 class FitnessAdviceDto <<DTO>> {
-    nutrition: string
-    workout: string
-    summary: string
+    ﹢nutrition: string
+    ﹢workout: string
+    ﹢summary: string
 }
 
 ' --- ENUMS ---
@@ -98,13 +92,10 @@ enum ActivityLevelType <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-FitnessRouter --> FitnessController : invokes
 FitnessController --> FitnessService : delegates
 FitnessService --> CustomerRepository : queries customer
 FitnessService --> BodyMetricRepository : upserts metrics
 
-FitnessRouter ..> CalculateFitnessDto
-FitnessRouter ..> FitnessMetricResponseDto
 FitnessController ..> CalculateFitnessDto
 FitnessController ..> FitnessMetricResponseDto
 FitnessService ..> CalculateFitnessDto

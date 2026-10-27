@@ -2,102 +2,57 @@
 title UC-50.1: View Payment List
 
 actor "Staff / Manager" as Actor
-participant "AdminPaymentListPage\n(/admin/payments)" as Boundary
-participant "PaymentTransactionsRoute\n(Next.js BFF)" as BFF
-participant "JwtAuthGuard" as JwtGuard
-participant "RolesGuard" as RolesGuard
-participant "PaymentListQueryDto" as DTO
+participant "AdminPaymentListPage" as Boundary
 participant "PaymentController" as Controller
 participant "PaymentService" as Service
-participant "PrismaService" as Prisma
-database "PostgreSQL Database" as DB
+participant ":PaymentRepository" as Repo
+database "Database" as DB
 
-Actor -> Boundary : 1. Truy cập trang /admin/payments hoặc chọn bộ lọc
+Actor -> Boundary : 1. Navigate to /admin/payments & Select Filter
 activate Actor
 activate Boundary
 
-Boundary -> BFF : 2. GET /api/payments/transactions?page=1&limit=10&search=&status=ALL\n[Authorization: Bearer <token>]
-activate BFF
+Boundary -> Boundary : 2. Set loading state & reset list
 
-BFF -> Controller : 3. Forward request GET /api/payments/transactions
+Boundary -> Controller : 3. GET /api/payments/transactions?page=1&limit=10&search=&status=ALL
 activate Controller
 
-Controller -> JwtGuard : 4. Xác thực JWT Access Token
-activate JwtGuard
+Controller -> Service : 4. getPaymentTransactions(query)
+activate Service
 
-alt Token không hợp lệ / Hết hạn
-    JwtGuard --> Controller : 4.1. Ném lỗi 401 Unauthorized
-    Controller --> BFF : 4.2. Trả về mã lỗi 401
-    BFF --> Boundary : 4.3. Chuyển tiếp lỗi 401
-    Boundary --> Actor : 4.4. Thông báo phiên đăng nhập hết hạn & chuyển hướng đến /login
-else Token hợp lệ
-    JwtGuard --> Controller : 4.5. Xác thực thành công (Inject User Context)
-    deactivate JwtGuard
+Service -> Repo : 5. findTransactions(query)
+activate Repo
 
-    Controller -> RolesGuard : 5. Kiểm tra quyền vai trò (Role Check)
-    activate RolesGuard
+Repo -> DB : 6. Execute SELECT Query (payment_transactions)
+activate DB
 
-    alt Vai trò không hợp lệ (TRAINER, CUSTOMER, GUEST)
-        RolesGuard --> Controller : 5.1. Ném lỗi 403 Forbidden
-        Controller --> BFF : 5.2. Trả về mã lỗi 403
-        BFF --> Boundary : 5.3. Chuyển tiếp lỗi 403
-        Boundary --> Actor : 5.4. Hiển thị thông báo không có quyền truy cập
-    else Vai trò hợp lệ (STAFF, MANAGER, SYSTEM_ADMIN, ADMIN)
-        RolesGuard --> Controller : 5.5. Cấp quyền truy cập
-        deactivate RolesGuard
+DB --> Repo : 7. Return Result
+deactivate DB
 
-        Controller -> DTO : 6. new PaymentListQueryDto(query)
-        activate DTO
-        DTO -> DTO : 6.1. validate()
-        activate DTO
-        deactivate DTO
+alt [Transactions Not Found]
+    Repo --> Service : 7.1. Return Empty Result
+    deactivate Repo
+    Service --> Controller : 7.1.1. Return Empty PaymentListResponseDto
+    deactivate Service
+    Controller --> Boundary : 7.1.2. Return 200 OK (Empty List)
+    deactivate Controller
+    Boundary --> Actor : 7.1.3. Display Empty State Alert
+    deactivate Boundary
 
-        alt Tham số không hợp lệ (page < 1 hoặc limit > 100)
-            DTO --> Controller : 6.2. Trả về lỗi Validation
-            Controller --> BFF : 6.3. Trả về mã lỗi 400 Bad Request
-            BFF --> Boundary : 6.4. Chuyển tiếp lỗi 400
-            Boundary --> Actor : 6.5. Hiển thị cảnh báo tham số bộ lọc không hợp lệ
-        else Tham số DTO hợp lệ
-            DTO --> Controller : 6.6. DTO hợp lệ đã chuẩn hóa
-            deactivate DTO
+else [Transactions Exist]
+    Repo --> Service : 7.2. Return Transactions & Count
+    deactivate Repo
 
-            Controller -> Service : 7. getPaymentTransactions(query)
-            activate Service
+    Service -> Service : 8. Calculate KPI Summary Stats
+    activate Service
+    deactivate Service
 
-            Service -> Prisma : 8. Đếm tổng số bản ghi & lấy dữ liệu giao dịch
-            activate Prisma
-
-            Prisma -> DB : 8.1. Execute SELECT Query (payment_transactions WHERE status/method/time)
-            activate DB
-            DB --> Prisma : 8.2. Return Result
-            deactivate DB
-
-            Prisma -> DB : 8.3. Execute SELECT Query with JOINs\n(customer_packages -> customers, packages) OFFSET skip LIMIT limit
-            activate DB
-            DB --> Prisma : 8.4. Return Result
-            deactivate DB
-
-            Prisma --> Service : 8.5. Trả về danh sách Entity và tổng số bản ghi
-            deactivate Prisma
-
-            Service -> Service : 9. Tính toán chỉ số thống kê\n(totalRevenue, cashCount, onlineCount, paidCount)
-            activate Service
-            deactivate Service
-
-            Service --> Controller : 10. Trả về PaymentListResponseDto (data, pagination, summary)
-            deactivate Service
-
-            Controller --> BFF : 11. Trả về HTTP 200 OK kèm JSON Payload
-            deactivate Controller
-
-            BFF --> Boundary : 12. Chuyển tiếp dữ liệu JSON danh sách giao dịch
-            deactivate BFF
-
-            Boundary --> Actor : 13. Hiển thị thẻ thống kê KPI, bộ lọc và Bảng giao dịch thanh toán\n(Mã HĐ, Khách hàng, Gói tập, Số tiền thu, Phương thức, Thời gian, Trạng thái)
-            deactivate Boundary
-        end
-    end
+    Service --> Controller : 9. Return PaymentListResponseDto
+    deactivate Service
+    Controller --> Boundary : 9.1. Return 200 OK
+    deactivate Controller
+    Boundary --> Actor : 9.1.1. Render Payment Transactions Table & KPI Cards
+    deactivate Boundary
+    deactivate Actor
 end
-
-deactivate Actor
 @enduml

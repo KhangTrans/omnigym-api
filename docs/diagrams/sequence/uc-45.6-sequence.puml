@@ -3,11 +3,10 @@ title UC-45.6: Create Exercises
 
 actor "Manager" as User
 participant "AdminExerciseCreatePage" as Boundary
-participant "ExercisesRouter" as Router
-participant "CreateExerciseDto" as Dto
 participant "ExercisesController" as Controller
+participant "CreateExerciseDto" as Dto
 participant "ExercisesService" as Service
-participant "ExerciseRepository" as Repo
+participant ":ExerciseRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Fill Exercise Info & Click "Save"
@@ -15,70 +14,61 @@ activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Validate input fields
-activate Boundary
-deactivate Boundary
 
-opt [[Client Validation Failed]]
-    Boundary --> User : 2.1 Show validation error message
+opt [Client Validation Failed]
+    Boundary --> User : 2.1. Show validation error message
 end
 
-Boundary -> Router : 3. POST /api/exercises
-activate Router
+Boundary -> Controller : 3. POST /api/exercises
+activate Controller
 
-Router -> Dto : 4. new CreateExerciseDto(data)
+Controller -> Dto : 4. new CreateExerciseDto(data)
 activate Dto
 
 Dto -> Dto : 5. validate()
 activate Dto
 deactivate Dto
 
-opt [[Invalid DTO]]
-    Dto --> Router : 5.1 Return Validation Errors
-    Router --> Boundary : 5.1.1 Return 400 Bad Request
-    Boundary --> User : 5.1.2 Display Input Validation Errors
+opt [Invalid DTO]
+    Dto --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
 end
 
-Dto --> Router : 6. Return Validated DTO
+Dto --> Controller : 6. Return Validated DTO
 deactivate Dto
 
-Router -> Controller : 7. createExercise(CreateExerciseDto, adminId)
-activate Controller
-
-Controller -> Service : 8. createExercise(CreateExerciseDto, adminId)
+Controller -> Service : 7. createExercise(CreateExerciseDto, adminId)
 activate Service
 
-Service -> Repo : 9. createExercise(data)
+Service -> Repo : 8. createExercise(data)
 activate Repo
 
-Repo -> DB : 10. Execute INSERT Query
+Repo -> DB : 9. Execute INSERT Query
 activate DB
 
-DB --> Repo : 11. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
 
-alt [[Execute Success]]
-    Repo --> Service : 11.1 Return Created Record
+alt [Execute Success]
+    Repo --> Service : 10.1. Return Created Record
     deactivate Repo
-    Service --> Controller : 11.1.1 Return CreateExerciseResponseDto
+    Service --> Controller : 10.1.1. Return CreateExerciseResponseDto
     deactivate Service
-    Controller --> Router : 11.1.2 Return 201 Created
+    Controller --> Boundary : 10.1.2. Return 201 Created
     deactivate Controller
-    Router --> Boundary : 11.1.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 11.1.4 Display Success Toast
+    Boundary --> User : 10.1.3. Display Success Toast
     deactivate Boundary
     deactivate User
 
-else [[Execute Failed]]
-    Repo --> Service : 11.2 Throw Exception
+else [Execute Failed]
+    Repo --> Service : 10.2. Throw Exception
     deactivate Repo
-    Service --> Controller : 11.2.1 Throw BadRequestException
+    Service --> Controller : 10.2.1. Throw BadRequestException
     deactivate Service
-    Controller --> Router : 11.2.2 Return 400 Bad Request
+    Controller --> Boundary : 10.2.2. Return 400 Bad Request
     deactivate Controller
-    Router --> Boundary : 11.2.3 Forward Error Response
-    deactivate Router
-    Boundary --> User : 11.2.4 Display Error Toast
+    Boundary --> User : 10.2.3. Display Error Toast
     deactivate Boundary
     deactivate User
 end

@@ -7,47 +7,41 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- ROUTERS ---
-class PackagesRouter <<Router>> {
-    -_packagesController: PackagesController
-    +getActivePackages(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    -_packagesService: PackagesService
-    +getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    −_packagesService: PackagesService
+    ﹢getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    -_packageRepository: PackageRepository
-    -_logger: Logger
-    +getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
-    -formatDuration(days: number): string
+    −_packageRepository: PackageRepository
+    −_logger: Logger
+    ﹢getActivePackages(query: PackageQueryDto): Promise<PackageResponseDto[]>
+    −formatDuration(days: number): string
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findActivePackages(query: PackageQueryDto): Promise<object[]>
+    −_prisma: PrismaService
+    ﹢findActivePackages(query: PackageQueryDto): Promise<object[]>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class PackageQueryDto <<DTO>> {
-    type?: package_type_enum
-    search?: string
+    ﹢type?: package_type_enum
+    ﹢search?: string
 }
 
 class PackageResponseDto <<DTO>> {
-    id: string
-    name: string
-    type: package_type_enum
-    price: number
-    durationDays: number
-    totalSessions: number
-    isActive: boolean
-    durationDisplay?: string
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢durationDisplay?: string
 }
 
 ' --- ENUMS ---
@@ -57,12 +51,9 @@ enum package_type_enum <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-PackagesRouter --> PackagesController : invokes
 PackagesController --> PackagesService : delegates
 PackagesService --> PackageRepository : queries data
 
-PackagesRouter ..> PackageQueryDto
-PackagesRouter ..> PackageResponseDto
 PackagesController ..> PackageQueryDto
 PackagesController ..> PackageResponseDto
 PackagesService ..> PackageQueryDto

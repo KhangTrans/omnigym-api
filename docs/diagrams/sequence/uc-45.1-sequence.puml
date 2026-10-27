@@ -3,10 +3,9 @@ title UC-45.1: View Exercises List
 
 actor "Trainer / Manager" as User
 participant "ExercisesListPage" as Boundary
-participant "ExercisesRouter" as Router
 participant "ExercisesController" as Controller
 participant "ExercisesService" as Service
-participant "ExerciseRepository" as Repo
+participant ":ExerciseRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Access Exercises Page & Select Filter
@@ -14,50 +13,40 @@ activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Set loading state & reset list
-activate Boundary
-deactivate Boundary
 
-Boundary -> Router : 3. GET /api/exercises
-activate Router
-
-Router -> Controller : 4. getExercises(query)
+Boundary -> Controller : 3. GET /api/exercises
 activate Controller
 
-Controller -> Service : 5. getExercises(query)
+Controller -> Service : 4. getExercises(query)
 activate Service
 
-Service -> Repo : 6. findManyAndCount(whereClause, pagination)
+Service -> Repo : 5. findManyAndCount(whereClause, pagination)
 activate Repo
 
-Repo -> DB : 7. Execute SELECT Query
+Repo -> DB : 6. Execute SELECT Query
 activate DB
 
-DB --> Repo : 8. Return Result
+DB --> Repo : 7. Return Result
 deactivate DB
 
-alt [[Record Found]]
-    Repo --> Service : 8.1 Return Exercises & Total Count
+alt [Exercise Not Found]
+    Repo --> Service : 7.1. Return Empty Result
     deactivate Repo
-    Service --> Controller : 8.1.1 Return ExerciseListResponseDto
+    Service --> Controller : 7.1.1. Return Empty Array
     deactivate Service
-    Controller --> Router : 8.1.2 Return 200 OK
+    Controller --> Boundary : 7.1.2. Return 200 OK (Empty Array)
     deactivate Controller
-    Router --> Boundary : 8.1.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 8.1.4 Render Exercises Table With Pagination
+    Boundary --> User : 7.1.3. Display Empty State Toast
     deactivate Boundary
-    deactivate User
 
-else [[Record Not Found]]
-    Repo --> Service : 8.2 Return Empty Result
+else [Exercises Found]
+    Repo --> Service : 7.2. Return Exercises & Total Count
     deactivate Repo
-    Service --> Controller : 8.2.1 Return Empty Array
+    Service --> Controller : 7.2.1. Return ExerciseListResponseDto
     deactivate Service
-    Controller --> Router : 8.2.2 Return 200 OK
+    Controller --> Boundary : 7.2.2. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 8.2.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 8.2.4 Display Empty State Toast
+    Boundary --> User : 7.2.3. Render Exercises Table With Pagination
     deactivate Boundary
     deactivate User
 end
