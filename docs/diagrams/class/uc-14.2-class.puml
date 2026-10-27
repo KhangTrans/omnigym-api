@@ -15,8 +15,12 @@ class AvailabilityTab <<React Component>> {
     − loading: boolean
     − saving: boolean
     − errorMsg: string
+    − isLocked: boolean
+    − lockReason: string
+    − activePackageInfo: ActivePtPackageInfoDto
     ﹢ fetchAvailability(): Promise<void>
     ﹢ handleSaveAvailability(): Promise<void>
+    ﹢ handleToggleSlot(dayOfWeek: number, slotDef: any): Promise<void>
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
@@ -30,6 +34,7 @@ class CustomerAvailabilitiesController <<Controller>> {
 class CustomerAvailabilitiesService <<Service>> {
     − _availabilityRepository: CustomerAvailabilityRepository
     − _logger: Logger
+    ﹢ getActivePtPackage(customerId: string): Promise<any>
     ﹢ getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
     ﹢ setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
 }
@@ -37,6 +42,7 @@ class CustomerAvailabilitiesService <<Service>> {
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class CustomerAvailabilityRepository <<Repository>> {
     − _prisma: PrismaService
+    ﹢ findActivePtPackage(customerId: string): Promise<any>
     ﹢ findUpcomingConfirmedSessions(customerId: string): Promise<any[]>
     ﹢ replaceAvailabilitySlotsTransaction(customerId: string, slots: any[]): Promise<any>
     ﹢ findSlotsByCustomerId(customerId: string): Promise<any[]>
@@ -54,14 +60,30 @@ class SetAvailabilityDto <<DTO>> {
     ﹢ slots: AvailabilitySlotDto[]
 }
 
+class ActivePtPackageInfoDto <<DTO>> {
+    ﹢ cpkgId: string
+    ﹢ packageName: string
+    ﹢ trainerName?: string
+    ﹢ totalSessions: number
+    ﹢ remainingSessions: number
+    ﹢ startDate: string
+    ﹢ endDate: string
+}
+
 class CustomerAvailabilityListResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
     ﹢ data: AvailabilitySlotDto[]
+    ﹢ totalSlots: number
+    ﹢ maxAllowedSlots: number = 56
+    ﹢ canEdit: boolean
+    ﹢ lockReason?: string
+    ﹢ activePackage?: ActivePtPackageInfoDto
 }
 
 SetAvailabilityDto *-- AvailabilitySlotDto
 CustomerAvailabilityListResponseDto *-- AvailabilitySlotDto
+CustomerAvailabilityListResponseDto *-- ActivePtPackageInfoDto
 
 ' --- RELATIONSHIPS ---
 AvailabilityTab ..> CustomerAvailabilitiesController : invokes PUT /api/customer-availabilities/my-availability

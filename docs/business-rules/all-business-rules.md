@@ -1,13 +1,13 @@
 # Danh Sách Toàn Bộ Quy Tắc Nghiệp Vụ (Business Rules Specifications)
 
-Tài liệu này tổng hợp và đặc tả toàn bộ **109 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-109)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
+Tài liệu này tổng hợp và đặc tả toàn bộ **110 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-110)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
 
 ## Thông Tin Tài Liệu (Document Information)
 
 | Thuộc tính | Giá trị chi tiết |
 | :--- | :--- |
 | **Tên hệ thống** | Gym & Personal Trainer Management Platform |
-| **Tổng số Business Rules** | **109 Quy tắc** (Từ `BR-001` đến `BR-109`) |
+| **Tổng số Business Rules** | **110 Quy tắc** (Từ `BR-001` đến `BR-110`) |
 | **Phân loại nhóm nghiệp vụ** | **12 Nhóm chức năng cốt lõi** |
 | **Ngôn ngữ đặc tả** | Song ngữ: Tiếng Việt (Chi tiết quy định) & Tiếng Anh (Technical Constraints) |
 | **Trạng thái phê duyệt** | Chính thức (Approved & Enforced) |
@@ -17,7 +17,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **109 Quy tắc nghiệ
 
 - [1. Xác Thực, Truy Cập & Quản Lý Phiên (Authentication & Access)](#module-1) *(10 quy tắc: `BR-001` - `BR-093`)*
 - [2. Quản Lý Huấn Luyện Viên & Năng Lực Tiếp Nhận Học Viên (Trainer Management & Capacity)](#module-2) *(14 quy tắc: `BR-009` - `BR-100`)*
-- [3. Hồ Sơ Hội Viên, Khảo Sát Sức Khỏe & Đo Chỉ Số Cơ Thể (Member Profile, Medical Survey & InBody)](#module-3) *(11 quy tắc: `BR-015` - `BR-083`)*
+- [3. Hồ Sơ Hội Viên, Khảo Sát Sức Khỏe & Đo Chỉ Số Cơ Thể (Member Profile, Medical Survey & InBody)](#module-3) *(12 quy tắc: `BR-015` - `BR-110`)*
 - [4. Quản Lý Gói Tập & Chính Sách Giá (Membership Packages & Pricing)](#module-4) *(8 quy tắc: `BR-024` - `BR-102`)*
 - [5. Thanh Toán, Giao Dịch POS & Chính Sách Hoàn Tiền (Payment, POS & Refund Processing)](#module-5) *(9 quy tắc: `BR-028` - `BR-066`)*
 - [6. Kiểm Soát Cửa Ra Vào & Tiện Ích Phòng Gym (Check-in Access & Facility Amenities)](#module-6) *(5 quy tắc: `BR-031` - `BR-071`)*
@@ -27,7 +27,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **109 Quy tắc nghiệ
 - [10. Vận Hành Cơ Sở, Quản Lý Ca Trực & Thiết Bị (Operations, Equipment & Staff Rostering)](#module-10) *(4 quy tắc: `BR-074` - `BR-079`)*
 - [11. Kế Toán Kép, Báo Cáo Doanh Thu & Kiểm Toán Tài Chính (Accounting, Audit & Financial Reporting)](#module-11) *(5 quy tắc: `BR-067` - `BR-090`)*
 - [12. Quản Trị Hệ Thống, Phân Quyền & Lưu Vết Nhật Ký (System Governance, RBAC & Audit Trail)](#module-12) *(6 quy tắc: `BR-072` - `BR-088`)*
-- [13. Bảng Tra Cứu Toàn Bộ 109 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-109)*
+- [13. Bảng Tra Cứu Toàn Bộ 110 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-110)*
 
 ---
 
@@ -89,6 +89,7 @@ Tài liệu này tổng hợp và đặc tả toàn bộ **109 Quy tắc nghiệ
 | **BR-019** | Medical Survey | Khách có tiền sử chấn thương nặng sẽ kích hoạt cơ chế loại trừ tự động các bài tập nguy hiểm (Squat/Deadlift nặng) trong thuật toán AI. | Severe injury flags trigger automatic exclusion of high-impact exercises (e.g., heavy Barbell Squats, Deadlifts) in AI workout engine. |
 | **BR-020** | Member Availability | Hội viên được cài đặt khung giờ rảnh theo 8 slot cố định của phòng gym để hệ thống tự động gợi ý lịch tập phù hợp với PT. | Members can configure up to 3 preferred recurring weekly time slots for automated matchmaking and scheduling recommendations with PTs. |
 | **BR-021** | Member Availability | Khung giờ rảnh thiết lập không được trùng lặp với các ca tập PT đã xác nhận trước đó hoặc các khung giờ trong quá khứ. | Availability slots cannot overlap with previously confirmed personal training sessions or past time blocks. |
+| **BR-110** | Member Availability & PT Schedule Lock | Khi hội viên đang sở hữu gói tập Huấn luyện viên cá nhân (PT) còn hiệu lực (status = ACTIVE, còn số buổi remaining_sessions > 0 và chưa quá hạn end_date >= ngày hiện tại) và đã có lịch rảnh thiết lập trước đó, hệ thống tự động khóa cố định toàn bộ lịch rảnh, tuyệt đối cấm chỉnh sửa, thêm hoặc xóa khung giờ rảnh nhằm tránh xung đột với lịch dạy của Huấn luyện viên và bảo đảm tính sẵn sàng của các ngày book slot. Lịch rảnh chỉ được tự động mở khóa trở lại khi gói PT hết hạn sử dụng (end_date < ngày hiện tại) hoặc học viên đã hoàn thành toàn bộ số buổi tập (remaining_sessions = 0). | When a member holds an active Personal Trainer (PT) package (status = ACTIVE, remaining_sessions > 0, and end_date >= current_date) and already has configured availability slots, the system automatically locks the member's weekly availability slots against any modification, addition, or deletion to prevent scheduling collisions with the trainer's committed timetable and ensure reliable slot booking. Availability modifications are automatically unlocked only after the PT package expires (end_date < current_date) or all sessions are fully consumed (remaining_sessions = 0). |
 | **BR-022** | Member Dashboard | Bảng điều khiển hội viên phải cập nhật thời gian đếm ngược hạn dùng gói tập và số buổi PT còn lại theo thời gian thực. | Dashboard must refresh active package expiration countdown and remaining PT session counter in real time. |
 | **BR-023** | Member Dashboard | Chỉ số tiến độ hiển thị % thay đổi của BMI, khối lượng cơ xương và tỷ lệ mỡ cơ thể dựa trên các lần đo chỉ số InBody định kỳ. | Progress metrics display percentage change in BMI, skeletal muscle mass, and body fat percentage based on InBody logs. |
 | **BR-049** | InBody Records | Dữ liệu đo máy InBody đồng bộ vào hệ thống phải có mã phần cứng máy đo và dấu thời gian hợp lệ để chống giả mạo số liệu. | InBody measurement sync requires unique device hardware ID and timestamp validation to prevent spoofing. |
@@ -376,3 +377,4 @@ Bảng dưới đây tổng hợp tuần tự toàn bộ 100 quy tắc từ `BR-
 | 107 | **BR-107** | Session Completion Boundary | Tuyệt đối cấm chỉnh sửa nội dung chuyên môn (bài tập, hiệp, tạ, ghi chú) hoặc xóa/hủy ca tập khi ca tập đã ở trạng thái hoàn thành (COMPLETED). | Modifying workout details (exercises, sets, weight, notes) or deleting/canceling workout sessions in COMPLETED status is strictly prohibited. |
 | 108 | **BR-108** | 12-Hour Advance Notice Policy | Ca tập mới phải được lên lịch trước giờ bắt đầu tối thiểu 12 tiếng để học viên kịp sắp xếp. Tương tự, HLV chỉ được phép hủy ca trước giờ bắt đầu tối thiểu 12 tiếng; nếu thời gian còn lại dưới 12 tiếng, hệ thống sẽ khóa chức năng hủy ca nhằm bảo vệ quyền lợi học viên và tuân thủ nội quy phòng gym. | Sessions must be scheduled at least 12 hours prior to start time. Cancellations by trainers also require at least 12 hours advance notice; cancellations under 12 hours are locked to protect student arrangements and enforce gym operational policy. |
 | 109 | **BR-109** | Session Preservation & Cascading Cleanup | Số buổi của gói PT chỉ chính thức bị khấu trừ khi ca tập chuyển sang COMPLETED; việc hủy ca hợp lệ sẽ bảo toàn nguyên vẹn số buổi của học viên để xếp bù. Nếu ca tập bị hủy thuộc loại bài tập riêng lẻ (CUSTOM_SESSION), hệ thống tự động xóa bản ghi giáo án phát sinh và log tập dở dang để chống rác CSDL. | PT package balance is only deducted when a session transitions to COMPLETED; canceling a scheduled session preserves student sessions for rescheduling. Deleting custom sessions automatically cascades deletion of ephemeral workout plans and incomplete workout logs to prevent database bloat. |
+| 110 | **BR-110** | Member Availability & PT Schedule Lock | Khi hội viên đang sở hữu gói tập Huấn luyện viên cá nhân (PT) còn hiệu lực (status = ACTIVE, còn số buổi remaining_sessions > 0 và chưa quá hạn end_date >= ngày hiện tại) và đã có lịch rảnh thiết lập trước đó, hệ thống tự động khóa cố định toàn bộ lịch rảnh, tuyệt đối cấm chỉnh sửa, thêm hoặc xóa khung giờ rảnh nhằm tránh xung đột với lịch dạy của Huấn luyện viên và bảo đảm tính sẵn sàng của các ngày book slot. Lịch rảnh chỉ được tự động mở khóa trở lại khi gói PT hết hạn sử dụng (end_date < ngày hiện tại) hoặc học viên đã hoàn thành toàn bộ số buổi tập (remaining_sessions = 0). | When a member holds an active Personal Trainer (PT) package (status = ACTIVE, remaining_sessions > 0, and end_date >= current_date) and already has configured availability slots, the system automatically locks the member's weekly availability slots against any modification, addition, or deletion to prevent scheduling collisions with the trainer's committed timetable and ensure reliable slot booking. Availability modifications are automatically unlocked only after the PT package expires (end_date < current_date) or all sessions are fully consumed (remaining_sessions = 0). |
