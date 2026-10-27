@@ -10,7 +10,6 @@ title UC-24: View Calendar Schedule (Sơ đồ lớp - Class Diagram)
 ' --- BOUNDARY / UI COMPONENTS (TIER 1) ---
 package "Client UI Layer" {
     class ClientWorkoutsPage {
-        ﹢activeTab: string
         ﹢viewMode: CalendarViewModeEnum
         ﹢startDate: string
         ﹢endDate: string
@@ -20,8 +19,11 @@ package "Client UI Layer" {
         ﹢activePlan: ActivePlanSummary
         ﹢loading: boolean
         ﹢selectedSessionId: string
-        ﹢libFilters: ExerciseFilters
-        ﹢libPage: int
+        ﹢sessionDetailModalOpen: boolean
+        ﹢modalSession: CustomerScheduleSession
+        ﹢guideExercise: ExerciseItem
+        ﹢isGuideOpen: boolean
+        ﹢handleChangeViewMode(mode: string): void
         ﹢handlePrevPeriod(): void
         ﹢handleNextPeriod(): void
         ﹢handleToday(): void
@@ -34,12 +36,12 @@ package "Client UI Layer" {
         ﹢startDate: string
         ﹢endDate: string
         ﹢viewMode: CalendarViewModeEnum
+        ﹢selectedSessionId: string
+        ﹢onChangeViewMode(mode: string): void
         ﹢onPrevPeriod(): void
         ﹢onNextPeriod(): void
         ﹢onToday(): void
-        ﹢onChangeViewMode(mode: string): void
-        ﹢onSelectSession(session: any): void
-        ﹢selectedSessionId: string
+        ﹢onSelectSession(session: CustomerScheduleSession): void
     }
 }
 
