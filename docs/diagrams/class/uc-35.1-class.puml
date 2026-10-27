@@ -1,0 +1,171 @@
+@startuml uc_35_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+title UC-35.1: View Notification List (Sơ đồ lớp - Class Diagram)
+
+' --- BOUNDARY / UI COMPONENTS (TIER 1) ---
+package "Client UI Layer" {
+    class NotificationPopover {
+        −isOpen: boolean
+        −loading: boolean
+        −unreadCount: int
+        −notifications: NotificationItemDto[]
+        −filterTab: string
+        ﹢fetchUnreadCount(): Promise<void>
+        ﹢fetchNotifications(): Promise<void>
+        ﹢handleMarkAsRead(item: NotificationItemDto): Promise<void>
+        ﹢handleMarkAllAsRead(): Promise<void>
+    }
+
+    class ClientNotificationsPage {
+        −loading: boolean
+        −notifications: NotificationItemDto[]
+        −pagination: PaginationMeta
+        −unreadCount: int
+        −tabFilter: string
+        −searchKeyword: string
+        ﹢fetchNotifications(page: int): Promise<void>
+        ﹢handleMarkAsRead(item: NotificationItemDto): Promise<void>
+        ﹢handleMarkAllAsRead(): Promise<void>
+    }
+
+    class TrainerNotifications {
+        −loading: boolean
+        −notifications: NotificationItemDto[]
+        −tab: string
+        −unreadCount: int
+        ﹢fetchNotifications(): Promise<void>
+        ﹢handleMarkAsRead(item: NotificationItemDto): Promise<void>
+        ﹢handleMarkAllAsRead(): Promise<void>
+    }
+}
+
+' --- CONTROLLER (TIER 2) ---
+package "Controller Layer" {
+    class NotificationsController {
+        −notificationsService: NotificationsService
+        ﹢getMyNotifications(userId: string, query: QueryNotificationsDto): Promise<NotificationListResponseDto>
+        ﹢getUnreadCount(userId: string): Promise<UnreadCountResponseDto>
+        ﹢markAsRead(userId: string, id: string): Promise<any>
+        ﹢markAllAsRead(userId: string): Promise<any>
+    }
+}
+
+' --- SERVICE / CONTROL (TIER 3) ---
+package "Service Layer" {
+    class NotificationsService {
+        −prisma: PrismaService
+        −logger: Logger
+        ﹢getMyNotifications(accId: string, query: QueryNotificationsDto): Promise<NotificationListResponseDto>
+        ﹢getUnreadCount(accId: string): Promise<UnreadCountResponseDto>
+        ﹢markAsRead(accId: string, notifId: string): Promise<any>
+        ﹢markAllAsRead(accId: string): Promise<any>
+        ﹢createNotification(accId: string, data: any): Promise<any>
+        −formatTimeAgo(date: Date): string
+        −seedDefaultNotificationsIfEmpty(accId: string): Promise<void>
+    }
+}
+
+' --- REPOSITORY / DATABASE SERVICE (TIER 4) ---
+package "Repository Layer" {
+    class PrismaService {
+        ﹢notification: any
+        ﹢account: any
+        ﹢customer: any
+        ﹢trainer: any
+    }
+}
+
+' --- DTOs & ENUMS (TIER 5) ---
+package "DTOs & Enums" {
+    class QueryNotificationsDto {
+        ﹢page?: int = 1
+        ﹢limit?: int = 20
+        ﹢isRead?: boolean
+        ﹢type?: NotificationType
+    }
+
+    class NotificationItemDto {
+        ﹢id: string
+        ﹢title: string
+        ﹢content: string
+        ﹢type: NotificationType
+        ﹢linkUrl?: string
+        ﹢isRead: boolean
+        ﹢readAt?: string
+        ﹢createdAt: string
+        ﹢timeAgo: string
+    }
+
+    class NotificationListResponseDto {
+        ﹢statusCode: int = 200
+        ﹢message: string
+        ﹢data: NotificationItemDto[]
+        ﹢pagination: any
+        ﹢unreadCount: int
+    }
+
+    class UnreadCountResponseDto {
+        ﹢statusCode: int = 200
+        ﹢message: string
+        ﹢unreadCount: int
+    }
+
+    enum NotificationType {
+        SCHEDULE_NEW
+        SCHEDULE_REMINDER
+        RESCHEDULE_REQUEST
+        PLATEAU_ALERT
+        PAYMENT_SUCCESS
+        SYSTEM
+    }
+}
+
+' --- DOMAIN MODELS / ORM ENTITIES ---
+package "Domain Models" {
+    class Notification {
+        ﹢notif_id: string
+        ﹢acc_id: string
+        ﹢title: string
+        ﹢content: string
+        ﹢type: NotificationType
+        ﹢link_url: string
+        ﹢is_read: boolean
+        ﹢read_at: DateTime
+        ﹢created_at: DateTime
+    }
+
+    class Account {
+        ﹢id: string
+        ﹢email: string
+        ﹢phone: string
+        ﹢avatarUrl: string
+        ﹢status: string
+    }
+}
+
+' --- RELATIONSHIPS ---
+NotificationPopover ..> NotificationsController : calls GET /api/notifications
+ClientNotificationsPage ..> NotificationsController : calls GET /api/notifications
+TrainerNotifications ..> NotificationsController : calls GET /api/notifications
+
+NotificationsController --> NotificationsService : delegates to
+NotificationsController ..> QueryNotificationsDto : validates with
+NotificationsController ..> NotificationListResponseDto : returns
+NotificationsController ..> UnreadCountResponseDto : returns
+
+NotificationsService --> PrismaService : queries through
+NotificationsService ..> NotificationItemDto : maps to
+NotificationListResponseDto *-- NotificationItemDto
+NotificationItemDto --> NotificationType : classifies with
+
+PrismaService --> Notification : manages
+PrismaService --> Account : manages
+Notification --> Account : belongs to
+Notification --> NotificationType : type
+
+@enduml

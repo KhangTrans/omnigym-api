@@ -72,6 +72,34 @@ export class PrismaService
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT false;
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'TEMPLATE';
         ALTER TABLE workout_plan_details ADD COLUMN IF NOT EXISTS set_details JSONB;
+
+        DO $$ BEGIN
+          CREATE TYPE "NotificationType" AS ENUM (
+            'SCHEDULE_NEW',
+            'SCHEDULE_REMINDER',
+            'RESCHEDULE_REQUEST',
+            'PLATEAU_ALERT',
+            'PAYMENT_SUCCESS',
+            'SYSTEM'
+          );
+        EXCEPTION
+          WHEN duplicate_object THEN null;
+        END $$;
+
+        CREATE TABLE IF NOT EXISTS notifications (
+          notif_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          acc_id UUID NOT NULL REFERENCES accounts(acc_id) ON DELETE CASCADE,
+          title VARCHAR(150) NOT NULL,
+          content TEXT NOT NULL,
+          type "NotificationType" NOT NULL DEFAULT 'SYSTEM',
+          link_url VARCHAR(255),
+          is_read BOOLEAN NOT NULL DEFAULT false,
+          read_at TIMESTAMPTZ(6),
+          created_at TIMESTAMPTZ(6) NOT NULL DEFAULT now()
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_notifications_acc_id ON notifications(acc_id);
+        CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
       `);
     } catch (error) {
       this.logger.error(`❌ Failed to connect to database: ${error.message}`);
