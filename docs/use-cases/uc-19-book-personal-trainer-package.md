@@ -2,10 +2,10 @@
 UC-19 Book Personal Trainer Package
 
 **Created By:**  
-Duy Khang / OmniGym Team
+MinhNC
 
 **Date Created:**  
-2026-10-13
+2026-10-21
 
 **Primary Actor:**  
 Customer
@@ -14,45 +14,45 @@ Customer
 PayOS Payment Gateway
 
 **Description:**  
-Allows an authenticated customer to select and purchase a Personal Trainer package (PT Package with 10, 20, 30 sessions...) assigned to a specific Personal Trainer online via PayOS payment gateway (VietQR/Banking). Upon successful payment confirmation, the system activates the customer's PT training contract, sets remaining training sessions, grants gym facility access privileges (BR-101), and automatically extends the overall membership access duration if the customer already possesses an active membership package (BR-102).
+Enables an authenticated Customer to select, register, and purchase a 1-on-1 Personal Trainer (PT) coaching package online via the PayOS VietQR payment gateway. The customer selects a target PT package bundle and designates a preferred Trainer. Upon successful payment verification, the system provisions the contracted PT sessions, grants gym facility access privileges for the package validity duration, and queues renewal packages sequentially according to active package rules.
 
 **Trigger:**  
-Customer clicks "Đăng ký thuê HLV" / "Mua gói PT" on the trainer profile page (UC-06) or package selection screen, selects a PT package, and confirms checkout.
+Customer clicks the payment checkout button for a selected personal trainer package from the trainer profile or package catalog interface.
 
 **Preconditions:**  
-1. Customer has an active, authenticated session (role: CUSTOMER).
-2. The selected PT package exists, is of type `PT`, and is active for sale (`isActive = true`).
-3. The designated Personal Trainer exists, is in `APPROVED` and `ACTIVE` status, and has not exceeded their active client capacity limit (`active_clients < max_active_clients`) according to BR-097 and BR-098.
+1. Customer has an active authenticated session in the gym management system.
+2. The selected PT package exists, is classified under PT type, and is active for purchase.
+3. The designated Trainer is active, verified, and has available client capacity (active clients under limit).
+4. Customer does not exceed the maximum limit of 2 active concurrent PT packages.
 
 **Postconditions:**  
-1. A pending customer package record (`customer_packages`) with `trn_id = trainerId`, `total_sessions = pkg.totalSessions`, and a corresponding `payment_transactions` record are created.
-2. A payment link with VietQR is generated via PayOS.
-3. Upon payment success (via PayOS webhook or return redirect), the customer package status is updated to `ACTIVE`, and the transaction status is updated to `PAID`.
-4. The customer package's `total_sessions` and `remaining_sessions` are set to `pkg.totalSessions`.
-5. If the customer currently has an active membership package, the end date is accumulated and appended to the active membership expiration date (BR-102).
+1. A customer package record is created with ACTIVE status and provisioned with the contracted session balance.
+2. A payment transaction record is persisted with PAID status and verified transaction reference.
+3. The customer active PT package entitlement is established, enabling booking of workout sessions.
+4. If the customer already holds an active membership, validity duration is accumulated or queued sequentially.
 
 **Normal Flow:**  
-1. Customer navigates to the Personal Trainer profile (`/huan-luyen-vien/[id]`) or PT packages catalog.
-2. Customer reviews trainer credentials, rating, availability, and selects a desired PT training bundle (10, 20, 30 sessions).
-3. Customer clicks "Mua gói PT" / "Tiến hành thanh toán".
-4. System validates customer session, package eligibility, designated trainer availability, and trainer capacity limit (BR-097, BR-098).
-5. System creates an order record in `customer_packages` with status `PENDING`, assigned `trn_id`, and a corresponding `payment_transactions` record with status `PENDING`.
-6. System requests PayOS API to generate a checkout payment link with a unique numeric `orderCode`.
-7. System redirects customer to the PayOS checkout gateway displaying VietQR code and banking transfer details.
-8. Customer completes the bank transfer using mobile banking.
-9. PayOS sends a webhook notification with cryptographic signature to the backend.
-10. System verifies webhook signature, marks `payment_transactions` as `PAID`, activates `customer_packages` to `ACTIVE`, sets remaining sessions, and calculates `end_date` (accumulating with any active membership contract per BR-102).
-11. Customer is redirected back to the success page (`/payment/success`) showing order details, assigned trainer, and remaining sessions.
+1. Customer navigates to the personal trainer package checkout screen, selects a PT bundle, chooses a preferred Trainer, and clicks the proceed to payment button.
+2. System validates input parameters, verifies package active status, checks the customer concurrent PT package count (maximum 2 packages), and confirms Trainer client capacity.
+3. System creates pending customer package and payment transaction records, generating an immutable transaction order code.
+4. System invokes the PayOS payment gateway API to register the checkout order and obtain a secure payment link.
+5. System stores the gateway payment link reference and redirects Customer to the PayOS VietQR payment interface.
+6. Customer scans the VietQR code via banking application and completes fund transfer.
+7. PayOS verifies settlement and transmits a real-time webhook callback with payment success status to the system.
+8. System validates webhook signature, transitions payment transaction status to PAID, and updates customer package status to ACTIVE.
+9. System calculates package validity start and end dates, provisions total and remaining session quotas, and displays payment confirmation to Customer.
 
 **Alternative Flows:**  
-- AF-1. User Not Logged In (Step 3): If customer is not authenticated, system prompts customer to log in or register before completing the checkout.
-- AF-2. Direct Status Verification (Step 11): When customer lands on the success page, if webhook has not arrived yet, frontend queries status endpoint to synchronize and confirm payment in real-time.
+- AF-1. Direct Status Invalidation on Cancellation (Step 6):
+Customer cancels the checkout transaction on the PayOS interface. PayOS notifies the system of checkout cancellation. System marks the pending transaction as CANCELLED, releases reserved package slots, and redirects Customer back to the package catalog.
 
 **Exceptions:**  
-- EX-01. Package Inactive or Not Found (Step 4): Package was deactivated or deleted. System rejects checkout and notifies customer.
-- EX-02. Trainer Reached Maximum Capacity (Step 4): Designated trainer has reached maximum concurrent active clients quota (BR-097, BR-098). System rejects checkout and notifies customer: "Huấn luyện viên hiện đã đạt giới hạn học viên tối đa, vui lòng chọn Huấn luyện viên khác."
-- EX-03. Payment Cancellation or Failure (Step 8): Customer cancels payment or timeout expires on PayOS. Transaction remains `PENDING` or marked `CANCELLED`.
-- EX-04. Invalid Webhook Signature (Step 10): System detects altered or unauthorized webhook data. Webhook request is rejected with 400 Bad Request.
+- EX-01. Maximum Active Packages Exceeded (Step 2):
+The customer already possesses 2 active PT packages concurrently. System halts checkout and displays an error message informing Customer that a maximum of 2 active packages is permitted.
+- EX-02. Trainer Client Capacity Full (Step 2):
+The designated Trainer has reached maximum active client capacity. System rejects the checkout request and prompts Customer to select another qualified Trainer or purchase an unassigned package.
+- EX-03. Payment Gateway Communication Failure (Step 4):
+The external PayOS gateway is unreachable or returns a creation error. System rolls back pending reservations and displays an error alert requesting Customer to retry later.
 
 **Priority:**  
 High
@@ -61,14 +61,14 @@ High
 Frequent
 
 **Business Rules:**  
-- BR-026: PT packages are sold in session bundles (10, 20, 30 sessions) with explicit maximum validity windows.
-- BR-027: Unused PT sessions automatically expire when package duration reaches zero.
-- BR-085: PT bundle rates must conform to gym minimum base price floors.
-- BR-097: Each Trainer is restricted to a maximum concurrent active client capacity based on rank (Junior: 10, Senior: 14, Master: 18).
-- BR-098: When active clients reach maximum quota, system sets Trainer status to FULLY_BOOKED and disables the booking button.
-- BR-101: PT package automatically grants general gym entry and facility access privileges (Membership Access) throughout its duration.
-- BR-102: When a customer purchases a new PT package while an existing membership package is still active, the validity duration of the new package is automatically accumulated and appended to the end date of the current active membership contract.
+
 
 **Other Information:**  
-- Security: Transaction integrity guaranteed via PayOS checksum signature (`PAYOS_CHECKSUM_KEY`).
-- Notification: System logs transaction and displays real-time confirmation on frontend.
+- Security: Payment request generation and webhook callbacks are secured with HMAC-SHA256 signature verification.
+- Authorization: Restricted exclusively to authenticated Customer accounts; unauthorized access is denied.
+- Data Integrity: Transactions and customer package records are executed within atomic database transactions.
+- Notification: System dispatches automated payment receipt and package activation notifications to Customer.
+
+**Assumptions:**  
+1. All personal training sessions and facility access rights apply exclusively to the single standalone gym facility.
+2. Customer possesses a valid banking application capable of scanning VietQR standards.

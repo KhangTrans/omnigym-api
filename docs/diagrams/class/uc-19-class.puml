@@ -7,59 +7,59 @@ hide circle
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    -_paymentService: PaymentService
+    −_paymentService: PaymentService
     --
-    +checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    ﹢checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    -_prisma: PrismaService
-    -_configService: ConfigService
-    -_logger: Logger
-    -_payos: PayOS
+    −_prisma: PrismaService
+    −_configService: ConfigService
+    −_logger: Logger
+    −_payos: PayOS
     --
-    +checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    ﹢checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PaymentRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +countActivePtPackages(userId: string): Promise<number>
-    +countTrainerActiveClients(trainerId: string): Promise<number>
-    +createPendingRecords(data: object): Promise<any>
-    +updateTransactionRef(payId: string, ref: string): Promise<any>
+    ﹢countActivePtPackages(userId: string): Promise<number>
+    ﹢countTrainerActiveClients(trainerId: string): Promise<number>
+    ﹢createPendingRecords(data: object): Promise<any>
+    ﹢updateTransactionRef(payId: string, ref: string): Promise<any>
 }
 
 ' --- THIRD PARTY SERVICE ---
 class PayOS <<SDK>> {
-    +paymentRequests: object
-    +webhooks: object
+    ﹢paymentRequests: object
+    ﹢webhooks: object
     --
-    +create(data: object): Promise<any>
-    +verify(body: object): Promise<any>
+    ﹢create(data: object): Promise<any>
+    ﹢verify(body: object): Promise<any>
 }
 
 ' --- DTOs ---
 class CheckoutMembershipDto <<DTO>> {
-    +packageId: string
-    +trainerId?: string
-    +paymentMethod?: string
-    +returnUrl?: string
-    +cancelUrl?: string
+    ﹢packageId: string
+    ﹢trainerId?: string
+    ﹢paymentMethod?: string
+    ﹢returnUrl?: string
+    ﹢cancelUrl?: string
 }
 
 class CheckoutResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: CheckoutDataDto
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: CheckoutDataDto
 }
 
 class CheckoutDataDto <<DTO>> {
-    +checkoutUrl: string
-    +orderCode: number
-    +transactionId: string
+    ﹢checkoutUrl: string
+    ﹢orderCode: number
+    ﹢transactionId: string
 }
 
 ' --- ENUMS ---

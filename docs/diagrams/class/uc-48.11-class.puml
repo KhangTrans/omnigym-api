@@ -1,0 +1,54 @@
+@startuml uc_48_11_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    --
+    ﹢cancelScheduledSession(trainerId: string, sessionId: string): Promise<CancelSessionResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_prisma: PrismaService
+    −_logger: Logger
+    --
+    ﹢cancelScheduledSession(trainerId: string, sessionId: string): Promise<CancelSessionResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findSessionById(sessionId: string): Promise<any>
+    ﹢deleteWorkoutSession(sessionId: string, planId?: string): Promise<any>
+}
+
+' --- DTOs ---
+class CancelSessionResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+}
+
+' --- ENUMS ---
+enum session_status_enum <<enumeration>> {
+    SCHEDULED
+    COMPLETED
+    RESCHEDULED
+    CANCELLED
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> CancelSessionResponseDto
+WorkoutPlansService ..> CancelSessionResponseDto
+
+WorkoutPlanRepository ..> session_status_enum
+
+@enduml

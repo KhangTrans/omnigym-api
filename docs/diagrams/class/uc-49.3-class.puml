@@ -7,53 +7,53 @@ hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    -_packagesService: PackagesService
+    −_packagesService: PackagesService
     --
-    +createTrainerPackage(dto: CreateTrainerPackageDto, adminId: string): Promise<CreateTrainerPackageResponseDto>
+    ﹢createTrainerPackage(dto: CreateTrainerPackageDto, adminId: string): Promise<CreateTrainerPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
+    −_prisma: PrismaService
+    −_logger: Logger
     --
-    +createTrainerPackage(dto: CreateTrainerPackageDto, adminId: string): Promise<CreateTrainerPackageResponseDto>
+    ﹢createTrainerPackage(dto: CreateTrainerPackageDto, adminId: string): Promise<CreateTrainerPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +createTrainerPackage(data: object): Promise<any>
+    ﹢createTrainerPackage(data: object): Promise<any>
 }
 
 ' --- DTOs ---
 class CreateTrainerPackageDto <<DTO>> {
-    +name: string
-    +price: number
-    +totalSessions: number
-    +durationDays: number
-    +trainerTier: trainer_tier_enum
-    +isActive?: boolean
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
+    ﹢name: string
+    ﹢price: number
+    ﹢totalSessions: number
+    ﹢durationDays: number
+    ﹢trainerTier: trainer_tier_enum
+    ﹢isActive?: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
 }
 
 class CreateTrainerPackageResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +type: package_type_enum
-    +trainerTier: trainer_tier_enum
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-    +isActive: boolean
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
-    +createdAt: Date
-    +updatedAt: Date
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢trainerTier: trainer_tier_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
 }
 
 ' --- ENUMS ---

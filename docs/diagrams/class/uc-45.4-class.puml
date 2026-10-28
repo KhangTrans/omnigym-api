@@ -7,49 +7,49 @@ hide circle
 
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    -_exercisesService: ExercisesService
+    −_exercisesService: ExercisesService
     --
-    +updateCustomExercise(id: string, dto: UpdateExerciseDto, userId: string): Promise<UpdateExerciseResponseDto>
+    ﹢updateCustomExercise(id: string, dto: UpdateExerciseDto, userId: string): Promise<UpdateExerciseResponseDto>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
-    -_cloudinaryService: CloudinaryService
+    −_prisma: PrismaService
+    −_logger: Logger
+    −_cloudinaryService: CloudinaryService
     --
-    +updateCustomExercise(id: string, dto: UpdateExerciseDto, trainerAccountId: string): Promise<UpdateExerciseResponseDto>
+    ﹢updateCustomExercise(id: string, dto: UpdateExerciseDto, trainerAccountId: string): Promise<UpdateExerciseResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ExerciseRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findUnique(id: string): Promise<any>
-    +findFirst(where: object): Promise<any>
-    +updateCustomExercise(id: string, data: object): Promise<any>
+    ﹢findUnique(id: string): Promise<any>
+    ﹢findFirst(where: object): Promise<any>
+    ﹢updateCustomExercise(id: string, data: object): Promise<any>
 }
 
 ' --- DTOs ---
 class UpdateExerciseDto <<DTO>> {
-    +name?: string
-    +muscle_group?: string
-    +equipment?: string
-    +level?: string
-    +videoUrl?: string
-    +instruction?: string
+    ﹢name?: string
+    ﹢muscle_group?: string
+    ﹢equipment?: string
+    ﹢level?: string
+    ﹢videoUrl?: string
+    ﹢instruction?: string
 }
 
 class UpdateExerciseResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment?: string
-    +level?: string
-    +videoUrl?: string
-    +instruction?: string
-    +isCustom: boolean
-    +acc_id?: string
+    ﹢id: string
+    ﹢name: string
+    ﹢muscle_group: string
+    ﹢equipment?: string
+    ﹢level?: string
+    ﹢videoUrl?: string
+    ﹢instruction?: string
+    ﹢isCustom: boolean
+    ﹢acc_id?: string
 }
 
 ' --- RELATIONSHIPS ---

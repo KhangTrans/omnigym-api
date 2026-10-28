@@ -21,7 +21,7 @@ opt Client Validation Failed
     Boundary --> User : 2.1. Show validation error message
 end
 
-Boundary -> Controller : 3. POST /api/workout-plans/sessions/single
+Boundary -> Controller : 3. POST /api/workout-plans/schedule-single-session
 activate Controller
 
 Controller -> DTO : 4. new ScheduleSingleSessionDto(data)

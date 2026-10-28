@@ -7,52 +7,52 @@ hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    -_packagesService: PackagesService
+    −_packagesService: PackagesService
     --
-    +updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId: string): Promise<UpdateMembershipPackageResponseDto>
+    ﹢updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId: string): Promise<UpdateMembershipPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
+    −_prisma: PrismaService
+    −_logger: Logger
     --
-    +updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId?: string): Promise<UpdateMembershipPackageResponseDto>
+    ﹢updateMembershipPackage(id: string, dto: UpdateMembershipPackageDto, adminId?: string): Promise<UpdateMembershipPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findFirst(params: object): Promise<any>
-    +updateMembershipPackage(id: string, data: object): Promise<any>
+    ﹢findFirst(params: object): Promise<any>
+    ﹢updateMembershipPackage(id: string, data: object): Promise<any>
 }
 
 ' --- DTOs ---
 class UpdateMembershipPackageDto <<DTO>> {
-    +name?: string
-    +price?: number
-    +durationDays?: number
-    +totalSessions?: number
-    +isActive?: boolean
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
+    ﹢name?: string
+    ﹢price?: number
+    ﹢durationDays?: number
+    ﹢totalSessions?: number
+    ﹢isActive?: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
 }
 
 class UpdateMembershipPackageResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +type: package_type_enum
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-    +isActive: boolean
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
-    +createdAt: Date
-    +updatedAt: Date
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
 }
 
 ' --- ENUMS ---
