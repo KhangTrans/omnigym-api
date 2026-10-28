@@ -17,37 +17,37 @@ skinparam rectangle {
 }
 
 ' Danh sách màn hình (Chỉ tên màn hình)
-rectangle "Báo Cáo Vận Hành Cơ Sở" as ManagerDashboard
-rectangle "Cấu Hình Danh Mục Gói Tập" as PackageConfig
-rectangle "Xem Xét Đơn Xin Hoàn Tiền" as RefundReview
-rectangle "Kho Bài Tập Hệ Thống" as SystemExercises
-rectangle "Duyệt Hồ Sơ & Bằng Cấp" as TrainerApproval
-rectangle "Bảng Xếp Hạng Năng Lực" as TrainerRanking
-rectangle "Giám Sát Lịch Dạy & Tải Công Việc" as ScheduleOversight
-rectangle "Quản Lý Danh Sách Nhân Viên" as StaffManagement
-rectangle "Tra Cứu Thông Tin Hội Viên" as CustomerLookup
-rectangle "Quản Lý Cơ Sở Vật Chất & Thiết Bị" as FacilityManagement
-rectangle "Thống Kê Mật Độ Ra Vào Theo Giờ" as CheckInStats
-rectangle "Tiếp Nhận Đánh Giá Phòng Gym" as GymReviews
-rectangle "Kiểm Duyệt & Quản Trị Bài Viết" as BlogAdmin
-rectangle "Thống Kê Doanh Thu & Dòng Tiền" as RevenueAnalytics
+rectangle "Báo cáo Vận hành Cơ sở" as ManagerDashboard
+rectangle "Cấu hình Danh mục Gói tập" as PackageConfig
+rectangle "Xem xét Đơn xin Hoàn tiền" as RefundReview
+rectangle "Kho Bài tập Hệ thống" as SystemExercises
+rectangle "Duyệt Hồ sơ & Bằng cấp" as TrainerApproval
+rectangle "Bảng Xếp hạng Năng lực" as TrainerRanking
+rectangle "Giám sát Lịch Dạy & Tải Công việc" as ScheduleOversight
+rectangle "Quản lý Danh sách Nhân viên" as StaffManagement
+rectangle "Tra cứu Thông tin Hội viên" as CustomerLookup
+rectangle "Quản lý Cơ sở vật chất & Thiết bị" as FacilityManagement
+rectangle "Thống kê Mật độ Ra Vào Theo Giờ" as CheckInStats
+rectangle "Tiếp nhận Đánh giá Phòng Gym" as GymReviews
+rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogAdmin
+rectangle "Thống kê Doanh thu & Dòng tiền" as RevenueAnalytics
 
 ' Luồng điều hướng giữa các màn hình
-ManagerDashboard --> PackageConfig : Cấu hình gói tập
-ManagerDashboard --> RefundReview : Đơn xin hoàn tiền
-ManagerDashboard --> SystemExercises : Kho bài tập hệ thống
+ManagerDashboard --> PackageConfig : Click sidebar menu "Quản lý Gói tập"
+ManagerDashboard --> RefundReview : Click sidebar menu "Xử lý Đơn hoàn tiền"
+ManagerDashboard --> SystemExercises : Click sidebar menu "Kho bài tập chuẩn"
 
-ManagerDashboard --> TrainerApproval : Duyệt hồ sơ & bằng cấp
-TrainerApproval --> TrainerRanking : Bảng xếp hạng năng lực
-ManagerDashboard --> ScheduleOversight : Giám sát lịch dạy
-ManagerDashboard --> StaffManagement : Quản lý nhân viên
+ManagerDashboard --> TrainerApproval : Click sidebar menu "Kiểm duyệt PT & Bằng cấp"
+TrainerApproval --> TrainerRanking : Click tab "Bảng xếp hạng hiệu suất"
+ManagerDashboard --> ScheduleOversight : Click sidebar menu "Giám sát lịch dạy PT"
+ManagerDashboard --> StaffManagement : Click sidebar menu "Quản lý Nhân viên quầy"
 
-ManagerDashboard --> CustomerLookup : Tra cứu hội viên
-ManagerDashboard --> FacilityManagement : Cơ sở vật chất & thiết bị
-ManagerDashboard --> CheckInStats : Mật độ ra vào
-ManagerDashboard --> GymReviews : Tiếp nhận đánh giá
-ManagerDashboard --> BlogAdmin : Quản trị bài viết
+ManagerDashboard --> CustomerLookup : Click sidebar menu "Danh sách hội viên"
+ManagerDashboard --> FacilityManagement : Click sidebar menu "Cơ sở vật chất & Thiết bị"
+ManagerDashboard --> CheckInStats : Click sidebar menu "Mật độ khách ra vào"
+ManagerDashboard --> GymReviews : Click sidebar menu "Đánh giá phòng gym"
+ManagerDashboard --> BlogAdmin : Click sidebar menu "Quản trị bài viết"
 
-ManagerDashboard --> RevenueAnalytics : Thống kê doanh thu
+ManagerDashboard --> RevenueAnalytics : Click sidebar menu "Báo cáo Doanh thu cơ sở"
 
 @enduml

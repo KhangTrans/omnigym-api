@@ -40,31 +40,31 @@ rectangle "Khai báo Khung giờ Rảnh" as FreeTime
 rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 
 ' Luồng điều hướng giữa các màn hình
-Home --> PackageList : Gói tập
-PackageList --> PackageDetail : Chọn gói tập
-PackageDetail --> Checkout : Đăng ký & Thanh toán
-Checkout --> PaySuccess : Thanh toán thành công
-Checkout --> PayCancel : Hủy hoặc lỗi giao dịch
-PaySuccess --> MyPackages : Xem gói đã mua
-Home --> MyPackages : Lịch sử gói tập
+Home --> PackageList : Click menu "Gói tập"
+PackageList --> PackageDetail : Click chọn thẻ gói tập (Card)
+PackageDetail --> Checkout : Click button "Thanh toán ngay"
+Checkout --> PaySuccess : Quét VietQR & Thanh toán PayOS thành công
+Checkout --> PayCancel : Click button "Hủy thanh toán" hoặc quá hạn
+PaySuccess --> MyPackages : Click button "Xem gói đã mua"
+Home --> MyPackages : Click avatar menu -> "Gói của tôi" & Xin hoàn tiền
 
-Home --> MyWorkout : Luyện tập
-MyWorkout --> ChatPT : Nhắn tin HLV
-Home --> TrainerList : Huấn luyện viên
-TrainerList --> TrainerDetail : Xem hồ sơ HLV
-TrainerDetail --> PackageList : Chọn gói PT của HLV
-Home --> AiAssistant : Trợ lý AI
+Home --> MyWorkout : Click menu "Luyện tập"
+MyWorkout --> ChatPT : Click icon "Nhắn tin với PT"
+Home --> TrainerList : Click menu "Huấn luyện viên"
+TrainerList --> TrainerDetail : Click chọn hồ sơ HLV (Card)
+TrainerDetail --> PackageList : Click chọn gói PT của HLV này
+Home --> AiAssistant : Click floating button "Trợ lý AI"
 
-Home --> QRModal : Mã QR điểm danh
-Home --> CheckInHistory : Lịch sử ra vào
+Home --> QRModal : Click button icon "Mã QR Check-in"
+Home --> CheckInHistory : Click link "Lịch sử ra vào"
 
-Home --> HealthSurvey : Khảo sát thể trạng
-Home --> InBody : Theo dõi chỉ số InBody
-Home --> Calculator : Tính chỉ số thể lực
-Home --> Blog : Kiến thức thể hình
+Home --> HealthSurvey : Click banner "Khảo sát thể trạng"
+Home --> InBody : Click widget "Theo dõi chỉ số InBody"
+Home --> Calculator : Click button "Tính BMI / BMR / TDEE"
+Home --> Blog : Click menu "Kiến thức"
 
-Home --> MyProfile : Quản lý hồ sơ
-MyProfile --> FreeTime : Khung giờ rảnh
-Home --> GymInfo : Thông tin phòng gym
+Home --> MyProfile : Click avatar menu -> "Hồ sơ cá nhân"
+MyProfile --> FreeTime : Click tab "Cài đặt khung giờ rảnh"
+Home --> GymInfo : Click menu "Phòng Gym"
 
 @enduml

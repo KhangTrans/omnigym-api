@@ -26,13 +26,13 @@ rectangle "Tiếp nhận Đánh giá Phòng Gym" as GymReviews
 rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogManagement
 
 ' Luồng điều hướng giữa các màn hình
-StaffDashboard --> Scanner : Quét mã điểm danh
-StaffDashboard --> TrafficStats : Mật độ ra vào
-StaffDashboard --> CustomerLookup : Tra cứu hội viên
-CustomerLookup --> Scanner : Quét thẻ sau khi tra cứu
+StaffDashboard --> Scanner : Click button "Mở Kiosk Quét Check-in"
+StaffDashboard --> TrafficStats : Click button "Xem biểu đồ mật độ"
+StaffDashboard --> CustomerLookup : Click sidebar menu "Tra cứu hội viên"
+CustomerLookup --> Scanner : Click button "Quét thẻ sau khi tra cứu"
 
-StaffDashboard --> EquipmentReport : Báo hỏng thiết bị
-StaffDashboard --> GymReviews : Tiếp nhận đánh giá
-StaffDashboard --> BlogManagement : Quản trị bài viết
+StaffDashboard --> EquipmentReport : Click button "Báo hỏng thiết bị quầy"
+StaffDashboard --> GymReviews : Click sidebar menu "Tiếp nhận đánh giá"
+StaffDashboard --> BlogManagement : Click sidebar menu "Đăng bài viết & Thông báo"
 
 @enduml

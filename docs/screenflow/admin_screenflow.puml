@@ -17,38 +17,38 @@ skinparam rectangle {
 }
 
 ' Danh sách màn hình (Chỉ tên màn hình)
-rectangle "Trang Quản Trị Hệ Thống" as AdminDashboard
-rectangle "Quản Trị Tài Khoản Người Dùng" as UserSecurity
-rectangle "Quản Lý Danh Sách Quản Lý" as ManagerAccounts
-rectangle "Quản Lý Danh Sách Nhân Viên" as StaffAccounts
-rectangle "Tra Cứu Thông Tin Hội Viên" as CustomerDirectory
-rectangle "Thiết Lập Thông Tin Phòng Gym" as GymInfoConfig
-rectangle "Cài Đặt Hệ Thống & Tham Số" as SystemSettings
-rectangle "Quản Lý Cơ Sở Vật Chất & Thiết Bị" as FacilityAsset
-rectangle "Quyết Toán Doanh Thu & Hoàn Tiền" as FinancialSettlement
-rectangle "Thống Kê Doanh Thu & Dòng Tiền" as RevenueStats
-rectangle "Cấu Hình Danh Mục Gói Tập" as PackageCatalog
-rectangle "Thống Kê Mật Độ Ra Vào Theo Giờ" as AttendanceDensity
-rectangle "Kiểm Duyệt & Quản Trị Bài Viết" as BlogModeration
-rectangle "Tiếp Nhận Đánh Giá Phòng Gym" as FeedbackModeration
+rectangle "Trang Quản trị Hệ thống" as AdminDashboard
+rectangle "Quản trị Tài khoản Người dùng" as UserSecurity
+rectangle "Quản lý Danh sách Quản lý" as ManagerAccounts
+rectangle "Quản lý Danh sách Nhân viên" as StaffAccounts
+rectangle "Tra cứu Thông tin Hội viên" as CustomerDirectory
+rectangle "Thiết lập Thông tin Phòng Gym" as GymInfoConfig
+rectangle "Cài đặt Hệ thống & Tham số" as SystemSettings
+rectangle "Quản lý Cơ sở vật chất & Thiết bị" as FacilityAsset
+rectangle "Quyết toán Doanh thu & Hoàn tiền" as FinancialSettlement
+rectangle "Thống kê Doanh thu & Dòng tiền" as RevenueStats
+rectangle "Cấu hình Danh mục Gói tập" as PackageCatalog
+rectangle "Thống kê Mật độ Ra Vào Theo Giờ" as AttendanceDensity
+rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogModeration
+rectangle "Tiếp nhận Đánh giá Phòng Gym" as FeedbackModeration
 
 ' Luồng điều hướng giữa các màn hình
-AdminDashboard --> UserSecurity : Quản trị tài khoản
-UserSecurity --> ManagerAccounts : Danh sách quản lý
-UserSecurity --> StaffAccounts : Danh sách nhân viên
-AdminDashboard --> CustomerDirectory : Tra cứu hội viên
+AdminDashboard --> UserSecurity : Click sidebar menu "Quản trị Tài khoản"
+UserSecurity --> ManagerAccounts : Click tab "Danh sách Quản lý"
+UserSecurity --> StaffAccounts : Click tab "Danh sách Nhân viên quầy"
+AdminDashboard --> CustomerDirectory : Click sidebar menu "Tra cứu hội viên toàn sàn"
 
-AdminDashboard --> GymInfoConfig : Thông tin phòng gym
-AdminDashboard --> SystemSettings : Cài đặt hệ thống
-AdminDashboard --> FacilityAsset : Cơ sở vật chất & thiết bị
+AdminDashboard --> GymInfoConfig : Click sidebar menu "Thông tin phòng gym"
+AdminDashboard --> SystemSettings : Click sidebar menu "Cài đặt hệ thống & API Keys"
+AdminDashboard --> FacilityAsset : Click sidebar menu "Quản trị tài sản thiết bị"
 
-AdminDashboard --> FinancialSettlement : Quyết toán & hoàn tiền
-FinancialSettlement --> RevenueStats : Biểu đồ doanh thu
-AdminDashboard --> RevenueStats : Thống kê doanh thu
+AdminDashboard --> FinancialSettlement : Click sidebar menu "Quyết toán Hoàn tiền & Hoa hồng PT"
+FinancialSettlement --> RevenueStats : Click button "Xem biểu đồ dòng tiền"
+AdminDashboard --> RevenueStats : Click sidebar menu "Thống kê Doanh thu toàn sàn"
 
-AdminDashboard --> PackageCatalog : Cấu hình gói tập
-AdminDashboard --> AttendanceDensity : Mật độ ra vào
-AdminDashboard --> BlogModeration : Quản trị bài viết
-AdminDashboard --> FeedbackModeration : Tiếp nhận đánh giá
+AdminDashboard --> PackageCatalog : Click sidebar menu "Cấu hình Danh mục Gói tập"
+AdminDashboard --> AttendanceDensity : Click sidebar menu "Mật độ ra vào toàn phòng"
+AdminDashboard --> BlogModeration : Click sidebar menu "Quản trị bài viết & Truyền thông"
+AdminDashboard --> FeedbackModeration : Click sidebar menu "Đánh giá phòng gym"
 
 @enduml

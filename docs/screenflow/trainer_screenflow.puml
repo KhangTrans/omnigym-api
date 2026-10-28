@@ -36,28 +36,28 @@ rectangle "Hồ sơ Chuyên môn" as TrainerProfile
 rectangle "Quản lý Chứng chỉ & Bằng cấp" as Certificates
 
 ' Luồng điều hướng giữa các màn hình
-TeachingCalendar --> RescheduleRequests : Xử lý đổi lịch
-TeachingCalendar --> DaysOff : Đăng ký ngày nghỉ
+TeachingCalendar --> RescheduleRequests : Click tab "Yêu cầu đổi lịch"
+TeachingCalendar --> DaysOff : Click button "Đăng ký ngày nghỉ"
 
-TeachingCalendar --> LiveSession : Bắt đầu buổi tập
-LiveSession --> VerifySession : Hoàn thành buổi tập
-VerifySession --> TeachingCalendar : Xác nhận & trừ buổi
+TeachingCalendar --> LiveSession : Click button "Bắt đầu ca tập hôm nay"
+LiveSession --> VerifySession : Click button "Hoàn thành & Nhận xét"
+VerifySession --> TeachingCalendar : Ký nhận điện tử & Click button "Xác nhận trừ buổi"
 
-TeachingCalendar --> StudentList : Quản lý học viên
-StudentList --> StudentDetail : Xem chi tiết học viên
-StudentDetail --> AiPlan : Lộ trình AI
-StudentDetail --> NutritionPlan : Kế hoạch dinh dưỡng
-StudentDetail --> ProgressReport : Biểu đồ tiến độ
-StudentList --> ProgressReport : Báo cáo tiến độ
+TeachingCalendar --> StudentList : Click sidebar menu "Học viên của tôi"
+StudentList --> StudentDetail : Click chọn học viên trong bảng
+StudentDetail --> AiPlan : Click button "Khởi tạo lộ trình AI"
+StudentDetail --> NutritionPlan : Click button "Thiết kế dinh dưỡng"
+StudentDetail --> ProgressReport : Click tab "Biểu đồ tiến độ"
+StudentList --> ProgressReport : Click sidebar menu "Báo cáo tiến độ"
 
-TeachingCalendar --> LessonPlans : Thư viện giáo án
-LessonPlans --> WorkoutBuilder : Thiết kế giáo án
-TeachingCalendar --> CustomExercises : Kho bài tập
+TeachingCalendar --> LessonPlans : Click sidebar menu "Thư viện giáo án"
+LessonPlans --> WorkoutBuilder : Click button "Tạo / Sửa giáo án"
+TeachingCalendar --> CustomExercises : Click sidebar menu "Kho bài tập riêng"
 
-TeachingCalendar --> TrainerChat : Hộp thư học viên
-TeachingCalendar --> TrainerReviews : Đánh giá & phản hồi
+TeachingCalendar --> TrainerChat : Click sidebar menu "Hộp thư học viên"
+TeachingCalendar --> TrainerReviews : Click sidebar menu "Đánh giá & Phản hồi"
 
-TeachingCalendar --> TrainerProfile : Hồ sơ chuyên môn
-TrainerProfile --> Certificates : Chứng chỉ & bằng cấp
+TeachingCalendar --> TrainerProfile : Click avatar menu -> "Hồ sơ chuyên môn"
+TrainerProfile --> Certificates : Click tab "Chứng chỉ & Bằng cấp"
 
 @enduml

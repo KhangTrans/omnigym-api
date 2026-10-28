@@ -31,22 +31,24 @@ rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
 
 ' Luồng điều hướng giữa các màn hình
-Home --> Login : Đăng nhập
-Home --> Register : Đăng ký
-Home --> TrainerApply : Ứng tuyển HLV
+Home --> Login : Click button "Đăng nhập"
+Home --> Register : Click button "Đăng ký"
+Home --> TrainerApply : Click button "Ứng tuyển HLV"
 
-Login --> ForgotPwd : Quên mật khẩu
-Login <--> Register : Chuyển đổi Đăng nhập / Đăng ký
+Login --> ForgotPwd : Click link "Quên mật khẩu?"
+Login --> Register : Click link "Chưa có tài khoản? Đăng ký ngay"
+Register --> Login : Click link "Đã có tài khoản? Đăng nhập"
 
-Home --> PackageList : Xem gói tập
-PackageList --> PackageDetail : Chọn xem chi tiết gói
-PackageDetail --> Login : Đăng ký gói (Yêu cầu đăng nhập)
+Home --> PackageList : Click menu "Gói tập"
+PackageList --> PackageDetail : Click chọn thẻ gói tập (Card)
+PackageDetail --> Login : Click button "Đăng ký gói" (Yêu cầu đăng nhập)
 
-Home --> TrainerList : Xem danh sách HLV
-TrainerList --> TrainerDetail : Chọn xem hồ sơ HLV
+Home --> TrainerList : Click menu "Huấn luyện viên"
+TrainerList --> TrainerDetail : Click chọn thẻ hồ sơ HLV (Card)
+TrainerDetail --> Login : Click button "Thuê PT" (Yêu cầu đăng nhập)
 
-Home --> GymInfo : Thông tin phòng gym
-Home --> FitnessCalculator : Tính BMI / BMR / TDEE
-Home --> Blog : Đọc kiến thức thể hình
+Home --> GymInfo : Click menu "Phòng Gym"
+Home --> FitnessCalculator : Click button "Tính BMI / BMR / TDEE"
+Home --> Blog : Click menu "Kiến thức thể hình"
 
 @enduml
