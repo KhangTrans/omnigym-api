@@ -4,8 +4,8 @@ skinparam shadowing false
 skinparam roundcorner 10
 skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 12
-skinparam ranksep 35
-skinparam nodesep 28
+skinparam ranksep 40
+skinparam nodesep 30
 skinparam arrowThickness 1.3
 skinparam arrowColor #334155
 
@@ -16,8 +16,10 @@ skinparam rectangle {
     FontColor #5B21B6
 }
 
-' Danh sách màn hình (Chỉ tên màn hình)
+rectangle "Đăng nhập" as Login
 rectangle "Báo cáo Vận hành Cơ sở" as ManagerDashboard
+
+' Nhóm màn hình Quản lý cơ sở
 rectangle "Cấu hình Danh mục Gói tập" as PackageConfig
 rectangle "Xem xét Đơn xin Hoàn tiền" as RefundReview
 rectangle "Kho Bài tập Hệ thống" as SystemExercises
@@ -25,29 +27,36 @@ rectangle "Duyệt Hồ sơ & Bằng cấp" as TrainerApproval
 rectangle "Bảng Xếp hạng Năng lực" as TrainerRanking
 rectangle "Giám sát Lịch Dạy & Tải Công việc" as ScheduleOversight
 rectangle "Quản lý Danh sách Nhân viên" as StaffManagement
+rectangle "Thống kê Doanh thu & Dòng tiền" as RevenueAnalytics
+
+' Nhóm màn hình của Staff mà Manager dùng được
+rectangle "Quét Mã Điểm danh tại Quầy" as Scanner
 rectangle "Tra cứu Thông tin Hội viên" as CustomerLookup
 rectangle "Quản lý Cơ sở vật chất & Thiết bị" as FacilityManagement
 rectangle "Thống kê Mật độ Ra Vào Theo Giờ" as CheckInStats
 rectangle "Tiếp nhận Đánh giá Phòng Gym" as GymReviews
 rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogAdmin
-rectangle "Thống kê Doanh thu & Dòng tiền" as RevenueAnalytics
 
-' Luồng điều hướng giữa các màn hình
-ManagerDashboard --> PackageConfig : Click sidebar menu "Quản lý Gói tập"
-ManagerDashboard --> RefundReview : Click sidebar menu "Xử lý Đơn hoàn tiền"
-ManagerDashboard --> SystemExercises : Click sidebar menu "Kho bài tập chuẩn"
+Login --> ManagerDashboard : [Role: Manager] Điều hướng về Báo cáo vận hành
 
-ManagerDashboard --> TrainerApproval : Click sidebar menu "Kiểm duyệt PT & Bằng cấp"
-TrainerApproval --> TrainerRanking : Click tab "Bảng xếp hạng hiệu suất"
-ManagerDashboard --> ScheduleOversight : Click sidebar menu "Giám sát lịch dạy PT"
-ManagerDashboard --> StaffManagement : Click sidebar menu "Quản lý Nhân viên quầy"
+' Luồng Quản lý
+ManagerDashboard --> PackageConfig : Click "Quản lý Gói tập" menu
+ManagerDashboard --> RefundReview : Click "Xử lý Đơn hoàn tiền" menu
+ManagerDashboard --> SystemExercises : Click "Kho bài tập chuẩn" menu
+ManagerDashboard --> RevenueAnalytics : Click "Báo cáo Doanh thu" menu
 
-ManagerDashboard --> CustomerLookup : Click sidebar menu "Danh sách hội viên"
-ManagerDashboard --> FacilityManagement : Click sidebar menu "Cơ sở vật chất & Thiết bị"
-ManagerDashboard --> CheckInStats : Click sidebar menu "Mật độ khách ra vào"
-ManagerDashboard --> GymReviews : Click sidebar menu "Đánh giá phòng gym"
-ManagerDashboard --> BlogAdmin : Click sidebar menu "Quản trị bài viết"
+ManagerDashboard --> TrainerApproval : Click "Duyệt hồ sơ HLV" menu
+TrainerApproval --> TrainerRanking : Click "Bảng xếp hạng HLV" tab
+ManagerDashboard --> ScheduleOversight : Click "Giám sát lịch dạy" menu
+ManagerDashboard --> StaffManagement : Click "Quản lý Nhân viên" menu
 
-ManagerDashboard --> RevenueAnalytics : Click sidebar menu "Báo cáo Doanh thu cơ sở"
+' Luồng Vận hành quầy (Kế thừa từ Staff)
+ManagerDashboard --> Scanner : Click "Kiosk Quét Check-in" button
+ManagerDashboard --> CustomerLookup : Click "Tra cứu hội viên" menu
+CustomerLookup --> Scanner : Click "Quét thẻ nhanh" button
+ManagerDashboard --> FacilityManagement : Click "Quản lý Thiết bị" menu
+ManagerDashboard --> CheckInStats : Click "Mật độ khách ra vào" menu
+ManagerDashboard --> GymReviews : Click "Đánh giá phòng gym" menu
+ManagerDashboard --> BlogAdmin : Click "Quản trị bài viết" menu
 
 @enduml

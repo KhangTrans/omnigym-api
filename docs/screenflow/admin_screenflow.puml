@@ -4,8 +4,8 @@ skinparam shadowing false
 skinparam roundcorner 10
 skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 12
-skinparam ranksep 35
-skinparam nodesep 28
+skinparam ranksep 40
+skinparam nodesep 30
 skinparam arrowThickness 1.3
 skinparam arrowColor #334155
 
@@ -16,39 +16,61 @@ skinparam rectangle {
     FontColor #991B1B
 }
 
-' Danh sách màn hình (Chỉ tên màn hình)
+rectangle "Đăng nhập" as Login
 rectangle "Trang Quản trị Hệ thống" as AdminDashboard
+
+' Màn hình đặc quyền Admin
 rectangle "Quản trị Tài khoản Người dùng" as UserSecurity
 rectangle "Quản lý Danh sách Quản lý" as ManagerAccounts
-rectangle "Quản lý Danh sách Nhân viên" as StaffAccounts
-rectangle "Tra cứu Thông tin Hội viên" as CustomerDirectory
 rectangle "Thiết lập Thông tin Phòng Gym" as GymInfoConfig
 rectangle "Cài đặt Hệ thống & Tham số" as SystemSettings
-rectangle "Quản lý Cơ sở vật chất & Thiết bị" as FacilityAsset
 rectangle "Quyết toán Doanh thu & Hoàn tiền" as FinancialSettlement
-rectangle "Thống kê Doanh thu & Dòng tiền" as RevenueStats
+
+' Màn hình của Manager mà Admin dùng được
 rectangle "Cấu hình Danh mục Gói tập" as PackageCatalog
+rectangle "Xem xét Đơn xin Hoàn tiền" as RefundReview
+rectangle "Kho Bài tập Hệ thống" as SystemExercises
+rectangle "Duyệt Hồ sơ & Bằng cấp" as TrainerApproval
+rectangle "Bảng Xếp hạng Năng lực" as TrainerRanking
+rectangle "Giám sát Lịch Dạy & Tải Công việc" as ScheduleOversight
+rectangle "Quản lý Danh sách Nhân viên" as StaffAccounts
+rectangle "Thống kê Doanh thu & Dòng tiền" as RevenueStats
+
+' Màn hình của Staff mà Admin dùng được
+rectangle "Quét Mã Điểm danh tại Quầy" as Scanner
+rectangle "Tra cứu Thông tin Hội viên" as CustomerDirectory
+rectangle "Quản lý Cơ sở vật chất & Thiết bị" as FacilityAsset
 rectangle "Thống kê Mật độ Ra Vào Theo Giờ" as AttendanceDensity
 rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogModeration
 rectangle "Tiếp nhận Đánh giá Phòng Gym" as FeedbackModeration
 
-' Luồng điều hướng giữa các màn hình
-AdminDashboard --> UserSecurity : Click sidebar menu "Quản trị Tài khoản"
-UserSecurity --> ManagerAccounts : Click tab "Danh sách Quản lý"
-UserSecurity --> StaffAccounts : Click tab "Danh sách Nhân viên quầy"
-AdminDashboard --> CustomerDirectory : Click sidebar menu "Tra cứu hội viên toàn sàn"
+Login --> AdminDashboard : [Role: Admin] Điều hướng về Trang quản trị
 
-AdminDashboard --> GymInfoConfig : Click sidebar menu "Thông tin phòng gym"
-AdminDashboard --> SystemSettings : Click sidebar menu "Cài đặt hệ thống & API Keys"
-AdminDashboard --> FacilityAsset : Click sidebar menu "Quản trị tài sản thiết bị"
+' Luồng Admin
+AdminDashboard --> UserSecurity : Click "Quản trị Tài khoản" menu
+UserSecurity --> ManagerAccounts : Click "Danh sách Quản lý" tab
+UserSecurity --> StaffAccounts : Click "Danh sách Nhân viên" tab
 
-AdminDashboard --> FinancialSettlement : Click sidebar menu "Quyết toán Hoàn tiền & Hoa hồng PT"
-FinancialSettlement --> RevenueStats : Click button "Xem biểu đồ dòng tiền"
-AdminDashboard --> RevenueStats : Click sidebar menu "Thống kê Doanh thu toàn sàn"
+AdminDashboard --> GymInfoConfig : Click "Cấu hình Phòng Gym" menu
+AdminDashboard --> SystemSettings : Click "Cài đặt Hệ thống" menu
+AdminDashboard --> FinancialSettlement : Click "Quyết toán Hoàn tiền" menu
 
-AdminDashboard --> PackageCatalog : Click sidebar menu "Cấu hình Danh mục Gói tập"
-AdminDashboard --> AttendanceDensity : Click sidebar menu "Mật độ ra vào toàn phòng"
-AdminDashboard --> BlogModeration : Click sidebar menu "Quản trị bài viết & Truyền thông"
-AdminDashboard --> FeedbackModeration : Click sidebar menu "Đánh giá phòng gym"
+' Kế thừa Manager
+AdminDashboard --> RevenueStats : Click "Báo cáo Doanh thu" menu
+FinancialSettlement --> RevenueStats : Click "Xem biểu đồ dòng tiền" button
+AdminDashboard --> PackageCatalog : Click "Quản lý Gói tập" menu
+AdminDashboard --> RefundReview : Click "Xem xét Đơn hoàn tiền" menu
+AdminDashboard --> SystemExercises : Click "Kho bài tập hệ thống" menu
+AdminDashboard --> TrainerApproval : Click "Kiểm duyệt hồ sơ HLV" menu
+TrainerApproval --> TrainerRanking : Click "Bảng xếp hạng HLV" tab
+AdminDashboard --> ScheduleOversight : Click "Giám sát lịch dạy" menu
+
+' Kế thừa Staff
+AdminDashboard --> CustomerDirectory : Click "Tra cứu hội viên" menu
+CustomerDirectory --> Scanner : Click "Quét thẻ nhanh" button
+AdminDashboard --> FacilityAsset : Click "Quản lý Thiết bị" menu
+AdminDashboard --> AttendanceDensity : Click "Mật độ ra vào" menu
+AdminDashboard --> BlogModeration : Click "Quản trị bài viết" menu
+AdminDashboard --> FeedbackModeration : Click "Đánh giá phòng gym" menu
 
 @enduml
