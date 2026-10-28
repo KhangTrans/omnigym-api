@@ -22,6 +22,7 @@ import { UploadAvatarDto } from './dto/upload-avatar.dto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { Role } from './enums/role.enum';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { OtpData, JwtPayload } from './interfaces/auth.interface';
@@ -32,6 +33,11 @@ export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   // Refresh token TTL = 7 ngày (giây)
   private readonly REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60;
+
+  // Tạo mã hash ngắn từ refresh token để quản lý phiên độc lập cho từng thiết bị
+  private getRefreshTokenHash(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -88,7 +94,7 @@ export class AuthService {
   private async generateTokens(payload: JwtPayload) {
     const accessExpiresIn = (this.configService.get<string>(
       'JWT_ACCESS_EXPIRES_IN',
-    ) || '1d') as any;
+    ) || '10m') as any;
     const refreshExpiresIn = (this.configService.get<string>(
       'JWT_REFRESH_EXPIRES_IN',
     ) || '7d') as any;
@@ -159,9 +165,14 @@ export class AuthService {
     };
     const { accessToken, refreshToken } = await this.generateTokens(payload);
 
-    // 4. Lưu refresh token vào Redis (TTL = 7 ngày)
+    // 4. Lưu refresh token vào Redis (hỗ trợ nhiều thiết bị và phiên độc lập, TTL = 7 ngày)
+    const tokenHash = this.getRefreshTokenHash(refreshToken);
+    const sessionKey = `auth:refresh_token:${account.id}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${account.id}`;
-    await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
+    await Promise.all([
+      this.redisService.set(sessionKey, '1', this.REFRESH_TOKEN_TTL),
+      this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL),
+    ]);
 
     return {
       message: 'Đăng nhập thành công!',
@@ -318,9 +329,14 @@ export class AuthService {
     };
     const { accessToken, refreshToken } = await this.generateTokens(jwtPayload);
 
-    // 5. Lưu refresh token vào Redis (TTL 7 ngày)
+    // 5. Lưu refresh token vào Redis (hỗ trợ nhiều thiết bị và phiên độc lập, TTL 7 ngày)
+    const tokenHash = this.getRefreshTokenHash(refreshToken);
+    const sessionKey = `auth:refresh_token:${userInfo.id}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${userInfo.id}`;
-    await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
+    await Promise.all([
+      this.redisService.set(sessionKey, '1', this.REFRESH_TOKEN_TTL),
+      this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL),
+    ]);
 
     return {
       message: 'Đăng nhập Google thành công!',
@@ -373,39 +389,45 @@ export class AuthService {
       );
     }
 
-    // 3. Kiểm tra refresh token trong Redis (nếu Redis khả dụng)
+    // 3. Kiểm tra Session Key trong Redis (hỗ trợ nhiều thiết bị và phiên độc lập)
+    const tokenHash = this.getRefreshTokenHash(refreshToken);
+    const sessionKey = `auth:refresh_token:${payload.sub}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${payload.sub}`;
     const prevRedisKey = `auth:prev_refresh_token:${payload.sub}`;
 
-    let storedToken: string | null = null;
-    let prevStoredToken: string | null = null;
+    let isSessionValid = true;
     try {
-      [storedToken, prevStoredToken] = await Promise.all([
+      const [sessionExists, storedToken, prevStoredToken] = await Promise.all([
+        this.redisService.exists(sessionKey),
         this.redisService.get<string>(redisKey),
         this.redisService.get<string>(prevRedisKey),
       ]);
+
+      // Nếu Redis có lưu session key riêng hoặc token tổng:
+      // Token hợp lệ nếu: sessionKey riêng tồn tại HOẶC khớp storedToken HOẶC khớp prevStoredToken (grace period 300s)
+      if (sessionExists || storedToken || prevStoredToken) {
+        const matchesSession = Boolean(sessionExists);
+        const matchesCurrent = storedToken === refreshToken;
+        const matchesPrev = prevStoredToken === refreshToken;
+
+        if (!matchesSession && !matchesCurrent && !matchesPrev) {
+          isSessionValid = false;
+        }
+      }
     } catch (err: any) {
       this.logger.warn(`Redis lookup warning in refreshToken: ${err.message}`);
     }
 
-    // Hỗ trợ Grace Period 300s (5 phút) để giải quyết race condition đa tab / đa thiết bị
-    // Chỉ từ chối khi Redis CÓ lưu token nhưng token gửi lên KHÔNG KHỚP với cả token hiện tại lẫn prevToken
-    if (storedToken) {
-      const isCurrentValid = storedToken === refreshToken;
-      const isPrevGraceValid =
-        prevStoredToken && prevStoredToken === refreshToken;
-
-      if (!isCurrentValid && !isPrevGraceValid) {
-        throw new UnauthorizedException(
-          'Refresh token đã bị thu hồi hoặc không hợp lệ.',
-        );
-      }
+    if (!isSessionValid) {
+      throw new UnauthorizedException(
+        'Refresh token đã bị thu hồi hoặc không hợp lệ.',
+      );
     }
 
     // 4. Lấy thông tin tài khoản mới nhất
     const userInfo = this.extractAccountInfo(account);
 
-    // 5. Tạo cặp token mới (Refresh Token Rotation)
+    // 5. Tạo cặp token mới (Access token 10m, Refresh token 7d)
     const newPayload: JwtPayload = {
       sub: userInfo.id,
       email: userInfo.email,
@@ -416,18 +438,19 @@ export class AuthService {
     const { accessToken, refreshToken: newRefreshToken } =
       await this.generateTokens(newPayload);
 
-    // 6. Cập nhật refresh token mới vào Redis và lưu token cũ vào prev key (Grace Period 300s)
+    // 6. Cập nhật session mới vào Redis và lưu token cũ vào grace period (300s)
+    const newTokenHash = this.getRefreshTokenHash(newRefreshToken);
+    const newSessionKey = `auth:refresh_token:${payload.sub}:${newTokenHash}`;
+
     try {
-      if (storedToken) {
-        await this.redisService.set(prevRedisKey, storedToken, 300);
-      } else {
-        await this.redisService.set(prevRedisKey, refreshToken, 300);
-      }
-      await this.redisService.set(
-        redisKey,
-        newRefreshToken,
-        this.REFRESH_TOKEN_TTL,
-      );
+      await Promise.all([
+        // Tạo session key mới TTL 7 ngày
+        this.redisService.set(newSessionKey, '1', this.REFRESH_TOKEN_TTL),
+        // Cho session cũ 300s grace period để không bị lỗi nếu có request song song hoặc đa tab
+        this.redisService.set(sessionKey, '1', 300),
+        this.redisService.set(prevRedisKey, refreshToken, 300),
+        this.redisService.set(redisKey, newRefreshToken, this.REFRESH_TOKEN_TTL),
+      ]);
     } catch (err: any) {
       this.logger.warn(`Redis save warning in refreshToken: ${err.message}`);
     }
