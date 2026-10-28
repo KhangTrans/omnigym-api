@@ -4,8 +4,8 @@ skinparam shadowing false
 skinparam roundcorner 10
 skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 12
-skinparam ranksep 35
-skinparam nodesep 28
+skinparam ranksep 40
+skinparam nodesep 30
 skinparam arrowThickness 1.3
 skinparam arrowColor #334155
 
@@ -16,7 +16,7 @@ skinparam rectangle {
     FontColor #134E4A
 }
 
-' Danh sách màn hình (Chỉ tên màn hình)
+rectangle "Đăng nhập" as Login
 rectangle "Bảng Điều khiển Quầy" as StaffDashboard
 rectangle "Quét Mã Điểm danh tại Quầy" as Scanner
 rectangle "Thống kê Mật độ Ra Vào Theo Giờ" as TrafficStats
@@ -25,14 +25,15 @@ rectangle "Quản lý Cơ sở vật chất & Thiết bị" as EquipmentReport
 rectangle "Tiếp nhận Đánh giá Phòng Gym" as GymReviews
 rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogManagement
 
-' Luồng điều hướng giữa các màn hình
-StaffDashboard --> Scanner : Quét mã điểm danh
-StaffDashboard --> TrafficStats : Mật độ ra vào
-StaffDashboard --> CustomerLookup : Tra cứu hội viên
-CustomerLookup --> Scanner : Quét thẻ sau khi tra cứu
+Login --> StaffDashboard : [Role: Staff] Điều hướng về Bảng quầy
 
-StaffDashboard --> EquipmentReport : Báo hỏng thiết bị
-StaffDashboard --> GymReviews : Tiếp nhận đánh giá
-StaffDashboard --> BlogManagement : Quản trị bài viết
+StaffDashboard --> Scanner : Click "Mở Kiosk Check-in" button
+StaffDashboard --> TrafficStats : Click "Mật độ khách ra vào" button
+StaffDashboard --> CustomerLookup : Click "Tra cứu hội viên" menu
+CustomerLookup --> Scanner : Click "Quét thẻ nhanh" button
+
+StaffDashboard --> EquipmentReport : Click "Báo hỏng thiết bị" menu
+StaffDashboard --> GymReviews : Click "Tiếp nhận đánh giá" menu
+StaffDashboard --> BlogManagement : Click "Quản trị bài viết" menu
 
 @enduml

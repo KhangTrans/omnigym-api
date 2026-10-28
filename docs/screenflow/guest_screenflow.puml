@@ -4,7 +4,7 @@ skinparam shadowing false
 skinparam roundcorner 10
 skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 12
-skinparam ranksep 35
+skinparam ranksep 40
 skinparam nodesep 30
 skinparam arrowThickness 1.3
 skinparam arrowColor #334155
@@ -29,24 +29,28 @@ rectangle "Hồ sơ Huấn luyện viên" as TrainerDetail
 rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
+rectangle "Chi tiết Bài viết Kiến thức" as BlogDetail
 
 ' Luồng điều hướng giữa các màn hình
-Home --> Login : Đăng nhập
-Home --> Register : Đăng ký
-Home --> TrainerApply : Ứng tuyển HLV
+Home --> Login : Click "Đăng nhập" button
+Home --> Register : Click "Đăng ký" button
+Home --> TrainerApply : Click "Ứng tuyển HLV" button
 
-Login --> ForgotPwd : Quên mật khẩu
-Login <--> Register : Chuyển đổi Đăng nhập / Đăng ký
+Login --> ForgotPwd : Click "Quên mật khẩu?" link
+ForgotPwd --> Login : Click "Đăng nhập ngay" button
+Register --> Login : Click "Đăng nhập" link
 
-Home --> PackageList : Xem gói tập
-PackageList --> PackageDetail : Chọn xem chi tiết gói
-PackageDetail --> Login : Đăng ký gói (Yêu cầu đăng nhập)
+Home --> PackageList : Click "Gói tập" menu
+PackageList --> PackageDetail : Click chọn thẻ gói tập
+PackageDetail --> Login : Click "Đăng ký gói" button
 
-Home --> TrainerList : Xem danh sách HLV
-TrainerList --> TrainerDetail : Chọn xem hồ sơ HLV
+Home --> TrainerList : Click "Huấn luyện viên" menu
+TrainerList --> TrainerDetail : Click chọn thẻ HLV
+TrainerDetail --> Login : Click "Thuê PT" button
 
-Home --> GymInfo : Thông tin phòng gym
-Home --> FitnessCalculator : Tính BMI / BMR / TDEE
-Home --> Blog : Đọc kiến thức thể hình
+Home --> GymInfo : Click "Phòng tập" menu
+Home --> FitnessCalculator : Click "Tính BMI / BMR" button
+Home --> Blog : Click "Kiến thức" menu
+Blog --> BlogDetail : Click chọn bài viết
 
 @enduml
