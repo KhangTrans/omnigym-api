@@ -33,9 +33,11 @@ rectangle "Khảo sát Thể trạng Ban đầu" as HealthSurvey
 rectangle "Theo dõi Số đo & InBody" as InBody
 rectangle "Công cụ Tính Chỉ số Thể lực" as Calculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
+rectangle "Chi tiết Bài viết Kiến thức" as BlogDetail
 rectangle "Thẻ Hội viên & Mã QR Điểm danh" as QRModal
 rectangle "Lịch sử Điểm danh Ra Vào" as CheckInHistory
 rectangle "Quản lý Hồ sơ & Thẻ thành viên" as MyProfile
+rectangle "Đổi mật khẩu" as ChangePassword
 rectangle "Khai báo Khung giờ Rảnh" as FreeTime
 rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 rectangle "Đăng ký Ứng tuyển" as TrainerApply
@@ -63,9 +65,12 @@ QRModal --> CheckInHistory : Click "Lịch sử ra vào" link
 Home --> HealthSurvey : Click "Khảo sát thể trạng" banner
 HealthSurvey --> InBody : Click "Theo dõi InBody" widget
 Home --> Calculator : Click "Tính BMI / BMR" button
+
 Home --> Blog : Click "Kiến thức" menu
+Blog --> BlogDetail : Click chọn bài viết
 
 Home --> MyProfile : Click "Hồ sơ cá nhân" menu
+MyProfile --> ChangePassword : Click "Đổi mật khẩu" tab
 MyProfile --> FreeTime : Click "Cài đặt giờ rảnh" tab
 Home --> GymInfo : Click "Phòng tập" menu
 Home --> TrainerApply : Click "Ứng tuyển HLV" button

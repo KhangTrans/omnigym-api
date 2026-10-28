@@ -27,6 +27,7 @@ rectangle "Hồ sơ Huấn luyện viên" as G_TrainerDetail
 rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
+rectangle "Chi tiết Bài viết Kiến thức" as G_BlogDetail
 
 Home --> G_PackageList : Click "Gói tập" menu
 G_PackageList --> G_PackageDetail : Click chọn thẻ gói tập
@@ -35,6 +36,7 @@ G_TrainerList --> G_TrainerDetail : Click chọn thẻ HLV
 Home --> GymInfo : Click "Phòng tập" menu
 Home --> FitnessCalculator : Click "Tính BMI / BMR" button
 Home --> Blog : Click "Kiến thức" menu
+Blog --> G_BlogDetail : Click chọn bài viết
 
 ' ==============================================================================
 ' 2. PHÂN HỆ XÁC THỰC TÀI KHOẢN (AUTHENTICATION)
@@ -87,6 +89,7 @@ rectangle "Thẻ Hội viên & Mã QR Điểm danh" as C_QRModal
 rectangle "Lịch sử Điểm danh Ra Vào" as C_CheckInHistory
 
 rectangle "Quản lý Hồ sơ & Thẻ thành viên" as C_Profile
+rectangle "Đổi mật khẩu" as C_ChangePwd
 rectangle "Khai báo Khung giờ Rảnh" as C_FreeTime
 
 G_PackageDetail --> C_Checkout : Click "Thanh toán ngay" button
@@ -106,6 +109,7 @@ Home --> C_QRModal : Click "Mã QR Check-in" button
 C_QRModal --> C_CheckInHistory : Click "Lịch sử ra vào" link
 
 Home --> C_Profile : Click "Hồ sơ cá nhân" menu
+C_Profile --> C_ChangePwd : Click "Đổi mật khẩu" tab
 C_Profile --> C_FreeTime : Click "Cài đặt giờ rảnh" tab
 
 ' ==============================================================================
@@ -161,7 +165,7 @@ rectangle "Thống kê Mật độ Ra Vào Theo Giờ" as S_Traffic
 rectangle "Tra cứu Thông tin Hội viên" as S_Lookup
 rectangle "Quản lý Cơ sở vật chất & Thiết bị" as S_Equipment
 rectangle "Tiếp nhận Đánh giá Phòng Gym" as S_Reviews
-rectangle "Kiểm duyệt & Quản trị Bài viết" as S_Blog
+rectangle "Kiểm duyệt & Quản trị Bài viết" as BlogManagement
 
 StaffHome --> S_Scan : Click "Mở Kiosk Check-in" button
 StaffHome --> S_Traffic : Click "Mật độ khách ra vào" button
@@ -169,7 +173,7 @@ StaffHome --> S_Lookup : Click "Tra cứu hội viên" menu
 S_Lookup --> S_Scan : Click "Quét thẻ nhanh" button
 StaffHome --> S_Equipment : Click "Báo hỏng thiết bị" menu
 StaffHome --> S_Reviews : Click "Tiếp nhận đánh giá" menu
-StaffHome --> S_Blog : Click "Quản trị bài viết" menu
+StaffHome --> BlogManagement : Click "Quản trị bài viết" menu
 
 ' ==============================================================================
 ' 7. PHÂN HỆ QUẢN LÝ PHÒNG TẬP (ROLE: MANAGER)

@@ -29,6 +29,7 @@ rectangle "Hồ sơ Huấn luyện viên" as TrainerDetail
 rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
+rectangle "Chi tiết Bài viết Kiến thức" as BlogDetail
 
 ' Luồng điều hướng giữa các màn hình
 Home --> Login : Click "Đăng nhập" button
@@ -50,5 +51,6 @@ TrainerDetail --> Login : Click "Thuê PT" button
 Home --> GymInfo : Click "Phòng tập" menu
 Home --> FitnessCalculator : Click "Tính BMI / BMR" button
 Home --> Blog : Click "Kiến thức" menu
+Blog --> BlogDetail : Click chọn bài viết
 
 @enduml
