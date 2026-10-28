@@ -7,43 +7,43 @@ hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    -_packagesService: PackagesService
+    −_packagesService: PackagesService
     --
-    +getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
+    ﹢getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
+    −_prisma: PrismaService
+    −_logger: Logger
     --
-    +getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
+    ﹢getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findFirst(params: object): Promise<any>
+    ﹢findFirst(params: object): Promise<any>
 }
 
 ' --- DTOs ---
 class TrainerPackageDetailResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +type: package_type_enum
-    +trainerTier: trainer_tier_enum
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-    +isActive: boolean
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
-    +soldCount: number
-    +activeCount: number
-    +createdAt: Date
-    +updatedAt: Date
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢trainerTier: trainer_tier_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢soldCount: number
+    ﹢activeCount: number
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
 }
 
 ' --- ENUMS ---

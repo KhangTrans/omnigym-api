@@ -7,65 +7,65 @@ hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
-    -_packagesService: PackagesService
+    −_packagesService: PackagesService
     --
-    +getTrainerPackages(query: TrainerPackageQueryDto): Promise<PaginatedTrainerPackageResponseDto>
+    ﹢getTrainerPackages(query: TrainerPackageQueryDto): Promise<PaginatedTrainerPackageResponseDto>
 }
 
 ' --- SERVICES ---
 class PackagesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
+    −_prisma: PrismaService
+    −_logger: Logger
     --
-    +getTrainerPackages(query: TrainerPackageQueryDto): Promise<PaginatedTrainerPackageResponseDto>
+    ﹢getTrainerPackages(query: TrainerPackageQueryDto): Promise<PaginatedTrainerPackageResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class PackageRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findManyAndCount(where: object, skip: number, limit: number, sort: object): Promise<any>
+    ﹢findManyAndCount(where: object, skip: number, limit: number, sort: object): Promise<any>
 }
 
 ' --- DTOs ---
 class TrainerPackageQueryDto <<DTO>> {
-    +search?: string
-    +trainerTier?: trainer_tier_enum
-    +isActive?: string
-    +page?: number
-    +limit?: number
-    +sortBy?: string
-    +sortOrder?: string
+    ﹢search?: string
+    ﹢trainerTier?: trainer_tier_enum
+    ﹢isActive?: string
+    ﹢page?: number
+    ﹢limit?: number
+    ﹢sortBy?: string
+    ﹢sortOrder?: string
 }
 
 class PaginatedTrainerPackageResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: TrainerPackageItemDto[]
-    +pagination: PaginationMetaDto
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: TrainerPackageItemDto[]
+    ﹢pagination: PaginationMetaDto
 }
 
 class TrainerPackageItemDto <<DTO>> {
-    +id: string
-    +name: string
-    +type: package_type_enum
-    +trainerTier: trainer_tier_enum
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-    +isActive: boolean
-    +description?: string
-    +benefits?: string[]
-    +facilityPrivileges?: string[]
-    +soldCount: number
-    +activeCount: number
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢trainerTier: trainer_tier_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢soldCount: number
+    ﹢activeCount: number
 }
 
 class PaginationMetaDto <<DTO>> {
-    +totalItems: number
-    +totalPages: number
-    +currentPage: number
-    +limit: number
+    ﹢totalItems: number
+    ﹢totalPages: number
+    ﹢currentPage: number
+    ﹢limit: number
 }
 
 ' --- ENUMS ---

@@ -1036,15 +1036,26 @@ export class WorkoutPlansService {
           ? dayDetails
           : s.workout_plans?.workout_plan_details || [];
 
-      const exercises = targetDetails.map((d) => ({
-        id: d.exercises.id,
-        name: d.exercises.name,
-        muscleGroup: d.exercises.muscle_group,
-        sets: d.target_sets,
-        reps: d.target_reps,
-        weightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
-        restSeconds: d.rest_seconds || 60,
-      }));
+      const exercises = targetDetails.map((d) => {
+        let setDetails = (d as any).set_details;
+        if (typeof setDetails === "string") {
+          try {
+            setDetails = JSON.parse(setDetails);
+          } catch {
+            setDetails = null;
+          }
+        }
+        return {
+          id: d.exercises.id,
+          name: d.exercises.name,
+          muscleGroup: d.exercises.muscle_group,
+          sets: d.target_sets,
+          reps: d.target_reps,
+          weightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          restSeconds: d.rest_seconds || 60,
+          setDetails: Array.isArray(setDetails) ? setDetails : null,
+        };
+      });
 
       return {
         id: s.sess_id,
@@ -1771,10 +1782,11 @@ export class WorkoutPlansService {
               create: customExercises.map((ex) => ({
                 day_of_week: omniDay,
                 ex_id: ex.exerciseId,
-                target_sets: ex.sets || 3,
-                target_reps: String(ex.reps || '10-12'),
-                target_weight_kg: ex.weightKg ?? null,
+                target_sets: ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
+                target_reps: String(ex.reps || ex.setDetails?.[0]?.reps || '10-12'),
+                target_weight_kg: ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
                 rest_seconds: ex.restSeconds || 60,
+                set_details: ex.setDetails && ex.setDetails.length > 0 ? (ex.setDetails as any) : null,
               })),
             },
           },
@@ -1924,10 +1936,11 @@ export class WorkoutPlansService {
                 create: customExercises.map((ex) => ({
                   day_of_week: omniDay,
                   ex_id: ex.exerciseId,
-                  target_sets: ex.sets || 3,
-                  target_reps: String(ex.reps || '10-12'),
-                  target_weight_kg: ex.weightKg ?? null,
+                  target_sets: ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
+                  target_reps: String(ex.reps || ex.setDetails?.[0]?.reps || '10-12'),
+                  target_weight_kg: ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
                   rest_seconds: ex.restSeconds || 60,
+                  set_details: ex.setDetails && ex.setDetails.length > 0 ? (ex.setDetails as any) : null,
                 })),
               },
             },
@@ -1949,10 +1962,11 @@ export class WorkoutPlansService {
                 create: customExercises.map((ex) => ({
                   day_of_week: omniDay,
                   ex_id: ex.exerciseId,
-                  target_sets: ex.sets || 3,
-                  target_reps: String(ex.reps || '10-12'),
-                  target_weight_kg: ex.weightKg ?? null,
+                  target_sets: ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
+                  target_reps: String(ex.reps || ex.setDetails?.[0]?.reps || '10-12'),
+                  target_weight_kg: ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
                   rest_seconds: ex.restSeconds || 60,
+                  set_details: ex.setDetails && ex.setDetails.length > 0 ? (ex.setDetails as any) : null,
                 })),
               },
             },

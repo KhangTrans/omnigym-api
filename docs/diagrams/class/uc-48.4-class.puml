@@ -7,67 +7,88 @@ hide circle
 
 ' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
-    -_workoutPlansService: WorkoutPlansService
+    −_workoutPlansService: WorkoutPlansService
     --
-    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<SingleSessionResponseDto>
-    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<AssignPlanResponseDto>
+    ﹢scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<SingleSessionResponseDto>
+    ﹢assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<AssignPlanResponseDto>
 }
 
 ' --- SERVICES ---
 class WorkoutPlansService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
+    −_prisma: PrismaService
+    −_logger: Logger
     --
-    +scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<SingleSessionResponseDto>
-    +assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<AssignPlanResponseDto>
-    -formatDateToYMD(date: Date): string
-    -formatTimeToString(timeVal: any): string
+    ﹢scheduleSingleSession(trainerId: string, dto: ScheduleSingleSessionDto): Promise<SingleSessionResponseDto>
+    ﹢assignAndSchedulePlan(trainerId: string, planId: string, dto: AssignAndSchedulePlanDto): Promise<AssignPlanResponseDto>
+    −formatDateToYMD(date: Date): string
+    −formatTimeToString(timeVal: any): string
 }
 
 ' --- REPOSITORIES ---
 class WorkoutPlanRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findAvailablePtPackage(customerId: string, trainerId: string): Promise<any>
-    +checkTrainerDayOffAndConflicts(trainerId: string, customerId: string, date: string, slotTime: object): Promise<number>
-    +createWorkoutSession(sessionData: object, cpkgId: string): Promise<any>
+    ﹢findAvailablePtPackage(customerId: string, trainerId: string): Promise<any>
+    ﹢checkTrainerDayOffAndConflicts(trainerId: string, customerId: string, date: string, slotTime: object): Promise<number>
+    ﹢createWorkoutSession(sessionData: object, cpkgId: string): Promise<any>
+    ﹢archiveOldWorkoutPlans(customerId: string): Promise<any>
+    ﹢createBatchWorkoutSessions(sessions: object[]): Promise<any>
 }
 
 ' --- DTOs ---
 class ScheduleSingleSessionDto <<DTO>> {
-    +customerId: string
-    +planId?: string
-    +workoutTitle?: string
-    +customExercises?: CustomSessionExerciseDto[]
-    +date: string
-    +slotNumber: number
-    +startTime?: string
-    +endTime?: string
-    +sessionNotes?: string
+    ﹢customerId: string
+    ﹢planId?: string
+    ﹢workoutTitle?: string
+    ﹢customExercises?: CustomSessionExerciseDto[]
+    ﹢date: string
+    ﹢slotNumber: number
+    ﹢startTime?: string
+    ﹢endTime?: string
+    ﹢sessionNotes?: string
 }
 
 class CustomSessionExerciseDto <<DTO>> {
-    +exerciseId: string
-    +sets?: number
-    +reps?: string
-    +weightKg?: number
-    +restSeconds?: number
+    ﹢exerciseId: string
+    ﹢sets?: number
+    ﹢reps?: string
+    ﹢weightKg?: number
+    ﹢restSeconds?: number
 }
 
 class SingleSessionResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: SessionDataDto
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: SessionDataDto
 }
 
 class SessionDataDto <<DTO>> {
-    +sessionId: string
-    +cpkgId: string
-    +planName: string
-    +customerName: string
-    +date: string
-    +startTime: string
-    +endTime: string
+    ﹢sessionId: string
+    ﹢cpkgId: string
+    ﹢planName: string
+    ﹢customerName: string
+    ﹢date: string
+    ﹢startTime: string
+    ﹢endTime: string
+}
+
+class AssignAndSchedulePlanDto <<DTO>> {
+    ﹢customerId: string
+    ﹢startDate: string
+    ﹢cpkgId?: string
+    ﹢replaceOldPlan?: boolean
+    ﹢daySlots: DaySlotAssignmentDto[]
+}
+
+class DaySlotAssignmentDto <<DTO>> {
+    ﹢dayOfWeek: number
+    ﹢slotNumber: number
+}
+
+class AssignPlanResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: object
 }
 
 ' --- ENUMS ---
@@ -95,11 +116,17 @@ WorkoutPlansService --> WorkoutPlanRepository
 
 ScheduleSingleSessionDto *-- CustomSessionExerciseDto
 SingleSessionResponseDto *-- SessionDataDto
+AssignAndSchedulePlanDto *-- DaySlotAssignmentDto
 
 WorkoutPlansController ..> ScheduleSingleSessionDto
 WorkoutPlansController ..> SingleSessionResponseDto
+WorkoutPlansController ..> AssignAndSchedulePlanDto
+WorkoutPlansController ..> AssignPlanResponseDto
+
 WorkoutPlansService ..> ScheduleSingleSessionDto
 WorkoutPlansService ..> SingleSessionResponseDto
+WorkoutPlansService ..> AssignAndSchedulePlanDto
+WorkoutPlansService ..> AssignPlanResponseDto
 
 WorkoutPlanRepository ..> session_status_enum
 WorkoutPlanRepository ..> package_type_enum

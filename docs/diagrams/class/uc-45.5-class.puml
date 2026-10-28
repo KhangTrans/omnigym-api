@@ -7,31 +7,31 @@ hide circle
 
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    -_exercisesService: ExercisesService
+    −_exercisesService: ExercisesService
     --
-    +deleteCustomExercise(id: string, userId: string): Promise<DeleteExerciseResponseDto>
+    ﹢deleteCustomExercise(id: string, userId: string): Promise<DeleteExerciseResponseDto>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
+    −_prisma: PrismaService
+    −_logger: Logger
     --
-    +deleteCustomExercise(id: string, trainerAccountId: string): Promise<DeleteExerciseResponseDto>
+    ﹢deleteCustomExercise(id: string, trainerAccountId: string): Promise<DeleteExerciseResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ExerciseRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findUnique(id: string): Promise<any>
-    +countWorkoutPlanDetails(exId: string): Promise<number>
-    +deleteCustomExercise(id: string): Promise<any>
+    ﹢findUnique(id: string): Promise<any>
+    ﹢countWorkoutPlanDetails(exId: string): Promise<number>
+    ﹢deleteCustomExercise(id: string): Promise<any>
 }
 
 ' --- DTOs ---
 class DeleteExerciseResponseDto <<DTO>> {
-    +message: string
+    ﹢message: string
 }
 
 ' --- RELATIONSHIPS ---

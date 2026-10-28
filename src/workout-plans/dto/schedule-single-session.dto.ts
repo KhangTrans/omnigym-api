@@ -1,3 +1,4 @@
+import { SetDetailDto } from './create-workout-plan.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -58,6 +59,16 @@ export class CustomSessionExerciseDto {
   @IsOptional()
   @IsInt()
   restSeconds?: number;
+
+  @ApiPropertyOptional({
+    description: 'Chi tiết thông số từng hiệp riêng biệt (reps, weight)',
+    type: [SetDetailDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SetDetailDto)
+  setDetails?: SetDetailDto[];
 }
 
 export class ScheduleSingleSessionDto {

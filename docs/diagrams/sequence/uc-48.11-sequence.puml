@@ -1,0 +1,75 @@
+@startuml uc_48_11_cancel_scheduled_workout_session
+title UC-48.11: Cancel Scheduled Workout Session
+
+actor "Trainer" as User
+participant "DeleteSessionConfirmModal" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click Delete Icon On Session Card -> Click "Confirm Delete"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate session parameters
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. DELETE /api/workout-plans/sessions/:sessionId
+activate Controller
+
+Controller -> Service : 4. cancelScheduledSession(trainerId, sessionId)
+activate Service
+
+Service -> Repo : 5. findSessionById(sessionId)
+activate Repo
+Repo -> DB : 6. Execute SELECT Query (workout_sessions WHERE sess_id = sessionId)
+activate DB
+DB --> Repo : 7. Return Result
+deactivate DB
+Repo --> Service : 8. Return Session Record
+deactivate Repo
+
+opt Session Already Completed (BR-107)
+    Service --> Controller : 8.1. Throw BadRequestException (400)
+    Controller --> Boundary : 8.1.1. Return 400 Bad Request
+    Boundary --> User : 8.1.2. Display Session Completed Toast
+end
+
+opt Under 12 Hours Advance Notice
+    Service --> Controller : 8.2. Throw BadRequestException (400)
+    Controller --> Boundary : 8.2.1. Return 400 Bad Request
+    Boundary --> User : 8.2.2. Display Under 12 Hours Cancellation Toast
+end
+
+Service -> Repo : 9. deleteWorkoutSession(sessionId, planId)
+activate Repo
+Repo -> DB : 10. Execute DELETE Query (workout_logs, workout_sessions, custom plan)
+activate DB
+DB --> Repo : 11. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 11.1. Return Delete Success
+    Service --> Controller : 11.1.1. Return CancelSessionResponseDto
+    Controller --> Boundary : 11.1.2. Return 200 OK
+    Boundary --> User : 11.1.3. Remove Session Card From Training Calendar & Show Success Toast
+
+else Execute Failed
+    Repo --> Service : 11.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 11.2.1. Throw BadRequestException
+    deactivate Service
+    Controller --> Boundary : 11.2.2. Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 11.2.3. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
