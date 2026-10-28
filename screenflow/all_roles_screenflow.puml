@@ -4,10 +4,11 @@ skinparam shadowing false
 skinparam roundcorner 10
 skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 11
-skinparam ranksep 40
-skinparam nodesep 25
-skinparam arrowThickness 1.3
+skinparam ranksep 60
+skinparam nodesep 30
+skinparam arrowThickness 1.2
 skinparam arrowColor #334155
+skinparam maxMessageSize 90
 
 skinparam rectangle {
     BackgroundColor #FFFFFF
@@ -17,25 +18,9 @@ skinparam rectangle {
 }
 
 ' ==============================================================================
-' 1. MÀN HÌNH KHỞI ĐẦU & PHÂN HỆ XÁC THỰC
+' 1. CỔNG KHÁM PHÁ CÔNG KHAI (PUBLIC DISCOVERY)
 ' ==============================================================================
 rectangle "Trang chủ" as Home
-rectangle "Đăng ký" as Register
-rectangle "Đăng nhập" as Login
-rectangle "Quên mật khẩu & OTP" as ForgotPwd
-rectangle "Đăng ký Ứng tuyển" as TrainerApply
-
-Home -down-> Login : Click button "Đăng nhập"
-Home -right-> Register : Click button "Đăng ký"
-Home -down-> TrainerApply : Click button "Ứng tuyển HLV"
-
-Login -right-> ForgotPwd : Click link "Quên mật khẩu?"
-Login --> Register : Click link "Chưa có tài khoản? Đăng ký ngay"
-Register --> Login : Click link "Đã có tài khoản? Đăng nhập"
-
-' ==============================================================================
-' 2. MÀN HÌNH KHÁM PHÁ CÔNG KHAI
-' ==============================================================================
 rectangle "Bảng giá Gói tập & Dịch vụ" as G_PackageList
 rectangle "Chi tiết Quyền lợi Gói tập" as G_PackageDetail
 rectangle "Danh sách Huấn luyện viên" as G_TrainerList
@@ -44,31 +29,45 @@ rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
 
-Home -left-> G_PackageList : Click menu "Gói tập"
-G_PackageList -down-> G_PackageDetail : Click chọn thẻ gói tập (Card)
-G_PackageDetail -right-> Login : Click button "Đăng ký gói" (Yêu cầu đăng nhập)
-
-Home -down-> G_TrainerList : Click menu "Huấn luyện viên"
-G_TrainerList -down-> G_TrainerDetail : Click chọn thẻ hồ sơ HLV (Card)
-G_TrainerDetail -right-> Login : Click button "Thuê PT" (Yêu cầu đăng nhập)
-
-Home -down-> GymInfo : Click menu "Phòng tập"
-Home -down-> FitnessCalculator : Click button "Tính BMI / BMR / TDEE"
-Home -down-> Blog : Click menu "Kiến thức thể hình"
+Home --> G_PackageList : Click menu "Gói tập"
+G_PackageList --> G_PackageDetail : Click chọn thẻ gói tập
+Home --> G_TrainerList : Click menu "Huấn luyện viên"
+G_TrainerList --> G_TrainerDetail : Click chọn thẻ HLV
+Home --> GymInfo : Click menu "Phòng tập"
+Home --> FitnessCalculator : Click button "Tính BMI / BMR"
+Home --> Blog : Click menu "Kiến thức thể hình"
 
 ' ==============================================================================
-' 3. ĐIỀU PHỐI VAI TRÒ SAU ĐĂNG NHẬP (CHECK ROLE)
+' 2. PHÂN HỆ XÁC THỰC TÀI KHOẢN (AUTHENTICATION)
+' ==============================================================================
+rectangle "Đăng nhập" as Login
+rectangle "Đăng ký" as Register
+rectangle "Quên mật khẩu & OTP" as ForgotPwd
+rectangle "Đăng ký Ứng tuyển" as TrainerApply
+
+Home --> Login : Click button "Đăng nhập"
+Home --> Register : Click button "Đăng ký"
+Home --> TrainerApply : Click button "Ứng tuyển HLV"
+
+Login --> ForgotPwd : Click link "Quên mật khẩu?"
+ForgotPwd --> Login : Đổi mật khẩu thành công\nClick button "Đăng nhập"
+Register --> Login : Đăng ký tài khoản thành công\nClick button "Đăng nhập"
+G_PackageDetail --> Login : Click button "Đăng ký gói"\n(Yêu cầu đăng nhập)
+G_TrainerDetail --> Login : Click button "Thuê PT"\n(Yêu cầu đăng nhập)
+
+' ==============================================================================
+' 3. ĐIỀU PHỐI VAI TRÒ SAU ĐĂNG NHẬP (CHECK ROLE DISPATCH)
 ' ==============================================================================
 rectangle "Lịch Huấn luyện & Ca Dạy" as TrainerHome
 rectangle "Bảng Điều khiển Quầy" as StaffHome
 rectangle "Báo cáo Vận hành Cơ sở" as ManagerHome
 rectangle "Trang Quản trị Hệ thống" as AdminHome
 
-Login -up-> Home : Xác thực thành công -> [Role: Customer] Điều hướng về Trang chủ hội viên
-Login -down-> TrainerHome : Xác thực thành công -> [Role: Trainer] Điều hướng về Lịch dạy
-Login -down-> StaffHome : Xác thực thành công -> [Role: Staff] Điều hướng về Bảng điều khiển quầy
-Login -down-> ManagerHome : Xác thực thành công -> [Role: Manager] Điều hướng về Báo cáo vận hành
-Login -down-> AdminHome : Xác thực thành công -> [Role: Admin] Điều hướng về Trang quản trị
+Login ..> Home : Xác thực [Role: Customer]\nĐiều hướng Trang chủ hội viên
+Login --> TrainerHome : Xác thực [Role: Trainer]\nĐiều hướng Lịch huấn luyện
+Login --> StaffHome : Xác thực [Role: Staff]\nĐiều hướng Bảng quầy
+Login --> ManagerHome : Xác thực [Role: Manager]\nĐiều hướng Báo cáo vận hành
+Login --> AdminHome : Xác thực [Role: Admin]\nĐiều hướng Quản trị hệ thống
 
 ' ==============================================================================
 ' 4. PHÂN HỆ HỘI VIÊN (ROLE: CUSTOMER)
@@ -91,32 +90,32 @@ rectangle "Lịch sử Điểm danh Ra Vào" as C_CheckInHistory
 rectangle "Quản lý Hồ sơ & Thẻ thành viên" as C_Profile
 rectangle "Khai báo Khung giờ Rảnh" as C_FreeTime
 
-Home -down-> G_PackageList : Click button "Mua gói tập"
-G_PackageDetail -down-> C_Checkout : Click button "Thanh toán ngay"
-C_Checkout -down-> C_PaySuccess : Quét VietQR & Thanh toán PayOS thành công
-C_Checkout -down-> C_PayCancel : Click button "Hủy thanh toán" hoặc quá hạn
-C_PaySuccess -right-> C_MyPackages : Click button "Xem gói đã mua"
-Home -down-> C_MyPackages : Click avatar menu -> "Gói của tôi" & Xin hoàn tiền
+G_PackageDetail --> C_Checkout : Click button "Thanh toán ngay"
+C_Checkout --> C_PaySuccess : Quét mã QR PayOS\nThanh toán thành công
+C_Checkout --> C_PayCancel : Click button "Hủy thanh toán"\nhoặc hết hạn thanh toán
+C_PaySuccess --> C_MyPackages : Click button "Xem gói đã mua"
+Home --> C_MyPackages : Click avatar menu\n"Gói của tôi & Hoàn tiền"
 
-Home -down-> C_MyWorkout : Click menu "Luyện tập"
-C_MyWorkout -right-> C_Chat : Click icon "Nhắn tin với PT"
-Home -down-> C_AiAssistant : Click floating button "Trợ lý AI"
+Home --> C_MyWorkout : Click menu "Luyện tập cá nhân"
+C_MyWorkout --> C_Chat : Click icon "Nhắn tin với PT"
+Home --> C_AiAssistant : Click floating button\n"Trợ lý OmniAI"
 
-Home -down-> C_HealthSurvey : Click banner "Khảo sát thể trạng"
-Home -down-> C_InBody : Click widget "Theo dõi InBody"
-Home -down-> C_QRModal : Click button icon "Mã QR Check-in"
-Home -down-> C_CheckInHistory : Click link "Lịch sử ra vào"
+Home --> C_HealthSurvey : Click banner "Khảo sát thể trạng"
+C_HealthSurvey --> C_InBody : Hoàn tất khảo sát\nClick widget "Theo dõi InBody"
 
-Home -down-> C_Profile : Click avatar menu -> "Hồ sơ cá nhân"
-C_Profile -right-> C_FreeTime : Click tab "Cài đặt khung giờ rảnh"
+Home --> C_QRModal : Click button "Mã QR Check-in"
+C_QRModal --> C_CheckInHistory : Click link "Lịch sử ra vào"
+
+Home --> C_Profile : Click avatar menu\n"Hồ sơ & Thẻ thành viên"
+C_Profile --> C_FreeTime : Click tab "Cài đặt giờ rảnh"
 
 ' ==============================================================================
 ' 5. PHÂN HỆ HUẤN LUYỆN VIÊN (ROLE: TRAINER)
 ' ==============================================================================
-rectangle "Xử lý Đổi lịch Ca dạy" as T_Reschedule
-rectangle "Đăng ký Ngày nghỉ / Nghỉ phép" as T_DaysOff
 rectangle "Buổi tập Trực tiếp (Live Session)" as T_Live
 rectangle "Xác nhận & Nhận xét Buổi tập" as T_Verify
+rectangle "Xử lý Đổi lịch Ca dạy" as T_Reschedule
+rectangle "Đăng ký Ngày nghỉ / Nghỉ phép" as T_DaysOff
 
 rectangle "Quản lý Danh sách Học viên" as T_Students
 rectangle "Hồ sơ Chi tiết Học viên" as T_StudentDetail
@@ -134,28 +133,26 @@ rectangle "Đánh giá & Phản hồi Dịch vụ" as T_Reviews
 rectangle "Hồ sơ Chuyên môn" as T_Profile
 rectangle "Quản lý Chứng chỉ & Bằng cấp" as T_Certificates
 
-TrainerHome -down-> T_Reschedule : Click tab "Yêu cầu đổi lịch"
-TrainerHome -down-> T_DaysOff : Click button "Đăng ký ngày nghỉ"
-TrainerHome -down-> T_Live : Click button "Bắt đầu ca tập hôm nay"
-T_Live -right-> T_Verify : Click button "Hoàn thành & Nhận xét"
-T_Verify -up-> TrainerHome : Ký nhận điện tử & Click button "Xác nhận trừ buổi"
+TrainerHome --> T_Live : Click button "Bắt đầu ca tập hôm nay"
+T_Live --> T_Verify : Click button "Hoàn thành & Nhận xét"
+TrainerHome --> T_Reschedule : Click tab "Yêu cầu đổi lịch ca"
+TrainerHome --> T_DaysOff : Click button "Đăng ký ngày nghỉ"
 
-TrainerHome -down-> T_Students : Click sidebar menu "Học viên của tôi"
-T_Students -right-> T_StudentDetail : Click chọn học viên trong bảng
-T_StudentDetail -down-> T_AiPlan : Click button "Khởi tạo lộ trình AI"
-T_StudentDetail -down-> T_NutritionPlan : Click button "Thiết kế dinh dưỡng"
-T_StudentDetail -down-> T_Progress : Click tab "Biểu đồ tiến độ"
-T_Students -down-> T_Progress : Click sidebar menu "Báo cáo tiến độ"
+TrainerHome --> T_Students : Click menu "Danh sách học viên"
+T_Students --> T_StudentDetail : Click chọn học viên trong bảng
+T_StudentDetail --> T_AiPlan : Click button "Khởi tạo lộ trình AI"
+T_StudentDetail --> T_NutritionPlan : Click button "Thiết kế dinh dưỡng"
+T_StudentDetail --> T_Progress : Click tab "Biểu đồ tiến độ"
 
-TrainerHome -down-> T_LessonPlans : Click sidebar menu "Thư viện giáo án"
-T_LessonPlans -right-> T_WorkoutBuilder : Click button "Tạo / Sửa giáo án"
-TrainerHome -down-> T_CustomExercises : Click sidebar menu "Kho bài tập riêng"
+TrainerHome --> T_LessonPlans : Click menu "Thư viện giáo án"
+T_LessonPlans --> T_WorkoutBuilder : Click button "Tạo / Sửa giáo án"
+TrainerHome --> T_CustomExercises : Click menu "Kho bài tập riêng"
 
-TrainerHome -down-> T_Chat : Click sidebar menu "Hộp thư học viên"
-TrainerHome -down-> T_Reviews : Click sidebar menu "Đánh giá & Phản hồi"
+TrainerHome --> T_Chat : Click menu "Hộp thư học viên"
+TrainerHome --> T_Reviews : Click menu "Đánh giá & Phản hồi"
 
-TrainerHome -down-> T_Profile : Click avatar menu -> "Hồ sơ chuyên môn"
-T_Profile -right-> T_Certificates : Click tab "Chứng chỉ & Bằng cấp"
+TrainerHome --> T_Profile : Click menu "Hồ sơ chuyên môn"
+T_Profile --> T_Certificates : Click tab "Bằng cấp & Chứng chỉ"
 
 ' ==============================================================================
 ' 6. PHÂN HỆ LỄ TÂN QUẦY (ROLE: STAFF)
@@ -167,44 +164,35 @@ rectangle "Quản lý Cơ sở vật chất & Thiết bị" as S_Equipment
 rectangle "Tiếp nhận Đánh giá Phòng Gym" as S_Reviews
 rectangle "Kiểm duyệt & Quản trị Bài viết" as S_Blog
 
-StaffHome -down-> S_Scan : Click button "Mở Kiosk Quét Check-in"
-StaffHome -down-> S_Traffic : Click button "Xem biểu đồ mật độ"
-StaffHome -down-> S_Lookup : Click sidebar menu "Tra cứu hội viên"
-S_Lookup -right-> S_Scan : Click button "Quét thẻ sau khi tra cứu"
-StaffHome -down-> S_Equipment : Click button "Báo hỏng thiết bị quầy"
-StaffHome -down-> S_Reviews : Click sidebar menu "Tiếp nhận đánh giá"
-StaffHome -down-> S_Blog : Click sidebar menu "Đăng bài viết & Thông báo"
+StaffHome --> S_Scan : Click button "Mở Kiosk Check-in"
+StaffHome --> S_Traffic : Click button "Biểu đồ mật độ khách"
+StaffHome --> S_Lookup : Click menu "Tra cứu hội viên"
+S_Lookup --> S_Scan : Click button "Quét thẻ nhanh"
+StaffHome --> S_Equipment : Click menu "Báo hỏng & Thiết bị"
+StaffHome --> S_Reviews : Click menu "Tiếp nhận đánh giá"
+StaffHome --> S_Blog : Click menu "Đăng bài & Quản trị bài viết"
 
 ' ==============================================================================
 ' 7. PHÂN HỆ QUẢN LÝ PHÒNG TẬP (ROLE: MANAGER)
 ' ==============================================================================
 rectangle "Cấu hình Danh mục Gói tập" as M_Packages
 rectangle "Xem xét Đơn xin Hoàn tiền" as M_Refund
-rectangle "Kho Bài tập Hệ thống" as M_SystemExercises
-
+rectangle "Thống kê Doanh thu & Dòng tiền" as M_Revenue
 rectangle "Duyệt Hồ sơ & Bằng cấp" as M_TrainerApproval
 rectangle "Bảng Xếp hạng Năng lực" as M_Ranking
 rectangle "Giám sát Lịch Dạy & Tải Công việc" as M_Schedule
 rectangle "Quản lý Danh sách Nhân viên" as M_Staff
+rectangle "Kho Bài tập Hệ thống" as M_SystemExercises
 
-rectangle "Thống kê Doanh thu & Dòng tiền" as M_Revenue
-
-ManagerHome -down-> M_Packages : Click sidebar menu "Quản lý Gói tập"
-ManagerHome -down-> M_Refund : Click sidebar menu "Xử lý Đơn hoàn tiền"
-ManagerHome -down-> M_SystemExercises : Click sidebar menu "Kho bài tập chuẩn"
-
-ManagerHome -down-> M_TrainerApproval : Click sidebar menu "Kiểm duyệt PT & Bằng cấp"
-M_TrainerApproval -right-> M_Ranking : Click tab "Bảng xếp hạng hiệu suất"
-ManagerHome -down-> M_Schedule : Click sidebar menu "Giám sát lịch dạy PT"
-ManagerHome -down-> M_Staff : Click sidebar menu "Quản lý Nhân viên quầy"
-
-ManagerHome -down-> S_Lookup : Click sidebar menu "Danh sách hội viên"
-ManagerHome -down-> S_Equipment : Click sidebar menu "Cơ sở vật chất & Thiết bị"
-ManagerHome -down-> S_Traffic : Click sidebar menu "Mật độ khách ra vào"
-ManagerHome -down-> S_Reviews : Click sidebar menu "Đánh giá phòng gym"
-ManagerHome -down-> S_Blog : Click sidebar menu "Quản trị bài viết"
-
-ManagerHome -down-> M_Revenue : Click sidebar menu "Báo cáo Doanh thu cơ sở"
+ManagerHome --> M_Packages : Click menu "Cấu hình Gói tập"
+ManagerHome --> M_Refund : Click menu "Xử lý Đơn hoàn tiền"
+ManagerHome --> M_Revenue : Click menu "Báo cáo Doanh thu cơ sở"
+ManagerHome --> M_TrainerApproval : Click menu "Duyệt hồ sơ HLV"
+M_TrainerApproval --> M_Ranking : Click tab "Bảng xếp hạng HLV"
+ManagerHome --> M_Schedule : Click menu "Giám sát lịch dạy HLV"
+ManagerHome --> M_Staff : Click menu "Quản lý Nhân viên quầy"
+ManagerHome --> M_SystemExercises : Click menu "Kho bài tập chuẩn"
+ManagerHome ..> StaffHome : Click tab "Giám sát Vận hành Quầy"
 
 ' ==============================================================================
 ' 8. PHÂN HỆ QUẢN TRỊ TOÀN QUYỀN (ROLE: ADMIN)
@@ -215,22 +203,12 @@ rectangle "Thiết lập Thông tin Phòng Gym" as A_GymInfo
 rectangle "Cài đặt Hệ thống & Tham số" as A_Settings
 rectangle "Quyết toán Doanh thu & Hoàn tiền" as A_Settlement
 
-AdminHome -down-> A_Users : Click sidebar menu "Quản trị Tài khoản"
-A_Users -right-> A_Managers : Click tab "Danh sách Quản lý"
-A_Users -right-> M_Staff : Click tab "Danh sách Nhân viên quầy"
-AdminHome -down-> S_Lookup : Click sidebar menu "Tra cứu hội viên toàn sàn"
-
-AdminHome -down-> A_GymInfo : Click sidebar menu "Thông tin phòng gym"
-AdminHome -down-> A_Settings : Click sidebar menu "Cài đặt hệ thống & API Keys"
-AdminHome -down-> S_Equipment : Click sidebar menu "Quản trị tài sản thiết bị"
-
-AdminHome -down-> A_Settlement : Click sidebar menu "Quyết toán Hoàn tiền & Hoa hồng PT"
-A_Settlement -right-> M_Revenue : Click button "Xem biểu đồ dòng tiền"
-AdminHome -down-> M_Revenue : Click sidebar menu "Thống kê Doanh thu toàn sàn"
-
-AdminHome -down-> M_Packages : Click sidebar menu "Cấu hình Danh mục Gói tập"
-AdminHome -down-> S_Traffic : Click sidebar menu "Mật độ ra vào toàn phòng"
-AdminHome -down-> S_Blog : Click sidebar menu "Quản trị bài viết & Truyền thông"
-AdminHome -down-> S_Reviews : Click sidebar menu "Đánh giá phòng gym"
+AdminHome --> A_Users : Click menu "Quản trị Tài khoản"
+A_Users --> A_Managers : Click tab "Danh sách Quản lý"
+AdminHome --> A_GymInfo : Click menu "Cấu hình Phòng Gym"
+AdminHome --> A_Settings : Click menu "Cài đặt Hệ thống & API"
+AdminHome --> A_Settlement : Click menu "Quyết toán Hoàn tiền & Hoa hồng"
+AdminHome ..> ManagerHome : Click tab "Báo cáo Cơ sở & Doanh thu"
+AdminHome ..> StaffHome : Click tab "Giám sát Quầy toàn hệ thống"
 
 @enduml

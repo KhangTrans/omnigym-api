@@ -4,10 +4,11 @@ skinparam shadowing false
 skinparam roundcorner 10
 skinparam defaultFontName "Segoe UI"
 skinparam defaultFontSize 12
-skinparam ranksep 35
+skinparam ranksep 40
 skinparam nodesep 30
 skinparam arrowThickness 1.3
 skinparam arrowColor #334155
+skinparam maxMessageSize 90
 
 skinparam rectangle {
     BackgroundColor #FFFFFF
@@ -36,19 +37,19 @@ Home --> Register : Click button "Đăng ký"
 Home --> TrainerApply : Click button "Ứng tuyển HLV"
 
 Login --> ForgotPwd : Click link "Quên mật khẩu?"
-Login --> Register : Click link "Chưa có tài khoản? Đăng ký ngay"
-Register --> Login : Click link "Đã có tài khoản? Đăng nhập"
+ForgotPwd --> Login : Đổi mật khẩu thành công\nClick button "Đăng nhập"
+Register --> Login : Đăng ký tài khoản thành công\nClick button "Đăng nhập"
 
 Home --> PackageList : Click menu "Gói tập"
-PackageList --> PackageDetail : Click chọn thẻ gói tập (Card)
-PackageDetail --> Login : Click button "Đăng ký gói" (Yêu cầu đăng nhập)
+PackageList --> PackageDetail : Click chọn thẻ gói tập
+PackageDetail --> Login : Click button "Đăng ký gói"\n(Yêu cầu đăng nhập)
 
 Home --> TrainerList : Click menu "Huấn luyện viên"
-TrainerList --> TrainerDetail : Click chọn thẻ hồ sơ HLV (Card)
-TrainerDetail --> Login : Click button "Thuê PT" (Yêu cầu đăng nhập)
+TrainerList --> TrainerDetail : Click chọn thẻ HLV
+TrainerDetail --> Login : Click button "Thuê PT"\n(Yêu cầu đăng nhập)
 
 Home --> GymInfo : Click menu "Phòng Gym"
-Home --> FitnessCalculator : Click button "Tính BMI / BMR / TDEE"
+Home --> FitnessCalculator : Click button "Tính BMI / BMR"
 Home --> Blog : Click menu "Kiến thức thể hình"
 
 @enduml
