@@ -126,7 +126,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
 
     const dto: AssignAndSchedulePlanDto = {
       customerId: mockCustomerId,
-      startDate: '2026-10-25',
+      startDate: '2026-11-01',
       sessionSchedules: [
         {
           dayOfWeek: 2,
