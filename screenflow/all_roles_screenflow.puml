@@ -17,23 +17,23 @@ skinparam rectangle {
 }
 
 ' ==============================================================================
-' 1. KHỞI ĐẦU & PHÂN HỆ XÁC THỰC (AUTHENTICATION & GUEST ACCESS)
+' 1. MÀN HÌNH KHỞI ĐẦU & PHÂN HỆ XÁC THỰC
 ' ==============================================================================
-rectangle "Trang chủ" as GuestHome
+rectangle "Trang chủ" as Home
 rectangle "Đăng ký" as Register
 rectangle "Đăng nhập" as Login
 rectangle "Quên mật khẩu & OTP" as ForgotPwd
 rectangle "Đăng ký Ứng tuyển" as TrainerApply
 
-GuestHome -down-> Login : Bấm "Đăng nhập"
-GuestHome -right-> Register : Bấm "Đăng ký"
-GuestHome -down-> TrainerApply : Bấm "Ứng tuyển Huấn luyện viên"
+Home -down-> Login : Bấm "Đăng nhập"
+Home -right-> Register : Bấm "Đăng ký"
+Home -down-> TrainerApply : Bấm "Ứng tuyển Huấn luyện viên"
 
 Login -right-> ForgotPwd : Bấm "Quên mật khẩu?"
 Login <--> Register : Chuyển đổi Đăng nhập / Đăng ký
 
 ' ==============================================================================
-' 2. MÀN HÌNH KHÁM PHÁ CÔNG KHAI (PUBLIC DISCOVERY)
+' 2. MÀN HÌNH KHÁM PHÁ CÔNG KHAI
 ' ==============================================================================
 rectangle "Bảng giá Gói tập & Dịch vụ" as G_PackageList
 rectangle "Chi tiết Quyền lợi Gói tập" as G_PackageDetail
@@ -43,28 +43,27 @@ rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
 rectangle "Công cụ Tính Chỉ số Thể lực" as FitnessCalculator
 rectangle "Cẩm nang Kiến thức Thể hình" as Blog
 
-GuestHome -left-> G_PackageList : Khám phá gói tập
+Home -left-> G_PackageList : Khám phá gói tập
 G_PackageList -down-> G_PackageDetail : Chọn xem chi tiết gói
 G_PackageDetail -right-> Login : Đăng ký gói (Yêu cầu đăng nhập)
 
-GuestHome -down-> G_TrainerList : Xem đội ngũ HLV
+Home -down-> G_TrainerList : Xem đội ngũ HLV
 G_TrainerList -down-> G_TrainerDetail : Xem hồ sơ HLV
 G_TrainerDetail -right-> Login : Đặt lịch PT (Yêu cầu đăng nhập)
 
-GuestHome -down-> GymInfo : Thông tin phòng tập
-GuestHome -down-> FitnessCalculator : Tính BMI / BMR / TDEE
-GuestHome -down-> Blog : Kiến thức thể hình
+Home -down-> GymInfo : Thông tin phòng tập
+Home -down-> FitnessCalculator : Tính BMI / BMR / TDEE
+Home -down-> Blog : Kiến thức thể hình
 
 ' ==============================================================================
-' 3. ĐIỀU PHỐI VAI TRÒ SAU ĐĂNG NHẬP (ROLE DISPATCHER)
+' 3. ĐIỀU PHỐI VAI TRÒ SAU ĐĂNG NHẬP (CHECK ROLE)
 ' ==============================================================================
-rectangle "Trang chủ" as CustomerHome
 rectangle "Lịch Huấn luyện & Ca Dạy" as TrainerHome
 rectangle "Bảng Điều khiển Quầy" as StaffHome
 rectangle "Báo cáo Vận hành Cơ sở" as ManagerHome
 rectangle "Trang Quản trị Hệ thống" as AdminHome
 
-Login -down-> CustomerHome : [Role: Customer] -> Chuyển đến Trang chủ hội viên
+Login -up-> Home : [Role: Customer] -> Chuyển về Trang chủ (Phiên Hội viên)
 Login -down-> TrainerHome : [Role: Trainer] -> Chuyển đến Lịch dạy & Huấn luyện
 Login -down-> StaffHome : [Role: Staff] -> Chuyển đến Bảng điều khiển quầy
 Login -down-> ManagerHome : [Role: Manager] -> Chuyển đến Báo cáo vận hành cơ sở
@@ -91,23 +90,23 @@ rectangle "Lịch sử Điểm danh Ra Vào" as C_CheckInHistory
 rectangle "Quản lý Hồ sơ & Thẻ thành viên" as C_Profile
 rectangle "Khai báo Khung giờ Rảnh" as C_FreeTime
 
-CustomerHome -down-> G_PackageList : Bấm mua gói tập
+Home -down-> G_PackageList : Bấm mua gói tập
 G_PackageDetail -down-> C_Checkout : Bấm thanh toán ngay
 C_Checkout -down-> C_PaySuccess : Thanh toán thành công
 C_Checkout -down-> C_PayCancel : Hủy / Hết hạn thanh toán
 C_PaySuccess -right-> C_MyPackages : Xem gói đã mua
-CustomerHome -down-> C_MyPackages : Tra cứu hợp đồng & Xin hoàn tiền
+Home -down-> C_MyPackages : Tra cứu hợp đồng & Xin hoàn tiền
 
-CustomerHome -down-> C_MyWorkout : Kế hoạch luyện tập
+Home -down-> C_MyWorkout : Kế hoạch luyện tập
 C_MyWorkout -right-> C_Chat : Nhắn tin với HLV cá nhân
-CustomerHome -down-> C_AiAssistant : Trợ lý thể hình AI
+Home -down-> C_AiAssistant : Trợ lý thể hình AI
 
-CustomerHome -down-> C_HealthSurvey : Khảo sát thể trạng
-CustomerHome -down-> C_InBody : Theo dõi chỉ số InBody
-CustomerHome -down-> C_QRModal : Mã QR điểm danh
-CustomerHome -down-> C_CheckInHistory : Lịch sử ra vào
+Home -down-> C_HealthSurvey : Khảo sát thể trạng
+Home -down-> C_InBody : Theo dõi chỉ số InBody
+Home -down-> C_QRModal : Mã QR điểm danh
+Home -down-> C_CheckInHistory : Lịch sử ra vào
 
-CustomerHome -down-> C_Profile : Quản lý hồ sơ & Đổi MK
+Home -down-> C_Profile : Quản lý hồ sơ & Đổi MK
 C_Profile -right-> C_FreeTime : Cài đặt khung giờ rảnh
 
 ' ==============================================================================
