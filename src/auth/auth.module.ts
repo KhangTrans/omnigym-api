@@ -20,7 +20,7 @@ import { RolesGuard } from './guards/roles.guard';
         signOptions: {
           algorithm: 'HS256',
           expiresIn: (configService.get<string>('JWT_ACCESS_EXPIRES_IN') ||
-            '10m') as any,
+            '1d') as any,
         },
       }),
     }),

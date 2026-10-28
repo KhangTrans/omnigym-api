@@ -88,7 +88,7 @@ export class AuthService {
   private async generateTokens(payload: JwtPayload) {
     const accessExpiresIn = (this.configService.get<string>(
       'JWT_ACCESS_EXPIRES_IN',
-    ) || '10m') as any;
+    ) || '1d') as any;
     const refreshExpiresIn = (this.configService.get<string>(
       'JWT_REFRESH_EXPIRES_IN',
     ) || '7d') as any;
@@ -334,63 +334,109 @@ export class AuthService {
   async refreshToken(refreshTokenDto: RefreshTokenDto) {
     const { refreshToken } = refreshTokenDto;
 
-    // 1. Xác minh refresh token hợp lệ
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token không được để trống.');
+    }
+
+    // 1. Xác minh refresh token hợp lệ (chữ ký hợp lệ và chưa hết hạn 7 ngày)
     let payload: JwtPayload;
     try {
       payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
         secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
       });
-    } catch {
+    } catch (err: any) {
+      this.logger.warn(`Refresh token verify failed: ${err.message}`);
       throw new UnauthorizedException(
         'Refresh token không hợp lệ hoặc đã hết hạn.',
       );
     }
 
-    // 2. Kiểm tra refresh token có khớp với token đang lưu trong Redis không
-    const redisKey = `auth:refresh_token:${payload.sub}`;
-    const prevRedisKey = `auth:prev_refresh_token:${payload.sub}`;
-    const [storedToken, prevStoredToken] = await Promise.all([
-      this.redisService.get<string>(redisKey),
-      this.redisService.get<string>(prevRedisKey),
-    ]);
+    // 2. Xác thực tài khoản trong DB có còn tồn tại và đang ACTIVE không
+    const account = await this.prisma.account.findUnique({
+      where: { id: payload.sub },
+      include: {
+        customers: true,
+        trainers: true,
+        staff: true,
+        managers: true,
+        system_admins: true,
+      },
+    });
 
-    // Hỗ trợ Grace Period: Chấp nhận cả refresh token hiện tại hoặc refresh token ngay trước đó (trong vòng 60s)
-    // nhằm giải quyết triệt để race condition khi nhiều API gọi refresh đồng thời lúc tab được mở lại
-    const isCurrentValid = storedToken && storedToken === refreshToken;
-    const isPrevGraceValid =
-      prevStoredToken && prevStoredToken === refreshToken;
+    if (!account) {
+      throw new UnauthorizedException('Tài khoản không tồn tại.');
+    }
 
-    if (!isCurrentValid && !isPrevGraceValid) {
+    if (account.status !== 'ACTIVE') {
       throw new UnauthorizedException(
-        'Refresh token đã bị thu hồi hoặc không hợp lệ.',
+        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
       );
     }
 
-    // 3. Tạo cặp token mới (Refresh Token Rotation)
+    // 3. Kiểm tra refresh token trong Redis (nếu Redis khả dụng)
+    const redisKey = `auth:refresh_token:${payload.sub}`;
+    const prevRedisKey = `auth:prev_refresh_token:${payload.sub}`;
+
+    let storedToken: string | null = null;
+    let prevStoredToken: string | null = null;
+    try {
+      [storedToken, prevStoredToken] = await Promise.all([
+        this.redisService.get<string>(redisKey),
+        this.redisService.get<string>(prevRedisKey),
+      ]);
+    } catch (err: any) {
+      this.logger.warn(`Redis lookup warning in refreshToken: ${err.message}`);
+    }
+
+    // Hỗ trợ Grace Period 300s (5 phút) để giải quyết race condition đa tab / đa thiết bị
+    // Chỉ từ chối khi Redis CÓ lưu token nhưng token gửi lên KHÔNG KHỚP với cả token hiện tại lẫn prevToken
+    if (storedToken) {
+      const isCurrentValid = storedToken === refreshToken;
+      const isPrevGraceValid =
+        prevStoredToken && prevStoredToken === refreshToken;
+
+      if (!isCurrentValid && !isPrevGraceValid) {
+        throw new UnauthorizedException(
+          'Refresh token đã bị thu hồi hoặc không hợp lệ.',
+        );
+      }
+    }
+
+    // 4. Lấy thông tin tài khoản mới nhất
+    const userInfo = this.extractAccountInfo(account);
+
+    // 5. Tạo cặp token mới (Refresh Token Rotation)
     const newPayload: JwtPayload = {
-      sub: payload.sub,
-      email: payload.email,
-      fullName: payload.fullName,
-      role: payload.role,
-      roles: payload.roles,
+      sub: userInfo.id,
+      email: userInfo.email,
+      fullName: userInfo.fullName,
+      role: userInfo.role,
+      roles: userInfo.roles,
     };
     const { accessToken, refreshToken: newRefreshToken } =
       await this.generateTokens(newPayload);
 
-    // 4. Cập nhật refresh token mới vào Redis và lưu token cũ vào prev key (TTL 60s grace period)
-    if (storedToken) {
-      await this.redisService.set(prevRedisKey, storedToken, 60);
+    // 6. Cập nhật refresh token mới vào Redis và lưu token cũ vào prev key (Grace Period 300s)
+    try {
+      if (storedToken) {
+        await this.redisService.set(prevRedisKey, storedToken, 300);
+      } else {
+        await this.redisService.set(prevRedisKey, refreshToken, 300);
+      }
+      await this.redisService.set(
+        redisKey,
+        newRefreshToken,
+        this.REFRESH_TOKEN_TTL,
+      );
+    } catch (err: any) {
+      this.logger.warn(`Redis save warning in refreshToken: ${err.message}`);
     }
-    await this.redisService.set(
-      redisKey,
-      newRefreshToken,
-      this.REFRESH_TOKEN_TTL,
-    );
 
     return {
       message: 'Làm mới token thành công!',
       accessToken,
       refreshToken: newRefreshToken,
+      user: userInfo,
     };
   }
 
