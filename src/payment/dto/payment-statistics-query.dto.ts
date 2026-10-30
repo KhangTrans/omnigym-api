@@ -29,7 +29,7 @@ export class PaymentStatisticsQueryDto {
   @IsOptional()
   @IsEnum(TimeRangePreset, {
     message:
-      'timeRange phải là một trong: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, THIS_YEAR, CUSTOM',
+      'timeRange must be one of: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, THIS_YEAR, CUSTOM.',
   })
   timeRange?: TimeRangePreset = TimeRangePreset.LAST_30_DAYS;
 
@@ -58,7 +58,7 @@ export class PaymentStatisticsQueryDto {
   })
   @IsOptional()
   @IsEnum(GroupByInterval, {
-    message: 'groupBy phải là một trong: DAY, WEEK, MONTH',
+    message: 'groupBy must be one of: DAY, WEEK, MONTH.',
   })
   groupBy?: GroupByInterval;
 

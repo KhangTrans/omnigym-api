@@ -21,8 +21,8 @@ export class UpdateProfileDto {
     maxLength: 100,
   })
   @IsOptional()
-  @IsString({ message: 'Họ và tên phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Họ và tên không được vượt quá 100 ký tự.' })
+  @IsString({ message: 'Full name must be a string.' })
+  @MaxLength(100, { message: 'Full name cannot exceed 100 characters.' })
   fullName?: string;
 
   @ApiPropertyOptional({
@@ -31,10 +31,10 @@ export class UpdateProfileDto {
     example: '0344539514',
   })
   @IsOptional()
-  @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
+  @IsString({ message: 'Phone number must be a string.' })
   @Matches(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, {
     message:
-      'Số điện thoại không đúng định dạng Việt Nam hợp lệ (VD: 0912345678 hoặc +84912345678).',
+      'Invalid phone number format (e.g. 0912345678 or +84912345678).',
   })
   phone?: string;
 
@@ -45,7 +45,7 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsDateString(
     {},
-    { message: 'Ngày sinh không hợp lệ (phải theo định dạng YYYY-MM-DD).' },
+    { message: 'Date of birth is invalid (must be YYYY-MM-DD).' },
   )
   dob?: string;
 
@@ -56,7 +56,7 @@ export class UpdateProfileDto {
   })
   @IsOptional()
   @IsEnum(GenderDtoEnum, {
-    message: 'Giới tính không hợp lệ. Chỉ chấp nhận MALE hoặc FEMALE.',
+    message: 'Invalid gender. Only MALE or FEMALE are accepted.',
   })
   gender?: GenderDtoEnum;
 
@@ -66,8 +66,8 @@ export class UpdateProfileDto {
     maxLength: 255,
   })
   @IsOptional()
-  @IsString({ message: 'Địa chỉ phải là chuỗi ký tự.' })
-  @MaxLength(255, { message: 'Địa chỉ không được vượt quá 255 ký tự.' })
+  @IsString({ message: 'Address must be a string.' })
+  @MaxLength(255, { message: 'Address cannot exceed 255 characters.' })
   address?: string;
 
   @ApiPropertyOptional({
@@ -78,7 +78,7 @@ export class UpdateProfileDto {
   })
   @IsOptional()
   @IsString({
-    message: 'Avatar URL hoặc chuỗi dữ liệu ảnh phải là chuỗi ký tự.',
+    message: 'Avatar URL or image data must be a string.',
   })
   avatarUrl?: string;
 
@@ -88,7 +88,7 @@ export class UpdateProfileDto {
     example: 'Không có tiền sử bệnh tim mạch hay chấn thương.',
   })
   @IsOptional()
-  @IsString({ message: 'Ghi chú sức khỏe phải là chuỗi ký tự.' })
+  @IsString({ message: 'Health notes must be a string.' })
   health_notes?: string;
 
   @ApiPropertyOptional({
@@ -111,8 +111,8 @@ export class UpdateProfileDto {
     maxLength: 100,
   })
   @IsOptional()
-  @IsString({ message: 'Chuyên môn phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Chuyên môn không được vượt quá 100 ký tự.' })
+  @IsString({ message: 'Specialization must be a string.' })
+  @MaxLength(100, { message: 'Specialization cannot exceed 100 characters.' })
   specialization?: string;
 
   @ApiPropertyOptional({
@@ -120,6 +120,6 @@ export class UpdateProfileDto {
     example: 'Hơn 5 năm kinh nghiệm huấn luyện thể chất và dinh dưỡng.',
   })
   @IsOptional()
-  @IsString({ message: 'Bio phải là chuỗi ký tự.' })
+  @IsString({ message: 'Bio must be a string.' })
   bio?: string;
 }

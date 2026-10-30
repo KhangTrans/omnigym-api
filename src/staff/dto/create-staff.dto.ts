@@ -17,12 +17,12 @@ export class CreateStaffDto {
     example: 'Lâm Quốc Việt',
     maxLength: 100,
   })
-  @IsNotEmpty({ message: 'Vui lòng nhập họ và tên nhân viên.' })
-  @IsString({ message: 'Họ và tên phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Họ và tên tối đa 100 ký tự.' })
+  @IsNotEmpty({ message: 'Please enter staff member\'s full name.' })
+  @IsString({ message: 'Full name must be a string.' })
+  @MaxLength(100, { message: 'Full name cannot exceed 100 characters.' })
   @Matches(/^[\p{L}]+( [\p{L}]+)*$/u, {
     message:
-      'Họ và tên chỉ được chứa chữ cái, mỗi từ chỉ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt.',
+      'Full name may only contain letters with single spaces, no numbers or special characters.',
   })
   fullName: string;
 
@@ -32,9 +32,9 @@ export class CreateStaffDto {
     example: 'viet.lam@gymcore.vn',
     maxLength: 100,
   })
-  @IsNotEmpty({ message: 'Vui lòng nhập địa chỉ email nhân viên.' })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ.' })
-  @MaxLength(100, { message: 'Email tối đa 100 ký tự.' })
+  @IsNotEmpty({ message: 'Please enter staff email address.' })
+  @IsEmail({}, { message: 'Invalid email format.' })
+  @MaxLength(100, { message: 'Email cannot exceed 100 characters.' })
   email: string;
 
   @ApiProperty({
@@ -43,12 +43,12 @@ export class CreateStaffDto {
     example: '0901234567',
     maxLength: 20,
   })
-  @IsNotEmpty({ message: 'Vui lòng nhập số điện thoại liên lạc.' })
-  @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
-  @MaxLength(20, { message: 'Số điện thoại tối đa 20 ký tự.' })
+  @IsNotEmpty({ message: 'Contact phone number cannot be empty.' })
+  @IsString({ message: 'Phone number must be a string.' })
+  @MaxLength(20, { message: 'Phone number cannot exceed 20 characters.' })
   @Matches(/^(0|\+84)[35789][0-9]{8}$/, {
     message:
-      'Số điện thoại không đúng định dạng số di động Việt Nam (Ví dụ: 0901234567 hoặc +84901234567).',
+      'Invalid mobile phone format (e.g. 0901234567 or +84901234567).',
   })
   phone: string;
 
@@ -57,9 +57,9 @@ export class CreateStaffDto {
     enum: gender_enum,
     example: gender_enum.MALE,
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn giới tính.' })
+  @IsNotEmpty({ message: 'Please select gender.' })
   @IsEnum(gender_enum, {
-    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+    message: 'Gender must be Male (MALE) or Female (FEMALE).',
   })
   gender: gender_enum;
 
@@ -67,8 +67,8 @@ export class CreateStaffDto {
     description: 'Ngày tháng năm sinh của nhân viên (định dạng YYYY-MM-DD)',
     example: '1998-05-15',
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn ngày tháng năm sinh.' })
-  @IsString({ message: 'Ngày sinh phải là chuỗi ngày hợp lệ.' })
+  @IsNotEmpty({ message: 'Please select date of birth.' })
+  @IsString({ message: 'Date of birth must be a valid date string.' })
   dob: string;
 
   @ApiProperty({
@@ -76,9 +76,9 @@ export class CreateStaffDto {
     example: 'Thành phố Hà Nội',
     maxLength: 255,
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn quê quán.' })
-  @IsString({ message: 'Quê quán phải là chuỗi ký tự.' })
-  @MaxLength(255, { message: 'Quê quán không được vượt quá 255 ký tự.' })
+  @IsNotEmpty({ message: 'Please select hometown/origin.' })
+  @IsString({ message: 'Hometown must be a string.' })
+  @MaxLength(255, { message: 'Hometown cannot exceed 255 characters.' })
   hometown: string;
 
   @ApiPropertyOptional({
@@ -88,11 +88,11 @@ export class CreateStaffDto {
     maxLength: 50,
   })
   @IsOptional()
-  @IsString({ message: 'Mã nhân viên phải là chuỗi ký tự.' })
-  @MaxLength(50, { message: 'Mã nhân viên tối đa 50 ký tự.' })
+  @IsString({ message: 'Staff code must be a string.' })
+  @MaxLength(50, { message: 'Staff code cannot exceed 50 characters.' })
   @Matches(/^[A-Za-z0-9_-]+$/, {
     message:
-      'Mã nhân viên chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
+      'Staff code may only contain letters, numbers, hyphens (-), or underscores (_).',
   })
   staffCode?: string;
 
@@ -103,7 +103,7 @@ export class CreateStaffDto {
   })
   @IsOptional()
   @IsEnum(account_status_enum, {
-    message: 'Trạng thái tài khoản phải là ACTIVE hoặc LOCKED.',
+    message: 'Account status must be ACTIVE or LOCKED.',
   })
   status?: account_status_enum = account_status_enum.ACTIVE;
 }

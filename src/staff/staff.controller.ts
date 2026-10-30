@@ -114,7 +114,7 @@ export class StaffController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Cập nhật thông tin nhân viên thành công.',
+    description: 'Staff updated successfully.',
     type: UpdateStaffResponseDto,
   })
   @ApiResponse({
@@ -169,7 +169,7 @@ export class StaffController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất thông tin chi tiết nhân viên thành công.',
+    description: 'Staff details retrieved successfully.',
     type: StaffDetailResponseDto,
   })
   @ApiResponse({
@@ -235,7 +235,7 @@ export class StaffController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất danh sách nhân viên quầy thành công.',
+    description: 'Staff list retrieved successfully.',
     type: StaffListResponseDto,
   })
   @ApiResponse({

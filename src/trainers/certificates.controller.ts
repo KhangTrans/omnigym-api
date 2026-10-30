@@ -53,7 +53,7 @@ export class CertificatesController {
       buffer = Buffer.from(base64Data, 'base64');
     } else {
       throw new BadRequestException(
-        'Vui lòng cung cấp tệp ảnh (form-data: file) hoặc chuỗi Base64 (json: { file }).',
+        'Please provide an image file (form-data: file) or Base64 string (json: { file }).',
       );
     }
 

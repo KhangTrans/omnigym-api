@@ -33,7 +33,7 @@ export class SuggestPlanAiDto {
     ],
     {
       message:
-        'Mục tiêu phải là FAT_LOSS, MUSCLE_GAIN, STRENGTH hoặc GENERAL_FITNESS.',
+        'Goal must be FAT_LOSS, MUSCLE_GAIN, STRENGTH, or GENERAL_FITNESS.',
     },
   )
   goal?: WorkoutGoalEnum;
@@ -47,9 +47,9 @@ export class SuggestPlanAiDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Thời lượng lộ trình phải là số nguyên (số tuần).' })
-  @Min(1, { message: 'Thời lượng tối thiểu là 1 tuần.' })
-  @Max(12, { message: 'Thời lượng tối đa là 12 tuần.' })
+  @IsInt({ message: 'Plan duration must be an integer (in weeks).' })
+  @Min(1, { message: 'Minimum duration is 1 week.' })
+  @Max(12, { message: 'Maximum duration is 12 weeks.' })
   durationWeeks?: number;
 
   @ApiPropertyOptional({
@@ -61,9 +61,9 @@ export class SuggestPlanAiDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Số buổi tập trong tuần phải là số nguyên.' })
-  @Min(2, { message: 'Tối thiểu 2 buổi/tuần.' })
-  @Max(6, { message: 'Tối đa 6 buổi/tuần.' })
+  @IsInt({ message: 'Weekly workout sessions must be an integer.' })
+  @Min(2, { message: 'Minimum 2 sessions/week.' })
+  @Max(6, { message: 'Maximum 6 sessions/week.' })
   daysPerWeek?: number;
 
   @ApiPropertyOptional({

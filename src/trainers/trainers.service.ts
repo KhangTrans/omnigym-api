@@ -184,7 +184,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' hoặc HLV đã ngừng hoạt động (EX-01).`,
+        `Trainer profile not found with ID '${trainerId}' or trainer is inactive.`,
       );
     }
 
@@ -302,7 +302,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin Huấn luyện viên hoặc HLV đã ngừng hoạt động.',
+        'Trainer information not found or trainer is inactive.',
       );
     }
 
@@ -474,7 +474,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' trong hệ thống (EX-01).`,
+        `Trainer profile not found with ID '${trainerId}' in the system.`,
       );
     }
 
@@ -573,23 +573,22 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Trainer profile information not found in the system.',
       );
     }
 
-    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa (EX-02)
+    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa
     if (trainer.approval_status !== trainer_status_enum.PENDING) {
       throw new BadRequestException(
-        `Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: ${trainer.approval_status} (EX-02).`,
+        `Trainer profile has already been processed with status: ${trainer.approval_status}.`,
       );
     }
 
     // 3. Xử lý theo từng quyết định (APPROVED hoặc REJECTED)
     if (dto.status === 'REJECTED') {
-      // EX-03: Bắt buộc phải có lý do từ chối
       if (!dto.reason || !dto.reason.trim()) {
         throw new BadRequestException(
-          'Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên (EX-03).',
+          'Please provide a rejection reason for the trainer profile.',
         );
       }
 
@@ -632,7 +631,7 @@ export class TrainersService {
 
       return {
         success: true,
-        message: 'Đã từ chối hồ sơ Huấn luyện viên.',
+        message: 'Trainer application rejected.',
         trainerId,
         approvalStatus: 'REJECTED',
         reason: dto.reason.trim(),
@@ -642,7 +641,7 @@ export class TrainersService {
       // BR-013: Bắt buộc phải có ít nhất 1 chứng chỉ thể hình đính kèm
       if (!trainer.certificates || trainer.certificates.length === 0) {
         throw new BadRequestException(
-          'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt (BR-013).',
+          'Trainer profile must include at least one valid fitness certificate for approval.',
         );
       }
 
@@ -709,7 +708,7 @@ export class TrainersService {
 
       return {
         success: true,
-        message: 'Hồ sơ Huấn luyện viên đã được phê duyệt thành công!',
+        message: 'Trainer application approved successfully!',
         trainerId,
         approvalStatus: 'APPROVED',
       };
@@ -792,18 +791,18 @@ export class TrainersService {
     });
 
     if (!cert) {
-      throw new NotFoundException('Không tìm thấy chứng chỉ chuyên môn này.');
+      throw new NotFoundException('Professional certificate not found.');
     }
     if (cert.status !== cert_status_enum.PENDING) {
       throw new BadRequestException(
-        `Chứng chỉ này đã được xử lý trước đó với trạng thái: ${cert.status}.`,
+        `This certificate has already been processed with status: ${cert.status}.`,
       );
     }
 
     //2. Validate lý do nếu từ chối
     if (dto.status === 'REJECTED' && (!dto.reason || !dto.reason.trim())) {
       throw new BadRequestException(
-        'Vui lòng cung cấp lý do từ chối chứng chỉ.',
+        'Please provide a reason for rejecting the certificate.',
       );
     }
 
@@ -917,7 +916,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Trainer profile information not found in the system.',
       );
     }
 
@@ -1370,7 +1369,7 @@ export class TrainersService {
   /**
    * UC-11: Register To Become a Trainer
    * Business Rules:
-   *  - BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.
+   *  - BR-013: Applicants must upload at least one valid fitness certificate.
    *  - BR-014: Chứng chỉ tải lên luôn ở trạng thái 'Pending', chờ Quản lý phê duyệt.
    *  - BR-Email-01: Tự động gửi email xác nhận đã tiếp nhận hồ sơ đến email của ứng viên.
    * Exceptions:
@@ -1385,7 +1384,7 @@ export class TrainersService {
     const normalizedEmail = email.trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedEmail)) {
-      throw new BadRequestException('Định dạng email không hợp lệ.');
+      throw new BadRequestException('Invalid email format.');
     }
 
     // Kiểm tra xem email đã tồn tại trong bảng Account chưa
@@ -1401,23 +1400,23 @@ export class TrainersService {
         checkAccount.trainers?.approval_status === trainer_status_enum.REJECTED
       ) {
         throw new ConflictException(
-          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ xét duyệt.',
+          'Your account already exists in the system. Please sign in to view details and resubmit your application.',
         );
       } else if (
         checkAccount.trainers?.approval_status === trainer_status_enum.PENDING
       ) {
         throw new ConflictException(
-          'Hồ sơ đăng ký Huấn luyện viên của bạn đang trong quá trình xét duyệt. Vui lòng đăng nhập để theo dõi tiến độ.',
+          'Your trainer registration is currently under review. Please sign in to check progress.',
         );
       } else if (
         checkAccount.trainers?.approval_status === trainer_status_enum.APPROVED
       ) {
         throw new ConflictException(
-          'Tài khoản Huấn luyện viên của bạn đã được phê duyệt và kích hoạt. Vui lòng đăng nhập.',
+          'Your trainer account has been approved and activated. Please sign in.',
         );
       } else {
         throw new ConflictException(
-          'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+          'This email address is already registered in the system. Please use a different email.',
         );
       }
     }
@@ -1427,7 +1426,7 @@ export class TrainersService {
     const saved = await this.redisService.set(redisKey, otp, 300);
     if (!saved) {
       throw new BadRequestException(
-        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+        'An error occurred during processing. Please try again later.',
       );
     }
 
@@ -1435,7 +1434,7 @@ export class TrainersService {
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+        'Unable to send OTP code to your email. Please check your email address.',
       );
     }
 
@@ -1451,7 +1450,7 @@ export class TrainersService {
    */
   async verifyTrainerOtp(email: string, otp: string) {
     if (!email || !otp) {
-      throw new BadRequestException('Email và mã OTP không được để trống.');
+      throw new BadRequestException('Email and OTP code cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -1460,11 +1459,11 @@ export class TrainersService {
 
     const cachedOtp = await this.redisService.get<string>(redisKey);
     if (!cachedOtp) {
-      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException('Invalid or expired OTP code.');
     }
 
     if (String(cachedOtp).trim() !== cleanOtp) {
-      throw new BadRequestException('Mã OTP không chính xác.');
+      throw new BadRequestException('Incorrect OTP code.');
     }
 
     // Đánh dấu email đã được xác thực thành công trong Redis (TTL 15 phút = 900s)
@@ -1476,7 +1475,7 @@ export class TrainersService {
     await this.redisService.del(redisKey);
 
     return {
-      message: 'Xác thực mã OTP thành công.',
+      message: 'OTP verified successfully.',
       verified: true,
       email: normalizedEmail,
     };
@@ -1497,13 +1496,13 @@ export class TrainersService {
         const cachedOtp = await this.redisService.get<string>(redisKey);
         if (!cachedOtp || String(cachedOtp).trim() !== String(dto.otp).trim()) {
           throw new BadRequestException(
-            'Mã OTP xác thực email không hợp lệ hoặc đã hết hạn.',
+            'Email verification OTP is invalid or has expired.',
           );
         }
         await this.redisService.del(redisKey);
       } else {
         throw new BadRequestException(
-          'Vui lòng xác thực email bằng mã OTP trước khi nộp hồ sơ.',
+          'Please verify your email with OTP code before submitting application.',
         );
       }
     }
@@ -1519,11 +1518,11 @@ export class TrainersService {
         trainer_status_enum.REJECTED
       ) {
         throw new ConflictException(
-          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ.',
+          'Your account already exists in the system. Please sign in to view details and resubmit your application.',
         );
       }
       throw new ConflictException(
-        'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+        'This email address is already registered in the system. Please use a different email.',
       );
     }
 
@@ -1534,19 +1533,19 @@ export class TrainersService {
     });
     if (existingAccountByPhone) {
       throw new ConflictException(
-        'Số điện thoại này đã được sử dụng trong hệ thống. Vui lòng sử dụng số điện thoại khác.',
+        'This phone number is already registered in the system. Please use a different phone number.',
       );
     }
 
     // 2.1 Kiểm tra mật khẩu
     if (!dto.password || dto.password.trim().length < 6) {
-      throw new BadRequestException('Mật khẩu phải có ít nhất 6 ký tự.');
+      throw new BadRequestException('Password must be at least 6 characters long.');
     }
 
     // 3. Kiểm tra số lượng chứng chỉ (BR-013)
     if (!dto.certificates || dto.certificates.length === 0) {
       throw new BadRequestException(
-        'BR-013: Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
+        'Trainer candidates must upload at least one valid fitness certificate.',
       );
     }
 
@@ -1728,7 +1727,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin huấn luyện viên trong hệ thống.',
+        'Trainer information not found in the system.',
       );
     }
 
@@ -1751,7 +1750,7 @@ export class TrainersService {
       });
       if (existingPhone) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+          'This phone number is already in use by another account.',
         );
       }
       accountUpdateData.phone = cleanPhone;
@@ -1816,7 +1815,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     const certificates = await this.prisma.trainerCertificate.findMany({
@@ -1857,12 +1856,12 @@ export class TrainersService {
     });
 
     if (!cert) {
-      throw new NotFoundException('Không tìm thấy chứng chỉ yêu cầu (EX-01).');
+      throw new NotFoundException('Requested certificate not found.');
     }
 
     if (cert.trainerId !== userId) {
       throw new ForbiddenException(
-        'Bạn không có quyền truy cập thông tin chứng chỉ này (EX-02).',
+        'You do not have permission to access this certificate.',
       );
     }
 
@@ -1892,7 +1891,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     // Validate ngày cấp không được là ngày trong tương lai
@@ -1901,7 +1900,7 @@ export class TrainersService {
     const parsedIssueDate = new Date(dto.issueDate);
     if (parsedIssueDate > today) {
       throw new BadRequestException(
-        'Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).',
+        'Certificate issue date is invalid (cannot be in the future).',
       );
     }
 
@@ -1910,7 +1909,7 @@ export class TrainersService {
       const parsedExpiryDate = new Date(dto.expiryDate);
       if (parsedExpiryDate <= parsedIssueDate) {
         throw new BadRequestException(
-          'Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).',
+          'Certificate expiration date is invalid (must be after issue date).',
         );
       }
     }
@@ -1966,7 +1965,7 @@ export class TrainersService {
 
     if (!cert || cert.trainerId !== userId) {
       throw new NotFoundException(
-        'Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.',
+        'Certificate not found or you do not have permission to delete it.',
       );
     }
     //UC-44.3 Delete Certificate
@@ -1981,7 +1980,7 @@ export class TrainersService {
 
       if (approvedCount <= 1) {
         throw new BadRequestException(
-          'Không thể xóa chứng chỉ này. Huấn luyện viên bắt buộc phải duy trì ít nhất 1 chứng chỉ chuyên môn đã được xác thực trên hồ sơ.',
+          'Cannot delete this certificate. Trainers must maintain at least 1 verified professional certificate on their profile.',
         );
       }
     }
@@ -1990,7 +1989,7 @@ export class TrainersService {
       where: { id: certId },
     });
 
-    return { success: true, message: 'Đã xóa chứng chỉ thành công.' };
+    return { success: true, message: 'Certificate deleted successfully.' };
   }
 
   /**
@@ -2005,7 +2004,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     if (
@@ -2014,13 +2013,13 @@ export class TrainersService {
       !trainer.identity_card_back
     ) {
       throw new BadRequestException(
-        'Vui lòng cung cấp đầy đủ số CCCD, ảnh mặt trước và mặt sau CCCD trước khi nộp lại hồ sơ.',
+        'Please provide full national ID number, front and back ID photos before resubmitting your application.',
       );
     }
 
     if (!trainer.certificates || trainer.certificates.length === 0) {
       throw new BadRequestException(
-        'Vui lòng đính kèm tối thiểu 1 chứng chỉ chuyên môn thể hình hợp lệ.',
+        'Please attach at least 1 valid fitness professional certificate.',
       );
     }
 
@@ -2056,7 +2055,7 @@ export class TrainersService {
     if (query.startDate) {
       start = new Date(query.startDate);
       if (isNaN(start.getTime())) {
-        throw new BadRequestException('Định dạng startDate không hợp lệ.');
+        throw new BadRequestException('Invalid startDate format (YYYY-MM-DD).');
       }
       if (query.startDate.length <= 10) {
         start.setHours(0, 0, 0, 0);
@@ -2073,7 +2072,7 @@ export class TrainersService {
     if (query.endDate) {
       end = new Date(query.endDate);
       if (isNaN(end.getTime())) {
-        throw new BadRequestException('Định dạng endDate không hợp lệ.');
+        throw new BadRequestException('Invalid endDate format (YYYY-MM-DD).');
       }
       if (query.endDate.length <= 10) {
         end.setHours(23, 59, 59, 999);
@@ -2088,7 +2087,7 @@ export class TrainersService {
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
       throw new BadRequestException(
-        'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+        'Start date cannot be after end date..',
       );
     }
 
@@ -2097,7 +2096,7 @@ export class TrainersService {
     const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > maxDays) {
       throw new BadRequestException(
-        `Khoảng thời gian tra cứu không được vượt quá ${maxDays} ngày.`,
+        `Lookup time range cannot exceed ${maxDays} days.`,
       );
     }
 
@@ -2108,7 +2107,7 @@ export class TrainersService {
       });
       if (!trainer) {
         throw new NotFoundException(
-          'Không tìm thấy thông tin Huấn luyện viên.',
+          'Trainer information not found.',
         );
       }
     }
@@ -2616,7 +2615,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     const { search, status } = query || {};
@@ -2863,7 +2862,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     // 2. Kiểm tra học viên tồn tại
@@ -2882,11 +2881,11 @@ export class TrainersService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Không tìm thấy thông tin học viên với mã '${customerId}' (EX-01).`,
+        `Member information not found with ID '${customerId}'.`,
       );
     }
 
-    // 3. BR-101: Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
+    // 3. Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
         trn_id: trainer.id,
@@ -2906,7 +2905,7 @@ export class TrainersService {
 
     if (!assignedPackage) {
       throw new ForbiddenException(
-        'Bạn không được phân công hướng dẫn học viên này (BR-101).',
+        'You are not assigned to coach this member.',
       );
     }
 
@@ -3240,19 +3239,19 @@ export class TrainersService {
       case TopTrainersTimeRangePreset.CUSTOM: {
         if (!query.startDate || !query.endDate) {
           throw new BadRequestException(
-            'startDate và endDate là bắt buộc khi chọn khoảng thời gian CUSTOM',
+            'startDate and endDate are required when selecting CUSTOM range.',
           );
         }
         startDateTime = new Date(`${query.startDate}T00:00:00.000Z`);
         endDateTime = new Date(`${query.endDate}T23:59:59.999Z`);
         if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
           throw new BadRequestException(
-            'Định dạng startDate hoặc endDate không hợp lệ (YYYY-MM-DD)',
+            'Invalid startDate or endDate format (YYYY-MM-DD).',
           );
         }
         if (startDateTime > endDateTime) {
           throw new BadRequestException(
-            'Ngày bắt đầu không được lớn hơn ngày kết thúc',
+            'Start date cannot be after end date.',
           );
         }
         break;
@@ -3556,7 +3555,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     const now = new Date();
@@ -3568,7 +3567,7 @@ export class TrainersService {
     if (query.startDate) {
       start = new Date(query.startDate);
       if (isNaN(start.getTime())) {
-        throw new BadRequestException('Định dạng startDate không hợp lệ.');
+        throw new BadRequestException('Invalid startDate format (YYYY-MM-DD).');
       }
       if (query.startDate.length <= 10) {
         start.setHours(0, 0, 0, 0);
@@ -3585,7 +3584,7 @@ export class TrainersService {
     if (query.endDate) {
       end = new Date(query.endDate);
       if (isNaN(end.getTime())) {
-        throw new BadRequestException('Định dạng endDate không hợp lệ.');
+        throw new BadRequestException('Invalid endDate format (YYYY-MM-DD).');
       }
       if (query.endDate.length <= 10) {
         end.setHours(23, 59, 59, 999);
@@ -3600,7 +3599,7 @@ export class TrainersService {
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
       throw new BadRequestException(
-        'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+        'Start date cannot be after end date..',
       );
     }
 
@@ -3608,7 +3607,7 @@ export class TrainersService {
     const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > 90) {
       throw new BadRequestException(
-        'Khoảng thời gian tra cứu không được vượt quá 90 ngày.',
+        'Lookup time range cannot exceed 90 days.',
       );
     }
 

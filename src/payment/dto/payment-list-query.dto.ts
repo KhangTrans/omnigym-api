@@ -33,8 +33,8 @@ export class PaymentListQueryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Số trang phải là số nguyên' })
-  @Min(1, { message: 'Số trang tối thiểu là 1' })
+  @IsInt({ message: 'Page number must be an integer.' })
+  @Min(1, { message: 'Minimum page number is 1.' })
   page?: number = 1;
 
   @ApiPropertyOptional({
@@ -46,9 +46,9 @@ export class PaymentListQueryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Số lượng bản ghi phải là số nguyên' })
-  @Min(1, { message: 'Số lượng bản ghi tối thiểu là 1' })
-  @Max(100, { message: 'Số lượng bản ghi tối đa là 100' })
+  @IsInt({ message: 'Record count must be an integer.' })
+  @Min(1, { message: 'Minimum record count is 1.' })
+  @Max(100, { message: 'Maximum record count is 100.' })
   limit?: number = 10;
 
   @ApiPropertyOptional({
@@ -57,7 +57,7 @@ export class PaymentListQueryDto {
     example: 'INV-1718000',
   })
   @IsOptional()
-  @IsString({ message: 'Từ khóa tìm kiếm phải là chuỗi ký tự' })
+  @IsString({ message: 'Search keyword must be a string.' })
   search?: string;
 
   @ApiPropertyOptional({
@@ -67,7 +67,7 @@ export class PaymentListQueryDto {
   })
   @IsOptional()
   @IsEnum(PaymentMethodFilter, {
-    message: 'Phương thức thanh toán phải là ALL, VNPAY, PAYOS hoặc CASH',
+    message: 'Payment method must be ALL, VNPAY, PAYOS, or CASH.',
   })
   paymentMethod?: PaymentMethodFilter = PaymentMethodFilter.ALL;
 
@@ -78,7 +78,7 @@ export class PaymentListQueryDto {
   })
   @IsOptional()
   @IsEnum(PaymentStatusFilter, {
-    message: 'Trạng thái giao dịch phải là ALL, PENDING, PAID hoặc REFUNDED',
+    message: 'Transaction status must be ALL, PENDING, PAID, or REFUNDED.',
   })
   status?: PaymentStatusFilter = PaymentStatusFilter.ALL;
 
@@ -88,7 +88,7 @@ export class PaymentListQueryDto {
     example: '2026-05-01',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'Ngày bắt đầu không đúng định dạng ngày tháng' })
+  @IsDateString({}, { message: 'Start date format is invalid.' })
   startDate?: string;
 
   @ApiPropertyOptional({
@@ -99,7 +99,7 @@ export class PaymentListQueryDto {
   @IsOptional()
   @IsDateString(
     {},
-    { message: 'Ngày kết thúc không đúng định dạng ngày tháng' },
+    { message: 'End date format is invalid.' },
   )
   endDate?: string;
 }

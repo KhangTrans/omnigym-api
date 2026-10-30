@@ -237,7 +237,7 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+    description: 'Requested payment invoice not found.',
   })
   async getPaymentTransactionDetail(
     @Param('id') id: string,

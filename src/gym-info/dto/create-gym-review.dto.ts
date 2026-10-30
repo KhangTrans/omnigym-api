@@ -16,10 +16,10 @@ export class CreateGymReviewDto {
     minimum: 1,
     maximum: 5,
   })
-  @IsInt({ message: 'Số sao đánh giá phải là số nguyên' })
-  @Min(1, { message: 'Đánh giá tối thiểu là 1 sao' })
-  @Max(5, { message: 'Đánh giá tối đa là 5 sao' })
-  @IsNotEmpty({ message: 'Vui lòng chọn số sao đánh giá' })
+  @IsInt({ message: 'Rating star count must be an integer.' })
+  @Min(1, { message: 'Minimum rating is 1 star.' })
+  @Max(5, { message: 'Maximum rating is 5 star.' })
+  @IsNotEmpty({ message: 'Please select a star rating.' })
   rating: number;
 
   @ApiPropertyOptional({
@@ -28,7 +28,7 @@ export class CreateGymReviewDto {
     maxLength: 1000,
   })
   @IsOptional()
-  @IsString({ message: 'Nội dung nhận xét phải là chuỗi ký tự' })
-  @MaxLength(1000, { message: 'Nội dung nhận xét không được vượt quá 1000 ký tự' })
+  @IsString({ message: 'Review comments must be a string.' })
+  @MaxLength(1000, { message: 'Review comments cannot exceed 1000 characters.' })
   comment?: string;
 }

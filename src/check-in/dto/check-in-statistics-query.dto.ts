@@ -27,7 +27,7 @@ export class CheckInStatisticsQueryDto {
   @IsOptional()
   @IsEnum(CheckInTimeRangePreset, {
     message:
-      'timeRange phải là một trong các giá trị: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, CUSTOM',
+      'timeRange must be one of: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, CUSTOM.',
   })
   timeRange?: CheckInTimeRangePreset;
 
@@ -47,7 +47,7 @@ export class CheckInStatisticsQueryDto {
   @ValidateIf((o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM)
   @IsISO8601(
     { strict: true },
-    { message: 'startDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
+    { message: 'startDate must be a valid ISO date string (YYYY-MM-DD).' },
   )
   @IsOptional()
   startDate?: string;
@@ -60,7 +60,7 @@ export class CheckInStatisticsQueryDto {
   @ValidateIf((o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM)
   @IsISO8601(
     { strict: true },
-    { message: 'endDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
+    { message: 'endDate must be a valid ISO date string (YYYY-MM-DD).' },
   )
   @IsOptional()
   endDate?: string;
@@ -73,7 +73,7 @@ export class CheckInStatisticsQueryDto {
   @IsOptional()
   @IsISO8601(
     { strict: true },
-    { message: 'specificDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
+    { message: 'specificDate must be a valid ISO date string (YYYY-MM-DD).' },
   )
   specificDate?: string;
 

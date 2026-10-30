@@ -40,13 +40,13 @@ import {
 import { STANDARD_SLOTS } from '../customer-availabilities/customer-availabilities.service';
 
 const DAY_LABELS: Record<number, string> = {
-  2: 'Thứ 2',
-  3: 'Thứ 3',
-  4: 'Thứ 4',
-  5: 'Thứ 5',
-  6: 'Thứ 6',
-  7: 'Thứ 7',
-  8: 'Chủ nhật',
+  2: 'Monday',
+  3: 'Tuesday',
+  4: 'Wednesday',
+  5: 'Thursday',
+  6: 'Friday',
+  7: 'Saturday',
+  8: 'Sunday',
 };
 
 @Injectable()
@@ -175,7 +175,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách giáo án thành công.',
+      message: 'Workout plan list retrieved successfully.',
       data,
       meta: {
         total,
@@ -212,13 +212,13 @@ export class WorkoutPlansService {
       where: { id: trainerId },
     });
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     // 2. Kiểm tra danh sách bài tập (details) không được rỗng
     if (!dto.details || dto.details.length === 0) {
       throw new BadRequestException(
-        'Giáo án cần có ít nhất một bài tập luyện trong danh sách chi tiết.',
+        'Workout plan must contain at least one exercise in its details list.',
       );
     }
 
@@ -241,7 +241,7 @@ export class WorkoutPlansService {
       const foundIds = new Set(existingExercises.map((e) => e.id));
       const missingIds = exerciseIds.filter((id) => !foundIds.has(id));
       throw new BadRequestException(
-        `Một hoặc nhiều bài tập được chọn không tồn tại trong hệ thống (Mã: ${missingIds.join(', ')}).`,
+        `One or more selected exercises do not exist in the system (IDs: ${missingIds.join(', ')}).`,
       );
     }
 
@@ -253,7 +253,7 @@ export class WorkoutPlansService {
       });
       if (!targetCustomer) {
         throw new NotFoundException(
-          'Không tìm thấy học viên được chỉ định trong hệ thống.',
+          'Designated member not found in the system.',
         );
       }
     }
@@ -551,13 +551,13 @@ export class WorkoutPlansService {
 
     if (!plan) {
       throw new NotFoundException(
-        `Không tìm thấy giáo án tập luyện với mã ${planId}.`,
+        `Workout plan not found with ID ${planId}.`,
       );
     }
 
     if (plan.trainerId !== trainerId) {
       throw new BadRequestException(
-        'Bạn không có quyền truy cập vào giáo án của Huấn luyện viên khác.',
+        'You do not have permission to access another trainer\'s workout plan.',
       );
     }
 
@@ -610,7 +610,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất chi tiết giáo án rèn luyện thành công.',
+      message: 'Workout plan details retrieved successfully.',
       data: responseData,
     };
   }
@@ -628,12 +628,12 @@ export class WorkoutPlansService {
     });
 
     if (!existingPlan) {
-      throw new NotFoundException(`Không tìm thấy giáo án với mã ${planId}.`);
+      throw new NotFoundException(`Workout plan not found with ID ${planId}.`);
     }
 
     if (existingPlan.trainerId !== trainerId) {
       throw new ForbiddenException(
-        'Bạn không có quyền chỉnh sửa giáo án của Huấn luyện viên khác.',
+        'You do not have permission to edit another trainer\'s workout plan.',
       );
     }
 
@@ -648,7 +648,7 @@ export class WorkoutPlansService {
 
       if (exercisesCount !== exerciseIds.length) {
         throw new BadRequestException(
-          'Một hoặc nhiều bài tập trong danh sách không tồn tại trong hệ thống.',
+          'One or more exercises in the list do not exist in the system.',
         );
       }
     }
@@ -793,7 +793,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật giáo án mẫu thành công.',
+      message: 'Workout plan updated successfully.',
       data: responseData,
     };
   }
@@ -849,7 +849,7 @@ export class WorkoutPlansService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy học viên tương ứng.');
+      throw new NotFoundException('Member not found.');
     }
 
     const now = new Date();
@@ -1063,7 +1063,7 @@ export class WorkoutPlansService {
         planName: s.workout_plans?.plan_name || 'Buổi tập cá nhân',
         date: this.formatDateToYMD(sessDate),
         dayOfWeek: omniDay,
-        dayLabel: DAY_LABELS[omniDay] || `Thứ ${omniDay}`,
+        dayLabel: DAY_LABELS[omniDay] || `Day ${omniDay}`,
         slotNumber: sessionSlotNumber,
         startTime: this.formatTimeToString(s.startTime),
         endTime: this.formatTimeToString(s.endTime),
@@ -1079,7 +1079,7 @@ export class WorkoutPlansService {
     const formattedAvailabilities = availabilities.map((a) => ({
       id: a.cavail_id,
       dayOfWeek: a.dayOfWeek,
-      dayLabel: DAY_LABELS[a.dayOfWeek] || `Thứ ${a.dayOfWeek}`,
+      dayLabel: DAY_LABELS[a.dayOfWeek] || `Day ${a.dayOfWeek}`,
       startTime: this.formatTimeToString(a.startTime),
       endTime: this.formatTimeToString(a.endTime),
       note: a.note,
@@ -1087,7 +1087,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất dữ liệu lịch tập học viên thành công.',
+      message: 'Member workout schedule retrieved successfully.',
       data: {
         customer: {
           id: customer.id,
@@ -1171,7 +1171,7 @@ export class WorkoutPlansService {
     }
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống.');
+      throw new NotFoundException('Member information not found in the system.');
     }
 
     const customerId = customer.id;
@@ -1410,7 +1410,7 @@ export class WorkoutPlansService {
         packageName: s.customer_packages?.packages?.name || 'Gói Huấn luyện viên',
         date: this.formatDateToYMD(sessDate),
         dayOfWeek: omniDay,
-        dayLabel: DAY_LABELS[omniDay] || `Thứ ${omniDay}`,
+        dayLabel: DAY_LABELS[omniDay] || `Day ${omniDay}`,
         slotNumber: sessionSlotNumber,
         startTime: this.formatTimeToString(s.startTime),
         endTime: this.formatTimeToString(s.endTime),
@@ -1435,7 +1435,7 @@ export class WorkoutPlansService {
     const formattedAvailabilities = availabilities.map((a) => ({
       id: a.cavail_id,
       dayOfWeek: a.dayOfWeek,
-      dayLabel: DAY_LABELS[a.dayOfWeek] || `Thứ ${a.dayOfWeek}`,
+      dayLabel: DAY_LABELS[a.dayOfWeek] || `Day ${a.dayOfWeek}`,
       startTime: this.formatTimeToString(a.startTime),
       endTime: this.formatTimeToString(a.endTime),
       note: a.note,
@@ -1443,7 +1443,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất dữ liệu lịch tập học viên thành công.',
+      message: 'Member workout schedule retrieved successfully.',
       data: {
         customer: {
           id: customer.id,
@@ -1533,7 +1533,7 @@ export class WorkoutPlansService {
 
       if (!existingPlan) {
         throw new NotFoundException(
-          'Không tìm thấy giáo án bài tập tương ứng.',
+          'Workout plan not found.',
         );
       }
 
@@ -1542,7 +1542,7 @@ export class WorkoutPlansService {
         existingPlan.cus_id !== null
       ) {
         throw new ForbiddenException(
-          'Bạn không có quyền sử dụng giáo án riêng của Huấn luyện viên khác.',
+          'You do not have permission to use another trainer\'s custom plan.',
         );
       }
 
@@ -1558,7 +1558,7 @@ export class WorkoutPlansService {
 
       if (exercisesCount !== exIds.length) {
         throw new BadRequestException(
-          'Một hoặc nhiều bài tập được chọn không tồn tại trong thư viện bài tập.',
+          'One or more selected exercises do not exist in the exercise library.',
         );
       }
     }
@@ -1567,7 +1567,7 @@ export class WorkoutPlansService {
     const matchedSlot = STANDARD_SLOTS.find((s) => s.slotNumber === slotNumber);
     if (!matchedSlot) {
       throw new BadRequestException(
-        "Mã slot tập không hợp lệ (hệ thống chỉ chấp nhận từ Slot 1 đến Slot 8).",
+        "Invalid slot number (system accepts Slot 1 through Slot 8).",
       );
     }
 
@@ -1587,7 +1587,7 @@ export class WorkoutPlansService {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     if (targetDate < today) {
       throw new BadRequestException(
-        "Không thể lên lịch ca tập cho ngày đã qua trong quá khứ.",
+        "Cannot schedule workout sessions for past dates.",
       );
     }
 
@@ -1595,7 +1595,7 @@ export class WorkoutPlansService {
     const advanceNoticeMs = 12 * 60 * 60 * 1000;
     if (startDateTime.getTime() - now.getTime() < advanceNoticeMs) {
       throw new BadRequestException(
-        "Ca tập phải được lên lịch trước giờ bắt đầu tối thiểu 12 tiếng để học viên kịp sắp xếp.",
+        "Sessions must be scheduled at least 12 hours in advance.",
       );
     }
 
@@ -1622,7 +1622,7 @@ export class WorkoutPlansService {
 
     if (activePtPackages.length === 0) {
       throw new BadRequestException(
-        `Học viên không có gói tập PT nào đang hoạt động với bạn hoặc gói tập đã hết hạn trước ngày tập này (${this.formatDateToYMD(targetDate)}).`,
+        `Member has no active PT package with you or package expired before this session date (${this.formatDateToYMD(targetDate)}).`,
       );
     }
 
@@ -1643,7 +1643,7 @@ export class WorkoutPlansService {
 
     if (!availablePackage) {
       throw new BadRequestException(
-        "Tất cả các gói tập PT của học viên đã được lên lịch kín toàn bộ số buổi khả dụng. Vui lòng hoàn thành các buổi tập hiện tại trước khi lên lịch thêm.",
+        "All member PT packages are fully booked. Please complete scheduled sessions before adding more.",
       );
     }
 
@@ -1664,7 +1664,7 @@ export class WorkoutPlansService {
 
     if (hasDayOff) {
       throw new BadRequestException(
-        `Khung giờ này trùng vào ngày nghỉ đã đăng ký của Huấn luyện viên (${DAY_LABELS[omniDay]}).`,
+        `This time slot falls on the trainer\'s scheduled day off (${DAY_LABELS[omniDay]}).`,
       );
     }
 
@@ -1689,7 +1689,7 @@ export class WorkoutPlansService {
 
       if (!isSlotFree) {
         throw new BadRequestException(
-          `Khung giờ đã chọn [Slot ${slotNumber}: ${finalStartTime} - ${finalEndTime}] không nằm trong danh sách khung giờ rảnh của học viên vào ${DAY_LABELS[omniDay]}. Vui lòng chỉ chọn 1 trong các ca rảnh đã đăng ký của học viên.`,
+          `Selected slot [Slot ${slotNumber}: ${finalStartTime} - ${finalEndTime}] is not in member\'s available schedule on ${DAY_LABELS[omniDay]}. Please select one of the member\'s registered available slots.`,
         );
       }
     }
@@ -1708,7 +1708,7 @@ export class WorkoutPlansService {
 
     if (customerConflict) {
       throw new BadRequestException(
-        `Học viên đã có ca tập được xếp trong khung giờ [Slot ${slotNumber} | ${finalStartTime} - ${finalEndTime}] vào ngày ${date}. Vui lòng chọn khung giờ khác.`,
+        `Member already has a session scheduled during [Slot ${slotNumber} | ${finalStartTime} - ${finalEndTime}] on ${date}. Please choose another time slot.`,
       );
     }
 
@@ -1724,7 +1724,7 @@ export class WorkoutPlansService {
 
     if (trainerConflict) {
       throw new BadRequestException(
-        `Bạn đã có ca dạy khác trùng khung giờ [Slot ${slotNumber} | ${finalStartTime} - ${finalEndTime}] vào ngày ${date}.`,
+        `You already have another training session during [Slot ${slotNumber} | ${finalStartTime} - ${finalEndTime}] on ${date}.`,
       );
     }
 
@@ -1801,7 +1801,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 201,
-      message: `Đã thêm buổi tập "${finalPlanName}" thành công vào lịch của học viên!`,
+      message: `Workout session "${finalPlanName}" added successfully to member schedule!`,
       data: {
         sessionId: createdSession.sess.sess_id,
         planName: finalPlanName,
@@ -1833,18 +1833,18 @@ export class WorkoutPlansService {
     });
 
     if (!session) {
-      throw new NotFoundException('Không tìm thấy ca tập cần cập nhật.');
+      throw new NotFoundException('Session to update not found.');
     }
 
     if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
-        'Bạn không có quyền chỉnh sửa ca dạy của Huấn luyện viên khác.',
+        'You do not have permission to modify another trainer\'s session.',
       );
     }
 
     if (session.status === session_status_enum.COMPLETED) {
       throw new BadRequestException(
-        'Không thể chỉnh sửa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+        'Completed sessions cannot be modified per gym policy.',
       );
     }
 
@@ -1861,12 +1861,12 @@ export class WorkoutPlansService {
         });
 
         if (!targetPlan) {
-          throw new NotFoundException('Không tìm thấy giáo án được chỉ định.');
+          throw new NotFoundException('Designated workout plan not found.');
         }
 
         if (targetPlan.trainerId !== trainerId && targetPlan.cus_id !== null) {
           throw new ForbiddenException(
-            'Bạn không có quyền sử dụng giáo án riêng của Huấn luyện viên khác.',
+            'You do not have permission to use another trainer\'s custom plan.',
           );
         }
 
@@ -1879,7 +1879,7 @@ export class WorkoutPlansService {
           where: { id: { in: exIds } },
         });
         if (count !== exIds.length) {
-          throw new BadRequestException('Một hoặc nhiều bài tập không tồn tại.');
+          throw new BadRequestException('One or more exercises do not exist.');
         }
 
         const jsDay = session.startTime.getDay();
@@ -1974,7 +1974,7 @@ export class WorkoutPlansService {
 
       return {
         statusCode: 200,
-        message: 'Cập nhật nội dung ca tập thành công!',
+        message: 'Workout session updated successfully!',
         data: {
           sessionId: updatedSession.sess_id,
           planId: updatedSession.plan_id,
@@ -1997,19 +1997,19 @@ export class WorkoutPlansService {
     });
 
     if (!session) {
-      throw new NotFoundException('Không tìm thấy ca tập cần xóa.');
+      throw new NotFoundException('Session to delete not found.');
     }
 
     if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
-        'Bạn không có quyền xóa ca dạy của Huấn luyện viên khác.',
+        'You do not have permission to delete another trainer\'s session.',
       );
     }
 
     // BR-107: Chỉ được hủy ca tập ở trạng thái SCHEDULED / RESCHEDULED, bảo toàn số buổi, cấm xóa ca COMPLETED
     if (session.status === session_status_enum.COMPLETED) {
       throw new BadRequestException(
-        'Chỉ được hủy ca tập chưa hoàn thành (SCHEDULED/RESCHEDULED), không được xóa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+        'Only scheduled or rescheduled sessions may be cancelled; completed sessions cannot be removed.',
       );
     }
 
@@ -2017,7 +2017,7 @@ export class WorkoutPlansService {
     const advanceNoticeMs = 12 * 60 * 60 * 1000;
     if (session.startTime.getTime() - Date.now() < advanceNoticeMs) {
       throw new BadRequestException(
-        'Chỉ được hủy ca tập trước giờ bắt đầu tối thiểu 12 tiếng theo quy định của phòng gym.',
+        'Sessions may only be cancelled at least 12 hours prior to scheduled start time.',
       );
     }
 
@@ -2049,7 +2049,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Đã xóa buổi tập khỏi lịch học viên thành công.',
+      message: 'Workout session deleted from member schedule successfully.',
     };
   }
 
@@ -2074,18 +2074,18 @@ export class WorkoutPlansService {
     });
 
     if (!plan) {
-      throw new NotFoundException('Không tìm thấy giáo án rèn luyện.');
+      throw new NotFoundException('Workout plan not found.');
     }
 
     if (plan.trainerId !== trainerId) {
       throw new ForbiddenException(
-        'Bạn không có quyền truy cập vào giáo án của Huấn luyện viên khác.',
+        'You do not have permission to access another trainer\'s workout plan.',
       );
     }
 
     if (plan.workout_plan_details.length === 0) {
       throw new BadRequestException(
-        'Giáo án này chưa có bài tập nào. Vui lòng thêm bài tập vào giáo án trước khi xuất bản.',
+        'This plan contains no exercises. Please add exercises before publishing.',
       );
     }
 
@@ -2099,7 +2099,7 @@ export class WorkoutPlansService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy học viên được chỉ định.');
+      throw new NotFoundException('Designated member not found.');
     }
 
     // Lấy tất cả các gói PT khả dụng của học viên với Trainer
@@ -2123,7 +2123,7 @@ export class WorkoutPlansService {
 
     if (availablePtPackages.length === 0) {
       throw new BadRequestException(
-        'Học viên hiện không có gói tập PT nào khả dụng với bạn hoặc đã hết số buổi tập.',
+        'Member has no available PT sessions remaining with you.',
       );
     }
 
@@ -2306,7 +2306,7 @@ export class WorkoutPlansService {
     const daySchedules: DayPlanSchedulePreviewDto[] = [];
 
     for (const dayOfWeek of sortedPlanDays) {
-      const dayLabel = DAY_LABELS[dayOfWeek] || `Thứ ${dayOfWeek}`;
+      const dayLabel = DAY_LABELS[dayOfWeek] || `Day ${dayOfWeek}`;
       const exerciseNames = planDaysMap.get(dayOfWeek) || [];
 
       const hasTrainerWeeklyOff = trainerDayOffs.some(
@@ -2519,12 +2519,12 @@ export class WorkoutPlansService {
     });
 
     if (!plan) {
-      throw new NotFoundException('Không tìm thấy giáo án rèn luyện.');
+      throw new NotFoundException('Workout plan not found.');
     }
 
     if (plan.trainerId !== trainerId) {
       throw new ForbiddenException(
-        'Bạn không có quyền xuất bản giáo án của Huấn luyện viên khác.',
+        'You do not have permission to publish another trainer\'s plan.',
       );
     }
 
@@ -2558,7 +2558,7 @@ export class WorkoutPlansService {
 
     if (!activePackage) {
       throw new BadRequestException(
-        'Học viên không có gói tập PT nào khả dụng với bạn hoặc đã hết số buổi tập.',
+        'Member has no available PT sessions remaining with you.',
       );
     }
 
@@ -2574,7 +2574,7 @@ export class WorkoutPlansService {
     for (const d of distinctPlanDays) {
       if (!scheduleMap.has(d)) {
         throw new BadRequestException(
-          `Thiếu cấu hình khung giờ tập cho ${DAY_LABELS[d] || `Thứ ${d}`}.`,
+          `Missing workout time slot configuration for ${DAY_LABELS[d] || `Day ${d}`}.`,
         );
       }
     }
@@ -2606,7 +2606,7 @@ export class WorkoutPlansService {
 
         if (!isSlotFree) {
           throw new BadRequestException(
-            `Khung giờ [Slot ${scheduleConfig.slotNumber}: ${scheduleConfig.startTime} - ${scheduleConfig.endTime}] không nằm trong danh sách khung giờ rảnh của học viên vào ${DAY_LABELS[d] || `Thứ ${d}`}. Vui lòng chỉ chọn các ca rảnh của học viên.`,
+            `Time slot [Slot ${scheduleConfig.slotNumber}: ${scheduleConfig.startTime} - ${scheduleConfig.endTime}] is not in member\'s available schedule on ${DAY_LABELS[d] || `Day ${d}`}. Please select an available slot.`,
           );
         }
       }
@@ -2626,7 +2626,7 @@ export class WorkoutPlansService {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     if (startObj < today) {
       throw new BadRequestException(
-        'Ngày bắt đầu áp dụng lộ trình không thể ở trong quá khứ.',
+        'Plan start date cannot be in the past.',
       );
     }
 
@@ -2699,7 +2699,7 @@ export class WorkoutPlansService {
 
     if (maxSessions === 0) {
       throw new BadRequestException(
-        'Gói tập PT đã chọn không còn số buổi khả dụng để lên lịch mới (đã được lên lịch kín số buổi). Vui lòng hoàn thành các buổi tập hiện tại trước khi lên lịch thêm.',
+        'The selected PT package has no remaining sessions available to schedule. Please complete current sessions first.',
       );
     }
 
@@ -2858,7 +2858,7 @@ export class WorkoutPlansService {
 
     if (sessionsToCreate.length === 0) {
       throw new BadRequestException(
-        'Không thể lên lịch cho buổi tập nào. Vui lòng kiểm tra lại ngày bắt đầu và thời hạn gói tập.',
+        'Unable to schedule any workout session. Please verify start date and package expiration.',
       );
     }
 
@@ -2909,7 +2909,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: `Đã xuất bản giáo án và tự động tạo ${sessionsToCreate.length} buổi tập thành công vào lịch của học viên.`,
+      message: `Workout plan published and ${sessionsToCreate.length} workout sessions created successfully in member schedule.`,
       data: {
         planId: plan.id,
         planName: plan.plan_name,

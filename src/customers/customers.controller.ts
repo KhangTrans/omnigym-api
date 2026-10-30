@@ -61,7 +61,7 @@ export class CustomersController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin khách hàng.',
+    description: 'Customer information not found.',
   })
   async getMyAssessment(@CurrentUser('sub') userId: string) {
     return this.customersService.getInitialAssessment(userId);

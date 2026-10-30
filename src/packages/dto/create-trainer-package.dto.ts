@@ -20,10 +20,10 @@ export class CreateTrainerPackageDto {
     description: 'Tên gói tập huấn luyện viên cá nhân',
     example: 'Gói PT 1:1 Giảm Mỡ Chuyên Sâu 24 Buổi',
   })
-  @IsString({ message: 'Tên gói tập phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Tên gói tập huấn luyện viên không được để trống.' })
-  @MinLength(2, { message: 'Tên gói tập phải có tối thiểu 2 ký tự.' })
-  @MaxLength(100, { message: 'Tên gói tập không được vượt quá 100 ký tự.' })
+  @IsString({ message: 'Package name must be a string.' })
+  @IsNotEmpty({ message: 'Trainer package name cannot be empty.' })
+  @MinLength(2, { message: 'Package name must have at least 2 characters.' })
+  @MaxLength(100, { message: 'Package name cannot exceed 100 characters.' })
   name: string;
 
   @ApiProperty({
@@ -32,25 +32,25 @@ export class CreateTrainerPackageDto {
   })
   @IsNumber(
     { maxDecimalPlaces: 2 },
-    { message: 'Giá gói phải là định dạng số hợp lệ.' },
+    { message: 'Package price must be a valid number.' },
   )
-  @IsPositive({ message: 'Giá gói tập phải lớn hơn 0 VNĐ' })
+  @IsPositive({ message: 'Package price must be greater than 0 VND.' })
   price: number;
 
   @ApiProperty({
     description: 'Thời hạn hiệu lực tối đa của gói tính theo ngày',
     example: 90,
   })
-  @IsInt({ message: 'Thời hạn hiệu lực phải là số nguyên ngày.' })
-  @Min(1, { message: 'Thời hạn sử dụng gói tối thiểu là 1 ngày.' })
+  @IsInt({ message: 'Validity period must be an integer in days.' })
+  @Min(1, { message: 'Package validity must be at least 1 day.' })
   durationDays: number;
 
   @ApiProperty({
     description: 'Tổng số lượng buổi tập PT trong gói',
     example: 24,
   })
-  @IsInt({ message: 'Số buổi tập phải là số nguyên.' })
-  @Min(1, { message: 'Số buổi tập của gói PT tối thiểu phải là 1 buổi' })
+  @IsInt({ message: 'Number of sessions must be an integer.' })
+  @Min(1, { message: 'PT package must have at least 1 session.' })
   totalSessions: number;
 
   @ApiPropertyOptional({
@@ -62,7 +62,7 @@ export class CreateTrainerPackageDto {
   @IsOptional()
   @IsEnum(trainer_tier_enum, {
     message:
-      'Cấp bậc HLV phải là một trong các giá trị: ALL, JUNIOR, SENIOR, MASTER.',
+      'Trainer tier must be one of: ALL, JUNIOR, SENIOR, MASTER.',
   })
   trainerTier?: trainer_tier_enum = trainer_tier_enum.ALL;
 
@@ -72,7 +72,7 @@ export class CreateTrainerPackageDto {
     example: true,
   })
   @IsOptional()
-  @IsBoolean({ message: 'Trạng thái kích hoạt phải là giá trị boolean' })
+  @IsBoolean({ message: 'Active status must be a boolean.' })
   isActive?: boolean = true;
 
   @ApiPropertyOptional({
@@ -81,7 +81,7 @@ export class CreateTrainerPackageDto {
       'Gói huấn luyện cá nhân 1:1 tập trung siết cơ, giảm mỡ cùng HLV chuyên nghiệp.',
   })
   @IsOptional()
-  @IsString({ message: 'Mô tả gói tập phải là chuỗi ký tự.' })
+  @IsString({ message: 'Package description must be a string.' })
   description?: string;
 
   @ApiPropertyOptional({
@@ -94,8 +94,8 @@ export class CreateTrainerPackageDto {
     ],
   })
   @IsOptional()
-  @IsArray({ message: 'Danh sách đặc quyền dịch vụ phải là một mảng chuỗi.' })
-  @IsString({ each: true, message: 'Mỗi đặc quyền phải là chuỗi ký tự.' })
+  @IsArray({ message: 'Service perks list must be an array of strings.' })
+  @IsString({ each: true, message: 'Each perk must be a string.' })
   benefits?: string[];
 
   @ApiPropertyOptional({
@@ -108,7 +108,7 @@ export class CreateTrainerPackageDto {
     ],
   })
   @IsOptional()
-  @IsArray({ message: 'Danh sách phân khu sàn tập phải là một mảng chuỗi.' })
-  @IsString({ each: true, message: 'Mỗi phân khu phải là chuỗi ký tự.' })
+  @IsArray({ message: 'Gym zones list must be an array of strings.' })
+  @IsString({ each: true, message: 'Each zone must be a string.' })
   facilityPrivileges?: string[];
 }

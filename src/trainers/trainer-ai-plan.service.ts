@@ -26,13 +26,13 @@ import {
 import { plan_status_enum } from '@prisma/client';
 
 const DAY_LABELS: Record<number, string> = {
-  2: 'Thứ 2',
-  3: 'Thứ 3',
-  4: 'Thứ 4',
-  5: 'Thứ 5',
-  6: 'Thứ 6',
-  7: 'Thứ 7',
-  8: 'Chủ Nhật',
+  2: 'Monday',
+  3: 'Tuesday',
+  4: 'Wednesday',
+  5: 'Thursday',
+  6: 'Friday',
+  7: 'Saturday',
+  8: 'Sunday',
 };
 
 @Injectable()
@@ -110,7 +110,7 @@ export class TrainerAiPlanService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+      throw new NotFoundException('Member information not found.');
     }
 
     // 2. Tính toán tuổi và trích xuất chỉ số sinh trắc học
@@ -151,7 +151,7 @@ export class TrainerAiPlanService {
       const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
       return {
         dayOfWeek: d,
-        dayLabel: DAY_LABELS[d] || `Thứ ${d}`,
+        dayLabel: DAY_LABELS[d] || `Day ${d}`,
         timeRange: slots
           .map(
             (s) =>
@@ -272,7 +272,7 @@ export class TrainerAiPlanService {
       customerAvailableDays.length > 0
         ? `
 === LỊCH RẢNH THỰC TẾ CỦA HỌC VIÊN ===
-- Học viên CHỈ CÓ THỂ ĐẾN TẬP vào các ngày: ${customerAvailableDays.map((d) => DAY_LABELS[d] || `Thứ ${d}`).join(', ')}.
+- Học viên CHỈ CÓ THỂ ĐẾN TẬP vào các ngày: ${customerAvailableDays.map((d) => DAY_LABELS[d] || `Day ${d}`).join(', ')}.
 - YÊU CẦU BẮT BUỘC: Bạn PHẢI thiết kế các buổi tập (schedule) phân bổ chính xác vào đúng các ngày này (dayOfWeek bắt buộc phải là một trong các số: [${customerAvailableDays.join(', ')}]). Tuyệt đối không được xếp vào các thứ mà học viên không rảnh!
 `
         : `
@@ -487,7 +487,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
       return {
         success: true,
-        message: 'Google Gemini AI đã phân tích hồ sơ và đề xuất giáo án tối ưu thành công.',
+        message: 'Google Gemini AI analyzed profile and suggested optimal workout plan successfully.',
         customerSummary: biometricSummary,
         aiInsights: {
           strategy: aiGeneratedResult.strategy,
@@ -595,7 +595,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
     return {
       success: true,
-      message: 'AI đã phân tích và đề xuất khung giáo án tối ưu thành công.',
+      message: 'AI analyzed and generated optimal workout plan framework successfully.',
       customerSummary: biometricSummary,
       aiInsights,
       suggestedPlan,
@@ -619,7 +619,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       where: { id: customerId },
     });
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+      throw new NotFoundException('Member information not found.');
     }
 
     const trainer = await this.prisma.trainer.findUnique({
@@ -627,7 +627,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
     });
     if (!trainer) {
       throw new ForbiddenException(
-        'Chỉ Huấn luyện viên mới có quyền lưu giáo án cho học viên.',
+        'Only trainers have permission to save workout plans for members.',
       );
     }
 
@@ -1017,7 +1017,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+      throw new NotFoundException('Member information not found.');
     }
 
     const latestMetric = customer.bodyMetrics?.[0];
@@ -1052,7 +1052,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
       return {
         dayOfWeek: d,
-        dayLabel: DAY_LABELS[d] || `Thứ ${d}`,
+        dayLabel: DAY_LABELS[d] || `Day ${d}`,
         timeRange: slots
           .map(
             (s) =>

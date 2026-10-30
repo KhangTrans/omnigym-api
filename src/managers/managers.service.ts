@@ -81,22 +81,22 @@ export class ManagersService {
     const hometown = dto.hometown ? dto.hometown.trim() : null;
 
     if (!phone) {
-      throw new BadRequestException('Vui lòng nhập số điện thoại liên lạc.');
+      throw new BadRequestException('Contact phone number cannot be empty.');
     }
     if (!gender) {
-      throw new BadRequestException('Vui lòng chọn giới tính.');
+      throw new BadRequestException('Please select gender.');
     }
     if (!dob) {
-      throw new BadRequestException('Vui lòng chọn ngày tháng năm sinh.');
+      throw new BadRequestException('Please select date of birth.');
     }
     if (!hometown) {
-      throw new BadRequestException('Vui lòng chọn quê quán.');
+      throw new BadRequestException('Please select hometown/origin.');
     }
 
     // 0. Kiểm tra độ tuổi hợp lệ (18 tuổi <= Tuổi < 65 tuổi)
     const birthDate = new Date(dob);
     if (isNaN(birthDate.getTime())) {
-      throw new BadRequestException('Ngày sinh không hợp lệ.');
+      throw new BadRequestException('Date of birth is invalid.');
     }
 
     const today = new Date();
@@ -115,7 +115,7 @@ export class ManagersService {
 
     if (age < 18 || age >= 65) {
       throw new BadRequestException(
-        `Năm sinh của quản lý phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+        `Birth year for manager must be between ${minBirthYear} and ${maxBirthYear} (aged 18 to 65).`,
       );
     }
 
@@ -125,7 +125,7 @@ export class ManagersService {
     });
     if (existingEmail) {
       throw new ConflictException(
-        'Địa chỉ email này đã được sử dụng trong hệ thống.',
+        'This email address is already registered in the system.',
       );
     }
 
@@ -136,7 +136,7 @@ export class ManagersService {
       });
       if (existingPhone) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng trong hệ thống.',
+          'This phone number is already registered in the system.',
         );
       }
     }
@@ -372,7 +372,7 @@ export class ManagersService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách quản lý thành công.',
+      message: 'Manager list retrieved successfully.',
       data,
       meta: {
         total,
@@ -406,7 +406,7 @@ export class ManagersService {
 
     if (!existing) {
       throw new NotFoundException(
-        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
+        `Manager account not found with ID \"${id}\".`,
       );
     }
 
@@ -421,7 +421,7 @@ export class ManagersService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất thông tin chi tiết quản lý thành công.',
+      message: 'Manager details retrieved successfully.',
       data: {
         mgr_id: target.mgr_id,
         managerCode: target.managerCode,
@@ -460,7 +460,7 @@ export class ManagersService {
     if (dto.dob && dto.dob.trim()) {
       const birthDate = new Date(dto.dob.trim());
       if (isNaN(birthDate.getTime())) {
-        throw new BadRequestException('Ngày sinh không hợp lệ.');
+        throw new BadRequestException('Date of birth is invalid.');
       }
 
       const today = new Date();
@@ -479,7 +479,7 @@ export class ManagersService {
 
       if (age < 18 || age >= 65) {
         throw new BadRequestException(
-          `Năm sinh của quản lý phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+          `Birth year for manager must be between ${minBirthYear} and ${maxBirthYear} (aged 18 to 65).`,
         );
       }
     }
@@ -492,7 +492,7 @@ export class ManagersService {
 
     if (!existingManager) {
       throw new NotFoundException(
-        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
+        `Manager account not found with ID \"${id}\".`,
       );
     }
 
@@ -510,7 +510,7 @@ export class ManagersService {
       });
       if (duplicateEmail && duplicateEmail.id !== id) {
         throw new ConflictException(
-          'Địa chỉ email này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+          'This email address is already registered to another account.',
         );
       }
     }
@@ -526,7 +526,7 @@ export class ManagersService {
       });
       if (duplicatePhone && duplicatePhone.id !== id) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+          'This phone number is already registered to another account.',
         );
       }
     }
@@ -542,7 +542,7 @@ export class ManagersService {
       });
       if (duplicateCode && duplicateCode.mgr_id !== id) {
         throw new ConflictException(
-          `Mã quản lý "${managerCode}" đã tồn tại trong hệ thống.`,
+          `Manager code \"${managerCode}\" already exists in the system.`,
         );
       }
     }
@@ -633,7 +633,7 @@ export class ManagersService {
     // 8. Trả về đối tượng phản hồi loại bỏ passwordHash (BR-083)
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin quản lý thành công.',
+      message: 'Manager updated successfully.',
       data: {
         mgr_id: id,
         managerCode,
@@ -664,7 +664,7 @@ export class ManagersService {
 
     if (!existingManager) {
       throw new NotFoundException(
-        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
+        `Manager account not found with ID \"${id}\".`,
       );
     }
 
@@ -705,7 +705,7 @@ export class ManagersService {
 
     return {
       statusCode: 200,
-      message: `Đã cấp lại mật khẩu ngẫu nhiên thành công và gửi trực tiếp tới email ${existingManager.accounts.email}.`,
+      message: `Password reset successfully and sent to email ${existingManager.accounts.email}.`,
     };
   }
 }

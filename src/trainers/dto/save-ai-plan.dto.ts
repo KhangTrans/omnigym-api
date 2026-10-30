@@ -16,7 +16,7 @@ import { Type } from 'class-transformer';
 
 export class SaveExerciseDetailDto {
   @ApiProperty({ description: 'Mã định danh bài tập (UUID)' })
-  @IsNotEmpty({ message: 'Mã bài tập không được để trống.' })
+  @IsNotEmpty({ message: 'Exercise ID cannot be empty..' })
   @IsString()
   exerciseId: string;
 
@@ -64,7 +64,7 @@ export class SaveDayScheduleDto {
     type: [SaveExerciseDetailDto],
   })
   @IsArray()
-  @ArrayNotEmpty({ message: 'Ngày tập phải có ít nhất một bài tập.' })
+  @ArrayNotEmpty({ message: 'Workout day must have at least one exercise.' })
   @ValidateNested({ each: true })
   @Type(() => SaveExerciseDetailDto)
   exercises: SaveExerciseDetailDto[];
@@ -75,7 +75,7 @@ export class SaveAiWorkoutPlanDto {
     description: 'Tên giáo án',
     example: 'AI Giáo án Tăng cơ 4 tuần - Học viên Nguyễn Văn A',
   })
-  @IsNotEmpty({ message: 'Tên giáo án không được để trống.' })
+  @IsNotEmpty({ message: 'Plan name cannot be empty..' })
   @IsString()
   planName: string;
 
@@ -108,7 +108,7 @@ export class SaveAiWorkoutPlanDto {
     type: [SaveDayScheduleDto],
   })
   @IsArray()
-  @ArrayNotEmpty({ message: 'Giáo án phải có ít nhất một ngày tập.' })
+  @ArrayNotEmpty({ message: 'Workout plan must have at least one workout day.' })
   @ValidateNested({ each: true })
   @Type(() => SaveDayScheduleDto)
   schedule: SaveDayScheduleDto[];

@@ -30,7 +30,7 @@ export class RolesGuard implements CanActivate {
 
     if (!user) {
       throw new UnauthorizedException(
-        'Không tìm thấy thông tin người dùng. Vui lòng kiểm tra lại xác thực (JwtAuthGuard).',
+        'User authentication information not found.',
       );
     }
 
@@ -57,7 +57,7 @@ export class RolesGuard implements CanActivate {
 
     if (!hasRole) {
       throw new ForbiddenException(
-        `Bạn không có quyền truy cập tài nguyên này (Yêu cầu vai trò: ${requiredRoles.join(', ')}).`,
+        `Access denied: You do not have permission to access this resource (Required roles: ${requiredRoles.join(', ')}).`,
       );
     }
 

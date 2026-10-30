@@ -78,22 +78,22 @@ export class StaffService {
     const fullName = dto.fullName.trim();
 
     if (!phone) {
-      throw new BadRequestException('Vui lòng nhập số điện thoại liên lạc.');
+      throw new BadRequestException('Contact phone number cannot be empty.');
     }
     if (!dto.gender) {
-      throw new BadRequestException('Vui lòng chọn giới tính.');
+      throw new BadRequestException('Please select gender.');
     }
     if (!dto.dob || !dto.dob.trim()) {
-      throw new BadRequestException('Vui lòng chọn ngày tháng năm sinh.');
+      throw new BadRequestException('Please select date of birth.');
     }
     if (!dto.hometown || !dto.hometown.trim()) {
-      throw new BadRequestException('Vui lòng chọn quê quán.');
+      throw new BadRequestException('Please select hometown/origin.');
     }
 
     // 0. Kiểm tra độ tuổi hợp lệ (18 tuổi <= Tuổi < 65 tuổi)
     const birthDate = new Date(dto.dob.trim());
     if (isNaN(birthDate.getTime())) {
-      throw new BadRequestException('Ngày sinh không hợp lệ.');
+      throw new BadRequestException('Date of birth is invalid.');
     }
 
     const today = new Date();
@@ -112,7 +112,7 @@ export class StaffService {
 
     if (age < 18 || age >= 65) {
       throw new BadRequestException(
-        `Năm sinh của nhân viên phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+        `Birth year for staff must be between ${minBirthYear} and ${maxBirthYear} (aged 18 to 65).`,
       );
     }
 
@@ -122,7 +122,7 @@ export class StaffService {
     });
     if (existingEmail) {
       throw new ConflictException(
-        'Địa chỉ email này đã được sử dụng trong hệ thống.',
+        'This email address is already registered in the system.',
       );
     }
 
@@ -133,7 +133,7 @@ export class StaffService {
       });
       if (existingPhone) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng trong hệ thống.',
+          'This phone number is already registered in the system.',
         );
       }
     }
@@ -146,7 +146,7 @@ export class StaffService {
       });
       if (existingStaffCode) {
         throw new ConflictException(
-          `Mã nhân viên "${staffCode}" đã tồn tại trong hệ thống.`,
+          `Staff code \"${staffCode}\" already exists in the system.`,
         );
       }
     } else {
@@ -274,7 +274,7 @@ export class StaffService {
     if (dto.dob && dto.dob.trim()) {
       const birthDate = new Date(dto.dob.trim());
       if (isNaN(birthDate.getTime())) {
-        throw new BadRequestException('Ngày sinh không hợp lệ.');
+        throw new BadRequestException('Date of birth is invalid.');
       }
 
       const today = new Date();
@@ -293,7 +293,7 @@ export class StaffService {
 
       if (age < 18 || age >= 65) {
         throw new BadRequestException(
-          `Năm sinh của nhân viên phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+          `Birth year for staff must be between ${minBirthYear} and ${maxBirthYear} (aged 18 to 65).`,
         );
       }
     }
@@ -306,7 +306,7 @@ export class StaffService {
 
     if (!existingStaff) {
       throw new NotFoundException(
-        `Không tìm thấy nhân viên với mã định danh "${id}".`,
+        `Staff member not found with ID \"${id}\".`,
       );
     }
 
@@ -322,7 +322,7 @@ export class StaffService {
       });
       if (duplicateEmail && duplicateEmail.id !== id) {
         throw new ConflictException(
-          'Địa chỉ email này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+          'This email address is already registered to another account.',
         );
       }
     }
@@ -338,7 +338,7 @@ export class StaffService {
       });
       if (duplicatePhone && duplicatePhone.id !== id) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+          'This phone number is already registered to another account.',
         );
       }
     }
@@ -354,7 +354,7 @@ export class StaffService {
       });
       if (duplicateCode && duplicateCode.id !== id) {
         throw new ConflictException(
-          `Mã nhân viên "${staffCode}" đã tồn tại trong hệ thống.`,
+          `Staff code \"${staffCode}\" already exists in the system.`,
         );
       }
     }
@@ -417,7 +417,7 @@ export class StaffService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin nhân viên thành công.',
+      message: 'Staff updated successfully.',
       data: {
         staff_id: updatedStaff.id,
         staffCode: updatedStaff.staffCode,
@@ -474,7 +474,7 @@ export class StaffService {
 
     if (!staff) {
       throw new NotFoundException(
-        `Không tìm thấy nhân viên với mã định danh "${id}".`,
+        `Staff member not found with ID \"${id}\".`,
       );
     }
 
@@ -488,7 +488,7 @@ export class StaffService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất thông tin chi tiết nhân viên thành công.',
+      message: 'Staff details retrieved successfully.',
       data: {
         staff_id: staff.id,
         staffCode: staff.staffCode,
@@ -524,7 +524,7 @@ export class StaffService {
 
     if (!existingStaff) {
       throw new NotFoundException(
-        `Không tìm thấy nhân viên với mã định danh "${id}".`,
+        `Staff member not found with ID \"${id}\".`,
       );
     }
 
@@ -555,7 +555,7 @@ export class StaffService {
 
     return {
       statusCode: 200,
-      message: `Đã cấp lại mật khẩu ngẫu nhiên thành công và gửi trực tiếp tới email ${existingStaff.accounts.email}.`,
+      message: `Password reset successfully and sent to email ${existingStaff.accounts.email}.`,
     };
   }
 
@@ -704,7 +704,7 @@ export class StaffService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách nhân viên quầy thành công.',
+      message: 'Staff list retrieved successfully.',
       data: items,
       meta: {
         total: totalCount,

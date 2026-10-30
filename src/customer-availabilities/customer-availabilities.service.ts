@@ -15,13 +15,13 @@ import {
 import { session_status_enum, customer_package_status_enum, package_type_enum } from '@prisma/client';
 
 const DAY_LABELS: Record<number, string> = {
-  2: 'Thứ 2',
-  3: 'Thứ 3',
-  4: 'Thứ 4',
-  5: 'Thứ 5',
-  6: 'Thứ 6',
-  7: 'Thứ 7',
-  8: 'Chủ nhật',
+  2: 'Monday',
+  3: 'Tuesday',
+  4: 'Wednesday',
+  5: 'Thursday',
+  6: 'Friday',
+  7: 'Saturday',
+  8: 'Sunday',
 };
 
 // 8 Khung giờ tập (Slot) chuẩn cố định của phòng tập OmniGym (mỗi slot 90 phút, nghỉ giữa các slot 30 phút)
@@ -122,7 +122,7 @@ export class CustomerAvailabilitiesService {
     });
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        'Member information not found in the system.',
       );
     }
 
@@ -176,7 +176,7 @@ export class CustomerAvailabilitiesService {
 
     return {
       statusCode: 200,
-      message: "Truy xuất danh sách khung giờ rảnh thành công.",
+      message: 'Available time slots retrieved successfully.',
       data,
       totalSlots: data.length,
       maxAllowedSlots: 56,
@@ -206,7 +206,7 @@ export class CustomerAvailabilitiesService {
     });
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        'Member information not found in the system.',
       );
     }
 
@@ -227,7 +227,7 @@ export class CustomerAvailabilitiesService {
 
     if (!isAssessmentCompleted) {
       throw new BadRequestException(
-        'Theo tiêu chuẩn an toàn y tế thể thao, hội viên bắt buộc phải hoàn thành khảo sát thể trạng ban đầu trước khi thiết lập lịch rảnh cùng Huấn luyện viên.',
+        'Under health safety standards, members must complete the initial health assessment before configuring availability with a trainer.',
       );
     }
 
@@ -247,14 +247,14 @@ export class CustomerAvailabilitiesService {
       const endDateStr = activePtPackage.end_date.toLocaleDateString("vi-VN");
 
       throw new BadRequestException(
-        `Không thể thay đổi lịch rảnh: Bạn đang trong thời hạn gói tập PT "${pkgName}" cùng ${trainerName} (còn ${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} buổi, hạn đến ${endDateStr}). Việc thay đổi lịch rảnh sẽ gây xung đột với lịch dạy của Huấn luyện viên và khiến không có ngày để book slot. Lịch rảnh chỉ có thể được cập nhật lại sau khi gói PT hết hạn.`,
+        `Cannot change availability: You have an active PT package \"${pkgName}\" with ${trainerName} (${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} sessions remaining, valid until ${endDateStr}). Modifying availability would conflict with your trainer\'s schedule. You may update availability once this package completes or expires.`,
       );
     }
 
     // 2. Cho phép thiết lập full tuần theo 8 slot cố định (tối đa 56 slot: 7 ngày x 8 slot)
     if (!dto.slots || dto.slots.length > 56) {
       throw new BadRequestException(
-        'Hội viên chỉ được thiết lập tối đa 56 slot rảnh trong tuần (7 ngày x 8 slot chuẩn).',
+        'Members can configure a maximum of 56 available slots per week (7 days x 8 standard slots).',
       );
     }
 
@@ -266,7 +266,7 @@ export class CustomerAvailabilitiesService {
 
       if (startMin >= endMin) {
         throw new BadRequestException(
-          `Khung giờ thứ ${i + 1} (${DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}: ${slot.startTime} - ${slot.endTime}) không hợp lệ: Thời gian bắt đầu phải trước thời gian kết thúc.`,
+          `Slot ${i + 1} (${DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}: ${slot.startTime} - ${slot.endTime}) is invalid: Start time must be before end time.`,
         );
       }
     }
@@ -286,7 +286,7 @@ export class CustomerAvailabilitiesService {
           const isOverlapping = !(endA <= startB || startA >= endB);
           if (isOverlapping) {
             throw new BadRequestException(
-              `Hai khung giờ rảnh trong ngày ${DAY_LABELS[slotA.dayOfWeek] || slotA.dayOfWeek} (${slotA.startTime}-${slotA.endTime} và ${slotB.startTime}-${slotB.endTime}) bị trùng lặp thời gian với nhau.`,
+              `Two available slots on ${DAY_LABELS[slotA.dayOfWeek] || slotA.dayOfWeek} (${slotA.startTime}-${slotA.endTime} and ${slotB.startTime}-${slotB.endTime}) have overlapping times.`,
             );
           }
         }
@@ -331,7 +331,7 @@ export class CustomerAvailabilitiesService {
           if (isConflict) {
             const sessDateStr = session.startTime.toLocaleDateString('vi-VN');
             throw new BadRequestException(
-              `khung giờ rảnh ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) bị trùng với ca tập PT đã lên lịch của bạn vào ngày ${sessDateStr}. Vui lòng chọn khung giờ khác.`,
+              `Available slot ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) conflicts with your scheduled PT session on ${sessDateStr}. Please choose another slot.`,
             );
           }
         }

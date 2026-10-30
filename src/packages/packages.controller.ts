@@ -81,7 +81,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Tạo gói thẻ hội viên thành công.',
+    description: 'Membership package created successfully.',
   })
   @ApiResponse({
     status: 400,
@@ -125,7 +125,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Tạo gói tập huấn luyện viên thành công.',
+    description: 'Trainer package created successfully.',
   })
   @ApiResponse({
     status: 400,
@@ -185,7 +185,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Lấy thông tin chi tiết gói tập huấn luyện viên thành công.',
+    description: 'Trainer package details retrieved successfully.',
   })
   @ApiResponse({
     status: 401,
@@ -228,7 +228,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Cập nhật gói thẻ hội viên thành công.',
+    description: 'Membership package updated successfully.',
   })
   @ApiResponse({
     status: 400,
@@ -282,7 +282,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Cập nhật gói tập huấn luyện viên thành công.',
+    description: 'Trainer package updated successfully.',
   })
   @ApiResponse({
     status: 400,
@@ -345,7 +345,7 @@ export class PackagesController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Lấy thông tin chi tiết gói thẻ hội viên thành công.',
+    description: 'Membership package details retrieved successfully.',
   })
   @ApiResponse({
     status: 401,
@@ -396,7 +396,7 @@ export class PackagesController {
     const pkg = await this.packagesService.getPackageById(id);
     if (!pkg) {
       throw new NotFoundException(
-        `Gói tập với mã định danh '${id}' không tồn tại hoặc đã ngừng phát hành.`,
+        `Package with ID '${id}' does not exist or has been discontinued.`,
       );
     }
     return pkg;

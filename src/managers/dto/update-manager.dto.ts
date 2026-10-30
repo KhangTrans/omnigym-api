@@ -18,11 +18,11 @@ export class UpdateManagerDto {
     maxLength: 100,
   })
   @IsOptional()
-  @IsString({ message: 'Họ và tên phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Họ và tên không được vượt quá 100 ký tự.' })
+  @IsString({ message: 'Full name must be a string.' })
+  @MaxLength(100, { message: 'Full name cannot exceed 100 characters.' })
   @Matches(/^[\p{L}]+( [\p{L}]+)*$/u, {
     message:
-      'Họ và tên chỉ được chứa chữ cái, mỗi từ chỉ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt.',
+      'Full name may only contain letters with single spaces, no numbers or special characters.',
   })
   fullName?: string;
 
@@ -32,8 +32,8 @@ export class UpdateManagerDto {
     maxLength: 100,
   })
   @IsOptional()
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ.' })
-  @MaxLength(100, { message: 'Email không được vượt quá 100 ký tự.' })
+  @IsEmail({}, { message: 'Invalid email format.' })
+  @MaxLength(100, { message: 'Email cannot exceed 100 characters.' })
   email?: string;
 
   @ApiPropertyOptional({
@@ -41,10 +41,10 @@ export class UpdateManagerDto {
     example: '0901234567',
   })
   @IsOptional()
-  @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
+  @IsString({ message: 'Phone number must be a string.' })
   @Matches(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, {
     message:
-      'Số điện thoại không đúng định dạng số di động Việt Nam (10 số, bắt đầu bằng 03, 05, 07, 08, 09).',
+      'Invalid mobile phone format (10 digits starting with 03, 05, 07, 08, 09).',
   })
   phone?: string;
 
@@ -54,11 +54,11 @@ export class UpdateManagerDto {
     maxLength: 50,
   })
   @IsOptional()
-  @IsString({ message: 'Mã quản lý phải là chuỗi ký tự.' })
-  @MaxLength(50, { message: 'Mã quản lý không được vượt quá 50 ký tự.' })
+  @IsString({ message: 'Manager code must be a string.' })
+  @MaxLength(50, { message: 'Manager code cannot exceed 50 characters.' })
   @Matches(/^[A-Za-z0-9_-]+$/, {
     message:
-      'Mã quản lý chỉ được chứa chữ cái, số, dấu gạch nối (-) hoặc gạch dưới (_).',
+      'Manager code may only contain letters, numbers, hyphens (-), or underscores (_).',
   })
   managerCode?: string;
 
@@ -69,7 +69,7 @@ export class UpdateManagerDto {
   })
   @IsOptional()
   @IsEnum(gender_enum, {
-    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+    message: 'Gender must be Male (MALE) or Female (FEMALE).',
   })
   gender?: gender_enum;
 
@@ -78,7 +78,7 @@ export class UpdateManagerDto {
     example: '1990-05-15',
   })
   @IsOptional()
-  @IsString({ message: 'Ngày sinh phải là chuỗi ngày hợp lệ.' })
+  @IsString({ message: 'Date of birth must be a valid date string.' })
   dob?: string;
 
   @ApiPropertyOptional({
@@ -87,8 +87,8 @@ export class UpdateManagerDto {
     maxLength: 255,
   })
   @IsOptional()
-  @IsString({ message: 'Quê quán phải là chuỗi ký tự.' })
-  @MaxLength(255, { message: 'Quê quán không được vượt quá 255 ký tự.' })
+  @IsString({ message: 'Hometown must be a string.' })
+  @MaxLength(255, { message: 'Hometown cannot exceed 255 characters.' })
   hometown?: string;
 
   @ApiPropertyOptional({
@@ -98,7 +98,7 @@ export class UpdateManagerDto {
   })
   @IsOptional()
   @IsEnum(account_status_enum, {
-    message: 'Trạng thái tài khoản phải là ACTIVE hoặc LOCKED.',
+    message: 'Account status must be ACTIVE or LOCKED.',
   })
   status?: account_status_enum;
 
@@ -108,7 +108,7 @@ export class UpdateManagerDto {
     minLength: 8,
   })
   @IsOptional()
-  @IsString({ message: 'Mật khẩu phải là chuỗi ký tự.' })
-  @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự.' })
+  @IsString({ message: 'Password must be a string.' })
+  @MinLength(8, { message: 'Password must be at least 8 characters long.' })
   password?: string;
 }
