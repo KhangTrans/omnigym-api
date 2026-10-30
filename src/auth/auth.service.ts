@@ -3,6 +3,7 @@ import {
   BadRequestException,
   UnauthorizedException,
   NotFoundException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -115,19 +116,53 @@ export class AuthService {
 
   // ─── UC-29.1 Login with Credentials ─────────────────────────────────────────
   async login(loginDto: LoginDto) {
-    const { email, password } = loginDto;
+    const { email, password, portal } = loginDto;
+    const identifier = (email || '').trim();
 
-    // 1. Tìm tài khoản trong DB cùng profile kế thừa ISA
-    const account = await this.prisma.account.findUnique({
-      where: { email },
-      include: {
-        customers: true,
-        trainers: true,
-        staff: true,
-        managers: true,
-        system_admins: true,
-      },
-    });
+    // 1. Tìm tài khoản trong DB cùng profile kế thừa ISA (hỗ trợ Email hoặc Mã nhân viên/Quản lý)
+    const accountIncludeClause = {
+      customers: true,
+      trainers: true,
+      staff: true,
+      managers: true,
+      system_admins: true,
+    };
+
+    let account: any = null;
+
+    if (identifier.includes('@')) {
+      // Tìm bằng Email (hỗ trợ cả chữ hoa/thường)
+      account = await this.prisma.account.findFirst({
+        where: {
+          email: { equals: identifier, mode: 'insensitive' },
+        },
+        include: accountIncludeClause,
+      });
+    } else {
+      // Tìm bằng Mã nhân viên (staffCode), Mã quản lý (managerCode) hoặc Mã hội viên (customerCode)
+      const [staffRecord, managerRecord, customerRecord] = await Promise.all([
+        this.prisma.staff.findFirst({
+          where: { staffCode: { equals: identifier, mode: 'insensitive' } },
+          include: { accounts: { include: accountIncludeClause } },
+        }),
+        this.prisma.manager.findFirst({
+          where: { managerCode: { equals: identifier, mode: 'insensitive' } },
+          include: { accounts: { include: accountIncludeClause } },
+        }),
+        this.prisma.customer.findFirst({
+          where: { customerCode: { equals: identifier, mode: 'insensitive' } },
+          include: { accounts: { include: accountIncludeClause } },
+        }),
+      ]);
+
+      if (staffRecord?.accounts) {
+        account = staffRecord.accounts;
+      } else if (managerRecord?.accounts) {
+        account = managerRecord.accounts;
+      } else if (customerRecord?.accounts) {
+        account = customerRecord.accounts;
+      }
+    }
 
     if (!account) {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
@@ -151,11 +186,30 @@ export class AuthService {
       throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
     }
 
-    // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
-    // Lưu ý: Huấn luyện viên PENDING và REJECTED được phép đăng nhập để xem thông tin hồ sơ, kiểm tra lý do từ chối hoặc cập nhật nộp lại hồ sơ (điều hướng tới /trainer/profile thay vì Dashboard)
+    // 3. Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA
     const userInfo = this.extractAccountInfo(account);
 
-    // 3. Tạo cặp token
+    // 4. Kiểm soát phân hệ cổng đăng nhập (Gate Enforcement)
+    if (portal === 'INTERNAL') {
+      const isInternalUser = Boolean(
+        account.system_admins ||
+        account.managers ||
+        account.staff ||
+        account.trainers ||
+        userInfo.role === Role.SYSTEM_ADMIN ||
+        userInfo.role === Role.MANAGER ||
+        userInfo.role === Role.STAFF ||
+        userInfo.role === Role.TRAINER
+      );
+
+      if (!isInternalUser) {
+        throw new ForbiddenException(
+          'Tài khoản của bạn là tài khoản Hội viên, không có quyền truy cập Cổng nội bộ. Vui lòng đăng nhập tại Cổng Khách hàng.',
+        );
+      }
+    }
+
+    // 5. Tạo cặp token
     const payload: JwtPayload = {
       sub: userInfo.id,
       email: userInfo.email,
@@ -165,7 +219,7 @@ export class AuthService {
     };
     const { accessToken, refreshToken } = await this.generateTokens(payload);
 
-    // 4. Lưu refresh token vào Redis (hỗ trợ nhiều thiết bị và phiên độc lập, TTL = 7 ngày)
+    // 6. Lưu refresh token vào Redis (hỗ trợ nhiều thiết bị và phiên độc lập, TTL = 7 ngày)
     const tokenHash = this.getRefreshTokenHash(refreshToken);
     const sessionKey = `auth:refresh_token:${account.id}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${account.id}`;
