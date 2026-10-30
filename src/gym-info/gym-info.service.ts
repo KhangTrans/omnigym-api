@@ -63,14 +63,14 @@ export class GymInfoService {
     if (!gym) {
       return {
         statusCode: 200,
-        message: 'Chưa có thông tin phòng gym.',
+        message: 'Gym information not found.',
         data: null,
       };
     }
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin phòng gym thành công.',
+      message: 'Gym information retrieved successfully.',
       data: {
         ...gym,
         trainers: trainers.map((t) => ({
@@ -164,7 +164,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+      message: 'Gym reviews retrieved successfully.',
       data: {
         summary: {
           averageRating: Number(averageRating),
@@ -275,7 +275,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+      message: 'Gym reviews retrieved successfully.',
       data: {
         summary: {
           totalReviews: totalAll,
@@ -354,14 +354,14 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống.');
+      throw new NotFoundException('Gym review record not found in the system.');
     }
 
     const currentPackage = review.customers?.customer_packages?.[0];
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin chi tiết đánh giá phòng gym thành công.',
+      message: 'Gym review details retrieved successfully.',
       data: {
         id: review.grev_id,
         rating: review.rating,
@@ -407,12 +407,12 @@ export class GymInfoService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống.');
+      throw new NotFoundException('Member information not found in the system.');
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
       throw new ForbiddenException(
-        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ.',
+        'Member account is currently suspended or deactivated.',
       );
     }
 
@@ -431,7 +431,7 @@ export class GymInfoService {
 
     if (!purchasedPackage) {
       throw new BadRequestException(
-        'Hội viên cần phải sở hữu gói tập tại phòng gym trước khi có thể gửi đánh giá.',
+        'Members must own a gym membership package before submitting a review.',
       );
     }
 
@@ -445,7 +445,7 @@ export class GymInfoService {
 
     if (checkInCount < 1) {
       throw new BadRequestException(
-        'Hội viên phải hoàn thành ít nhất 1 lần check-in tại phòng gym mới đủ điều kiện gửi đánh giá.',
+        'Members must complete at least 1 check-in at the gym before submitting a review.',
       );
     }
 
@@ -462,7 +462,7 @@ export class GymInfoService {
 
       if (hasProfanity) {
         throw new BadRequestException(
-          'Nội dung đánh giá chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
+          'Review content contains inappropriate language or violates community guidelines.',
         );
       }
     }
@@ -500,7 +500,7 @@ export class GymInfoService {
 
     return {
       statusCode: 201,
-      message: 'Gửi đánh giá phòng gym thành công.',
+      message: 'Gym review submitted successfully.',
       data: {
         id: review.grev_id,
         rating: review.rating,
@@ -539,7 +539,7 @@ export class GymInfoService {
 
     return {
       statusCode: 201,
-      message: 'Thiết lập thông tin phòng gym thành công.',
+      message: 'Gym information configured successfully.',
       data: created,
     };
   }
@@ -583,7 +583,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin phòng gym thành công.',
+      message: 'Gym information updated successfully.',
       data: existing,
     };
   }

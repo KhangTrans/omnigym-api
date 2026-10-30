@@ -165,15 +165,15 @@ export class AuthService {
     }
 
     if (!account) {
-      throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
+      throw new BadRequestException('Invalid credentials. Please check your username/email or password.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -183,7 +183,7 @@ export class AuthService {
       account.passwordHash,
     );
     if (!isPasswordValid) {
-      throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
+      throw new BadRequestException('Invalid credentials. Please check your username/email or password.');
     }
 
     // 3. Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA
@@ -235,7 +235,7 @@ export class AuthService {
     ]);
 
     return {
-      message: 'Đăng nhập thành công!',
+      message: 'Signed in successfully!',
       accessToken,
       refreshToken,
       user: userInfo,
@@ -297,7 +297,7 @@ export class AuthService {
 
     if (!email) {
       throw new UnauthorizedException(
-        'Token xác thực Google không hợp lệ hoặc đã hết hạn.',
+        'Invalid or expired Google authentication token.',
       );
     }
 
@@ -355,7 +355,7 @@ export class AuthService {
     } else {
       if (account.status !== 'ACTIVE') {
         throw new UnauthorizedException(
-          'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+          'Your account has been locked or deactivated.',
         );
       }
       // Cập nhật tên nếu trước đó chưa có trong profile customer
@@ -417,7 +417,7 @@ export class AuthService {
     ]);
 
     return {
-      message: 'Đăng nhập Google thành công!',
+      message: 'Signed in with Google successfully!',
       accessToken,
       refreshToken,
       user: userInfo,
@@ -429,7 +429,7 @@ export class AuthService {
     const { refreshToken } = refreshTokenDto;
 
     if (!refreshToken) {
-      throw new UnauthorizedException('Refresh token không được để trống.');
+      throw new UnauthorizedException('Refresh token cannot be empty.');
     }
 
     // 1. Xác minh refresh token hợp lệ (chữ ký hợp lệ và chưa hết hạn 7 ngày)
@@ -441,7 +441,7 @@ export class AuthService {
     } catch (err: any) {
       this.logger.warn(`Refresh token verify failed: ${err.message}`);
       throw new UnauthorizedException(
-        'Refresh token không hợp lệ hoặc đã hết hạn.',
+        'Invalid or expired refresh token.',
       );
     }
 
@@ -458,12 +458,12 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new UnauthorizedException('Tài khoản không tồn tại.');
+      throw new UnauthorizedException('Account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        'Your account has been locked or deactivated.',
       );
     }
 
@@ -498,7 +498,7 @@ export class AuthService {
 
     if (!isSessionValid) {
       throw new UnauthorizedException(
-        'Refresh token đã bị thu hồi hoặc không hợp lệ.',
+        'Refresh token has been revoked or is invalid.',
       );
     }
 
@@ -534,7 +534,7 @@ export class AuthService {
     }
 
     return {
-      message: 'Làm mới token thành công!',
+      message: 'Token refreshed successfully!',
       accessToken,
       refreshToken: newRefreshToken,
       user: userInfo,
@@ -549,7 +549,7 @@ export class AuthService {
       this.redisService.del(redisKey),
       this.redisService.del(prevRedisKey),
     ]);
-    return { message: 'Đăng xuất thành công!' };
+    return { message: 'Signed out successfully!' };
   }
 
   // ─── UC-01 Register Account ──────────────────────────────────────────────────
@@ -557,7 +557,7 @@ export class AuthService {
     const { email, password, fullName, phoneNumber } = registerDto;
 
     if (!email || !password) {
-      throw new BadRequestException('Email và mật khẩu không được để trống.');
+      throw new BadRequestException('Email and password cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -566,7 +566,7 @@ export class AuthService {
     // 1. Kiểm tra định dạng email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedEmail)) {
-      throw new BadRequestException('Định dạng email không hợp lệ.');
+      throw new BadRequestException('Invalid email format.');
     }
 
     // 2. Kiểm tra xem email đã tồn tại trong DB chưa
@@ -576,7 +576,7 @@ export class AuthService {
     });
     if (checkAccount) {
       throw new BadRequestException(
-        'Email đã được đăng ký sử dụng trong hệ thống.',
+        'Email is already registered in the system.',
       );
     }
 
@@ -588,7 +588,7 @@ export class AuthService {
       });
       if (checkPhone) {
         throw new BadRequestException(
-          'Số điện thoại này đã được đăng ký cho một tài khoản khác.',
+          'This phone number is already registered to another account.',
         );
       }
     }
@@ -616,7 +616,7 @@ export class AuthService {
     if (!saved) {
       this.logger.error(`Failed to save OTP to Redis for ${normalizedEmail}`);
       throw new BadRequestException(
-        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+        'An error occurred during processing. Please try again later.',
       );
     }
 
@@ -625,7 +625,7 @@ export class AuthService {
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+        'Unable to send OTP code to your email. Please check your email address.',
       );
     }
 
@@ -641,7 +641,7 @@ export class AuthService {
     const { email, otp } = verifyOtpDto;
 
     if (!email || !otp) {
-      throw new BadRequestException('Email và mã OTP không được để trống.');
+      throw new BadRequestException('Email and OTP code cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -651,11 +651,11 @@ export class AuthService {
     const cachedData = await this.redisService.get<OtpData>(redisKey);
 
     if (!cachedData) {
-      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException('Invalid or expired OTP code.');
     }
 
     if (String(cachedData.otp).trim() !== cleanOtp) {
-      throw new BadRequestException('Mã OTP không chính xác.');
+      throw new BadRequestException('Incorrect OTP code.');
     }
 
     // Kiểm tra lại email và phone đã được đăng ký trong lúc chờ OTP chưa
@@ -666,7 +666,7 @@ export class AuthService {
     if (checkAccount) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Email đã được đăng ký sử dụng trong hệ thống.',
+        'Email is already registered in the system.',
       );
     }
 
@@ -686,7 +686,7 @@ export class AuthService {
       if (checkPhone) {
         await this.redisService.del(redisKey);
         throw new BadRequestException(
-          'Số điện thoại này đã được đăng ký cho một tài khoản khác.',
+          'This phone number is already registered to another account.',
         );
       }
     }
@@ -718,7 +718,7 @@ export class AuthService {
         `Database insertion failed for user ${normalizedEmail}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
-        'Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.',
+        'Account registration failed due to a database error.',
       );
     }
 
@@ -737,7 +737,7 @@ export class AuthService {
     const { email } = forgotPasswordDto;
 
     if (!email) {
-      throw new BadRequestException('Email không được để trống.');
+      throw new BadRequestException('Email cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -750,13 +750,13 @@ export class AuthService {
 
     if (!account) {
       throw new BadRequestException(
-        'Không tìm thấy tài khoản liên kết với địa chỉ email này.',
+        'No account found associated with this email address.',
       );
     }
 
     if (account.status !== 'ACTIVE') {
       throw new BadRequestException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+        'Your account has been locked or deactivated. Please contact support.',
       );
     }
 
@@ -771,7 +771,7 @@ export class AuthService {
         `Failed to save forgot password OTP to Redis for ${normalizedEmail}`,
       );
       throw new BadRequestException(
-        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+        'An error occurred during processing. Please try again later.',
       );
     }
 
@@ -783,7 +783,7 @@ export class AuthService {
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+        'Unable to send OTP code to your email. Please check your email address.',
       );
     }
 
@@ -800,7 +800,7 @@ export class AuthService {
 
     if (!email || !otp || !newPassword) {
       throw new BadRequestException(
-        'Email, mã OTP và mật khẩu mới không được để trống.',
+        'Email, OTP code, and new password cannot be empty.',
       );
     }
 
@@ -812,11 +812,11 @@ export class AuthService {
     const cachedOtp = await this.redisService.get<any>(redisKey);
 
     if (!cachedOtp) {
-      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException('Invalid or expired OTP code.');
     }
 
     if (String(cachedOtp).trim() !== cleanOtp) {
-      throw new BadRequestException('Mã OTP không chính xác.');
+      throw new BadRequestException('Incorrect OTP code.');
     }
 
     // 2. Tìm tài khoản trong Database
@@ -827,13 +827,13 @@ export class AuthService {
 
     if (!account) {
       throw new BadRequestException(
-        'Không tìm thấy tài khoản liên kết với email này.',
+        'No account found associated with this email.',
       );
     }
 
     if (account.status !== 'ACTIVE') {
       throw new BadRequestException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        'Your account has been locked or deactivated.',
       );
     }
 
@@ -854,7 +854,7 @@ export class AuthService {
         `Failed to update password for account ${email}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
-        'Đặt lại mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+        'Password reset failed due to a system error. Please try again later.',
       );
     }
 
@@ -874,13 +874,13 @@ export class AuthService {
 
     if (!oldPassword || !newPassword) {
       throw new BadRequestException(
-        'Mật khẩu hiện tại và mật khẩu mới không được để trống.',
+        'Current password and new password cannot be empty.',
       );
     }
 
     if (oldPassword === newPassword) {
       throw new BadRequestException(
-        'Mật khẩu mới không được trùng với mật khẩu hiện tại.',
+        'New password cannot be the same as current password.',
       );
     }
 
@@ -891,15 +891,15 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new BadRequestException('Không tìm thấy tài khoản người dùng.');
+      throw new BadRequestException('User account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -909,7 +909,7 @@ export class AuthService {
       account.passwordHash,
     );
     if (!isOldPasswordValid) {
-      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+      throw new BadRequestException('Current password is incorrect.');
     }
 
     // 3. Mã hóa mật khẩu mới
@@ -929,7 +929,7 @@ export class AuthService {
         `Failed to update password for user ${userId}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
-        'Đổi mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+        'Password change failed due to a system error. Please try again later.',
       );
     }
 
@@ -937,7 +937,7 @@ export class AuthService {
     await this.redisService.del(`auth:refresh_token:${userId}`);
 
     return {
-      message: 'Đổi mật khẩu thành công! Vui lòng đăng nhập lại.',
+      message: 'Password changed successfully! Please sign in again.',
     };
   }
 
@@ -955,12 +955,12 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+      throw new NotFoundException('User account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        'Your account has been locked or deactivated.',
       );
     }
 
@@ -1161,7 +1161,7 @@ export class AuthService {
     }
 
     return {
-      message: 'Lấy thông tin hồ sơ cá nhân thành công.',
+      message: 'Profile retrieved successfully.',
       profile: {
         ...baseInfo,
         ...specificData,
@@ -1183,15 +1183,15 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+      throw new NotFoundException('User account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -1207,7 +1207,7 @@ export class AuthService {
       });
       if (existingPhone && existingPhone.id !== userId) {
         throw new BadRequestException(
-          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+          'This phone number is already in use by another account.',
         );
       }
     }
@@ -1378,7 +1378,7 @@ export class AuthService {
 
     const fullProfile = await this.getProfile(userId);
     return {
-      message: 'Cập nhật thông tin hồ sơ cá nhân thành công.',
+      message: 'Profile updated successfully.',
       profile: fullProfile.profile,
     };
   }
@@ -1391,15 +1391,15 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new NotFoundException('Không tìm thấy thông tin tài khoản.');
+      throw new NotFoundException('Account information not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -1413,7 +1413,7 @@ export class AuthService {
     });
 
     return {
-      message: 'Cập nhật ảnh đại diện thành công.',
+      message: 'Avatar updated successfully.',
       avatarUrl,
     };
   }

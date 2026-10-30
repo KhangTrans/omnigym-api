@@ -89,7 +89,7 @@ export class FacilitiesService {
 
     return {
       statusCode: 200,
-      message: 'Lấy danh sách cơ sở vật chất & thiết bị thành công',
+      message: 'Facility and equipment list retrieved successfully',
       data: items,
       meta: {
         page,
@@ -121,13 +121,13 @@ export class FacilitiesService {
 
     if (!facility || facility.isDeleted) {
       throw new NotFoundException(
-        `Không tìm thấy thiết bị hoặc cơ sở vật chất với mã ID: ${id}`,
+        `Equipment or facility asset not found with ID: ${id}`,
       );
     }
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin chi tiết thiết bị thành công',
+      message: 'Equipment details retrieved successfully',
       data: facility,
     };
   }
@@ -150,7 +150,7 @@ export class FacilitiesService {
       });
       if (existing) {
         throw new BadRequestException(
-          `Mã định danh / Số sê-ri '${serialNumber}' đã tồn tại trong kho thiết bị! Vui lòng nhập mã khác.`,
+          `Serial number '${serialNumber}' already exists in the equipment inventory! Please use a different serial number.`,
         );
       }
     } else {
@@ -254,7 +254,7 @@ export class FacilitiesService {
 
     if (!existing || existing.isDeleted) {
       throw new NotFoundException(
-        `Không tìm thấy thiết bị hoặc cơ sở vật chất để cập nhật`,
+        `Equipment or facility asset not found for update.`,
       );
     }
 
@@ -272,7 +272,7 @@ export class FacilitiesService {
       });
       if (duplicate) {
         throw new BadRequestException(
-          `Số sê-ri '${dto.serialNumber}' đã thuộc về một thiết bị khác!`,
+          `Serial number '${dto.serialNumber}' already belongs to another equipment asset!`,
         );
       }
     }
@@ -350,7 +350,7 @@ export class FacilitiesService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin và trạng thái thiết bị thành công',
+      message: 'Equipment information and status updated successfully',
       data: updated,
     };
   }
@@ -368,7 +368,7 @@ export class FacilitiesService {
 
     if (!existing || existing.isDeleted) {
       throw new NotFoundException(
-        `Thiết bị không tồn tại hoặc đã bị xóa trước đó`,
+        `Equipment does not exist or has already been deleted.`,
       );
     }
 
@@ -389,7 +389,7 @@ export class FacilitiesService {
 
     return {
       statusCode: 200,
-      message: `Đã xóa thiết bị '${existing.name}' khỏi danh sách hoạt động thành công (Lưu trữ lịch sử an toàn).`,
+      message: `Equipment '${existing.name}' deleted successfully.`,
       data: { id: updated.id, name: updated.name },
     };
   }

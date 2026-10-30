@@ -1,16 +1,16 @@
 import { IsNotEmpty, IsOptional, IsString, MinLength, IsIn } from 'class-validator';
 
 export class LoginDto {
-  @IsString({ message: 'Thông tin tài khoản phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Email hoặc Mã nhân viên không được để trống.' })
+  @IsString({ message: 'Account info must be a string.' })
+  @IsNotEmpty({ message: 'Email or staff code cannot be empty.' })
   email: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Mật khẩu không được để trống.' })
-  @MinLength(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự.' })
+  @IsNotEmpty({ message: 'Password cannot be empty.' })
+  @MinLength(6, { message: 'Password must be at least 6 characters long.' })
   password: string;
 
   @IsOptional()
-  @IsIn(['CLIENT', 'INTERNAL'], { message: 'Cổng đăng nhập không hợp lệ.' })
+  @IsIn(['CLIENT', 'INTERNAL'], { message: 'Invalid login portal.' })
   portal?: 'CLIENT' | 'INTERNAL';
 }

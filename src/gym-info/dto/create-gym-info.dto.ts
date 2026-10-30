@@ -10,8 +10,8 @@ import {
 } from 'class-validator';
 
 export class CreateGymInfoDto {
-  @IsString({ message: 'Tên phòng gym phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Tên phòng gym không được để trống.' })
+  @IsString({ message: 'Gym name must be a string.' })
+  @IsNotEmpty({ message: 'Gym name cannot be empty.' })
   name: string;
 
   @IsString()
@@ -30,24 +30,24 @@ export class CreateGymInfoDto {
   @IsOptional()
   bannerUrl?: string;
 
-  @IsString({ message: 'Địa chỉ phòng gym phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Địa chỉ phòng gym không được để trống.' })
+  @IsString({ message: 'Gym address must be a string.' })
+  @IsNotEmpty({ message: 'Gym address cannot be empty.' })
   address: string;
 
   @IsString()
   @IsOptional()
   mapEmbedUrl?: string;
 
-  @IsString({ message: 'Số hotline phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Số hotline không được để trống.' })
+  @IsString({ message: 'Hotline must be a string.' })
+  @IsNotEmpty({ message: 'Hotline cannot be empty.' })
   hotline: string;
 
   @IsString()
   @IsOptional()
   phone?: string;
 
-  @IsEmail({}, { message: 'Email liên hệ không đúng định dạng.' })
-  @IsNotEmpty({ message: 'Email liên hệ không được để trống.' })
+  @IsEmail({}, { message: 'Contact email format is invalid.' })
+  @IsNotEmpty({ message: 'Contact email cannot be empty.' })
   email: string;
 
   @IsString()

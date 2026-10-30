@@ -6,16 +6,16 @@ export class VerifyTrainerOtpDto {
     example: 'huan.nguyen@example.com',
     description: 'Địa chỉ email nhận mã OTP',
   })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ.' })
-  @IsNotEmpty({ message: 'Email không được để trống.' })
+  @IsEmail({}, { message: 'Invalid email format.' })
+  @IsNotEmpty({ message: 'Email cannot be empty.' })
   email: string;
 
   @ApiProperty({
     example: '123456',
     description: 'Mã xác thực OTP gồm 6 chữ số',
   })
-  @IsString({ message: 'Mã OTP phải là chuỗi ký tự.' })
-  @Length(6, 6, { message: 'Mã OTP phải có đúng 6 chữ số.' })
-  @IsNotEmpty({ message: 'Mã OTP không được để trống.' })
+  @IsString({ message: 'OTP code must be a string.' })
+  @Length(6, 6, { message: 'OTP code must be exactly 6 digits.' })
+  @IsNotEmpty({ message: 'OTP code cannot be empty.' })
   otp: string;
 }

@@ -7,8 +7,8 @@ export class UploadTrainerMediaDto {
       'Dữ liệu tệp ảnh tải lên từ thiết bị (Chuỗi Base64 Data URI, ví dụ: data:image/jpeg;base64,...)',
     example: 'data:image/jpeg;base64,/9j/4AAQSkZJRg...',
   })
-  @IsNotEmpty({ message: 'Dữ liệu tệp ảnh không được để trống.' })
-  @IsString({ message: 'Dữ liệu tệp ảnh phải là chuỗi ký tự.' })
+  @IsNotEmpty({ message: 'Image file data cannot be empty.' })
+  @IsString({ message: 'Image file data must be a string.' })
   file: string;
 
   @ApiPropertyOptional({
@@ -17,6 +17,6 @@ export class UploadTrainerMediaDto {
     default: 'omnigym/trainers',
   })
   @IsOptional()
-  @IsString({ message: 'Tên thư mục phải là chuỗi ký tự.' })
+  @IsString({ message: 'Folder name must be a string.' })
   folder?: string;
 }

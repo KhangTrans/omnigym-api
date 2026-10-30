@@ -682,7 +682,7 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Định dạng email không hợp lệ.',
+    description: 'Invalid email format.',
   })
   @ApiResponse({
     status: 409,
@@ -702,7 +702,7 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Xác thực mã OTP thành công.',
+    description: 'OTP verified successfully.',
   })
   @ApiResponse({
     status: 400,

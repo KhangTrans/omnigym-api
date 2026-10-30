@@ -22,20 +22,20 @@ export class AvailabilitySlotDto {
     maximum: 8,
   })
   @IsInt({
-    message: 'Thứ trong tuần phải là số nguyên từ 2 (Thứ 2) đến 8 (Chủ nhật).',
+    message: 'Day of week must be an integer between 2 (Monday) and 8 (Sunday).',
   })
-  @Min(2, { message: 'Thứ trong tuần tối thiểu là 2 (Thứ 2).' })
-  @Max(8, { message: 'Thứ trong tuần tối đa là 8 (Chủ nhật).' })
+  @Min(2, { message: 'Day of week minimum is 2 (Monday).' })
+  @Max(8, { message: 'Day of week maximum is 8 (Sunday).' })
   dayOfWeek: number;
 
   @ApiProperty({
     description: 'Thời gian bắt đầu khung giờ rảnh (định dạng HH:mm, 24 giờ)',
     example: '08:00',
   })
-  @IsNotEmpty({ message: 'Thời gian bắt đầu không được để trống.' })
+  @IsNotEmpty({ message: 'Start time cannot be empty.' })
   @IsString()
   @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
-    message: 'Thời gian bắt đầu phải có định dạng HH:mm (ví dụ: 08:00, 17:30).',
+    message: 'Start time must be in HH:mm format (e.g. 08:00, 17:30).',
   })
   startTime: string;
 
@@ -43,11 +43,11 @@ export class AvailabilitySlotDto {
     description: 'Thời gian kết thúc khung giờ rảnh (định dạng HH:mm, 24 giờ)',
     example: '10:00',
   })
-  @IsNotEmpty({ message: 'Thời gian kết thúc không được để trống.' })
+  @IsNotEmpty({ message: 'End time cannot be empty.' })
   @IsString()
   @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
     message:
-      'Thời gian kết thúc phải có định dạng HH:mm (ví dụ: 10:00, 19:30).',
+      'End time must be in HH:mm format (e.g. 10:00, 19:30).',
   })
   endTime: string;
 
@@ -57,7 +57,7 @@ export class AvailabilitySlotDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(255, { message: 'Ghi chú không được vượt quá 255 ký tự.' })
+  @MaxLength(255, { message: 'Note cannot exceed 255 characters.' })
   note?: string;
 }
 
@@ -68,10 +68,10 @@ export class SetAvailabilityDto {
     type: [AvailabilitySlotDto],
     maxItems: 56,
   })
-  @IsArray({ message: 'Danh sách khung giờ rảnh phải là một mảng.' })
+  @IsArray({ message: 'Available time slots list must be an array.' })
   @ArrayMaxSize(56, {
     message:
-      'Hội viên chỉ được thiết lập tối đa 56 slot rảnh trong tuần (7 ngày x 8 slot chuẩn).',
+      'Members can configure a maximum of 56 available slots per week (7 days x 8 standard slots).',
   })
   @ValidateNested({ each: true })
   @Type(() => AvailabilitySlotDto)

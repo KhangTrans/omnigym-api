@@ -154,7 +154,7 @@ export class CustomersService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách khách hàng thành công.',
+      message: 'Customer list retrieved successfully.',
       data,
       meta: {
         total,
@@ -186,7 +186,7 @@ export class CustomersService {
     // 1. Kiểm tra EX-02: Self-Lock Prevention
     if (targetId === currentAdminId) {
       throw new BadRequestException(
-        'Bạn không thể tự khóa tài khoản quản trị viên của chính mình.',
+        'You cannot lock your own administrative account.',
       );
     }
 
@@ -206,7 +206,7 @@ export class CustomersService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Không tìm thấy tài khoản khách hàng với mã định danh "${targetId}".`,
+        `Customer account not found with ID \"${targetId}\".`,
       );
     }
 
@@ -261,7 +261,7 @@ export class CustomersService {
 
     return {
       statusCode: 200,
-      message: `${actionText} tài khoản khách hàng thành công.`,
+      message: `Customer account ${actionText} successfully.`,
       data: {
         id: customer.id,
         fullName: customer.fullName,
@@ -292,7 +292,7 @@ export class CustomersService {
 
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin tài khoản khách hàng để ghi nhận khảo sát.',
+        'Customer account not found for survey recording.',
       );
     }
 
@@ -372,7 +372,7 @@ export class CustomersService {
 
     return {
       success: true,
-      message: 'Đã ghi nhận khảo sát thể trạng ban đầu thành công.',
+      message: 'Initial health assessment submitted successfully.',
       submittedAt: now,
       data: payload,
     };
@@ -400,7 +400,7 @@ export class CustomersService {
 
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin tài khoản khách hàng.',
+        'Customer account information not found.',
       );
     }
 
@@ -417,7 +417,7 @@ export class CustomersService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất dữ liệu khảo sát thể trạng thành công.',
+      message: 'Health assessment data retrieved successfully.',
       data: {
         customerId: customer.id,
         fullName: customer.fullName,

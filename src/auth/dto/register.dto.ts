@@ -8,24 +8,24 @@ import {
 } from 'class-validator';
 
 export class RegisterDto {
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ.' })
-  @IsNotEmpty({ message: 'Email không được để trống.' })
+  @IsEmail({}, { message: 'Invalid email format.' })
+  @IsNotEmpty({ message: 'Email cannot be empty.' })
   email: string;
 
-  @IsString({ message: 'Mật khẩu phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Mật khẩu không được để trống.' })
-  @MinLength(6, { message: 'Mật khẩu phải có ít nhất 6 ký tự.' })
+  @IsString({ message: 'Password must be a string.' })
+  @IsNotEmpty({ message: 'Password cannot be empty.' })
+  @MinLength(6, { message: 'Password must be at least 6 characters long.' })
   password: string;
 
-  @IsString({ message: 'Họ và tên phải là chuỗi ký tự.' })
+  @IsString({ message: 'Full name must be a string.' })
   @IsOptional()
   fullName?: string;
 
-  @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Số điện thoại không được để trống.' })
+  @IsString({ message: 'Phone number must be a string.' })
+  @IsNotEmpty({ message: 'Phone number cannot be empty.' })
   @Matches(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, {
     message:
-      'Số điện thoại không hợp lệ (Ví dụ: 0912345678 hoặc +84912345678).',
+      'Invalid phone number (e.g. 0912345678 or +84912345678).',
   })
   phoneNumber?: string;
 }

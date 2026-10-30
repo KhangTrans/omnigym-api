@@ -6,8 +6,8 @@ export class CheckoutMembershipDto {
     description: 'Mã định danh UUID của gói thẻ hội viên hoặc gói PT',
     example: 'd9b2d63d-a232-47f6-b7b5-24dbadbe22a0',
   })
-  @IsNotEmpty({ message: 'Vui lòng cung cấp mã gói tập' })
-  @IsUUID('all', { message: 'Mã gói tập phải là chuỗi UUID hợp lệ' })
+  @IsNotEmpty({ message: 'Please provide package ID.' })
+  @IsUUID('all', { message: 'Package ID must be a valid UUID.' })
   packageId: string;
 
   @ApiPropertyOptional({
@@ -16,7 +16,7 @@ export class CheckoutMembershipDto {
     example: 'e81a3d92-12f4-411a-8f12-921381298a01',
   })
   @IsOptional()
-  @IsUUID('all', { message: 'Mã huấn luyện viên phải là chuỗi UUID hợp lệ' })
+  @IsUUID('all', { message: 'Trainer ID must be a valid UUID.' })
   trainerId?: string;
 
   @ApiPropertyOptional({

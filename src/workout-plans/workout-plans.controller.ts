@@ -176,7 +176,7 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin hội viên.',
+    description: 'Member information not found.',
   })
   async getMyTrainingCalendar(
     @CurrentUser('sub') userId: string,
@@ -484,7 +484,7 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy học viên tương ứng.',
+    description: 'Member not found.',
   })
   async getCustomerTrainingCalendar(
     @CurrentUser('sub') trainerId: string,

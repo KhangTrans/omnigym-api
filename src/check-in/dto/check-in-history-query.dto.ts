@@ -14,8 +14,8 @@ export class CheckInHistoryQueryDto {
   @ApiPropertyOptional({ description: 'Trang hiện tại', default: 1 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'page phải là số nguyên' })
-  @Min(1, { message: 'page tối thiểu là 1' })
+  @IsInt({ message: 'page must be an integer.' })
+  @Min(1, { message: 'page minimum is 1.' })
   page?: number = 1;
 
   @ApiPropertyOptional({
@@ -24,16 +24,16 @@ export class CheckInHistoryQueryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'limit phải là số nguyên' })
-  @Min(1, { message: 'limit tối thiểu là 1' })
-  @Max(100, { message: 'limit tối đa là 100' })
+  @IsInt({ message: 'limit must be an integer.' })
+  @Min(1, { message: 'limit minimum is 1.' })
+  @Max(100, { message: 'limit maximum is 100.' })
   limit?: number = 10;
 
   @ApiPropertyOptional({ description: 'Ngày bắt đầu lọc (YYYY-MM-DD)' })
   @IsOptional()
   @IsDateString(
     {},
-    { message: 'startDate phải có định dạng ngày hợp lệ (YYYY-MM-DD)' },
+    { message: 'startDate must be in valid date format (YYYY-MM-DD).' },
   )
   startDate?: string;
 
@@ -41,7 +41,7 @@ export class CheckInHistoryQueryDto {
   @IsOptional()
   @IsDateString(
     {},
-    { message: 'endDate phải có định dạng ngày hợp lệ (YYYY-MM-DD)' },
+    { message: 'endDate must be in valid date format (YYYY-MM-DD).' },
   )
   endDate?: string;
 
@@ -51,7 +51,7 @@ export class CheckInHistoryQueryDto {
   })
   @IsOptional()
   @IsIn(['QR', 'FACE', 'MANUAL', 'ALL'], {
-    message: 'method phải là một trong các giá trị: QR, FACE, MANUAL, ALL',
+    message: 'method must be one of: QR, FACE, MANUAL, ALL.',
   })
   method?: string;
 
@@ -61,7 +61,7 @@ export class CheckInHistoryQueryDto {
   })
   @IsOptional()
   @IsIn(['SUCCESS', 'EXPIRED', 'ALL'], {
-    message: 'status phải là một trong các giá trị: SUCCESS, EXPIRED, ALL',
+    message: 'status must be one of: SUCCESS, EXPIRED, ALL.',
   })
   status?: string;
 

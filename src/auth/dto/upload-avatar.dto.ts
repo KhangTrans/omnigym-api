@@ -7,7 +7,7 @@ export class UploadAvatarDto {
       'Dữ liệu ảnh đại diện (Chuỗi Data URI Base64: data:image/jpeg;base64,... hoặc URL)',
     example: 'data:image/jpeg;base64,/9j/4AAQSkZJRg...',
   })
-  @IsNotEmpty({ message: 'Dữ liệu ảnh đại diện không được để trống.' })
-  @IsString({ message: 'Dữ liệu ảnh đại diện phải là chuỗi ký tự.' })
+  @IsNotEmpty({ message: 'Avatar image data cannot be empty.' })
+  @IsString({ message: 'Avatar image data must be a string.' })
   avatar: string;
 }

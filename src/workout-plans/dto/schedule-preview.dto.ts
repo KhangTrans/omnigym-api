@@ -11,7 +11,7 @@ export class PlanSchedulePreviewQueryDto {
     description: "Mã định danh học viên (UUID)",
     example: "c4e4708e-ff61-46df-9a25-83fae6ea3656",
   })
-  @IsNotEmpty({ message: "customerId không được để trống" })
+  @IsNotEmpty({ message: "customerId cannot be empty." })
   @IsString()
   customerId: string;
 
@@ -20,7 +20,7 @@ export class PlanSchedulePreviewQueryDto {
     example: "2026-10-19",
   })
   @IsOptional()
-  @IsDateString({}, { message: "startDate phải có định dạng YYYY-MM-DD" })
+  @IsDateString({}, { message: "startDate must be in YYYY-MM-DD format." })
   startDate?: string;
 
   @ApiPropertyOptional({

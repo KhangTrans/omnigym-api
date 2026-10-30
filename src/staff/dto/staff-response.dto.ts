@@ -125,7 +125,7 @@ export class StaffListResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Truy xuất danh sách nhân viên quầy thành công.',
+    example: 'Staff list retrieved successfully.',
   })
   message: string;
 
@@ -147,10 +147,10 @@ export class CreateStaffResponseDto {
   statusCode: number = 201;
 
   @ApiProperty({
-    description: 'Thông báo kết quả',
-    example: 'Tạo tài khoản nhân viên quầy thành công.',
+    description: 'Result message',
+    example: 'Staff account created successfully.',
   })
-  message: string = 'Tạo tài khoản nhân viên quầy thành công.';
+  message: string = 'Staff account created successfully.';
 
   @ApiProperty({
     type: StaffListItemDto,
@@ -165,9 +165,9 @@ export class UpdateStaffResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Cập nhật thông tin nhân viên thành công.',
+    example: 'Staff updated successfully.',
   })
-  message: string = 'Cập nhật thông tin nhân viên thành công.';
+  message: string = 'Staff updated successfully.';
 
   @ApiProperty({
     type: StaffListItemDto,
@@ -182,9 +182,9 @@ export class StaffDetailResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Truy xuất thông tin chi tiết nhân viên thành công.',
+    example: 'Staff details retrieved successfully.',
   })
-  message: string = 'Truy xuất thông tin chi tiết nhân viên thành công.';
+  message: string = 'Staff details retrieved successfully.';
 
   @ApiProperty({
     type: StaffListItemDto,

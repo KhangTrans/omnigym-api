@@ -21,7 +21,7 @@ export class JwtAuthGuard implements CanActivate {
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException(
-        'Bạn chưa đăng nhập hoặc thiếu token xác thực (Authorization header).',
+        'Authentication token is missing or not provided.',
       );
     }
 
@@ -35,7 +35,7 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     } catch {
       throw new UnauthorizedException(
-        'Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+        'Session expired or token is invalid. Please sign in again.',
       );
     }
   }

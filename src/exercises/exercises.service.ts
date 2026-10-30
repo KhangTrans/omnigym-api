@@ -47,7 +47,7 @@ export class ExercisesService {
         `[UC-45.6] Tên bài tập "${trimmedName}" đã tồn tại trong kho bài tập chung.`,
       );
       throw new ConflictException(
-        'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống',
+        'Exercise name already exists in the system exercise library.',
       );
     }
 
@@ -98,7 +98,7 @@ export class ExercisesService {
         `[UC-45.3] Trainer ${trainerAccountId} đã có bài tập tùy chỉnh mang tên "${trimmedName}".`,
       );
       throw new ConflictException(
-        'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+        'You already have a custom exercise with this name in your personal catalog.',
       );
     }
 
@@ -132,7 +132,7 @@ export class ExercisesService {
     mimeType?: string,
   ): Promise<{ videoUrl: string }> {
     if (!fileData) {
-      throw new BadRequestException('Dữ liệu video không được để trống.');
+      throw new BadRequestException('Video data cannot be empty.');
     }
 
     this.logger.log(
@@ -263,7 +263,7 @@ export class ExercisesService {
 
     if (!exercise) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+        'Exercise not found in the system exercise library.',
       );
     }
 
@@ -274,7 +274,7 @@ export class ExercisesService {
 
       if (userRole !== Role.TRAINER || exercise.acc_id !== currentUserId) {
         throw new NotFoundException(
-          'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+          'Exercise not found in the system exercise library.',
         );
       }
     }
@@ -303,7 +303,7 @@ export class ExercisesService {
         `[UC-45.7] Không tìm thấy bài tập cần cập nhật với ID: ${id}`,
       );
       throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
+        'Exercise to update not found.',
       );
     }
 
@@ -329,7 +329,7 @@ export class ExercisesService {
             `[UC-45.7] Tên bài tập "${trimmedName}" bị trùng lặp với bài tập khác (${duplicateExercise.id}).`,
           );
           throw new ConflictException(
-            'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
+            'Exercise name already exists in the system exercise library..',
           );
         }
       }
@@ -396,7 +396,7 @@ export class ExercisesService {
 
     if (!existingExercise) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
+        'Exercise to update not found.',
       );
     }
 
@@ -406,7 +406,7 @@ export class ExercisesService {
       existingExercise.acc_id !== trainerAccountId
     ) {
       throw new ForbiddenException(
-        'Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.',
+        'You can only edit custom exercises that you created.',
       );
     }
 
@@ -429,7 +429,7 @@ export class ExercisesService {
 
       if (duplicateExercise) {
         throw new ConflictException(
-          'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+          'You already have another custom exercise with this name in your personal catalog.',
         );
       }
     }
@@ -455,7 +455,7 @@ export class ExercisesService {
     });
 
     if (!existingExercise) {
-      throw new NotFoundException('Không tìm thấy thông tin bài tập cần xóa.');
+      throw new NotFoundException('Exercise to delete not found.');
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
@@ -464,7 +464,7 @@ export class ExercisesService {
       existingExercise.acc_id !== trainerAccountId
     ) {
       throw new ForbiddenException(
-        'Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.',
+        'You can only delete custom exercises that you created.',
       );
     }
 
@@ -475,7 +475,7 @@ export class ExercisesService {
 
     if (activeUsageCount > 0) {
       throw new BadRequestException(
-        'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+        'Cannot delete this exercise because it is currently used in active workout plans.',
       );
     }
 
@@ -489,7 +489,7 @@ export class ExercisesService {
     );
 
     return {
-      message: 'Xóa bài tập tùy chỉnh thành công.',
+      message: 'Custom exercise deleted successfully.',
     };
   }
 }

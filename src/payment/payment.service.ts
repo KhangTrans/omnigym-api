@@ -187,7 +187,7 @@ export class PaymentService {
   async checkoutMembership(userId: string, dto: CheckoutMembershipDto) {
     if (!this.payos) {
       throw new InternalServerErrorException(
-        'Hệ thống thanh toán PayOS chưa được kích hoạt hoặc thiếu khóa cấu hình',
+        'PayOS payment gateway is not activated or configuration keys are missing.',
       );
     }
 
@@ -197,11 +197,11 @@ export class PaymentService {
     });
 
     if (!pkg) {
-      throw new NotFoundException('Không tìm thấy gói tập được yêu cầu');
+      throw new NotFoundException('Requested package not found.');
     }
 
     if (!pkg.isActive) {
-      throw new BadRequestException('Gói tập này hiện đang ngừng mở bán');
+      throw new BadRequestException('This package is currently not available for purchase.');
     }
 
     // 1.0 Kiểm tra giới hạn số lượng gói tối đa (BR-025, BR-105): Tối đa 2 gói còn hiệu lực
@@ -219,7 +219,7 @@ export class PaymentService {
 
       if (activeMembershipCount >= 2) {
         throw new BadRequestException(
-          'Bạn đang sở hữu tối đa 2 gói thẻ hội viên còn hiệu lực (bao gồm 1 gói đang sử dụng và 1 gói gia hạn nối tiếp theo quy định của phòng gym). Vui lòng sử dụng hết hạn thẻ trước khi mua thêm.',
+          'You currently hold 2 active membership packages (including 1 in-use package and 1 continuous renewal). Please complete your current packages before purchasing additional ones.',
         );
       }
     }
@@ -242,12 +242,12 @@ export class PaymentService {
 
       if (activePtPackagesCount >= 2) {
         throw new BadRequestException(
-          'Bạn đang sở hữu tối đa 2 gói tập PT còn hiệu lực (bao gồm 1 gói đang tập và 1 gói gia hạn nối tiếp). Vui lòng hoàn thành các buổi tập hiện tại trước khi đăng ký mua thêm gói mới.',
+          'You currently hold 2 active PT packages (including 1 in-use package and 1 continuous renewal). Please complete your current sessions before purchasing additional packages.',
         );
       }
       if (!dto.trainerId) {
         throw new BadRequestException(
-          'Vui lòng chọn huấn luyện viên cho gói tập PT.',
+          'Please select a trainer for the PT package.',
         );
       }
 
@@ -262,7 +262,7 @@ export class PaymentService {
         trainer.accounts?.status !== 'ACTIVE'
       ) {
         throw new NotFoundException(
-          'Huấn luyện viên chỉ định không khả dụng hoặc đã ngừng hoạt động.',
+          'Designated trainer is unavailable or inactive.',
         );
       }
 
@@ -273,7 +273,7 @@ export class PaymentService {
         pkg.trainerTier !== trainer.trainerTier
       ) {
         throw new BadRequestException(
-          `Gói tập này chỉ áp dụng cho Huấn luyện viên cấp bậc ${pkg.trainerTier}. Huấn luyện viên ${trainer.fullName} hiện là ${trainer.trainerTier}.`,
+          `This package only applies to trainer tier ${pkg.trainerTier}. Trainer ${trainer.fullName} is currently ${trainer.trainerTier}.`,
         );
       }
 
@@ -297,7 +297,7 @@ export class PaymentService {
 
       if (activeClientsCount >= maxClients) {
         throw new BadRequestException(
-          `Huấn luyện viên ${trainer.fullName} hiện đã đạt giới hạn tối đa ${maxClients} học viên, vui lòng chọn Huấn luyện viên khác.`,
+          `Trainer ${trainer.fullName} has reached the maximum client capacity of ${maxClients} members. Please choose another trainer.`,
         );
       }
 
@@ -326,7 +326,7 @@ export class PaymentService {
         const currentTrainerName =
           existingActivePt.trainers?.fullName || 'Huấn luyện viên khác';
         throw new BadRequestException(
-          `Bạn hiện đang có gói tập PT 1-kèm-1 còn hiệu lực với HLV ${currentTrainerName}. Theo quy định, mỗi học viên chỉ tập với 1 Huấn luyện viên tại một thời điểm. Vui lòng hoàn thành gói tập hiện tại trước khi đăng ký Huấn luyện viên mới.`,
+          `You currently have an active 1-on-1 PT package with trainer ${currentTrainerName}. Under gym policy, each member may only train with 1 trainer at a time. Please complete your current package before registering with a new trainer.`,
         );
       }
 
@@ -343,7 +343,7 @@ export class PaymentService {
         where: { id: userId },
       });
       if (!account) {
-        throw new NotFoundException('Tài khoản người dùng không tồn tại');
+        throw new NotFoundException('User account not found.');
       }
 
       customer = await this.prisma.customer.create({
@@ -364,7 +364,7 @@ export class PaymentService {
     const priceNum = Math.round(Number(pkg.price));
     if (priceNum <= 0) {
       throw new BadRequestException(
-        'Giá gói tập không hợp lệ để thanh toán trực tuyến',
+        'Invalid package price for online checkout.',
       );
     }
 
@@ -450,7 +450,7 @@ export class PaymentService {
 
       return {
         statusCode: 201,
-        message: 'Tạo liên kết thanh toán PayOS thành công',
+        message: 'PayOS payment link created successfully',
         data: {
           checkoutUrl: paymentLink.checkoutUrl,
           orderCode,
@@ -472,7 +472,7 @@ export class PaymentService {
         data: { status: customer_package_status_enum.CANCELLED },
       });
       throw new BadRequestException(
-        `Không thể tạo giao dịch với PayOS: ${error?.message || 'Lỗi cổng thanh toán'}`,
+        `Unable to create PayOS transaction: ${error?.message || 'Payment gateway error'}`,
       );
     }
   }
@@ -483,7 +483,7 @@ export class PaymentService {
   async handleWebhook(body: any) {
     if (!this.payos) {
       throw new InternalServerErrorException(
-        'PayOS service chưa được khởi tạo',
+        'PayOS service is not initialized.',
       );
     }
 
@@ -503,7 +503,7 @@ export class PaymentService {
     } catch (error: any) {
       this.logger.error(`Xác thực chữ ký Webhook thất bại: ${error?.message}`);
       throw new BadRequestException(
-        'Chữ ký Webhook không hợp lệ hoặc dữ liệu bị chỉnh sửa',
+        'Invalid webhook signature or data tampering detected.',
       );
     }
   }
@@ -604,14 +604,14 @@ export class PaymentService {
 
     if (!transaction) {
       throw new NotFoundException(
-        `Không tìm thấy đơn hàng với mã ${orderCode}`,
+        `Order not found with code: ${orderCode}`,
       );
     }
 
     if (transaction.status === payment_status_enum.PAID) {
       return {
         statusCode: 200,
-        message: 'Đơn hàng đã được thanh toán thành công',
+        message: 'Order paid successfully',
         data: {
           orderCode,
           status: 'PAID',
@@ -651,7 +651,7 @@ export class PaymentService {
 
           return {
             statusCode: 200,
-            message: 'Đơn hàng đã được thanh toán thành công',
+            message: 'Order paid successfully',
             data: {
               orderCode,
               status: 'PAID',
@@ -681,7 +681,7 @@ export class PaymentService {
 
           return {
             statusCode: 200,
-            message: 'Đơn hàng đã bị hủy',
+            message: 'Order cancelled',
             data: {
               orderCode,
               status: 'CANCELLED',
@@ -696,7 +696,7 @@ export class PaymentService {
 
     return {
       statusCode: 200,
-      message: 'Đơn hàng đang chờ thanh toán',
+      message: 'Order pending payment',
       data: {
         orderCode,
         status: transaction.status,
@@ -1010,7 +1010,7 @@ export class PaymentService {
 
     return {
       statusCode: 200,
-      message: 'Tra cứu danh sách gói dịch vụ đã mua thành công',
+      message: 'Purchased packages retrieved successfully',
       data: {
         packages: items,
         summary,
@@ -1220,7 +1220,7 @@ export class PaymentService {
     const trimmedId = idOrInvoiceCode?.trim();
     if (!trimmedId) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+        'Requested payment invoice not found.',
       );
     }
 
@@ -1267,7 +1267,7 @@ export class PaymentService {
 
     if (!transaction) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+        'Requested payment invoice not found.',
       );
     }
 
@@ -1371,24 +1371,24 @@ export class PaymentService {
       case TimeRangePreset.CUSTOM:
         if (!query.startDate) {
           throw new BadRequestException(
-            'Vui lòng chọn ngày bắt đầu (startDate) khi chọn khoảng thời gian tùy chỉnh.',
+            'Please provide a start date (startDate) when selecting a custom date range.',
           );
         }
         startDate = new Date(query.startDate);
         if (isNaN(startDate.getTime())) {
-          throw new BadRequestException('Ngày bắt đầu không đúng định dạng.');
+          throw new BadRequestException('Start date format is invalid.');
         }
         startDate.setHours(0, 0, 0, 0);
         if (query.endDate) {
           endDate = new Date(query.endDate);
           if (isNaN(endDate.getTime())) {
-            throw new BadRequestException('Ngày kết thúc không đúng định dạng.');
+            throw new BadRequestException('End date format is invalid.');
           }
           endDate.setHours(23, 59, 59, 999);
         }
         if (startDate.getTime() > endDate.getTime()) {
           throw new BadRequestException(
-            'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+            'Start date cannot be after end date..',
           );
         }
         break;
@@ -1925,24 +1925,24 @@ export class PaymentService {
       case TimeRangePreset.CUSTOM:
         if (!query.startDate) {
           throw new BadRequestException(
-            'Vui lòng chọn ngày bắt đầu (startDate) khi chọn khoảng thời gian tùy chỉnh.',
+            'Please provide a start date (startDate) when selecting a custom date range.',
           );
         }
         startDate = new Date(query.startDate);
         if (isNaN(startDate.getTime())) {
-          throw new BadRequestException('Ngày bắt đầu không đúng định dạng.');
+          throw new BadRequestException('Start date format is invalid.');
         }
         startDate.setHours(0, 0, 0, 0);
         if (query.endDate) {
           endDate = new Date(query.endDate);
           if (isNaN(endDate.getTime())) {
-            throw new BadRequestException('Ngày kết thúc không đúng định dạng.');
+            throw new BadRequestException('End date format is invalid.');
           }
           endDate.setHours(23, 59, 59, 999);
         }
         if (startDate.getTime() > endDate.getTime()) {
           throw new BadRequestException(
-            'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
+            'Start date cannot be after end date..',
           );
         }
         break;

@@ -66,7 +66,7 @@ export class CheckInController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy hồ sơ hội viên.',
+    description: 'Member profile not found.',
   })
   async getDynamicQr(
     @CurrentUser('sub') userId: string,

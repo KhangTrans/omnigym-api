@@ -219,7 +219,7 @@ export class PackagesService {
 
     if (existingPackage) {
       throw new BadRequestException(
-        `Tên gói tập '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác`,
+        `Package name '${trimmedName}' already exists in the system. Please choose another name.`,
       );
     }
 
@@ -248,7 +248,7 @@ export class PackagesService {
 
     return {
       statusCode: 201,
-      message: 'Tạo gói thẻ hội viên thành công',
+      message: 'Membership package created successfully',
       data: newPackage,
     };
   }
@@ -314,7 +314,7 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Lấy danh sách gói thẻ hội viên thành công',
+      message: 'Membership package list retrieved successfully',
       data: items,
       pagination: {
         totalItems: totalCount,
@@ -346,7 +346,7 @@ export class PackagesService {
 
     if (!pkg) {
       throw new NotFoundException(
-        `Không tìm thấy gói thẻ hội viên với mã định danh ID: ${id}`,
+        `Membership package not found with ID: ${id}`,
       );
     }
 
@@ -358,7 +358,7 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin chi tiết gói thẻ hội viên thành công.',
+      message: 'Membership package details retrieved successfully.',
       data: {
         ...rest,
         soldCount,
@@ -391,7 +391,7 @@ export class PackagesService {
 
     if (!existingPackage) {
       throw new NotFoundException(
-        `Không tìm thấy gói thẻ hội viên với mã ID: ${id}.`,
+        `Membership package not found with ID: ${id}.`,
       );
     }
 
@@ -402,7 +402,7 @@ export class PackagesService {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
         throw new BadRequestException(
-          'Tên gói thẻ hội viên không được để trống.',
+          'Membership package name cannot be empty.',
         );
       }
 
@@ -420,7 +420,7 @@ export class PackagesService {
 
       if (duplicate) {
         throw new BadRequestException(
-          `Tên gói tập '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác.`,
+          `Package name '${trimmedName}' already exists in the system. Please choose another name.`,
         );
       }
 
@@ -429,14 +429,14 @@ export class PackagesService {
 
     if (dto.price !== undefined) {
       if (Number(dto.price) <= 0) {
-        throw new BadRequestException('Giá gói tập phải lớn hơn 0 VNĐ.');
+        throw new BadRequestException('Package price must be greater than 0 VND.');
       }
       updateData.price = dto.price;
     }
 
     if (dto.durationDays !== undefined) {
       if (Number(dto.durationDays) < 1) {
-        throw new BadRequestException('Thời hạn sử dụng tối thiểu là 1 ngày.');
+        throw new BadRequestException('Package validity must be at least 1 day.');
       }
       updateData.durationDays = dto.durationDays;
     }
@@ -476,7 +476,7 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật gói thẻ hội viên thành công',
+      message: 'Membership package updated successfully',
       data: updatedPackage,
     };
   }
@@ -507,13 +507,13 @@ export class PackagesService {
 
     if (existingPackage) {
       throw new BadRequestException(
-        `Tên gói tập huấn luyện viên '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác.`,
+        `Trainer package name '${trimmedName}' already exists in the system. Please choose another name.`,
       );
     }
 
     if (!dto.totalSessions || dto.totalSessions < 1) {
       throw new BadRequestException(
-        'Gói tập Huấn luyện viên cá nhân bắt buộc phải có số lượng buổi tập lớn hơn hoặc bằng 1.',
+        'Personal training packages must have at least 1 training session.',
       );
     }
 
@@ -544,7 +544,7 @@ export class PackagesService {
 
     return {
       statusCode: 201,
-      message: 'Tạo gói tập huấn luyện viên thành công',
+      message: 'Trainer package created successfully',
       data: newPackage,
     };
   }
@@ -618,7 +618,7 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Lấy danh sách gói tập huấn luyện viên thành công',
+      message: 'Trainer package list retrieved successfully',
       data: items,
       pagination: {
         totalItems: totalCount,
@@ -650,7 +650,7 @@ export class PackagesService {
 
     if (!pkg) {
       throw new NotFoundException(
-        `Không tìm thấy gói tập huấn luyện viên với mã định danh ID: ${id}`,
+        `Trainer package not found with ID: ${id}`,
       );
     }
 
@@ -665,7 +665,7 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin chi tiết gói tập huấn luyện viên thành công.',
+      message: 'Trainer package details retrieved successfully.',
       data: {
         ...rest,
         pricePerSession,
@@ -701,7 +701,7 @@ export class PackagesService {
 
     if (!existingPackage) {
       throw new NotFoundException(
-        `Không tìm thấy gói tập huấn luyện viên với mã ID: ${id}`,
+        `Trainer package not found with ID: ${id}`,
       );
     }
 
@@ -711,7 +711,7 @@ export class PackagesService {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
         throw new BadRequestException(
-          'Tên gói tập huấn luyện viên không được để trống.',
+          'Trainer package name cannot be empty.',
         );
       }
 
@@ -729,7 +729,7 @@ export class PackagesService {
 
       if (duplicate) {
         throw new BadRequestException(
-          `Tên gói tập huấn luyện viên '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác`,
+          `Trainer package name '${trimmedName}' already exists in the system. Please choose another name.`,
         );
       }
 
@@ -739,7 +739,7 @@ export class PackagesService {
     if (dto.price !== undefined) {
       if (Number(dto.price) <= 0) {
         throw new BadRequestException(
-          'Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ',
+          'Trainer package price must be greater than 0 VND.',
         );
       }
       updateData.price = dto.price;
@@ -748,7 +748,7 @@ export class PackagesService {
     if (dto.totalSessions !== undefined) {
       if (Number(dto.totalSessions) < 1) {
         throw new BadRequestException(
-          'Số buổi tập của gói PT tối thiểu phải là 1 buổi',
+          'PT package must have at least 1 session.',
         );
       }
       updateData.totalSessions = dto.totalSessions;
@@ -757,7 +757,7 @@ export class PackagesService {
     if (dto.durationDays !== undefined) {
       if (Number(dto.durationDays) < 1) {
         throw new BadRequestException(
-          'Thời hạn sử dụng gói tối thiểu là 1 ngày',
+          'Package validity must be at least 1 day.',
         );
       }
       updateData.durationDays = dto.durationDays;
@@ -798,7 +798,7 @@ export class PackagesService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật gói tập huấn luyện viên thành công',
+      message: 'Trainer package updated successfully',
       data: updatedPackage,
     };
   }

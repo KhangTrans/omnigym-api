@@ -8,7 +8,7 @@ export class PreCheckCertificateDto {
     example: 'data:image/jpeg;base64,...',
   })
   @IsOptional()
-  @IsString({ message: 'Tệp ảnh dạng base64 phải là chuỗi ký tự.' })
+  @IsString({ message: 'Base64 image file must be a string.' })
   file?: string;
 }
 

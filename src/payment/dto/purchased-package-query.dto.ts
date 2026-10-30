@@ -24,7 +24,7 @@ export class PurchasedPackageQueryDto {
   })
   @IsOptional()
   @IsEnum(PackageFilterType, {
-    message: 'Loại gói tập phải là ALL, MEMBERSHIP hoặc PT',
+    message: 'Package type must be ALL, MEMBERSHIP, or PT.',
   })
   type?: PackageFilterType = PackageFilterType.ALL;
 
@@ -36,7 +36,7 @@ export class PurchasedPackageQueryDto {
   })
   @IsOptional()
   @IsEnum(CustomerPackageFilterStatus, {
-    message: 'Trạng thái phải là ALL, ACTIVE, EXPIRED, PENDING hoặc CANCELLED',
+    message: 'Status must be ALL, ACTIVE, EXPIRED, PENDING, or CANCELLED.',
   })
   status?: CustomerPackageFilterStatus = CustomerPackageFilterStatus.ALL;
 
