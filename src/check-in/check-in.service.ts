@@ -69,7 +69,7 @@ export class CheckInService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên (EX-01)');
+      throw new NotFoundException('Member information not found in the system.');
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
@@ -282,8 +282,12 @@ export class CheckInService {
     });
 
     if (!customer) {
+      const displayCode =
+        extractedCode.length > 20
+          ? `${extractedCode.slice(0, 16)}...`
+          : extractedCode;
       throw new NotFoundException(
-        `Không tìm thấy hội viên với mã hoặc SĐT "${extractedCode}" trong hệ thống (EX-01).`,
+        `Member not found with code or phone "${displayCode}" in the system.`,
       );
     }
 
