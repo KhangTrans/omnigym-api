@@ -1844,7 +1844,7 @@ export class WorkoutPlansService {
 
     if (session.status === session_status_enum.COMPLETED) {
       throw new BadRequestException(
-        'Không thể chỉnh sửa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+        'Không thể chỉnh sửa ca tập đã hoàn thành (COMPLETED) theo quy định.',
       );
     }
 
@@ -2009,7 +2009,7 @@ export class WorkoutPlansService {
     // BR-107: Chỉ được hủy ca tập ở trạng thái SCHEDULED / RESCHEDULED, bảo toàn số buổi, cấm xóa ca COMPLETED
     if (session.status === session_status_enum.COMPLETED) {
       throw new BadRequestException(
-        'Chỉ được hủy ca tập chưa hoàn thành (SCHEDULED/RESCHEDULED), không được xóa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+        'Chỉ được hủy ca tập chưa hoàn thành (SCHEDULED/RESCHEDULED), không được xóa ca tập đã hoàn thành (COMPLETED) theo quy định.',
       );
     }
 

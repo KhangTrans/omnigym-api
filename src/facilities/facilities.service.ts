@@ -121,7 +121,7 @@ export class FacilitiesService {
 
     if (!facility || facility.isDeleted) {
       throw new NotFoundException(
-        `Không tìm thấy thiết bị hoặc cơ sở vật chất với mã ID: ${id} (EX-01)`,
+        `Không tìm thấy thiết bị hoặc cơ sở vật chất với mã ID: ${id}`,
       );
     }
 
@@ -150,7 +150,7 @@ export class FacilitiesService {
       });
       if (existing) {
         throw new BadRequestException(
-          `Mã định danh / Số sê-ri '${serialNumber}' đã tồn tại trong kho thiết bị! Vui lòng nhập mã khác (EX-01: Duplicate Serial Number).`,
+          `Mã định danh / Số sê-ri '${serialNumber}' đã tồn tại trong kho thiết bị! Vui lòng nhập mã khác.`,
         );
       }
     } else {
@@ -230,7 +230,7 @@ export class FacilitiesService {
     return {
       statusCode: 201,
       message:
-        'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công (UC-56.3)',
+        'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công',
       data: newFacility,
     };
   }
@@ -254,7 +254,7 @@ export class FacilitiesService {
 
     if (!existing || existing.isDeleted) {
       throw new NotFoundException(
-        `Không tìm thấy thiết bị hoặc cơ sở vật chất để cập nhật (EX-02: Asset Not Found)`,
+        `Không tìm thấy thiết bị hoặc cơ sở vật chất để cập nhật`,
       );
     }
 
@@ -272,7 +272,7 @@ export class FacilitiesService {
       });
       if (duplicate) {
         throw new BadRequestException(
-          `Số sê-ri '${dto.serialNumber}' đã thuộc về một thiết bị khác! (EX-01: Duplicate Serial Number)`,
+          `Số sê-ri '${dto.serialNumber}' đã thuộc về một thiết bị khác!`,
         );
       }
     }
@@ -350,7 +350,7 @@ export class FacilitiesService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin và trạng thái thiết bị thành công (UC-56.4)',
+      message: 'Cập nhật thông tin và trạng thái thiết bị thành công',
       data: updated,
     };
   }
@@ -368,7 +368,7 @@ export class FacilitiesService {
 
     if (!existing || existing.isDeleted) {
       throw new NotFoundException(
-        `Thiết bị không tồn tại hoặc đã bị xóa trước đó (EX-02: Equipment Not Found)`,
+        `Thiết bị không tồn tại hoặc đã bị xóa trước đó`,
       );
     }
 
@@ -389,7 +389,7 @@ export class FacilitiesService {
 
     return {
       statusCode: 200,
-      message: `Đã xóa thiết bị '${existing.name}' khỏi danh sách hoạt động thành công (Lưu trữ lịch sử an toàn - UC-56.2).`,
+      message: `Đã xóa thiết bị '${existing.name}' khỏi danh sách hoạt động thành công (Lưu trữ lịch sử an toàn).`,
       data: { id: updated.id, name: updated.name },
     };
   }

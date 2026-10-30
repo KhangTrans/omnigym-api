@@ -181,7 +181,7 @@ export class RegisterTrainerDto {
   @IsArray({ message: 'Danh sách chứng chỉ phải là một mảng.' })
   @ArrayMinSize(1, {
     message:
-      'BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.',
+      'Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.',
   })
   @ValidateNested({ each: true })
   @Type(() => CreateTrainerCertificateDto)

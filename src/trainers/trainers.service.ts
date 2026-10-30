@@ -184,7 +184,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' hoặc HLV đã ngừng hoạt động (EX-01).`,
+        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' hoặc HLV đã ngừng hoạt động.`,
       );
     }
 
@@ -474,7 +474,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' trong hệ thống (EX-01).`,
+        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' trong hệ thống.`,
       );
     }
 
@@ -573,23 +573,22 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống.',
       );
     }
 
-    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa (EX-02)
+    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa
     if (trainer.approval_status !== trainer_status_enum.PENDING) {
       throw new BadRequestException(
-        `Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: ${trainer.approval_status} (EX-02).`,
+        `Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: ${trainer.approval_status}.`,
       );
     }
 
     // 3. Xử lý theo từng quyết định (APPROVED hoặc REJECTED)
     if (dto.status === 'REJECTED') {
-      // EX-03: Bắt buộc phải có lý do từ chối
       if (!dto.reason || !dto.reason.trim()) {
         throw new BadRequestException(
-          'Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên (EX-03).',
+          'Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên.',
         );
       }
 
@@ -642,7 +641,7 @@ export class TrainersService {
       // BR-013: Bắt buộc phải có ít nhất 1 chứng chỉ thể hình đính kèm
       if (!trainer.certificates || trainer.certificates.length === 0) {
         throw new BadRequestException(
-          'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt (BR-013).',
+          'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt.',
         );
       }
 
@@ -917,7 +916,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống.',
       );
     }
 
@@ -1546,7 +1545,7 @@ export class TrainersService {
     // 3. Kiểm tra số lượng chứng chỉ (BR-013)
     if (!dto.certificates || dto.certificates.length === 0) {
       throw new BadRequestException(
-        'BR-013: Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
+        'Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
       );
     }
 
@@ -1857,12 +1856,12 @@ export class TrainersService {
     });
 
     if (!cert) {
-      throw new NotFoundException('Không tìm thấy chứng chỉ yêu cầu (EX-01).');
+      throw new NotFoundException('Không tìm thấy chứng chỉ yêu cầu.');
     }
 
     if (cert.trainerId !== userId) {
       throw new ForbiddenException(
-        'Bạn không có quyền truy cập thông tin chứng chỉ này (EX-02).',
+        'Bạn không có quyền truy cập thông tin chứng chỉ này.',
       );
     }
 
@@ -2882,11 +2881,11 @@ export class TrainersService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Không tìm thấy thông tin học viên với mã '${customerId}' (EX-01).`,
+        `Không tìm thấy thông tin học viên với mã '${customerId}'.`,
       );
     }
 
-    // 3. BR-101: Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
+    // 3. Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
         trn_id: trainer.id,
@@ -2906,7 +2905,7 @@ export class TrainersService {
 
     if (!assignedPackage) {
       throw new ForbiddenException(
-        'Bạn không được phân công hướng dẫn học viên này (BR-101).',
+        'Bạn không được phân công hướng dẫn học viên này.',
       );
     }
 

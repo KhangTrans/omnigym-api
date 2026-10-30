@@ -354,7 +354,7 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01).');
+      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống.');
     }
 
     const currentPackage = review.customers?.customer_packages?.[0];
@@ -407,12 +407,12 @@ export class GymInfoService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống (EX-01).');
+      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống.');
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
       throw new ForbiddenException(
-        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ (EX-02).',
+        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ.',
       );
     }
 

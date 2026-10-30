@@ -507,14 +507,13 @@ export class PackagesService {
 
     if (existingPackage) {
       throw new BadRequestException(
-        `Tên gói tập huấn luyện viên '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác (EX-01: Duplicate Package Name).`,
+        `Tên gói tập huấn luyện viên '${trimmedName}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác.`,
       );
     }
 
-    // EX-02: Kiểm tra số buổi bắt buộc >= 1 đối với gói PT (BR-026)
     if (!dto.totalSessions || dto.totalSessions < 1) {
       throw new BadRequestException(
-        'Gói tập Huấn luyện viên cá nhân bắt buộc phải có số lượng buổi tập lớn hơn hoặc bằng 1 (EX-02: Invalid Session Count).',
+        'Gói tập Huấn luyện viên cá nhân bắt buộc phải có số lượng buổi tập lớn hơn hoặc bằng 1.',
       );
     }
 

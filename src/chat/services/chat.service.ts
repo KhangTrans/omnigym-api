@@ -61,7 +61,7 @@ export class ChatService {
       return this.getTrainerConversations(userId);
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ Khách hàng và Huấn luyện viên mới có quyền truy cập cổng chat.',
+        'Quyền riêng tư: Chỉ Khách hàng và Huấn luyện viên mới có quyền truy cập cổng chat.',
       );
     }
   }
@@ -323,7 +323,7 @@ export class ChatService {
       };
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ có người tham gia cuộc trò chuyện mới có quyền xem tin nhắn.',
+        'Quyền riêng tư: Chỉ có người tham gia cuộc trò chuyện mới có quyền xem tin nhắn.',
       );
     }
 
@@ -421,7 +421,7 @@ export class ChatService {
       }
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ Khách hàng và Huấn luyện viên mới có quyền gửi tin nhắn.',
+        'Quyền riêng tư: Chỉ Khách hàng và Huấn luyện viên mới có quyền gửi tin nhắn.',
       );
     }
 

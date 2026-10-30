@@ -219,7 +219,7 @@ export class PaymentService {
 
       if (activeMembershipCount >= 2) {
         throw new BadRequestException(
-          'Bạn đang sở hữu tối đa 2 gói thẻ hội viên còn hiệu lực (bao gồm 1 gói đang sử dụng và 1 gói gia hạn nối tiếp theo quy định BR-025). Vui lòng sử dụng hết hạn thẻ trước khi mua thêm.',
+          'Bạn đang sở hữu tối đa 2 gói thẻ hội viên còn hiệu lực (bao gồm 1 gói đang sử dụng và 1 gói gia hạn nối tiếp theo quy định của phòng gym). Vui lòng sử dụng hết hạn thẻ trước khi mua thêm.',
         );
       }
     }
