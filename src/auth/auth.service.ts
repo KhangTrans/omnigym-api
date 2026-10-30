@@ -204,7 +204,7 @@ export class AuthService {
 
       if (!isInternalUser) {
         throw new ForbiddenException(
-          'Tài khoản của bạn là tài khoản Hội viên, không có quyền truy cập Cổng nội bộ. Vui lòng đăng nhập tại Cổng Khách hàng.',
+          'Your account is a Member account and cannot access the internal operations portal. Please sign in via the Member Portal.',
         );
       }
     }
