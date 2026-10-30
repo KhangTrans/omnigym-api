@@ -193,4 +193,16 @@ describe('AuthService (UC-13.1 - Credentials Login & Gate Control)', () => {
       }),
     ).rejects.toThrow(UnauthorizedException);
   });
+
+  it('TC-AUTH-07: Chặn tài khoản Staff/Trainer/Admin/Manager khi cố tình đăng nhập tại cổng CLIENT (403 Forbidden)', async () => {
+    mockPrisma.account.findFirst.mockResolvedValue(mockStaffAccount);
+
+    await expect(
+      service.login({
+        email: 'staff@omnigym.vn',
+        password: 'Password123!',
+        portal: 'CLIENT',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
 });

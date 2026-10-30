@@ -190,21 +190,27 @@ export class AuthService {
     const userInfo = this.extractAccountInfo(account);
 
     // 4. Kiểm soát phân hệ cổng đăng nhập (Gate Enforcement)
-    if (portal === 'INTERNAL') {
-      const isInternalUser = Boolean(
-        account.system_admins ||
-        account.managers ||
-        account.staff ||
-        account.trainers ||
-        userInfo.role === Role.SYSTEM_ADMIN ||
-        userInfo.role === Role.MANAGER ||
-        userInfo.role === Role.STAFF ||
-        userInfo.role === Role.TRAINER
-      );
+    const isInternalUser = Boolean(
+      account.system_admins ||
+      account.managers ||
+      account.staff ||
+      account.trainers ||
+      userInfo.role === Role.SYSTEM_ADMIN ||
+      userInfo.role === Role.MANAGER ||
+      userInfo.role === Role.STAFF ||
+      userInfo.role === Role.TRAINER
+    );
 
+    if (portal === 'INTERNAL') {
       if (!isInternalUser) {
         throw new ForbiddenException(
           'Your account is a Member account and cannot access the internal operations portal. Please sign in via the Member Portal.',
+        );
+      }
+    } else if (portal === 'CLIENT') {
+      if (isInternalUser) {
+        throw new ForbiddenException(
+          'This portal is for Gym Members only. Staff, Trainers, Managers, and Administrators must sign in through the Operations Portal.',
         );
       }
     }
@@ -372,6 +378,24 @@ export class AuthService {
     }
 
     const userInfo = this.extractAccountInfo(account);
+
+    // Google Login trên Cổng Khách hàng: Chặn nhân viên/quản lý/HLV nội bộ
+    const isGoogleInternalUser = Boolean(
+      account?.system_admins ||
+      account?.managers ||
+      account?.staff ||
+      account?.trainers ||
+      userInfo.role === Role.SYSTEM_ADMIN ||
+      userInfo.role === Role.MANAGER ||
+      userInfo.role === Role.STAFF ||
+      userInfo.role === Role.TRAINER
+    );
+
+    if (isGoogleInternalUser) {
+      throw new ForbiddenException(
+        'This portal is for Gym Members only. Staff, Trainers, Managers, and Administrators must sign in through the Operations Portal.',
+      );
+    }
 
     // 4. Tạo cặp JWT Token (Access Token + Refresh Token)
     const jwtPayload: JwtPayload = {
