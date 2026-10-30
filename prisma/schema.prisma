@@ -82,6 +82,7 @@ model Trainer {
   accounts          Account              @relation(fields: [id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   workoutPlans      WorkoutPlan[]
   workout_sessions  WorkoutSession[]
+  nutrition_plans   NutritionPlan[]
 
   @@index([approval_status], map: "idx_trainers_status")
   @@map("trainers")
@@ -105,6 +106,8 @@ model Customer {
   trainerReviews         TrainerReview[]
   workout_plans          WorkoutPlan[]
   workout_sessions       WorkoutSession[]
+  nutrition_plans        NutritionPlan[]
+  healthSurvey           CustomerHealthSurvey?
 
   @@index([customerCode], map: "idx_customers_code")
   @@map("customers")
@@ -704,4 +707,48 @@ model GymInformation {
   updater         Account? @relation(fields: [updatedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@map("gym_information")
+}
+
+
+model NutritionPlan {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @map("nplan_id") @db.Uuid
+  customerId     String           @map("cus_id") @db.Uuid
+  trainerId      String           @map("trn_id") @db.Uuid
+  planName       String           @map("plan_name") @db.VarChar(150)
+  dailyCalories  Int              @map("daily_calories")
+  waterLiters    Decimal?         @default(2.5) @map("water_liters") @db.Decimal(3, 1)
+  meals          Json?            @map("meals")
+  notes          String?          @db.Text
+  status         plan_status_enum @default(ACTIVE)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer       Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_nutrition_plans_cus_id")
+  trainer        Trainer          @relation(fields: [trainerId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_nutrition_plans_trn_id")
+
+  @@index([customerId], map: "idx_nutrition_plans_cus_id")
+  @@index([trainerId], map: "idx_nutrition_plans_trn_id")
+  @@index([status], map: "idx_nutrition_plans_status")
+  @@map("nutrition_plans")
+}
+
+model CustomerHealthSurvey {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @map("survey_id") @db.Uuid
+  customerId         String    @unique @map("cus_id") @db.Uuid
+  fitnessGoal        String?   @map("fitness_goal") @db.VarChar(100)
+  dietaryPreference  String?   @map("dietary_preference") @db.VarChar(100)
+  allergies          String[]  @default([]) @map("allergies")
+  allergiesOther     String?   @map("allergies_other") @db.VarChar(255)
+  mealsPerDay        Int?      @default(3) @map("meals_per_day")
+  waterIntake        String?   @map("water_intake") @db.VarChar(50)
+  medicalConditions  String[]  @default([]) @map("medical_conditions")
+  medicalNotes       String?   @map("medical_notes") @db.Text
+  activityLevel      String?   @map("activity_level") @db.VarChar(100)
+  dailyBudget        String?   @map("daily_budget") @db.VarChar(100)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  customer           Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_health_surveys_cus_id")
+
+  @@map("customer_health_surveys")
 }

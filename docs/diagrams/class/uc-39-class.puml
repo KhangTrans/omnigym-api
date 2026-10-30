@@ -1,0 +1,146 @@
+﻿@startuml uc_39_class_diagram
+title UC-39: View Diet & Nutrition Plan - Class Diagram V8.0
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' ============================================================
+' 1. BOUNDARY LAYER (FRONTEND VIEW)
+' ============================================================
+package "Boundary Layer (React / Next.js)" {
+  class CustomerNutritionPage <<Boundary>> {
+    − activeTab: "plan" | "survey"
+    − activePlan: NutritionPlan | null
+    − mySurvey: CustomerHealthSurvey | null
+    − isLoadingPlan: boolean
+    − isLoadingSurvey: boolean
+    − isSavingSurvey: boolean
+    ﹢ fetchActiveNutritionPlan(): Promise<void>
+    ﹢ fetchMySurvey(): Promise<void>
+    ﹢ handleSaveSurvey(dto: SaveCustomerHealthSurveyDto): Promise<void>
+    ﹢ handleTabChange(tab: "plan" | "survey"): void
+  }
+}
+
+' ============================================================
+' 2. CONTROLLER LAYER
+' ============================================================
+package "Controller Layer (NestJS)" {
+  class NutritionPlansController <<Controller>> {
+    − nutritionPlansService: NutritionPlansService
+    ﹢ getActivePlan(customerId: string): Promise<NutritionPlan | null>
+    ﹢ getPlanHistory(customerId: string): Promise<NutritionPlan[]>
+    ﹢ getPlanDetail(id: string): Promise<NutritionPlan>
+  }
+
+  class HealthSurveysController <<Controller>> {
+    − healthSurveysService: HealthSurveysService
+    ﹢ getMySurvey(userId: string): Promise<CustomerHealthSurvey | null>
+    ﹢ saveMySurvey(userId: string, dto: SaveCustomerHealthSurveyDto): Promise<CustomerHealthSurvey>
+    ﹢ getCustomerSurvey(customerId: string): Promise<CustomerHealthSurvey | null>
+  }
+}
+
+' ============================================================
+' 3. SERVICE LAYER
+' ============================================================
+package "Service Layer (Business Logic)" {
+  class NutritionPlansService <<Service>> {
+    − prisma: PrismaService
+    − logger: Logger
+    ﹢ getActivePlanByCustomer(customerId: string): Promise<NutritionPlan | null>
+    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<NutritionPlan[]>
+    ﹢ getPlanById(id: string): Promise<NutritionPlan>
+  }
+
+  class HealthSurveysService <<Service>> {
+    − prisma: PrismaService
+    − logger: Logger
+    ﹢ getSurveyByCustomerId(customerId: string): Promise<CustomerHealthSurvey | null>
+    ﹢ upsertCustomerSurvey(customerId: string, dto: SaveCustomerHealthSurveyDto): Promise<CustomerHealthSurvey>
+  }
+}
+
+' ============================================================
+' 4. REPOSITORY LAYER
+' ============================================================
+package "Repository Layer (Data Access)" {
+  class PrismaService <<Repository>> {
+    ﹢ nutritionPlan: any
+    ﹢ customerHealthSurvey: any
+    ﹢ customer: any
+    ﹢ trainer: any
+    ﹢ $transaction(fn: any): Promise<any>
+  }
+}
+
+' ============================================================
+' 5. DTO & DOMAIN ENTITIES
+' ============================================================
+package "DTOs & Domain Entities" {
+  class SaveCustomerHealthSurveyDto <<DTO>> {
+    ﹢ fitnessGoal?: string
+    ﹢ dietaryPreference?: string
+    ﹢ allergies?: string[]
+    ﹢ allergiesOther?: string
+    ﹢ mealsPerDay?: number
+    ﹢ waterIntake?: string
+    ﹢ medicalConditions?: string[]
+    ﹢ medicalNotes?: string
+    ﹢ activityLevel?: string
+    ﹢ dailyBudget?: string
+  }
+
+  class NutritionPlan <<Entity>> {
+    ﹢ id: string
+    ﹢ customerId: string
+    ﹢ trainerId: string
+    ﹢ planName: string
+    ﹢ dailyCalories: number
+    ﹢ waterLiters: number
+    ﹢ meals: any
+    ﹢ notes: string
+    ﹢ status: string
+    ﹢ createdAt: Date
+    ﹢ updatedAt: Date
+  }
+
+  class CustomerHealthSurvey <<Entity>> {
+    ﹢ id: string
+    ﹢ customerId: string
+    ﹢ fitnessGoal: string
+    ﹢ dietaryPreference: string
+    ﹢ allergies: string[]
+    ﹢ allergiesOther: string
+    ﹢ mealsPerDay: number
+    ﹢ waterIntake: string
+    ﹢ medicalConditions: string[]
+    ﹢ medicalNotes: string
+    ﹢ activityLevel: string
+    ﹢ dailyBudget: string
+    ﹢ createdAt: Date
+    ﹢ updatedAt: Date
+  }
+}
+
+' ============================================================
+' RELATIONSHIPS & FLOW ARCHITECTURE
+' ============================================================
+CustomerNutritionPage ..> NutritionPlansController : "GET /api/nutrition-plans/customer/:id/active"
+CustomerNutritionPage ..> HealthSurveysController : "GET /my-survey | POST /api/health-surveys"
+
+NutritionPlansController --> NutritionPlansService : delegates
+HealthSurveysController --> HealthSurveysService : delegates
+HealthSurveysController ..> SaveCustomerHealthSurveyDto : validates payload
+
+NutritionPlansService --> PrismaService : queries nutritionPlan
+HealthSurveysService --> PrismaService : queries & upserts customerHealthSurvey
+
+PrismaService ..> NutritionPlan : maps to DB
+PrismaService ..> CustomerHealthSurvey : maps to DB
+
+@enduml

@@ -1,0 +1,117 @@
+﻿@startuml uc_39_view_diet_nutrition_plan
+title UC-39: View Diet & Nutrition Plan
+
+actor "Customer" as User
+participant "CustomerNutritionPage" as Boundary
+participant "HealthSurveysController" as SurveyCtrl
+participant "PaymentController" as PayCtrl
+participant "NutritionPlansController" as PlanCtrl
+participant "SaveCustomerHealthSurveyDto" as DTO
+participant "HealthSurveysService" as SurveyService
+participant "PaymentService" as PayService
+participant "NutritionPlansService" as PlanService
+participant "PrismaService" as Repo
+database "PostgreSQL" as DB
+
+== Bước 1: Khách hàng truy cập & Kiểm tra Khảo sát Dinh dưỡng ==
+
+User -> Boundary : 1. Access "/khao-sat-an-uong" (Giáo án dinh dưỡng)
+activate User
+activate Boundary
+
+Boundary -> SurveyCtrl : 2. GET /api/health-surveys/my-survey
+activate SurveyCtrl
+SurveyCtrl -> SurveyService : 3. getSurveyByCustomerId(customerId)
+activate SurveyService
+SurveyService -> Repo : 4. findUnique customer_health_surveys WHERE cus_id = customerId
+activate Repo
+Repo -> DB : 5. Execute SELECT FROM customer_health_surveys WHERE cus_id = $1
+activate DB
+DB --> Repo : 6. Return survey record (or null)
+deactivate DB
+Repo --> SurveyService : 7. Return CustomerHealthSurvey
+deactivate Repo
+SurveyService --> SurveyCtrl : 8. Return survey data
+deactivate SurveyService
+SurveyCtrl --> Boundary : 9. Return 200 OK with survey data
+deactivate SurveyCtrl
+
+alt Chưa thực hiện khảo sát dinh dưỡng (hasSurvey == false)
+    Boundary --> User : 9.1. Render Form khảo sát dinh dưỡng cá nhân (Mục tiêu, Chế độ ăn, Dị ứng, Số bữa, Nước, Bệnh lý)
+    User -> Boundary : 9.2. Điền khảo sát -> Click "Lưu thông tin khảo sát dinh dưỡng"
+    Boundary -> SurveyCtrl : 9.3. POST /api/health-surveys (payload)
+    activate SurveyCtrl
+    SurveyCtrl -> DTO : 9.4. validate()
+    activate DTO
+    DTO --> SurveyCtrl : 9.5. Validated
+    deactivate DTO
+    SurveyCtrl -> SurveyService : 9.6. upsertCustomerSurvey(customerId, dto)
+    activate SurveyService
+    SurveyService -> Repo : 9.7. upsert customer_health_surveys
+    activate Repo
+    Repo -> DB : 9.8. Execute INSERT / UPDATE customer_health_surveys
+    activate DB
+    DB --> Repo : 9.9. Return saved record
+    deactivate DB
+    Repo --> SurveyService : 9.10. Return entity
+    deactivate Repo
+    SurveyService --> SurveyCtrl : 9.11. Return survey
+    deactivate SurveyService
+    SurveyCtrl --> Boundary : 9.12. Return 201 Created
+    deactivate SurveyCtrl
+    Boundary --> User : 9.13. Show success toast & Chuyển sang kiểm tra điều kiện gói PT
+end
+
+== Bước 2: Đã hoàn tất khảo sát -> Kiểm tra Gói tập Huấn luyện viên cá nhân (PT) ==
+
+Boundary -> PayCtrl : 10. GET /api/payments/my-purchased-packages
+activate PayCtrl
+PayCtrl -> PayService : 11. getMyPurchasedPackages(customerId)
+activate PayService
+PayService -> Repo : 12. findMany customer_packages WHERE cus_id = customerId AND status = 'ACTIVE'
+activate Repo
+Repo -> DB : 13. Execute SELECT FROM customer_packages WHERE cus_id = $1
+activate DB
+DB --> Repo : 14. Return purchased packages
+deactivate DB
+Repo --> PayService : 15. Return customer packages list
+deactivate Repo
+PayService --> PayCtrl : 16. Return packages response with packageType & status
+deactivate PayService
+PayCtrl --> Boundary : 17. Return 200 OK with packages list
+deactivate PayCtrl
+
+alt Khách hàng đã khảo sát nhưng CHƯA book PT (hasBookedPT == false)
+    Boundary --> User : 17.1. Render Màn hình: "Hãy đăng ký Huấn luyện viên (PT) để có Giáo án Dinh dưỡng" (Hiển thị tóm tắt khảo sát đã lưu + Nút "Đăng ký thuê PT ngay")
+else Khách hàng đã khảo sát và ĐÃ book PT (hasBookedPT == true)
+    == Bước 3: Đã book PT -> Kiểm tra Giáo án Dinh dưỡng do PT kích hoạt ==
+
+    Boundary -> PlanCtrl : 18. GET /api/nutrition-plans/my-active-plan
+    activate PlanCtrl
+    PlanCtrl -> PlanService : 19. getActivePlanByCustomer(customerId)
+    activate PlanService
+    PlanService -> Repo : 20. findFirst nutrition_plans WHERE cus_id = customerId AND status = 'ACTIVE'
+    activate Repo
+    Repo -> DB : 21. Execute SELECT FROM nutrition_plans WHERE cus_id = $1 AND status = 'ACTIVE' LIMIT 1
+    activate DB
+    DB --> Repo : 22. Return active nutrition plan record
+    deactivate DB
+    Repo --> PlanService : 23. Return Active Nutrition Plan
+    deactivate Repo
+
+    alt PT chưa kích hoạt giáo án dinh dưỡng (activePlan == null)
+        PlanService --> PlanCtrl : 24. Return null
+        PlanCtrl --> Boundary : 25. Return 200 OK with null
+        Boundary --> User : 26. Render Màn hình chờ: "Đang chờ Huấn luyện viên lên Giáo án Dinh dưỡng" (kèm tóm tắt khảo sát & nút sửa khảo sát)
+    else PT đã kích hoạt giáo án dinh dưỡng (activePlan != null)
+        PlanService --> PlanCtrl : 24.1. Return active plan details (meals, calories, water, notes)
+        PlanCtrl --> Boundary : 25.1. Return 200 OK with NutritionPlan
+        Boundary --> User : 26.1. Render Toàn diện Giáo án Dinh dưỡng (Calo mục tiêu, Nước uống, Số bữa, Chi tiết từng bữa ăn & định lượng, Lời dặn dò, Lịch sử lưu trữ BR-047)
+    end
+    deactivate PlanService
+    deactivate PlanCtrl
+end
+deactivate Boundary
+deactivate User
+
+@enduml
