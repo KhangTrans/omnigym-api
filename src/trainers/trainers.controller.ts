@@ -343,7 +343,7 @@ export class TrainersController {
    * Primary Actor: Trainer
    * Business Rules: BR-040, BR-041
    */
-  @Get(['me/schedules', 'me/calendar'])
+  @Get('me/schedules')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.TRAINER)
   @ApiBearerAuth('JWT-auth')
