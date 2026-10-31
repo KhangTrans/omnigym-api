@@ -24,12 +24,18 @@ activate Service
 
 Service -> Repo : 4. findTrainerProfile(userId)
 activate Repo
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 Repo -> DB : 5. Execute SELECT Query
 activate DB
 DB --> Repo : 6. Return Result
 deactivate DB
+<<<<<<< Updated upstream
 
+=======
+>>>>>>> Stashed changes
 Repo --> Service : 7. Return Profile & Metrics Data
 deactivate Repo
 
@@ -39,10 +45,15 @@ deactivate Service
 
 Service --> Controller : 9. Return TrainerProfileResponseDto
 deactivate Service
+<<<<<<< Updated upstream
 
 Controller --> Boundary : 10. Return 200 OK (TrainerProfileResponseDto)
 deactivate Controller
 
+=======
+Controller --> Boundary : 10. Return 200 OK (TrainerProfileResponseDto)
+deactivate Controller
+>>>>>>> Stashed changes
 Boundary --> User : 11. Render Trainer Profile View\n(Hero Card, Stats, Bio, Badges)
 deactivate Boundary
 deactivate User

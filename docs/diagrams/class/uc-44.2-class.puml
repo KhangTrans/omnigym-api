@@ -1,5 +1,8 @@
 @startuml uc_44_2_class
+<<<<<<< Updated upstream
 skinparam classAttributeIconSize 0
+=======
+>>>>>>> Stashed changes
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -9,28 +12,46 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TrainerProfilePage {
+<<<<<<< Updated upstream
     − selectedCert: TrainerCertificateDto | null
     − loading: boolean
     − error: string | null
     ﹢ handleViewCertDetail(cert: TrainerCertificateDto): void
     ﹢ closeCertModal(): void
+=======
+    -selectedCert: TrainerCertificateDetailDto
+    -loading: boolean
+    +handleViewCertDetail(certId: string): Promise<void>
+    +closeCertModal(): void
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
+<<<<<<< Updated upstream
     − _trainersService: TrainersService
     ﹢ getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+=======
+    -_trainersService: TrainersService
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDetailDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
+<<<<<<< Updated upstream
     − _trainerRepository: TrainerRepository
     − _logger: Logger
     ﹢ getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+=======
+    -_trainerRepository: TrainerRepository
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDetailDto>
+>>>>>>> Stashed changes
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
+<<<<<<< Updated upstream
     − _prisma: PrismaService
     ﹢ findCertificateById(certId: string): Promise<any>
 }
@@ -48,6 +69,24 @@ class TrainerCertificateDto <<DTO>> {
 }
 
 ' --- ENUMS ---
+=======
+    -_prisma: PrismaService
+    +findCertificateById(certId: string): Promise<any>
+}
+
+' --- DTOs ---
+class TrainerCertificateDetailDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl: string
+    +issueDate: Date
+    +expiryDate?: Date
+    +status: string
+    +reviewedBy?: string
+}
+
+>>>>>>> Stashed changes
 enum cert_status_enum <<enumeration>> {
     PENDING
     APPROVED
@@ -59,8 +98,14 @@ TrainerProfilePage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> TrainerRepository
 
+<<<<<<< Updated upstream
 TrainersController ..> TrainerCertificateDto
 TrainersService ..> TrainerCertificateDto
 TrainerCertificateDto ..> cert_status_enum
+=======
+TrainersController ..> TrainerCertificateDetailDto
+TrainersService ..> TrainerCertificateDetailDto
+TrainerCertificateDetailDto ..> cert_status_enum
+>>>>>>> Stashed changes
 
 @enduml

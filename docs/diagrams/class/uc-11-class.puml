@@ -1,7 +1,4 @@
 @startuml uc_11_class
-title UC-11: Register To Become A Trainer - Class Diagram
-
-skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -11,6 +8,7 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class RegisterTrainerPage {
+<<<<<<< Updated upstream
     − fullName: string
     − email: string
     − phone: string
@@ -32,21 +30,46 @@ class RegisterTrainerPage {
 class TrainersRouter <<Router>> {
     − trainersController: TrainersController
     ﹢ postRegister(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+=======
+    -fullName: string
+    -email: string
+    -phone: string
+    -password: string
+    -specialization: string
+    -bio: string
+    -isEmailVerified: boolean
+    -loading: boolean
+    +handleSubmit(e: any): Promise<void>
+    +handleCertFile(id: string, e: any): Promise<void>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
+<<<<<<< Updated upstream
     − trainersService: TrainersService
     ﹢ registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+=======
+    -_trainersService: TrainersService
+    +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
+<<<<<<< Updated upstream
     − trainerRepository: TrainerRepository
     − mailService: MailService
     − redisService: RedisService
     − cloudinaryService: CloudinaryService
     ﹢ registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+=======
+    -_trainerRepository: TrainerRepository
+    -_mailService: MailService
+    -_redisService: RedisService
+    -_cloudinaryService: CloudinaryService
+    +registerTrainer(dto: RegisterTrainerDto): Promise<RegisterTrainerResponseDto>
+>>>>>>> Stashed changes
 }
 
 class MailService <<Service>> {
@@ -65,6 +88,7 @@ class CloudinaryService <<Service>> {
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
+<<<<<<< Updated upstream
     − prisma: PrismaService
     ﹢ findAccountByEmailOrPhone(email: string, phone: string): Promise<Account | null>
     ﹢ createTrainerTransaction(account: any, trainer: any, certs: any[]): Promise<Trainer>
@@ -102,10 +126,16 @@ class TrainerCertificate <<Model>> {
     ﹢ issueDate: DateTime
     ﹢ expiryDate: DateTime
     ﹢ status: cert_status_enum
+=======
+    -_prisma: PrismaService
+    +findAccountByEmailOrPhone(email: string, phone: string): Promise<any>
+    +createTrainerTransaction(account: any, trainer: any, certs: any[]): Promise<any>
+>>>>>>> Stashed changes
 }
 
 ' --- DTOs ---
 class RegisterTrainerDto <<DTO>> {
+<<<<<<< Updated upstream
     ﹢ fullName: string
     ﹢ email: string
     ﹢ phone: string
@@ -119,6 +149,19 @@ class RegisterTrainerDto <<DTO>> {
     ﹢ identity_card_front?: string
     ﹢ identity_card_back?: string
     ﹢ certificates: CreateTrainerCertificateDto[]
+=======
+    +fullName: string
+    +email: string
+    +phone: string
+    +password: string
+    +specialization?: string
+    +bio?: string
+    +avatarUrl?: string
+    +identity_number?: string
+    +identity_card_front?: string
+    +identity_card_back?: string
+    +certificates: CreateTrainerCertificateDto[]
+>>>>>>> Stashed changes
 }
 
 class CreateTrainerCertificateDto <<DTO>> {
@@ -135,49 +178,25 @@ class RegisterTrainerResponseDto <<DTO>> {
     ﹢ data: object
 }
 
-' --- ENUMS ---
-enum account_status_enum <<enumeration>> {
-    ACTIVE
-    LOCKED
-}
-
 enum trainer_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
 }
 
-enum cert_status_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
 ' --- RELATIONSHIPS ---
-RegisterTrainerPage --> TrainersRouter
-TrainersRouter --> TrainersController
+RegisterTrainerPage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> TrainerRepository
 TrainersService --> MailService
 TrainersService --> RedisService
 TrainersService --> CloudinaryService
 
-TrainerRepository --> Account
-TrainerRepository --> Trainer
-TrainerRepository --> TrainerCertificate
-
-Account "1" -- "1" Trainer
-Trainer "1" *-- "0..*" TrainerCertificate
-
-Account ..> account_status_enum
-Trainer ..> trainer_status_enum
-TrainerCertificate ..> cert_status_enum
-
-TrainersRouter ..> RegisterTrainerDto
 TrainersController ..> RegisterTrainerDto
 TrainersController ..> RegisterTrainerResponseDto
 TrainersService ..> RegisterTrainerDto
 TrainersService ..> RegisterTrainerResponseDto
 RegisterTrainerDto *-- "1..*" CreateTrainerCertificateDto
+TrainerRepository ..> trainer_status_enum
 
 @enduml

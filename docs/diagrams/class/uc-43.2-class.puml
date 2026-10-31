@@ -1,5 +1,8 @@
 @startuml uc_43_2_class
+<<<<<<< Updated upstream
 skinparam classAttributeIconSize 0
+=======
+>>>>>>> Stashed changes
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -9,29 +12,47 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TrainerProfilePage {
+<<<<<<< Updated upstream
     − profile: TrainerProfileResponseDto | null
     − loading: boolean
     − error: string | null
     ﹢ fetchTrainerProfile(): Promise<void>
     ﹢ handleResubmit(): Promise<void>
+=======
+    -isLoading: boolean
+    -profileData: TrainerProfileResponseDto
+    +fetchTrainerProfile(): Promise<void>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
+<<<<<<< Updated upstream
     − _trainersService: TrainersService
     ﹢ getProfile(userId: string): Promise<TrainerProfileResponseDto>
+=======
+    -_trainersService: TrainersService
+    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
+<<<<<<< Updated upstream
     − _trainerRepository: TrainerRepository
     − _logger: Logger
     ﹢ getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
     − maskPhone(phone?: string): string
+=======
+    -_trainerRepository: TrainerRepository
+    +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
+    -maskPhone(phone?: string): string
+>>>>>>> Stashed changes
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
+<<<<<<< Updated upstream
     − _prisma: PrismaService
     ﹢ findTrainerProfile(trainerId: string): Promise<object>
     ﹢ countCompletedSessions(trainerId: string): Promise<number>
@@ -92,6 +113,40 @@ class TrainerReviewDto <<DTO>> {
     ﹢ comment?: string
     ﹢ replyComment?: string
     ﹢ createdAt: Date
+=======
+    -_prisma: PrismaService
+    +findTrainerProfile(trainerId: string): Promise<any>
+}
+
+' --- DTOs ---
+class TrainerProfileResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl: string
+    +specialization: string
+    +bio: string
+    +approvalStatus: string
+    +ratingAvg: number
+    +completedSessions: number
+    +activeClients: number
+    +joinedDate: Date
+    +certificates: TrainerCertificateSummaryDto[]
+}
+
+class TrainerCertificateSummaryDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +status: string
+}
+
+enum trainer_status_enum <<enumeration>> {
+    PENDING
+    APPROVED
+    REJECTED
+>>>>>>> Stashed changes
 }
 
 ' --- RELATIONSHIPS ---
@@ -101,9 +156,14 @@ TrainersService --> TrainerRepository
 
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> TrainerProfileResponseDto
+<<<<<<< Updated upstream
 
 TrainerProfileResponseDto *-- TrainerCertificateDto
 TrainerProfileResponseDto *-- TrainerPackageDto
 TrainerProfileResponseDto *-- TrainerReviewDto
+=======
+TrainerProfileResponseDto *-- "0..*" TrainerCertificateSummaryDto
+TrainerProfileResponseDto ..> trainer_status_enum
+>>>>>>> Stashed changes
 
 @enduml

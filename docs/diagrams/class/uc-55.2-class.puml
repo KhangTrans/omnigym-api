@@ -1,7 +1,4 @@
 @startuml uc_55_2_class
-title UC-55.2: Verify Trainer Certificates - Class Diagram
-
-skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -11,22 +8,37 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class VerifyCertificateModal {
+<<<<<<< Updated upstream
     − isSubmitting: boolean
     − rejectMode: boolean
     − rejectReason: string
     − errorMsg: string
     ﹢ handleApprove(): Promise<void>
     ﹢ handleReject(): Promise<void>
+=======
+    -isSubmitting: boolean
+    -rejectMode: boolean
+    -rejectReason: string
+    -errorMsg: string
+    +handleApprove(): Promise<void>
+    +handleReject(): Promise<void>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
+<<<<<<< Updated upstream
     − _trainersService: TrainersService
     ﹢ verifyCertificate(certId: string, dto: VerifyCertificateDto, userId: string): Promise<object>
+=======
+    -_trainersService: TrainersService
+    +verifyCertificate(certId: string, dto: VerifyCertificateDto, userId: string): Promise<VerifyCertificateResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
+<<<<<<< Updated upstream
     − _trainerRepository: TrainerRepository
     − _mailService: MailService
     − _logger: Logger
@@ -35,23 +47,54 @@ class TrainersService <<Service>> {
 
 class MailService <<Service>> {
     ﹢ sendMail(to: string, subject: string, html: string): Promise<boolean>
+=======
+    -_trainerRepository: TrainerRepository
+    -_mailService: MailService
+    +verifyCertificate(certId: string, dto: VerifyCertificateDto, managerUserId: string): Promise<VerifyCertificateResponseDto>
+}
+
+class MailService <<Service>> {
+    +sendMail(to: string, subject: string, html: string): Promise<boolean>
+>>>>>>> Stashed changes
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
+<<<<<<< Updated upstream
     − _prisma: PrismaService
     ﹢ findCertificateById(certId: string): Promise<any>
     ﹢ updateCertificateStatus(certId: string, status: string, mgrId: string): Promise<any>
+=======
+    -_prisma: PrismaService
+    +findUnique(certId: string, options: object): Promise<any>
+    +updateCertificateStatus(certId: string, status: string, mgrId: string): Promise<any>
+>>>>>>> Stashed changes
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class VerifyCertificateDto <<DTO>> {
+<<<<<<< Updated upstream
     ﹢ status: cert_status_enum
     ﹢ reason?: string
 }
 
 ' --- ENUMS ---
 enum cert_status_enum <<enumeration>> {
+=======
+    +status: string
+    +reason?: string
+}
+
+class VerifyCertificateResponseDto <<DTO>> {
+    +success: boolean
+    +message: string
+    +certificateId: string
+    +status: string
+}
+
+enum cert_status_enum <<enumeration>> {
+    PENDING
+>>>>>>> Stashed changes
     APPROVED
     REJECTED
 }
@@ -63,7 +106,12 @@ TrainersService --> TrainerRepository
 TrainersService --> MailService
 
 TrainersController ..> VerifyCertificateDto
+TrainersController ..> VerifyCertificateResponseDto
 TrainersService ..> VerifyCertificateDto
+<<<<<<< Updated upstream
+=======
+TrainersService ..> VerifyCertificateResponseDto
+>>>>>>> Stashed changes
 VerifyCertificateDto ..> cert_status_enum
 
 @enduml

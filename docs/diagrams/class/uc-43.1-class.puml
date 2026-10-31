@@ -1,7 +1,4 @@
 @startuml uc_43_1_class
-title UC-43.1: Update Trainer Profile - Class Diagram
-
-skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -11,6 +8,7 @@ hide circle
 
 ' --- NEXT.JS UI PAGES ---
 class TrainerProfileEditPage {
+<<<<<<< Updated upstream
     − fullName: string
     − phone: string
     − experienceYears: number
@@ -28,20 +26,42 @@ class TrainerProfileEditPage {
 class TrainersRouter <<Router>> {
     − trainersController: TrainersController
     ﹢ patchProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+=======
+    -fullName: string
+    -phone: string
+    -specialization: string
+    -bio: string
+    -avatarUrl: string
+    -loading: boolean
+    -submitting: boolean
+    +handleSubmit(e: any): Promise<void>
+    +handleAvatarFile(e: any): Promise<void>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
+<<<<<<< Updated upstream
     − trainersService: TrainersService
     ﹢ updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+=======
+    -_trainersService: TrainersService
+    +updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
+<<<<<<< Updated upstream
     − trainerRepository: TrainerRepository
     − cloudinaryService: CloudinaryService
     − logger: Logger
     ﹢ updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+=======
+    -_trainerRepository: TrainerRepository
+    -_cloudinaryService: CloudinaryService
+    +updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 class CloudinaryService <<Service>> {
@@ -50,13 +70,20 @@ class CloudinaryService <<Service>> {
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
+<<<<<<< Updated upstream
     − prisma: PrismaService
     ﹢ findByPhone(phone: string): Promise<Account | null>
     ﹢ updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
+=======
+    -_prisma: PrismaService
+    +findByPhone(phone: string): Promise<any>
+    +updateTrainerProfileTransaction(userId: string, data: object): Promise<any>
+>>>>>>> Stashed changes
 }
 
 ' --- DTOs ---
 class UpdateTrainerProfileDto <<DTO>> {
+<<<<<<< Updated upstream
     ﹢ fullName: String
     ﹢ phone: String
     ﹢ avatarUrl: String
@@ -101,6 +128,27 @@ class Account <<Model>> {
     ﹢ passwordHash: String
     ﹢ avatarUrl: String
     ﹢ status: account_status_enum
+=======
+    +fullName?: string
+    +phone?: string
+    +avatarUrl?: string
+    +specialization?: string
+    +bio?: string
+}
+
+class TrainerProfileResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl: string
+    +specialization: string
+    +bio: string
+    +ratingAvg: number
+    +completedSessions: number
+    +activeClients: number
+    +approvalStatus: string
+>>>>>>> Stashed changes
 }
 
 enum trainer_status_enum <<enumeration>> {
@@ -109,29 +157,16 @@ enum trainer_status_enum <<enumeration>> {
     REJECTED
 }
 
-enum account_status_enum <<enumeration>> {
-    ACTIVE
-    LOCKED
-}
-
 ' --- RELATIONSHIPS ---
-TrainerProfileEditPage --> TrainersRouter
-TrainersRouter --> TrainersController
+TrainerProfileEditPage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> CloudinaryService
 TrainersService --> TrainerRepository
-TrainerRepository --> Trainer
-TrainerRepository --> Account
 
-Trainer -- Account
-Trainer ..> trainer_status_enum
-Account ..> account_status_enum
-
-TrainersRouter ..> UpdateTrainerProfileDto
-TrainersRouter ..> TrainerProfileResponseDto
 TrainersController ..> UpdateTrainerProfileDto
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> UpdateTrainerProfileDto
 TrainersService ..> TrainerProfileResponseDto
+TrainerProfileResponseDto ..> trainer_status_enum
 
 @enduml
