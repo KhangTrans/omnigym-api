@@ -2,14 +2,21 @@ import { IsNotEmpty, IsOptional, IsString } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UploadTrainerMediaDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
       'Dữ liệu tệp ảnh tải lên từ thiết bị (Chuỗi Base64 Data URI, ví dụ: data:image/jpeg;base64,...)',
     example: 'data:image/jpeg;base64,/9j/4AAQSkZJRg...',
   })
-  @IsNotEmpty({ message: 'Image file data cannot be empty.' })
+  @IsOptional()
   @IsString({ message: 'Image file data must be a string.' })
-  file: string;
+  file?: string;
+
+  @ApiPropertyOptional({
+    description: 'Bí danh Base64 image cho các client cũ (imageBase64)',
+  })
+  @IsOptional()
+  @IsString({ message: 'Image file data must be a string.' })
+  imageBase64?: string;
 
   @ApiPropertyOptional({
     description: 'Thư mục lưu trữ trên Cloudinary',
