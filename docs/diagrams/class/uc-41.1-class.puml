@@ -53,8 +53,8 @@ class WorkoutPlanListResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
     ﹢ data: WorkoutPlanListItemDto[]
-    ﹢ meta: PaginationMetaDto
-    ﹢ stats?: LessonPlanStatsDto
+    ﹢ meta: object
+    ﹢ stats?: object
 }
 
 class WorkoutPlanListItemDto <<DTO>> {
@@ -66,28 +66,7 @@ class WorkoutPlanListItemDto <<DTO>> {
     ﹢ isAiGenerated: boolean
     ﹢ status: string
     ﹢ daysPerWeek: number
-    ﹢ customer?: CustomerBasicDto
-}
-
-class CustomerBasicDto <<DTO>> {
-    ﹢ id: string
-    ﹢ fullName: string
-    ﹢ customerCode: string
-    ﹢ avatarUrl?: string
-}
-
-class PaginationMetaDto <<DTO>> {
-    ﹢ total: number
-    ﹢ page: number
-    ﹢ limit: number
-    ﹢ totalPages: number
-}
-
-class LessonPlanStatsDto <<DTO>> {
-    ﹢ total: number
-    ﹢ active: number
-    ﹢ draft: number
-    ﹢ archived: number
+    ﹢ customer?: object
 }
 
 ' --- ENUMS ---
@@ -109,8 +88,5 @@ WorkoutPlansService ..> WorkoutPlanQueryDto : receives
 WorkoutPlansService ..> WorkoutPlanListResponseDto : maps & returns
 
 WorkoutPlanListResponseDto *-- WorkoutPlanListItemDto
-WorkoutPlanListResponseDto *-- PaginationMetaDto
-WorkoutPlanListResponseDto *-- LessonPlanStatsDto
-WorkoutPlanListItemDto *-- CustomerBasicDto
 
 @enduml

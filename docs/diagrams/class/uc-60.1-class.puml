@@ -16,7 +16,6 @@ class AdminCustomersPage <<React Page>> {
     − currentPage: number
     − totalPages: number
     − totalCount: number
-    − summaryStats: CustomerSummaryStatsDto
     ﹢ fetchCustomerList(silent?: boolean): Promise<void>
 }
 
@@ -53,8 +52,8 @@ class CustomerListResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
     ﹢ data: CustomerListItemDto[]
-    ﹢ meta: PaginationMetaDto
-    ﹢ summaryStats: CustomerSummaryStatsDto
+    ﹢ meta: object
+    ﹢ summaryStats?: object
 }
 
 class CustomerListItemDto <<DTO>> {
@@ -63,29 +62,14 @@ class CustomerListItemDto <<DTO>> {
     ﹢ fullName: string
     ﹢ email: string
     ﹢ phone: string
-    ﹢ gender: gender_enum
+    ﹢ gender: string
     ﹢ dob: Date
     ﹢ avatarUrl: string | null
-    ﹢ status: account_status_enum
+    ﹢ status: string
     ﹢ createdAt: Date
 }
 
-class PaginationMetaDto <<DTO>> {
-    ﹢ total: number
-    ﹢ page: number
-    ﹢ limit: number
-    ﹢ totalPages: number
-}
-
-class CustomerSummaryStatsDto <<DTO>> {
-    ﹢ total: number
-    ﹢ active: number
-    ﹢ locked: number
-}
-
 CustomerListResponseDto *-- CustomerListItemDto
-CustomerListResponseDto *-- PaginationMetaDto
-CustomerListResponseDto *-- CustomerSummaryStatsDto
 
 ' --- RELATIONSHIPS ---
 AdminCustomersPage ..> CustomersController : invokes GET /api/customers

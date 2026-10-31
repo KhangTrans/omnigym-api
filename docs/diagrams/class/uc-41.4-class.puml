@@ -1,5 +1,5 @@
 @startuml uc_41_4_class
-title UC-41.4: Update Lesson Plans - Class Diagram
+title UC-41.4: Update Lesson Plan - Class Diagram
 hide circle
 
 skinparam classAttributeIconSize 0
@@ -10,112 +10,76 @@ skinparam nodesep 60
 skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
-class TrainerLessonPlanEditPage <<React Page>> {
-  − id: string
-  − initialData: LessonPlanInitial
-  − planInfo: any
-  ﹢ fetchPlan(): Promise<void>
-  ﹢ render(): JSX.Element
+class TrainerLessonPlanEdit <<React Page>> {
+    − isSubmitting: boolean
+    − planName: string
+    − goal: string
+    − planType: string
+    − days: any[]
+    ﹢ handleSubmitUpdate(): Promise<void>
+    ﹢ handleAddDay(): void
+    ﹢ handleAddExercise(dayIndex: number): void
 }
-
-class PlanBuilder <<React Component>> {
-  − planName: string
-  − goal: string
-  − items: PlanExerciseItem[]
-  − isSubmitting: boolean
-  ﹢ handleAddExercise(exerciseId: string): void
-  ﹢ addSetToExercise(exerciseIndex: number): void
-  ﹢ removeSetFromExercise(exerciseIndex: number, setIndex: number): void
-  ﹢ updateSetInExercise(exerciseIndex: number, setIndex: number, field: string, value: any): void
-  ﹢ handleSubmitPlan(status: string): Promise<void>
-}
-
-TrainerLessonPlanEditPage *-- PlanBuilder
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  − _workoutPlansService: WorkoutPlansService
-  ﹢ updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ updateWorkoutPlan(id: string, userId: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-  − _workoutPlansRepository: WorkoutPlansRepository
-  − _logger: Logger
-  ﹢ updateLessonPlan(trainerId: string, id: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanDetailResponseDto>
+    − _workoutPlanRepository: WorkoutPlanRepository
+    − _logger: Logger
+    ﹢ updateWorkoutPlan(id: string, userId: string, dto: UpdateWorkoutPlanDto): Promise<WorkoutPlanResponseDto>
+    − validatePlanExercises(planDetails: any[]): Promise<void>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
-class WorkoutPlansRepository <<Repository>> {
-  − _prisma: PrismaService
-  ﹢ findPlanById(id: string): Promise<any>
-  ﹢ updatePlanTransaction(id: string, dto: any, currentStatus: string): Promise<any>
+class WorkoutPlanRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findWorkoutPlanById(id: string): Promise<any>
+    ﹢ updateWorkoutPlanTransaction(id: string, data: any): Promise<any>
+    ﹢ validateExerciseIds(ids: string[]): Promise<string[]>
 }
 
-' --- DTO LAYER ---
+' --- DTO LAYER (DATA TRANSFER OBJECTS) ---
 class UpdateWorkoutPlanDto <<DTO>> {
-  ﹢ planName?: string
-  ﹢ goal?: string
-  ﹢ durationWeeks?: number
-  ﹢ status?: plan_status_enum
-  ﹢ details?: CreateWorkoutPlanDetailDto[]
+    ﹢ planName?: string
+    ﹢ goal?: string
+    ﹢ planType?: string
+    ﹢ status?: string
+    ﹢ planDetails?: WorkoutPlanDetailDto[]
 }
 
-class CreateWorkoutPlanDetailDto <<DTO>> {
-  ﹢ dayOfWeek: number
-  ﹢ exerciseId: string
-  ﹢ targetSets: number
-  ﹢ targetReps: string
-  ﹢ targetWeightKg?: number
-  ﹢ restSeconds?: number
-  ﹢ setDetails?: SetDetailDto[]
+class WorkoutPlanDetailDto <<DTO>> {
+    ﹢ dayOfWeek: number
+    ﹢ exerciseId: string
+    ﹢ sets: number
+    ﹢ reps: number
+    ﹢ targetWeightKg?: number
+    ﹢ restTimeSeconds?: number
 }
 
-class SetDetailDto <<DTO>> {
-  ﹢ set: number
-  ﹢ reps: string
-  ﹢ weight?: number
+class WorkoutPlanResponseDto <<DTO>> {
+    ﹢ id: string
+    ﹢ planName: string
+    ﹢ goal: string
+    ﹢ planType: string
+    ﹢ status: string
+    ﹢ updatedAt: Date
 }
 
-class WorkoutPlanDetailResponseDto <<DTO>> {
-  ﹢ statusCode: number = 200
-  ﹢ message: string
-  ﹢ data: WorkoutPlanFullDetailDto
-}
-
-class WorkoutPlanFullDetailDto <<DTO>> {
-  ﹢ id: string
-  ﹢ planName: string
-  ﹢ goal: string
-  ﹢ durationWeeks: number
-  ﹢ version: number
-  ﹢ status: plan_status_enum
-  ﹢ details: WorkoutPlanDetailItemResponseDto[]
-}
-
-class WorkoutPlanDetailItemResponseDto <<DTO>> {
-  ﹢ id: string
-  ﹢ dayOfWeek: number
-  ﹢ targetSets: number
-  ﹢ targetReps: string
-  ﹢ targetWeightKg?: number
-  ﹢ restSeconds?: number
-  ﹢ setDetails?: SetDetailDto[]
-}
-
-UpdateWorkoutPlanDto *-- CreateWorkoutPlanDetailDto
-CreateWorkoutPlanDetailDto *-- SetDetailDto
-WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
-WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
+UpdateWorkoutPlanDto *-- WorkoutPlanDetailDto
 
 ' --- RELATIONSHIPS ---
-PlanEditBuilder ..> WorkoutPlansController : invokes PUT /api/workout-plans/:id
+TrainerLessonPlanEdit ..> WorkoutPlansController : invokes PUT /api/workout-plans/:id
 WorkoutPlansController --> WorkoutPlansService : delegates
-WorkoutPlansService --> WorkoutPlansRepository : updates data
+WorkoutPlansService --> WorkoutPlanRepository : updates data
 
 WorkoutPlansController ..> UpdateWorkoutPlanDto : validates
-WorkoutPlansController ..> WorkoutPlanDetailResponseDto : returns
+WorkoutPlansController ..> WorkoutPlanResponseDto : returns
 WorkoutPlansService ..> UpdateWorkoutPlanDto : receives
-WorkoutPlansService ..> WorkoutPlanDetailResponseDto : returns
+WorkoutPlansService ..> WorkoutPlanResponseDto : returns
 
 @enduml

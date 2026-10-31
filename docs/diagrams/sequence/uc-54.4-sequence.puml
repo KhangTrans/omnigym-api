@@ -8,6 +8,7 @@ skinparam SequenceGroupBorderColor #000000
 actor "Manager / Admin" as User
 participant "StaffDetailModal" as Boundary
 participant "StaffController" as Controller
+participant "StaffDetailResponseDto" as DTO
 participant "StaffService" as Service
 participant ":StaffRepository" as Repo
 database "Database" as DB
@@ -32,18 +33,19 @@ Repo --> Service : 7. Return Staff Detail Record / Null
 deactivate Repo
 
 alt Staff Not Found
-    Service --> Controller : 7.1. Throw NotFoundException
+    Service --> Controller : 7.1. Throw NotFoundException (404)
     Controller --> Boundary : 7.2. Return 404 Not Found
     Boundary --> User : 7.3. Display Not Found Alert
 
 else Staff Exists
-    Service -> Service : 8. Map Entities to StaffDetailResponseDto
-    activate Service
-    deactivate Service
+    Service -> DTO : 8. new StaffDetailResponseDto(staffData)
+    activate DTO
+    DTO --> Service : 8.1. Return StaffDetailResponseDto instance
+    deactivate DTO
 
     Service --> Controller : 9. Return StaffDetailResponseDto
     deactivate Service
-    Controller --> Boundary : 10. Return 200 OK
+    Controller --> Boundary : 10. Return 200 OK (StaffDetailResponseDto)
     deactivate Controller
 
     Boundary --> User : 11. Display Staff Detail Modal
