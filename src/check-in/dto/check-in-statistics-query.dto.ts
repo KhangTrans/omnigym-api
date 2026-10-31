@@ -6,7 +6,6 @@ import {
   IsString,
   ValidateIf,
 } from 'class-validator';
-import { checkin_method_enum, checkin_status_enum } from '@prisma/client';
 
 export enum CheckInTimeRangePreset {
   TODAY = 'TODAY',
@@ -44,7 +43,9 @@ export class CheckInStatisticsQueryDto {
       'Ngày bắt đầu thống kê (Định dạng YYYY-MM-DD). Bắt buộc nếu timeRange là CUSTOM.',
     example: '2026-09-15',
   })
-  @ValidateIf((o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM)
+  @ValidateIf(
+    (o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM,
+  )
   @IsISO8601(
     { strict: true },
     { message: 'startDate must be a valid ISO date string (YYYY-MM-DD).' },
@@ -57,7 +58,9 @@ export class CheckInStatisticsQueryDto {
       'Ngày kết thúc thống kê (Định dạng YYYY-MM-DD). Bắt buộc nếu timeRange là CUSTOM.',
     example: '2026-10-15',
   })
-  @ValidateIf((o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM)
+  @ValidateIf(
+    (o) => (o.timeRange || o.preset) === CheckInTimeRangePreset.CUSTOM,
+  )
   @IsISO8601(
     { strict: true },
     { message: 'endDate must be a valid ISO date string (YYYY-MM-DD).' },
@@ -66,8 +69,7 @@ export class CheckInStatisticsQueryDto {
   endDate?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Ngày cụ thể muốn soi chi tiết 24 giờ (YYYY-MM-DD). Tùy chọn.',
+    description: 'Ngày cụ thể muốn soi chi tiết 24 giờ (YYYY-MM-DD). Tùy chọn.',
     example: '2026-10-16',
   })
   @IsOptional()

@@ -77,7 +77,9 @@ export class ChatEncryptionService {
 
       return decrypted;
     } catch (error: any) {
-      this.logger.warn(`Không thể giải mã tin nhắn (có thể là plain text cũ): ${error.message}`);
+      this.logger.warn(
+        `Không thể giải mã tin nhắn (có thể là plain text cũ): ${error.message}`,
+      );
       return cipherText;
     }
   }

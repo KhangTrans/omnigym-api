@@ -85,7 +85,10 @@ export class TopTrainerItemDto {
 }
 
 export class TopTrainersSummaryDto {
-  @ApiProperty({ description: 'Tổng số Huấn luyện viên tham gia xếp hạng', example: 12 })
+  @ApiProperty({
+    description: 'Tổng số Huấn luyện viên tham gia xếp hạng',
+    example: 12,
+  })
   totalTrainers: number;
 
   @ApiProperty({
@@ -121,13 +124,22 @@ export class TopTrainersSummaryDto {
 }
 
 export class TopTrainersTimeRangeInfoDto {
-  @ApiProperty({ description: 'Tên preset thời gian đã áp dụng', example: 'THIS_MONTH' })
+  @ApiProperty({
+    description: 'Tên preset thời gian đã áp dụng',
+    example: 'THIS_MONTH',
+  })
   preset: string;
 
-  @ApiProperty({ description: 'Mốc thời gian bắt đầu (ISO)', example: '2026-10-01T00:00:00.000Z' })
+  @ApiProperty({
+    description: 'Mốc thời gian bắt đầu (ISO)',
+    example: '2026-10-01T00:00:00.000Z',
+  })
   startDate: string;
 
-  @ApiProperty({ description: 'Mốc thời gian kết thúc (ISO)', example: '2026-10-31T23:59:59.999Z' })
+  @ApiProperty({
+    description: 'Mốc thời gian kết thúc (ISO)',
+    example: '2026-10-31T23:59:59.999Z',
+  })
   endDate: string;
 }
 

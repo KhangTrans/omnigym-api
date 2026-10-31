@@ -95,7 +95,8 @@ export class AssignAndSchedulePlanDto {
   sessionSchedules: DaySlotScheduleItemDto[];
 
   @ApiPropertyOptional({
-    description: "Xác nhận thay thế giáo án cũ và hủy các ca tập chưa diễn ra của giáo án cũ",
+    description:
+      'Xác nhận thay thế giáo án cũ và hủy các ca tập chưa diễn ra của giáo án cũ',
     example: true,
   })
   @IsOptional()

@@ -29,6 +29,8 @@ export class CreateGymReviewDto {
   })
   @IsOptional()
   @IsString({ message: 'Review comments must be a string.' })
-  @MaxLength(1000, { message: 'Review comments cannot exceed 1000 characters.' })
+  @MaxLength(1000, {
+    message: 'Review comments cannot exceed 1000 characters.',
+  })
   comment?: string;
 }

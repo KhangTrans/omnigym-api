@@ -13,6 +13,7 @@ import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { ExerciseQueryDto } from './dto/exercise-query.dto';
 import { Role } from '../auth/enums/role.enum';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class ExercisesService {
@@ -158,9 +159,7 @@ export class ExercisesService {
    *   Tuyệt đối không xem được bài tập tùy chỉnh của Trainer khác.
    */
   async getExercises(query: ExerciseQueryDto, currentUser?: JwtPayload) {
-    const page = query.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query.limit && query.limit > 0 ? Number(query.limit) : 20;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 20);
 
     const where: any = {};
 
@@ -195,8 +194,8 @@ export class ExercisesService {
     }
 
     // --- PHÂN QUYỀN TRUY XUẤT PHẠM VI DỮ LIỆU (DATA ACCESS CONTROL) ---
-    const userRole = (currentUser?.role || '').toUpperCase();
-    const isTrainer = userRole === Role.TRAINER;
+    const userRole = String(currentUser?.role || '').toUpperCase();
+    const isTrainer = userRole === String(Role.TRAINER);
     const currentUserId = currentUser?.sub;
 
     if (!isTrainer) {
@@ -269,10 +268,13 @@ export class ExercisesService {
 
     // Kiểm tra tính riêng tư nếu là bài tập tùy chỉnh của Trainer
     if (exercise.isCustom) {
-      const userRole = (currentUser?.role || '').toUpperCase();
+      const userRole = String(currentUser?.role || '').toUpperCase();
       const currentUserId = currentUser?.sub;
 
-      if (userRole !== Role.TRAINER || exercise.acc_id !== currentUserId) {
+      if (
+        userRole !== String(Role.TRAINER) ||
+        exercise.acc_id !== currentUserId
+      ) {
         throw new NotFoundException(
           'Exercise not found in the system exercise library.',
         );
@@ -302,9 +304,7 @@ export class ExercisesService {
       this.logger.warn(
         `[UC-45.7] Không tìm thấy bài tập cần cập nhật với ID: ${id}`,
       );
-      throw new NotFoundException(
-        'Exercise to update not found.',
-      );
+      throw new NotFoundException('Exercise to update not found.');
     }
 
     // 2. Kiểm tra trùng tên (EX-03)
@@ -395,9 +395,7 @@ export class ExercisesService {
     });
 
     if (!existingExercise) {
-      throw new NotFoundException(
-        'Exercise to update not found.',
-      );
+      throw new NotFoundException('Exercise to update not found.');
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên

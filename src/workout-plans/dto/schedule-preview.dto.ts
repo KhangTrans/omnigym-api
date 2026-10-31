@@ -1,31 +1,31 @@
-import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsDateString,
   IsNotEmpty,
   IsOptional,
   IsString,
-} from "class-validator";
+} from 'class-validator';
 
 export class PlanSchedulePreviewQueryDto {
   @ApiProperty({
-    description: "Mã định danh học viên (UUID)",
-    example: "c4e4708e-ff61-46df-9a25-83fae6ea3656",
+    description: 'Mã định danh học viên (UUID)',
+    example: 'c4e4708e-ff61-46df-9a25-83fae6ea3656',
   })
-  @IsNotEmpty({ message: "customerId cannot be empty." })
+  @IsNotEmpty({ message: 'customerId cannot be empty.' })
   @IsString()
   customerId: string;
 
   @ApiPropertyOptional({
-    description: "Ngày bắt đầu dự kiến (YYYY-MM-DD)",
-    example: "2026-10-19",
+    description: 'Ngày bắt đầu dự kiến (YYYY-MM-DD)',
+    example: '2026-10-19',
   })
   @IsOptional()
-  @IsDateString({}, { message: "startDate must be in YYYY-MM-DD format." })
+  @IsDateString({}, { message: 'startDate must be in YYYY-MM-DD format.' })
   startDate?: string;
 
   @ApiPropertyOptional({
-    description: "Mã gói PT cụ thể muốn áp dụng (UUID)",
-    example: "1c6ee3df-0f95-4383-bee6-63d9bcd24a61",
+    description: 'Mã gói PT cụ thể muốn áp dụng (UUID)',
+    example: '1c6ee3df-0f95-4383-bee6-63d9bcd24a61',
   })
   @IsOptional()
   @IsString()
@@ -41,7 +41,12 @@ export interface AvailableSlotDto {
   isTrainerBusy?: boolean;
   isBooked?: boolean;
   conflictReason?: string;
-  conflictType?: "TRAINER_SESSION" | "TRAINER_DAY_OFF" | "CUSTOMER_BUSY" | "CUSTOMER_SESSION" | "NONE";
+  conflictType?:
+    | 'TRAINER_SESSION'
+    | 'TRAINER_DAY_OFF'
+    | 'CUSTOMER_BUSY'
+    | 'CUSTOMER_SESSION'
+    | 'NONE';
 }
 
 export interface DayPlanSchedulePreviewDto {

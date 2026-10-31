@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
+  ArrayMinSize,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -76,6 +77,10 @@ export class UpdateWorkoutPlanDto {
   })
   @IsOptional()
   @IsArray({ message: 'Exercise details must be an array.' })
+  @ArrayMinSize(1, {
+    message:
+      'Exercise details must contain at least one exercise when provided.',
+  })
   @ValidateNested({ each: true })
   @Type(() => CreateWorkoutPlanDetailDto)
   details?: CreateWorkoutPlanDetailDto[];

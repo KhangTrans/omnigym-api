@@ -40,7 +40,8 @@ export class StaffGymReviewQueryDto {
   rating?: number;
 
   @ApiPropertyOptional({
-    description: 'Tìm kiếm theo tên hội viên hoặc từ khóa trong nội dung đánh giá',
+    description:
+      'Tìm kiếm theo tên hội viên hoặc từ khóa trong nội dung đánh giá',
     example: 'phòng tập sạch sẽ',
   })
   @IsOptional()

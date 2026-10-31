@@ -136,9 +136,7 @@ export class CertificateVerifierService {
       colorVariance = sampledCount > 0 ? totalDiff / sampledCount : 0;
     } catch (colorErr: any) {
       this.logger.error(`[Sharp] Lỗi phân tích màu sắc: ${colorErr.message}`);
-      throw new BadRequestException(
-        'Unable to analyze image color data.',
-      );
+      throw new BadRequestException('Unable to analyze image color data.');
     }
 
     // Ngưỡng chênh lệch màu < 12.0 -> Ảnh là scan xám, photo đen trắng hoặc photocopy

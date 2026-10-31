@@ -139,7 +139,9 @@ export class WorkoutPlanDetailItemResponseDto {
   @ApiPropertyOptional({ description: 'Thời gian nghỉ giữa hiệp (giây)' })
   restSeconds?: number | null;
 
-  @ApiPropertyOptional({ description: 'Chi tiết thông số từng hiệp riêng biệt (reps, weight)' })
+  @ApiPropertyOptional({
+    description: 'Chi tiết thông số từng hiệp riêng biệt (reps, weight)',
+  })
   setDetails?: Array<{ set: number; reps: string; weight?: number }> | null;
 
   @ApiProperty({ description: 'Thông tin bài tập' })

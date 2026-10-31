@@ -97,9 +97,6 @@ export class PaymentListQueryDto {
     example: '2026-05-31',
   })
   @IsOptional()
-  @IsDateString(
-    {},
-    { message: 'End date format is invalid.' },
-  )
+  @IsDateString({}, { message: 'End date format is invalid.' })
   endDate?: string;
 }

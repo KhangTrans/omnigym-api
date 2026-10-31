@@ -19,6 +19,7 @@ import {
   StaffDetailResponseDto,
 } from './dto/staff-response.dto';
 import { account_status_enum } from '@prisma/client';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
@@ -146,7 +147,7 @@ export class StaffService {
       });
       if (existingStaffCode) {
         throw new ConflictException(
-          `Staff code \"${staffCode}\" already exists in the system.`,
+          `Staff code "${staffCode}" already exists in the system.`,
         );
       }
     } else {
@@ -305,9 +306,7 @@ export class StaffService {
     });
 
     if (!existingStaff) {
-      throw new NotFoundException(
-        `Staff member not found with ID \"${id}\".`,
-      );
+      throw new NotFoundException(`Staff member not found with ID "${id}".`);
     }
 
     // 2. Kiểm tra tính duy nhất của Email nếu có thay đổi (BR-081, EX-03)
@@ -354,7 +353,7 @@ export class StaffService {
       });
       if (duplicateCode && duplicateCode.id !== id) {
         throw new ConflictException(
-          `Staff code \"${staffCode}\" already exists in the system.`,
+          `Staff code "${staffCode}" already exists in the system.`,
         );
       }
     }
@@ -473,9 +472,7 @@ export class StaffService {
     });
 
     if (!staff) {
-      throw new NotFoundException(
-        `Staff member not found with ID \"${id}\".`,
-      );
+      throw new NotFoundException(`Staff member not found with ID "${id}".`);
     }
 
     const rawStaffData = await this.prisma
@@ -523,9 +520,7 @@ export class StaffService {
     });
 
     if (!existingStaff) {
-      throw new NotFoundException(
-        `Staff member not found with ID \"${id}\".`,
-      );
+      throw new NotFoundException(`Staff member not found with ID "${id}".`);
     }
 
     const rawPassword = this.generateSecureRandomPassword();
@@ -573,9 +568,7 @@ export class StaffService {
    * - BR-STF-09: Safe pagination, search & status filter
    */
   async getStaffList(query: StaffQueryDto): Promise<StaffListResponseDto> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const where: any = {};
 
@@ -612,48 +605,52 @@ export class StaffService {
     }
 
     // Parallel fetch: staff records with ISA Account & CheckInLog counts, plus overall summary counts
-    const [staffRecords, totalCount, allStaffAccounts, rawStaffProfiles] =
-      await Promise.all([
-        this.prisma.staff.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy,
-          include: {
-            accounts: {
-              select: {
-                email: true,
-                phone: true,
-                avatarUrl: true,
-                status: true,
-                createdAt: true,
-                // passwordHash is strictly excluded per BR-STF-04
-              },
-            },
-            checkInLogs: {
-              select: {
-                chk_id: true,
-              },
-            },
-          },
-        }),
-        this.prisma.staff.count({ where }),
-        // Query to compute overall summary KPI stats (BR-STF-05)
-        this.prisma.staff.findMany({
-          select: {
-            accounts: {
-              select: {
-                status: true,
-              },
+    const [
+      staffRecords,
+      totalCount,
+      totalStaffCount,
+      activeStaffCount,
+      lockedStaffCount,
+      rawStaffProfiles,
+    ] = await Promise.all([
+      this.prisma.staff.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy,
+        include: {
+          accounts: {
+            select: {
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
+              // passwordHash is strictly excluded per BR-STF-04
             },
           },
-        }),
-        this.prisma
-          .$queryRawUnsafe<any[]>(
-            `SELECT staff_id, gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff`,
-          )
-          .catch(() => []),
-      ]);
+          checkInLogs: {
+            select: {
+              chk_id: true,
+            },
+          },
+        },
+      }),
+      this.prisma.staff.count({ where }),
+      // Direct DB count for overall summary KPI stats (BR-STF-05)
+      this.prisma.staff.count(),
+      this.prisma.staff.count({
+        where: { accounts: { status: account_status_enum.ACTIVE } },
+      }),
+      this.prisma.staff.count({
+        where: { accounts: { status: account_status_enum.LOCKED } },
+      }),
+      this.prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT staff_id, gender, to_char(dob, 'YYYY-MM-DD') as dob, hometown FROM staff`,
+        )
+        .catch(() => []),
+    ]);
 
     const staffProfileMap = new Map<string, any>();
     if (Array.isArray(rawStaffProfiles)) {
@@ -664,16 +661,11 @@ export class StaffService {
       }
     }
 
-    // Calculate Summary Stats (BR-STF-05)
-    // Synchronized with account_status_enum (ACTIVE, LOCKED)
+    // Calculate Summary Stats directly from DB
     const summaryStats: StaffSummaryStatsDto = {
-      total: allStaffAccounts.length,
-      active: allStaffAccounts.filter(
-        (s) => s.accounts?.status === account_status_enum.ACTIVE,
-      ).length,
-      locked: allStaffAccounts.filter(
-        (s) => s.accounts?.status === account_status_enum.LOCKED,
-      ).length,
+      total: totalStaffCount,
+      active: activeStaffCount,
+      locked: lockedStaffCount,
     };
 
     // Format list items

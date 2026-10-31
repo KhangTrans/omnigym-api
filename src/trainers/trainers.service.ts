@@ -53,8 +53,6 @@ import {
 import {
   AdminTrainerItemDto,
   AdminTrainerListResponseDto,
-  AdminTrainerPaginationDto,
-  AdminTrainerSummaryKpiDto,
 } from './dto/admin-trainer-response.dto';
 import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
 import {
@@ -1539,7 +1537,9 @@ export class TrainersService {
 
     // 2.1 Kiểm tra mật khẩu
     if (!dto.password || dto.password.trim().length < 6) {
-      throw new BadRequestException('Password must be at least 6 characters long.');
+      throw new BadRequestException(
+        'Password must be at least 6 characters long.',
+      );
     }
 
     // 3. Kiểm tra số lượng chứng chỉ (BR-013)
@@ -2086,9 +2086,7 @@ export class TrainersService {
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
-      throw new BadRequestException(
-        'Start date cannot be after end date..',
-      );
+      throw new BadRequestException('Start date cannot be after end date..');
     }
 
     // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
@@ -2106,9 +2104,7 @@ export class TrainersService {
         where: { id: query.trainerId },
       });
       if (!trainer) {
-        throw new NotFoundException(
-          'Trainer information not found.',
-        );
+        throw new NotFoundException('Trainer information not found.');
       }
     }
 
@@ -3250,9 +3246,7 @@ export class TrainersService {
           );
         }
         if (startDateTime > endDateTime) {
-          throw new BadRequestException(
-            'Start date cannot be after end date.',
-          );
+          throw new BadRequestException('Start date cannot be after end date.');
         }
         break;
       }
@@ -3598,17 +3592,13 @@ export class TrainersService {
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
-      throw new BadRequestException(
-        'Start date cannot be after end date..',
-      );
+      throw new BadRequestException('Start date cannot be after end date..');
     }
 
     // Giới hạn tối đa 90 ngày
     const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > 90) {
-      throw new BadRequestException(
-        'Lookup time range cannot exceed 90 days.',
-      );
+      throw new BadRequestException('Lookup time range cannot exceed 90 days.');
     }
 
     // 3. Xây dựng điều kiện lọc ca tập
@@ -3803,7 +3793,9 @@ export class TrainersService {
               dayOfWeek: d.day_of_week,
               targetSets: d.target_sets,
               targetReps: d.target_reps,
-              targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+              targetWeightKg: d.target_weight_kg
+                ? Number(d.target_weight_kg)
+                : null,
               restSeconds: d.rest_seconds,
               setDetails: d.set_details,
               exercise: {

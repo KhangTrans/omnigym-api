@@ -15,6 +15,7 @@ import {
 } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
 import { account_status_enum } from '@prisma/client';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class CustomersService {
@@ -36,9 +37,7 @@ export class CustomersService {
   async getCustomerList(
     query: CustomerQueryDto,
   ): Promise<CustomerListResponseDto> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const where: any = {};
 
@@ -72,8 +71,15 @@ export class CustomersService {
       orderBy = { customerCode: query.sortOrder || 'asc' };
     }
 
-    // Thực thi song song lấy dữ liệu, tổng số lượng, thống kê KPI và lấy trực tiếp lock_reason từ DB
-    const [customers, total, allCustomers, lockReasonRows] = await Promise.all([
+    // Thực thi song song lấy dữ liệu, tổng số lượng, thống kê KPI (trực tiếp từ DB) và lock_reason
+    const [
+      customers,
+      total,
+      totalCustomers,
+      activeCount,
+      lockedCount,
+      lockReasonRows,
+    ] = await Promise.all([
       this.prisma.customer.findMany({
         where,
         skip,
@@ -92,14 +98,12 @@ export class CustomersService {
         },
       }),
       this.prisma.customer.count({ where }),
-      this.prisma.customer.findMany({
-        select: {
-          accounts: {
-            select: {
-              status: true,
-            },
-          },
-        },
+      this.prisma.customer.count(),
+      this.prisma.customer.count({
+        where: { accounts: { status: account_status_enum.ACTIVE } },
+      }),
+      this.prisma.customer.count({
+        where: { accounts: { status: account_status_enum.LOCKED } },
       }),
       // Query raw an toàn để đảm bảo lấy chính xác cột lock_reason kể cả khi Prisma Client chưa generate lại
       this.prisma
@@ -118,15 +122,11 @@ export class CustomersService {
       }
     }
 
-    // Thống kê KPI khách hàng
+    // Thống kê KPI khách hàng tính trực tiếp từ DB
     const summaryStats: CustomerSummaryStatsDto = {
-      total: allCustomers.length,
-      active: allCustomers.filter(
-        (c) => c.accounts?.status === account_status_enum.ACTIVE,
-      ).length,
-      locked: allCustomers.filter(
-        (c) => c.accounts?.status === account_status_enum.LOCKED,
-      ).length,
+      total: totalCustomers,
+      active: activeCount,
+      locked: lockedCount,
     };
 
     // Mapping dữ liệu DTO
@@ -206,7 +206,7 @@ export class CustomersService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Customer account not found with ID \"${targetId}\".`,
+        `Customer account not found with ID "${targetId}".`,
       );
     }
 
@@ -319,9 +319,8 @@ export class CustomersService {
       const heightM = dto.bodyMetrics.heightCm / 100;
       const bmi =
         heightM > 0
-          ? Math.round(
-              (dto.bodyMetrics.weightKg / (heightM * heightM)) * 10,
-            ) / 10
+          ? Math.round((dto.bodyMetrics.weightKg / (heightM * heightM)) * 10) /
+            10
           : undefined;
 
       const year = now.getFullYear();
@@ -399,9 +398,7 @@ export class CustomersService {
     });
 
     if (!customer) {
-      throw new NotFoundException(
-        'Customer account information not found.',
-      );
+      throw new NotFoundException('Customer account information not found.');
     }
 
     let assessment: any = null;

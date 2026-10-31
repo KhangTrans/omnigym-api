@@ -1,9 +1,16 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SendMessageDto {
   @ApiProperty({
-    description: 'ID của đối phương (Customer ID nếu người gửi là PT, hoặc Trainer ID nếu người gửi là Khách)',
+    description:
+      'ID của đối phương (Customer ID nếu người gửi là PT, hoặc Trainer ID nếu người gửi là Khách)',
     example: 'd9b2d63d-a233-4fba-bb8f-8d2a3df29c29',
   })
   @IsUUID('all', { message: 'partnerId must be a valid UUID.' })
@@ -15,7 +22,9 @@ export class SendMessageDto {
     example: 'Chào PT, hôm nay 17h em đến tập được không ạ?',
   })
   @IsString({ message: 'Message content must be a string.' })
-  @MaxLength(4000, { message: 'Message content cannot exceed 4000 characters.' })
+  @MaxLength(4000, {
+    message: 'Message content cannot exceed 4000 characters.',
+  })
   @IsOptional()
   content?: string;
 

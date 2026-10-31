@@ -9,7 +9,7 @@ hide circle
 class PackagesController <<Controller>> {
     −_packagesService: PackagesService
     --
-    ﹢getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
+    ﹢getTrainerPackageDetail(id: string): Promise<any>
 }
 
 ' --- SERVICES ---
@@ -17,7 +17,7 @@ class PackagesService <<Service>> {
     −_prisma: PrismaService
     −_logger: Logger
     --
-    ﹢getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
+    ﹢getTrainerPackageDetail(id: string): Promise<any>
 }
 
 ' --- REPOSITORIES ---
@@ -27,46 +27,8 @@ class PackageRepository <<Repository>> {
     ﹢findFirst(params: object): Promise<any>
 }
 
-' --- DTOs ---
-class TrainerPackageDetailResponseDto <<DTO>> {
-    ﹢id: string
-    ﹢name: string
-    ﹢type: package_type_enum
-    ﹢trainerTier: trainer_tier_enum
-    ﹢price: number
-    ﹢durationDays: number
-    ﹢totalSessions: number
-    ﹢isActive: boolean
-    ﹢description?: string
-    ﹢benefits?: string[]
-    ﹢facilityPrivileges?: string[]
-    ﹢soldCount: number
-    ﹢activeCount: number
-    ﹢createdAt: Date
-    ﹢updatedAt: Date
-}
-
-' --- ENUMS ---
-enum package_type_enum <<enumeration>> {
-    MEMBERSHIP
-    PT
-}
-
-enum trainer_tier_enum <<enumeration>> {
-    ALL
-    JUNIOR
-    SENIOR
-    MASTER
-}
-
 ' --- RELATIONSHIPS ---
 PackagesController --> PackagesService
 PackagesService --> PackageRepository
-
-TrainerPackageDetailResponseDto --> package_type_enum
-TrainerPackageDetailResponseDto --> trainer_tier_enum
-
-PackagesController ..> TrainerPackageDetailResponseDto
-PackagesService ..> TrainerPackageDetailResponseDto
 
 @enduml

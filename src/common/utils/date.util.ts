@@ -1,0 +1,112 @@
+/**
+ * Tiện ích xử lý Date & Time dùng chung toàn hệ thống OmniGym.
+ * Chuẩn hóa xử lý múi giờ và loại bỏ trùng lặp code thao tác ngày tháng.
+ */
+
+/**
+ * Lấy mốc thời gian bắt đầu ngày (00:00:00.000) theo giờ địa phương của hệ thống.
+ */
+export function getStartOfDay(date: Date = new Date()): Date {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
+}
+
+/**
+ * Lấy mốc thời gian kết thúc ngày (23:59:59.999) theo giờ địa phương của hệ thống.
+ */
+export function getEndOfDay(date: Date = new Date()): Date {
+  const result = new Date(date);
+  result.setHours(23, 59, 59, 999);
+  return result;
+}
+
+/**
+ * Lấy mốc thời gian bắt đầu ngày hôm nay (00:00:00.000 UTC).
+ */
+export function getTodayUtc(): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      0,
+      0,
+      0,
+      0,
+    ),
+  );
+}
+
+/**
+ * Cộng thêm n ngày trên mốc UTC.
+ */
+export function addDaysUtc(baseDate: Date, days: number): Date {
+  const result = new Date(baseDate);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+}
+
+/**
+ * Lấy ngày Thứ Hai đầu tuần (00:00:00.000) của một ngày chỉ định.
+ * Trong Javascript: getDay() trả về 0 (Chủ nhật), 1 (Thứ 2), ..., 6 (Thứ 7).
+ */
+export function getMondayOfWeek(baseDate: Date = new Date()): Date {
+  const date = new Date(baseDate);
+  const day = date.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diffToMonday);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+/**
+ * Lấy ngày Chủ Nhật cuối tuần (23:59:59.999) của một ngày chỉ định.
+ */
+export function getSundayOfWeek(baseDate: Date = new Date()): Date {
+  const monday = getMondayOfWeek(baseDate);
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+  return sunday;
+}
+
+/**
+ * Chuẩn hóa khoảng thời gian lọc (Filter Date Range) an toàn cho Prisma where clause.
+ * Tự động đặt startDate về 00:00:00 và endDate về 23:59:59.999.
+ */
+export function parseDateFilterRange(
+  startDateStr?: string | Date,
+  endDateStr?: string | Date,
+): { gte?: Date; lte?: Date } | null {
+  const result: { gte?: Date; lte?: Date } = {};
+
+  if (startDateStr) {
+    const start = new Date(startDateStr);
+    if (!isNaN(start.getTime())) {
+      start.setHours(0, 0, 0, 0);
+      result.gte = start;
+    }
+  }
+
+  if (endDateStr) {
+    const end = new Date(endDateStr);
+    if (!isNaN(end.getTime())) {
+      end.setHours(23, 59, 59, 999);
+      result.lte = end;
+    }
+  }
+
+  return result.gte || result.lte ? result : null;
+}
+
+/**
+ * Tính số ngày còn lại giữa ngày hiện tại và hạn gói tập.
+ */
+export function calculateRemainingDays(endDate: Date | string): number {
+  const today = getStartOfDay();
+  const end = new Date(endDate);
+  const diffTime = end.getTime() - today.getTime();
+  return Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+}

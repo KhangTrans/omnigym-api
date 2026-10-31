@@ -60,7 +60,8 @@ export class GymInfoController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem danh sách đánh giá phòng gym cho nhân viên (UC-52.1: View Gym Reviews List - Staff)',
+    summary:
+      'Xem danh sách đánh giá phòng gym cho nhân viên (UC-52.1: View Gym Reviews List - Staff)',
     description:
       'Nhân viên quầy lễ tân tra cứu danh sách các lượt bình luận và đánh giá về cơ sở vật chất, vệ sinh của phòng gym. Hệ thống hiển thị số điểm đánh giá theo ngày kèm nội dung phản ánh thực tế của hội viên.',
   })
@@ -91,7 +92,8 @@ export class GymInfoController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem chi tiết đánh giá phòng gym (UC-52.2: View Gym Reviews Detail - Staff)',
+    summary:
+      'Xem chi tiết đánh giá phòng gym (UC-52.2: View Gym Reviews Detail - Staff)',
     description:
       'Nhân viên mở xem chi tiết một phản hồi cụ thể của khách hàng về phòng tập. Hệ thống hiển thị toàn bộ nội dung nhận xét, thông tin hội viên phản ánh và các hình ảnh đính kèm (nếu có).',
   })

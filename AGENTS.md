@@ -385,3 +385,67 @@ Khi tạo git commit cho các task Backend, Agent và Developer BẮT BUỘC tu�
 
 Tham khảo file `GIT_COMMIT_RULES.md` ở thư mục gốc để tra cứu danh sách Use Case đầy đủ.
 **Tuyệt đối không push trực tiếp lên nhánh `main`.**
+
+---
+
+## 14. Bộ quy chuẩn Kiến trúc & Clean Code toàn diện (Full Architecture & Code Standards)
+
+Mọi thành viên (Developer và AI Agent) BẮT BUỘC tuân thủ nghiêm ngặt 6 nguyên tắc phân tầng và clean code dưới đây:
+
+### 1. Phân định ranh giới trách nhiệm rõ ràng (Layer Boundary & Separation of Concerns):
+- **Tầng DTO (Data Transfer Object): CHUYÊN TRÁCH VALIDATION CÚ PHÁP & ĐỊNH DẠNG**
+  - Mọi kiểm tra về kiểu dữ liệu, độ dài chuỗi, định dạng email, số dương/âm, bắt buộc hay tùy chọn (`@IsNotEmpty`, `@IsString`, `@IsEmail`, `@Min`, `@IsInt`, `@IsOptional`...) **BẮT BUỘC PHẢI nằm ở DTO**, sử dụng thư viện `class-validator`.
+  - **CẤM TUYỆT ĐỐI** viết kiểm tra cú pháp định dạng thủ công (như `if (!email) throw ...` hay `if (price < 0)`) trong tầng Service.
+- **Tầng Controller: MỎNG & CHỈ LÀM CỬA NGÕ TIẾP NHẬN (Thin Controller)**
+  - Controller chỉ làm đúng 3 việc: (1) Kiểm tra Guard/Role/Permissions (`@UseGuards`, `@Roles`), (2) Khai báo Swagger `@ApiOperation`/`@ApiResponse` và tiếp nhận DTO đã validate, (3) Gọi Service tương ứng và trả response về client.
+  - **CẤM TUYỆT ĐỐI** viết logic nghiệp vụ, tính toán tiền tệ, xử lý vòng lặp thuật toán hay truy vấn cơ sở dữ liệu (`prisma.*`) trực tiếp trong Controller.
+- **Tầng Service: CHUYÊN TRÁCH NGHIỆP VỤ & LOGIC HỆ THỐNG (Business Logic Core)**
+  - Chịu trách nhiệm kiểm tra logic nghiệp vụ thực tế (Business Rules): kiểm tra tài khoản/học viên có tồn tại không, đối chiếu chính sách đặt trước 12 tiếng (`BR-040`), kiểm tra số buổi tập còn lại có > 0 không...
+  - Xử lý các phép toán tính toán và gọi Database qua Prisma Client.
+
+### 2. Nguyên tắc Không lặp code & Địa chỉ dùng chung bắt buộc (DRY - Single Source of Truth):
+- **Phía Backend (`omnigym-api`):**
+  - **Xử lý ngày giờ & múi giờ:** BẮT BUỘC import từ `src/common/utils/date.util.ts`. CẤM tự format hay tự đổi timezone cục bộ rải rác trong từng file.
+  - **Sinh mã định danh (Code Generator):** BẮT BUỘC dùng `src/common/utils/code-generator.util.ts`.
+  - **Chống Magic Numbers / Magic Strings:** Các con số quy định (12 tiếng đặt ca, 90 phút thời lượng ca, 15 phút mở ca, phí phạt hủy ca...) PHẢI được định nghĩa thành hằng số `export const` trong `src/common/constants/` hoặc hằng số nghiệp vụ dùng chung.
+- **Phía Frontend (`omnigym`):**
+  - **Định dạng tiền tệ:** BẮT BUỘC dùng `formatCurrency(amount)` từ `@/lib/format` (ra `600,000 VND`). CẤM tự viết `new Intl.NumberFormat` hay hàm `formatVND` riêng ở từng component.
+  - **Định dạng ngày tháng:** BẮT BUỘC dùng `formatDate`, `formatTime`, `formatDateTime` từ `@/lib/format`.
+  - **Nối class Tailwind CSS:** BẮT BUỘC dùng `cn(...)` từ `@/lib/utils`. CẤM dùng template string cộng chuỗi thủ công.
+  - **Gọi API:** BẮT BUỘC dùng `api.get`, `api.post` từ `@/lib/api-client` (đã có cơ chế tự động gắn Bearer Token & silent refresh).
+
+### 3. Tiêu chuẩn Bất đồng bộ & Truy vấn cơ sở dữ liệu (Async/Await & Prisma Safety):
+- **Cấm `forEach` với async/await:**
+  - Tuyệt đối KHÔNG DÙNG `items.forEach(async (item) => { await ... })` vì `forEach` không chờ Promise giải quyết, gây lỗi chạy không đồng bộ ngầm (race conditions).
+  - BẮT BUỘC dùng vòng lặp tuần tự `for (const item of items) { await ... }` hoặc chạy song song an toàn `await Promise.all(items.map(async ...))`.
+- **Kiểm soát Transaction khi có nhiều thao tác ghi:**
+  - Khi một nghiệp vụ liên quan đến từ 2 bảng trở lên (ví dụ: Tạo buổi tập + Trừ số buổi trong gói tập PT), BẮT BUỘC dùng `this.prisma.$transaction(...)` để đảm bảo tính toàn vẹn dữ liệu (Atomicity).
+- **Tránh Deep Nested Include:**
+  - Tránh include lồng quá 3 tầng trong Prisma. Ưu tiên dùng `select` chỉ lấy các trường mà API cần trả về để tiết kiệm RAM và tăng tốc độ response.
+
+### 4. Chuẩn hóa Quản lý lỗi & Ngoại lệ (Exception Handling):
+- **Ngoại lệ chuẩn HTTP của NestJS:**
+  - Dữ liệu sai cú pháp hoặc vi phạm logic người dùng: `throw new BadRequestException(...)`.
+  - Không tìm thấy dữ liệu: `throw new NotFoundException(...)`.
+  - Không có quyền: `throw new ForbiddenException(...)` hoặc `UnauthorizedException(...)`.
+  - Trùng lặp dữ liệu (Unique Constraint): Bắt mã `P2002` của Prisma và throw `ConflictException(...)`.
+- **Cấm nuốt lỗi (No Silent Catch):**
+  - TUYỆT ĐỐI KHÔNG viết `catch (e) {}` trống rỗng. Mọi khối catch phải log lại lỗi qua `Logger` hoặc xử lý fallback an toàn có kiểm soát.
+
+### 5. Tiêu chuẩn Giao diện & Kiến trúc Component (Frontend Feature Folder Pattern):
+- **Giới hạn độ dài file:** Một Component chính tuyệt đối KHÔNG vượt quá **350–400 dòng**.
+- **Cấu trúc Module chuẩn hóa:** Các màn hình phức tạp hoặc có từ 2 Modal/Drawer trở lên PHẢI tách thành thư mục độc lập:
+  - `types.ts`: Toàn bộ interface, type của màn hình.
+  - `[feature]-utils.ts`: Toàn bộ hàm tính toán/lọc cục bộ của màn hình.
+  - `[Name]Modal.tsx`: Mỗi Modal/Popup là 1 file độc lập.
+  - `[MainComponent].tsx`: File điều phối state và giao diện chính.
+  - `index.ts`: Barrel export đầy đủ.
+- **An toàn toán học:** Mọi phép tính phần trăm phải kiểm tra mẫu số `total > 0 ? (x / total) * 100 : 0` để tránh `NaN%`. Mọi hàm `Math.min/max` phải kiểm tra mảng rỗng để tránh `Infinity`.
+- **Chống lỗi Hydration Mismatch:** Không đọc trực tiếp `localStorage` trong `useState(() => ...)`. Phải khởi tạo giá trị tĩnh, sau đó đồng bộ trong `useEffect`.
+- **Chống tràn giao diện (UI Overflow):** Mọi badge tag cạnh nhau phải có `flex-wrap gap-1 min-w-0`. Thẻ buổi tập phải có `overflow-hidden w-full`. Bảng thời khóa biểu phải có `min-w-[980px]` và container `overflow-x-auto`.
+
+### 6. Tiêu chí Kiểm duyệt Xuất xưởng Bắt buộc (Zero-Error Checklist):
+Trước khi tạo commit hoặc Pull Request:
+- **Frontend:** Chạy `npx tsc --noEmit` phải đạt **0 lỗi** và `npm run build` phải thành công 100%.
+- **Backend:** Chạy `prisma generate && nest build` phải biên dịch thành công 100%.
+

@@ -47,8 +47,7 @@ export class UpdateStaffDto {
   @IsString({ message: 'Phone number must be a string.' })
   @MaxLength(20, { message: 'Phone number cannot exceed 20 characters.' })
   @Matches(/^(0|\+84)[35789][0-9]{8}$/, {
-    message:
-      'Invalid mobile phone format (e.g. 0901234567 or +84901234567).',
+    message: 'Invalid mobile phone format (e.g. 0901234567 or +84901234567).',
   })
   phone?: string;
 

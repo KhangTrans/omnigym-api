@@ -28,6 +28,8 @@ import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { OtpData, JwtPayload } from './interfaces/auth.interface';
 import { Prisma } from '@prisma/client';
+import { generateCustomerCode } from '../common/utils/code-generator.util';
+import { getTodayUtc } from '../common/utils/date.util';
 
 @Injectable()
 export class AuthService {
@@ -52,7 +54,7 @@ export class AuthService {
   // ─── Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA ─────────────────────
   private extractAccountInfo(account: any) {
     // Xác định vai trò dựa trên bảng profile ISA tương ứng
-    let primaryRole: string = Role.CUSTOMER;
+    let primaryRole: Role = Role.CUSTOMER;
     if (account.system_admins) {
       primaryRole = Role.SYSTEM_ADMIN;
     } else if (account.managers) {
@@ -65,7 +67,7 @@ export class AuthService {
       primaryRole = Role.CUSTOMER;
     }
 
-    const roles: string[] = [primaryRole];
+    const roles: Role[] = [primaryRole];
     const fullName: string =
       account.customers?.fullName ||
       account.trainers?.fullName ||
@@ -165,12 +167,14 @@ export class AuthService {
     }
 
     if (!account) {
-      throw new BadRequestException('Invalid credentials. Please check your username/email or password.');
+      throw new BadRequestException(
+        'Invalid credentials. Please check your username/email or password.',
+      );
     }
 
     if (account.status !== 'ACTIVE') {
-      const reasonSuffix = (account as any).lockReason
-        ? ` Reason: ${(account as any).lockReason}`
+      const reasonSuffix = account.lockReason
+        ? ` Reason: ${account.lockReason}`
         : '';
       throw new UnauthorizedException(
         `Your account has been locked or deactivated.${reasonSuffix}`,
@@ -183,7 +187,9 @@ export class AuthService {
       account.passwordHash,
     );
     if (!isPasswordValid) {
-      throw new BadRequestException('Invalid credentials. Please check your username/email or password.');
+      throw new BadRequestException(
+        'Invalid credentials. Please check your username/email or password.',
+      );
     }
 
     // 3. Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA
@@ -198,7 +204,7 @@ export class AuthService {
       userInfo.role === Role.SYSTEM_ADMIN ||
       userInfo.role === Role.MANAGER ||
       userInfo.role === Role.STAFF ||
-      userInfo.role === Role.TRAINER
+      userInfo.role === Role.TRAINER,
     );
 
     if (portal === 'INTERNAL') {
@@ -388,7 +394,7 @@ export class AuthService {
       userInfo.role === Role.SYSTEM_ADMIN ||
       userInfo.role === Role.MANAGER ||
       userInfo.role === Role.STAFF ||
-      userInfo.role === Role.TRAINER
+      userInfo.role === Role.TRAINER,
     );
 
     if (isGoogleInternalUser) {
@@ -440,9 +446,7 @@ export class AuthService {
       });
     } catch (err: any) {
       this.logger.warn(`Refresh token verify failed: ${err.message}`);
-      throw new UnauthorizedException(
-        'Invalid or expired refresh token.',
-      );
+      throw new UnauthorizedException('Invalid or expired refresh token.');
     }
 
     // 2. Xác thực tài khoản trong DB có còn tồn tại và đang ACTIVE không
@@ -527,7 +531,11 @@ export class AuthService {
         // Cho session cũ 300s grace period để không bị lỗi nếu có request song song hoặc đa tab
         this.redisService.set(sessionKey, '1', 300),
         this.redisService.set(prevRedisKey, refreshToken, 300),
-        this.redisService.set(redisKey, newRefreshToken, this.REFRESH_TOKEN_TTL),
+        this.redisService.set(
+          redisKey,
+          newRefreshToken,
+          this.REFRESH_TOKEN_TTL,
+        ),
       ]);
     } catch (err: any) {
       this.logger.warn(`Redis save warning in refreshToken: ${err.message}`);
@@ -692,7 +700,7 @@ export class AuthService {
     }
 
     try {
-      const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
+      const customerCode = generateCustomerCode();
 
       await this.prisma.$transaction(async (tx) => {
         const newAccount = await tx.account.create({
@@ -1142,8 +1150,8 @@ export class AuthService {
           account.trainers.trainerTier === 'MASTER'
             ? 7
             : account.trainers.trainerTier === 'SENIOR'
-            ? 3
-            : 1,
+              ? 3
+              : 1,
         bio: account.trainers.bio || null,
         ratingAvg: account.trainers.ratingAvg
           ? Number(account.trainers.ratingAvg)
@@ -1274,7 +1282,7 @@ export class AuthService {
     }
 
     // 4. Thực thi transaction trong database
-    const updatedAccount = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       if (Object.keys(accountUpdateData).length > 0) {
         await tx.account.update({
           where: { id: userId },
@@ -1327,12 +1335,13 @@ export class AuthService {
         const heightNum = Number(updateProfileDto.height);
         const weightNum = Number(updateProfileDto.weight);
 
-        if (!isNaN(heightNum) && !isNaN(weightNum) && heightNum > 0 && weightNum > 0) {
-          const now = new Date();
-          const year = now.getFullYear();
-          const month = String(now.getMonth() + 1).padStart(2, '0');
-          const day = String(now.getDate()).padStart(2, '0');
-          const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+        if (
+          !isNaN(heightNum) &&
+          !isNaN(weightNum) &&
+          heightNum > 0 &&
+          weightNum > 0
+        ) {
+          const todayDate = getTodayUtc();
 
           const heightM = heightNum / 100;
           const bmiNum =

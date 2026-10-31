@@ -51,7 +51,8 @@ export class MedicalHistoryDto {
   bloodPressure: BloodPressureLevel;
 
   @ApiProperty({
-    description: 'Có tiền sử chấn thương cột sống, khớp gối hoặc khớp vai hay không',
+    description:
+      'Có tiền sử chấn thương cột sống, khớp gối hoặc khớp vai hay không',
     example: false,
   })
   @IsBoolean({ message: 'Joint/bone injury history must be a boolean value.' })
@@ -118,7 +119,8 @@ export class LifestyleHabitsDto {
   sleepHoursPerNight: number;
 
   @ApiPropertyOptional({
-    description: 'Thói quen dinh dưỡng, chế độ ăn kiêng hoặc sử dụng chất kích thích',
+    description:
+      'Thói quen dinh dưỡng, chế độ ăn kiêng hoặc sử dụng chất kích thích',
     example: 'Ăn đủ 3 bữa, hạn chế đường, không hút thuốc lá',
   })
   @IsOptional()

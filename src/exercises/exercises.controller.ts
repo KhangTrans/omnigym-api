@@ -139,7 +139,8 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Exercise name already exists in the system exercise library..',
+    description:
+      'Exercise name already exists in the system exercise library..',
   })
   @ApiResponse({
     status: 401,
@@ -302,7 +303,8 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Exercise name already exists in the system exercise library..',
+    description:
+      'Exercise name already exists in the system exercise library..',
   })
   async updateExercise(
     @Param('id', ParseUUIDPipe) id: string,

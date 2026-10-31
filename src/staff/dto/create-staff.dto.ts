@@ -17,7 +17,7 @@ export class CreateStaffDto {
     example: 'Lâm Quốc Việt',
     maxLength: 100,
   })
-  @IsNotEmpty({ message: 'Please enter staff member\'s full name.' })
+  @IsNotEmpty({ message: "Please enter staff member's full name." })
   @IsString({ message: 'Full name must be a string.' })
   @MaxLength(100, { message: 'Full name cannot exceed 100 characters.' })
   @Matches(/^[\p{L}]+( [\p{L}]+)*$/u, {
@@ -47,8 +47,7 @@ export class CreateStaffDto {
   @IsString({ message: 'Phone number must be a string.' })
   @MaxLength(20, { message: 'Phone number cannot exceed 20 characters.' })
   @Matches(/^(0|\+84)[35789][0-9]{8}$/, {
-    message:
-      'Invalid mobile phone format (e.g. 0901234567 or +84901234567).',
+    message: 'Invalid mobile phone format (e.g. 0901234567 or +84901234567).',
   })
   phone: string;
 

@@ -229,8 +229,7 @@ export class FacilitiesService {
 
     return {
       statusCode: 201,
-      message:
-        'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công',
+      message: 'Đăng ký và thêm thiết bị vào kho cơ sở vật chất thành công',
       data: newFacility,
     };
   }

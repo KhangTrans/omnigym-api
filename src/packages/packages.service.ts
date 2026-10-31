@@ -304,7 +304,7 @@ export class PackagesService {
         pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length ||
         0;
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { customer_packages, ...rest } = pkg;
+      const { customer_packages: _customerPackages, ...rest } = pkg;
       return {
         ...rest,
         soldCount,
@@ -429,14 +429,18 @@ export class PackagesService {
 
     if (dto.price !== undefined) {
       if (Number(dto.price) <= 0) {
-        throw new BadRequestException('Package price must be greater than 0 VND.');
+        throw new BadRequestException(
+          'Package price must be greater than 0 VND.',
+        );
       }
       updateData.price = dto.price;
     }
 
     if (dto.durationDays !== undefined) {
       if (Number(dto.durationDays) < 1) {
-        throw new BadRequestException('Package validity must be at least 1 day.');
+        throw new BadRequestException(
+          'Package validity must be at least 1 day.',
+        );
       }
       updateData.durationDays = dto.durationDays;
     }
@@ -539,7 +543,7 @@ export class PackagesService {
 
     // BR-072: Ghi nhật ký Audit Trail
     this.logger.log(
-      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa khởi tạo gói PT: "${newPackage.name}" (ID: ${newPackage.id}, Hạng HLV: ${newPackage.trainerTier}, ${newPackage.totalSessions} buổi, Giá: ${newPackage.price} VNĐ, Hạn: ${newPackage.durationDays} ngày).`,
+      `Quản trị viên (Admin ID: ${adminId || 'N/A'}) vừa khởi tạo gói PT: "${newPackage.name}" (ID: ${newPackage.id}, Hạng HLV: ${newPackage.trainerTier}, ${newPackage.totalSessions} buổi, Giá: ${Number(newPackage.price)} VNĐ, Hạn: ${newPackage.durationDays} ngày).`,
     );
 
     return {
@@ -608,9 +612,10 @@ export class PackagesService {
       const activeCount =
         pkg.customer_packages?.filter((cp) => cp.status === 'ACTIVE').length ||
         0;
-      const { customer_packages, ...rest } = pkg;
+      const itemData = { ...pkg };
+      delete (itemData as { customer_packages?: unknown }).customer_packages;
       return {
-        ...rest,
+        ...itemData,
         soldCount,
         activeCount,
       };
@@ -649,9 +654,7 @@ export class PackagesService {
     });
 
     if (!pkg) {
-      throw new NotFoundException(
-        `Trainer package not found with ID: ${id}`,
-      );
+      throw new NotFoundException(`Trainer package not found with ID: ${id}`);
     }
 
     const soldCount = pkg.customer_packages?.length || 0;
@@ -661,13 +664,14 @@ export class PackagesService {
     const pricePerSession =
       pkg.totalSessions > 0 ? Math.round(priceNum / pkg.totalSessions) : 0;
 
-    const { customer_packages, ...rest } = pkg;
+    const detailData = { ...pkg };
+    delete (detailData as { customer_packages?: unknown }).customer_packages;
 
     return {
       statusCode: 200,
       message: 'Trainer package details retrieved successfully.',
       data: {
-        ...rest,
+        ...detailData,
         pricePerSession,
         soldCount,
         activeCount,
@@ -700,9 +704,7 @@ export class PackagesService {
     });
 
     if (!existingPackage) {
-      throw new NotFoundException(
-        `Trainer package not found with ID: ${id}`,
-      );
+      throw new NotFoundException(`Trainer package not found with ID: ${id}`);
     }
 
     const updateData: any = {};
@@ -710,9 +712,7 @@ export class PackagesService {
     if (dto.name !== undefined) {
       const trimmedName = dto.name.trim();
       if (!trimmedName) {
-        throw new BadRequestException(
-          'Trainer package name cannot be empty.',
-        );
+        throw new BadRequestException('Trainer package name cannot be empty.');
       }
 
       const duplicate = await this.prisma.package.findFirst({

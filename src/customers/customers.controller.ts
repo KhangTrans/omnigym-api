@@ -74,7 +74,8 @@ export class CustomersController {
   @Roles(Role.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Gửi khảo sát thể trạng ban đầu (UC-14.1: Submit Initial Assessment)',
+    summary:
+      'Gửi khảo sát thể trạng ban đầu (UC-14.1: Submit Initial Assessment)',
     description:
       'Hội viên hoàn thành và gửi biểu mẫu đánh giá thể trạng, tiền sử bệnh lý, mục tiêu thể hình và thói quen sinh hoạt. Dữ liệu được xác thực tự động bởi DTO trước khi lưu trữ vào hệ thống.',
   })

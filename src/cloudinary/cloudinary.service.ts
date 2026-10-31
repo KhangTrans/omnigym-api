@@ -77,7 +77,8 @@ export class CloudinaryService {
           `Cloudinary API trả về lỗi: ${JSON.stringify(result)}`,
         );
         throw new BadRequestException(
-          result?.error?.message || 'Failed to upload image to Cloudinary storage.',
+          result?.error?.message ||
+            'Failed to upload image to Cloudinary storage.',
         );
       }
 
@@ -217,8 +218,7 @@ export class CloudinaryService {
       }
       this.logger.error(`Lỗi khi gọi API Cloudinary Video: ${error.message}`);
       throw new BadRequestException(
-        error.message ||
-          'Connection error uploading video to cloud storage.',
+        error.message || 'Connection error uploading video to cloud storage.',
       );
     }
   }
