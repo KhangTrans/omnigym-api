@@ -1,52 +1,49 @@
 @startuml uc_43_2_sequence
 title UC-43.2: View Trainer Profile
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Trainer" as User
 participant "TrainerProfilePage" as Boundary
-participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant "TrainerRepository" as Repo
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click "Hồ sơ của tôi"
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/trainers/profile
-activate Router
-
-Router -> Controller : 3. getProfile(userId)
+Boundary -> Controller : 2. GET /api/trainers/profile
 activate Controller
 
-Controller -> Service : 4. getTrainerProfile(userId)
+Controller -> Service : 3. getTrainerProfile(userId)
 activate Service
 
-Service -> Repo : 5. findTrainerProfile(userId)
+Service -> Repo : 4. findTrainerProfile(userId)
 activate Repo
 
-Repo -> DB : 5.1. Execute SELECT Query
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
 
-Repo --> Service : 5.3. Return Profile & Metrics Data
+Repo --> Service : 7. Return Profile & Metrics Data
 deactivate Repo
 
-Service -> Service : 6. Mask Phone & Map Verified Certs
+Service -> Service : 8. Mask Phone & Map Verified Certs
 activate Service
 deactivate Service
 
-Service --> Controller : 7. Return TrainerProfileResponseDto
+Service --> Controller : 9. Return TrainerProfileResponseDto
 deactivate Service
 
-Controller --> Router : 8. Return 200 OK\n(TrainerProfileResponseDto)
+Controller --> Boundary : 10. Return 200 OK (TrainerProfileResponseDto)
 deactivate Controller
 
-Router --> Boundary : 9. Forward 200 OK Response
-deactivate Router
-
-Boundary --> User : 10. Render Trainer Profile View\n(Hero Card, Stats, Bio, Badges)
+Boundary --> User : 11. Render Trainer Profile View\n(Hero Card, Stats, Bio, Badges)
 deactivate Boundary
 deactivate User
 

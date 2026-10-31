@@ -5,102 +5,65 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS UI COMPONENTS ---
+' --- NEXT.JS CLIENT PAGES ---
 class VerifyCertificateModal {
-    isSubmitting: boolean
-    rejectMode: boolean
-    rejectReason: string
-    errorMsg: string
-    handleApprove(): Promise<void>
-    handleReject(): Promise<void>
-}
-
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    trainersController: TrainersController
-    patchVerifyCertificate(certId: string, dto: VerifyCertificateDto): Promise<object>
+    − isSubmitting: boolean
+    − rejectMode: boolean
+    − rejectReason: string
+    − errorMsg: string
+    ﹢ handleApprove(): Promise<void>
+    ﹢ handleReject(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    trainersService: TrainersService
-    verifyCertificate(certId: string, dto: VerifyCertificateDto, userId: string): Promise<object>
+    − _trainersService: TrainersService
+    ﹢ verifyCertificate(certId: string, dto: VerifyCertificateDto, userId: string): Promise<object>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    trainerRepository: TrainerRepository
-    mailService: MailService
-    verifyCertificate(certId: string, dto: VerifyCertificateDto, managerUserId: string): Promise<object>
+    − _trainerRepository: TrainerRepository
+    − _mailService: MailService
+    − _logger: Logger
+    ﹢ verifyCertificate(certId: string, dto: VerifyCertificateDto, managerUserId: string): Promise<object>
 }
 
 class MailService <<Service>> {
-    sendMail(to: string, subject: string, html: string): Promise<boolean>
+    ﹢ sendMail(to: string, subject: string, html: string): Promise<boolean>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    prisma: PrismaService
-    findCertificateById(certId: string): Promise<TrainerCertificate | null>
-    updateCertificateStatus(certId: string, status: cert_status_enum, mgrId: string): Promise<TrainerCertificate>
+    − _prisma: PrismaService
+    ﹢ findCertificateById(certId: string): Promise<any>
+    ﹢ updateCertificateStatus(certId: string, status: string, mgrId: string): Promise<any>
 }
 
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class VerifyCertificateDto <<DTO>> {
-    status: String
-    reason: String
+    ﹢ status: cert_status_enum
+    ﹢ reason?: string
 }
 
-' --- MODELS ---
-class TrainerCertificate <<Model>> {
-    id: String
-    trainerId: String
-    certificate_name: String
-    issuingOrg: String
-    certificate_url: String
-    issueDate: DateTime
-    expiryDate: DateTime
-    status: cert_status_enum
-    mgr_id: String
-}
-
-class Trainer <<Model>> {
-    id: String
-    fullName: String
-    specialization: String
-    approval_status: String
-}
-
-class Manager <<Model>> {
-    mgr_id: String
-    fullName: String
-    managerCode: String
-}
-
-enum cert_status_enum {
-    PENDING
+' --- ENUMS ---
+enum cert_status_enum <<enumeration>> {
     APPROVED
     REJECTED
 }
 
 ' --- RELATIONSHIPS ---
-VerifyCertificateModal --> TrainersRouter
-TrainersRouter --> TrainersController
+VerifyCertificateModal ..> TrainersController
 TrainersController --> TrainersService
-TrainersService --> MailService
 TrainersService --> TrainerRepository
+TrainersService --> MailService
 
-TrainerRepository --> TrainerCertificate
-TrainerRepository ..> Trainer
-TrainerRepository ..> Manager
-
-Trainer "1" *-- "0..*" TrainerCertificate
-TrainerCertificate ..> cert_status_enum
-
-TrainersRouter ..> VerifyCertificateDto
 TrainersController ..> VerifyCertificateDto
 TrainersService ..> VerifyCertificateDto
+VerifyCertificateDto ..> cert_status_enum
 
 @enduml

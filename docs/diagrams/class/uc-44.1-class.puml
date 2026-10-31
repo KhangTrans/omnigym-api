@@ -1,92 +1,63 @@
 @startuml uc_44_1_class
-title UC-44.1: View Certificates List - Class Diagram
-
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS UI PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class TrainerProfilePage {
-    -loading: boolean
-    -error: string
-    +fetchTrainerProfile(): Promise<void>
-}
-
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
-    +getCertificates(userId: string): Promise<TrainerCertificateDto[]>
+    − loading: boolean
+    − error: string | null
+    ﹢ fetchTrainerProfile(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
-    +getCertificates(userId: string): Promise<TrainerCertificateDto[]>
+    − _trainersService: TrainersService
+    ﹢ getCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -trainerRepository: TrainerRepository
-    -logger: Logger
-    +getTrainerCertificates(userId: string): Promise<TrainerCertificateDto[]>
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ getTrainerCertificates(userId: string): Promise<TrainerCertificateDto[]>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -prisma: PrismaService
-    +findCertificatesByTrainerId(trainerId: string): Promise<TrainerCertificate[]>
+    − _prisma: PrismaService
+    ﹢ findCertificatesByTrainerId(trainerId: string): Promise<any[]>
 }
 
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class TrainerCertificateDto <<DTO>> {
-    +id: String
-    +name: String
-    +issuer: String
-    +certificateUrl: String
-    +issueDate: Date
-    +expiryDate: Date
-    +status: String
+    ﹢ id: string
+    ﹢ name: string
+    ﹢ issuer: string
+    ﹢ certificateUrl?: string
+    ﹢ issueDate: Date
+    ﹢ expiryDate?: Date
+    ﹢ status: cert_status_enum
 }
 
-' --- MODELS ---
-class Trainer <<Model>> {
-    +id: String
-    +fullName: String
-}
-
-class TrainerCertificate <<Model>> {
-    +id: String
-    +trainerId: String
-    +certificate_name: String
-    +issuingOrg: String
-    +certificate_url: String
-    +issueDate: DateTime
-    +expiryDate: DateTime
-    +status: cert_status_enum
-    +mgr_id: String
-}
-
-enum cert_status_enum {
+' --- ENUMS ---
+enum cert_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
 }
 
 ' --- RELATIONSHIPS ---
-TrainerProfilePage --> TrainersRouter
-TrainersRouter --> TrainersController
+TrainerProfilePage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> TrainerRepository
-TrainerRepository --> Trainer
-TrainerRepository --> TrainerCertificate
 
-Trainer *-- TrainerCertificate
-TrainerCertificate ..> cert_status_enum
-
-TrainersRouter ..> TrainerCertificateDto
 TrainersController ..> TrainerCertificateDto
 TrainersService ..> TrainerCertificateDto
+TrainerCertificateDto ..> cert_status_enum
 
 @enduml

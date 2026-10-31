@@ -1,12 +1,15 @@
 @startuml uc_16_2_sequence
 title UC-16.2: View Profile
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Customer / Staff / Manager / Admin" as User
 participant "ProfilePage" as Boundary
-participant "AuthRouter" as Router
 participant "AuthController" as Controller
 participant "AuthService" as Service
-participant "UserRepository" as Repo
+participant ":UserRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click "Hồ sơ của tôi"
@@ -17,46 +20,40 @@ Boundary -> Boundary : 1.1. Retrieve Stored Auth Session
 activate Boundary
 deactivate Boundary
 
-Boundary -> Router : 2. GET /api/auth/profile
-activate Router
-
-Router -> Controller : 3. getProfile(userId)
+Boundary -> Controller : 2. GET /api/auth/profile
 activate Controller
 
-Controller -> Service : 4. getProfile(userId)
+Controller -> Service : 3. getProfile(userId)
 activate Service
 
-Service -> Repo : 5. findUserProfile(userId)
+Service -> Repo : 4. findUserProfile(userId)
 activate Repo
 
-Repo -> DB : 5.1. Execute SELECT Query
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
 
-Repo --> Service : 5.3. Return Account Details
+Repo --> Service : 7. Return Account Details
 deactivate Repo
 
-Service -> Service : 6. extractAccountInfo\n& Map Role Details
+Service -> Service : 8. extractAccountInfo &\nMap Role Details
 activate Service
 deactivate Service
 
-Service --> Controller : 7. Return ProfileResponseDto
+Service --> Controller : 9. Return ProfileResponseDto
 deactivate Service
 
-Controller --> Router : 8. Return 200 OK\n(ProfileResponseDto)
+Controller --> Boundary : 10. Return 200 OK (ProfileResponseDto)
 deactivate Controller
 
-Router --> Boundary : 9. Forward 200 OK Response
-deactivate Router
-
 opt User Has No Avatar (avatarUrl is Null)
-    Boundary -> Boundary : 10. Set Fallback Placeholder Avatar
+    Boundary -> Boundary : 11. Set Fallback Placeholder Avatar
     activate Boundary
     deactivate Boundary
 end
 
-Boundary --> User : 11. Render User Profile Information\n(Name, Phone, Email, Role Details)
+Boundary --> User : 12. Render User Profile Information\n(Name, Phone, Email, Role Details)
 deactivate Boundary
 deactivate User
 

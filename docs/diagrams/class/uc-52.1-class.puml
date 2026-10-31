@@ -1,4 +1,6 @@
 @startuml uc_52_1_class
+
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -8,84 +10,84 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminBlogReviewsPage {
-    -activeTab: string
-    -gymReviews: StaffGymReviewItemDto[]
-    -summaryStats: StaffReviewSummaryDto
-    -searchKeyword: string
-    -selectedRating: number
-    +fetchStaffGymReviews(): Promise<void>
-    +handleSearch(keyword: string): void
-    +handleFilterRating(rating: number): void
-    +handlePageChange(page: number): void
+    − activeTab: string
+    − gymReviews: StaffGymReviewItemDto[]
+    − summaryStats: StaffReviewSummaryDto
+    − searchKeyword: string
+    − selectedRating: number
+    ﹢ fetchStaffGymReviews(): Promise<void>
+    ﹢ handleSearch(keyword: string): void
+    ﹢ handleFilterRating(rating: number): void
+    ﹢ handlePageChange(page: number): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -_gymInfoService: GymInfoService
-    +getStaffGymReviews(query: StaffGymReviewQueryDto): Promise<StaffGymReviewsResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ getStaffGymReviews(query: StaffGymReviewQueryDto): Promise<StaffGymReviewsResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -_gymInfoRepository: GymInfoRepository
-    +getStaffGymReviews(query: StaffGymReviewQueryDto): Promise<StaffGymReviewsResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    ﹢ getStaffGymReviews(query: StaffGymReviewQueryDto): Promise<StaffGymReviewsResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findManyAndCount(where: object, skip: number, limit: number): Promise<any>
-    +findStaffMetrics(): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findManyAndCount(where: object, skip: number, limit: number): Promise<any>
+    ﹢ findStaffMetrics(): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class StaffGymReviewQueryDto <<DTO>> {
-    +page?: number
-    +limit?: number
-    +rating?: number
-    +search?: string
-    +startDate?: string
-    +endDate?: string
+    ﹢ page?: number
+    ﹢ limit?: number
+    ﹢ rating?: number
+    ﹢ search?: string
+    ﹢ startDate?: string
+    ﹢ endDate?: string
 }
 
 class StaffGymReviewsResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: StaffGymReviewsDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: StaffGymReviewsDataDto
 }
 
 class StaffGymReviewsDataDto <<DTO>> {
-    +summary: StaffReviewSummaryDto
-    +reviews: StaffGymReviewItemDto[]
-    +pagination: PaginationDto
+    ﹢ summary: StaffReviewSummaryDto
+    ﹢ reviews: StaffGymReviewItemDto[]
+    ﹢ pagination: PaginationDto
 }
 
 class StaffReviewSummaryDto <<DTO>> {
-    +totalReviews: number
-    +averageRating: number
-    +unrepliedCount: number
+    ﹢ totalReviews: number
+    ﹢ averageRating: number
+    ﹢ unrepliedCount: number
 }
 
 class StaffGymReviewItemDto <<DTO>> {
-    +id: string
-    +user: string
-    +customerCode: string
-    +avatarUrl: string
-    +phone: string
-    +email: string
-    +rating: number
-    +comment: string
-    +reply: string
-    +date: string
-    +createdAt: Date
-    +status: string
+    ﹢ id: string
+    ﹢ user: string
+    ﹢ customerCode: string
+    ﹢ avatarUrl: string
+    ﹢ phone: string
+    ﹢ email: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ reply: string
+    ﹢ date: string
+    ﹢ createdAt: Date
+    ﹢ status: string
 }
 
 class PaginationDto <<DTO>> {
-    +page: number
-    +limit: number
-    +total: number
-    +totalPages: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ total: number
+    ﹢ totalPages: number
 }
 
 ' --- RELATIONSHIPS ---

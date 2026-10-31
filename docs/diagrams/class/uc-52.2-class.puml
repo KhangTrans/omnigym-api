@@ -1,4 +1,5 @@
 @startuml uc_52_2_class
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -8,61 +9,61 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminBlogReviewsPage {
-    -selectedReviewDetail: StaffGymReviewDetailDataDto
-    -isLoadingDetail: boolean
-    +handleOpenReviewDetail(reviewId: string): Promise<void>
-    +handleCloseDetailModal(): void
+    − selectedReviewDetail: StaffGymReviewDetailDataDto
+    − isLoadingDetail: boolean
+    ﹢ handleOpenReviewDetail(reviewId: string): Promise<void>
+    ﹢ handleCloseDetailModal(): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -_gymInfoService: GymInfoService
-    +getStaffGymReviewDetail(id: string): Promise<StaffGymReviewDetailResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ getStaffGymReviewDetail(id: string): Promise<StaffGymReviewDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -_gymInfoRepository: GymInfoRepository
-    +getStaffGymReviewDetail(id: string): Promise<StaffGymReviewDetailResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    ﹢ getStaffGymReviewDetail(id: string): Promise<StaffGymReviewDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findGymReviewDetail(id: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findGymReviewDetail(id: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class StaffGymReviewDetailResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: StaffGymReviewDetailDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: StaffGymReviewDetailDataDto
 }
 
 class StaffGymReviewDetailDataDto <<DTO>> {
-    +id: string
-    +rating: number
-    +comment: string
-    +replyComment: string
-    +createdAt: string
-    +formattedDate: string
-    +status: string
-    +targetType: string
-    +targetName: string
-    +images: string[]
-    +customer: CustomerDetailSummaryDto
+    ﹢ id: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ replyComment: string
+    ﹢ createdAt: string
+    ﹢ formattedDate: string
+    ﹢ status: string
+    ﹢ targetType: string
+    ﹢ targetName: string
+    ﹢ images: string[]
+    ﹢ customer: CustomerDetailSummaryDto
 }
 
 class CustomerDetailSummaryDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +customerCode: string
-    +email: string
-    +phone: string
-    +avatarUrl: string
-    +gender: string
-    +packageName: string
-    +packageType: string
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ customerCode: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ avatarUrl: string
+    ﹢ gender: string
+    ﹢ packageName: string
+    ﹢ packageType: string
 }
 
 ' --- RELATIONSHIPS ---
