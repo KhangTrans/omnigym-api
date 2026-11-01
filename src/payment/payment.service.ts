@@ -261,15 +261,24 @@ export class PaymentService {
         );
       }
 
-      // BR-097 & BR-098: Kiểm tra giới hạn số lượng học viên active cùng lúc của HLV
-      const activeClientsCount = await this.prisma.customer_packages.count({
+      // BR-097 & BR-098: Kiểm tra giới hạn số lượng học viên active cùng lúc của HLV (đếm số khách hàng duy nhất)
+      const activeClients = await this.prisma.customer_packages.findMany({
         where: {
           trn_id: trainer.id,
           status: customer_package_status_enum.ACTIVE,
           remaining_sessions: { gt: 0 },
           end_date: { gte: new Date() },
+          packages: {
+            type: package_type_enum.PT,
+          },
         },
+        select: {
+          cus_id: true,
+        },
+        distinct: ['cus_id'],
       });
+
+      const activeClientsCount = activeClients.length;
 
       // Hạn mức học viên active theo cấp bậc chuyên môn: Junior 10, Senior 14, Master 18 (BR-097, BR-098)
       const maxClients =
@@ -279,7 +288,12 @@ export class PaymentService {
             ? 14
             : 10;
 
-      if (activeClientsCount >= maxClients) {
+      // Nếu khách hàng hiện tại đã là học viên active của trainer này (đang gia hạn/mua thêm gói), không tính vượt trần mới
+      const isExistingActiveClient = activeClients.some(
+        (c) => c.cus_id === userId,
+      );
+
+      if (!isExistingActiveClient && activeClientsCount >= maxClients) {
         throw new BadRequestException(
           `Trainer ${trainer.fullName} has reached the maximum client capacity of ${maxClients} members. Please choose another trainer.`,
         );
@@ -1032,10 +1046,15 @@ export class PaymentService {
       where.payment_time = dateRange;
     }
 
-    // Tìm kiếm theo mã hóa đơn, tên khách hàng, mã khách hàng hoặc tên gói
+    // Tìm kiếm theo mã hóa đơn, mã định danh, tên khách hàng, mã khách hàng, số điện thoại hoặc tên gói
     if (query.search && query.search.trim().length > 0) {
       const keyword = query.search.trim();
-      where.OR = [
+      const isSearchUuid =
+        /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+          keyword,
+        );
+
+      const searchOr: Prisma.PaymentTransactionWhereInput[] = [
         {
           invoice_code: { contains: keyword, mode: 'insensitive' },
         },
@@ -1073,6 +1092,12 @@ export class PaymentService {
           },
         },
       ];
+
+      if (isSearchUuid) {
+        searchOr.push({ pay_id: keyword });
+      }
+
+      where.OR = searchOr;
     }
 
     // 2. Thực thi song song: đếm tổng bản ghi, lấy trang dữ liệu và lấy dữ liệu tính thống kê
@@ -1196,45 +1221,61 @@ export class PaymentService {
     }
 
     const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
         trimmedId,
       );
 
-    const transaction = await this.prisma.paymentTransaction.findFirst({
-      where: isUuid
-        ? {
-            OR: [{ pay_id: trimmedId }, { invoice_code: trimmedId }],
-          }
-        : {
-            invoice_code: trimmedId,
-          },
-      include: {
-        customer_packages: {
-          include: {
-            packages: true,
-            customers: {
-              include: {
-                accounts: {
-                  select: {
-                    phone: true,
-                    email: true,
-                  },
+    const includeRelations = {
+      customer_packages: {
+        include: {
+          packages: true,
+          customers: {
+            include: {
+              accounts: {
+                select: {
+                  phone: true,
+                  email: true,
                 },
               },
             },
-            trainers: {
-              include: {
-                accounts: {
-                  select: {
-                    phone: true,
-                  },
+          },
+          trainers: {
+            include: {
+              accounts: {
+                select: {
+                  phone: true,
                 },
               },
             },
           },
         },
       },
-    });
+    };
+
+    // Tra cứu hóa đơn: Nếu là UUID thì tìm theo pay_id trước (an toàn với PostgreSQL), fallback tìm theo invoice_code
+    const transaction = isUuid
+      ? ((await this.prisma.paymentTransaction.findUnique({
+          where: { pay_id: trimmedId },
+          include: includeRelations,
+        })) ??
+        (await this.prisma.paymentTransaction.findFirst({
+          where: {
+            invoice_code: {
+              equals: trimmedId,
+              mode: 'insensitive',
+            },
+          },
+          include: includeRelations,
+        })))
+      : await this.prisma.paymentTransaction.findFirst({
+          where: {
+            invoice_code: {
+              equals: trimmedId,
+              mode: 'insensitive',
+            },
+          },
+          include: includeRelations,
+        });
 
     if (!transaction) {
       throw new NotFoundException('Requested payment invoice not found.');
