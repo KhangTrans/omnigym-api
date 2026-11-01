@@ -110,3 +110,22 @@ export function calculateRemainingDays(endDate: Date | string): number {
   const diffTime = end.getTime() - today.getTime();
   return Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 }
+
+/**
+ * Lấy ngày hôm nay dạng chuẩn YYYY-MM-DD theo múi giờ phòng gym Việt Nam (Asia/Ho_Chi_Minh).
+ * Trả về đối tượng Date neo tại mốc 00:00:00.000 UTC tương thích hoàn hảo với kiểu PostgreSQL DATE (@db.Date)
+ * và chống trôi ngày do lệch múi giờ giữa client, server và cơ sở dữ liệu.
+ */
+export function getTodayGymDate(): Date {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const [year, month, day] = formatter
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+}
