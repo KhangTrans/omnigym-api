@@ -53,8 +53,6 @@ import {
 import {
   AdminTrainerItemDto,
   AdminTrainerListResponseDto,
-  AdminTrainerPaginationDto,
-  AdminTrainerSummaryKpiDto,
 } from './dto/admin-trainer-response.dto';
 import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
 import {
@@ -172,6 +170,11 @@ export class TrainersService {
           where: {
             trn_id: trainerId,
             status: customer_package_status_enum.ACTIVE,
+            remaining_sessions: { gt: 0 },
+            end_date: { gte: new Date() },
+            packages: {
+              type: package_type_enum.PT,
+            },
           },
           select: {
             cus_id: true,
@@ -351,6 +354,9 @@ export class TrainersService {
           status: customer_package_status_enum.ACTIVE,
           remaining_sessions: { gt: 0 },
           end_date: { gte: now },
+          packages: {
+            type: package_type_enum.PT,
+          },
         },
         select: {
           cus_id: true,
@@ -1091,6 +1097,9 @@ export class TrainersService {
             status: customer_package_status_enum.ACTIVE,
             remaining_sessions: { gt: 0 },
             end_date: { gte: new Date() },
+            packages: {
+              type: package_type_enum.PT,
+            },
           },
           select: {
             cus_id: true,
@@ -1539,7 +1548,9 @@ export class TrainersService {
 
     // 2.1 Kiểm tra mật khẩu
     if (!dto.password || dto.password.trim().length < 6) {
-      throw new BadRequestException('Password must be at least 6 characters long.');
+      throw new BadRequestException(
+        'Password must be at least 6 characters long.',
+      );
     }
 
     // 3. Kiểm tra số lượng chứng chỉ (BR-013)
@@ -2086,9 +2097,7 @@ export class TrainersService {
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
-      throw new BadRequestException(
-        'Start date cannot be after end date..',
-      );
+      throw new BadRequestException('Start date cannot be after end date..');
     }
 
     // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
@@ -2106,9 +2115,7 @@ export class TrainersService {
         where: { id: query.trainerId },
       });
       if (!trainer) {
-        throw new NotFoundException(
-          'Trainer information not found.',
-        );
+        throw new NotFoundException('Trainer information not found.');
       }
     }
 
@@ -2708,43 +2715,50 @@ export class TrainersService {
 
       if (activePkgs.length > 0) {
         effectiveStatus = customer_package_status_enum.ACTIVE;
-        // Sắp xếp các gói active theo start_date tăng dần
-        const sortedActive = [...activePkgs].sort(
-          (a, b) =>
-            new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
+
+        // Ưu tiên xác định gói đang tập luyện chính:
+        // 1. Gói ACTIVE, còn buổi tập (> 0) và đang trong thời hạn (start_date <= now <= end_date)
+        // 2. Nếu không có gói nào trong thời hạn còn buổi, lấy gói còn buổi bắt đầu sớm nhất
+        // 3. Nếu tất cả các gói active đều đã tập hết buổi, lấy gói có end_date xa nhất
+        const activeWithSessions = activePkgs.filter(
+          (p) => (p.remaining_sessions || 0) > 0,
         );
 
-        // Ngày bắt đầu của gói active sớm nhất
-        startDateStr = sortedActive[0].start_date.toISOString();
-
-        // Ngày kết thúc của gói active xa nhất (ngày kết thúc toàn bộ chuỗi gia hạn)
-        const sortedByEnd = [...activePkgs].sort(
-          (a, b) =>
-            new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
+        let currentRunning = activeWithSessions.find(
+          (p) => new Date(p.start_date) <= now && new Date(p.end_date) >= now,
         );
-        endDateStr = sortedByEnd[0].end_date.toISOString();
 
-        // Gói đang diễn ra hiện tại (start_date <= now <= end_date) hoặc gói sớm nhất
-        const currentRunning =
-          activePkgs.find(
-            (p) => new Date(p.start_date) <= now && new Date(p.end_date) >= now,
-          ) || sortedActive[0];
+        if (!currentRunning && activeWithSessions.length > 0) {
+          const sortedByStart = [...activeWithSessions].sort(
+            (a, b) =>
+              new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
+          );
+          currentRunning = sortedByStart[0];
+        }
+
+        if (!currentRunning) {
+          const sortedByEnd = [...activePkgs].sort(
+            (a, b) =>
+              new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
+          );
+          currentRunning = sortedByEnd[0];
+        }
 
         primaryPackage = currentRunning;
 
-        // Cộng dồn toàn bộ số buổi tập của các gói active
-        totalSessions = activePkgs.reduce(
-          (sum, p) => sum + (p.total_sessions || 0),
-          0,
-        );
-        remainingSessions = activePkgs.reduce(
-          (sum, p) => sum + (p.remaining_sessions || 0),
-          0,
-        );
+        // Các thông số hiển thị chính gắn liền đúng 1-1 với gói tập chính đang theo dõi
+        totalSessions = primaryPackage.total_sessions || 0;
+        remainingSessions = primaryPackage.remaining_sessions || 0;
+        startDateStr = primaryPackage.start_date.toISOString();
+        endDateStr = primaryPackage.end_date.toISOString();
 
-        // Trích xuất các gói phụ còn lại
+        // Danh sách các gói phụ còn lại (sắp xếp theo hạn kết thúc)
         additionalPackages = activePkgs
           .filter((p) => p.cpkg_id !== primaryPackage.cpkg_id)
+          .sort(
+            (a, b) =>
+              new Date(a.end_date).getTime() - new Date(b.end_date).getTime(),
+          )
           .map((p) => ({
             customerPackageId: p.cpkg_id,
             packageId: p.packages.id,
@@ -3250,9 +3264,7 @@ export class TrainersService {
           );
         }
         if (startDateTime > endDateTime) {
-          throw new BadRequestException(
-            'Start date cannot be after end date.',
-          );
+          throw new BadRequestException('Start date cannot be after end date.');
         }
         break;
       }
@@ -3598,17 +3610,13 @@ export class TrainersService {
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
-      throw new BadRequestException(
-        'Start date cannot be after end date..',
-      );
+      throw new BadRequestException('Start date cannot be after end date..');
     }
 
     // Giới hạn tối đa 90 ngày
     const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > 90) {
-      throw new BadRequestException(
-        'Lookup time range cannot exceed 90 days.',
-      );
+      throw new BadRequestException('Lookup time range cannot exceed 90 days.');
     }
 
     // 3. Xây dựng điều kiện lọc ca tập
@@ -3803,7 +3811,9 @@ export class TrainersService {
               dayOfWeek: d.day_of_week,
               targetSets: d.target_sets,
               targetReps: d.target_reps,
-              targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+              targetWeightKg: d.target_weight_kg
+                ? Number(d.target_weight_kg)
+                : null,
               restSeconds: d.rest_seconds,
               setDetails: d.set_details,
               exercise: {

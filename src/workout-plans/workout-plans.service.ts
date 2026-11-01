@@ -33,11 +33,14 @@ import {
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
 import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
+import * as crypto from 'crypto';
 import {
   CustomerTrainingCalendarQueryDto,
   CalendarViewModeEnum,
 } from './dto/customer-training-calendar.dto';
 import { STANDARD_SLOTS } from '../customer-availabilities/customer-availabilities.service';
+import { parsePagination } from '../common/dto/pagination-query.dto';
+import { getMondayOfWeek, getStartOfDay } from '../common/utils/date.util';
 
 const DAY_LABELS: Record<number, string> = {
   2: 'Monday',
@@ -63,9 +66,7 @@ export class WorkoutPlansService {
     trainerId: string,
     query: WorkoutPlanQueryDto,
   ): Promise<WorkoutPlanListResponseDto> {
-    const page = query.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query.limit && query.limit > 0 ? Number(query.limit) : 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query);
 
     const where: any = {
       trainerId,
@@ -136,13 +137,25 @@ export class WorkoutPlansService {
           },
         }),
         this.prisma.workoutPlan.count({
-          where: { trainerId, plan_type: 'TEMPLATE', status: plan_status_enum.ACTIVE },
+          where: {
+            trainerId,
+            plan_type: 'TEMPLATE',
+            status: plan_status_enum.ACTIVE,
+          },
         }),
         this.prisma.workoutPlan.count({
-          where: { trainerId, plan_type: 'TEMPLATE', status: plan_status_enum.DRAFT },
+          where: {
+            trainerId,
+            plan_type: 'TEMPLATE',
+            status: plan_status_enum.DRAFT,
+          },
         }),
         this.prisma.workoutPlan.count({
-          where: { trainerId, plan_type: 'TEMPLATE', status: plan_status_enum.ARCHIVED },
+          where: {
+            trainerId,
+            plan_type: 'TEMPLATE',
+            status: plan_status_enum.ARCHIVED,
+          },
         }),
       ]);
 
@@ -324,9 +337,15 @@ export class WorkoutPlansService {
           ex_id: item.exerciseId,
           target_sets: setsCount,
           target_reps: repsSummary,
-          target_weight_kg: firstWeight !== undefined && firstWeight !== null ? firstWeight : null,
+          target_weight_kg:
+            firstWeight !== undefined && firstWeight !== null
+              ? firstWeight
+              : null,
           rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
-          set_details: item.setDetails && item.setDetails.length > 0 ? (item.setDetails as any) : null,
+          set_details:
+            item.setDetails && item.setDetails.length > 0
+              ? (item.setDetails as any)
+              : null,
         };
       });
 
@@ -377,29 +396,38 @@ export class WorkoutPlansService {
         : null,
       details: createdPlan.workout_plan_details.map((d) => {
         let setDetails = (d as any).set_details;
-        if (!setDetails || !Array.isArray(setDetails) || setDetails.length === 0) {
-          setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
-            set: sIdx + 1,
-            reps: d.target_reps || '10-12',
-            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
-          }));
+        if (
+          !setDetails ||
+          !Array.isArray(setDetails) ||
+          setDetails.length === 0
+        ) {
+          setDetails = Array.from(
+            { length: d.target_sets || 1 },
+            (_, sIdx) => ({
+              set: sIdx + 1,
+              reps: d.target_reps || '10-12',
+              weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
+            }),
+          );
         }
         return {
           id: d.pld_id,
           dayOfWeek: d.day_of_week,
           targetSets: d.target_sets,
           targetReps: d.target_reps,
-          targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          targetWeightKg: d.target_weight_kg
+            ? Number(d.target_weight_kg)
+            : null,
           restSeconds: d.rest_seconds,
           setDetails,
           exercise: {
-          id: d.exercises.id,
-          name: d.exercises.name,
-          muscleGroup: d.exercises.muscle_group,
-          equipment: d.exercises.equipment,
-          level: d.exercises.level,
-          videoUrl: d.exercises.videoUrl,
-          instruction: d.exercises.instruction,
+            id: d.exercises.id,
+            name: d.exercises.name,
+            muscleGroup: d.exercises.muscle_group,
+            equipment: d.exercises.equipment,
+            level: d.exercises.level,
+            videoUrl: d.exercises.videoUrl,
+            instruction: d.exercises.instruction,
           },
         };
       }),
@@ -550,14 +578,12 @@ export class WorkoutPlansService {
     });
 
     if (!plan) {
-      throw new NotFoundException(
-        `Workout plan not found with ID ${planId}.`,
-      );
+      throw new NotFoundException(`Workout plan not found with ID ${planId}.`);
     }
 
     if (plan.trainerId !== trainerId) {
       throw new BadRequestException(
-        'You do not have permission to access another trainer\'s workout plan.',
+        "You do not have permission to access another trainer's workout plan.",
       );
     }
 
@@ -580,29 +606,38 @@ export class WorkoutPlansService {
         : null,
       details: plan.workout_plan_details.map((d) => {
         let setDetails = (d as any).set_details;
-        if (!setDetails || !Array.isArray(setDetails) || setDetails.length === 0) {
-          setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
-            set: sIdx + 1,
-            reps: d.target_reps || '10-12',
-            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
-          }));
+        if (
+          !setDetails ||
+          !Array.isArray(setDetails) ||
+          setDetails.length === 0
+        ) {
+          setDetails = Array.from(
+            { length: d.target_sets || 1 },
+            (_, sIdx) => ({
+              set: sIdx + 1,
+              reps: d.target_reps || '10-12',
+              weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
+            }),
+          );
         }
         return {
           id: d.pld_id,
           dayOfWeek: d.day_of_week,
           targetSets: d.target_sets,
           targetReps: d.target_reps,
-          targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          targetWeightKg: d.target_weight_kg
+            ? Number(d.target_weight_kg)
+            : null,
           restSeconds: d.rest_seconds,
           setDetails,
           exercise: {
-          id: d.exercises.id,
-          name: d.exercises.name,
-          muscleGroup: d.exercises.muscle_group,
-          equipment: d.exercises.equipment,
-          level: d.exercises.level,
-          videoUrl: d.exercises.videoUrl,
-          instruction: d.exercises.instruction,
+            id: d.exercises.id,
+            name: d.exercises.name,
+            muscleGroup: d.exercises.muscle_group,
+            equipment: d.exercises.equipment,
+            level: d.exercises.level,
+            videoUrl: d.exercises.videoUrl,
+            instruction: d.exercises.instruction,
           },
         };
       }),
@@ -633,7 +668,7 @@ export class WorkoutPlansService {
 
     if (existingPlan.trainerId !== trainerId) {
       throw new ForbiddenException(
-        'You do not have permission to edit another trainer\'s workout plan.',
+        "You do not have permission to edit another trainer's workout plan.",
       );
     }
 
@@ -710,9 +745,16 @@ export class WorkoutPlansService {
             ex_id: item.exerciseId,
             target_sets: setsCount,
             target_reps: repsSummary,
-            target_weight_kg: firstWeight !== undefined && firstWeight !== null ? firstWeight : null,
-            rest_seconds: item.restSeconds !== undefined ? item.restSeconds : 60,
-            set_details: item.setDetails && item.setDetails.length > 0 ? (item.setDetails as any) : null,
+            target_weight_kg:
+              firstWeight !== undefined && firstWeight !== null
+                ? firstWeight
+                : null,
+            rest_seconds:
+              item.restSeconds !== undefined ? item.restSeconds : 60,
+            set_details:
+              item.setDetails && item.setDetails.length > 0
+                ? (item.setDetails as any)
+                : null,
           };
         });
 
@@ -763,29 +805,38 @@ export class WorkoutPlansService {
         : null,
       details: updatedPlan.workout_plan_details.map((d) => {
         let setDetails = (d as any).set_details;
-        if (!setDetails || !Array.isArray(setDetails) || setDetails.length === 0) {
-          setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
-            set: sIdx + 1,
-            reps: d.target_reps || '10-12',
-            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
-          }));
+        if (
+          !setDetails ||
+          !Array.isArray(setDetails) ||
+          setDetails.length === 0
+        ) {
+          setDetails = Array.from(
+            { length: d.target_sets || 1 },
+            (_, sIdx) => ({
+              set: sIdx + 1,
+              reps: d.target_reps || '10-12',
+              weight: d.target_weight_kg ? Number(d.target_weight_kg) : 20,
+            }),
+          );
         }
         return {
           id: d.pld_id,
           dayOfWeek: d.day_of_week,
           targetSets: d.target_sets,
           targetReps: d.target_reps,
-          targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+          targetWeightKg: d.target_weight_kg
+            ? Number(d.target_weight_kg)
+            : null,
           restSeconds: d.rest_seconds,
           setDetails,
           exercise: {
-          id: d.exercises.id,
-          name: d.exercises.name,
-          muscleGroup: d.exercises.muscle_group,
-          equipment: d.exercises.equipment,
-          level: d.exercises.level,
-          videoUrl: d.exercises.videoUrl,
-          instruction: d.exercises.instruction,
+            id: d.exercises.id,
+            name: d.exercises.name,
+            muscleGroup: d.exercises.muscle_group,
+            equipment: d.exercises.equipment,
+            level: d.exercises.level,
+            videoUrl: d.exercises.videoUrl,
+            instruction: d.exercises.instruction,
           },
         };
       }),
@@ -857,14 +908,10 @@ export class WorkoutPlansService {
     let endDate: Date;
 
     if (query.startDate) {
-      startDate = new Date(query.startDate);
-      startDate.setHours(0, 0, 0, 0);
+      startDate = getStartOfDay(new Date(query.startDate));
     } else {
       // Mặc định: Thứ 2 tuần hiện tại
-      const day = now.getDay();
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-      startDate = new Date(now.setDate(diff));
-      startDate.setHours(0, 0, 0, 0);
+      startDate = getMondayOfWeek(now);
     }
 
     const viewMode = query.viewMode || CalendarViewModeEnum.TWO_WEEKS;
@@ -977,7 +1024,8 @@ export class WorkoutPlansService {
         existing.allCpkgIds.push(cp.cpkg_id);
         existing.totalSessions += cp.total_sessions;
         existing.remainingSessions += cp.remaining_sessions;
-        if (cpStartDateStr < existing.startDate) existing.startDate = cpStartDateStr;
+        if (cpStartDateStr < existing.startDate)
+          existing.startDate = cpStartDateStr;
         if (cpEndDateStr > existing.endDate) existing.endDate = cpEndDateStr;
         existing.isMerged = true;
         existing.mergedCount += 1;
@@ -988,7 +1036,10 @@ export class WorkoutPlansService {
 
     // Chọn gói mặc định: Nếu có query.cpkgId thì ưu tiên nhóm chứa cpkgId đó, ngược lại lấy nhóm đầu tiên
     let selectedPkgGroup = query.cpkgId
-      ? availablePackageGroups.find((g) => g.allCpkgIds.includes(query.cpkgId!) || g.cpkgId === query.cpkgId)
+      ? availablePackageGroups.find(
+          (g) =>
+            g.allCpkgIds.includes(query.cpkgId!) || g.cpkgId === query.cpkgId,
+        )
       : null;
 
     if (!selectedPkgGroup && availablePackageGroups.length > 0) {
@@ -1038,7 +1089,7 @@ export class WorkoutPlansService {
 
       const exercises = targetDetails.map((d) => {
         let setDetails = (d as any).set_details;
-        if (typeof setDetails === "string") {
+        if (typeof setDetails === 'string') {
           try {
             setDetails = JSON.parse(setDetails);
           } catch {
@@ -1171,7 +1222,9 @@ export class WorkoutPlansService {
     }
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     const customerId = customer.id;
@@ -1180,14 +1233,10 @@ export class WorkoutPlansService {
     let endDate: Date;
 
     if (query.startDate) {
-      startDate = new Date(query.startDate);
-      startDate.setHours(0, 0, 0, 0);
+      startDate = getStartOfDay(new Date(query.startDate));
     } else {
       // Mặc định: Thứ 2 tuần hiện tại
-      const day = now.getDay();
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1);
-      startDate = new Date(now.setDate(diff));
-      startDate.setHours(0, 0, 0, 0);
+      startDate = getMondayOfWeek(now);
     }
 
     const viewMode = query.viewMode || CalendarViewModeEnum.TWO_WEEKS;
@@ -1325,7 +1374,8 @@ export class WorkoutPlansService {
         existing.allCpkgIds.push(cp.cpkg_id);
         existing.totalSessions += cp.total_sessions;
         existing.remainingSessions += cp.remaining_sessions;
-        if (cpStartDateStr < existing.startDate) existing.startDate = cpStartDateStr;
+        if (cpStartDateStr < existing.startDate)
+          existing.startDate = cpStartDateStr;
         if (cpEndDateStr > existing.endDate) existing.endDate = cpEndDateStr;
         existing.isMerged = true;
         existing.mergedCount += 1;
@@ -1336,7 +1386,10 @@ export class WorkoutPlansService {
 
     // Chọn gói mặc định: Nếu có query.cpkgId thì ưu tiên nhóm chứa cpkgId đó, ngược lại lấy nhóm đầu tiên
     let selectedPkgGroup = query.cpkgId
-      ? availablePackageGroups.find((g) => g.allCpkgIds.includes(query.cpkgId!) || g.cpkgId === query.cpkgId)
+      ? availablePackageGroups.find(
+          (g) =>
+            g.allCpkgIds.includes(query.cpkgId!) || g.cpkgId === query.cpkgId,
+        )
       : null;
 
     if (!selectedPkgGroup && availablePackageGroups.length > 0) {
@@ -1401,13 +1454,15 @@ export class WorkoutPlansService {
       const isAdvanceBookingCompliant = diffHours >= 12;
 
       // BR-042: Cho phép đổi lịch tối đa trước 4 tiếng
-      const canReschedule = diffHours >= 4 && s.status === session_status_enum.SCHEDULED;
+      const canReschedule =
+        diffHours >= 4 && s.status === session_status_enum.SCHEDULED;
 
       return {
         id: s.sess_id,
         planId: s.plan_id,
         planName: s.workout_plans?.plan_name || 'Buổi tập cá nhân',
-        packageName: s.customer_packages?.packages?.name || 'Gói Huấn luyện viên',
+        packageName:
+          s.customer_packages?.packages?.name || 'Gói Huấn luyện viên',
         date: this.formatDateToYMD(sessDate),
         dayOfWeek: omniDay,
         dayLabel: DAY_LABELS[omniDay] || `Day ${omniDay}`,
@@ -1532,9 +1587,7 @@ export class WorkoutPlansService {
       });
 
       if (!existingPlan) {
-        throw new NotFoundException(
-          'Workout plan not found.',
-        );
+        throw new NotFoundException('Workout plan not found.');
       }
 
       if (
@@ -1542,7 +1595,7 @@ export class WorkoutPlansService {
         existingPlan.cus_id !== null
       ) {
         throw new ForbiddenException(
-          'You do not have permission to use another trainer\'s custom plan.',
+          "You do not have permission to use another trainer's custom plan.",
         );
       }
 
@@ -1567,7 +1620,7 @@ export class WorkoutPlansService {
     const matchedSlot = STANDARD_SLOTS.find((s) => s.slotNumber === slotNumber);
     if (!matchedSlot) {
       throw new BadRequestException(
-        "Invalid slot number (system accepts Slot 1 through Slot 8).",
+        'Invalid slot number (system accepts Slot 1 through Slot 8).',
       );
     }
 
@@ -1575,19 +1628,20 @@ export class WorkoutPlansService {
     const finalEndTime = matchedSlot.endTime;
 
     // 3. Tính toán thời gian bắt đầu và kết thúc chuẩn xác từ ngày (YYYY-MM-DD) và slot
-    const [y, m, d] = date.split("-").map(Number);
-    const [sh, sm] = finalStartTime.split(":").map(Number);
-    const [eh, em] = finalEndTime.split(":").map(Number);
+    const [y, m, d] = date.split('-').map(Number);
+    const [sh, sm] = finalStartTime.split(':').map(Number);
+    const [eh, em] = finalEndTime.split(':').map(Number);
 
     const startDateTime = new Date(y, m - 1, d, sh, sm, 0, 0);
     const endDateTime = new Date(y, m - 1, d, eh, em, 0, 0);
     const targetDate = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const utcTargetDate = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
 
     const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const today = getStartOfDay(now);
     if (targetDate < today) {
       throw new BadRequestException(
-        "Cannot schedule workout sessions for past dates.",
+        'Cannot schedule workout sessions for past dates.',
       );
     }
 
@@ -1595,7 +1649,7 @@ export class WorkoutPlansService {
     const advanceNoticeMs = 12 * 60 * 60 * 1000;
     if (startDateTime.getTime() - now.getTime() < advanceNoticeMs) {
       throw new BadRequestException(
-        "Sessions must be scheduled at least 12 hours in advance.",
+        'Sessions must be scheduled at least 12 hours in advance.',
       );
     }
 
@@ -1609,7 +1663,7 @@ export class WorkoutPlansService {
         status: customer_package_status_enum.ACTIVE,
         packages: { type: package_type_enum.PT },
         remaining_sessions: { gt: 0 },
-        end_date: { gte: targetDate },
+        end_date: { gte: utcTargetDate },
       },
       include: {
         customers: {
@@ -1617,7 +1671,7 @@ export class WorkoutPlansService {
         },
         packages: true,
       },
-      orderBy: { end_date: "asc" },
+      orderBy: { end_date: 'asc' },
     });
 
     if (activePtPackages.length === 0) {
@@ -1632,7 +1686,12 @@ export class WorkoutPlansService {
       const scheduledCount = await this.prisma.workoutSession.count({
         where: {
           cpkg_id: pkg.cpkg_id,
-          status: session_status_enum.SCHEDULED,
+          status: {
+            in: [
+              session_status_enum.SCHEDULED,
+              session_status_enum.RESCHEDULED,
+            ],
+          },
         },
       });
       if (scheduledCount < pkg.remaining_sessions) {
@@ -1643,7 +1702,7 @@ export class WorkoutPlansService {
 
     if (!availablePackage) {
       throw new BadRequestException(
-        "All member PT packages are fully booked. Please complete scheduled sessions before adding more.",
+        'All member PT packages are fully booked. Please complete scheduled sessions before adding more.',
       );
     }
 
@@ -1664,7 +1723,7 @@ export class WorkoutPlansService {
 
     if (hasDayOff) {
       throw new BadRequestException(
-        `This time slot falls on the trainer\'s scheduled day off (${DAY_LABELS[omniDay]}).`,
+        `This time slot falls on the trainer's scheduled day off (${DAY_LABELS[omniDay]}).`,
       );
     }
 
@@ -1689,7 +1748,7 @@ export class WorkoutPlansService {
 
       if (!isSlotFree) {
         throw new BadRequestException(
-          `Selected slot [Slot ${slotNumber}: ${finalStartTime} - ${finalEndTime}] is not in member\'s available schedule on ${DAY_LABELS[omniDay]}. Please select one of the member\'s registered available slots.`,
+          `Selected slot [Slot ${slotNumber}: ${finalStartTime} - ${finalEndTime}] is not in member's available schedule on ${DAY_LABELS[omniDay]}. Please select one of the member's registered available slots.`,
         );
       }
     }
@@ -1750,11 +1809,18 @@ export class WorkoutPlansService {
               create: customExercises.map((ex) => ({
                 day_of_week: omniDay,
                 ex_id: ex.exerciseId,
-                target_sets: ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
-                target_reps: String(ex.reps || ex.setDetails?.[0]?.reps || '10-12'),
-                target_weight_kg: ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
+                target_sets:
+                  ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
+                target_reps: String(
+                  ex.reps || ex.setDetails?.[0]?.reps || '10-12',
+                ),
+                target_weight_kg:
+                  ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
                 rest_seconds: ex.restSeconds || 60,
-                set_details: ex.setDetails && ex.setDetails.length > 0 ? (ex.setDetails as any) : null,
+                set_details:
+                  ex.setDetails && ex.setDetails.length > 0
+                    ? (ex.setDetails as any)
+                    : null,
               })),
             },
           },
@@ -1838,7 +1904,7 @@ export class WorkoutPlansService {
 
     if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
-        'You do not have permission to modify another trainer\'s session.',
+        "You do not have permission to modify another trainer's session.",
       );
     }
 
@@ -1852,7 +1918,8 @@ export class WorkoutPlansService {
 
     return this.prisma.$transaction(async (tx) => {
       let finalPlanId: string | null = session.plan_id;
-      let finalPlanName = session.workout_plans?.plan_name || 'Buổi tập cá nhân';
+      let finalPlanName =
+        session.workout_plans?.plan_name || 'Buổi tập cá nhân';
 
       if (planId) {
         const targetPlan = await tx.workoutPlan.findUnique({
@@ -1866,7 +1933,7 @@ export class WorkoutPlansService {
 
         if (targetPlan.trainerId !== trainerId && targetPlan.cus_id !== null) {
           throw new ForbiddenException(
-            'You do not have permission to use another trainer\'s custom plan.',
+            "You do not have permission to use another trainer's custom plan.",
           );
         }
 
@@ -1874,7 +1941,9 @@ export class WorkoutPlansService {
         finalPlanName = targetPlan.plan_name;
       } else if (customExercises && customExercises.length > 0) {
         // HLV tự soạn bài tập mới cho ca này
-        const exIds = Array.from(new Set(customExercises.map((e) => e.exerciseId)));
+        const exIds = Array.from(
+          new Set(customExercises.map((e) => e.exerciseId)),
+        );
         const count = await tx.exercise.count({
           where: { id: { in: exIds } },
         });
@@ -1889,7 +1958,8 @@ export class WorkoutPlansService {
         if (
           session.workout_plans &&
           (session.workout_plans.plan_type === 'CUSTOM_SESSION' ||
-            (session.workout_plans.status === plan_status_enum.DRAFT && session.workout_plans.cus_id === session.cus_id))
+            (session.workout_plans.status === plan_status_enum.DRAFT &&
+              session.workout_plans.cus_id === session.cus_id))
         ) {
           await tx.workout_plan_details.deleteMany({
             where: { plan_id: session.workout_plans.id },
@@ -1904,11 +1974,18 @@ export class WorkoutPlansService {
                 create: customExercises.map((ex) => ({
                   day_of_week: omniDay,
                   ex_id: ex.exerciseId,
-                  target_sets: ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
-                  target_reps: String(ex.reps || ex.setDetails?.[0]?.reps || '10-12'),
-                  target_weight_kg: ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
+                  target_sets:
+                    ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
+                  target_reps: String(
+                    ex.reps || ex.setDetails?.[0]?.reps || '10-12',
+                  ),
+                  target_weight_kg:
+                    ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
                   rest_seconds: ex.restSeconds || 60,
-                  set_details: ex.setDetails && ex.setDetails.length > 0 ? (ex.setDetails as any) : null,
+                  set_details:
+                    ex.setDetails && ex.setDetails.length > 0
+                      ? (ex.setDetails as any)
+                      : null,
                 })),
               },
             },
@@ -1930,11 +2007,18 @@ export class WorkoutPlansService {
                 create: customExercises.map((ex) => ({
                   day_of_week: omniDay,
                   ex_id: ex.exerciseId,
-                  target_sets: ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
-                  target_reps: String(ex.reps || ex.setDetails?.[0]?.reps || '10-12'),
-                  target_weight_kg: ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
+                  target_sets:
+                    ex.sets || (ex.setDetails ? ex.setDetails.length : 3),
+                  target_reps: String(
+                    ex.reps || ex.setDetails?.[0]?.reps || '10-12',
+                  ),
+                  target_weight_kg:
+                    ex.weightKg ?? ex.setDetails?.[0]?.weight ?? null,
                   rest_seconds: ex.restSeconds || 60,
-                  set_details: ex.setDetails && ex.setDetails.length > 0 ? (ex.setDetails as any) : null,
+                  set_details:
+                    ex.setDetails && ex.setDetails.length > 0
+                      ? (ex.setDetails as any)
+                      : null,
                 })),
               },
             },
@@ -1946,11 +2030,14 @@ export class WorkoutPlansService {
 
       // Giữ lại prefix [Slot X | HH:MM - HH:MM] nếu có
       let updatedSessionNotes = session.session_notes || '';
-      const slotPrefixMatch = updatedSessionNotes.match(/^(\[Slot\s+\d+\s*\|[^\]]+\])/i);
+      const slotPrefixMatch = updatedSessionNotes.match(
+        /^(\[Slot\s+\d+\s*\|[^\]]+\])/i,
+      );
       const slotPrefix = slotPrefixMatch ? `${slotPrefixMatch[1]} ` : '';
 
       if (sessionNotes !== undefined) {
-        updatedSessionNotes = `${slotPrefix}${finalPlanName}. ${sessionNotes.trim()}`.trim();
+        updatedSessionNotes =
+          `${slotPrefix}${finalPlanName}. ${sessionNotes.trim()}`.trim();
       } else if (workoutTitle || planId) {
         updatedSessionNotes = `${slotPrefix}${finalPlanName}`;
       }
@@ -2002,7 +2089,7 @@ export class WorkoutPlansService {
 
     if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
-        'You do not have permission to delete another trainer\'s session.',
+        "You do not have permission to delete another trainer's session.",
       );
     }
 
@@ -2079,7 +2166,7 @@ export class WorkoutPlansService {
 
     if (plan.trainerId !== trainerId) {
       throw new ForbiddenException(
-        'You do not have permission to access another trainer\'s workout plan.',
+        "You do not have permission to access another trainer's workout plan.",
       );
     }
 
@@ -2168,7 +2255,9 @@ export class WorkoutPlansService {
       select: { sess_id: true, cpkg_id: true, plan_id: true },
     });
 
-    const futureOldPlanSessionIds = new Set(futureSessions.map((s) => s.sess_id));
+    const futureOldPlanSessionIds = new Set(
+      futureSessions.map((s) => s.sess_id),
+    );
 
     let activePlanInfo: {
       planId: string;
@@ -2184,8 +2273,8 @@ export class WorkoutPlansService {
       };
     } else if (futureSessions.length > 0) {
       activePlanInfo = {
-        planId: futureSessions[0].plan_id || "",
-        planName: "Lộ trình hiện tại",
+        planId: futureSessions[0].plan_id || '',
+        planName: 'Lộ trình hiện tại',
         futureScheduledSessionsCount: futureSessions.length,
       };
     }
@@ -2199,7 +2288,10 @@ export class WorkoutPlansService {
             status: session_status_enum.SCHEDULED,
           },
         });
-        const bookableSessions = Math.max(0, p.remaining_sessions - scheduledSessions);
+        const bookableSessions = Math.max(
+          0,
+          p.remaining_sessions - scheduledSessions,
+        );
         return {
           cpkgId: p.cpkg_id,
           scheduledSessions,
@@ -2259,10 +2351,6 @@ export class WorkoutPlansService {
     const pooledBookableSessions = sameTypePackages.reduce(
       (sum, p) => sum + (packageStatsMap.get(p.cpkg_id)?.bookableSessions ?? 0),
       0,
-    );
-    const maxEndDate = sameTypePackages.reduce(
-      (max, p) => (p.end_date > max ? p.end_date : max),
-      ptPackage.end_date,
     );
 
     const totalExpectedSessions = totalDaysPerWeek * durationWeeks;
@@ -2326,7 +2414,8 @@ export class WorkoutPlansService {
 
         // 1. Kiểm tra HLV bận dạy học viên khác (Vấn đề 3)
         const isTrainerBusy = existingSessions.some((sess) => {
-          if (sess.trn_id !== trainerId || sess.cus_id === customerId) return false;
+          if (sess.trn_id !== trainerId || sess.cus_id === customerId)
+            return false;
           const jsD = sess.startTime.getDay();
           const omniD = jsD === 0 ? 8 : jsD + 1;
           if (omniD !== dayOfWeek) return false;
@@ -2385,9 +2474,7 @@ export class WorkoutPlansService {
         availableSlots.find(
           (s) => s.isCustomerAvailable && !s.hasTrainerConflict && !s.isBooked,
         ) ||
-        availableSlots.find(
-          (s) => !s.hasTrainerConflict && !s.isBooked,
-        ) ||
+        availableSlots.find((s) => !s.hasTrainerConflict && !s.isBooked) ||
         availableSlots[0];
 
       if (!custSlotsForDay.length) {
@@ -2468,8 +2555,11 @@ export class WorkoutPlansService {
         packageName: ptPackage.packages.name,
         remainingSessions: ptPackage.remaining_sessions,
         totalSessions: ptPackage.total_sessions,
-        scheduledSessions: packageStatsMap.get(ptPackage.cpkg_id)?.scheduledSessions ?? 0,
-        bookableSessions: packageStatsMap.get(ptPackage.cpkg_id)?.bookableSessions ?? ptPackage.remaining_sessions,
+        scheduledSessions:
+          packageStatsMap.get(ptPackage.cpkg_id)?.scheduledSessions ?? 0,
+        bookableSessions:
+          packageStatsMap.get(ptPackage.cpkg_id)?.bookableSessions ??
+          ptPackage.remaining_sessions,
         startDate: this.formatDateToYMD(ptPackage.start_date),
         endDate: this.formatDateToYMD(ptPackage.end_date),
         isExpiringSoon:
@@ -2524,7 +2614,7 @@ export class WorkoutPlansService {
 
     if (plan.trainerId !== trainerId) {
       throw new ForbiddenException(
-        'You do not have permission to publish another trainer\'s plan.',
+        "You do not have permission to publish another trainer's plan.",
       );
     }
 
@@ -2599,14 +2689,13 @@ export class WorkoutPlansService {
           const aStart = this.formatTimeToString(avail.startTime);
           const aEnd = this.formatTimeToString(avail.endTime);
           return (
-            aStart <= scheduleConfig.startTime &&
-            aEnd >= scheduleConfig.endTime
+            aStart <= scheduleConfig.startTime && aEnd >= scheduleConfig.endTime
           );
         });
 
         if (!isSlotFree) {
           throw new BadRequestException(
-            `Time slot [Slot ${scheduleConfig.slotNumber}: ${scheduleConfig.startTime} - ${scheduleConfig.endTime}] is not in member\'s available schedule on ${DAY_LABELS[d] || `Day ${d}`}. Please select an available slot.`,
+            `Time slot [Slot ${scheduleConfig.slotNumber}: ${scheduleConfig.startTime} - ${scheduleConfig.endTime}] is not in member's available schedule on ${DAY_LABELS[d] || `Day ${d}`}. Please select an available slot.`,
           );
         }
       }
@@ -2623,11 +2712,17 @@ export class WorkoutPlansService {
     const startObj = new Date(sy, smm - 1, sd, 0, 0, 0, 0);
 
     const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const today = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      0,
+      0,
+      0,
+      0,
+    );
     if (startObj < today) {
-      throw new BadRequestException(
-        'Plan start date cannot be in the past.',
-      );
+      throw new BadRequestException('Plan start date cannot be in the past.');
     }
 
     const durationWeeks = plan.durationWeeks || 4;
@@ -2655,7 +2750,9 @@ export class WorkoutPlansService {
       },
       select: { sess_id: true },
     });
-    const futureOldSessionIds = new Set(futureOldSessions.map((s) => s.sess_id));
+    const futureOldSessionIds = new Set(
+      futureOldSessions.map((s) => s.sess_id),
+    );
 
     // 3. Tìm tất cả các gói cùng loại của học viên với HLV (nếu học viên gia hạn cùng loại gói -> tự động phân bổ)
     const sameTypePackages = await this.prisma.customer_packages.findMany({
@@ -2685,7 +2782,10 @@ export class WorkoutPlansService {
             sess_id: { notIn: Array.from(futureOldSessionIds) },
           },
         });
-        const bookableRemaining = Math.max(0, p.remaining_sessions - scheduledOther);
+        const bookableRemaining = Math.max(
+          0,
+          p.remaining_sessions - scheduledOther,
+        );
         return {
           cpkgId: p.cpkg_id,
           remaining: bookableRemaining,
@@ -2844,7 +2944,7 @@ export class WorkoutPlansService {
 
         // Thêm vào danh sách ca tập đã xếp để chống trùng ca trong các tuần/thứ tiếp theo
         existingSessions.push({
-          sess_id: 'pending',
+          sess_id: crypto.randomUUID(),
           cus_id: customerId,
           trn_id: trainerId,
           startTime,
@@ -2872,16 +2972,16 @@ export class WorkoutPlansService {
         });
       }
 
-      await tx.workoutPlan.updateMany({
-        where: {
-          cus_id: customerId,
-          id: { not: plan.id },
-          status: plan_status_enum.ACTIVE,
-        },
-        data: {
-          status: plan_status_enum.ARCHIVED,
-        },
-      });
+      if (oldPlanIds.length > 0 && shouldReplaceOld) {
+        await tx.workoutPlan.updateMany({
+          where: {
+            id: { in: oldPlanIds },
+          },
+          data: {
+            status: plan_status_enum.ARCHIVED,
+          },
+        });
+      }
 
       await tx.workoutPlan.update({
         where: { id: plan.id },

@@ -10,6 +10,14 @@ export class PreCheckCertificateDto {
   @IsOptional()
   @IsString({ message: 'Base64 image file must be a string.' })
   file?: string;
+
+  @ApiPropertyOptional({
+    description: 'Bí danh Base64 image cho các client cũ (imageBase64)',
+    example: 'data:image/jpeg;base64,...',
+  })
+  @IsOptional()
+  @IsString({ message: 'Base64 image file must be a string.' })
+  imageBase64?: string;
 }
 
 export class PreCheckCertificateResponseDto {

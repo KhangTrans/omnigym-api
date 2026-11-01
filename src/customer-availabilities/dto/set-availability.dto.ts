@@ -22,7 +22,8 @@ export class AvailabilitySlotDto {
     maximum: 8,
   })
   @IsInt({
-    message: 'Day of week must be an integer between 2 (Monday) and 8 (Sunday).',
+    message:
+      'Day of week must be an integer between 2 (Monday) and 8 (Sunday).',
   })
   @Min(2, { message: 'Day of week minimum is 2 (Monday).' })
   @Max(8, { message: 'Day of week maximum is 8 (Sunday).' })
@@ -46,8 +47,7 @@ export class AvailabilitySlotDto {
   @IsNotEmpty({ message: 'End time cannot be empty.' })
   @IsString()
   @Matches(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/, {
-    message:
-      'End time must be in HH:mm format (e.g. 10:00, 19:30).',
+    message: 'End time must be in HH:mm format (e.g. 10:00, 19:30).',
   })
   endTime: string;
 

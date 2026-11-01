@@ -14,7 +14,9 @@ import {
   CustomerSummaryStatsDto,
 } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
-import { account_status_enum } from '@prisma/client';
+import { account_status_enum, Prisma } from '@prisma/client';
+import { parsePagination } from '../common/dto/pagination-query.dto';
+import { getTodayGymDate } from '../common/utils/date.util';
 
 @Injectable()
 export class CustomersService {
@@ -36,9 +38,7 @@ export class CustomersService {
   async getCustomerList(
     query: CustomerQueryDto,
   ): Promise<CustomerListResponseDto> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const where: any = {};
 
@@ -72,8 +72,15 @@ export class CustomersService {
       orderBy = { customerCode: query.sortOrder || 'asc' };
     }
 
-    // Thực thi song song lấy dữ liệu, tổng số lượng, thống kê KPI và lấy trực tiếp lock_reason từ DB
-    const [customers, total, allCustomers, lockReasonRows] = await Promise.all([
+    // Thực thi song song lấy dữ liệu, tổng số lượng, thống kê KPI (trực tiếp từ DB) và lock_reason
+    const [
+      customers,
+      total,
+      totalCustomers,
+      activeCount,
+      lockedCount,
+      lockReasonRows,
+    ] = await Promise.all([
       this.prisma.customer.findMany({
         where,
         skip,
@@ -92,14 +99,12 @@ export class CustomersService {
         },
       }),
       this.prisma.customer.count({ where }),
-      this.prisma.customer.findMany({
-        select: {
-          accounts: {
-            select: {
-              status: true,
-            },
-          },
-        },
+      this.prisma.customer.count(),
+      this.prisma.customer.count({
+        where: { accounts: { status: account_status_enum.ACTIVE } },
+      }),
+      this.prisma.customer.count({
+        where: { accounts: { status: account_status_enum.LOCKED } },
       }),
       // Query raw an toàn để đảm bảo lấy chính xác cột lock_reason kể cả khi Prisma Client chưa generate lại
       this.prisma
@@ -118,15 +123,11 @@ export class CustomersService {
       }
     }
 
-    // Thống kê KPI khách hàng
+    // Thống kê KPI khách hàng tính trực tiếp từ DB
     const summaryStats: CustomerSummaryStatsDto = {
-      total: allCustomers.length,
-      active: allCustomers.filter(
-        (c) => c.accounts?.status === account_status_enum.ACTIVE,
-      ).length,
-      locked: allCustomers.filter(
-        (c) => c.accounts?.status === account_status_enum.LOCKED,
-      ).length,
+      total: totalCustomers,
+      active: activeCount,
+      locked: lockedCount,
     };
 
     // Mapping dữ liệu DTO
@@ -206,7 +207,7 @@ export class CustomersService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Customer account not found with ID \"${targetId}\".`,
+        `Customer account not found with ID "${targetId}".`,
       );
     }
 
@@ -306,65 +307,66 @@ export class CustomersService {
       bodyMetrics: dto.bodyMetrics || null,
     };
 
-    // Cập nhật health_notes trong bảng Customer
-    await this.prisma.customer.update({
-      where: { id: customer.id },
-      data: {
-        health_notes: JSON.stringify(payload),
-      },
-    });
-
-    // Nếu có thông tin bodyMetrics, tạo mới hoặc cập nhật bản ghi của ngày hôm nay (Upsert)
-    if (dto.bodyMetrics) {
-      const heightM = dto.bodyMetrics.heightCm / 100;
-      const bmi =
-        heightM > 0
-          ? Math.round(
-              (dto.bodyMetrics.weightKg / (heightM * heightM)) * 10,
-            ) / 10
-          : undefined;
-
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
-
-      const existingMetrics = await this.prisma.bodyMetric.findMany({
-        where: {
-          customerId: customer.id,
-          recordedDate: todayDate,
+    // Thực thi nguyên tử trong Transaction để đảm bảo tính toàn vẹn (Atomicity) và chống race condition
+    await this.prisma.$transaction(async (tx) => {
+      // 1. Cập nhật health_notes trong bảng Customer
+      await tx.customer.update({
+        where: { id: customer.id },
+        data: {
+          health_notes: JSON.stringify(payload),
         },
-        orderBy: { id: 'desc' },
       });
 
-      if (existingMetrics.length > 0) {
-        const [first, ...duplicates] = existingMetrics;
-        await this.prisma.bodyMetric.update({
-          where: { id: first.id },
-          data: {
-            heightCm: dto.bodyMetrics.heightCm,
-            weightKg: dto.bodyMetrics.weightKg,
-            bmi: bmi !== undefined ? bmi : undefined,
-          },
-        });
+      // 2. Nếu có thông tin bodyMetrics, tạo mới hoặc cập nhật bản ghi của ngày hôm nay (Upsert an toàn)
+      if (dto.bodyMetrics) {
+        const heightM = dto.bodyMetrics.heightCm / 100;
+        const bmi =
+          heightM > 0
+            ? Math.round(
+                (dto.bodyMetrics.weightKg / (heightM * heightM)) * 10,
+              ) / 10
+            : undefined;
 
-        if (duplicates.length > 0) {
-          await this.prisma.bodyMetric.deleteMany({
-            where: { id: { in: duplicates.map((d) => d.id) } },
-          });
-        }
-      } else {
-        await this.prisma.bodyMetric.create({
-          data: {
+        // Xác định ngày hôm nay chuẩn theo múi giờ phòng gym (Asia/Ho_Chi_Minh) cho cột PostgreSQL DATE
+        const todayDate = getTodayGymDate();
+
+        const existingMetrics = await tx.bodyMetric.findMany({
+          where: {
             customerId: customer.id,
             recordedDate: todayDate,
-            heightCm: dto.bodyMetrics.heightCm,
-            weightKg: dto.bodyMetrics.weightKg,
-            bmi: bmi !== undefined ? bmi : undefined,
           },
+          orderBy: { id: 'desc' },
         });
+
+        if (existingMetrics.length > 0) {
+          const [first, ...duplicates] = existingMetrics;
+          await tx.bodyMetric.update({
+            where: { id: first.id },
+            data: {
+              heightCm: new Prisma.Decimal(dto.bodyMetrics.heightCm),
+              weightKg: new Prisma.Decimal(dto.bodyMetrics.weightKg),
+              bmi: bmi !== undefined ? new Prisma.Decimal(bmi) : undefined,
+            },
+          });
+
+          if (duplicates.length > 0) {
+            await tx.bodyMetric.deleteMany({
+              where: { id: { in: duplicates.map((d) => d.id) } },
+            });
+          }
+        } else {
+          await tx.bodyMetric.create({
+            data: {
+              customerId: customer.id,
+              recordedDate: todayDate,
+              heightCm: new Prisma.Decimal(dto.bodyMetrics.heightCm),
+              weightKg: new Prisma.Decimal(dto.bodyMetrics.weightKg),
+              bmi: bmi !== undefined ? new Prisma.Decimal(bmi) : undefined,
+            },
+          });
+        }
       }
-    }
+    });
 
     this.logger.log(
       `[UC-14.1] Khách hàng ${customer.fullName} (${customer.customerCode}) đã gửi bản khảo sát thể trạng ban đầu thành công.`,
@@ -399,9 +401,7 @@ export class CustomersService {
     });
 
     if (!customer) {
-      throw new NotFoundException(
-        'Customer account information not found.',
-      );
+      throw new NotFoundException('Customer account information not found.');
     }
 
     let assessment: any = null;

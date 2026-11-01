@@ -9,7 +9,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateKycSessionDto } from './dto/create-kyc-session.dto';
-import { trainer_status_enum } from '@prisma/client';
 
 @Injectable()
 export class KycService {
@@ -144,7 +143,8 @@ export class KycService {
     }
 
     throw new BadRequestException(
-      lastError?.message || 'Unable to create eKYC verification session with Didit.',
+      lastError?.message ||
+        'Unable to create eKYC verification session with Didit.',
     );
   }
 

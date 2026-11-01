@@ -51,7 +51,9 @@ export class ChatGateway
   ) {}
 
   afterInit() {
-    this.logger.log('Chat WebSocket Gateway đã khởi tạo thành công (/chat namespace)');
+    this.logger.log(
+      'Chat WebSocket Gateway đã khởi tạo thành công (/chat namespace)',
+    );
   }
 
   /**
@@ -65,7 +67,9 @@ export class ChatGateway
         (client.handshake.query?.token as string);
 
       if (!authHeader) {
-        this.logger.warn(`Client ${client.id} kết nối bị từ chối: Thiếu token.`);
+        this.logger.warn(
+          `Client ${client.id} kết nối bị từ chối: Thiếu token.`,
+        );
         client.disconnect();
         return;
       }
@@ -97,7 +101,9 @@ export class ChatGateway
         status: 'online',
       });
     } catch (err: any) {
-      this.logger.warn(`Xác thực socket client ${client.id} thất bại: ${err.message}`);
+      this.logger.warn(
+        `Xác thực socket client ${client.id} thất bại: ${err.message}`,
+      );
       client.disconnect();
     }
   }
@@ -116,7 +122,9 @@ export class ChatGateway
           });
         }
       }
-      this.logger.log(`Socket ${client.id} của người dùng [${user.fullName || user.sub}] đã ngắt kết nối`);
+      this.logger.log(
+        `Socket ${client.id} của người dùng [${user.fullName || user.sub}] đã ngắt kết nối`,
+      );
     }
   }
 

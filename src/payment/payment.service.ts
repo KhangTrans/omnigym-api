@@ -39,31 +39,13 @@ import {
 } from './dto/payment-statistics-query.dto';
 import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
 import { TotalRevenueResponseDto } from './dto/total-revenue-response.dto';
-
-/**
- * Cộng thêm số ngày dựa trên UTC calendar date để tránh lỗi lệch múi giờ (timezone offset) khi lưu vào @db.Date của PostgreSQL.
- */
-function addDaysUtc(dateInput: Date | string, days: number): Date {
-  const d = new Date(dateInput);
-  return new Date(
-    Date.UTC(
-      d.getUTCFullYear(),
-      d.getUTCMonth(),
-      d.getUTCDate() + days,
-      0,
-      0,
-      0,
-      0,
-    ),
-  );
-}
-
-function getTodayUtc(): Date {
-  const now = new Date();
-  return new Date(
-    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0),
-  );
-}
+import {
+  addDaysUtc,
+  getTodayUtc,
+  parseDateFilterRange,
+} from '../common/utils/date.util';
+import { parsePagination } from '../common/dto/pagination-query.dto';
+import { generateCustomerCode } from '../common/utils/code-generator.util';
 
 @Injectable()
 export class PaymentService {
@@ -121,7 +103,7 @@ export class PaymentService {
           packages: {
             type: package_type_enum.PT,
           },
-          end_date: { gt: new Date() },
+          end_date: { gte: getTodayUtc() },
           ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
         },
         orderBy: { end_date: 'desc' },
@@ -131,7 +113,7 @@ export class PaymentService {
       if (
         activeSamePt &&
         activeSamePt.remaining_sessions > 0 &&
-        activeSamePt.end_date > new Date()
+        activeSamePt.end_date >= getTodayUtc()
       ) {
         startDate = addDaysUtc(activeSamePt.end_date, 1);
         endDate = addDaysUtc(startDate, durationDays);
@@ -145,13 +127,13 @@ export class PaymentService {
           packages: {
             type: package_type_enum.MEMBERSHIP,
           },
-          end_date: { gt: new Date() },
+          end_date: { gte: getTodayUtc() },
           ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
         },
         orderBy: { end_date: 'desc' },
       });
 
-      if (activeMembership && activeMembership.end_date > new Date()) {
+      if (activeMembership && activeMembership.end_date >= getTodayUtc()) {
         const potentialEndDate = addDaysUtc(
           activeMembership.end_date,
           durationDays,
@@ -166,13 +148,13 @@ export class PaymentService {
         where: {
           cus_id: customerId,
           status: customer_package_status_enum.ACTIVE,
-          end_date: { gt: new Date() },
+          end_date: { gte: getTodayUtc() },
           ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
         },
         orderBy: { end_date: 'desc' },
       });
 
-      if (activeEntitlement && activeEntitlement.end_date > new Date()) {
+      if (activeEntitlement && activeEntitlement.end_date >= getTodayUtc()) {
         startDate = addDaysUtc(activeEntitlement.end_date, 1);
         endDate = addDaysUtc(startDate, durationDays);
       }
@@ -201,7 +183,9 @@ export class PaymentService {
     }
 
     if (!pkg.isActive) {
-      throw new BadRequestException('This package is currently not available for purchase.');
+      throw new BadRequestException(
+        'This package is currently not available for purchase.',
+      );
     }
 
     // 1.0 Kiểm tra giới hạn số lượng gói tối đa (BR-025, BR-105): Tối đa 2 gói còn hiệu lực
@@ -277,25 +261,39 @@ export class PaymentService {
         );
       }
 
-      // BR-097 & BR-098: Kiểm tra giới hạn số lượng học viên active cùng lúc của HLV
-      const activeClientsCount = await this.prisma.customer_packages.count({
+      // BR-097 & BR-098: Kiểm tra giới hạn số lượng học viên active cùng lúc của HLV (đếm số khách hàng duy nhất)
+      const activeClients = await this.prisma.customer_packages.findMany({
         where: {
           trn_id: trainer.id,
           status: customer_package_status_enum.ACTIVE,
           remaining_sessions: { gt: 0 },
           end_date: { gte: new Date() },
+          packages: {
+            type: package_type_enum.PT,
+          },
         },
+        select: {
+          cus_id: true,
+        },
+        distinct: ['cus_id'],
       });
+
+      const activeClientsCount = activeClients.length;
 
       // Hạn mức học viên active theo cấp bậc chuyên môn: Junior 10, Senior 14, Master 18 (BR-097, BR-098)
       const maxClients =
         trainer.trainerTier === trainer_tier_enum.MASTER
           ? 18
           : trainer.trainerTier === trainer_tier_enum.SENIOR
-          ? 14
-          : 10;
+            ? 14
+            : 10;
 
-      if (activeClientsCount >= maxClients) {
+      // Nếu khách hàng hiện tại đã là học viên active của trainer này (đang gia hạn/mua thêm gói), không tính vượt trần mới
+      const isExistingActiveClient = activeClients.some(
+        (c) => c.cus_id === userId,
+      );
+
+      if (!isExistingActiveClient && activeClientsCount >= maxClients) {
         throw new BadRequestException(
           `Trainer ${trainer.fullName} has reached the maximum client capacity of ${maxClients} members. Please choose another trainer.`,
         );
@@ -349,17 +347,17 @@ export class PaymentService {
       customer = await this.prisma.customer.create({
         data: {
           id: userId,
-          customerCode: `CUS-${Date.now().toString().slice(-6)}`,
+          customerCode: generateCustomerCode(),
           fullName: account.email.split('@')[0],
           gender: 'MALE',
         },
       });
     }
 
-    // 3. Sinh mã đơn hàng số nguyên duy nhất (PayOS orderCode)
-    const orderCode = Number(
-      `${Date.now().toString().slice(-7)}${Math.floor(10 + Math.random() * 90)}`,
-    );
+    // 3. Sinh mã đơn hàng số nguyên duy nhất (PayOS orderCode an toàn chống trùng lặp)
+    const orderCode =
+      Math.floor(Date.now() / 1000) * 100000 +
+      Math.floor(10000 + Math.random() * 90000);
 
     const priceNum = Math.round(Number(pkg.price));
     if (priceNum <= 0) {
@@ -603,9 +601,7 @@ export class PaymentService {
     });
 
     if (!transaction) {
-      throw new NotFoundException(
-        `Order not found with code: ${orderCode}`,
-      );
+      throw new NotFoundException(`Order not found with code: ${orderCode}`);
     }
 
     if (transaction.status === payment_status_enum.PAID) {
@@ -762,7 +758,8 @@ export class PaymentService {
             const orderCode = Number(rawOrderCode);
             if (!isNaN(orderCode)) {
               try {
-                const paymentInfo = await this.payos.paymentRequests.get(orderCode);
+                const paymentInfo =
+                  await this.payos.paymentRequests.get(orderCode);
                 if (paymentInfo.status === 'CANCELLED') {
                   await this.prisma.$transaction([
                     this.prisma.paymentTransaction.update({
@@ -934,8 +931,8 @@ export class PaymentService {
                 cp.trainers.trainerTier === 'MASTER'
                   ? 7
                   : cp.trainers.trainerTier === 'SENIOR'
-                  ? 3
-                  : 1,
+                    ? 3
+                    : 1,
               trainerTier: cp.trainers.trainerTier,
               avatarUrl: cp.trainers.accounts?.avatarUrl || null,
               phone: cp.trainers.accounts?.phone || null,
@@ -1025,8 +1022,7 @@ export class PaymentService {
   async getPaymentTransactions(
     query: PaymentListQueryDto,
   ): Promise<PaymentListResponseDto> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(100, Number(query.limit) || 10));
+    const { page, limit, skip } = parsePagination(query, 10);
 
     // 1. Xây dựng điều kiện lọc (Filter Conditions)
     const where: Prisma.PaymentTransactionWhereInput = {};
@@ -1045,24 +1041,20 @@ export class PaymentService {
     }
 
     // Lọc theo khoảng thời gian giao dịch (đối soát ca trực)
-    if (query.startDate || query.endDate) {
-      where.payment_time = {};
-      if (query.startDate) {
-        const start = new Date(query.startDate);
-        start.setHours(0, 0, 0, 0);
-        where.payment_time.gte = start;
-      }
-      if (query.endDate) {
-        const end = new Date(query.endDate);
-        end.setHours(23, 59, 59, 999);
-        where.payment_time.lte = end;
-      }
+    const dateRange = parseDateFilterRange(query.startDate, query.endDate);
+    if (dateRange) {
+      where.payment_time = dateRange;
     }
 
-    // Tìm kiếm theo mã hóa đơn, tên khách hàng, mã khách hàng hoặc tên gói
+    // Tìm kiếm theo mã hóa đơn, mã định danh, tên khách hàng, mã khách hàng, số điện thoại hoặc tên gói
     if (query.search && query.search.trim().length > 0) {
       const keyword = query.search.trim();
-      where.OR = [
+      const isSearchUuid =
+        /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+          keyword,
+        );
+
+      const searchOr: Prisma.PaymentTransactionWhereInput[] = [
         {
           invoice_code: { contains: keyword, mode: 'insensitive' },
         },
@@ -1100,6 +1092,12 @@ export class PaymentService {
           },
         },
       ];
+
+      if (isSearchUuid) {
+        searchOr.push({ pay_id: keyword });
+      }
+
+      where.OR = searchOr;
     }
 
     // 2. Thực thi song song: đếm tổng bản ghi, lấy trang dữ liệu và lấy dữ liệu tính thống kê
@@ -1126,7 +1124,7 @@ export class PaymentService {
           },
         },
         orderBy: { payment_time: 'desc' },
-        skip: (page - 1) * limit,
+        skip,
         take: limit,
       }),
       this.prisma.paymentTransaction.findMany({
@@ -1219,56 +1217,68 @@ export class PaymentService {
   ): Promise<PaymentDetailResponseDto> {
     const trimmedId = idOrInvoiceCode?.trim();
     if (!trimmedId) {
-      throw new NotFoundException(
-        'Requested payment invoice not found.',
-      );
+      throw new NotFoundException('Requested payment invoice not found.');
     }
 
     const isUuid =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
         trimmedId,
       );
 
-    const transaction = await this.prisma.paymentTransaction.findFirst({
-      where: isUuid
-        ? {
-            OR: [{ pay_id: trimmedId }, { invoice_code: trimmedId }],
-          }
-        : {
-            invoice_code: trimmedId,
-          },
-      include: {
-        customer_packages: {
-          include: {
-            packages: true,
-            customers: {
-              include: {
-                accounts: {
-                  select: {
-                    phone: true,
-                    email: true,
-                  },
+    const includeRelations = {
+      customer_packages: {
+        include: {
+          packages: true,
+          customers: {
+            include: {
+              accounts: {
+                select: {
+                  phone: true,
+                  email: true,
                 },
               },
             },
-            trainers: {
-              include: {
-                accounts: {
-                  select: {
-                    phone: true,
-                  },
+          },
+          trainers: {
+            include: {
+              accounts: {
+                select: {
+                  phone: true,
                 },
               },
             },
           },
         },
       },
-    });
+    };
+
+    // Tra cứu hóa đơn: Nếu là UUID thì tìm theo pay_id trước (an toàn với PostgreSQL), fallback tìm theo invoice_code
+    const transaction = isUuid
+      ? ((await this.prisma.paymentTransaction.findUnique({
+          where: { pay_id: trimmedId },
+          include: includeRelations,
+        })) ??
+        (await this.prisma.paymentTransaction.findFirst({
+          where: {
+            invoice_code: {
+              equals: trimmedId,
+              mode: 'insensitive',
+            },
+          },
+          include: includeRelations,
+        })))
+      : await this.prisma.paymentTransaction.findFirst({
+          where: {
+            invoice_code: {
+              equals: trimmedId,
+              mode: 'insensitive',
+            },
+          },
+          include: includeRelations,
+        });
 
     if (!transaction) {
-      throw new NotFoundException(
-        'Requested payment invoice not found.',
-      );
+      throw new NotFoundException('Requested payment invoice not found.');
     }
 
     const cp = transaction.customer_packages;
@@ -1362,7 +1372,15 @@ export class PaymentService {
         break;
       case TimeRangePreset.THIS_QUARTER: {
         const currentQuarter = Math.floor(now.getMonth() / 3);
-        startDate = new Date(now.getFullYear(), currentQuarter * 3, 1, 0, 0, 0, 0);
+        startDate = new Date(
+          now.getFullYear(),
+          currentQuarter * 3,
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
         break;
       }
       case TimeRangePreset.THIS_YEAR:
@@ -1426,7 +1444,8 @@ export class PaymentService {
     };
 
     if (query.paymentMethod && query.paymentMethod !== 'ALL') {
-      whereCondition.payment_method = query.paymentMethod as payment_method_enum;
+      whereCondition.payment_method =
+        query.paymentMethod as payment_method_enum;
     }
 
     if (query.packageType && query.packageType !== 'ALL') {
@@ -1804,10 +1823,9 @@ export class PaymentService {
         percentage:
           totalTransactionsCount > 0
             ? Number(
-                (
-                  (pendingTransactions / totalTransactionsCount) *
-                  100
-                ).toFixed(1),
+                ((pendingTransactions / totalTransactionsCount) * 100).toFixed(
+                  1,
+                ),
               )
             : 0,
         transactionCount: pendingTransactions,
@@ -1819,10 +1837,9 @@ export class PaymentService {
         percentage:
           totalTransactionsCount > 0
             ? Number(
-                (
-                  (refundedTransactions / totalTransactionsCount) *
-                  100
-                ).toFixed(1),
+                ((refundedTransactions / totalTransactionsCount) * 100).toFixed(
+                  1,
+                ),
               )
             : 0,
         transactionCount: refundedTransactions,
@@ -1916,7 +1933,15 @@ export class PaymentService {
         break;
       case TimeRangePreset.THIS_QUARTER: {
         const currentQuarter = Math.floor(now.getMonth() / 3);
-        startDate = new Date(now.getFullYear(), currentQuarter * 3, 1, 0, 0, 0, 0);
+        startDate = new Date(
+          now.getFullYear(),
+          currentQuarter * 3,
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
         break;
       }
       case TimeRangePreset.THIS_YEAR:
@@ -2047,7 +2072,8 @@ export class PaymentService {
           const existing = packageSalesMap.get(pkg.id) || {
             packageId: pkg.id,
             packageName: pkg.name,
-            packageType: pkg.type === package_type_enum.PT ? 'PT' : 'MEMBERSHIP',
+            packageType:
+              pkg.type === package_type_enum.PT ? 'PT' : 'MEMBERSHIP',
             unitsSold: 0,
             totalRevenue: 0,
           };
@@ -2097,7 +2123,10 @@ export class PaymentService {
 
     const prevNet = prevGross - prevRefunded;
 
-    const calculateGrowth = (current: number, previous: number): number | null => {
+    const calculateGrowth = (
+      current: number,
+      previous: number,
+    ): number | null => {
       if (previous > 0) {
         return Number((((current - previous) / previous) * 100).toFixed(1));
       } else if (previous === 0 && current > 0) {
@@ -2278,4 +2307,3 @@ export class PaymentService {
     };
   }
 }
-

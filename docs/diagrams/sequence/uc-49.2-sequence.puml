@@ -43,7 +43,7 @@ alt Package Not Found
     Boundary --> User : 9.1.2. Display Package Not Found Alert (EX-01)
 
 else Package Exists
-    Service --> Controller : 9.2. Return TrainerPackageDetailResponseDto
+    Service --> Controller : 9.2. Return Package Details with Statistics
     deactivate Service
     Controller --> Boundary : 9.3. Return 200 OK
     deactivate Controller

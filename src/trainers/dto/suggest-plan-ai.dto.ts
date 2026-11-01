@@ -1,12 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum WorkoutGoalEnum {
@@ -248,7 +241,8 @@ export class CustomerBiometricSummaryDto {
   customerGoalLabel?: string;
 
   @ApiPropertyOptional({
-    description: 'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
+    description:
+      'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
   })
   rawGoalText?: string;
 
@@ -258,7 +252,8 @@ export class CustomerBiometricSummaryDto {
   targetWeightKg?: number;
 
   @ApiPropertyOptional({
-    description: 'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
+    description:
+      'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
   })
   hasAssessment?: boolean;
 

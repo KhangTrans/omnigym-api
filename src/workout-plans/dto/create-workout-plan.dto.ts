@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
+  ArrayMinSize,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -17,19 +18,24 @@ import {
 import { Type } from 'class-transformer';
 import { plan_status_enum } from '@prisma/client';
 
-
 export class SetDetailDto {
   @ApiProperty({ description: 'Số thứ tự hiệp', example: 1 })
   @IsInt({ message: 'Set sequence number must be an integer.' })
   @Min(1, { message: 'Minimum set sequence number is 1.' })
   set: number;
 
-  @ApiProperty({ description: 'Số lần lặp của hiệp này (VD: "12" hoặc "10-12")', example: '12' })
+  @ApiProperty({
+    description: 'Số lần lặp của hiệp này (VD: "12" hoặc "10-12")',
+    example: '12',
+  })
   @IsString({ message: 'Set repetitions must be a string.' })
   @IsNotEmpty({ message: 'Repetitions cannot be empty.' })
   reps: string;
 
-  @ApiPropertyOptional({ description: 'Mức tạ của hiệp này tính theo kg', example: 20 })
+  @ApiPropertyOptional({
+    description: 'Mức tạ của hiệp này tính theo kg',
+    example: 20,
+  })
   @IsOptional()
   @IsNumber({}, { message: 'Target weight must be a valid number.' })
   @Min(0, { message: 'Target weight cannot be negative.' })
@@ -153,7 +159,9 @@ export class CreateWorkoutPlanDto {
   })
   @IsOptional()
   @ValidateIf((o) => !!o.parentPlanId)
-  @IsUUID('4', { message: 'Parent plan ID (parentPlanId) must be a valid UUID.' })
+  @IsUUID('4', {
+    message: 'Parent plan ID (parentPlanId) must be a valid UUID.',
+  })
   parentPlanId?: string;
 
   @ApiPropertyOptional({
@@ -174,6 +182,10 @@ export class CreateWorkoutPlanDto {
     type: [CreateWorkoutPlanDetailDto],
   })
   @IsArray({ message: 'Exercise details must be an array.' })
+  @ArrayMinSize(1, {
+    message:
+      'Workout plan must contain at least one exercise in its details list.',
+  })
   @ValidateNested({ each: true })
   @Type(() => CreateWorkoutPlanDetailDto)
   details: CreateWorkoutPlanDetailDto[];

@@ -5,14 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  SetAvailabilityDto,
-} from './dto/set-availability.dto';
+import { SetAvailabilityDto } from './dto/set-availability.dto';
 import {
   CustomerAvailabilityListResponseDto,
   AvailabilitySlotResponseDto,
 } from './dto/availability-response.dto';
-import { session_status_enum, customer_package_status_enum, package_type_enum } from '@prisma/client';
+import {
+  session_status_enum,
+  customer_package_status_enum,
+  package_type_enum,
+} from '@prisma/client';
+import { getTodayUtc } from '../common/utils/date.util';
 
 const DAY_LABELS: Record<number, string> = {
   2: 'Monday',
@@ -50,15 +53,12 @@ export class CustomerAvailabilitiesService {
    * - Là gói PT hoặc có huấn luyện viên được phân công
    */
   async getActivePtPackage(customerId: string) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     return this.prisma.customer_packages.findFirst({
       where: {
         cus_id: customerId,
         status: customer_package_status_enum.ACTIVE,
         remaining_sessions: { gt: 0 },
-        end_date: { gte: today },
+        end_date: { gte: getTodayUtc() },
         OR: [
           { packages: { type: package_type_enum.PT } },
           { trn_id: { not: null } },
@@ -75,7 +75,7 @@ export class CustomerAvailabilitiesService {
         },
       },
       orderBy: {
-        end_date: "desc",
+        end_date: 'desc',
       },
     });
   }
@@ -153,11 +153,10 @@ export class CustomerAvailabilitiesService {
     let activePackageSummary: any = null;
 
     if (activePtPackage) {
-      const pkgName = activePtPackage.packages?.name || "Gói Huấn luyện viên";
+      const pkgName = activePtPackage.packages?.name || 'Gói Huấn luyện viên';
       const trainerName =
-        activePtPackage.trainers?.fullName ||
-        "Huấn luyện viên";
-      const endDateStr = activePtPackage.end_date.toLocaleDateString("vi-VN");
+        activePtPackage.trainers?.fullName || 'Huấn luyện viên';
+      const endDateStr = activePtPackage.end_date.toLocaleDateString('vi-VN');
 
       activePackageSummary = {
         cpkgId: activePtPackage.cpkg_id,
@@ -240,14 +239,13 @@ export class CustomerAvailabilitiesService {
 
     // Nếu học viên ĐÃ CÓ lịch rảnh và gói PT đang ACTIVE thì CHẶN TUYỆT ĐỐI không cho sửa / xóa / thay đổi
     if (activePtPackage && currentSlotsCount > 0) {
-      const pkgName = activePtPackage.packages?.name || "Gói Huấn luyện viên";
+      const pkgName = activePtPackage.packages?.name || 'Gói Huấn luyện viên';
       const trainerName =
-        activePtPackage.trainers?.fullName ||
-        "Huấn luyện viên";
-      const endDateStr = activePtPackage.end_date.toLocaleDateString("vi-VN");
+        activePtPackage.trainers?.fullName || 'Huấn luyện viên';
+      const endDateStr = activePtPackage.end_date.toLocaleDateString('vi-VN');
 
       throw new BadRequestException(
-        `Cannot change availability: You have an active PT package \"${pkgName}\" with ${trainerName} (${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} sessions remaining, valid until ${endDateStr}). Modifying availability would conflict with your trainer\'s schedule. You may update availability once this package completes or expires.`,
+        `Cannot change availability: You have an active PT package "${pkgName}" with ${trainerName} (${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} sessions remaining, valid until ${endDateStr}). Modifying availability would conflict with your trainer's schedule. You may update availability once this package completes or expires.`,
       );
     }
 

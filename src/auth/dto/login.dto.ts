@@ -1,4 +1,10 @@
-import { IsNotEmpty, IsOptional, IsString, MinLength, IsIn } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+  IsIn,
+} from 'class-validator';
 
 export class LoginDto {
   @IsString({ message: 'Account info must be a string.' })

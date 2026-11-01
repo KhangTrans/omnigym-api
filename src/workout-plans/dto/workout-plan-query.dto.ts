@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 export enum PlanStatusQueryEnum {
   DRAFT = 'DRAFT',
@@ -9,7 +9,7 @@ export enum PlanStatusQueryEnum {
   ARCHIVED = 'ARCHIVED',
 }
 
-export class WorkoutPlanQueryDto {
+export class WorkoutPlanQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     description:
       'Từ khóa tìm kiếm theo tên giáo án, mục tiêu hoặc tên học viên',
@@ -41,24 +41,4 @@ export class WorkoutPlanQueryDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   isAiGenerated?: boolean;
-
-  @ApiPropertyOptional({
-    description: 'Số trang (bắt đầu từ 1)',
-    default: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({
-    description: 'Số lượng giáo án trên mỗi trang',
-    default: 10,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  limit?: number = 10;
 }

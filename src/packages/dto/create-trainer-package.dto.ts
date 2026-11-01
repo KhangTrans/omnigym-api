@@ -61,8 +61,7 @@ export class CreateTrainerPackageDto {
   })
   @IsOptional()
   @IsEnum(trainer_tier_enum, {
-    message:
-      'Trainer tier must be one of: ALL, JUNIOR, SENIOR, MASTER.',
+    message: 'Trainer tier must be one of: ALL, JUNIOR, SENIOR, MASTER.',
   })
   trainerTier?: trainer_tier_enum = trainer_tier_enum.ALL;
 

@@ -77,13 +77,15 @@ export class PublicTrainerResponseDto {
   activeClients?: number;
 
   @ApiPropertyOptional({
-    description: 'Giới hạn học viên tối đa theo cấp bậc (Junior: 10, Senior: 14, Master: 18)',
+    description:
+      'Giới hạn học viên tối đa theo cấp bậc (Junior: 10, Senior: 14, Master: 18)',
     example: 14,
   })
   maxClients?: number;
 
   @ApiPropertyOptional({
-    description: 'Trạng thái kín lịch học viên (true nếu activeClients >= maxClients)',
+    description:
+      'Trạng thái kín lịch học viên (true nếu activeClients >= maxClients)',
     example: false,
   })
   isFullyBooked?: boolean;

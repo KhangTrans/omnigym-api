@@ -22,7 +22,8 @@ export class PaymentTimeRangeInfoDto {
 
 export class PaymentStatisticsSummaryDto {
   @ApiProperty({
-    description: 'Tổng dòng tiền vào thu được từ các giao dịch thành công (VNĐ)',
+    description:
+      'Tổng dòng tiền vào thu được từ các giao dịch thành công (VNĐ)',
     example: 145000000,
   })
   grossRevenue: number;
@@ -79,7 +80,8 @@ export class PaymentStatisticsSummaryDto {
   periodGrowthRate: number | null;
 
   @ApiProperty({
-    description: 'Tỷ lệ tăng trưởng số lượng giao dịch so với kỳ trước đó (%) - null nếu kỳ trước không có dữ liệu',
+    description:
+      'Tỷ lệ tăng trưởng số lượng giao dịch so với kỳ trước đó (%) - null nếu kỳ trước không có dữ liệu',
     example: 8.3,
     nullable: true,
   })
@@ -93,7 +95,8 @@ export class PaymentStatisticsSummaryDto {
   pendingRevenue?: number;
 
   @ApiProperty({
-    description: 'Tỷ lệ thanh toán thành công (Conversion Rate = PAID / Total * 100) (%)',
+    description:
+      'Tỷ lệ thanh toán thành công (Conversion Rate = PAID / Total * 100) (%)',
     example: 65.5,
     required: false,
   })
@@ -101,50 +104,86 @@ export class PaymentStatisticsSummaryDto {
 }
 
 export class PaymentTrendPointDto {
-  @ApiProperty({ description: 'Mã định danh mốc thời gian', example: '2026-10-01' })
+  @ApiProperty({
+    description: 'Mã định danh mốc thời gian',
+    example: '2026-10-01',
+  })
   period: string;
 
-  @ApiProperty({ description: 'Nhãn hiển thị trên trục biểu đồ', example: '01/10' })
+  @ApiProperty({
+    description: 'Nhãn hiển thị trên trục biểu đồ',
+    example: '01/10',
+  })
   label: string;
 
-  @ApiProperty({ description: 'Dòng tiền thu vào (Doanh thu gộp)', example: 12000000 })
+  @ApiProperty({
+    description: 'Dòng tiền thu vào (Doanh thu gộp)',
+    example: 12000000,
+  })
   inflow: number;
 
   @ApiProperty({ description: 'Dòng tiền hoàn trả', example: 0 })
   outflow: number;
 
-  @ApiProperty({ description: 'Dòng tiền ròng (Inflow - Outflow)', example: 12000000 })
+  @ApiProperty({
+    description: 'Dòng tiền ròng (Inflow - Outflow)',
+    example: 12000000,
+  })
   netFlow: number;
 
-  @ApiProperty({ description: 'Số giao dịch thanh toán thành công trong mốc này', example: 4 })
+  @ApiProperty({
+    description: 'Số giao dịch thanh toán thành công trong mốc này',
+    example: 4,
+  })
   transactionCount: number;
 }
 
 export class RevenueBySourceDto {
-  @ApiProperty({ description: 'Mã loại gói dịch vụ (MEMBERSHIP, PT)', example: 'MEMBERSHIP' })
+  @ApiProperty({
+    description: 'Mã loại gói dịch vụ (MEMBERSHIP, PT)',
+    example: 'MEMBERSHIP',
+  })
   type: string;
 
-  @ApiProperty({ description: 'Tên hiển thị nguồn thu', example: 'Gói Thẻ Hội Viên' })
+  @ApiProperty({
+    description: 'Tên hiển thị nguồn thu',
+    example: 'Gói Thẻ Hội Viên',
+  })
   typeName: string;
 
   @ApiProperty({ description: 'Doanh thu thu về (VNĐ)', example: 95000000 })
   revenue: number;
 
-  @ApiProperty({ description: 'Tỷ trọng đóng góp vào tổng doanh thu (%)', example: 65.5 })
+  @ApiProperty({
+    description: 'Tỷ trọng đóng góp vào tổng doanh thu (%)',
+    example: 65.5,
+  })
   percentage: number;
 
-  @ApiProperty({ description: 'Số lượng đăng ký / giao dịch thành công', example: 32 })
+  @ApiProperty({
+    description: 'Số lượng đăng ký / giao dịch thành công',
+    example: 32,
+  })
   transactionCount: number;
 }
 
 export class PaymentMethodBreakdownDto {
-  @ApiProperty({ description: 'Mã phương thức (PAYOS, VNPAY, CASH)', example: 'PAYOS' })
+  @ApiProperty({
+    description: 'Mã phương thức (PAYOS, VNPAY, CASH)',
+    example: 'PAYOS',
+  })
   method: string;
 
-  @ApiProperty({ description: 'Tên hiển thị hình thức thanh toán', example: 'PayOS (QR Ngân hàng)' })
+  @ApiProperty({
+    description: 'Tên hiển thị hình thức thanh toán',
+    example: 'PayOS (QR Ngân hàng)',
+  })
   methodName: string;
 
-  @ApiProperty({ description: 'Doanh thu thu về theo hình thức (VNĐ)', example: 110000000 })
+  @ApiProperty({
+    description: 'Doanh thu thu về theo hình thức (VNĐ)',
+    example: 110000000,
+  })
   revenue: number;
 
   @ApiProperty({ description: 'Tỷ trọng theo hình thức (%)', example: 75.9 })
@@ -158,13 +197,22 @@ export class PaymentStatusBreakdownDto {
   @ApiProperty({ description: 'Mã trạng thái giao dịch', example: 'PAID' })
   status: string;
 
-  @ApiProperty({ description: 'Tên trạng thái hiển thị', example: 'Đã thanh toán (Thành công)' })
+  @ApiProperty({
+    description: 'Tên trạng thái hiển thị',
+    example: 'Đã thanh toán (Thành công)',
+  })
   statusName: string;
 
-  @ApiProperty({ description: 'Tổng doanh thu / giá trị giao dịch (VNĐ)', example: 12000000 })
+  @ApiProperty({
+    description: 'Tổng doanh thu / giá trị giao dịch (VNĐ)',
+    example: 12000000,
+  })
   revenue: number;
 
-  @ApiProperty({ description: 'Tỷ trọng theo số lượng giao dịch (%)', example: 75.0 })
+  @ApiProperty({
+    description: 'Tỷ trọng theo số lượng giao dịch (%)',
+    example: 75.0,
+  })
   percentage: number;
 
   @ApiProperty({ description: 'Số lượng giao dịch', example: 11 })

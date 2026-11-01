@@ -108,7 +108,9 @@ export class SaveAiWorkoutPlanDto {
     type: [SaveDayScheduleDto],
   })
   @IsArray()
-  @ArrayNotEmpty({ message: 'Workout plan must have at least one workout day.' })
+  @ArrayNotEmpty({
+    message: 'Workout plan must have at least one workout day.',
+  })
   @ValidateNested({ each: true })
   @Type(() => SaveDayScheduleDto)
   schedule: SaveDayScheduleDto[];

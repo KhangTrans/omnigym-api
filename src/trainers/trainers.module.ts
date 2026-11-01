@@ -21,10 +21,6 @@ import { CloudinaryModule } from '../cloudinary/cloudinary.module';
     CertificateVerifierService,
     TrainerAiPlanService,
   ],
-  exports: [
-    TrainersService,
-    CertificateVerifierService,
-    TrainerAiPlanService,
-  ],
+  exports: [TrainersService, CertificateVerifierService, TrainerAiPlanService],
 })
 export class TrainersModule {}

@@ -16,7 +16,7 @@ export class CreateManagerDto {
     example: 'Nguyễn Văn Quản Lý',
     maxLength: 100,
   })
-  @IsNotEmpty({ message: 'Please enter manager\'s full name.' })
+  @IsNotEmpty({ message: "Please enter manager's full name." })
   @IsString({ message: 'Full name must be a string.' })
   @MaxLength(100, { message: 'Full name cannot exceed 100 characters.' })
   @Matches(/^[\p{L}]+( [\p{L}]+)*$/u, {

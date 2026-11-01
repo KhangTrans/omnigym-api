@@ -11,6 +11,8 @@ import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
+import { parsePagination } from '../common/dto/pagination-query.dto';
+import { parseDateFilterRange } from '../common/utils/date.util';
 
 @Injectable()
 export class GymInfoService {
@@ -82,8 +84,8 @@ export class GymInfoService {
             t.trainerTier === 'MASTER'
               ? 'Master Trainer (Trên 5 năm)'
               : t.trainerTier === 'SENIOR'
-              ? 'Senior Trainer (2 - 5 năm)'
-              : 'Junior Trainer',
+                ? 'Senior Trainer (2 - 5 năm)'
+                : 'Junior Trainer',
           trainerTier: t.trainerTier,
           avatarUrl: t.accounts?.avatarUrl || null,
           email: t.accounts?.email || null,
@@ -110,9 +112,7 @@ export class GymInfoService {
    * BR-087: Public Review Display (Hiển thị các đánh giá từ bảng gym_reviews)
    */
   async getGymReviews(query?: GymReviewQueryDto) {
-    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const whereClause: any = {};
     if (query?.rating && query.rating >= 1 && query.rating <= 5) {
@@ -170,11 +170,41 @@ export class GymInfoService {
           averageRating: Number(averageRating),
           totalReviews: overallTotal,
           starDistribution: [
-            { star: '5 sao', count: starCounts[5], pct: overallTotal ? Math.round((starCounts[5] / overallTotal) * 100) : 0 },
-            { star: '4 sao', count: starCounts[4], pct: overallTotal ? Math.round((starCounts[4] / overallTotal) * 100) : 0 },
-            { star: '3 sao', count: starCounts[3], pct: overallTotal ? Math.round((starCounts[3] / overallTotal) * 100) : 0 },
-            { star: '2 sao', count: starCounts[2], pct: overallTotal ? Math.round((starCounts[2] / overallTotal) * 100) : 0 },
-            { star: '1 sao', count: starCounts[1], pct: overallTotal ? Math.round((starCounts[1] / overallTotal) * 100) : 0 },
+            {
+              star: '5 sao',
+              count: starCounts[5],
+              pct: overallTotal
+                ? Math.round((starCounts[5] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '4 sao',
+              count: starCounts[4],
+              pct: overallTotal
+                ? Math.round((starCounts[4] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '3 sao',
+              count: starCounts[3],
+              pct: overallTotal
+                ? Math.round((starCounts[3] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '2 sao',
+              count: starCounts[2],
+              pct: overallTotal
+                ? Math.round((starCounts[2] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '1 sao',
+              count: starCounts[1],
+              pct: overallTotal
+                ? Math.round((starCounts[1] / overallTotal) * 100)
+                : 0,
+            },
           ],
         },
         reviews: reviews.map((r) => ({
@@ -203,9 +233,7 @@ export class GymInfoService {
    * BR-087: Hiển thị các đánh giá thực tế của phòng gym từ CSDL
    */
   async getStaffGymReviews(query?: StaffGymReviewQueryDto) {
-    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 20;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 20);
 
     const whereClause: any = {};
 
@@ -221,18 +249,9 @@ export class GymInfoService {
       ];
     }
 
-    if (query?.startDate || query?.endDate) {
-      whereClause.created_at = {};
-      if (query.startDate) {
-        const start = new Date(query.startDate);
-        start.setHours(0, 0, 0, 0);
-        whereClause.created_at.gte = start;
-      }
-      if (query.endDate) {
-        const end = new Date(query.endDate);
-        end.setHours(23, 59, 59, 999);
-        whereClause.created_at.lte = end;
-      }
+    const dateRange = parseDateFilterRange(query?.startDate, query?.endDate);
+    if (dateRange) {
+      whereClause.created_at = dateRange;
     }
 
     const [totalMatching, reviews, totalAll, allRatings, unrepliedCount] =
@@ -407,7 +426,9 @@ export class GymInfoService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
@@ -452,8 +473,20 @@ export class GymInfoService {
     // 4. Lọc từ ngữ thô tục, công kích trong nội dung nhận xét
     if (dto.comment && dto.comment.trim().length > 0) {
       const profanityList = [
-        'đm', 'dm', 'vcl', 'clgt', 'đụ', 'địt', 'lồn', 'buồi', 'cặc', 'chó chết',
-        'fuck', 'shit', 'bitch', 'asshole',
+        'đm',
+        'dm',
+        'vcl',
+        'clgt',
+        'đụ',
+        'địt',
+        'lồn',
+        'buồi',
+        'cặc',
+        'chó chết',
+        'fuck',
+        'shit',
+        'bitch',
+        'asshole',
       ];
       const lowerComment = dto.comment.toLowerCase();
       const hasProfanity = profanityList.some((word) =>

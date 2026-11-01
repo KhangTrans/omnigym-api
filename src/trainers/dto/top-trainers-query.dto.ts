@@ -10,7 +10,6 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { trainer_tier_enum } from '@prisma/client';
 
 export enum TopTrainersTimeRangePreset {
   TODAY = 'TODAY',
@@ -83,7 +82,8 @@ export class TopTrainersQueryDto {
   endDate?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo cấp bậc Huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
+    description:
+      'Lọc theo cấp bậc Huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
     enum: ['ALL', 'JUNIOR', 'SENIOR', 'MASTER'],
     default: 'ALL',
     example: 'ALL',

@@ -4,7 +4,6 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
@@ -19,6 +18,7 @@ import {
   UpdateManagerResponseDto,
 } from './dto/manager-response.dto';
 import { account_status_enum } from '@prisma/client';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
@@ -251,9 +251,7 @@ export class ManagersService {
   async getManagerList(
     query: ManagerQueryDto,
   ): Promise<ManagerListResponseDto> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const where: any = {};
 
@@ -287,8 +285,15 @@ export class ManagersService {
       orderBy = { managerCode: query.sortOrder || 'asc' };
     }
 
-    // 1. Thực thi truy vấn đồng thời dữ liệu danh sách, tổng số lượng, thống kê KPI và chi tiết profile (gender, dob, hometown)
-    const [managers, total, allManagers, managerProfiles] = await Promise.all([
+    // 1. Thực thi truy vấn đồng thời dữ liệu danh sách, tổng số lượng, thống kê KPI (trực tiếp từ DB) và chi tiết profile
+    const [
+      managers,
+      total,
+      totalManagers,
+      activeCount,
+      lockedCount,
+      managerProfiles,
+    ] = await Promise.all([
       this.prisma.manager.findMany({
         where,
         skip,
@@ -307,14 +312,12 @@ export class ManagersService {
         },
       }),
       this.prisma.manager.count({ where }),
-      this.prisma.manager.findMany({
-        select: {
-          accounts: {
-            select: {
-              status: true,
-            },
-          },
-        },
+      this.prisma.manager.count(),
+      this.prisma.manager.count({
+        where: { accounts: { status: account_status_enum.ACTIVE } },
+      }),
+      this.prisma.manager.count({
+        where: { accounts: { status: account_status_enum.LOCKED } },
       }),
       this.prisma
         .$queryRawUnsafe<any[]>(
@@ -336,15 +339,11 @@ export class ManagersService {
       }
     }
 
-    // 2. Thống kê tổng số lượng theo trạng thái (KPI stats) an toàn
+    // 2. Thống kê tổng số lượng theo trạng thái (KPI stats) trực tiếp từ DB
     const summaryStats: ManagerSummaryStatsDto = {
-      total: allManagers.length,
-      active: allManagers.filter(
-        (m) => m.accounts?.status === account_status_enum.ACTIVE,
-      ).length,
-      locked: allManagers.filter(
-        (m) => m.accounts?.status === account_status_enum.LOCKED,
-      ).length,
+      total: totalManagers,
+      active: activeCount,
+      locked: lockedCount,
     };
 
     // 3. Mapping dữ liệu trả về theo chuẩn DTO loại bỏ hoàn toàn passwordHash (BR-083)
@@ -405,9 +404,7 @@ export class ManagersService {
     });
 
     if (!existing) {
-      throw new NotFoundException(
-        `Manager account not found with ID \"${id}\".`,
-      );
+      throw new NotFoundException(`Manager account not found with ID "${id}".`);
     }
 
     const raw = await this.prisma
@@ -491,9 +488,7 @@ export class ManagersService {
     });
 
     if (!existingManager) {
-      throw new NotFoundException(
-        `Manager account not found with ID \"${id}\".`,
-      );
+      throw new NotFoundException(`Manager account not found with ID "${id}".`);
     }
 
     const targetManager: any = existingManager;
@@ -542,7 +537,7 @@ export class ManagersService {
       });
       if (duplicateCode && duplicateCode.mgr_id !== id) {
         throw new ConflictException(
-          `Manager code \"${managerCode}\" already exists in the system.`,
+          `Manager code "${managerCode}" already exists in the system.`,
         );
       }
     }
@@ -663,9 +658,7 @@ export class ManagersService {
     });
 
     if (!existingManager) {
-      throw new NotFoundException(
-        `Manager account not found with ID \"${id}\".`,
-      );
+      throw new NotFoundException(`Manager account not found with ID "${id}".`);
     }
 
     // Sinh mật khẩu ngẫu nhiên an toàn cao trên máy chủ

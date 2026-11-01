@@ -164,7 +164,8 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất dữ liệu lịch trình tập luyện khách hàng thành công.',
+    description:
+      'Truy xuất dữ liệu lịch trình tập luyện khách hàng thành công.',
   })
   @ApiResponse({
     status: 401,
@@ -497,7 +498,4 @@ export class WorkoutPlansController {
       query,
     );
   }
-
-
 }
-

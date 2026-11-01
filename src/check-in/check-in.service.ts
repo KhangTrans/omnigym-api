@@ -8,7 +8,7 @@ import {
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../auth/enums/role.enum';
-import { CHECK_IN_COOLDOWN_SECONDS, IS_QR_STATIC } from './check-in.constants';
+import { IS_QR_STATIC } from './check-in.constants';
 import {
   CheckInCooldownDto,
   DynamicQrResponseDto,
@@ -17,7 +17,6 @@ import { VerifyCheckInDto } from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
   CheckInHistoryListResponseDto,
-  CheckInLogItemDto,
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
 import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
@@ -26,6 +25,12 @@ import {
   CheckInTimeRangePreset,
 } from './dto/check-in-statistics-query.dto';
 import { CheckInStatisticsResponseDto } from './dto/check-in-statistics-response.dto';
+import {
+  getStartOfDay,
+  getMondayOfWeek,
+  calculateRemainingDays,
+} from '../common/utils/date.util';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class CheckInService {
@@ -69,7 +74,9 @@ export class CheckInService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
@@ -97,12 +104,7 @@ export class CheckInService {
     };
 
     if (currentPkg) {
-      const today = new Date();
-      const end = new Date(currentPkg.end_date);
-      const remainingDays = Math.max(
-        0,
-        Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
-      );
+      const remainingDays = calculateRemainingDays(currentPkg.end_date);
       packageInfo = {
         hasActivePackage: true,
         packageName:
@@ -162,8 +164,7 @@ export class CheckInService {
    * Tính toán điều kiện check-in trong ngày (mỗi tài khoản chỉ được check-in 1 lần mỗi ngày)
    */
   async calculateCooldown(customerId: string): Promise<CheckInCooldownDto> {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = getStartOfDay();
 
     const todayCheckIn = await this.prisma.checkInLog.findFirst({
       where: {
@@ -445,8 +446,7 @@ export class CheckInService {
    * Lấy danh sách điểm danh hôm nay cho nhân viên quầy / quản lý (UC-23)
    */
   async getTodayLogs(limit: number = 50) {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = getStartOfDay();
 
     const [totalToday, logs] = await Promise.all([
       this.prisma.checkInLog.count({
@@ -532,8 +532,7 @@ export class CheckInService {
   ): Promise<CheckInStatusResponseDto> {
     const cooldown = await this.calculateCooldown(customerId);
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = getStartOfDay();
 
     const todayCount = await this.prisma.checkInLog.count({
       where: {
@@ -560,9 +559,7 @@ export class CheckInService {
     userOrId: any,
     query?: CheckInHistoryQueryDto,
   ): Promise<CheckInHistoryListResponseDto> {
-    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query);
 
     // Xác định khách hàng mục tiêu cần tra cứu
     let targetCustomerId: string | null = null;
@@ -650,11 +647,7 @@ export class CheckInService {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     // Bắt đầu tuần hiện tại (Thứ 2)
-    const currentDay = now.getDay();
-    const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() + diffToMonday);
-    startOfWeek.setHours(0, 0, 0, 0);
+    const startOfWeek = getMondayOfWeek(now);
 
     const successWhere: any = {
       status: 'SUCCESS',
@@ -785,15 +778,7 @@ export class CheckInService {
         );
       }
       startDateTime = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
-      endDateTime = new Date(
-        parts[0],
-        parts[1] - 1,
-        parts[2],
-        23,
-        59,
-        59,
-        999,
-      );
+      endDateTime = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999);
     } else if (preset === CheckInTimeRangePreset.CUSTOM) {
       if (!query.startDate || !query.endDate) {
         throw new BadRequestException(
@@ -877,7 +862,15 @@ export class CheckInService {
         999,
       );
     } else if (preset === CheckInTimeRangePreset.THIS_MONTH) {
-      startDateTime = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      startDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
       endDateTime = new Date(
         now.getFullYear(),
         now.getMonth(),
@@ -1145,7 +1138,8 @@ export class CheckInService {
         log.checkOutTime.getTime() > log.checkInTime.getTime()
       ) {
         const diffMinutes = Math.round(
-          (log.checkOutTime.getTime() - log.checkInTime.getTime()) / (1000 * 60),
+          (log.checkOutTime.getTime() - log.checkInTime.getTime()) /
+            (1000 * 60),
         );
         if (diffMinutes > 0 && diffMinutes < 1440) {
           totalDurationMinutes += diffMinutes;
@@ -1210,7 +1204,9 @@ export class CheckInService {
         methodName: 'Mã QR Động',
         count: qrCount,
         percentage:
-          totalCheckIns > 0 ? Math.round((qrCount / totalCheckIns) * 1000) / 10 : 0,
+          totalCheckIns > 0
+            ? Math.round((qrCount / totalCheckIns) * 1000) / 10
+            : 0,
       },
       {
         method: 'MANUAL',

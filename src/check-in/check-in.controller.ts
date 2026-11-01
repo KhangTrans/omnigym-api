@@ -20,7 +20,6 @@ import { VerifyCheckInDto } from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
   CheckInHistoryListResponseDto,
-  CheckInLogItemDto,
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
 import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
