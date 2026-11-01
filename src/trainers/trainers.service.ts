@@ -170,6 +170,11 @@ export class TrainersService {
           where: {
             trn_id: trainerId,
             status: customer_package_status_enum.ACTIVE,
+            remaining_sessions: { gt: 0 },
+            end_date: { gte: new Date() },
+            packages: {
+              type: package_type_enum.PT,
+            },
           },
           select: {
             cus_id: true,
@@ -349,6 +354,9 @@ export class TrainersService {
           status: customer_package_status_enum.ACTIVE,
           remaining_sessions: { gt: 0 },
           end_date: { gte: now },
+          packages: {
+            type: package_type_enum.PT,
+          },
         },
         select: {
           cus_id: true,
@@ -1089,6 +1097,9 @@ export class TrainersService {
             status: customer_package_status_enum.ACTIVE,
             remaining_sessions: { gt: 0 },
             end_date: { gte: new Date() },
+            packages: {
+              type: package_type_enum.PT,
+            },
           },
           select: {
             cus_id: true,
