@@ -13,84 +13,82 @@ participant "StaffService" as Service
 participant ":StaffRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Submit Updated Staff Form
+User -> Boundary : 1. Submit Updated Staff Form (changes)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. PUT /api/staff/:id (UpdateStaffDto)
+Boundary -> Controller : 2. PUT /api/staff/:id (dto)
 activate Controller
 
 Controller -> DTO : 3. new UpdateStaffDto(data)
 activate DTO
-DTO -> DTO : 4. validate()
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
 activate DTO
-deactivate DTO
-
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. updateStaff(id, UpdateStaffDto)
+Controller -> Service : 7. updateStaff(id, dto)
 activate Service
 
-Service -> Repo : 7. findStaffById(id)
+Service -> Repo : 8. findStaffDetailById(id)
 activate Repo
-Repo -> DB : 8. Execute SELECT FROM staff
+Repo -> DB : 9. Execute SELECT FROM staff
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 10. Return Staff Entity / Null
+Repo --> Service : 11. Return Staff Entity / Null
 deactivate Repo
 
 alt Staff Not Found
-    Service --> Controller : 10.1. Throw NotFoundException
-    Controller --> Boundary : 10.2. Return 404 Not Found
-    Boundary --> User : 10.3. Display Not Found Alert
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return Error Response (404)
+    Boundary --> User : 11.3. Show Not Found Alert
 
 else Staff Exists
-    Service -> Repo : 11. checkUniqueEmailPhone(...)
+    Service -> Repo : 12. findOtherByEmailOrPhone(id, email, phone)
     activate Repo
-    Repo -> DB : 12. Execute SELECT FROM accounts
+    Repo -> DB : 13. Execute SELECT FROM accounts WHERE id != staffId
     activate DB
-    DB --> Repo : 13. Return Result
+    DB --> Repo : 14. Return Result
     deactivate DB
-    Repo --> Service : 14. Return Conflict Count
+    Repo --> Service : 15. Return Duplicate Records / Empty
     deactivate Repo
 
     alt Email or Phone Already Exists
-        Service --> Controller : 14.1. Throw ConflictException
-        Controller --> Boundary : 14.2. Return 409 Conflict
-        Boundary --> User : 14.3. Display Duplicate Error
+        Service --> Controller : 15.1. Throw ConflictException (409)
+        Controller --> Boundary : 15.2. Return Error Response (409)
+        Boundary --> User : 15.3. Display Duplicate Error Alert
 
     else Contacts Unique
-        Service -> Repo : 15. updateStaffTransaction(...)
+        Service -> Repo : 16. updateStaffTransaction(id, updateData)
         activate Repo
-        Repo -> DB : 16. Execute BEGIN TRANSACTION
+        Repo -> DB : 17. BEGIN TRANSACTION
         activate DB
-        Repo -> DB : 17. Execute UPDATE accounts & staff
-        Repo -> DB : 18. Execute UPDATE staff
-        Repo -> DB : 19. Execute COMMIT TRANSACTION
-        DB --> Repo : 20. Return Result
+        Repo -> DB : 18. UPDATE accounts
+        Repo -> DB : 19. UPDATE staff
+        Repo -> DB : 20. COMMIT TRANSACTION
+        DB --> Repo : 21. Return Success Result
         deactivate DB
-        Repo --> Service : 21. Return Updated Staff Entity
+        Repo --> Service : 22. Return Updated Staff Entity
         deactivate Repo
 
-        Service -> Service : 22. Logger.log
-        activate Service
+        Service --> Controller : 23. Return StaffResponseDto
         deactivate Service
-
-        Service --> Controller : 23. Return UpdateStaffResponseDto
-        deactivate Service
-        Controller --> Boundary : 24. Return 200 OK
+        Controller --> Boundary : 24. Return 200 OK (StaffResponseDto)
         deactivate Controller
-        Boundary --> User : 25. Display Success & Close Modal
+
+        Boundary --> User : 25. Display Success Notification & Close Modal
         deactivate Boundary
         deactivate User
     end
 end
+
 @enduml

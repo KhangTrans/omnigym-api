@@ -1,5 +1,5 @@
 @startuml uc_41_3_sequence
-title UC-41.3: Create Master Lesson Plan
+title UC-41.3: Create Lesson Plan
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
@@ -10,71 +10,71 @@ participant "TrainerLessonPlanBuilder" as Boundary
 participant "WorkoutPlansController" as Controller
 participant "CreateWorkoutPlanDto" as DTO
 participant "WorkoutPlansService" as Service
-participant ":WorkoutPlansRepository" as Repo
+participant ":WorkoutPlanRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Submit Master Lesson Plan Form
+User -> Boundary : 1. Submit Lesson Plan Form (plan details)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. POST /api/workout-plans (CreatePlanDto)
+Boundary -> Controller : 2. POST /api/workout-plans (dto)
 activate Controller
 
 Controller -> DTO : 3. new CreateWorkoutPlanDto(data)
 activate DTO
-DTO -> DTO : 4. validate()
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
 activate DTO
-deactivate DTO
-
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. createLessonPlan(trainerId, DTO)
+Controller -> Service : 7. createWorkoutPlan(creatorId, dto)
 activate Service
 
-Service -> Repo : 7. verifyExercisesExist(...)
+Service -> Repo : 8. validateExerciseIds(exerciseIds)
 activate Repo
-Repo -> DB : 8. Execute SELECT FROM exercises
+Repo -> DB : 9. Execute SELECT id FROM exercises
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 6.3. Return Found Exercises List
+Repo --> Service : 11. Return Found Exercise IDs
 deactivate Repo
 
 alt Invalid / Missing Exercises
-    Service --> Controller : 10.1. Throw BadRequestException
-    Controller --> Boundary : 10.2. Return 400 Bad Request
-    Boundary --> User : 6.6. Display Invalid Exercise Error Alert
+    Service --> Controller : 11.1. Throw BadRequestException (400)
+    Controller --> Boundary : 11.2. Return Error Response (400)
+    Boundary --> User : 11.3. Show Invalid Exercise Alert
 
 else All Exercises Valid
-    Service -> Repo : 7. createMasterPlanTransaction(...)
+    Service -> Repo : 12. createWorkoutPlanTransaction(...)
     activate Repo
-    Repo -> DB : 12. Execute BEGIN TRANSACTION
+    Repo -> DB : 13. BEGIN TRANSACTION
     activate DB
-    Repo -> DB : 13. Execute INSERT workout_plans
-    Repo -> DB : 14. Execute INSERT workout_plan_details
-    Repo -> DB : 15. Execute COMMIT TRANSACTION
-    DB --> Repo : 16. Return Result
+    Repo -> DB : 14. INSERT INTO workout_plans
+    Repo -> DB : 15. INSERT INTO workout_plan_details
+    Repo -> DB : 16. COMMIT TRANSACTION
+    DB --> Repo : 17. Return Success Result
     deactivate DB
-    Repo --> Service : 7.6. Return Created Plan Entity & Details
+    Repo --> Service : 18. Return Created Plan Entity
     deactivate Repo
 
-    Service -> Service : 18. Logger.log
+    Service -> Service : 19. Map Entity to WorkoutPlanResponseDto
     activate Service
     deactivate Service
 
-    Service --> Controller : 9. Return WorkoutPlanDetailResponseDto
+    Service --> Controller : 20. Return WorkoutPlanResponseDto
     deactivate Service
-    Controller --> Boundary : 10. Return 201 Created
+    Controller --> Boundary : 21. Return 201 Created (WorkoutPlanResponseDto)
     deactivate Controller
 
-    Boundary --> User : 11. Display Success & Redirect
+    Boundary --> User : 22. Display Success Toast & Redirect to List
     deactivate Boundary
     deactivate User
 end

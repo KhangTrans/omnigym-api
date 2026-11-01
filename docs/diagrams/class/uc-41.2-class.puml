@@ -12,13 +12,13 @@ skinparam ranksep 60
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlanDetail <<React Page>> {
   − id: string
-  − plan: LessonPlanDetailData
+  − plan: any
   − loading: boolean
   − errorMsg: string
-  − selectedExercise: ExerciseDetail
+  − selectedExercise: any
   ﹢ fetchPlanDetail(): Promise<void>
-  ﹢ getWeightSummary(item: ExerciseDetail): string
-  ﹢ getRepsSummary(item: ExerciseDetail): string
+  ﹢ getWeightSummary(item: any): string
+  ﹢ getRepsSummary(item: any): string
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
@@ -55,9 +55,9 @@ class WorkoutPlanFullDetailDto <<DTO>> {
   ﹢ durationWeeks: number
   ﹢ version: number
   ﹢ isAiGenerated: boolean
-  ﹢ status: plan_status_enum
+  ﹢ status: string
   ﹢ parentPlanId?: string
-  ﹢ customer?: CustomerBasicDto
+  ﹢ customer?: object
   ﹢ details: WorkoutPlanDetailItemResponseDto[]
 }
 
@@ -68,36 +68,12 @@ class WorkoutPlanDetailItemResponseDto <<DTO>> {
   ﹢ targetReps: string
   ﹢ targetWeightKg?: number
   ﹢ restSeconds?: number
-  ﹢ setDetails?: SetDetailDto[]
-  ﹢ exercise: ExerciseBasicDto
-}
-
-class SetDetailDto <<DTO>> {
-  ﹢ set: number
-  ﹢ reps: string
-  ﹢ weight?: number
-}
-
-class ExerciseBasicDto <<DTO>> {
-  ﹢ id: string
-  ﹢ name: string
-  ﹢ muscleGroup: string
-  ﹢ equipment?: string
-  ﹢ videoUrl?: string
-}
-
-class CustomerBasicDto <<DTO>> {
-  ﹢ id: string
-  ﹢ fullName: string
-  ﹢ customerCode: string
-  ﹢ avatarUrl?: string
+  ﹢ setDetails?: any[]
+  ﹢ exercise: object
 }
 
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
 WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
-WorkoutPlanDetailItemResponseDto *-- SetDetailDto
-WorkoutPlanFullDetailDto o-- CustomerBasicDto
-WorkoutPlanDetailItemResponseDto *-- ExerciseBasicDto
 
 ' --- RELATIONSHIPS ---
 TrainerLessonPlanDetail ..> WorkoutPlansController : invokes GET /api/workout-plans/:id

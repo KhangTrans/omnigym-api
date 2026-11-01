@@ -8,6 +8,7 @@ skinparam SequenceGroupBorderColor #000000
 actor "Trainer" as User
 participant "TrainerLessonPlanDetail" as Boundary
 participant "WorkoutPlansController" as Controller
+participant "WorkoutPlanDetailResponseDto" as DTO
 participant "WorkoutPlansService" as Service
 participant ":WorkoutPlansRepository" as Repo
 database "Database" as DB
@@ -32,18 +33,19 @@ Repo --> Service : 4.3. Return Plan Detail / Null
 deactivate Repo
 
 alt Plan Not Found
-    Service --> Controller : 4.4. Throw NotFoundException
+    Service --> Controller : 4.4. Throw NotFoundException (404)
     Controller --> Boundary : 4.5. Return 404 Not Found
     Boundary --> User : 4.6. Display Not Found Alert
 
 else Plan Exists & Authorized
-    Service -> Service : 5. Group Exercises by Day & Map Response
-    activate Service
-    deactivate Service
+    Service -> DTO : 5. new WorkoutPlanDetailResponseDto(planData, exerciseDetails)
+    activate DTO
+    DTO --> Service : 5.1. Return WorkoutPlanDetailResponseDto instance
+    deactivate DTO
 
     Service --> Controller : 6. Return WorkoutPlanDetailResponseDto
     deactivate Service
-    Controller --> Boundary : 7. Return 200 OK
+    Controller --> Boundary : 7. Return 200 OK (WorkoutPlanDetailResponseDto)
     deactivate Controller
 
     Boundary --> User : 8. Render Lesson Plan Detail View

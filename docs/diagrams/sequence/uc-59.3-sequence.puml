@@ -13,50 +13,60 @@ participant "ManagersService" as Service
 participant ":ManagerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Open Managers Management Page & Apply Filters
+User -> Boundary : 1. Open Managers Management Page & Filter
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/managers (ManagerQueryDto)
+Boundary -> Controller : 2. GET /api/managers (query)
 activate Controller
 
-Controller -> DTO : 3. new ManagerQueryDto(params)
+Controller -> DTO : 3. new ManagerQueryDto(query)
 activate DTO
-DTO -> DTO : 4. validate()
-activate DTO
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. getManagerList(ManagerQueryDto)
+Controller -> Service : 7. getManagerList(dto)
 activate Service
 
-Service -> Repo : 7. findManyManagers(query)
+Service -> Repo : 8. findManyManagers(where, skip, take)
 activate Repo
-Repo -> DB : 8. Execute SELECT (Managers, Accounts)
+Repo -> DB : 9. Execute SELECT FROM managers
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 10. Return Managers Data & Summary Counts
+Repo --> Service : 11. Return Managers Records
 deactivate Repo
 
-Service -> Service : 11. Format Data & Build Pagination Meta
+Service -> Repo : 12. countManagers(where)
+activate Repo
+Repo -> DB : 13. Execute COUNT(*) FROM managers
+activate DB
+DB --> Repo : 14. Return Total Count
+deactivate DB
+Repo --> Service : 15. Return Total Count
+deactivate Repo
+
+Service -> Service : 16. Map Entities to ManagerListResponseDto
 activate Service
 deactivate Service
 
-Service --> Controller : 12. Return ManagerListResponseDto
+Service --> Controller : 17. Return ManagerListResponseDto
 deactivate Service
-Controller --> Boundary : 13. Return 200 OK
+Controller --> Boundary : 18. Return 200 OK (ManagerListResponseDto)
 deactivate Controller
 
-Boundary --> User : 8. Render Managers Table & Summary Stats Cards
+Boundary --> User : 19. Render Manager Table & Summary KPI Cards
 deactivate Boundary
 deactivate User
+
 @enduml

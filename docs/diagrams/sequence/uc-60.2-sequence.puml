@@ -14,78 +14,78 @@ participant "RedisService" as Redis
 participant ":CustomerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Submit Status Toggle Form\n(status, lockReason)
+User -> Boundary : 1. Submit Status Toggle Form (status, reason)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. PUT /api/customers/:id/status
+Boundary -> Controller : 2. PUT /api/customers/:id/status (dto)
 activate Controller
 
 Controller -> DTO : 3. new UpdateCustomerStatusDto(data)
 activate DTO
-DTO -> DTO : 4. validate()
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
 activate DTO
-deactivate DTO
-
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. updateCustomerStatus(id, adminId, DTO)
+Controller -> Service : 7. updateCustomerStatus(id, adminId, dto)
 activate Service
 
-alt Self-Lock Attempt (targetId == adminId)
-    Service --> Controller : 6.1. Throw BadRequestException
-    Controller --> Boundary : 6.2. Return 400 Bad Request
-    Boundary --> User : 6.3. Display Self-Lock Error Alert
+alt Self-Lock Attempt
+    Service --> Controller : 7.1. Throw BadRequestException (400)
+    Controller --> Boundary : 7.2. Return Error Response (400)
+    Boundary --> User : 7.3. Display Self-Lock Error Alert
 
 else Valid Target
-    Service -> Repo : 7. findCustomerAccountById(id)
+    Service -> Repo : 8. findCustomerAccountById(id)
     activate Repo
-    Repo -> DB : 8. Execute SELECT FROM accounts
+    Repo -> DB : 9. Execute SELECT FROM accounts
     activate DB
-    DB --> Repo : 9. Return Result
+    DB --> Repo : 10. Return Result
     deactivate DB
-    Repo --> Service : 4.3. Return Account Entity / Null
+    Repo --> Service : 11. Return Account Entity / Null
     deactivate Repo
 
     alt Customer Not Found
-        Service --> Controller : 10.1. Throw NotFoundException
-        Controller --> Boundary : 10.2. Return 404 Not Found
-        Boundary --> User : 4.6. Display Customer Not Found Toast
+        Service --> Controller : 11.1. Throw NotFoundException (404)
+        Controller --> Boundary : 11.2. Return Error Response (404)
+        Boundary --> User : 11.3. Display Customer Not Found Toast
 
     else Customer Found
-        Service -> Repo : 5. updateAccountStatus(id, status, lockReason)
+        Service -> Repo : 12. updateAccountStatus(id, status, reason)
         activate Repo
-        Repo -> DB : 12. Execute UPDATE accounts
+        Repo -> DB : 13. Execute UPDATE accounts
         activate DB
-        DB --> Repo : 13. Return Result
+        DB --> Repo : 14. Return Result
         deactivate DB
-        Repo --> Service : 14. Return Updated Account Entity
+        Repo --> Service : 15. Return Updated Account Entity
         deactivate Repo
 
         opt Status is LOCKED
-            Service -> Redis : 15. del(`auth:refresh_token:${id}`)
+            Service -> Redis : 16. del(`auth:refresh_token:${id}`)
             activate Redis
-            Redis --> Service : 16. Refresh Token Revoked
+            Redis --> Service : 17. Refresh Token Revoked
             deactivate Redis
         end
 
-        Service -> Service : 7. Record Audit Log
+        Service -> Service : 18. Record Audit Log
         activate Service
         deactivate Service
 
-        Service --> Controller : 8. Return UpdateStatusResponseDto
+        Service --> Controller : 19. Return Updated Account Status (200)
         deactivate Service
-        Controller --> Boundary : 9. Return 200 OK
+        Controller --> Boundary : 20. Return HTTP 200 OK
         deactivate Controller
 
-        Boundary --> User : 10. Display Success & Close Modal
+        Boundary --> User : 21. Display Success & Close Modal
         deactivate Boundary
         deactivate User
     end

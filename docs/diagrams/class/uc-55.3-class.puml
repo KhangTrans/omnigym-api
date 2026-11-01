@@ -10,7 +10,7 @@ skinparam ranksep 80
 hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
-class AdminTrainersPage {
+class AdminTrainersPage <<React Page>> {
     − trainers: AdminTrainerItemDto[]
     − totalCount: number
     − totalPages: number
@@ -59,16 +59,9 @@ class AdminTrainerQueryDto <<DTO>> {
 }
 
 class AdminTrainerListResponseDto <<DTO>> {
-    ﹢ summary: AdminTrainerSummaryKpiDto
+    ﹢ summary: object
     ﹢ trainers: AdminTrainerItemDto[]
-    ﹢ pagination: AdminTrainerPaginationDto
-}
-
-class AdminTrainerSummaryKpiDto <<DTO>> {
-    ﹢ totalTrainers: number
-    ﹢ activeTrainers: number
-    ﹢ lockedTrainers: number
-    ﹢ pendingTrainers: number
+    ﹢ pagination: object
 }
 
 class AdminTrainerItemDto <<DTO>> {
@@ -88,13 +81,6 @@ class AdminTrainerItemDto <<DTO>> {
     ﹢ approvalStatus: string
     ﹢ verifiedCertificatesCount: number
     ﹢ joinedDate: Date
-}
-
-class AdminTrainerPaginationDto <<DTO>> {
-    ﹢ page: number
-    ﹢ limit: number
-    ﹢ totalItems: number
-    ﹢ totalPages: number
 }
 
 ' --- ENUMS ---
@@ -117,15 +103,12 @@ AdminTrainersPage ..> TrainersController : calls GET /api/trainers/admin
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries DB
 
-TrainersController ..> AdminTrainerQueryDto
-TrainersController ..> AdminTrainerListResponseDto
-TrainersService ..> AdminTrainerQueryDto
-TrainersService ..> AdminTrainerListResponseDto
+TrainersController ..> AdminTrainerQueryDto : validates
+TrainersController ..> AdminTrainerListResponseDto : returns
+TrainersService ..> AdminTrainerQueryDto : receives
+TrainersService ..> AdminTrainerListResponseDto : maps & returns
 
-AdminTrainerListResponseDto *-- AdminTrainerSummaryKpiDto
 AdminTrainerListResponseDto *-- AdminTrainerItemDto
-AdminTrainerListResponseDto *-- AdminTrainerPaginationDto
-
 AdminTrainerQueryDto o-- AdminTrainerSortBy
 AdminTrainerQueryDto o-- AdminTrainerSortOrder
 

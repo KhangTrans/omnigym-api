@@ -6,57 +6,57 @@ skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Trainer" as User
-participant "TrainerLessonPlans" as Boundary
+participant "TrainerLessonPlansPage" as Boundary
 participant "WorkoutPlansController" as Controller
 participant "WorkoutPlanQueryDto" as DTO
 participant "WorkoutPlansService" as Service
-participant ":WorkoutPlansRepository" as Repo
+participant ":WorkoutPlanRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Access Lesson Plans Page & Filter Plans
+User -> Boundary : 1. Access Lesson Plans & Apply Filter/Search
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/workout-plans/my-plans (QueryDto)
+Boundary -> Controller : 2. GET /api/workout-plans (query)
 activate Controller
 
-Controller -> DTO : 3. new WorkoutPlanQueryDto(params)
+Controller -> DTO : 3. new WorkoutPlanQueryDto(query)
 activate DTO
-DTO -> DTO : 4. validate()
-activate DTO
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. getMyLessonPlans(trainerId, QueryDto)
+Controller -> Service : 7. getWorkoutPlans(creatorId, dto)
 activate Service
 
-Service -> Repo : 7. findAndCountPlans(trainerId, WorkoutPlanQueryDto)
+Service -> Repo : 8. findManyWorkoutPlans(filter, pagination)
 activate Repo
-Repo -> DB : 8. Execute SELECT (WorkoutPlans, Customer, PlanDetails)
+Repo -> DB : 9. Execute SELECT FROM workout_plans
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 10. Return Plans Data & Total Count
+Repo --> Service : 11. Return Raw Plan Records
 deactivate Repo
 
-Service -> Service : 11. Map Entities & Calculate Statistics
+Service -> Service : 12. Map Entity to WorkoutPlanListResponseDto
 activate Service
 deactivate Service
 
-Service --> Controller : 12. Return WorkoutPlanListResponseDto
+Service --> Controller : 13. Return WorkoutPlanListResponseDto
 deactivate Service
-Controller --> Boundary : 13. Return 200 OK
+Controller --> Boundary : 14. Return 200 OK (WorkoutPlanListResponseDto)
 deactivate Controller
 
-Boundary --> User : 14. Display Lesson Plans Table & KPI Cards
+Boundary --> User : 15. Render Lesson Plans Grid & Statistics
 deactivate Boundary
 deactivate User
 
