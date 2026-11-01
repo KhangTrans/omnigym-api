@@ -203,9 +203,14 @@ export class ExercisesService {
       where.isCustom = false;
     } else {
       // Trainer: Có quyền truy cập kho chung + kho bài tập cá nhân riêng tư của mình
-      if (query.isCustom === 'false') {
+      // Chuẩn hóa param isCustom an toàn cho cả runtime boolean lẫn string query
+      const rawCustom = String(query.isCustom ?? '')
+        .toLowerCase()
+        .trim();
+
+      if (rawCustom === 'false') {
         where.isCustom = false;
-      } else if (query.isCustom === 'true') {
+      } else if (rawCustom === 'true') {
         where.isCustom = true;
         where.acc_id = currentUserId;
       } else {
