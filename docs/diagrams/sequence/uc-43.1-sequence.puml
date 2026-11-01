@@ -3,12 +3,11 @@ title UC-43.1: Update Trainer Profile
 
 actor "Trainer" as User
 participant "TrainerProfileEditPage" as Boundary
-participant "TrainersRouter" as Router
-participant "UpdateTrainerProfileDto" as DTO
 participant "TrainersController" as Controller
+participant "UpdateTrainerProfileDto" as DTO
 participant "TrainersService" as Service
 participant "CloudinaryService" as Cloudinary
-participant "TrainerRepository" as Repo
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click "Lưu thay đổi hồ sơ"\n(formData)
@@ -23,87 +22,80 @@ opt Client Validation Failed
     Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Router : 2. PATCH /api/trainers/profile\n(formData)
-activate Router
-
-Router -> DTO : 2.1. validate(formData)
-activate DTO
-
-opt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> User : 2.4. Display Input Validation Errors
-end
-
-Router -> Controller : 3. updateProfile(userId, dto)
+Boundary -> Controller : 2. PATCH /api/trainers/profile\n(formData)
 activate Controller
 
-Controller -> Service : 4. updateTrainerProfile(userId, dto)
+Controller -> DTO : 3. new UpdateTrainerProfileDto(formData)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. updateTrainerProfile(userId, dto)
 activate Service
 
 opt Phone Number Provided
-    Service -> Repo : 5. findByPhone(cleanPhone)
+    Service -> Repo : 7. findByPhone(cleanPhone)
     activate Repo
-
-    Repo -> DB : 5.1. Execute SELECT Query
+    Repo -> DB : 7.1. Execute SELECT Query
     activate DB
-    DB --> Repo : 5.2. Return Result
+    DB --> Repo : 7.2. Return Result
     deactivate DB
-
-    Repo --> Service : 5.3. Return Matching Account / Null
+    Repo --> Service : 7.3. Return Matching Account / Null
     deactivate Repo
 
     opt Phone Duplicate Detected
-        Service --> Controller : 5.4. Throw ConflictException\n("Số điện thoại đã được sử dụng")
-        Controller --> Router : 5.5. Propagate to NestJS Filter\n-> Return 409 Conflict
-        Router --> Boundary : 5.6. Forward 409 Error Response
-        Boundary --> User : 5.7. Display Duplicate Phone Error Alert
+        Service --> Controller : 7.4. Throw ConflictException\n("Số điện thoại đã được sử dụng")
+        Controller --> Boundary : 7.4.1. Return 409 Conflict
+        Boundary --> User : 7.4.2. Display Duplicate Phone Error Toast
     end
 end
 
 opt Avatar Base64 Image Uploaded
-    Service -> Cloudinary : 6. uploadImage(avatarUrl)
+    Service -> Cloudinary : 8. uploadImage(avatarUrl, folder)
     activate Cloudinary
-    Cloudinary --> Service : 6.1. Return Secure URL
+    Cloudinary --> Service : 8.1. Return Secure URL
     deactivate Cloudinary
 end
 
-Service -> Service : 7. Keep verified identity immutable
+Service -> Service : 9. Keep verified identity immutable
 activate Service
 deactivate Service
 
 opt Previous Status Was REJECTED
-    Service -> Service : 7.1. Set approval_status = PENDING
+    Service -> Service : 9.1. Set approval_status = PENDING
     activate Service
     deactivate Service
 end
 
-Service -> Repo : 8. updateTrainerProfileTransaction\n(userId, updateData)
+Service -> Repo : 10. updateTrainerProfileTransaction(userId, updateData)
 activate Repo
-
-Repo -> DB : 8.1. Execute UPDATE Query
+Repo -> DB : 10.1. Execute UPDATE Query
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 10.2. Return Result
 deactivate DB
-
-Repo --> Service : 8.3. Return Updated Trainer
+Repo --> Service : 10.3. Return Updated Trainer
 deactivate Repo
 
-Service -> Service : 8.4. Map profile stats & badges
+Service -> Service : 10.4. Map profile stats & badges
 activate Service
 deactivate Service
 
-Service --> Controller : 9. Return TrainerProfileResponseDto
+Service --> Controller : 11. Return TrainerProfileResponseDto
 deactivate Service
-
-Controller --> Router : 10. Return 200 OK\n(TrainerProfileResponseDto)
+Controller --> Boundary : 12. Return 200 OK (TrainerProfileResponseDto)
 deactivate Controller
-
-Router --> Boundary : 11. Forward 200 OK Response
-deactivate Router
-
-Boundary --> User : 12. Display Success Toast\n& Navigate to /trainer/profile
+Boundary --> User : 13. Display Success Toast &\nNavigate to /trainer/profile
 deactivate Boundary
 deactivate User
 

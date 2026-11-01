@@ -1,6 +1,10 @@
 @startuml uc_44_3_sequence
 title UC-44.3: Delete Certificates
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Trainer" as User
 participant "TrainerProfilePage" as Boundary
 participant "TrainersController" as Controller
