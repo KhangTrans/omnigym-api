@@ -515,4 +515,50 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
       ).rejects.toThrow(BadRequestException);
     });
   });
+
+  describe('BR-030: Tự động hủy đơn hàng thanh toán quá hạn 15 phút', () => {
+    it('Scenario 1: should scan and auto-cancel pending transactions created over 15 minutes ago', async () => {
+      const expiredPaymentTime = new Date(Date.now() - 20 * 60 * 1000); // 20 phút trước
+      const mockExpiredTx = {
+        pay_id: 'tx-expired-1',
+        cpkg_id: 'cpkg-expired-1',
+        invoice_code: 'INV-123456',
+        amount: 500000,
+        payment_time: expiredPaymentTime,
+        status: payment_status_enum.PENDING,
+        customer_packages: {
+          cpkg_id: 'cpkg-expired-1',
+          status: customer_package_status_enum.PENDING,
+        },
+      };
+
+      mockPrismaService.paymentTransaction.findMany.mockResolvedValueOnce([mockExpiredTx]);
+      mockPrismaService.paymentTransaction.update.mockResolvedValueOnce({});
+      mockPrismaService.customer_packages.update.mockResolvedValueOnce({});
+
+      const result = await service.scanAndCancelExpiredTransactions();
+
+      expect(result.cancelledCount).toBe(1);
+      expect(mockPrismaService.$transaction).toHaveBeenCalled();
+      expect(mockPrismaService.paymentTransaction.update).toHaveBeenCalledWith({
+        where: { pay_id: 'tx-expired-1' },
+        data: expect.objectContaining({
+          refund_reason: expect.stringContaining('BR-030'),
+        }),
+      });
+      expect(mockPrismaService.customer_packages.update).toHaveBeenCalledWith({
+        where: { cpkg_id: 'cpkg-expired-1' },
+        data: { status: customer_package_status_enum.CANCELLED },
+      });
+    });
+
+    it('Scenario 2: should return cancelledCount = 0 when there are no expired transactions', async () => {
+      mockPrismaService.paymentTransaction.findMany.mockResolvedValueOnce([]);
+
+      const result = await service.scanAndCancelExpiredTransactions();
+
+      expect(result.cancelledCount).toBe(0);
+      expect(mockPrismaService.paymentTransaction.update).not.toHaveBeenCalled();
+    });
+  });
 });

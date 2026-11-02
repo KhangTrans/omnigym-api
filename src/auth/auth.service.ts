@@ -181,16 +181,50 @@ export class AuthService {
       );
     }
 
+    // BR-005: Kiểm tra tạm khóa tài khoản 30 phút trên Redis do 5 lần nhập sai mật khẩu liên tiếp
+    const lockKey = `auth:account_lock:${account.id}`;
+    const isLocked =
+      (await this.redisService.get<string>(lockKey)) === 'LOCKED' ||
+      (this.redisService.exists ? await this.redisService.exists(lockKey) : false);
+    if (isLocked) {
+      throw new UnauthorizedException(
+        'Tài khoản của bạn đã bị tạm khóa 30 phút do nhập sai mật khẩu 5 lần liên tiếp (BR-005). Vui lòng thử lại sau hoặc đặt lại mật khẩu.',
+      );
+    }
+
     // 2. So sánh mật khẩu đã mã hóa
     const isPasswordValid = await bcrypt.compare(
       password,
       account.passwordHash,
     );
     if (!isPasswordValid) {
-      throw new BadRequestException(
-        'Invalid credentials. Please check your username/email or password.',
-      );
+      // BR-005: Ghi nhận số lần thất bại liên tiếp vào Redis
+      const failedAttemptsKey = `auth:failed_attempts:${account.id}`;
+      const currentAttempts =
+        (await this.redisService.get<number>(failedAttemptsKey)) || 0;
+      const newAttempts = Number(currentAttempts) + 1;
+
+      if (newAttempts >= 5) {
+        // Đạt 5 lần sai -> Khóa tài khoản trong 30 phút (1800 giây)
+        await this.redisService.set(lockKey, 'LOCKED', 1800);
+        await this.redisService.del(failedAttemptsKey);
+        this.logger.warn(
+          `[BR-005] Tài khoản ${account.email} (${account.id}) đã bị tạm khóa 30 phút do nhập sai mật khẩu liên tiếp 5 lần.`,
+        );
+        throw new UnauthorizedException(
+          'Tài khoản của bạn đã bị tạm khóa 30 phút do nhập sai mật khẩu 5 lần liên tiếp (BR-005). Vui lòng thử lại sau hoặc đặt lại mật khẩu.',
+        );
+      } else {
+        // Lưu số lần sai với thời hạn 30 phút (1800 giây)
+        await this.redisService.set(failedAttemptsKey, newAttempts, 1800);
+        throw new BadRequestException(
+          'Invalid credentials. Please check your username/email or password.',
+        );
+      }
     }
+
+    // Đăng nhập thành công -> Xóa bộ đếm sai mật khẩu trên Redis (BR-005)
+    await this.redisService.del(`auth:failed_attempts:${account.id}`);
 
     // 3. Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA
     const userInfo = this.extractAccountInfo(account);
@@ -830,7 +864,7 @@ export class AuthService {
     // 2. Tìm tài khoản trong Database
     const account = await this.prisma.account.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true, status: true },
+      select: { id: true, status: true, passwordHash: true },
     });
 
     if (!account) {
@@ -845,11 +879,39 @@ export class AuthService {
       );
     }
 
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với mật khẩu hiện tại
+    const isSameAsCurrent = await bcrypt.compare(
+      newPassword,
+      account.passwordHash,
+    );
+    if (isSameAsCurrent) {
+      throw new BadRequestException(
+        'Mật khẩu mới không được trùng với mật khẩu hiện tại (BR-008).',
+      );
+    }
+
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với 3 mật khẩu gần nhất (Lưu trong Redis, không cần bảng DB mới)
+    const historyKey = `auth:password_history:${account.id}`;
+    const previousPasswords: string[] =
+      (await this.redisService.get<string[]>(historyKey)) || [];
+
+    for (const oldHash of previousPasswords) {
+      const isHistoricalMatch = await bcrypt.compare(
+        newPassword,
+        oldHash,
+      );
+      if (isHistoricalMatch) {
+        throw new BadRequestException(
+          'Mật khẩu mới không được trùng với bất kỳ mật khẩu nào trong 3 lần thay đổi gần nhất (BR-008).',
+        );
+      }
+    }
+
     // 3. Mã hóa mật khẩu mới
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // 4. Cập nhật mật khẩu mới vào Database
+    // 4. Cập nhật mật khẩu mới vào Database (chỉ bảng accounts có sẵn)
     try {
       await this.prisma.account.update({
         where: { id: account.id },
@@ -866,9 +928,17 @@ export class AuthService {
       );
     }
 
-    // 5. Xóa OTP trong Redis và vô hiệu hóa refresh token cũ (bắt buộc đăng nhập lại)
-    await this.redisService.del(redisKey);
-    await this.redisService.del(`auth:refresh_token:${account.id}`);
+    // 5. Cập nhật lịch sử 3 mật khẩu gần nhất trên Redis (BR-008)
+    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(0, 3);
+    await this.redisService.set(historyKey, updatedHistory);
+
+    // 6. Xóa OTP trong Redis, mở khóa tài khoản (nếu có) và vô hiệu hóa refresh token cũ (bắt buộc đăng nhập lại)
+    await Promise.all([
+      this.redisService.del(redisKey),
+      this.redisService.del(`auth:refresh_token:${account.id}`),
+      this.redisService.del(`auth:account_lock:${account.id}`),
+      this.redisService.del(`auth:failed_attempts:${account.id}`),
+    ]);
 
     return {
       message:
@@ -920,11 +990,39 @@ export class AuthService {
       throw new BadRequestException('Current password is incorrect.');
     }
 
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với mật khẩu hiện tại
+    const isSameAsCurrent = await bcrypt.compare(
+      newPassword,
+      account.passwordHash,
+    );
+    if (isSameAsCurrent) {
+      throw new BadRequestException(
+        'Mật khẩu mới không được trùng với mật khẩu hiện tại (BR-008).',
+      );
+    }
+
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với 3 mật khẩu gần nhất (Lưu trong Redis, không cần bảng DB mới)
+    const historyKey = `auth:password_history:${userId}`;
+    const previousPasswords: string[] =
+      (await this.redisService.get<string[]>(historyKey)) || [];
+
+    for (const oldHash of previousPasswords) {
+      const isHistoricalMatch = await bcrypt.compare(
+        newPassword,
+        oldHash,
+      );
+      if (isHistoricalMatch) {
+        throw new BadRequestException(
+          'Mật khẩu mới không được trùng với bất kỳ mật khẩu nào trong 3 lần thay đổi gần nhất (BR-008).',
+        );
+      }
+    }
+
     // 3. Mã hóa mật khẩu mới
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // 4. Cập nhật vào DB
+    // 4. Cập nhật vào DB (chỉ cập nhật bảng accounts có sẵn)
     try {
       await this.prisma.account.update({
         where: { id: userId },
@@ -941,7 +1039,11 @@ export class AuthService {
       );
     }
 
-    // 5. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
+    // 5. Cập nhật lịch sử 3 mật khẩu gần nhất trên Redis (BR-008)
+    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(0, 3);
+    await this.redisService.set(historyKey, updatedHistory);
+
+    // 6. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
     await this.redisService.del(`auth:refresh_token:${userId}`);
 
     return {
