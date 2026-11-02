@@ -1,4 +1,6 @@
 @startuml uc_17_class
+
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -8,51 +10,51 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class ReviewModal {
-    -rating: number
-    -comment: string
-    -isSuccess: boolean
-    -errorMessage: string
-    -isSubmitting: boolean
-    +handleSubmit(e: FormEvent): Promise<void>
-    +handleClose(): void
+    − rating: number
+    − comment: string
+    − isSuccess: boolean
+    − errorMessage: string
+    − isSubmitting: boolean
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
+    ﹢ handleClose(): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    -_gymInfoService: GymInfoService
-    +createGymReview(dto: CreateGymReviewDto, customerId: string): Promise<CreateGymReviewResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ createGymReview(dto: CreateGymReviewDto, customerId: string): Promise<CreateGymReviewResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    -_gymInfoRepository: GymInfoRepository
-    +createGymReview(dto: CreateGymReviewDto, customerId: string): Promise<CreateGymReviewResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    ﹢ createGymReview(dto: CreateGymReviewDto, customerId: string): Promise<CreateGymReviewResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findEligibilityData(customerId: string): Promise<any>
-    +saveGymReview(customerId: string, data: object): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findEligibilityData(customerId: string): Promise<any>
+    ﹢ saveGymReview(customerId: string, data: object): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CreateGymReviewDto <<DTO>> {
-    +rating: number
-    +comment?: string
+    ﹢ rating: number
+    ﹢ comment?: string
 }
 
 class CreateGymReviewResponseDto <<DTO>> {
-    +statusCode: number
-    +message: string
-    +data: GymReviewCreatedDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: GymReviewCreatedDataDto
 }
 
 class GymReviewCreatedDataDto <<DTO>> {
-    +id: string
-    +rating: number
-    +comment: string
-    +createdAt: Date
+    ﹢ id: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ createdAt: Date
 }
 
 ' --- RELATIONSHIPS ---

@@ -8,6 +8,7 @@ skinparam SequenceGroupBorderColor #000000
 actor "Admin" as User
 participant "ManagerDetailModal" as Boundary
 participant "ManagersController" as Controller
+participant "ManagerDetailResponseDto" as DTO
 participant "ManagersService" as Service
 participant ":ManagerRepository" as Repo
 database "Database" as DB
@@ -32,18 +33,19 @@ Repo --> Service : 4.3. Return Manager Detail Record / Null
 deactivate Repo
 
 alt Manager Not Found
-    Service --> Controller : 4.4. Throw NotFoundException
+    Service --> Controller : 4.4. Throw NotFoundException (404)
     Controller --> Boundary : 4.5. Return 404 Not Found
     Boundary --> User : 4.6. Display Not Found Alert
 
 else Manager Exists
-    Service -> Service : 5. Map Entity to ManagerDetailResponseDto
-    activate Service
-    deactivate Service
+    Service -> DTO : 5. new ManagerDetailResponseDto(managerData)
+    activate DTO
+    DTO --> Service : 5.1. Return ManagerDetailResponseDto instance
+    deactivate DTO
 
     Service --> Controller : 6. Return ManagerDetailResponseDto
     deactivate Service
-    Controller --> Boundary : 7. Return 200 OK
+    Controller --> Boundary : 7. Return 200 OK (ManagerDetailResponseDto)
     deactivate Controller
 
     Boundary --> User : 8. Render Manager Detail Modal with Profile Info

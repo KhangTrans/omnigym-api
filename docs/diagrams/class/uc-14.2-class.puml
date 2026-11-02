@@ -17,7 +17,7 @@ class AvailabilityTab <<React Component>> {
     − errorMsg: string
     − isLocked: boolean
     − lockReason: string
-    − activePackageInfo: ActivePtPackageInfoDto
+    − activePackageInfo: object | null
     ﹢ fetchAvailability(): Promise<void>
     ﹢ handleSaveAvailability(): Promise<void>
     ﹢ handleToggleSlot(dayOfWeek: number, slotDef: any): Promise<void>
@@ -60,16 +60,6 @@ class SetAvailabilityDto <<DTO>> {
     ﹢ slots: AvailabilitySlotDto[]
 }
 
-class ActivePtPackageInfoDto <<DTO>> {
-    ﹢ cpkgId: string
-    ﹢ packageName: string
-    ﹢ trainerName?: string
-    ﹢ totalSessions: number
-    ﹢ remainingSessions: number
-    ﹢ startDate: string
-    ﹢ endDate: string
-}
-
 class CustomerAvailabilityListResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
@@ -78,12 +68,11 @@ class CustomerAvailabilityListResponseDto <<DTO>> {
     ﹢ maxAllowedSlots: number = 56
     ﹢ canEdit: boolean
     ﹢ lockReason?: string
-    ﹢ activePackage?: ActivePtPackageInfoDto
+    ﹢ activePackage?: object
 }
 
 SetAvailabilityDto *-- AvailabilitySlotDto
 CustomerAvailabilityListResponseDto *-- AvailabilitySlotDto
-CustomerAvailabilityListResponseDto *-- ActivePtPackageInfoDto
 
 ' --- RELATIONSHIPS ---
 AvailabilityTab ..> CustomerAvailabilitiesController : invokes PUT /api/customer-availabilities/my-availability

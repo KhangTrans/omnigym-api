@@ -3,12 +3,11 @@ title UC-55.1: Process Trainer Profile
 
 actor "Manager" as User
 participant "TrainerDetailModal" as Boundary
-participant "TrainersRouter" as Router
-participant "ProcessTrainerApprovalDto" as DTO
 participant "TrainersController" as Controller
+participant "ProcessTrainerApprovalDto" as DTO
 participant "TrainersService" as Service
 participant "MailService" as Mail
-participant "TrainerRepository" as Repo
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click "Xác nhận duyệt" hoặc "Từ chối"\n(formData)
@@ -23,91 +22,89 @@ opt Client Validation Failed
     Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Router : 2. PATCH /api/trainers/admin/:id/approval\n(formData)
-activate Router
-
-Router -> DTO : 2.1. validate(formData)
-activate DTO
-
-opt Invalid DTO
-    DTO --> Router : 2.2. Return Validation Errors
-    deactivate DTO
-    Router --> Boundary : 2.3. Return 400 Bad Request
-    Boundary --> User : 2.4. Display Input Validation Errors
-end
-
-Router -> Controller : 3. processTrainerApproval(trainerId, dto, userId)
+Boundary -> Controller : 2. PATCH /api/trainers/admin/:id/approval\n(formData)
 activate Controller
 
-Controller -> Service : 4. processTrainerApproval(trainerId, dto, userId)
+Controller -> DTO : 3. new ProcessTrainerApprovalDto(formData)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. processTrainerApproval(trainerId, dto, userId)
 activate Service
 
 alt Decision: Approve Profile (Happy Path First)
-    Service -> Repo : 5. approveTrainerTransaction(trainerId, verifiedMgrId)
+    Service -> Repo : 7.1. approveTrainerTransaction(trainerId, verifiedMgrId)
     activate Repo
-
-    Repo -> DB : 5.1. Execute UPDATE Transaction Query
+    Repo -> DB : 7.1.1. Execute UPDATE Transaction Query
     activate DB
-    DB --> Repo : 5.2. Return Result
+    DB --> Repo : 7.1.2. Return Result
     deactivate DB
-
-    Repo --> Service : 5.3. Return Transaction Result
+    Repo --> Service : 7.1.3. Return Transaction Result
     deactivate Repo
 
     opt Has Trainer Email
-        Service -> Mail : 6. sendTrainerApprovalMail(email, fullName)
+        Service -> Mail : 7.1.4. sendTrainerApprovalMail(email, fullName)
         activate Mail
-        Mail --> Service : 6.1. Approval Email Dispatched
+        Mail --> Service : 7.1.5. Approval Email Dispatched
         deactivate Mail
     end
 
-    Service --> Controller : 7. Return Approval Result
-    Controller --> Router : 8. Return 200 OK\n(ApprovalResponseDto)
-    Router --> Boundary : 9. Forward 200 OK Response
-
-    Boundary -> Boundary : 10. Update Profile Status\n& Refresh Trainer List
+    Service --> Controller : 7.1.6. Return Approval Result
+    deactivate Service
+    Controller --> Boundary : 7.1.7. Return 200 OK (ApprovalResponseDto)
+    deactivate Controller
+    Boundary -> Boundary : 7.1.8. Update Profile Status &\nRefresh Trainer List
     activate Boundary
     deactivate Boundary
-
-    Boundary --> User : 11. Display Success Toast
+    Boundary --> User : 7.1.9. Display Success Toast
+    deactivate Boundary
+    deactivate User
 
 else Decision: Reject Profile
-    opt Rejection Reason Provided
-        Service -> Repo : 5a. rejectTrainerTransaction(trainerId, reason)
-        activate Repo
+    Service -> Repo : 7.2. rejectTrainerTransaction(trainerId, reason)
+    activate Repo
+    Repo -> DB : 7.2.1. Execute UPDATE Transaction Query
+    activate DB
+    DB --> Repo : 7.2.2. Return Result
+    deactivate DB
+    Repo --> Service : 7.2.3. Return Transaction Result
+    deactivate Repo
 
-        Repo -> DB : 5a.1. Execute UPDATE Transaction Query
-        activate DB
-        DB --> Repo : 5a.2. Return Result
-        deactivate DB
-
-        Repo --> Service : 5a.3. Return Transaction Result
-        deactivate Repo
-
-        opt Has Trainer Email
-            Service -> Mail : 6a. sendTrainerRejectionMail(email, fullName, reason)
-            activate Mail
-            Mail --> Service : 6a.1. Rejection Email Dispatched
-            deactivate Mail
-        end
-
-        Service --> Controller : 7a. Return Rejection Result
-        Controller --> Router : 8a. Return 200 OK\n(RejectionResponseDto)
-        Router --> Boundary : 9a. Forward 200 OK Response
-        Boundary --> User : 10a. Display Rejection Success Toast
+    opt Has Trainer Email
+        Service -> Mail : 7.2.4. sendTrainerRejectionMail(email, fullName, reason)
+        activate Mail
+        Mail --> Service : 7.2.5. Rejection Email Dispatched
+        deactivate Mail
     end
 
-else Profile Already Processed (Conflict)
-    Service --> Controller : 5b. Throw BadRequestException\n("Hồ sơ đã được xử lý trước đó")
-    Controller --> Router : 5c. Propagate to NestJS Filter\n-> Return 400 Bad Request
-    Router --> Boundary : 5d. Forward 400 Error Response
-    Boundary --> User : 5e. Display Alert\n("Hồ sơ đã được xử lý trước đó")
-end
+    Service --> Controller : 7.2.6. Return Rejection Result
+    deactivate Service
+    Controller --> Boundary : 7.2.7. Return 200 OK (RejectionResponseDto)
+    deactivate Controller
+    Boundary --> User : 7.2.8. Display Rejection Success Toast
+    deactivate Boundary
+    deactivate User
 
-deactivate Service
-deactivate Controller
-deactivate Router
-deactivate Boundary
-deactivate User
+else Profile Already Processed (Conflict)
+    Service --> Controller : 7.3. Throw BadRequestException\n("Hồ sơ đã được xử lý trước đó")
+    deactivate Service
+    Controller --> Boundary : 7.3.1. Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 7.3.2. Display Alert\n("Hồ sơ đã được xử lý trước đó")
+    deactivate Boundary
+    deactivate User
+end
 
 @enduml

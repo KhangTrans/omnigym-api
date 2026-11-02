@@ -18,11 +18,12 @@
     "seed:accounts": "ts-node prisma/seed-accounts.ts",
     "seed:trainers": "ts-node prisma/seed-trainers.ts",
     "seed:packages": "ts-node prisma/seed-packages.ts",
-    "test": "jest",
-    "test:watch": "jest --watch",
-    "test:cov": "jest --coverage",
+    "test": "jest test/ --verbose",
+    "test:watch": "jest test/ --watch",
+    "test:cov": "jest test/ --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:ci": "jest test/ --coverage --collectCoverageFrom=\"src/auth/auth.service.ts\" --collectCoverageFrom=\"src/trainers/trainers.service.ts\" --collectCoverageFrom=\"src/packages/packages.service.ts\" --collectCoverageFrom=\"src/gym-info/gym-info.service.ts\" --collectCoverageFrom=\"src/fitness/fitness.service.ts\" --collectCoverageFrom=\"src/staff/staff.service.ts\" --collectCoverageFrom=\"src/managers/managers.service.ts\" --collectCoverageFrom=\"src/customers/customers.service.ts\" --collectCoverageFrom=\"src/exercises/exercises.service.ts\" --collectCoverageFrom=\"src/facilities/facilities.service.ts\""
   },
   "dependencies": {
     "@aws-sdk/client-rekognition": "^3.1128.0",
@@ -99,15 +100,15 @@
       "json",
       "ts"
     ],
-    "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
+    "rootDir": ".",
+    "testRegex": ".*\\.test\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "collectCoverageFrom": [
-      "**/*.(t|j)s"
+      "src/**/*.(t|j)s"
     ],
-    "coverageDirectory": "../coverage",
+    "coverageDirectory": "./coverage",
     "testEnvironment": "node"
   }
 }

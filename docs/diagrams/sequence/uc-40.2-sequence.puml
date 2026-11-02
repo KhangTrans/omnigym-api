@@ -17,79 +17,71 @@ User -> Boundary : 1. Open Trainer Calendar & Select Week/Month
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/trainers/me/schedules (TrainerPersonalScheduleQueryDto)
+Boundary -> Controller : 2. GET /api/trainers/me/schedules (query)
 activate Controller
 
-Controller -> DTO : 3. new TrainerPersonalScheduleQueryDto(params)
+Controller -> DTO : 3. new TrainerPersonalScheduleQueryDto(query)
 activate DTO
-DTO -> DTO : 4. validate()
-activate DTO
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-opt Invalid Date Range or Exceeded 90 Days (EX-01)
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Date Range Error
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
+end
+DTO --> Controller : 6. Validation passed
+deactivate DTO
+
+Controller -> Service : 7. getMyPersonalSchedules(userId, dto)
+activate Service
+
+Service -> Repo : 8. findTrainerById(userId)
+activate Repo
+Repo -> DB : 9. Execute SELECT FROM trainers
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Trainer Entity
+deactivate Repo
+
+alt Trainer Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return Error Response (404)
+    Boundary --> User : 11.3. Show Not Found Notification
 end
 
-DTO --> Controller : 5. Return Validated DTO
-deactivate DTO
-
-Controller -> Service : 6. getMyPersonalSchedules(userId, TrainerPersonalScheduleQueryDto)
-activate Service
-
-Service -> Repo : 7. findTrainerById(userId)
+Service -> Repo : 12. findManyWorkoutSessions(trn_id, timeRange, status)
 activate Repo
-Repo -> DB : 8. Execute SELECT FROM trainers
+Repo -> DB : 13. Execute SELECT workout_sessions JOIN customers, packages, plans
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 14. Return Result
 deactivate DB
-Repo --> Service : 10. Return Trainer Entity
+Repo --> Service : 15. Return Workout Sessions Data
 deactivate Repo
 
-Service -> Repo : 11. findManyWorkoutSessions(trn_id, timeRange, status)
+Service -> Repo : 16. findManyTrainerDayOffs(trn_id, timeRange)
 activate Repo
-Repo -> DB : 12. Execute SELECT workout_sessions JOIN customers, packages, plans, plan_details, exercises
+Repo -> DB : 17. Execute SELECT FROM trainer_day_offs
 activate DB
-DB --> Repo : 13. Return Result
+DB --> Repo : 18. Return Result
 deactivate DB
-Repo --> Service : 14. Return Workout Sessions Data with WorkoutPlanDetails & SetDetails
+Repo --> Service : 19. Return Approved Day Offs Data
 deactivate Repo
 
-Service -> Repo : 15. findManyTrainerDayOffs(trn_id, timeRange)
-activate Repo
-Repo -> DB : 16. Execute SELECT FROM trainer_day_offs
-activate DB
-DB --> Repo : 17. Return Result
-deactivate DB
-Repo --> Service : 18. Return Approved Day Offs Data
-deactivate Repo
-
-Service -> Service : 19. Calculate Workload KPIs & Verify BR-040 (12h Notice) & BR-041 (Dual Verification)
+Service -> Service : 20. Calculate Workload KPIs, Advance Booking Notice & Dual Verification
 activate Service
 deactivate Service
 
-Service --> Controller : 20. Return TrainerPersonalScheduleResponseDto
+Service --> Controller : 21. Return TrainerPersonalScheduleResponseDto
 deactivate Service
-Controller --> Boundary : 21. Return 200 OK
+Controller --> Boundary : 22. Return 200 OK (TrainerPersonalScheduleResponseDto)
 deactivate Controller
 
-Boundary --> User : 22. Render Weekly Schedule Grid (8 Slots), KPI Cards & Day Off Badges
-
-== View Session Detail & Workout Plan ==
-
-User -> Boundary : 23. Click on a Scheduled Session
-Boundary --> User : 24. Open Session Detail Modal with 3 Equal Action Buttons (Close, View Plan, Session Action)
-
-User -> Boundary : 25. Click "Xem giáo án"
-Boundary -> Boundary : 26. Filter Exercises by Session Day of Week
-activate Boundary
-deactivate Boundary
-Boundary --> User : 27. Open Session Workout Plan Modal (Exercises Grid with Sets Table: Sets, Reps, Suggested Weight)
-
-User -> Boundary : 28. Click "Xem video" on Exercise Item
-Boundary --> User : 29. Open Exercise Video Modal (ExerciseVideoPlayer & Technical Instruction)
-
+Boundary --> User : 23. Render Weekly Schedule Grid (8 Slots), KPI Cards & Day Off Badges
 deactivate Boundary
 deactivate User
+
 @enduml

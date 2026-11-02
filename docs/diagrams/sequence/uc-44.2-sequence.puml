@@ -1,59 +1,85 @@
 @startuml uc_44_2_sequence
 title UC-44.2: View Certificates Detail
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Trainer" as User
 participant "TrainerProfilePage\n(CertDetailModal)" as Boundary
-participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant "TrainerRepository" as Repo
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Xem chi tiết"
+User -> Boundary : 1. Click "Xem chi tiết"\n(certId: string)
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/trainers/certificates/:id
-activate Router
-
-Router -> Controller : 3. getCertificateDetail(userId, certId)
+Boundary -> Controller : 2. GET /api/trainers/certificates/:id
 activate Controller
 
-Controller -> Service : 4. getCertificateDetail(userId, certId)
+Controller -> Service : 3. getCertificateDetail(userId, certId)
 activate Service
 
-Service -> Repo : 5. findCertificateById(certId)
+Service -> Repo : 4. findCertificateById(certId)
 activate Repo
+<<<<<<< Updated upstream
 
-Repo -> DB : 5.1. Execute SELECT Query
+=======
+>>>>>>> Stashed changes
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
+<<<<<<< Updated upstream
 
-Repo --> Service : 5.3. Return Certificate Entity / Null
+=======
+>>>>>>> Stashed changes
+Repo --> Service : 7. Return Certificate Record / Null
 deactivate Repo
 
 alt Valid Certificate & Authorized Access (Happy Path First)
-    Service -> Service : 6. Map to TrainerCertificateDto\n(id, name, issuer, dates, reviewer)
+<<<<<<< Updated upstream
+    Service -> Service : 8.1. Map to TrainerCertificateDto\n(id, name, issuer, dates, reviewer)
     activate Service
     deactivate Service
 
-    Service --> Controller : 7. Return TrainerCertificateDto
-    Controller --> Router : 8. Return 200 OK\n(TrainerCertificateDto)
-    Router --> Boundary : 9. Forward 200 OK Response
-    Boundary --> User : 10. Render Certificate Detail Modal\nwith Scan Preview & Reviewer Info
+    Service --> Controller : 8.2. Return TrainerCertificateDto
+    deactivate Service
+    Controller --> Boundary : 8.3. Return 200 OK (TrainerCertificateDto)
+    deactivate Controller
+    Boundary --> User : 8.4. Render Certificate Detail Modal\nwith Scan Preview & Reviewer Info
+=======
+    Service -> Service : 8. Map to TrainerCertificateDetailDto\n(id, name, issuer, dates, reviewer)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 9. Return TrainerCertificateDetailDto
+    deactivate Service
+    Controller --> Boundary : 10. Return 200 OK (TrainerCertificateDetailDto)
+    deactivate Controller
+    Boundary --> User : 11. Render Certificate Detail Modal\nwith Scan Preview & Reviewer Info
+>>>>>>> Stashed changes
+    deactivate Boundary
+    deactivate User
 
 else Certificate Belongs to Another Trainer
-    Service --> Controller : 5a. Throw ForbiddenException\n("Không có quyền truy cập chứng chỉ này")
-    Controller --> Router : 5b. Propagate to NestJS Filter\n-> Return 403 Forbidden
-    Router --> Boundary : 5c. Forward 403 Error Response
-    Boundary --> User : 5d. Display Access Denied Alert
+<<<<<<< Updated upstream
+    Service --> Controller : 8.5. Throw ForbiddenException\n("Không có quyền truy cập chứng chỉ này")
+    deactivate Service
+    Controller --> Boundary : 8.5.1. Propagate to NestJS Filter -> Return 403 Forbidden
+    deactivate Controller
+    Boundary --> User : 8.5.2. Display Access Denied Alert
+=======
+    Service --> Controller : 12. Throw ForbiddenException\n("Không có quyền truy cập chứng chỉ này")
+    deactivate Service
+    Controller --> Boundary : 12.1. Return 403 Forbidden
+    deactivate Controller
+    Boundary --> User : 12.2. Display Access Denied Alert
+>>>>>>> Stashed changes
+    deactivate Boundary
+    deactivate User
 end
-
-deactivate Service
-deactivate Controller
-deactivate Router
-deactivate Boundary
-deactivate User
 
 @enduml

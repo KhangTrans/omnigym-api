@@ -9,14 +9,8 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS CLIENT PAGES ---
-class AdminTrainersPage {
-    − isDetailOpen: boolean
-    − selectedTrainerForDetail: AdminTrainerItemDto | null
-    ﹢ handleOpenDetail(trainer: AdminTrainerItemDto): void
-}
-
-class TrainerDetailModal {
+' --- NEXT.JS CLIENT VIEW ---
+class TrainerDetailModal <<React Component>> {
     − trainer: TrainerProfileResponseDto | null
     − activeTab: string
     − previewImage: object | null
@@ -57,16 +51,13 @@ class TrainerProfileResponseDto <<DTO>> {
     ﹢ bio?: string
     ﹢ approvalStatus: string
     ﹢ identityNumber?: string
-    ﹢ identityCardFront?: string
-    ﹢ identityCardBack?: string
     ﹢ ratingAvg: number
-    ﹢ reviewCount?: number
     ﹢ completedSessions: number
     ﹢ activeClients: number
     ﹢ joinedDate: Date
     ﹢ certificates: TrainerCertificateDto[]
-    ﹢ packages: TrainerPackageDto[]
-    ﹢ reviews: TrainerReviewDto[]
+    ﹢ packages: any[]
+    ﹢ reviews: any[]
 }
 
 class TrainerCertificateDto <<DTO>> {
@@ -77,38 +68,16 @@ class TrainerCertificateDto <<DTO>> {
     ﹢ issueDate: Date
     ﹢ expiryDate?: Date
     ﹢ status: string
-    ﹢ reviewedBy?: string
-}
-
-class TrainerReviewDto <<DTO>> {
-    ﹢ id: string
-    ﹢ customerName: string
-    ﹢ customerAvatar?: string
-    ﹢ rating: number
-    ﹢ comment?: string
-    ﹢ replyComment?: string
-    ﹢ createdAt: Date
-}
-
-class TrainerPackageDto <<DTO>> {
-    ﹢ id: string
-    ﹢ name: string
-    ﹢ price: number
-    ﹢ durationDays: number
-    ﹢ totalSessions?: number
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage *-- TrainerDetailModal
 TrainerDetailModal ..> TrainersController : calls GET /api/trainers/admin/:id
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries DB
 
-TrainersController ..> TrainerProfileResponseDto
-TrainersService ..> TrainerProfileResponseDto
+TrainersController ..> TrainerProfileResponseDto : returns
+TrainersService ..> TrainerProfileResponseDto : returns
 
 TrainerProfileResponseDto *-- TrainerCertificateDto
-TrainerProfileResponseDto *-- TrainerReviewDto
-TrainerProfileResponseDto *-- TrainerPackageDto
 
 @enduml

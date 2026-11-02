@@ -15,18 +15,16 @@ class TrainerCalendarPage <<React Page>> {
     − currentDate: Date
     − statusFilter: string
     − searchQuery: string
-    − selectedSession: PersonalSessionItem | null
-    − viewingPlanSession: PersonalSessionItem | null
-    − exerciseModalItem: PersonalSessionExerciseItem | null
-    − scheduleData: PersonalScheduleApiResponse | null
+    − selectedSession: TrainerPersonalSessionItemDto | null
+    − viewingPlanSession: TrainerPersonalSessionItemDto | null
+    − scheduleData: TrainerPersonalScheduleResponseDto | null
     − loading: boolean
     ﹢ fetchSchedules(): Promise<void>
     ﹢ handlePrev(): void
     ﹢ handleNext(): void
     ﹢ handleToday(): void
-    ﹢ handleSelectSession(session: PersonalSessionItem): void
-    ﹢ handleViewPlanSession(session: PersonalSessionItem): void
-    ﹢ handleViewExerciseVideo(item: PersonalSessionExerciseItem): void
+    ﹢ handleSelectSession(session: TrainerPersonalSessionItemDto): void
+    ﹢ handleViewPlanSession(session: TrainerPersonalSessionItemDto): void
 }
 
 ' --- 2. API CONTROLLER LAYER (NESTJS) ---
@@ -59,20 +57,10 @@ class TrainerPersonalScheduleQueryDto <<DTO>> {
 }
 
 class TrainerPersonalScheduleResponseDto <<DTO>> {
-    ﹢ timeRange: PersonalTimeRangeDto
-    ﹢ kpi: TrainerPersonalKpiDto
+    ﹢ timeRange: object
+    ﹢ kpi: object
     ﹢ sessions: TrainerPersonalSessionItemDto[]
-    ﹢ dayOffs: PersonalTrainerDayOffItemDto[]
-}
-
-class TrainerPersonalKpiDto <<DTO>> {
-    ﹢ totalSessions: number
-    ﹢ scheduledSessions: number
-    ﹢ completedSessions: number
-    ﹢ rescheduledSessions: number
-    ﹢ cancelledSessions: number
-    ﹢ totalTeachingHours: number
-    ﹢ activeClientsCount: number
+    ﹢ dayOffs: any[]
 }
 
 class TrainerPersonalSessionItemDto <<DTO>> {
@@ -81,81 +69,17 @@ class TrainerPersonalSessionItemDto <<DTO>> {
     ﹢ endTime: Date
     ﹢ status: string
     ﹢ rescheduleTime: Date | null
-    ﹢ rescheduleReason: string | null
     ﹢ sessionNotes: string | null
     ﹢ rpeScore: number | null
-    ﹢ customer: PersonalCustomerDto
-    ﹢ package: PersonalPackageDto
-    ﹢ workoutPlanId: string | null
-    ﹢ workoutPlanTitle: string | null
-    ﹢ workoutPlanDetails: PersonalSessionExerciseItemDto[]
+    ﹢ customer: object
+    ﹢ package: object
+    ﹢ workoutPlanId?: string | null
+    ﹢ workoutPlanTitle?: string | null
     ﹢ isAdvanceBookingCompliant: boolean
     ﹢ isVerifiedCompleted: boolean
 }
 
-class PersonalSessionExerciseItemDto <<DTO>> {
-    ﹢ id: string
-    ﹢ dayOfWeek: number
-    ﹢ targetSets: number
-    ﹢ targetReps: string
-    ﹢ targetWeightKg: number | null
-    ﹢ restSeconds: number | null
-    ﹢ setDetails: PersonalSetDetailDto[]
-    ﹢ exercise: PersonalExerciseDetailDto
-}
-
-class PersonalSetDetailDto <<DTO>> {
-    ﹢ set: number
-    ﹢ reps: string
-    ﹢ weight: number | null
-}
-
-class PersonalExerciseDetailDto <<DTO>> {
-    ﹢ id: string
-    ﹢ name: string
-    ﹢ muscleGroup: string
-    ﹢ equipment: string | null
-    ﹢ videoUrl: string | null
-    ﹢ instruction: string | null
-}
-
-class PersonalCustomerDto <<DTO>> {
-    ﹢ id: string
-    ﹢ fullName: string
-    ﹢ avatarUrl: string | null
-    ﹢ phone: string | null
-    ﹢ customerCode: string
-}
-
-class PersonalPackageDto <<DTO>> {
-    ﹢ id: string
-    ﹢ name: string
-    ﹢ remainingSessions: number
-    ﹢ totalSessions: number
-}
-
-class PersonalTrainerDayOffItemDto <<DTO>> {
-    ﹢ id: string
-    ﹢ offDate: Date | null
-    ﹢ dayOfWeek: number | null
-    ﹢ reason: string | null
-    ﹢ status: string
-}
-
-class PersonalTimeRangeDto <<DTO>> {
-    ﹢ startDate: string
-    ﹢ endDate: string
-}
-
-TrainerPersonalScheduleResponseDto *-- PersonalTimeRangeDto
-TrainerPersonalScheduleResponseDto *-- TrainerPersonalKpiDto
 TrainerPersonalScheduleResponseDto *-- TrainerPersonalSessionItemDto
-TrainerPersonalScheduleResponseDto *-- PersonalTrainerDayOffItemDto
-TrainerPersonalSessionItemDto *-- PersonalCustomerDto
-TrainerPersonalSessionItemDto *-- PersonalPackageDto
-TrainerPersonalSessionItemDto *-- PersonalSessionExerciseItemDto
-PersonalSessionExerciseItemDto *-- PersonalSetDetailDto
-PersonalSessionExerciseItemDto *-- PersonalExerciseDetailDto
 
 ' --- 6. RELATIONSHIPS ---
 TrainerCalendarPage ..> TrainersController : invokes GET /api/trainers/me/schedules

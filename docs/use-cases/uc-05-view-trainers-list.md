@@ -46,7 +46,10 @@ High
 High (Daily)
 
 **Business Rules:**  
-BR-011, BR-021
+BR-009, BR-010
+
+- **BR-009 (Trainer Directory Visibility):** Chỉ những Huấn luyện viên có trạng thái hoạt động (Active) và có chứng chỉ được phê duyệt mới được hiển thị trên danh mục tìm kiếm công khai (Only Trainers with active status and approved certifications are visible in public directory searches).
+- **BR-010 (Trainer Search & Filter):** Bộ lọc tìm kiếm huấn luyện viên phải hỗ trợ sắp xếp theo điểm đánh giá, mức giá theo giờ, chuyên môn và khung giờ khả dụng (Trainer search filter results must support sorting by rating, hourly rate, specialty, and availability).
 
 **Other Information:**  
 - Security: Publicly accessible feature that does not disclose sensitive personal information such as trainer contact details or identity numbers.

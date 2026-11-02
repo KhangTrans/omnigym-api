@@ -14,8 +14,9 @@ import {
   CustomerSummaryStatsDto,
 } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
-import { account_status_enum } from '@prisma/client';
+import { account_status_enum, Prisma } from '@prisma/client';
 import { parsePagination } from '../common/dto/pagination-query.dto';
+import { getTodayGymDate } from '../common/utils/date.util';
 
 @Injectable()
 export class CustomersService {
@@ -306,64 +307,66 @@ export class CustomersService {
       bodyMetrics: dto.bodyMetrics || null,
     };
 
-    // Cập nhật health_notes trong bảng Customer
-    await this.prisma.customer.update({
-      where: { id: customer.id },
-      data: {
-        health_notes: JSON.stringify(payload),
-      },
-    });
-
-    // Nếu có thông tin bodyMetrics, tạo mới hoặc cập nhật bản ghi của ngày hôm nay (Upsert)
-    if (dto.bodyMetrics) {
-      const heightM = dto.bodyMetrics.heightCm / 100;
-      const bmi =
-        heightM > 0
-          ? Math.round((dto.bodyMetrics.weightKg / (heightM * heightM)) * 10) /
-            10
-          : undefined;
-
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
-
-      const existingMetrics = await this.prisma.bodyMetric.findMany({
-        where: {
-          customerId: customer.id,
-          recordedDate: todayDate,
+    // Thực thi nguyên tử trong Transaction để đảm bảo tính toàn vẹn (Atomicity) và chống race condition
+    await this.prisma.$transaction(async (tx) => {
+      // 1. Cập nhật health_notes trong bảng Customer
+      await tx.customer.update({
+        where: { id: customer.id },
+        data: {
+          health_notes: JSON.stringify(payload),
         },
-        orderBy: { id: 'desc' },
       });
 
-      if (existingMetrics.length > 0) {
-        const [first, ...duplicates] = existingMetrics;
-        await this.prisma.bodyMetric.update({
-          where: { id: first.id },
-          data: {
-            heightCm: dto.bodyMetrics.heightCm,
-            weightKg: dto.bodyMetrics.weightKg,
-            bmi: bmi !== undefined ? bmi : undefined,
-          },
-        });
+      // 2. Nếu có thông tin bodyMetrics, tạo mới hoặc cập nhật bản ghi của ngày hôm nay (Upsert an toàn)
+      if (dto.bodyMetrics) {
+        const heightM = dto.bodyMetrics.heightCm / 100;
+        const bmi =
+          heightM > 0
+            ? Math.round(
+                (dto.bodyMetrics.weightKg / (heightM * heightM)) * 10,
+              ) / 10
+            : undefined;
 
-        if (duplicates.length > 0) {
-          await this.prisma.bodyMetric.deleteMany({
-            where: { id: { in: duplicates.map((d) => d.id) } },
-          });
-        }
-      } else {
-        await this.prisma.bodyMetric.create({
-          data: {
+        // Xác định ngày hôm nay chuẩn theo múi giờ phòng gym (Asia/Ho_Chi_Minh) cho cột PostgreSQL DATE
+        const todayDate = getTodayGymDate();
+
+        const existingMetrics = await tx.bodyMetric.findMany({
+          where: {
             customerId: customer.id,
             recordedDate: todayDate,
-            heightCm: dto.bodyMetrics.heightCm,
-            weightKg: dto.bodyMetrics.weightKg,
-            bmi: bmi !== undefined ? bmi : undefined,
           },
+          orderBy: { id: 'desc' },
         });
+
+        if (existingMetrics.length > 0) {
+          const [first, ...duplicates] = existingMetrics;
+          await tx.bodyMetric.update({
+            where: { id: first.id },
+            data: {
+              heightCm: new Prisma.Decimal(dto.bodyMetrics.heightCm),
+              weightKg: new Prisma.Decimal(dto.bodyMetrics.weightKg),
+              bmi: bmi !== undefined ? new Prisma.Decimal(bmi) : undefined,
+            },
+          });
+
+          if (duplicates.length > 0) {
+            await tx.bodyMetric.deleteMany({
+              where: { id: { in: duplicates.map((d) => d.id) } },
+            });
+          }
+        } else {
+          await tx.bodyMetric.create({
+            data: {
+              customerId: customer.id,
+              recordedDate: todayDate,
+              heightCm: new Prisma.Decimal(dto.bodyMetrics.heightCm),
+              weightKg: new Prisma.Decimal(dto.bodyMetrics.weightKg),
+              bmi: bmi !== undefined ? new Prisma.Decimal(bmi) : undefined,
+            },
+          });
+        }
       }
-    }
+    });
 
     this.logger.log(
       `[UC-14.1] Khách hàng ${customer.fullName} (${customer.customerCode}) đã gửi bản khảo sát thể trạng ban đầu thành công.`,

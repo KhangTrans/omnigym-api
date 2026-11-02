@@ -40,10 +40,10 @@ class StaffRepository <<Repository>> {
 class StaffDetailResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
-    ﹢ data: StaffDetailItemDto
+    ﹢ data: StaffListItemDto
 }
 
-class StaffDetailItemDto <<DTO>> {
+class StaffListItemDto <<DTO>> {
     ﹢ staff_id: string
     ﹢ staffCode: string
     ﹢ fullName: string
@@ -57,7 +57,7 @@ class StaffDetailItemDto <<DTO>> {
     ﹢ checkInCount: number
 }
 
-StaffDetailResponseDto *-- StaffDetailItemDto
+StaffDetailResponseDto *-- StaffListItemDto
 
 ' --- RELATIONSHIPS ---
 StaffDetailModal ..> StaffController : invokes GET /api/staff/:id

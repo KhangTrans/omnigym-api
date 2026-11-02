@@ -1,4 +1,5 @@
 @startuml uc_44_3_class
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -8,43 +9,37 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TrainerProfilePage {
-    -selectedCertId: string
-    -isDeleting: boolean
-    -errorMsg: string
-    +handleConfirmDelete(certId: string): Promise<void>
-    +handleCancel(): void
+    − selectedCertId: string
+    − isDeleting: boolean
+    − errorMsg: string
+    ﹢ handleConfirmDelete(certId: string): Promise<void>
+    ﹢ handleCancel(): void
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -_trainersService: TrainersService
-    +deleteCertificate(userId: string, certId: string): Promise<DeleteCertificateResponseDto>
+    − _trainersService: TrainersService
+    ﹢ deleteCertificate(userId: string, certId: string): Promise<DeleteCertificateResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -_trainerRepository: TrainerRepository
-    +deleteCertificate(userId: string, certId: string): Promise<DeleteCertificateResponseDto>
+    − _trainerRepository: TrainerRepository
+    ﹢ deleteCertificate(userId: string, certId: string): Promise<DeleteCertificateResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findCertificateById(certId: string): Promise<any>
-    +countApprovedCertificates(trainerId: string): Promise<number>
-    +deleteCertificate(certId: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findCertificateById(certId: string): Promise<any>
+    ﹢ countApprovedCertificates(trainerId: string): Promise<number>
+    ﹢ deleteCertificate(certId: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class DeleteCertificateResponseDto <<DTO>> {
-    +success: boolean
-    +message: string
-}
-
-enum cert_status_enum <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
+    ﹢ success: boolean
+    ﹢ message: string
 }
 
 ' --- RELATIONSHIPS ---
@@ -54,6 +49,5 @@ TrainersService --> TrainerRepository
 
 TrainersController ..> DeleteCertificateResponseDto
 TrainersService ..> DeleteCertificateResponseDto
-TrainerRepository ..> cert_status_enum
 
 @enduml

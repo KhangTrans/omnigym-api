@@ -222,6 +222,9 @@ model WorkoutSession {
   reschedule_reason String?             @db.VarChar(255)
   session_notes     String?
   rpe_score         Int?
+  completed_at      DateTime?           @db.Timestamptz(6)
+  verify_method     String?             @db.VarChar(50)
+  completion_requested_at DateTime?     @db.Timestamptz(6)
   workout_logs      workout_logs[]
   customer_packages customer_packages   @relation(fields: [cpkg_id], references: [cpkg_id], onDelete: Cascade, onUpdate: NoAction)
   customers         Customer            @relation(fields: [cus_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
