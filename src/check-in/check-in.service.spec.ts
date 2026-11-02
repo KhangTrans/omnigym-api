@@ -106,7 +106,7 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
 
       expect(result.cooldown.canCheckIn).toBe(false);
       expect(result.cooldown.todayCheckedIn).toBe(true);
-      expect(result.cooldown.message).toContain('hôm nay');
+      expect(result.cooldown.message).toContain('already checked in today');
     });
   });
 
@@ -158,7 +158,7 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
 
       await expect(
         service.verifyCheckIn({ qrPayload: mockCustomer.customerCode }),
-      ).rejects.toThrow(/hôm nay/);
+      ).rejects.toThrow(/already checked in today/);
     });
 
     it('cho phép check-in nếu lần check-in trước diễn ra vào ngày hôm qua', async () => {

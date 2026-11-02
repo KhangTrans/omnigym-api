@@ -1,52 +1,60 @@
 @startuml uc_44_1_sequence
 title UC-44.1: View Certificates List
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Trainer" as User
 participant "TrainerProfilePage" as Boundary
-participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant "TrainerRepository" as Repo
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Hồ sơ của tôi"
+User -> Boundary : 1. Click "Hồ sơ của tôi" & xem tab Chứng chỉ
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/trainers/certificates
-activate Router
-
-Router -> Controller : 3. getCertificates(userId)
+Boundary -> Controller : 2. GET /api/trainers/certificates
 activate Controller
 
-Controller -> Service : 4. getTrainerCertificates(userId)
+Controller -> Service : 3. getTrainerCertificates(userId)
 activate Service
 
-Service -> Repo : 5. findCertificatesByTrainerId(userId)
+Service -> Repo : 4. findCertificatesByTrainerId(userId)
 activate Repo
+<<<<<<< Updated upstream
 
-Repo -> DB : 5.1. Execute SELECT Query
+=======
+>>>>>>> Stashed changes
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo : 5.2. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
+<<<<<<< Updated upstream
 
-Repo --> Service : 5.3. Return Certificate List
+=======
+>>>>>>> Stashed changes
+Repo --> Service : 7. Return Certificate List
 deactivate Repo
 
-Service -> Service : 6. Map to TrainerCertificateDto[]\n(id, name, issuer, dates, status)
+Service -> Service : 8. Map to TrainerCertificateDto[]\n(id, name, issuer, dates, status)
 activate Service
 deactivate Service
 
-Service --> Controller : 7. Return TrainerCertificateDto[]
+Service --> Controller : 9. Return TrainerCertificateDto[]
 deactivate Service
+<<<<<<< Updated upstream
 
-Controller --> Router : 8. Return 200 OK\n(TrainerCertificateDto[])
+Controller --> Boundary : 10. Return 200 OK (TrainerCertificateDto[])
 deactivate Controller
 
-Router --> Boundary : 9. Forward 200 OK Response
-deactivate Router
-
-Boundary --> User : 10. Render Certificates List with Badges\n& Scanned Thumbnails
+=======
+Controller --> Boundary : 10. Return 200 OK (TrainerCertificateDto[])
+deactivate Controller
+>>>>>>> Stashed changes
+Boundary --> User : 11. Render Certificates List with Badges\n& Scanned Thumbnails
 deactivate Boundary
 deactivate User
 

@@ -1,105 +1,121 @@
 @startuml uc_43_2_class
-title UC-43.2: View Trainer Profile - Class Diagram
-
+<<<<<<< Updated upstream
 skinparam classAttributeIconSize 0
+=======
+>>>>>>> Stashed changes
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS PAGES ---
+' --- NEXT.JS CLIENT PAGES ---
 class TrainerProfilePage {
+<<<<<<< Updated upstream
+    − profile: TrainerProfileResponseDto | null
+    − loading: boolean
+    − error: string | null
+    ﹢ fetchTrainerProfile(): Promise<void>
+    ﹢ handleResubmit(): Promise<void>
+=======
+    -isLoading: boolean
+    -profileData: TrainerProfileResponseDto
     +fetchTrainerProfile(): Promise<void>
-    +setProfile(data: TrainerProfileResponseDto): void
-}
-
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
-    +getProfile(userId: string): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
+<<<<<<< Updated upstream
+    − _trainersService: TrainersService
+    ﹢ getProfile(userId: string): Promise<TrainerProfileResponseDto>
+=======
+    -_trainersService: TrainersService
     +getProfile(userId: string): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -trainerRepository: TrainerRepository
+<<<<<<< Updated upstream
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
+    − maskPhone(phone?: string): string
+=======
+    -_trainerRepository: TrainerRepository
     +getTrainerProfile(userId: string): Promise<TrainerProfileResponseDto>
     -maskPhone(phone?: string): string
+>>>>>>> Stashed changes
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -prisma: PrismaService
-    +findTrainerProfile(trainerId: string): Promise<object>
+<<<<<<< Updated upstream
+    − _prisma: PrismaService
+    ﹢ findTrainerProfile(trainerId: string): Promise<object>
+    ﹢ countCompletedSessions(trainerId: string): Promise<number>
+    ﹢ findActivePackages(trainerId: string): Promise<object[]>
 }
 
-' --- MODELS ---
-class Account {
-    +id: string
-    +email: string
-    +phone: string
-    +passwordHash: string
-    +avatarUrl: string
-    +status: AccountStatus
-    +createdAt: Date
+' --- DTOs (Data Transfer Objects) ---
+class TrainerProfileResponseDto <<DTO>> {
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ avatarUrl?: string
+    ﹢ specialization?: string
+    ﹢ experienceYears: number
+    ﹢ trainerTier: string
+    ﹢ bio?: string
+    ﹢ approvalStatus: string
+    ﹢ identityNumber?: string
+    ﹢ identityCardFront?: string
+    ﹢ identityCardBack?: string
+    ﹢ ratingAvg: number
+    ﹢ reviewCount?: number
+    ﹢ completedSessions: number
+    ﹢ activeClients: number
+    ﹢ maxClients?: number
+    ﹢ isFullyBooked?: boolean
+    ﹢ joinedDate: Date
+    ﹢ certificates: TrainerCertificateDto[]
+    ﹢ packages: TrainerPackageDto[]
+    ﹢ reviews?: TrainerReviewDto[]
 }
 
-class Trainer {
-    +id: string
-    +fullName: string
-    +specialization: string
-    +trainer_tier: TrainerTier
-    +bio: string
-    +approval_status: TrainerStatus
-    +ratingAvg: number
+class TrainerCertificateDto <<DTO>> {
+    ﹢ id: string
+    ﹢ name: string
+    ﹢ issuer: string
+    ﹢ certificateUrl?: string
+    ﹢ issueDate: Date
+    ﹢ expiryDate?: Date
+    ﹢ status: string
+    ﹢ reviewedBy?: string
 }
 
-class TrainerCertificate {
-    +id: string
-    +trainerId: string
-    +certificate_name: string
-    +issuingOrg: string
-    +certificate_url: string
-    +issueDate: Date
-    +expiryDate: Date
-    +status: CertStatus
-    +mgr_id: string
+class TrainerPackageDto <<DTO>> {
+    ﹢ id: string
+    ﹢ name: string
+    ﹢ price: number
+    ﹢ durationDays: number
+    ﹢ totalSessions?: number
 }
 
-class Package {
-    +id: string
-    +name: string
-    +type: PackageType
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-    +isActive: boolean
-}
-
-class CustomerPackage {
-    +id: string
-    +cus_id: string
-    +pkg_id: string
-    +trn_id: string
-    +startDate: Date
-    +endDate: Date
-    +status: CustomerPackageStatus
-    +sessionsRemaining: number
-    +pricePaid: number
-}
-
-class WorkoutSession {
-    +sess_id: string
-    +trn_id: string
-    +cus_id: string
-    +startTime: Date
-    +endTime: Date
-    +status: SessionStatus
+class TrainerReviewDto <<DTO>> {
+    ﹢ id: string
+    ﹢ customerName: string
+    ﹢ customerAvatar?: string
+    ﹢ rating: number
+    ﹢ comment?: string
+    ﹢ replyComment?: string
+    ﹢ createdAt: Date
+=======
+    -_prisma: PrismaService
+    +findTrainerProfile(trainerId: string): Promise<any>
 }
 
 ' --- DTOs ---
@@ -110,100 +126,44 @@ class TrainerProfileResponseDto <<DTO>> {
     +phone: string
     +avatarUrl: string
     +specialization: string
-    +experienceYears: number
     +bio: string
     +approvalStatus: string
     +ratingAvg: number
     +completedSessions: number
     +activeClients: number
     +joinedDate: Date
-    +certificates: TrainerCertificateDto[]
-    +packages: TrainerPackageDto[]
+    +certificates: TrainerCertificateSummaryDto[]
 }
 
-class TrainerCertificateDto <<DTO>> {
+class TrainerCertificateSummaryDto <<DTO>> {
     +id: string
     +name: string
     +issuer: string
-    +certificateUrl: string
-    +issueDate: Date
-    +expiryDate: Date
     +status: string
 }
 
-class TrainerPackageDto <<DTO>> {
-    +id: string
-    +name: string
-    +price: number
-    +durationDays: number
-    +totalSessions: number
-}
-
-' --- ENUMS ---
-enum AccountStatus <<enumeration>> {
-    ACTIVE
-    LOCKED
-}
-
-enum TrainerStatus <<enumeration>> {
+enum trainer_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
-}
-
-enum CertStatus <<enumeration>> {
-    PENDING
-    APPROVED
-    REJECTED
-}
-
-enum PackageType <<enumeration>> {
-    MEMBERSHIP
-    PT
-}
-
-enum CustomerPackageStatus <<enumeration>> {
-    ACTIVE
-    EXPIRED
-    CANCELLED
-}
-
-enum SessionStatus <<enumeration>> {
-    SCHEDULED
-    IN_PROGRESS
-    COMPLETED
-    CANCELLED
+>>>>>>> Stashed changes
 }
 
 ' --- RELATIONSHIPS ---
-TrainerProfilePage --> TrainersRouter
-TrainersRouter --> TrainersController
+TrainerProfilePage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> TrainerRepository
 
-TrainersRouter ..> TrainerProfileResponseDto
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> TrainerProfileResponseDto
+<<<<<<< Updated upstream
+
 TrainerProfileResponseDto *-- TrainerCertificateDto
 TrainerProfileResponseDto *-- TrainerPackageDto
-
-TrainerRepository ..> Trainer
-TrainerRepository ..> Account
-TrainerRepository ..> TrainerCertificate
-TrainerRepository ..> Package
-TrainerRepository ..> CustomerPackage
-TrainerRepository ..> WorkoutSession
-
-Account -- Trainer
-Trainer *-- TrainerCertificate
-Trainer o-- WorkoutSession
-Trainer o-- CustomerPackage
-
-Account ..> AccountStatus
-Trainer ..> TrainerStatus
-TrainerCertificate ..> CertStatus
-Package ..> PackageType
-CustomerPackage ..> CustomerPackageStatus
-WorkoutSession ..> SessionStatus
+TrainerProfileResponseDto *-- TrainerReviewDto
+=======
+TrainerProfileResponseDto *-- "0..*" TrainerCertificateSummaryDto
+TrainerProfileResponseDto ..> trainer_status_enum
+>>>>>>> Stashed changes
 
 @enduml

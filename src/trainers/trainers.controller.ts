@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -682,7 +683,7 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Định dạng email không hợp lệ.',
+    description: 'Invalid email format.',
   })
   @ApiResponse({
     status: 409,
@@ -702,7 +703,7 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Xác thực mã OTP thành công.',
+    description: 'OTP verified successfully.',
   })
   @ApiResponse({
     status: 400,
@@ -741,7 +742,7 @@ export class TrainersController {
   /**
    * Tải tệp hình ảnh từ thiết bị lên Cloudinary
    */
-  @Post('upload')
+  @Post(['upload', 'certificates/upload'])
   @ApiOperation({
     summary: 'Tải lên hình ảnh lên Cloudinary (Chân dung, CCCD, Bằng cấp)',
     description:
@@ -752,7 +753,11 @@ export class TrainersController {
     description: 'Tải ảnh lên Cloudinary thành công.',
   })
   async uploadMedia(@Body() dto: UploadTrainerMediaDto) {
-    return this.trainersService.uploadTrainerMedia(dto.file, dto.folder);
+    const file = dto.file || dto.imageBase64;
+    if (!file) {
+      throw new BadRequestException('Image file data cannot be empty.');
+    }
+    return this.trainersService.uploadTrainerMedia(file, dto.folder);
   }
 
   /**

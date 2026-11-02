@@ -46,8 +46,7 @@ export class AdminTrainerQueryDto {
   approvalStatus?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Bộ lọc cấp bậc huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
+    description: 'Bộ lọc cấp bậc huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
     example: 'ALL',
     enum: ['ALL', 'JUNIOR', 'SENIOR', 'MASTER'],
   })

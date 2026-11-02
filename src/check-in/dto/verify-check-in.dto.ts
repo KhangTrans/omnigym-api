@@ -8,7 +8,7 @@ export class VerifyCheckInDto {
       'OGQR:v1:eyJ2IjoxLCJzdWIiOiIxMjM0NSIsImNvZGUiOiJDVVMtMDAxIiwiZXhwIjoxNzg5MDAwMDB9.abcdef123456',
   })
   @IsString()
-  @IsNotEmpty({ message: 'Mã QR không được để trống' })
+  @IsNotEmpty({ message: 'QR code cannot be empty.' })
   qrPayload: string;
 
   @ApiPropertyOptional({

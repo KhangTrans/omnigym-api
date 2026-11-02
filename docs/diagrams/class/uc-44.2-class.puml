@@ -1,103 +1,111 @@
 @startuml uc_44_2_class
-title UC-44.2: View Certificates Detail - Class Diagram
-
+<<<<<<< Updated upstream
 skinparam classAttributeIconSize 0
+=======
+>>>>>>> Stashed changes
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS UI PAGES & COMPONENTS ---
+' --- NEXT.JS CLIENT PAGES ---
 class TrainerProfilePage {
-    -selectedCert: TrainerCertificateDto
+<<<<<<< Updated upstream
+    − selectedCert: TrainerCertificateDto | null
+    − loading: boolean
+    − error: string | null
+    ﹢ handleViewCertDetail(cert: TrainerCertificateDto): void
+    ﹢ closeCertModal(): void
+=======
+    -selectedCert: TrainerCertificateDetailDto
     -loading: boolean
-    -error: string
-    +handleViewCertDetail(cert: TrainerCertificateDto): void
+    +handleViewCertDetail(certId: string): Promise<void>
     +closeCertModal(): void
-}
-
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
-    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
-    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+<<<<<<< Updated upstream
+    − _trainersService: TrainersService
+    ﹢ getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+=======
+    -_trainersService: TrainersService
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDetailDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -trainerRepository: TrainerRepository
-    -logger: Logger
-    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+<<<<<<< Updated upstream
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDto>
+=======
+    -_trainerRepository: TrainerRepository
+    +getCertificateDetail(userId: string, certId: string): Promise<TrainerCertificateDetailDto>
+>>>>>>> Stashed changes
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -prisma: PrismaService
-    +findCertificateById(certId: string): Promise<TrainerCertificate | null>
+<<<<<<< Updated upstream
+    − _prisma: PrismaService
+    ﹢ findCertificateById(certId: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class TrainerCertificateDto <<DTO>> {
+    ﹢ id: string
+    ﹢ name: string
+    ﹢ issuer: string
+    ﹢ certificateUrl?: string
+    ﹢ issueDate: Date
+    ﹢ expiryDate?: Date
+    ﹢ status: cert_status_enum
+    ﹢ reviewedBy?: string
+}
+
+' --- ENUMS ---
+=======
+    -_prisma: PrismaService
+    +findCertificateById(certId: string): Promise<any>
 }
 
 ' --- DTOs ---
-class TrainerCertificateDto <<DTO>> {
-    +id: String
-    +name: String
-    +issuer: String
-    +certificateUrl: String
+class TrainerCertificateDetailDto <<DTO>> {
+    +id: string
+    +name: string
+    +issuer: string
+    +certificateUrl: string
     +issueDate: Date
-    +expiryDate: Date
-    +status: String
-    +reviewedBy: String
+    +expiryDate?: Date
+    +status: string
+    +reviewedBy?: string
 }
 
-' --- MODELS ---
-class Trainer <<Model>> {
-    +id: String
-    +fullName: String
-}
-
-class TrainerCertificate <<Model>> {
-    +id: String
-    +trainerId: String
-    +certificate_name: String
-    +issuingOrg: String
-    +certificate_url: String
-    +issueDate: DateTime
-    +expiryDate: DateTime
-    +status: cert_status_enum
-    +mgr_id: String
-}
-
-class Manager <<Model>> {
-    +mgr_id: String
-    +fullName: String
-    +managerCode: String
-}
-
-enum cert_status_enum {
+>>>>>>> Stashed changes
+enum cert_status_enum <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
 }
 
 ' --- RELATIONSHIPS ---
-TrainerProfilePage --> TrainersRouter
-TrainersRouter --> TrainersController
+TrainerProfilePage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> TrainerRepository
-TrainerRepository --> TrainerCertificate
-TrainerRepository --> Manager
 
-Trainer *-- TrainerCertificate
-Manager -- TrainerCertificate
-
-TrainerCertificate ..> cert_status_enum
-
-TrainersRouter ..> TrainerCertificateDto
+<<<<<<< Updated upstream
 TrainersController ..> TrainerCertificateDto
 TrainersService ..> TrainerCertificateDto
+TrainerCertificateDto ..> cert_status_enum
+=======
+TrainersController ..> TrainerCertificateDetailDto
+TrainersService ..> TrainerCertificateDetailDto
+TrainerCertificateDetailDto ..> cert_status_enum
+>>>>>>> Stashed changes
 
 @enduml

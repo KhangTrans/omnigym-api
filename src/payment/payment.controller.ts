@@ -159,7 +159,8 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất dữ liệu thống kê thanh toán & dòng tiền thành công.',
+    description:
+      'Truy xuất dữ liệu thống kê thanh toán & dòng tiền thành công.',
     type: PaymentStatisticsResponseDto,
   })
   @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
@@ -237,7 +238,7 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin hóa đơn thanh toán yêu cầu.',
+    description: 'Requested payment invoice not found.',
   })
   async getPaymentTransactionDetail(
     @Param('id') id: string,

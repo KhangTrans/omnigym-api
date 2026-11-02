@@ -112,7 +112,7 @@ export class ExercisesController {
     }
 
     throw new BadRequestException(
-      'Vui lòng tải lên tệp video thị phạm hoặc cung cấp chuỗi Base64 Data URI của video.',
+      'Please upload a demo video file or provide a Base64 Data URI string.',
     );
   }
 
@@ -139,7 +139,8 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 409,
-    description: 'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
+    description:
+      'Exercise name already exists in the system exercise library..',
   })
   @ApiResponse({
     status: 401,
@@ -180,7 +181,7 @@ export class ExercisesController {
   @ApiResponse({
     status: 409,
     description:
-      'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+      'You already have a custom exercise with this name in your personal catalog.',
   })
   @ApiResponse({
     status: 401,
@@ -254,7 +255,7 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy bài tập trong hệ thống.',
+    description: 'Exercise not found in the system.',
   })
   async getExerciseById(
     @Param('id', ParseUUIDPipe) id: string,
@@ -298,11 +299,12 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin bài tập cần cập nhật.',
+    description: 'Exercise to update not found.',
   })
   @ApiResponse({
     status: 409,
-    description: 'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
+    description:
+      'Exercise name already exists in the system exercise library..',
   })
   async updateExercise(
     @Param('id', ParseUUIDPipe) id: string,
@@ -348,12 +350,12 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin bài tập cần cập nhật.',
+    description: 'Exercise to update not found.',
   })
   @ApiResponse({
     status: 409,
     description:
-      'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+      'You already have another custom exercise with this name in your personal catalog.',
   })
   async updateCustomExercise(
     @Param('id', ParseUUIDPipe) id: string,
@@ -395,7 +397,7 @@ export class ExercisesController {
   @ApiResponse({
     status: 400,
     description:
-      'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+      'Cannot delete this exercise because it is currently used in active workout plans.',
   })
   @ApiResponse({
     status: 401,
@@ -408,7 +410,7 @@ export class ExercisesController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin bài tập cần xóa.',
+    description: 'Exercise to delete not found.',
   })
   async deleteCustomExercise(
     @Param('id', ParseUUIDPipe) id: string,

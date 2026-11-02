@@ -27,7 +27,7 @@ export class CertificatesController {
    * Sharp (Xoay ảnh, Resolution >= 1200x800, Color Variance >= 12.0)
    * -> Google Cloud Vision API OCR (Ký tự >= 100).
    */
-  @Post('pre-check')
+  @Post(['pre-check', 'check'])
   @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({
     summary:
@@ -48,12 +48,13 @@ export class CertificatesController {
 
     if (file && file.buffer) {
       buffer = file.buffer;
-    } else if (body?.file) {
-      const base64Data = body.file.replace(/^data:image\/\w+;base64,/, '');
+    } else if (body?.file || body?.imageBase64) {
+      const rawData = body?.file || body?.imageBase64 || '';
+      const base64Data = rawData.replace(/^data:image\/\w+;base64,/, '');
       buffer = Buffer.from(base64Data, 'base64');
     } else {
       throw new BadRequestException(
-        'Vui lòng cung cấp tệp ảnh (form-data: file) hoặc chuỗi Base64 (json: { file }).',
+        'Please provide an image file (form-data: file) or Base64 string (json: { file }).',
       );
     }
 

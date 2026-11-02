@@ -29,6 +29,7 @@ import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
 import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
+import { InitiateSessionCompletionResponseDto } from './dto/initiate-session-completion.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
@@ -164,7 +165,8 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất dữ liệu lịch trình tập luyện khách hàng thành công.',
+    description:
+      'Truy xuất dữ liệu lịch trình tập luyện khách hàng thành công.',
   })
   @ApiResponse({
     status: 401,
@@ -176,7 +178,7 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin hội viên.',
+    description: 'Member information not found.',
   })
   async getMyTrainingCalendar(
     @CurrentUser('sub') userId: string,
@@ -403,6 +405,52 @@ export class WorkoutPlansController {
   }
 
   /**
+   * UC-40.3: Initiate Session Completion Verification (Trainer)
+   * Trainer initiates workout session completion sign-off.
+   * Generates a 6-digit OTP and dynamic QR payload with a 10-minute expiration window (BR-041).
+   * Sets completion_requested_at for the 24-hour auto-close rule (BR-103).
+   */
+  @Post('sessions/:sessionId/initiate-completion')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Initiate workout session completion verification (UC-40.3 / BR-041, BR-103)',
+    description:
+      'Trainer initiates completion of a workout session upon conclusion. Generates a 6-digit OTP and dynamic QR payload with 10-minute expiration for student sign-off.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Verification session initiated successfully.',
+    type: InitiateSessionCompletionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid session status, session has not started, or package has exhausted remaining sessions.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized to verify a workout session assigned to another trainer.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async initiateSessionCompletion(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<InitiateSessionCompletionResponseDto> {
+    return this.workoutPlansService.initiateSessionCompletion(
+      sessionId,
+      trainerId,
+    );
+  }
+
+  /**
    * UC-48.4: Xem trước lịch tập bán tự động khi gán cả giáo án vào học viên
    */
   @Get(':id/schedule-preview')
@@ -484,7 +532,7 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy học viên tương ứng.',
+    description: 'Member not found.',
   })
   async getCustomerTrainingCalendar(
     @CurrentUser('sub') trainerId: string,
@@ -497,7 +545,4 @@ export class WorkoutPlansController {
       query,
     );
   }
-
-
 }
-

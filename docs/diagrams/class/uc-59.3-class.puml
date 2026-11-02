@@ -53,8 +53,8 @@ class ManagerListResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
     ﹢ data: ManagerListItemDto[]
-    ﹢ meta: PaginationMetaDto
-    ﹢ summaryStats: ManagerSummaryStatsDto
+    ﹢ meta: object
+    ﹢ summaryStats?: object
 }
 
 class ManagerListItemDto <<DTO>> {
@@ -63,26 +63,11 @@ class ManagerListItemDto <<DTO>> {
     ﹢ fullName: string
     ﹢ email: string
     ﹢ phone: string | null
-    ﹢ status: account_status_enum
+    ﹢ status: string
     ﹢ createdAt: Date
 }
 
-class PaginationMetaDto <<DTO>> {
-    ﹢ total: number
-    ﹢ page: number
-    ﹢ limit: number
-    ﹢ totalPages: number
-}
-
-class ManagerSummaryStatsDto <<DTO>> {
-    ﹢ total: number
-    ﹢ active: number
-    ﹢ locked: number
-}
-
 ManagerListResponseDto *-- ManagerListItemDto
-ManagerListResponseDto *-- PaginationMetaDto
-ManagerListResponseDto *-- ManagerSummaryStatsDto
 
 ' --- RELATIONSHIPS ---
 AdminManagersPage ..> ManagersController : invokes GET /api/managers

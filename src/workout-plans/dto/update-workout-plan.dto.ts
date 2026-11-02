@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsArray,
+  ArrayMinSize,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -23,9 +24,9 @@ export class UpdateWorkoutPlanDto {
     example: 'Giáo án Tăng cơ Giảm mỡ 8 tuần - Cập nhật',
   })
   @IsOptional()
-  @IsString({ message: 'Tên giáo án phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Tên giáo án không được để trống' })
-  @MaxLength(100, { message: 'Tên giáo án không được vượt quá 100 ký tự' })
+  @IsString({ message: 'Plan name must be a string.' })
+  @IsNotEmpty({ message: 'Plan name cannot be empty.' })
+  @MaxLength(100, { message: 'Plan name cannot exceed 100 characters.' })
   planName?: string;
 
   @ApiPropertyOptional({
@@ -33,9 +34,9 @@ export class UpdateWorkoutPlanDto {
     example: 'Tăng 3kg cơ bắp và giảm 4% mỡ cơ thể',
   })
   @IsOptional()
-  @IsString({ message: 'Mục tiêu thể hình phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Mục tiêu thể hình không được để trống' })
-  @MaxLength(100, { message: 'Mục tiêu không được vượt quá 100 ký tự' })
+  @IsString({ message: 'Fitness goal must be a string.' })
+  @IsNotEmpty({ message: 'Fitness goal cannot be empty.' })
+  @MaxLength(100, { message: 'Goal cannot exceed 100 characters.' })
   goal?: string;
 
   @ApiPropertyOptional({
@@ -45,9 +46,9 @@ export class UpdateWorkoutPlanDto {
     default: 4,
   })
   @IsOptional()
-  @IsInt({ message: 'Thời lượng giáo án phải là số nguyên tuần' })
-  @Min(1, { message: 'Thời lượng giáo án tối thiểu 1 tuần' })
-  @Max(52, { message: 'Thời lượng giáo án tối đa 52 tuần' })
+  @IsInt({ message: 'Plan duration must be an integer in weeks.' })
+  @Min(1, { message: 'Plan duration must be at least 1 week.' })
+  @Max(52, { message: 'Plan duration cannot exceed 52 weeks.' })
   durationWeeks?: number;
 
   @ApiPropertyOptional({
@@ -56,7 +57,7 @@ export class UpdateWorkoutPlanDto {
   })
   @IsOptional()
   @ValidateIf((o) => !!o.customerId)
-  @IsUUID('4', { message: 'Mã học viên (customerId) phải là UUID hợp lệ' })
+  @IsUUID('4', { message: 'Member ID (customerId) must be a valid UUID.' })
   customerId?: string;
 
   @ApiPropertyOptional({
@@ -66,7 +67,7 @@ export class UpdateWorkoutPlanDto {
   })
   @IsOptional()
   @IsEnum(plan_status_enum, {
-    message: 'Trạng thái giáo án phải là DRAFT hoặc ACTIVE hoặc ARCHIVED',
+    message: 'Plan status must be DRAFT, ACTIVE, or ARCHIVED.',
   })
   status?: plan_status_enum;
 
@@ -75,7 +76,11 @@ export class UpdateWorkoutPlanDto {
     type: [CreateWorkoutPlanDetailDto],
   })
   @IsOptional()
-  @IsArray({ message: 'Danh sách bài tập (details) phải là một mảng' })
+  @IsArray({ message: 'Exercise details must be an array.' })
+  @ArrayMinSize(1, {
+    message:
+      'Exercise details must contain at least one exercise when provided.',
+  })
   @ValidateNested({ each: true })
   @Type(() => CreateWorkoutPlanDetailDto)
   details?: CreateWorkoutPlanDetailDto[];

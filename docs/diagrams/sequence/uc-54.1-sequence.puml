@@ -14,87 +14,82 @@ participant ":StaffRepository" as Repo
 participant "MailService" as Mail
 database "Database" as DB
 
-User -> Boundary : 1. Submit Create Staff Form
+User -> Boundary : 1. Submit Staff Creation Form (staff data)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. POST /api/staff (CreateStaffDto)
+Boundary -> Controller : 2. POST /api/staff (dto)
 activate Controller
 
 Controller -> DTO : 3. new CreateStaffDto(data)
 activate DTO
-DTO -> DTO : 4. validate()
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
 activate DTO
-deactivate DTO
-
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. createStaff(CreateStaffDto)
+Controller -> Service : 7. createStaff(dto)
 activate Service
 
-Service -> Service : 7. Validate Staff Age
+Service -> Service : 8. Validate Age (18 <= Age < 65)
 activate Service
 deactivate Service
 
 alt Age < 18 or Age >= 65
-    Service --> Controller : 7.1. Throw BadRequestException
-    Controller --> Boundary : 7.2. Return 400 Bad Request
-    Boundary --> User : 7.3. Display Age Error
+    Service --> Controller : 8.1. Throw BadRequestException (400)
+    Controller --> Boundary : 8.2. Return Error Response (400)
+    Boundary --> User : 8.3. Display Invalid Age Alert
 
 else Age Valid
-    Service -> Repo : 8. findByEmailOrPhone(...)
+    Service -> Repo : 9. findByEmailOrPhone(email, phone)
     activate Repo
-    Repo -> DB : 9. Execute SELECT FROM accounts
+    Repo -> DB : 10. Execute SELECT FROM accounts
     activate DB
-    DB --> Repo : 10. Return Result
+    DB --> Repo : 11. Return Result
     deactivate DB
-    Repo --> Service : 11. Return Account Record / Null
+    Repo --> Service : 12. Return Existing Account Entity / Null
     deactivate Repo
 
     alt Duplicate Email or Phone
-        Service --> Controller : 11.1. Throw ConflictException
-        Controller --> Boundary : 11.2. Return 409 Conflict
-        Boundary --> User : 11.3. Display Duplicate Error
+        Service --> Controller : 12.1. Throw ConflictException (409)
+        Controller --> Boundary : 12.2. Return Error Response (409)
+        Boundary --> User : 12.3. Display Duplicate Contact Alert
 
     else Contacts Unique
-        Service -> Service : 12. Hash Password
-        activate Service
-        deactivate Service
-
-        Service -> Repo : 13. createStaffTransaction(...)
+        Service -> Repo : 13. createStaffTransaction(accountData, staffData)
         activate Repo
-        Repo -> DB : 14. Execute BEGIN TRANSACTION
+        Repo -> DB : 14. BEGIN TRANSACTION
         activate DB
-        Repo -> DB : 15. Execute INSERT accounts & staff
-        Repo -> DB : 16. Execute COMMIT TRANSACTION
-        DB --> Repo : 17. Return Result
+        Repo -> DB : 15. INSERT INTO accounts
+        Repo -> DB : 16. INSERT INTO staff
+        Repo -> DB : 17. COMMIT TRANSACTION
+        DB --> Repo : 18. Return Success Result
         deactivate DB
-        Repo --> Service : 18. Return Created Staff Entity
+        Repo --> Service : 19. Return Created Staff Entity
         deactivate Repo
 
-        Service -> Mail : 19. sendStaffAccountCreatedMail(...)
+        Service -> Mail : 20. sendStaffWelcomeEmail(email, generatedPassword)
         activate Mail
-        Mail --> Service : 20. Email Dispatched
+        Mail --> Service : 21. Email Sent Successfully
         deactivate Mail
 
-        Service -> Service : 21. Logger.log
-        activate Service
+        Service --> Controller : 22. Return StaffResponseDto
         deactivate Service
-
-        Service --> Controller : 22. Return CreateStaffResponseDto
-        deactivate Service
-        Controller --> Boundary : 23. Return 201 Created
+        Controller --> Boundary : 23. Return 201 Created (StaffResponseDto)
         deactivate Controller
-        Boundary --> User : 24. Display Success & Close Modal
+
+        Boundary --> User : 24. Display Success Message & Close Modal
         deactivate Boundary
         deactivate User
     end
 end
+
 @enduml

@@ -96,7 +96,7 @@ export class ManagersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất danh sách quản lý thành công.',
+    description: 'Manager list retrieved successfully.',
     type: ManagerListResponseDto,
   })
   @ApiResponse({
@@ -163,7 +163,7 @@ export class ManagersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Cập nhật thông tin quản lý thành công.',
+    description: 'Manager updated successfully.',
     type: UpdateManagerResponseDto,
   })
   @ApiResponse({

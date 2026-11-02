@@ -14,77 +14,71 @@ participant ":ManagerRepository" as Repo
 participant "MailService" as Mail
 database "Database" as DB
 
-User -> Boundary : 1. Submit Create Manager Form
+User -> Boundary : 1. Submit Manager Creation Form (manager data)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. POST /api/managers (CreateManagerDto)
+Boundary -> Controller : 2. POST /api/managers (dto)
 activate Controller
 
 Controller -> DTO : 3. new CreateManagerDto(data)
 activate DTO
-DTO -> DTO : 4. validate()
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
 activate DTO
-deactivate DTO
-
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. createManager(CreateManagerDto)
+Controller -> Service : 7. createManager(dto)
 activate Service
 
-Service -> Repo : 7. findByEmailOrPhone(...)
+Service -> Repo : 8. findByEmailOrPhone(email, phone)
 activate Repo
-Repo -> DB : 8. Execute SELECT FROM accounts
+Repo -> DB : 9. Execute SELECT FROM accounts
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 10. Return Account Record / Null
+Repo --> Service : 11. Return Existing Account Entity / Null
 deactivate Repo
 
 alt Email or Phone Already Exists
-    Service --> Controller : 10.1. Throw ConflictException
-    Controller --> Boundary : 10.2. Return 409 Conflict
-    Boundary --> User : 10.3. Display Duplicate Error
+    Service --> Controller : 11.1. Throw ConflictException (409)
+    Controller --> Boundary : 11.2. Return Error Response (409)
+    Boundary --> User : 11.3. Display Duplicate Contact Alert
 
 else Contacts Unique
-    Service -> Service : 11. Generate Password & Hash
-    activate Service
-    deactivate Service
-
-    Service -> Repo : 12. createManagerTransaction(...)
+    Service -> Repo : 12. createManagerTransaction(accountData, managerData)
     activate Repo
-    Repo -> DB : 13. Execute BEGIN TRANSACTION
+    Repo -> DB : 13. BEGIN TRANSACTION
     activate DB
-    Repo -> DB : 14. Execute INSERT accounts
-    Repo -> DB : 15. Execute INSERT managers
-    Repo -> DB : 16. Execute COMMIT TRANSACTION
-    DB --> Repo : 17. Return Result
+    Repo -> DB : 14. INSERT INTO accounts
+    Repo -> DB : 15. INSERT INTO managers
+    Repo -> DB : 16. COMMIT TRANSACTION
+    DB --> Repo : 17. Return Success Result
     deactivate DB
     Repo --> Service : 18. Return Created Manager Entity
     deactivate Repo
 
-    Service -> Mail : 19. sendManagerAccountCreatedMail(...)
+    Service -> Mail : 19. sendManagerWelcomeEmail(email, generatedPassword)
     activate Mail
-    Mail --> Service : 20. Email Dispatched (Async)
+    Mail --> Service : 20. Email Sent Successfully
     deactivate Mail
 
-    Service -> Service : 21. Logger.log
-    activate Service
+    Service --> Controller : 21. Return ManagerResponseDto
     deactivate Service
-
-    Service --> Controller : 22. Return CreateManagerResponseDto
-    deactivate Service
-    Controller --> Boundary : 23. Return 201 Created
+    Controller --> Boundary : 22. Return 201 Created (ManagerResponseDto)
     deactivate Controller
-    Boundary --> User : 24. Display Success & Close Modal
+
+    Boundary --> User : 23. Display Success Notification & Close Modal
     deactivate Boundary
     deactivate User
 end
+
 @enduml

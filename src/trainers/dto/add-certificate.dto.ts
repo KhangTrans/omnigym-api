@@ -9,16 +9,16 @@ import {
 
 export class AddTrainerCertificateDto {
   @ApiProperty({ example: 'NASM Certified Personal Trainer' })
-  @IsNotEmpty({ message: 'Tên chứng chỉ không được để trống.' })
-  @IsString({ message: 'Tên chứng chỉ phải là chuỗi ký tự.' })
-  @MaxLength(150, { message: 'Tên chứng chỉ không được vượt quá 150 ký tự.' })
+  @IsNotEmpty({ message: 'Certificate name cannot be empty.' })
+  @IsString({ message: 'Certificate name must be a string.' })
+  @MaxLength(150, { message: 'Certificate name cannot exceed 150 characters.' })
   name: string;
 
   @ApiProperty({ example: 'National Academy of Sports Medicine (NASM)' })
-  @IsNotEmpty({ message: 'Đơn vị cấp chứng chỉ không được để trống.' })
-  @IsString({ message: 'Đơn vị cấp chứng chỉ phải là chuỗi ký tự.' })
+  @IsNotEmpty({ message: 'Issuing organization cannot be empty.' })
+  @IsString({ message: 'Issuing organization must be a string.' })
   @MaxLength(150, {
-    message: 'Đơn vị cấp chứng chỉ không được vượt quá 150 ký tự.',
+    message: 'Issuing organization cannot exceed 150 characters.',
   })
   issuer: string;
 
@@ -26,15 +26,15 @@ export class AddTrainerCertificateDto {
     example:
       'https://res.cloudinary.com/omnigym/image/upload/v1/certificates/cert.pdf',
   })
-  @IsNotEmpty({ message: 'Đường dẫn tệp chứng chỉ không được để trống.' })
-  @IsString({ message: 'Đường dẫn tệp chứng chỉ phải là chuỗi ký tự.' })
+  @IsNotEmpty({ message: 'Certificate file path cannot be empty.' })
+  @IsString({ message: 'Certificate file path must be a string.' })
   certificateUrl: string;
 
   @ApiProperty({ example: '2023-01-15' })
-  @IsNotEmpty({ message: 'Ngày cấp chứng chỉ không được để trống.' })
+  @IsNotEmpty({ message: 'Certificate issue date cannot be empty.' })
   @IsDateString(
     {},
-    { message: 'Ngày cấp chứng chỉ không đúng định dạng (YYYY-MM-DD).' },
+    { message: 'Certificate issue date format is invalid (YYYY-MM-DD).' },
   )
   issueDate: string;
 
@@ -42,7 +42,7 @@ export class AddTrainerCertificateDto {
   @IsOptional()
   @IsDateString(
     {},
-    { message: 'Ngày hết hạn chứng chỉ không đúng định dạng (YYYY-MM-DD).' },
+    { message: 'Certificate expiration date format is invalid (YYYY-MM-DD).' },
   )
   expiryDate?: string;
 }

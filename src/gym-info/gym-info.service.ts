@@ -11,6 +11,8 @@ import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
+import { parsePagination } from '../common/dto/pagination-query.dto';
+import { parseDateFilterRange } from '../common/utils/date.util';
 
 @Injectable()
 export class GymInfoService {
@@ -63,14 +65,14 @@ export class GymInfoService {
     if (!gym) {
       return {
         statusCode: 200,
-        message: 'Chưa có thông tin phòng gym.',
+        message: 'Gym information not found.',
         data: null,
       };
     }
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin phòng gym thành công.',
+      message: 'Gym information retrieved successfully.',
       data: {
         ...gym,
         trainers: trainers.map((t) => ({
@@ -82,8 +84,8 @@ export class GymInfoService {
             t.trainerTier === 'MASTER'
               ? 'Master Trainer (Trên 5 năm)'
               : t.trainerTier === 'SENIOR'
-              ? 'Senior Trainer (2 - 5 năm)'
-              : 'Junior Trainer',
+                ? 'Senior Trainer (2 - 5 năm)'
+                : 'Junior Trainer',
           trainerTier: t.trainerTier,
           avatarUrl: t.accounts?.avatarUrl || null,
           email: t.accounts?.email || null,
@@ -110,9 +112,7 @@ export class GymInfoService {
    * BR-087: Public Review Display (Hiển thị các đánh giá từ bảng gym_reviews)
    */
   async getGymReviews(query?: GymReviewQueryDto) {
-    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const whereClause: any = {};
     if (query?.rating && query.rating >= 1 && query.rating <= 5) {
@@ -164,17 +164,47 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+      message: 'Gym reviews retrieved successfully.',
       data: {
         summary: {
           averageRating: Number(averageRating),
           totalReviews: overallTotal,
           starDistribution: [
-            { star: '5 sao', count: starCounts[5], pct: overallTotal ? Math.round((starCounts[5] / overallTotal) * 100) : 0 },
-            { star: '4 sao', count: starCounts[4], pct: overallTotal ? Math.round((starCounts[4] / overallTotal) * 100) : 0 },
-            { star: '3 sao', count: starCounts[3], pct: overallTotal ? Math.round((starCounts[3] / overallTotal) * 100) : 0 },
-            { star: '2 sao', count: starCounts[2], pct: overallTotal ? Math.round((starCounts[2] / overallTotal) * 100) : 0 },
-            { star: '1 sao', count: starCounts[1], pct: overallTotal ? Math.round((starCounts[1] / overallTotal) * 100) : 0 },
+            {
+              star: '5 sao',
+              count: starCounts[5],
+              pct: overallTotal
+                ? Math.round((starCounts[5] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '4 sao',
+              count: starCounts[4],
+              pct: overallTotal
+                ? Math.round((starCounts[4] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '3 sao',
+              count: starCounts[3],
+              pct: overallTotal
+                ? Math.round((starCounts[3] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '2 sao',
+              count: starCounts[2],
+              pct: overallTotal
+                ? Math.round((starCounts[2] / overallTotal) * 100)
+                : 0,
+            },
+            {
+              star: '1 sao',
+              count: starCounts[1],
+              pct: overallTotal
+                ? Math.round((starCounts[1] / overallTotal) * 100)
+                : 0,
+            },
           ],
         },
         reviews: reviews.map((r) => ({
@@ -203,9 +233,7 @@ export class GymInfoService {
    * BR-087: Hiển thị các đánh giá thực tế của phòng gym từ CSDL
    */
   async getStaffGymReviews(query?: StaffGymReviewQueryDto) {
-    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 20;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 20);
 
     const whereClause: any = {};
 
@@ -221,18 +249,9 @@ export class GymInfoService {
       ];
     }
 
-    if (query?.startDate || query?.endDate) {
-      whereClause.created_at = {};
-      if (query.startDate) {
-        const start = new Date(query.startDate);
-        start.setHours(0, 0, 0, 0);
-        whereClause.created_at.gte = start;
-      }
-      if (query.endDate) {
-        const end = new Date(query.endDate);
-        end.setHours(23, 59, 59, 999);
-        whereClause.created_at.lte = end;
-      }
+    const dateRange = parseDateFilterRange(query?.startDate, query?.endDate);
+    if (dateRange) {
+      whereClause.created_at = dateRange;
     }
 
     const [totalMatching, reviews, totalAll, allRatings, unrepliedCount] =
@@ -275,7 +294,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách đánh giá phòng gym thành công.',
+      message: 'Gym reviews retrieved successfully.',
       data: {
         summary: {
           totalReviews: totalAll,
@@ -354,14 +373,14 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01).');
+      throw new NotFoundException('Gym review record not found in the system.');
     }
 
     const currentPackage = review.customers?.customer_packages?.[0];
 
     return {
       statusCode: 200,
-      message: 'Lấy thông tin chi tiết đánh giá phòng gym thành công.',
+      message: 'Gym review details retrieved successfully.',
       data: {
         id: review.grev_id,
         rating: review.rating,
@@ -407,12 +426,14 @@ export class GymInfoService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên trong hệ thống (EX-01).');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
       throw new ForbiddenException(
-        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ (EX-02).',
+        'Member account is currently suspended or deactivated.',
       );
     }
 
@@ -431,7 +452,7 @@ export class GymInfoService {
 
     if (!purchasedPackage) {
       throw new BadRequestException(
-        'Hội viên cần phải sở hữu gói tập tại phòng gym trước khi có thể gửi đánh giá.',
+        'Members must own a gym membership package before submitting a review.',
       );
     }
 
@@ -445,15 +466,27 @@ export class GymInfoService {
 
     if (checkInCount < 1) {
       throw new BadRequestException(
-        'Hội viên phải hoàn thành ít nhất 1 lần check-in tại phòng gym mới đủ điều kiện gửi đánh giá.',
+        'Members must complete at least 1 check-in at the gym before submitting a review.',
       );
     }
 
     // 4. Lọc từ ngữ thô tục, công kích trong nội dung nhận xét
     if (dto.comment && dto.comment.trim().length > 0) {
       const profanityList = [
-        'đm', 'dm', 'vcl', 'clgt', 'đụ', 'địt', 'lồn', 'buồi', 'cặc', 'chó chết',
-        'fuck', 'shit', 'bitch', 'asshole',
+        'đm',
+        'dm',
+        'vcl',
+        'clgt',
+        'đụ',
+        'địt',
+        'lồn',
+        'buồi',
+        'cặc',
+        'chó chết',
+        'fuck',
+        'shit',
+        'bitch',
+        'asshole',
       ];
       const lowerComment = dto.comment.toLowerCase();
       const hasProfanity = profanityList.some((word) =>
@@ -462,7 +495,7 @@ export class GymInfoService {
 
       if (hasProfanity) {
         throw new BadRequestException(
-          'Nội dung đánh giá chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
+          'Review content contains inappropriate language or violates community guidelines.',
         );
       }
     }
@@ -500,7 +533,7 @@ export class GymInfoService {
 
     return {
       statusCode: 201,
-      message: 'Gửi đánh giá phòng gym thành công.',
+      message: 'Gym review submitted successfully.',
       data: {
         id: review.grev_id,
         rating: review.rating,
@@ -539,7 +572,7 @@ export class GymInfoService {
 
     return {
       statusCode: 201,
-      message: 'Thiết lập thông tin phòng gym thành công.',
+      message: 'Gym information configured successfully.',
       data: created,
     };
   }
@@ -583,7 +616,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin phòng gym thành công.',
+      message: 'Gym information updated successfully.',
       data: existing,
     };
   }

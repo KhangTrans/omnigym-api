@@ -19,7 +19,7 @@ export class CloudinaryService {
     if (!cloudName || !apiKey || !apiSecret) {
       this.logger.error('Thiếu cấu hình biến môi trường CLOUDINARY trong .env');
       throw new BadRequestException(
-        'Dịch vụ lưu trữ hình ảnh Cloudinary chưa được cấu hình đầy đủ.',
+        'Cloudinary image service is not fully configured.',
       );
     }
 
@@ -29,7 +29,7 @@ export class CloudinaryService {
       const ext = mimeMatch ? mimeMatch[1].toLowerCase() : '';
       if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
         throw new BadRequestException(
-          'Định dạng ảnh không hợp lệ. Chỉ chấp nhận JPG, PNG hoặc WEBP.',
+          'Invalid image format. Only JPG, PNG, or WEBP are accepted.',
         );
       }
 
@@ -42,7 +42,7 @@ export class CloudinaryService {
       const maxSizeBytes = 5 * 1024 * 1024;
       if (approxSizeBytes > maxSizeBytes) {
         throw new BadRequestException(
-          'Dung lượng ảnh vượt quá giới hạn 5 MB cho phép.',
+          'Image size exceeds the maximum allowed limit of 5 MB.',
         );
       }
     }
@@ -77,7 +77,8 @@ export class CloudinaryService {
           `Cloudinary API trả về lỗi: ${JSON.stringify(result)}`,
         );
         throw new BadRequestException(
-          result?.error?.message || 'Tải ảnh lên máy chủ Cloudinary thất bại.',
+          result?.error?.message ||
+            'Failed to upload image to Cloudinary storage.',
         );
       }
 
@@ -91,7 +92,7 @@ export class CloudinaryService {
       }
       this.logger.error(`Lỗi khi gọi API Cloudinary: ${error.message}`);
       throw new BadRequestException(
-        error.message || 'Lỗi kết nối khi tải ảnh lên dịch vụ lưu trữ đám mây.',
+        error.message || 'Connection error uploading image to cloud storage.',
       );
     }
   }
@@ -113,7 +114,7 @@ export class CloudinaryService {
     if (!cloudName || !apiKey || !apiSecret) {
       this.logger.error('Thiếu cấu hình biến môi trường CLOUDINARY trong .env');
       throw new BadRequestException(
-        'Dịch vụ lưu trữ video Cloudinary chưa được cấu hình đầy đủ.',
+        'Cloudinary video service is not fully configured.',
       );
     }
 
@@ -129,7 +130,7 @@ export class CloudinaryService {
         const allowedVideoFormats = ['mp4', 'webm', 'mov', 'quicktime'];
         if (!allowedVideoFormats.includes(ext)) {
           throw new BadRequestException(
-            'Định dạng video không hợp lệ. Chỉ chấp nhận MP4, WEBM hoặc MOV.',
+            'Invalid video format. Only MP4, WEBM, or MOV are accepted.',
           );
         }
 
@@ -140,7 +141,7 @@ export class CloudinaryService {
         const approxSizeBytes = Math.ceil((base64Content.length * 3) / 4);
         if (approxSizeBytes > maxSizeBytes) {
           throw new BadRequestException(
-            'Dung lượng video vượt quá giới hạn 50 MB cho phép.',
+            'Video size exceeds the maximum allowed limit of 50 MB.',
           );
         }
       }
@@ -148,7 +149,7 @@ export class CloudinaryService {
     } else if (Buffer.isBuffer(fileData)) {
       if (fileData.length > maxSizeBytes) {
         throw new BadRequestException(
-          'Dung lượng video vượt quá giới hạn 50 MB cho phép.',
+          'Video size exceeds the maximum allowed limit of 50 MB.',
         );
       }
 
@@ -161,7 +162,7 @@ export class CloudinaryService {
         ];
         if (!allowedMimeTypes.includes(mimeType.toLowerCase())) {
           throw new BadRequestException(
-            'Định dạng video không hợp lệ. Chỉ chấp nhận MP4, WEBM hoặc MOV.',
+            'Invalid video format. Only MP4, WEBM, or MOV are accepted.',
           );
         }
       }
@@ -169,7 +170,7 @@ export class CloudinaryService {
       const determinedMime = mimeType || 'video/mp4';
       uploadPayload = `data:${determinedMime};base64,${fileData.toString('base64')}`;
     } else {
-      throw new BadRequestException('Dữ liệu video không hợp lệ.');
+      throw new BadRequestException('Invalid video data.');
     }
 
     const timestamp = Math.round(Date.now() / 1000);
@@ -203,7 +204,7 @@ export class CloudinaryService {
         );
         throw new BadRequestException(
           result?.error?.message ||
-            'Tải video lên máy chủ Cloudinary thất bại.',
+            'Failed to upload video to Cloudinary storage.',
         );
       }
 
@@ -217,8 +218,7 @@ export class CloudinaryService {
       }
       this.logger.error(`Lỗi khi gọi API Cloudinary Video: ${error.message}`);
       throw new BadRequestException(
-        error.message ||
-          'Lỗi kết nối khi tải video lên dịch vụ lưu trữ đám mây.',
+        error.message || 'Connection error uploading video to cloud storage.',
       );
     }
   }

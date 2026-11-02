@@ -9,7 +9,7 @@ hide circle
 class PackagesController <<Controller>> {
     −_packagesService: PackagesService
     --
-    ﹢getMembershipPackageDetail(id: string): Promise<MembershipPackageDetailResponseDto>
+    ﹢getMembershipPackageDetail(id: string): Promise<any>
 }
 
 ' --- SERVICES ---
@@ -17,7 +17,7 @@ class PackagesService <<Service>> {
     −_prisma: PrismaService
     −_logger: Logger
     --
-    ﹢getMembershipPackageDetail(id: string): Promise<MembershipPackageDetailResponseDto>
+    ﹢getMembershipPackageDetail(id: string): Promise<any>
 }
 
 ' --- REPOSITORIES ---
@@ -27,37 +27,8 @@ class PackageRepository <<Repository>> {
     ﹢findFirst(params: object): Promise<any>
 }
 
-' --- DTOs ---
-class MembershipPackageDetailResponseDto <<DTO>> {
-    ﹢id: string
-    ﹢name: string
-    ﹢type: package_type_enum
-    ﹢price: number
-    ﹢durationDays: number
-    ﹢totalSessions: number
-    ﹢isActive: boolean
-    ﹢description?: string
-    ﹢benefits?: string[]
-    ﹢facilityPrivileges?: string[]
-    ﹢soldCount: number
-    ﹢activeCount: number
-    ﹢createdAt: Date
-    ﹢updatedAt: Date
-}
-
-' --- ENUMS ---
-enum package_type_enum <<enumeration>> {
-    MEMBERSHIP
-    PT
-}
-
 ' --- RELATIONSHIPS ---
 PackagesController --> PackagesService
 PackagesService --> PackageRepository
-
-MembershipPackageDetailResponseDto --> package_type_enum
-
-PackagesController ..> MembershipPackageDetailResponseDto
-PackagesService ..> MembershipPackageDetailResponseDto
 
 @enduml

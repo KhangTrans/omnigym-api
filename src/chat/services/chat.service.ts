@@ -61,7 +61,7 @@ export class ChatService {
       return this.getTrainerConversations(userId);
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ Khách hàng và Huấn luyện viên mới có quyền truy cập cổng chat.',
+        'Privacy restriction: Only Members and Trainers can access the chat portal.',
       );
     }
   }
@@ -154,8 +154,12 @@ export class ChatService {
 
     // Sắp xếp các hội thoại có tin nhắn mới nhất lên đầu
     return conversations.sort((a, b) => {
-      const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-      const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+      const timeA = a.lastMessageTime
+        ? new Date(a.lastMessageTime).getTime()
+        : 0;
+      const timeB = b.lastMessageTime
+        ? new Date(b.lastMessageTime).getTime()
+        : 0;
       return timeB - timeA;
     });
   }
@@ -234,8 +238,12 @@ export class ChatService {
     }
 
     return conversations.sort((a, b) => {
-      const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-      const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+      const timeA = a.lastMessageTime
+        ? new Date(a.lastMessageTime).getTime()
+        : 0;
+      const timeB = b.lastMessageTime
+        ? new Date(b.lastMessageTime).getTime()
+        : 0;
       return timeB - timeA;
     });
   }
@@ -296,7 +304,7 @@ export class ChatService {
         include: { accounts: { select: { avatarUrl: true } } },
       });
       if (!trainer) {
-        throw new NotFoundException('Không tìm thấy huấn luyện viên tương ứng.');
+        throw new NotFoundException('Matching trainer not found.');
       }
       partnerInfo = {
         id: trainer.id,
@@ -312,7 +320,7 @@ export class ChatService {
         include: { accounts: { select: { avatarUrl: true } } },
       });
       if (!customer) {
-        throw new NotFoundException('Không tìm thấy học viên tương ứng.');
+        throw new NotFoundException('Member not found.');
       }
       partnerInfo = {
         id: customer.id,
@@ -323,7 +331,7 @@ export class ChatService {
       };
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ có người tham gia cuộc trò chuyện mới có quyền xem tin nhắn.',
+        'Privacy restriction: Only conversation participants have permission to view messages.',
       );
     }
 
@@ -389,7 +397,7 @@ export class ChatService {
 
     if (!content && !attachmentUrl) {
       throw new BadRequestException(
-        'Nội dung tin nhắn hoặc tệp đính kèm không được để trống.',
+        'Message content or attachment cannot be empty.',
       );
     }
 
@@ -406,7 +414,7 @@ export class ChatService {
         where: { id: trnId },
       });
       if (!trainerExists) {
-        throw new NotFoundException('Huấn luyện viên người nhận không tồn tại.');
+        throw new NotFoundException('Recipient Trainer does not exist.');
       }
     } else if (normalizedRole === 'TRAINER') {
       trnId = userId;
@@ -417,11 +425,11 @@ export class ChatService {
         where: { id: cusId },
       });
       if (!customerExists) {
-        throw new NotFoundException('Học viên người nhận không tồn tại.');
+        throw new NotFoundException('Recipient Member does not exist.');
       }
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ Khách hàng và Huấn luyện viên mới có quyền gửi tin nhắn.',
+        'Privacy restriction: Only Members and Trainers can send messages.',
       );
     }
 
@@ -476,7 +484,7 @@ export class ChatService {
       cusId = partnerId;
       senderToMark = sender_type_enum.CUSTOMER;
     } else {
-      throw new ForbiddenException('Không có quyền thực hiện.');
+      throw new ForbiddenException('Permission denied.');
     }
 
     const result = await this.prisma.message.updateMany({
@@ -497,7 +505,7 @@ export class ChatService {
    */
   async uploadAttachment(fileData: string, folder = 'omnigym/chat') {
     if (!fileData) {
-      throw new BadRequestException('Dữ liệu tệp đính kèm không hợp lệ.');
+      throw new BadRequestException('Invalid file attachment data.');
     }
 
     try {
@@ -506,7 +514,7 @@ export class ChatService {
     } catch (err: any) {
       this.logger.error(`Tải tệp đính kèm thất bại: ${err.message}`);
       throw new BadRequestException(
-        err.message || 'Không thể tải tệp tin lên máy chủ lưu trữ.',
+        err.message || 'Failed to upload file to storage server.',
       );
     }
   }

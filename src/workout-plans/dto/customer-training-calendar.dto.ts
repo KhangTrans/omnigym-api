@@ -13,7 +13,7 @@ export class CustomerTrainingCalendarQueryDto {
     example: '2026-10-12',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'startDate phải có định dạng YYYY-MM-DD' })
+  @IsDateString({}, { message: 'startDate must be in YYYY-MM-DD format.' })
   startDate?: string;
 
   @ApiPropertyOptional({
@@ -21,7 +21,7 @@ export class CustomerTrainingCalendarQueryDto {
     example: '2026-10-25',
   })
   @IsOptional()
-  @IsDateString({}, { message: 'endDate phải có định dạng YYYY-MM-DD' })
+  @IsDateString({}, { message: 'endDate must be in YYYY-MM-DD format.' })
   endDate?: string;
 
   @ApiPropertyOptional({

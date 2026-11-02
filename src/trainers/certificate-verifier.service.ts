@@ -66,7 +66,7 @@ export class CertificateVerifierService {
     imageBuffer: Buffer,
   ): Promise<PreCheckCertificateResponseDto> {
     if (!imageBuffer || imageBuffer.length === 0) {
-      throw new BadRequestException('Tệp ảnh không hợp lệ hoặc rỗng.');
+      throw new BadRequestException('Invalid or empty image file.');
     }
 
     // =========================================================================
@@ -89,7 +89,7 @@ export class CertificateVerifierService {
         `[Sharp] Không thể giải mã tệp ảnh: ${sharpErr.message}`,
       );
       throw new BadRequestException(
-        'Định dạng tệp không được hỗ trợ hoặc tệp ảnh bị hỏng.',
+        'Unsupported file format or damaged image file.',
       );
     }
 
@@ -136,9 +136,7 @@ export class CertificateVerifierService {
       colorVariance = sampledCount > 0 ? totalDiff / sampledCount : 0;
     } catch (colorErr: any) {
       this.logger.error(`[Sharp] Lỗi phân tích màu sắc: ${colorErr.message}`);
-      throw new BadRequestException(
-        'Không thể phân tích dữ liệu màu sắc của ảnh.',
-      );
+      throw new BadRequestException('Unable to analyze image color data.');
     }
 
     // Ngưỡng chênh lệch màu < 12.0 -> Ảnh là scan xám, photo đen trắng hoặc photocopy
@@ -171,7 +169,7 @@ export class CertificateVerifierService {
       this.initVisionClient();
       if (!this.visionClient) {
         throw new BadRequestException(
-          'Dịch vụ Google Cloud Vision chưa được khởi tạo. Vui lòng kiểm tra lại cấu hình thông tin xác thực.',
+          'Google Cloud Vision service is not initialized. Please verify credentials configuration.',
         );
       }
     }
@@ -188,7 +186,7 @@ export class CertificateVerifierService {
         `[Google Vision API] Lỗi nhận dạng văn bản: ${visionErr.message}`,
       );
       throw new BadRequestException(
-        `Không thể thực hiện OCR trên ảnh chứng chỉ: ${visionErr.message}`,
+        `Unable to perform OCR on certificate image: ${visionErr.message}`,
       );
     }
 
@@ -223,7 +221,7 @@ export class CertificateVerifierService {
       valid: true,
       flagCode: 'MANUAL_REVIEW_REQUIRED',
       ocrText,
-      message: 'Ảnh hợp lệ',
+      message: 'Valid image',
       metrics: {
         width,
         height,

@@ -26,13 +26,13 @@ import {
 import { plan_status_enum } from '@prisma/client';
 
 const DAY_LABELS: Record<number, string> = {
-  2: 'Thứ 2',
-  3: 'Thứ 3',
-  4: 'Thứ 4',
-  5: 'Thứ 5',
-  6: 'Thứ 6',
-  7: 'Thứ 7',
-  8: 'Chủ Nhật',
+  2: 'Monday',
+  3: 'Tuesday',
+  4: 'Wednesday',
+  5: 'Thursday',
+  6: 'Friday',
+  7: 'Saturday',
+  8: 'Sunday',
 };
 
 @Injectable()
@@ -110,7 +110,7 @@ export class TrainerAiPlanService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+      throw new NotFoundException('Member information not found.');
     }
 
     // 2. Tính toán tuổi và trích xuất chỉ số sinh trắc học
@@ -151,7 +151,7 @@ export class TrainerAiPlanService {
       const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
       return {
         dayOfWeek: d,
-        dayLabel: DAY_LABELS[d] || `Thứ ${d}`,
+        dayLabel: DAY_LABELS[d] || `Day ${d}`,
         timeRange: slots
           .map(
             (s) =>
@@ -191,7 +191,8 @@ export class TrainerAiPlanService {
     };
 
     // 3. Phân tích chấn thương và các vùng nguy cơ (Injury & Safety Guard)
-    const combinedNotes = `${customer.health_notes || ''} ${dto.customNotes || ''}`.toLowerCase();
+    const combinedNotes =
+      `${customer.health_notes || ''} ${dto.customNotes || ''}`.toLowerCase();
     const safetyCautions: string[] = [];
     const restrictedMuscleGroups = new Set<string>();
 
@@ -272,7 +273,7 @@ export class TrainerAiPlanService {
       customerAvailableDays.length > 0
         ? `
 === LỊCH RẢNH THỰC TẾ CỦA HỌC VIÊN ===
-- Học viên CHỈ CÓ THỂ ĐẾN TẬP vào các ngày: ${customerAvailableDays.map((d) => DAY_LABELS[d] || `Thứ ${d}`).join(', ')}.
+- Học viên CHỈ CÓ THỂ ĐẾN TẬP vào các ngày: ${customerAvailableDays.map((d) => DAY_LABELS[d] || `Day ${d}`).join(', ')}.
 - YÊU CẦU BẮT BUỘC: Bạn PHẢI thiết kế các buổi tập (schedule) phân bổ chính xác vào đúng các ngày này (dayOfWeek bắt buộc phải là một trong các số: [${customerAvailableDays.join(', ')}]). Tuyệt đối không được xếp vào các thứ mà học viên không rảnh!
 `
         : `
@@ -386,7 +387,9 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           const parsed = JSON.parse(geminiResponse.text);
           if (parsed && parsed.schedule && Array.isArray(parsed.schedule)) {
             aiGeneratedResult = parsed;
-            this.logger.log('✅ Google Gemini AI đã phân tích và sinh giáo án thành công!');
+            this.logger.log(
+              '✅ Google Gemini AI đã phân tích và sinh giáo án thành công!',
+            );
           }
         }
       } catch (geminiError: any) {
@@ -433,61 +436,64 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         };
       });
 
-      const enrichedSchedule: SuggestedDayScheduleDto[] = scheduleToEnrich.map((day) => ({
-        ...day,
-        exercises: (day.exercises || []).map((ex) => {
-          const matched =
-            availableExercises.find(
-              (e) =>
-                e.id === ex.exerciseId ||
-                e.name.toLowerCase().trim() ===
-                  (ex.exerciseName || '').toLowerCase().trim(),
-            ) ||
-            availableExercises.find(
-              (e) =>
-                (ex.exerciseName || '')
-                  .toLowerCase()
-                  .includes(e.name.toLowerCase()) ||
-                e.name
-                  .toLowerCase()
-                  .includes((ex.exerciseName || '').toLowerCase()),
-            ) ||
-            availableExercises.find(
-              (e) =>
-                (e.muscle_group || '').toLowerCase() ===
-                (ex.muscleGroup || '').toLowerCase(),
-            );
+      const enrichedSchedule: SuggestedDayScheduleDto[] = scheduleToEnrich.map(
+        (day) => ({
+          ...day,
+          exercises: (day.exercises || []).map((ex) => {
+            const matched =
+              availableExercises.find(
+                (e) =>
+                  e.id === ex.exerciseId ||
+                  e.name.toLowerCase().trim() ===
+                    (ex.exerciseName || '').toLowerCase().trim(),
+              ) ||
+              availableExercises.find(
+                (e) =>
+                  (ex.exerciseName || '')
+                    .toLowerCase()
+                    .includes(e.name.toLowerCase()) ||
+                  e.name
+                    .toLowerCase()
+                    .includes((ex.exerciseName || '').toLowerCase()),
+              ) ||
+              availableExercises.find(
+                (e) =>
+                  (e.muscle_group || '').toLowerCase() ===
+                  (ex.muscleGroup || '').toLowerCase(),
+              );
 
-          const setsCount = ex.targetSets || 4;
-          const baseWeight = ex.targetWeightKg || 0;
-          const finalSetDetails =
-            ex.setDetails &&
-            Array.isArray(ex.setDetails) &&
-            ex.setDetails.length > 0
-              ? ex.setDetails
-              : this.generateProgressiveSets(
-                  setsCount,
-                  ex.targetReps || '10-12',
-                  baseWeight,
-                  matched?.muscle_group || ex.muscleGroup || '',
-                  restrictedMuscleGroups,
-                );
+            const setsCount = ex.targetSets || 4;
+            const baseWeight = ex.targetWeightKg || 0;
+            const finalSetDetails =
+              ex.setDetails &&
+              Array.isArray(ex.setDetails) &&
+              ex.setDetails.length > 0
+                ? ex.setDetails
+                : this.generateProgressiveSets(
+                    setsCount,
+                    ex.targetReps || '10-12',
+                    baseWeight,
+                    matched?.muscle_group || ex.muscleGroup || '',
+                    restrictedMuscleGroups,
+                  );
 
-          return {
-            ...ex,
-            exerciseId: matched ? matched.id : ex.exerciseId,
-            exerciseName: matched ? matched.name : ex.exerciseName,
-            muscleGroup: matched ? matched.muscle_group : ex.muscleGroup,
-            videoUrl: matched?.videoUrl || undefined,
-            instruction: matched?.instruction || undefined,
-            setDetails: finalSetDetails,
-          };
+            return {
+              ...ex,
+              exerciseId: matched ? matched.id : ex.exerciseId,
+              exerciseName: matched ? matched.name : ex.exerciseName,
+              muscleGroup: matched ? matched.muscle_group : ex.muscleGroup,
+              videoUrl: matched?.videoUrl || undefined,
+              instruction: matched?.instruction || undefined,
+              setDetails: finalSetDetails,
+            };
+          }),
         }),
-      }));
+      );
 
       return {
         success: true,
-        message: 'Google Gemini AI đã phân tích hồ sơ và đề xuất giáo án tối ưu thành công.',
+        message:
+          'Google Gemini AI analyzed profile and suggested optimal workout plan successfully.',
         customerSummary: biometricSummary,
         aiInsights: {
           strategy: aiGeneratedResult.strategy,
@@ -495,7 +501,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
             aiGeneratedResult.estimatedCaloriesBurnPerSession || 350,
           recoveryAdvice: aiGeneratedResult.recoveryAdvice,
           safetyCautions:
-            aiGeneratedResult.safetyCautions && aiGeneratedResult.safetyCautions.length > 0
+            aiGeneratedResult.safetyCautions &&
+            aiGeneratedResult.safetyCautions.length > 0
               ? aiGeneratedResult.safetyCautions
               : safetyCautions,
         },
@@ -595,7 +602,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
     return {
       success: true,
-      message: 'AI đã phân tích và đề xuất khung giáo án tối ưu thành công.',
+      message:
+        'AI analyzed and generated optimal workout plan framework successfully.',
       customerSummary: biometricSummary,
       aiInsights,
       suggestedPlan,
@@ -619,7 +627,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       where: { id: customerId },
     });
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+      throw new NotFoundException('Member information not found.');
     }
 
     const trainer = await this.prisma.trainer.findUnique({
@@ -627,7 +635,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
     });
     if (!trainer) {
       throw new ForbiddenException(
-        'Chỉ Huấn luyện viên mới có quyền lưu giáo án cho học viên.',
+        'Only trainers have permission to save workout plans for members.',
       );
     }
 
@@ -706,7 +714,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         }
       }
 
-      return { planId: plan.id, status: plan.status, totalCount: exerciseCount };
+      return {
+        planId: plan.id,
+        status: plan.status,
+        totalCount: exerciseCount,
+      };
     });
 
     return {
@@ -828,7 +840,12 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d1,
         dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`} (Buổi 1): Toàn Thân Sức Mạnh A (Full Body A)`,
         exercises: this.buildDayExercises(
-          [chestExercises[0], backExercises[0], legExercises[0], coreExercises[0]],
+          [
+            chestExercises[0],
+            backExercises[0],
+            legExercises[0],
+            coreExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -861,7 +878,12 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d1,
         dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`} (Buổi 1): Đẩy Thân Trên (Push Day - Ngực & Vai & Tay sau)`,
         exercises: this.buildDayExercises(
-          [chestExercises[0], chestExercises[1] || chestExercises[0], shoulderExercises[0], armExercises[0]],
+          [
+            chestExercises[0],
+            chestExercises[1] || chestExercises[0],
+            shoulderExercises[0],
+            armExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -873,7 +895,12 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d2,
         dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`} (Buổi 2): Kéo Thân Trên (Pull Day - Lưng & Tay trước)`,
         exercises: this.buildDayExercises(
-          [backExercises[0], backExercises[1] || backExercises[0], armExercises[1] || armExercises[0], coreExercises[0]],
+          [
+            backExercises[0],
+            backExercises[1] || backExercises[0],
+            armExercises[1] || armExercises[0],
+            coreExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -885,7 +912,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d3,
         dayTitle: `${DAY_LABELS[d3] || `Thứ ${d3}`} (Buổi 3): Thân Dưới & Cơ Lõi (Legs & Core Day)`,
         exercises: this.buildDayExercises(
-          [legExercises[0], legExercises[1] || legExercises[0], coreExercises[0]],
+          [
+            legExercises[0],
+            legExercises[1] || legExercises[0],
+            coreExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -903,7 +934,12 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d1,
         dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`} (Buổi 1): Thân Trên Cường Độ Cao (Upper Body Power)`,
         exercises: this.buildDayExercises(
-          [chestExercises[0], backExercises[0], shoulderExercises[0], armExercises[0]],
+          [
+            chestExercises[0],
+            backExercises[0],
+            shoulderExercises[0],
+            armExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -915,7 +951,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d2,
         dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`} (Buổi 2): Thân Dưới & Cơ Đùi (Lower Body Focus)`,
         exercises: this.buildDayExercises(
-          [legExercises[0], legExercises[1] || legExercises[0], coreExercises[0]],
+          [
+            legExercises[0],
+            legExercises[1] || legExercises[0],
+            coreExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -944,7 +984,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         dayOfWeek: d4,
         dayTitle: `${DAY_LABELS[d4] || `Thứ ${d4}`} (Buổi 4): Thân Dưới & Sức Bền Cơ Lõi (Lower Body & Core Endurance)`,
         exercises: this.buildDayExercises(
-          [legExercises[0], coreExercises[0], coreExercises[1] || coreExercises[0]],
+          [
+            legExercises[0],
+            coreExercises[0],
+            coreExercises[1] || coreExercises[0],
+          ],
           targetSets,
           targetReps,
           restSeconds,
@@ -975,7 +1019,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           dayOfWeek: d6,
           dayTitle: `${DAY_LABELS[d6] || `Thứ ${d6}`} (Buổi 6): Kéo Giãn Phục Hồi & Cơ Lõi (Active Recovery & Mobility)`,
           exercises: this.buildDayExercises(
-            [coreExercises[0], coreExercises[1] || coreExercises[0], legExercises[0]],
+            [
+              coreExercises[0],
+              coreExercises[1] || coreExercises[0],
+              legExercises[0],
+            ],
             3,
             '12-15',
             45,
@@ -1017,7 +1065,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin học viên.');
+      throw new NotFoundException('Member information not found.');
     }
 
     const latestMetric = customer.bodyMetrics?.[0];
@@ -1052,7 +1100,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
       return {
         dayOfWeek: d,
-        dayLabel: DAY_LABELS[d] || `Thứ ${d}`,
+        dayLabel: DAY_LABELS[d] || `Day ${d}`,
         timeRange: slots
           .map(
             (s) =>
@@ -1403,7 +1451,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         if (restricted.has('HEAVY_KNEE') && isLegExercise) {
           actualWeight = Math.max(10, Math.round(weight * 0.4));
           actualRest = rest + 30;
-          notes = '⚠️ Điều chỉnh: Giảm tạ an toàn do tiền sử khớp gối, tập trung cảm nhận cơ.';
+          notes =
+            '⚠️ Điều chỉnh: Giảm tạ an toàn do tiền sử khớp gối, tập trung cảm nhận cơ.';
         }
 
         const setDetails = this.generateProgressiveSets(

@@ -34,7 +34,9 @@ export class CustomerProfileDto {
   @ApiPropertyOptional({ example: '2026-09-24T10:30:00.000Z', nullable: true })
   lastSession: string | null;
 
-  @ApiPropertyOptional({ description: 'Dữ liệu khảo sát thể trạng ban đầu nếu có' })
+  @ApiPropertyOptional({
+    description: 'Dữ liệu khảo sát thể trạng ban đầu nếu có',
+  })
   assessment?: any;
 
   @ApiPropertyOptional({ description: 'Dữ liệu khảo sát sức khỏe & thói quen dinh dưỡng' })
