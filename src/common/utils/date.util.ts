@@ -129,3 +129,36 @@ export function getTodayGymDate(): Date {
     .map(Number);
   return new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
 }
+
+/**
+ * Định dạng ngày hiển thị theo múi giờ phòng gym (Asia/Ho_Chi_Minh).
+ */
+export function formatGymDate(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(d);
+}
+
+/**
+ * Định dạng giờ hiển thị theo múi giờ phòng gym (Asia/Ho_Chi_Minh).
+ */
+export function formatGymTime(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(d);
+}
+
+/**
+ * Định dạng ngày và giờ theo múi giờ phòng gym (Asia/Ho_Chi_Minh).
+ */
+export function formatGymDateTime(date: Date | string): string {
+  return `${formatGymDate(date)} ${formatGymTime(date)}`;
+}
