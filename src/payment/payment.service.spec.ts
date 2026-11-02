@@ -543,7 +543,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
       expect(mockPrismaService.paymentTransaction.update).toHaveBeenCalledWith({
         where: { pay_id: 'tx-expired-1' },
         data: expect.objectContaining({
-          refund_reason: expect.stringContaining('BR-030'),
+          refund_reason: expect.stringContaining('15-minute expiration'),
         }),
       });
       expect(mockPrismaService.customer_packages.update).toHaveBeenCalledWith({

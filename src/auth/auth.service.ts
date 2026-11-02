@@ -188,7 +188,7 @@ export class AuthService {
       (this.redisService.exists ? await this.redisService.exists(lockKey) : false);
     if (isLocked) {
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị tạm khóa 30 phút do nhập sai mật khẩu 5 lần liên tiếp (BR-005). Vui lòng thử lại sau hoặc đặt lại mật khẩu.',
+        'Your account has been temporarily locked for 30 minutes due to 5 consecutive failed login attempts. Please try again later or reset your password.',
       );
     }
 
@@ -209,10 +209,10 @@ export class AuthService {
         await this.redisService.set(lockKey, 'LOCKED', 1800);
         await this.redisService.del(failedAttemptsKey);
         this.logger.warn(
-          `[BR-005] Tài khoản ${account.email} (${account.id}) đã bị tạm khóa 30 phút do nhập sai mật khẩu liên tiếp 5 lần.`,
+          `[BR-005] Account ${account.email} (${account.id}) locked for 30 minutes due to 5 consecutive failed login attempts.`,
         );
         throw new UnauthorizedException(
-          'Tài khoản của bạn đã bị tạm khóa 30 phút do nhập sai mật khẩu 5 lần liên tiếp (BR-005). Vui lòng thử lại sau hoặc đặt lại mật khẩu.',
+          'Your account has been temporarily locked for 30 minutes due to 5 consecutive failed login attempts. Please try again later or reset your password.',
         );
       } else {
         // Lưu số lần sai với thời hạn 30 phút (1800 giây)
@@ -673,7 +673,7 @@ export class AuthService {
 
     return {
       message:
-        'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
+        'An OTP verification code has been sent to your email. Please check your inbox (and spam folder).',
       email: normalizedEmail,
     };
   }
@@ -769,7 +769,7 @@ export class AuthService {
 
     return {
       message:
-        'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.',
+        'Account registered successfully! You can now sign in.',
       email: normalizedEmail,
     };
   }
@@ -831,7 +831,7 @@ export class AuthService {
 
     return {
       message:
-        'Mã xác thực OTP đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
+        'A password reset OTP verification code has been sent to your email. Please check your inbox (and spam folder).',
       email: normalizedEmail,
     };
   }
@@ -886,7 +886,7 @@ export class AuthService {
     );
     if (isSameAsCurrent) {
       throw new BadRequestException(
-        'Mật khẩu mới không được trùng với mật khẩu hiện tại (BR-008).',
+        'New password cannot be the same as the current password.',
       );
     }
 
@@ -902,7 +902,7 @@ export class AuthService {
       );
       if (isHistoricalMatch) {
         throw new BadRequestException(
-          'Mật khẩu mới không được trùng với bất kỳ mật khẩu nào trong 3 lần thay đổi gần nhất (BR-008).',
+          'New password cannot match any of your last 3 passwords.',
         );
       }
     }
@@ -942,7 +942,7 @@ export class AuthService {
 
     return {
       message:
-        'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.',
+        'Password reset successfully! You can now sign in with your new password.',
     };
   }
 
@@ -997,7 +997,7 @@ export class AuthService {
     );
     if (isSameAsCurrent) {
       throw new BadRequestException(
-        'Mật khẩu mới không được trùng với mật khẩu hiện tại (BR-008).',
+        'New password cannot be the same as the current password.',
       );
     }
 
@@ -1013,7 +1013,7 @@ export class AuthService {
       );
       if (isHistoricalMatch) {
         throw new BadRequestException(
-          'Mật khẩu mới không được trùng với bất kỳ mật khẩu nào trong 3 lần thay đổi gần nhất (BR-008).',
+          'New password cannot match any of your last 3 passwords.',
         );
       }
     }

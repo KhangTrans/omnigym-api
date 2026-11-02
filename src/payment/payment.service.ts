@@ -139,11 +139,11 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           try {
             await this.payos.paymentRequests.cancel(
               orderCode,
-              'Tự động hủy do quá hạn thanh toán 15 phút (BR-030)',
+              'Payment automatically cancelled due to 15-minute expiration',
             );
           } catch (payosErr: any) {
             this.logger.warn(
-              `[BR-030] Không thể hủy đơn ${orderCode} trên PayOS: ${payosErr?.message}`,
+              `[Auto-Cancel] Failed to cancel order ${orderCode} on PayOS: ${payosErr?.message}`,
             );
           }
         }
@@ -154,7 +154,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             where: { pay_id: tx.pay_id },
             data: {
               refund_reason:
-                'Tự động hủy đơn hàng thanh toán quá hạn 15 phút (BR-030)',
+                'Payment automatically cancelled due to 15-minute expiration',
             },
           }),
           this.prisma.customer_packages.update({
@@ -875,10 +875,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
                   isOver15Mins
                 ) {
                   const cancelReason = isOver15Mins
-                    ? 'Tự động hủy đơn hàng thanh toán quá hạn 15 phút (BR-030)'
+                    ? 'Payment automatically cancelled due to 15-minute expiration'
                     : paymentInfo.status === 'EXPIRED'
-                      ? 'Link thanh toán PayOS đã hết hạn (BR-030)'
-                      : 'Khách hàng hủy trên cổng PayOS';
+                      ? 'Payment link expired'
+                      : 'Customer cancelled on payment gateway';
 
                   await this.prisma.$transaction([
                     this.prisma.paymentTransaction.update({
