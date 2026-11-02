@@ -72,9 +72,12 @@ export class PrismaService
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT false;
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'TEMPLATE';
         ALTER TABLE workout_plan_details ADD COLUMN IF NOT EXISTS set_details JSONB;
+        ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+        ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS verify_method VARCHAR(50) DEFAULT 'QR_CODE';
+        ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completion_requested_at TIMESTAMPTZ;
       `);
-    } catch (error) {
-      this.logger.error(`❌ Failed to connect to database: ${error.message}`);
+    } catch (error: any) {
+      this.logger.error(`Failed to connect to database: ${error?.message || error}`);
       throw error;
     }
   }

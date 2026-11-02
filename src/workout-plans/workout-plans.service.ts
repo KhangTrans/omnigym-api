@@ -33,6 +33,13 @@ import {
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
 import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
+import { InitiateSessionCompletionResponseDto } from './dto/initiate-session-completion.dto';
+import { RedisService } from '../redis/redis.service';
+import {
+  SESSION_VERIFY_TTL_SECONDS,
+  SESSION_MAX_VERIFY_HOURS,
+  SESSION_VERIFY_KEY_PREFIX,
+} from '../common/constants/workout-session.constant';
 import * as crypto from 'crypto';
 import {
   CustomerTrainingCalendarQueryDto,
@@ -40,7 +47,12 @@ import {
 } from './dto/customer-training-calendar.dto';
 import { STANDARD_SLOTS } from '../customer-availabilities/customer-availabilities.service';
 import { parsePagination } from '../common/dto/pagination-query.dto';
-import { getMondayOfWeek, getStartOfDay } from '../common/utils/date.util';
+import {
+  getMondayOfWeek,
+  getStartOfDay,
+  formatGymDate,
+  formatGymTime,
+} from '../common/utils/date.util';
 
 const DAY_LABELS: Record<number, string> = {
   2: 'Monday',
@@ -56,7 +68,22 @@ const DAY_LABELS: Record<number, string> = {
 export class WorkoutPlansService {
   private readonly logger = new Logger(WorkoutPlansService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  // In-memory fallback verification cache if Redis is not configured in local environment
+  private readonly localVerifyCache = new Map<
+    string,
+    {
+      otp: string;
+      sessionId: string;
+      trainerId: string;
+      customerId: string;
+      expiresAt: number;
+    }
+  >();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redisService: RedisService,
+  ) {}
 
   /**
    * UC-41.1: Xem danh sách giáo án của Huấn luyện viên
@@ -3019,5 +3046,190 @@ export class WorkoutPlansService {
         startDate,
       },
     };
+  }
+
+  /**
+   * UC-40.3: Initiate Session Completion Verification (Trainer)
+   * Trainer initiates workout session completion.
+   * Generates a 6-digit OTP and dynamic QR payload with a 10-minute TTL (BR-041).
+   * Records completion_requested_at for the 24-hour auto-close policy (BR-103).
+   */
+  async initiateSessionCompletion(
+    sessionId: string,
+    trainerId: string,
+  ): Promise<InitiateSessionCompletionResponseDto> {
+    // 1. Resolve trainer profile
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerId },
+      select: { id: true, fullName: true },
+    });
+
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { id: trainerId },
+        select: { id: true, fullName: true },
+      });
+    }
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    // 2. Fetch target workout session
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: { id: true, fullName: true },
+        },
+        workout_plans: {
+          select: { id: true, plan_name: true },
+        },
+        customer_packages: {
+          select: { cpkg_id: true, remaining_sessions: true, status: true },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 3. Ownership boundary verification
+    if (session.trn_id !== trainer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to verify a workout session assigned to another trainer.',
+      );
+    }
+
+    // 4. Session status checks per BR-107
+    if (session.status === session_status_enum.COMPLETED) {
+      throw new BadRequestException(
+        'This workout session has already been completed.',
+      );
+    }
+
+    if (
+      session.status === session_status_enum.CANCELLED ||
+      session.status === session_status_enum.RESCHEDULED
+    ) {
+      throw new BadRequestException(
+        'Cannot verify a workout session that has been cancelled or rescheduled.',
+      );
+    }
+
+    // 5. Time window validation: cannot verify before start time, and cannot verify after 48-hour deadline (BR-111)
+    const now = new Date();
+    if (now < session.startTime) {
+      throw new BadRequestException(
+        'Cannot verify a workout session before its scheduled start time.',
+      );
+    }
+
+    const sessionEndTime = new Date(session.endTime);
+    const hoursSinceEnd =
+      (now.getTime() - sessionEndTime.getTime()) / (1000 * 60 * 60);
+
+    if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
+      throw new BadRequestException(
+        'Session verification deadline has expired (maximum 48 hours). Please contact gym management for manual audit.',
+      );
+    }
+
+    // 6. Quota validation: package must have remaining sessions
+    if (
+      session.customer_packages &&
+      session.customer_packages.remaining_sessions <= 0
+    ) {
+      throw new BadRequestException(
+        'The member personal training package has no remaining sessions available.',
+      );
+    }
+
+    // 7. Generate cryptographically secure 6-digit OTP
+    const otp = crypto.randomInt(100000, 999999).toString();
+    const qrPayload = `OMNIGYM_VERIFY:${session.sess_id}:${otp}`;
+    const cacheKey = `${SESSION_VERIFY_KEY_PREFIX}${session.sess_id}`;
+
+    const cachePayload = {
+      otp,
+      sessionId: session.sess_id,
+      trainerId: trainer.id,
+      customerId: session.cus_id,
+      createdAt: now.getTime(),
+    };
+
+    // Store in Upstash Redis (TTL: 600 seconds)
+    await this.redisService.set(
+      cacheKey,
+      cachePayload,
+      SESSION_VERIFY_TTL_SECONDS,
+    );
+
+    // Fallback in-memory map
+    this.localVerifyCache.set(cacheKey, {
+      ...cachePayload,
+      expiresAt: now.getTime() + SESSION_VERIFY_TTL_SECONDS * 1000,
+    });
+
+    // 8. Update completion_requested_at in database (BR-103 24h baseline)
+    await this.prisma.workoutSession.update({
+      where: { sess_id: session.sess_id },
+      data: {
+        completion_requested_at: now,
+      },
+    });
+
+    // 9. Dispatch automated notification message to customer
+    const sessionDateFormatted = formatGymDate(session.startTime);
+    const sessionTimeFormatted = formatGymTime(session.startTime);
+
+    const notifMessage = `Your trainer has requested session completion verification for your workout on ${sessionDateFormatted} at ${sessionTimeFormatted}. Please scan the QR code or enter OTP: ${otp} within 10 minutes to verify attendance, or the session will automatically complete in 24 hours.`;
+
+    await this.prisma.message
+      .create({
+        data: {
+          cus_id: session.cus_id,
+          trn_id: trainer.id,
+          sender_type: sender_type_enum.TRAINER,
+          content: notifMessage,
+          isRead: false,
+        },
+      })
+      .catch((err) => {
+        this.logger.warn(
+          `Failed to create notification message: ${err.message}`,
+        );
+      });
+
+    this.logger.log(
+      `[UC-40.3] Trainer ${trainer.id} initiated completion for session ${session.sess_id} with OTP ${otp}`,
+    );
+
+    return {
+      sessionId: session.sess_id,
+      otp,
+      qrPayload,
+      expiresInSeconds: SESSION_VERIFY_TTL_SECONDS,
+      customerName: session.customers?.fullName || 'Member',
+      planName: session.workout_plans?.plan_name || 'Personal Training Session',
+      startTime: session.startTime.toISOString(),
+      endTime: session.endTime.toISOString(),
+    };
+  }
+
+  /**
+   * Helper to retrieve active session verification data from Redis or in-memory fallback
+   */
+  async getSessionVerificationData(sessionId: string) {
+    const key = `${SESSION_VERIFY_KEY_PREFIX}${sessionId}`;
+    const redisData = await this.redisService.get<any>(key);
+    if (redisData) return redisData;
+
+    const localData = this.localVerifyCache.get(key);
+    if (localData && Date.now() < localData.expiresAt) {
+      return localData;
+    }
+    return null;
   }
 }
