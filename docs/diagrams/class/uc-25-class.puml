@@ -1,0 +1,78 @@
+@startuml uc_25_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class CustomerScheduleModal {
+    - modalSession: CustomerScheduleSessionDto
+    - rescheduleDate: string
+    - rescheduleTime: string
+    - rescheduleReason: string
+    - isSubmittingReschedule: boolean
+    - rescheduleError: string
+    + handleOpenRescheduleModal(session: CustomerScheduleSessionDto): void
+    + handleSubmitReschedule(e: FormEvent): Promise<void>
+    + handleCloseModal(): void
+}
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    - _workoutPlansService: WorkoutPlansService
+    + requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    - _workoutPlanRepository: WorkoutPlanRepository
+    - _logger: Logger
+    + requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findSessionAndCustomer(sessionId: string, userId: string): Promise<any>
+    + updateSessionReschedule(sessionId: string, proposedStart: Date, reason: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RequestRescheduleDto <<DTO>> {
+    + proposedStartTime: string
+    + reason: string
+    + validate(): boolean
+}
+
+class RequestRescheduleResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: RequestRescheduleDataDto
+}
+
+class RequestRescheduleDataDto <<DTO>> {
+    + sessionId: string
+    + currentStartTime: string
+    + proposedStartTime: string
+    + reason: string
+    + status: string
+    + trainerName: string
+    + requestedAt: string
+}
+
+' --- RELATIONSHIPS ---
+CustomerScheduleModal ..> WorkoutPlansController
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> RequestRescheduleDto
+WorkoutPlansController ..> RequestRescheduleResponseDto
+WorkoutPlansService ..> RequestRescheduleDto
+WorkoutPlansService ..> RequestRescheduleResponseDto
+
+RequestRescheduleResponseDto *-- RequestRescheduleDataDto
+
+@enduml
