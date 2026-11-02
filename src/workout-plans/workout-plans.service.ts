@@ -36,7 +36,14 @@ import {
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
 import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
-import { InitiateSessionCompletionResponseDto } from './dto/initiate-session-completion.dto';
+import {
+  InitiateSessionCompletionResponseDto,
+  SessionCompletionStatusResponseDto,
+} from './dto/initiate-session-completion.dto';
+import {
+  VerifySessionCompletionDto,
+  VerifySessionCompletionResponseDto,
+} from './dto/verify-session-completion.dto';
 import { RedisService } from '../redis/redis.service';
 import {
   SESSION_VERIFY_TTL_SECONDS,
@@ -1153,6 +1160,11 @@ export class WorkoutPlansService {
         trainerName: s.trainers.fullName,
         exercisesCount: exercises.length,
         exercises,
+        completionRequestedAt: s.completion_requested_at
+          ? s.completion_requested_at.toISOString()
+          : null,
+        completedAt: s.completed_at ? s.completed_at.toISOString() : null,
+        verifyMethod: s.verify_method || null,
       };
     });
 
@@ -1515,6 +1527,11 @@ export class WorkoutPlansService {
         hoursUntilStart: Math.round(diffHours * 10) / 10,
         rescheduleTime: s.reschedule_time ? s.reschedule_time.toISOString() : null,
         rescheduleReason: s.reschedule_reason || null,
+        completionRequestedAt: s.completion_requested_at
+          ? s.completion_requested_at.toISOString()
+          : null,
+        completedAt: s.completed_at ? s.completed_at.toISOString() : null,
+        verifyMethod: s.verify_method || null,
       };
     });
 
@@ -3236,6 +3253,300 @@ export class WorkoutPlansService {
       return localData;
     }
     return null;
+  }
+
+  /**
+   * UC-32: Customer Verify & Finish Session
+   * Customer mutually confirms session completion via 6-digit OTP or scanned QR payload (BR-041).
+   * Atomically transitions session to COMPLETED status and decrements 1 session from PT package balance.
+   */
+  async verifySessionCompletion(
+    sessionId: string,
+    customerId: string,
+    dto: VerifySessionCompletionDto,
+  ): Promise<VerifySessionCompletionResponseDto> {
+    // 1. Parse submitted verification OTP
+    let submittedOtp = dto.otp?.trim();
+    if (!submittedOtp && dto.qrPayload) {
+      const match = dto.qrPayload.trim().match(/^OMNIGYM_VERIFY:([^:]+):(\d{6})$/);
+      if (match) {
+        const qrSessionId = match[1];
+        if (qrSessionId !== sessionId) {
+          throw new BadRequestException(
+            'QR code does not correspond to this workout session.',
+          );
+        }
+        submittedOtp = match[2];
+      } else {
+        throw new BadRequestException(
+          'Invalid QR code format for session verification.',
+        );
+      }
+    }
+
+    if (!submittedOtp) {
+      throw new BadRequestException(
+        'Verification OTP or QR code payload is required.',
+      );
+    }
+
+    // 2. Resolve Customer profile
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { id: true, fullName: true },
+    });
+
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: customerId } },
+        select: { id: true, fullName: true },
+      });
+    }
+
+    if (!customer) {
+      throw new NotFoundException('Member profile not found in the system.');
+    }
+
+    // 3. Fetch workout session with relations
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            total_sessions: true,
+            status: true,
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 4. Ownership verification
+    if (session.cus_id !== customer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to verify a workout session belonging to another member.',
+      );
+    }
+
+    // 5. Session status verification
+    if (session.status === session_status_enum.COMPLETED) {
+      throw new BadRequestException(
+        'This workout session has already been completed.',
+      );
+    }
+
+    if (
+      session.status === session_status_enum.CANCELLED ||
+      session.status === session_status_enum.RESCHEDULED
+    ) {
+      throw new BadRequestException(
+        'Cannot verify a workout session that has been cancelled or rescheduled.',
+      );
+    }
+
+    // 6. Time window validation: cannot verify before session start time, and cannot exceed 48h limit (BR-111)
+    const now = new Date();
+    if (now < session.startTime) {
+      throw new BadRequestException(
+        'Cannot verify a workout session before its scheduled start time.',
+      );
+    }
+
+    const sessionEndTime = new Date(session.endTime);
+    const hoursSinceEnd =
+      (now.getTime() - sessionEndTime.getTime()) / (1000 * 60 * 60);
+
+    if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
+      throw new BadRequestException(
+        'Session verification deadline has expired (maximum 48 hours). Please contact gym support for manual audit.',
+      );
+    }
+
+    // 7. Quota verification: package must have remaining sessions
+    if (
+      !session.customer_packages ||
+      session.customer_packages.remaining_sessions <= 0
+    ) {
+      throw new BadRequestException(
+        'The member personal training package has no remaining sessions available.',
+      );
+    }
+
+    // 8. Token verification against Upstash Redis / In-memory cache (BR-041)
+    const verifyData = await this.getSessionVerificationData(session.sess_id);
+    if (!verifyData) {
+      throw new BadRequestException(
+        'Session verification code has expired or was not initiated by your trainer. Please ask your trainer to generate a new verification code.',
+      );
+    }
+
+    if (verifyData.otp !== submittedOtp) {
+      throw new BadRequestException(
+        'Invalid verification OTP code. Please check and try again.',
+      );
+    }
+
+    // 9. Execute atomic database transaction
+    const verifyMethod = dto.qrPayload ? 'QR_SCAN' : 'OTP';
+
+    const [updatedSession, updatedPackage] = await this.prisma.$transaction(
+      async (tx) => {
+        // 1. Mark session as COMPLETED
+        const updSession = await tx.workoutSession.update({
+          where: { sess_id: session.sess_id },
+          data: {
+            status: session_status_enum.COMPLETED,
+            completed_at: now,
+            verify_method: verifyMethod,
+          },
+        });
+
+        // 2. Decrement remaining sessions in package
+        const updPkg = await tx.customer_packages.update({
+          where: { cpkg_id: session.cpkg_id },
+          data: {
+            remaining_sessions: { decrement: 1 },
+          },
+          select: {
+            remaining_sessions: true,
+            total_sessions: true,
+          },
+        });
+
+        // 3. Dispatch automated completion notification to Trainer
+        const sessionDateFormatted = formatGymDate(session.startTime);
+        const sessionTimeFormatted = formatGymTime(session.startTime);
+        const trainerNotif = `Member ${customer.fullName} has verified and completed the workout session on ${sessionDateFormatted} at ${sessionTimeFormatted}.`;
+
+        await tx.message
+          .create({
+            data: {
+              cus_id: customer.id,
+              trn_id: session.trn_id,
+              sender_type: sender_type_enum.CUSTOMER,
+              content: trainerNotif,
+              isRead: false,
+            },
+          })
+          .catch((err) => {
+            this.logger.warn(
+              `Failed to dispatch trainer completion notification: ${err.message}`,
+            );
+          });
+
+        return [updSession, updPkg];
+      },
+    );
+
+    // 10. Clean up verification token from cache
+    const cacheKey = `${SESSION_VERIFY_KEY_PREFIX}${session.sess_id}`;
+    await this.redisService.del(cacheKey);
+    this.localVerifyCache.delete(cacheKey);
+
+    this.logger.log(
+      `[UC-32] Member ${customer.id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
+    );
+
+    return {
+      sessionId: session.sess_id,
+      status: updatedSession.status,
+      completedAt: (updatedSession.completed_at || now).toISOString(),
+      verifyMethod,
+      remainingSessions: updatedPackage.remaining_sessions,
+      totalSessions: updatedPackage.total_sessions,
+      trainerName: session.trainers?.fullName || 'Personal Trainer',
+      planName: session.workout_plans?.plan_name || 'Personal Training Session',
+      message: 'Workout session verified and finished successfully.',
+    };
+  }
+
+  /**
+   * UC-40.3 / UC-32: Check Workout Session Completion Status
+   * Returns current session completion status for non-blocking UI synchronization.
+   */
+  async getSessionCompletionStatus(
+    sessionId: string,
+    userId: string,
+  ): Promise<SessionCompletionStatusResponseDto> {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      select: {
+        sess_id: true,
+        status: true,
+        completed_at: true,
+        verify_method: true,
+        trn_id: true,
+        cus_id: true,
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: { select: { id: true } },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: { select: { id: true } },
+          },
+        },
+        workout_plans: {
+          select: { plan_name: true },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    const isTrainer =
+      session.trn_id === userId ||
+      session.trainers?.id === userId ||
+      session.trainers?.accounts?.id === userId;
+
+    const isCustomer =
+      session.cus_id === userId ||
+      session.customers?.id === userId ||
+      session.customers?.accounts?.id === userId;
+
+    if (!isTrainer && !isCustomer) {
+      throw new ForbiddenException(
+        'You are not authorized to view the status of this workout session.',
+      );
+    }
+
+    const isCompleted = session.status === session_status_enum.COMPLETED;
+
+    return {
+      sessionId: session.sess_id,
+      status: session.status,
+      isCompleted,
+      completedAt: session.completed_at
+        ? session.completed_at.toISOString()
+        : null,
+      verifyMethod: session.verify_method || null,
+      customerName: session.customers?.fullName || 'Member',
+      planName: session.workout_plans?.plan_name || 'Personal Training Session',
+    };
   }
 
   /**

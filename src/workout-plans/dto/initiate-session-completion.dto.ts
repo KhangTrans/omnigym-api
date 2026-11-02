@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class InitiateSessionCompletionResponseDto {
   @ApiProperty({
@@ -48,4 +48,48 @@ export class InitiateSessionCompletionResponseDto {
     example: '2026-11-02T10:00:00.000Z',
   })
   endTime: string;
+}
+
+export class SessionCompletionStatusResponseDto {
+  @ApiProperty({
+    description: 'Unique identifier of the workout session',
+    example: 'c4e4708e-ff61-46df-9a25-83fae6ea3656',
+  })
+  sessionId: string;
+
+  @ApiProperty({
+    description: 'Current session status',
+    example: 'COMPLETED',
+  })
+  status: string;
+
+  @ApiProperty({
+    description: 'Boolean flag indicating if session verification has concluded',
+    example: true,
+  })
+  isCompleted: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Timestamp when session was verified and completed',
+    example: '2026-11-02T10:15:00.000Z',
+  })
+  completedAt?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Verification method utilized (OTP or QR_SCAN)',
+    example: 'OTP',
+  })
+  verifyMethod?: string | null;
+
+  @ApiProperty({
+    description: 'Full name of the assigned customer/student',
+    example: 'Nguyen Van A',
+  })
+  customerName: string;
+
+  @ApiProperty({
+    description: 'Associated workout plan name',
+    example: 'Hypertrophy Upper Body Split',
+  })
+  planName: string;
 }
