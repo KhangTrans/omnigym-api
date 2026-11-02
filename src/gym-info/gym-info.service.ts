@@ -419,6 +419,9 @@ export class GymInfoService {
     dto: ReplyGymReviewDto,
     staffAccountId: string,
   ) {
+    if (!dto?.replyComment || !dto.replyComment.trim()) {
+      throw new BadRequestException('Nội dung phản hồi không được để trống.');
+    }
     const review = await this.prisma.gym_reviews.findUnique({
       where: { grev_id: id },
       include: {

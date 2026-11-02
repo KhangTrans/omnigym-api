@@ -249,6 +249,66 @@ export class WorkoutPlansController {
     );
   }
 
+  // =========================================================================
+  // UC-40.5: REQUEST RESCHEDULE FOR TRAINER
+  // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
+  // BR-043: Late Cancellation & Rescheduling Policy (Dưới 4 tiếng bị từ chối)
+  // =========================================================================
+
+  @Post('sessions/:sessionId/trainer-reschedule-request')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên gửi yêu cầu đổi lịch buổi dạy (UC-40.5: Request Reschedule For Trainer)',
+    description:
+      'Cho phép HLV gửi đề xuất đổi lịch hẹn ca dạy với khách hàng do bận việc đột xuất. Hệ thống kiểm tra điều kiện trước 4 tiếng (BR-042, BR-043), lưu thời gian đề xuất mới và gửi thông báo cho khách hàng.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Mã định danh duy nhất của buổi tập (UUID)',
+    example: 'b4a3c2d1-0000-0000-0000-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Gửi đề xuất dời lịch dạy thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042, BR-043).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy buổi tập hoặc huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Khung giờ mới bị trùng với lịch tập khác hoặc ngày nghỉ của PT hoặc lịch của khách hàng.',
+  })
+  async trainerRequestRescheduleSession(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: RequestRescheduleDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.workoutPlansService.trainerRequestRescheduleSession(
+      sessionId,
+      dto,
+      userId,
+    );
+  }
+
 
   /**
    * UC-41.2: Xem chi tiết giáo án rèn luyện (View Lesson Plan Detail)

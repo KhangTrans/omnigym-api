@@ -1,0 +1,86 @@
+@startuml uc_40_5_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT COMPONENTS ---
+class SessionDetailModal {
+    - session: PersonalSessionItem
+    - rescheduleModalOpen: boolean
+    - toastMessage: string
+    + handleOpenReschedule(): void
+    + onClose(): void
+}
+
+class TrainerRescheduleModal {
+    - session: PersonalSessionItem
+    - rescheduleDate: string
+    - rescheduleTime: string
+    - rescheduleReason: string
+    - isSubmitting: boolean
+    - error: string
+    + handleSubmit(e: FormEvent): Promise<void>
+    + onClose(): void
+}
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    - _workoutPlansService: WorkoutPlansService
+    + trainerRequestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    - _workoutPlanRepository: WorkoutPlanRepository
+    - _logger: Logger
+    + trainerRequestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findSessionAndTrainer(sessionId: string, userId: string): Promise<any>
+    + updateSessionReschedule(sessionId: string, proposedStart: Date, reason: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RequestRescheduleDto <<DTO>> {
+    + proposedStartTime: string
+    + reason: string
+    + validate(): boolean
+}
+
+class RequestRescheduleResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: RequestRescheduleDataDto
+}
+
+class RequestRescheduleDataDto <<DTO>> {
+    + sessionId: string
+    + currentStartTime: string
+    + proposedStartTime: string
+    + reason: string
+    + status: string
+    + customerName: string
+    + requestedAt: string
+}
+
+' --- RELATIONSHIPS ---
+SessionDetailModal --> TrainerRescheduleModal
+TrainerRescheduleModal ..> WorkoutPlansController
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> RequestRescheduleDto
+WorkoutPlansController ..> RequestRescheduleResponseDto
+WorkoutPlansService ..> RequestRescheduleDto
+WorkoutPlansService ..> RequestRescheduleResponseDto
+
+RequestRescheduleResponseDto *-- RequestRescheduleDataDto
+
+@enduml

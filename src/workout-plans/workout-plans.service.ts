@@ -24,6 +24,7 @@ import {
   customer_package_status_enum,
   package_type_enum,
   sender_type_enum,
+  dayoff_status_enum,
 } from '@prisma/client';
 import {
   PlanSchedulePreviewQueryDto,
@@ -3419,6 +3420,217 @@ export class WorkoutPlansService {
         reason: updatedSession.reschedule_reason,
         status: updatedSession.status,
         trainerName: updatedSession.trainers?.fullName || 'Huấn luyện viên',
+        requestedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+
+  /**
+   * UC-40.5: Request Reschedule For Trainer
+   * Role: Trainer (BR-042, BR-043)
+   * Trainer initiates a reschedule proposal for an upcoming session.
+   * Validates 4-hour advance threshold, package validity, trainer day-offs, and scheduling conflicts.
+   */
+  async trainerRequestRescheduleSession(
+    sessionId: string,
+    dto: RequestRescheduleDto,
+    userId: string,
+  ) {
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found in the system.');
+    }
+
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: {
+              select: { name: true },
+            },
+          },
+        },
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.trn_id !== trainer.id) {
+      throw new NotFoundException(
+        'Session not found or you do not have permission to modify this session.',
+      );
+    }
+
+    // 1. Kiểm tra trạng thái ca tập (Chỉ ca SCHEDULED mới được xin đổi lịch)
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException(
+        'Only scheduled sessions can be rescheduled.',
+      );
+    }
+
+    // 2. Kiểm tra quy tắc 4 tiếng (BR-042 & BR-043)
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+    const timeUntilStartMs = session.startTime.getTime() - Date.now();
+    if (timeUntilStartMs < fourHoursMs) {
+      throw new BadRequestException(
+        'Rescheduling is only permitted at least 4 hours prior to session start time.',
+      );
+    }
+
+    // 3. Kiểm tra tính hợp lệ của thời gian đề xuất mới
+    const proposedStart = new Date(dto.proposedStartTime);
+    if (isNaN(proposedStart.getTime())) {
+      throw new BadRequestException('Invalid proposed date or time format.');
+    }
+
+    if (proposedStart.getTime() <= Date.now()) {
+      throw new BadRequestException('Proposed time cannot be in the past.');
+    }
+
+    // Không được chọn trùng với chính khung giờ hiện tại của buổi tập
+    if (proposedStart.getTime() === session.startTime.getTime()) {
+      throw new BadRequestException(
+        'Proposed time cannot be the same as the current session time.',
+      );
+    }
+
+    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042 & BR-043)
+    const timeUntilProposedStartMs = proposedStart.getTime() - Date.now();
+    if (timeUntilProposedStartMs < fourHoursMs) {
+      throw new BadRequestException(
+        'Proposed time must be at least 4 hours from the current time.',
+      );
+    }
+
+    // Giữ nguyên thời lượng ca tập
+    const durationMs = session.endTime.getTime() - session.startTime.getTime();
+    const proposedEnd = new Date(proposedStart.getTime() + durationMs);
+
+    // 4. Kiểm tra thời hạn gói tập (BR-042)
+    if (session.customer_packages?.end_date) {
+      const packageEndDate = new Date(session.customer_packages.end_date);
+      packageEndDate.setHours(23, 59, 59, 999);
+      if (proposedStart > packageEndDate) {
+        throw new BadRequestException(
+          'Proposed time exceeds package expiration date.',
+        );
+      }
+    }
+
+    // 5. Kiểm tra ngày nghỉ của Huấn luyện viên
+    const proposedDayOfWeek = proposedStart.getDay();
+    const proposedDateOnly = new Date(proposedStart);
+    proposedDateOnly.setHours(0, 0, 0, 0);
+
+    const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: trainer.id,
+        status: dayoff_status_enum.APPROVED,
+        OR: [
+          { off_date: proposedDateOnly },
+          { dayOfWeek: proposedDayOfWeek },
+        ],
+      },
+    });
+
+    if (dayOffConflict) {
+      throw new ConflictException(
+        'You have an approved day off on this day. Please choose another date.',
+      );
+    }
+
+    // 6. Kiểm tra trùng lịch tập khác của Huấn luyện viên
+    const trainerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        trn_id: trainer.id,
+        sess_id: { not: sessionId },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (trainerConflict) {
+      throw new ConflictException(
+        'You already have another session scheduled during this time slot. Please choose another time.',
+      );
+    }
+
+    // 7. Kiểm tra trùng lịch tập của Khách hàng
+    const customerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        cus_id: session.cus_id,
+        sess_id: { not: sessionId },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (customerConflict) {
+      throw new ConflictException(
+        'The customer already has another workout session scheduled during this time slot. Please choose another time.',
+      );
+    }
+
+    // 8. Cập nhật buổi tập với thông tin đề xuất dời lịch
+    const updatedSession = await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        reschedule_time: proposedStart,
+        reschedule_reason: dto.reason,
+      },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `[BR-042] UC-40.5 Trainer Request Reschedule - SessionId: ${sessionId} - TrainerId: ${trainer.id} - Proposed: ${proposedStart.toISOString()} - Reason: ${dto.reason}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Reschedule proposal submitted to customer successfully.',
+      data: {
+        sessionId: updatedSession.sess_id,
+        currentStartTime: updatedSession.startTime.toISOString(),
+        proposedStartTime: updatedSession.reschedule_time?.toISOString(),
+        reason: updatedSession.reschedule_reason,
+        status: updatedSession.status,
+        customerName: updatedSession.customers?.fullName || 'Khách hàng',
         requestedAt: new Date().toISOString(),
       },
     };
