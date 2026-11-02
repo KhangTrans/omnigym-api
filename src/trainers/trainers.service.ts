@@ -268,7 +268,7 @@ export class TrainersService {
       approvalStatus: trainer.approval_status,
       ratingAvg: Math.round(ratingAvg * 10) / 10,
       reviewCount: totalReviews || reviews.length,
-      completedSessions: completedSessions || 120,
+      completedSessions: completedSessions ?? 0,
       activeClients: activeClientsCount,
       maxClients,
       isFullyBooked,

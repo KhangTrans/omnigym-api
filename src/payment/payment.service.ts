@@ -4,6 +4,8 @@ import {
   NotFoundException,
   BadRequestException,
   InternalServerErrorException,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
@@ -48,9 +50,10 @@ import { parsePagination } from '../common/dto/pagination-query.dto';
 import { generateCustomerCode } from '../common/utils/code-generator.util';
 
 @Injectable()
-export class PaymentService {
+export class PaymentService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PaymentService.name);
   private payos: PayOS | null = null;
+  private expirationInterval: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -76,6 +79,104 @@ export class PaymentService {
         'Thiếu cấu hình PayOS (PAYOS_CLIENT_ID / PAYOS_API_KEY / PAYOS_CHECKSUM_KEY) trong biến môi trường',
       );
     }
+  }
+
+  async onModuleInit() {
+    // 1. Quét và dọn các đơn hàng quá hạn 15 phút ngay khi service khởi động (BR-030)
+    this.scanAndCancelExpiredTransactions().catch((err) =>
+      this.logger.error(`[BR-030 Init Error] ${err?.message}`),
+    );
+
+    // 2. Thiết lập tác vụ nền định kỳ quét các giao dịch chờ quá 15 phút (mỗi 60 giây) (BR-030)
+    this.expirationInterval = setInterval(() => {
+      this.scanAndCancelExpiredTransactions().catch((err) =>
+        this.logger.error(`[BR-030 Background Task Error] ${err?.message}`),
+      );
+    }, 60 * 1000);
+  }
+
+  onModuleDestroy() {
+    if (this.expirationInterval) {
+      clearInterval(this.expirationInterval);
+      this.expirationInterval = null;
+    }
+  }
+
+  /**
+   * BR-030: Tác vụ nền quét và tự động hủy các giao dịch chờ thanh toán (PENDING) đã quá 15 phút
+   */
+  async scanAndCancelExpiredTransactions(): Promise<{ cancelledCount: number }> {
+    const expirationThreshold = new Date(Date.now() - 15 * 60 * 1000);
+
+    const expiredTxs = await this.prisma.paymentTransaction.findMany({
+      where: {
+        status: payment_status_enum.PENDING,
+        payment_time: {
+          lt: expirationThreshold,
+        },
+        customer_packages: {
+          status: customer_package_status_enum.PENDING,
+        },
+      },
+      include: {
+        customer_packages: true,
+      },
+    });
+
+    if (expiredTxs.length === 0) {
+      return { cancelledCount: 0 };
+    }
+
+    let cancelledCount = 0;
+
+    for (const tx of expiredTxs) {
+      try {
+        const rawOrderCode = tx.invoice_code?.replace('INV-', '');
+        const orderCode = Number(rawOrderCode);
+
+        // Hủy link thanh toán trên cổng PayOS nếu có
+        if (this.payos && !isNaN(orderCode)) {
+          try {
+            await this.payos.paymentRequests.cancel(
+              orderCode,
+              'Payment automatically cancelled due to 15-minute expiration',
+            );
+          } catch (payosErr: any) {
+            this.logger.warn(
+              `[Auto-Cancel] Failed to cancel order ${orderCode} on PayOS: ${payosErr?.message}`,
+            );
+          }
+        }
+
+        // Cập nhật trạng thái giao dịch và gói hội viên sang CANCELLED
+        await this.prisma.$transaction([
+          this.prisma.paymentTransaction.update({
+            where: { pay_id: tx.pay_id },
+            data: {
+              refund_reason:
+                'Payment automatically cancelled due to 15-minute expiration',
+            },
+          }),
+          this.prisma.customer_packages.update({
+            where: { cpkg_id: tx.cpkg_id },
+            data: {
+              status: customer_package_status_enum.CANCELLED,
+            },
+          }),
+        ]);
+
+        cancelledCount++;
+        this.logger.log(
+          `[BR-030] Đã tự động hủy đơn hàng quá hạn 15 phút: ${tx.invoice_code} (cpkg_id: ${tx.cpkg_id})`,
+        );
+      } catch (err: any) {
+        this.logger.error(
+          `[BR-030] Lỗi khi xử lý hủy đơn hàng ${tx.invoice_code}: ${err?.message}`,
+        );
+      }
+    }
+
+    return { cancelledCount };
   }
 
   /**
@@ -420,12 +521,16 @@ export class PaymentService {
       'http://localhost:3000/payment/success';
 
     try {
+      // BR-030: Thời hạn thanh toán tự động hết hạn sau 15 phút (900 giây)
+      const expiredAt = Math.floor(Date.now() / 1000) + 15 * 60;
+
       const paymentLink = await this.payos.paymentRequests.create({
         orderCode,
         amount: priceNum,
         description: `OmniGym ${orderCode}`.slice(0, 25),
         cancelUrl: `${cancelUrl}?orderCode=${orderCode}`,
         returnUrl: `${returnUrl}?orderCode=${orderCode}`,
+        expiredAt,
         items: [
           {
             name: pkg.name.slice(0, 50),
@@ -760,12 +865,26 @@ export class PaymentService {
               try {
                 const paymentInfo =
                   await this.payos.paymentRequests.get(orderCode);
-                if (paymentInfo.status === 'CANCELLED') {
+                const isOver15Mins =
+                  tx?.payment_time &&
+                  Date.now() - new Date(tx.payment_time).getTime() >
+                    15 * 60 * 1000;
+                if (
+                  paymentInfo.status === 'CANCELLED' ||
+                  paymentInfo.status === 'EXPIRED' ||
+                  isOver15Mins
+                ) {
+                  const cancelReason = isOver15Mins
+                    ? 'Payment automatically cancelled due to 15-minute expiration'
+                    : paymentInfo.status === 'EXPIRED'
+                      ? 'Payment link expired'
+                      : 'Customer cancelled on payment gateway';
+
                   await this.prisma.$transaction([
                     this.prisma.paymentTransaction.update({
                       where: { pay_id: tx.pay_id },
                       data: {
-                        refund_reason: 'Khách hàng hủy trên cổng PayOS',
+                        refund_reason: cancelReason,
                       },
                     }),
                     this.prisma.customer_packages.update({

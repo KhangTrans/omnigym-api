@@ -24,6 +24,8 @@ import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
+import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
+
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -120,6 +122,55 @@ export class GymInfoController {
   })
   async getStaffGymReviewDetail(@Param('id') id: string) {
     return this.gymInfoService.getStaffGymReviewDetail(id);
+  }
+
+
+  /**
+   * UC-52.3: Reply Gym Reviews (Staff)
+   * BR-057: Phản hồi đánh giá phòng gym từ nhân viên
+   */
+  @Post('reviews/staff/:id/reply')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Phản hồi đánh giá phòng gym (UC-52.3: Reply Gym Reviews - Staff)',
+    description:
+      'Nhân viên lễ tân hoặc cấp quản lý đăng tải phản hồi chính thức cho một đánh giá phòng gym của hội viên.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của đánh giá (UUID)',
+    example: 'c1f8a840-7e14-4e2b-bb48-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Gửi phản hồi đánh giá phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu phản hồi không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu Staff, Manager hoặc Admin).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy đánh giá phòng gym trong hệ thống.',
+  })
+  async replyGymReview(
+    @Param('id') id: string,
+    @Body() dto: ReplyGymReviewDto,
+    @CurrentUser('sub') staffAccountId: string,
+  ) {
+    return this.gymInfoService.replyGymReview(id, dto, staffAccountId);
   }
 
   /**
