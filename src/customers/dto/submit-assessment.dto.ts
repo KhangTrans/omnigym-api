@@ -1,4 +1,6 @@
 import {
+  ArrayNotEmpty,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsNotEmpty,
@@ -73,6 +75,28 @@ export class MedicalHistoryDto {
   })
   @IsBoolean({ message: 'Severe injury flag must be a boolean value.' })
   hasSevereInjury: boolean;
+
+  @ApiProperty({
+    description:
+      'Digestive and gastrointestinal conditions (Required, e.g. ["No digestive conditions"] or specific conditions)',
+    type: [String],
+    example: ['No digestive conditions'],
+  })
+  @IsArray({ message: 'Digestive conditions must be an array of strings.' })
+  @ArrayNotEmpty({ message: 'Please select your digestive condition status.' })
+  @IsString({
+    each: true,
+    message: 'Each digestive condition item must be a string.',
+  })
+  digestiveConditions: string[];
+
+  @ApiPropertyOptional({
+    description: 'Additional notes or details regarding digestive health',
+    example: 'Occasional bloating or reflux when lying down soon after dinner',
+  })
+  @IsOptional()
+  @IsString({ message: 'Digestive details must be a string.' })
+  digestiveDetails?: string;
 }
 
 export class FitnessGoalsDto {
@@ -118,14 +142,58 @@ export class LifestyleHabitsDto {
   @Max(24, { message: 'Sleep duration cannot exceed 24 hours/day.' })
   sleepHoursPerNight: number;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
+    description: 'Daily meal frequency (Required)',
+    example: 3,
+  })
+  @IsNumber({}, { message: 'Meals per day must be a valid number.' })
+  @Min(1, { message: 'Meals per day must be at least 1.' })
+  @Max(10, { message: 'Meals per day cannot exceed 10.' })
+  mealsPerDay: number;
+
+  @ApiProperty({
+    description: 'Estimated daily meal budget (Required)',
+    example: '100,000 - 150,000 VND / day',
+  })
+  @IsString({ message: 'Daily budget must be a string.' })
+  @IsNotEmpty({ message: 'Please select or enter your daily food budget.' })
+  dailyBudget: string;
+
+  @ApiProperty({
     description:
-      'Thói quen dinh dưỡng, chế độ ăn kiêng hoặc sử dụng chất kích thích',
-    example: 'Ăn đủ 3 bữa, hạn chế đường, không hút thuốc lá',
+      'Food allergies or intolerances (Required, e.g. ["No food allergies"] or specific allergies)',
+    type: [String],
+    example: ['No food allergies'],
+  })
+  @IsArray({ message: 'Allergies must be an array of strings.' })
+  @ArrayNotEmpty({ message: 'Please select your food allergy status.' })
+  @IsString({ each: true, message: 'Each allergy item must be a string.' })
+  allergies: string[];
+
+  @ApiPropertyOptional({
+    description: 'Other food allergies or intolerance details',
+    example: 'Shellfish, honey',
   })
   @IsOptional()
-  @IsString({ message: 'Dietary habits must be a string.' })
-  dietaryHabit?: string;
+  @IsString({ message: 'Other allergies must be a string.' })
+  allergiesOther?: string;
+
+  @ApiProperty({
+    description: 'Chế độ ăn uống / trường phái dinh dưỡng (Bắt buộc)',
+    example: 'Standard / Balanced',
+  })
+  @IsString({ message: 'Dietary habit must be a string.' })
+  @IsNotEmpty({ message: 'Please select or enter your dietary preference.' })
+  dietaryHabit: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Ghi chú thêm về thói quen ăn uống hoặc chế độ ăn khác (Tùy chọn)',
+    example: 'Intermittent fasting 16/8, drink 1 cup of coffee in the morning',
+  })
+  @IsOptional()
+  @IsString({ message: 'Dietary notes must be a string.' })
+  dietaryNotes?: string;
 }
 
 export class AssessmentBodyMetricDto {
