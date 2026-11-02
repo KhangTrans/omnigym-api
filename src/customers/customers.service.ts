@@ -17,6 +17,7 @@ import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
 import { account_status_enum, Prisma } from '@prisma/client';
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { getTodayGymDate } from '../common/utils/date.util';
+import { generateCustomerCode } from '../common/utils/code-generator.util';
 
 @Injectable()
 export class CustomersService {
@@ -287,13 +288,33 @@ export class CustomersService {
     submittedAt: Date;
     data?: any;
   }> {
-    const customer = await this.prisma.customer.findUnique({
+    let customer = await this.prisma.customer.findUnique({
       where: { id: userId },
     });
 
     if (!customer) {
-      throw new NotFoundException(
-        'Customer account not found for survey recording.',
+      const account = await this.prisma.account.findUnique({
+        where: { id: userId },
+      });
+
+      if (!account) {
+        throw new NotFoundException(
+          'Customer account not found for survey recording.',
+        );
+      }
+
+      // Tự động khởi tạo hồ sơ Customer nếu tài khoản hợp lệ chưa có bản ghi profile
+      customer = await this.prisma.customer.create({
+        data: {
+          id: userId,
+          customerCode: generateCustomerCode(),
+          fullName: account.email.split('@')[0],
+          gender: 'MALE',
+        },
+      });
+
+      this.logger.log(
+        `[Auto-Provision] Đã tự động tạo hồ sơ Customer cho tài khoản ${account.email} (${customer.customerCode}) khi nộp khảo sát.`,
       );
     }
 
@@ -384,7 +405,7 @@ export class CustomersService {
    * UC-14.1: Get Initial Assessment Data (Tra cứu dữ liệu khảo sát đã lưu)
    */
   async getInitialAssessment(userId: string) {
-    const customer = await this.prisma.customer.findUnique({
+    let customer: any = await this.prisma.customer.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -401,7 +422,32 @@ export class CustomersService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Customer account information not found.');
+      const account = await this.prisma.account.findUnique({
+        where: { id: userId },
+      });
+
+      if (!account) {
+        throw new NotFoundException('Customer account information not found.');
+      }
+
+      const newCustomer = await this.prisma.customer.create({
+        data: {
+          id: userId,
+          customerCode: generateCustomerCode(),
+          fullName: account.email.split('@')[0],
+          gender: 'MALE',
+        },
+      });
+
+      customer = {
+        id: newCustomer.id,
+        fullName: newCustomer.fullName,
+        customerCode: newCustomer.customerCode,
+        gender: newCustomer.gender,
+        dob: newCustomer.dob,
+        health_notes: null,
+        bodyMetrics: [],
+      };
     }
 
     let assessment: any = null;

@@ -62,6 +62,5 @@ High (Chức năng cốt lõi cho hội viên theo dõi dịch vụ và quyền 
 Thường xuyên (mỗi khi hội viên kiểm tra số buổi tập còn lại, tra cứu hạn dùng thẻ, hoặc đối soát giao dịch thanh toán).
 
 **Business Rules:**  
-- **BR-020 (Purchased Packages Visibility):** Khách hàng có quyền tra cứu tất cả các gói dịch vụ (thẻ gym và PT 1:1) đã từng đăng ký kèm số buổi còn lại, ngày bắt đầu, ngày hết hạn và mã hóa đơn liên quan.
-- **BR-021 (Automatic Expiry Enforcement):** Các gói tập đã quá ngày kết thúc (`end_date < now`) tự động được hệ thống đánh dấu trạng thái hết hạn (`EXPIRED`).
-- **BR-022 (Data Privacy):** Khách hàng chỉ xem được lịch sử gói tập và giao dịch phát sinh từ chính tài khoản của mình.
+- **BR-022 (Real-time Package Countdown):** Dashboard must refresh active package expiration countdown and remaining PT session counter in real time.  
+- **BR-028 (Electronic Receipt):** Tra cứu đầy đủ các giao dịch thanh toán kèm mã hóa đơn điện tử và trạng thái thanh toán đối soát.

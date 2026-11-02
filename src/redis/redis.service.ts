@@ -7,6 +7,10 @@ export class RedisService implements OnModuleInit {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
   private isEnabled = false;
+  private readonly memoryStore = new Map<
+    string,
+    { value: any; expiresAt?: number }
+  >();
 
   constructor(private configService: ConfigService) {}
 
@@ -33,12 +37,20 @@ export class RedisService implements OnModuleInit {
   }
 
   async ping(): Promise<string | null> {
-    if (!this.client) return null;
+    if (!this.client) return 'PONG_IN_MEMORY';
     return await this.client.ping();
   }
 
   async get<T>(key: string): Promise<T | null> {
-    if (!this.client) return null;
+    if (!this.client) {
+      const item = this.memoryStore.get(key);
+      if (!item) return null;
+      if (item.expiresAt && Date.now() > item.expiresAt) {
+        this.memoryStore.delete(key);
+        return null;
+      }
+      return item.value as T;
+    }
     try {
       return await this.client.get<T>(key);
     } catch (error) {
@@ -48,7 +60,11 @@ export class RedisService implements OnModuleInit {
   }
 
   async set(key: string, value: any, ttlSeconds?: number): Promise<boolean> {
-    if (!this.client) return false;
+    if (!this.client) {
+      const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : undefined;
+      this.memoryStore.set(key, { value, expiresAt });
+      return true;
+    }
     try {
       if (ttlSeconds && ttlSeconds > 0) {
         await this.client.set(key, value, { ex: ttlSeconds });
@@ -63,7 +79,9 @@ export class RedisService implements OnModuleInit {
   }
 
   async del(key: string): Promise<boolean> {
-    if (!this.client) return false;
+    if (!this.client) {
+      return this.memoryStore.delete(key);
+    }
     try {
       await this.client.del(key);
       return true;
@@ -74,7 +92,15 @@ export class RedisService implements OnModuleInit {
   }
 
   async exists(key: string): Promise<boolean> {
-    if (!this.client) return false;
+    if (!this.client) {
+      const item = this.memoryStore.get(key);
+      if (!item) return false;
+      if (item.expiresAt && Date.now() > item.expiresAt) {
+        this.memoryStore.delete(key);
+        return false;
+      }
+      return true;
+    }
     try {
       const count = await this.client.exists(key);
       return count > 0;

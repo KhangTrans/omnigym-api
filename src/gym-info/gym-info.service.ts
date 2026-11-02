@@ -11,6 +11,8 @@ import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
+import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
+
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { parseDateFilterRange } from '../common/utils/date.util';
 
@@ -403,6 +405,94 @@ export class GymInfoService {
           packageName: currentPackage?.packages?.name || 'Hội viên tiêu chuẩn',
           packageType: currentPackage?.packages?.type || 'MEMBERSHIP',
         },
+      },
+    };
+  }
+
+
+  /**
+   * UC-52.3: Reply Gym Reviews (Staff)
+   * BR-057: Phản hồi đánh giá phòng gym từ nhân viên
+   */
+  async replyGymReview(
+    id: string,
+    dto: ReplyGymReviewDto,
+    staffAccountId: string,
+  ) {
+    if (!dto?.replyComment || !dto.replyComment.trim()) {
+      throw new BadRequestException('Nội dung phản hồi không được để trống.');
+    }
+    const review = await this.prisma.gym_reviews.findUnique({
+      where: { grev_id: id },
+      include: {
+        customers: {
+          select: {
+            fullName: true,
+            customerCode: true,
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Không tìm thấy đánh giá phòng gym trong hệ thống.');
+    }
+
+    const updatedReview = await this.prisma.gym_reviews.update({
+      where: { grev_id: id },
+      data: {
+        reply_comment: dto.replyComment,
+        acc_id: staffAccountId,
+      },
+      include: {
+        customers: {
+          select: {
+            fullName: true,
+            customerCode: true,
+          },
+        },
+        accounts: {
+          select: {
+            id: true,
+            email: true,
+            staff: {
+              select: {
+                fullName: true,
+              },
+            },
+            managers: {
+              select: {
+                fullName: true,
+              },
+            },
+            system_admins: {
+              select: {
+                fullName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    this.logger.log(`[BR-057] UC-52.3 Reply Gym Review - ReviewId: ${id} - StaffAccountId: ${staffAccountId}`);
+
+    const responderName =
+      updatedReview.accounts?.staff?.fullName ||
+      updatedReview.accounts?.managers?.fullName ||
+      updatedReview.accounts?.system_admins?.fullName ||
+      'OmniGym Representative';
+
+    return {
+      statusCode: 200,
+      message: 'Gửi phản hồi đánh giá phòng gym thành công.',
+      data: {
+        id: updatedReview.grev_id,
+        replyComment: updatedReview.reply_comment,
+        repliedByAccountId: updatedReview.acc_id,
+        repliedByName: responderName,
+        status: 'Đã phản hồi',
+        updatedAt: new Date().toISOString(),
       },
     };
   }

@@ -15,6 +15,7 @@ import {
 import {
   ApiBearerAuth,
   ApiOperation,
+  ApiParam,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -25,6 +26,7 @@ import {
   WorkoutPlanDetailResponseDto,
   TrainerCustomerOptionDto,
 } from './dto/workout-plan-response.dto';
+import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
@@ -186,6 +188,127 @@ export class WorkoutPlansController {
   ) {
     return this.workoutPlansService.getMyTrainingCalendar(userId, query);
   }
+
+  // =========================================================================
+  // UC-25: REQUEST RESCHEDULE FOR CUSTOMER
+  // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
+  // BR-043: Late Cancellation & Rescheduling Policy (Dưới 4 tiếng bị từ chối)
+  // =========================================================================
+
+  @Post('sessions/:sessionId/reschedule-request')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Khách hàng gửi yêu cầu đổi lịch buổi tập với PT (UC-25: Request Reschedule For Customer)',
+    description:
+      'Cho phép hội viên gửi yêu cầu xin dời lịch hẹn buổi tập đã lên lịch với PT do bận việc đột xuất. Hệ thống kiểm tra điều kiện trước 4 tiếng (BR-042, BR-043), lưu thời gian đề xuất mới và gửi thông báo cho huấn luyện viên.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Mã định danh duy nhất của buổi tập (UUID)',
+    example: 'b4a3c2d1-0000-0000-0000-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Gửi yêu cầu dời lịch tập thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042, BR-043).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy buổi tập hoặc khách hàng.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Khung giờ mới bị trùng với lịch tập khác của PT hoặc của khách hàng.',
+  })
+  async requestRescheduleSession(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: RequestRescheduleDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.workoutPlansService.requestRescheduleSession(
+      sessionId,
+      dto,
+      userId,
+    );
+  }
+
+  // =========================================================================
+  // UC-40.5: REQUEST RESCHEDULE FOR TRAINER
+  // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
+  // BR-043: Late Cancellation & Rescheduling Policy (Dưới 4 tiếng bị từ chối)
+  // =========================================================================
+
+  @Post('sessions/:sessionId/trainer-reschedule-request')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên gửi yêu cầu đổi lịch buổi dạy (UC-40.5: Request Reschedule For Trainer)',
+    description:
+      'Cho phép HLV gửi đề xuất đổi lịch hẹn ca dạy với khách hàng do bận việc đột xuất. Hệ thống kiểm tra điều kiện trước 4 tiếng (BR-042, BR-043), lưu thời gian đề xuất mới và gửi thông báo cho khách hàng.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Mã định danh duy nhất của buổi tập (UUID)',
+    example: 'b4a3c2d1-0000-0000-0000-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Gửi đề xuất dời lịch dạy thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042, BR-043).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy buổi tập hoặc huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Khung giờ mới bị trùng với lịch tập khác hoặc ngày nghỉ của PT hoặc lịch của khách hàng.',
+  })
+  async trainerRequestRescheduleSession(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: RequestRescheduleDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.workoutPlansService.trainerRequestRescheduleSession(
+      sessionId,
+      dto,
+      userId,
+    );
+  }
+
 
   /**
    * UC-41.2: Xem chi tiết giáo án rèn luyện (View Lesson Plan Detail)
