@@ -39,8 +39,6 @@ export class CustomerProfileDto {
   })
   assessment?: any;
 
-  @ApiPropertyOptional({ description: 'Dữ liệu khảo sát sức khỏe & thói quen dinh dưỡng' })
-  healthSurvey?: any;
 }
 
 export class MetricSummaryDto {

@@ -91,8 +91,6 @@ export class PrismaService
         ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS protein_grams;
         ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS carb_grams;
         ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS fat_grams;
-        ALTER TABLE customer_health_surveys ADD COLUMN IF NOT EXISTS daily_budget VARCHAR(100);
-        ALTER TABLE customer_health_surveys ALTER COLUMN activity_level TYPE VARCHAR(100);
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS verify_method VARCHAR(50) DEFAULT 'QR_CODE';
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completion_requested_at TIMESTAMPTZ;

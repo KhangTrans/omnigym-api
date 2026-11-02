@@ -2968,10 +2968,7 @@ export class TrainersService {
     let goalText = 'Rèn luyện thể lực';
     let assessmentPayload: any = null;
 
-    // Lấy phiếu khảo sát sức khỏe & dinh dưỡng mới nhất (nếu có)
-    const healthSurvey = await this.prisma.customerHealthSurvey.findUnique({
-      where: { customerId: customer.id },
-    });
+
 
     if (customer.health_notes) {
       try {
@@ -3121,7 +3118,6 @@ export class TrainersService {
           ? lastSession.startTime.toISOString()
           : null,
         assessment: assessmentPayload,
-        healthSurvey,
       },
       metrics: {
         weight: currentWeight,
