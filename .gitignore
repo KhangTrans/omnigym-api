@@ -29,6 +29,7 @@ Thumbs.db
 .vscode
 *.sublime-workspace
 
-# Test coverage
+# Test Coverage
+/coverage
 coverage/
-
+*.lcov

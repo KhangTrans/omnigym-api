@@ -1,0 +1,63 @@
+@startuml Trainer_Screen_Flow
+title Sơ đồ Luồng Màn hình - Huấn luyện viên (Trainer)
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ranksep 40
+skinparam nodesep 30
+skinparam arrowThickness 1.3
+skinparam arrowColor #334155
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #059669
+    BorderThickness 1.5
+    FontColor #065F46
+}
+
+rectangle "Đăng nhập" as Login
+rectangle "Lịch Huấn luyện & Ca Dạy" as TeachingCalendar
+rectangle "Xử lý Đổi lịch Ca dạy" as RescheduleRequests
+rectangle "Đăng ký Ngày nghỉ / Nghỉ phép" as DaysOff
+rectangle "Buổi tập Trực tiếp (Live Session)" as LiveSession
+rectangle "Xác nhận & Nhận xét Buổi tập" as VerifySession
+rectangle "Quản lý Danh sách Học viên" as StudentList
+rectangle "Hồ sơ Chi tiết Học viên" as StudentDetail
+rectangle "Khởi tạo Lộ trình bằng AI" as AiPlan
+rectangle "Thiết kế Kế hoạch Dinh dưỡng" as NutritionPlan
+rectangle "Báo cáo Tiến độ Học viên" as ProgressReport
+rectangle "Quản lý Thư viện Giáo án" as LessonPlans
+rectangle "Studio Thiết kế Giáo án Nâng cao" as WorkoutBuilder
+rectangle "Kho Bài tập Tùy biến" as CustomExercises
+rectangle "Hộp thư Trao đổi Học viên" as TrainerChat
+rectangle "Đánh giá & Phản hồi Dịch vụ" as TrainerReviews
+rectangle "Hồ sơ Chuyên môn" as TrainerProfile
+rectangle "Quản lý Chứng chỉ & Bằng cấp" as Certificates
+
+Login --> TeachingCalendar : [Role: Trainer] Điều hướng về Lịch dạy
+
+TeachingCalendar --> RescheduleRequests : Click "Yêu cầu đổi ca" tab
+TeachingCalendar --> DaysOff : Click "Đăng ký nghỉ phép" button
+
+TeachingCalendar --> LiveSession : Click "Bắt đầu ca dạy" button
+LiveSession --> VerifySession : Click "Hoàn thành ca" button
+VerifySession --> TeachingCalendar : Click "Xác nhận trừ buổi" button
+
+TeachingCalendar --> StudentList : Click "Học viên của tôi" menu
+StudentList --> StudentDetail : Click chọn thẻ học viên
+StudentDetail --> AiPlan : Click "Tạo lộ trình AI" button
+StudentDetail --> NutritionPlan : Click "Thiết kế dinh dưỡng" button
+StudentDetail --> ProgressReport : Click "Biểu đồ tiến độ" tab
+
+TeachingCalendar --> LessonPlans : Click "Thư viện giáo án" menu
+LessonPlans --> WorkoutBuilder : Click "Tạo giáo án mới" button
+TeachingCalendar --> CustomExercises : Click "Kho bài tập riêng" menu
+
+TeachingCalendar --> TrainerChat : Click "Hộp thư học viên" menu
+TeachingCalendar --> TrainerReviews : Click "Đánh giá dịch vụ" menu
+
+TeachingCalendar --> TrainerProfile : Click "Hồ sơ chuyên môn" menu
+TrainerProfile --> Certificates : Click "Bằng cấp & Chứng chỉ" tab
+
+@enduml

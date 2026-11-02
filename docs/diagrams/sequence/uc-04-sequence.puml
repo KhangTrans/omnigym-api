@@ -3,10 +3,9 @@ title UC-04: View Package Detail
 
 actor "Guest / Customer" as User
 participant "PackageDetailPage" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
+participant ":PackageRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click Package Card / Eye Icon (id)
@@ -14,50 +13,40 @@ activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Set loading state & reset modal
-activate Boundary
-deactivate Boundary
 
-Boundary -> Router : 3. GET /api/packages/:id
-activate Router
-
-Router -> Controller : 4. getPackageDetail(id)
+Boundary -> Controller : 3. GET /api/packages/:id
 activate Controller
 
-Controller -> Service : 5. getPackageById(id)
+Controller -> Service : 4. getPackageById(id)
 activate Service
 
-Service -> Repo : 6. findUnique(id)
+Service -> Repo : 5. findUnique(id)
 activate Repo
 
-Repo -> DB : 7. Execute SELECT Query
+Repo -> DB : 6. Execute SELECT Query
 activate DB
 
-DB --> Repo : 8. Return Result
+DB --> Repo : 7. Return Result
 deactivate DB
 
-alt [[Record Found]]
-    Repo --> Service : 8.1 Return Package Record
+alt [Package Not Found]
+    Repo --> Service : 7.1. Return Null
     deactivate Repo
-    Service --> Controller : 8.1.1 Return PackageDetailResponseDto
+    Service --> Controller : 7.1.1. Throw NotFoundException
     deactivate Service
-    Controller --> Router : 8.1.2 Return 200 OK
+    Controller --> Boundary : 7.1.2. Return 404 Not Found
     deactivate Controller
-    Router --> Boundary : 8.1.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 8.1.4 Render Package Detail View
+    Boundary --> User : 7.1.3. Display Not Found Toast
     deactivate Boundary
-    deactivate User
 
-else [[Record Not Found]]
-    Repo --> Service : 8.2 Return Null
+else [Package Exists]
+    Repo --> Service : 7.2. Return Package Record
     deactivate Repo
-    Service --> Controller : 8.2.1 Throw NotFoundException
+    Service --> Controller : 7.2.1. Return PackageDetailResponseDto
     deactivate Service
-    Controller --> Router : 8.2.2 Return 404 Not Found
+    Controller --> Boundary : 7.2.2. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 8.2.3 Forward Error Response
-    deactivate Router
-    Boundary --> User : 8.2.4 Display Not Found Toast
+    Boundary --> User : 7.2.3. Render Package Detail View
     deactivate Boundary
     deactivate User
 end

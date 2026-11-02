@@ -7,15 +7,15 @@ export class CreateKycSessionDto {
     description:
       'Định danh ứng viên/HLV truyền sang Didit (trainerId hoặc email)',
   })
-  @IsString({ message: 'vendor_data phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'vendor_data không được để trống.' })
+  @IsString({ message: 'vendor_data must be a string.' })
+  @IsNotEmpty({ message: 'vendor_data cannot be empty.' })
   vendor_data: string;
 
   @ApiPropertyOptional({
     example: 'https://ominigym.vercel.app/dang-ky-pt',
     description: 'URL chuyển hướng sau khi hoàn tất eKYC trên Didit',
   })
-  @IsString({ message: 'callback_url phải là chuỗi ký tự.' })
+  @IsString({ message: 'callback_url must be a string.' })
   @IsOptional()
   callback_url?: string;
 }

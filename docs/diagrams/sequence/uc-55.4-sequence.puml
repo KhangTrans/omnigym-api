@@ -8,6 +8,7 @@ skinparam SequenceGroupBorderColor #000000
 actor "Manager / Admin" as User
 participant "TrainerDetailModal" as Boundary
 participant "TrainersController" as Controller
+participant "TrainerProfileResponseDto" as DTO
 participant "TrainersService" as Service
 participant ":TrainerRepository" as Repo
 database "Database" as DB
@@ -31,17 +32,29 @@ deactivate DB
 Repo --> Service : 4.3. Return Trainer Profile & Relations
 deactivate Repo
 
-Service -> Service : 5. Calculate Metrics
-activate Service
-deactivate Service
+alt Trainer Not Found
+    Service --> Controller : 4.4. Throw NotFoundException (404)
+    Controller --> Boundary : 4.5. Return 404 Not Found
+    Boundary --> User : 4.6. Display Not Found Alert
 
-Service --> Controller : 6. Return TrainerProfileResponseDto
-deactivate Service
-Controller --> Boundary : 7. Return 200 OK
-deactivate Controller
+else Trainer Exists
+    Service -> Service : 5. Calculate Metrics (Completed Sessions, Active Clients, Rating)
+    activate Service
+    deactivate Service
 
-Boundary --> User : 8. Display Trainer Detail Modal
-deactivate Boundary
-deactivate User
+    Service -> DTO : 6. new TrainerProfileResponseDto(trainerData, certificates, packages, reviews)
+    activate DTO
+    DTO --> Service : 6.1. Return TrainerProfileResponseDto instance
+    deactivate DTO
+
+    Service --> Controller : 7. Return TrainerProfileResponseDto
+    deactivate Service
+    Controller --> Boundary : 8. Return 200 OK (TrainerProfileResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 9. Display Trainer Detail Modal
+    deactivate Boundary
+    deactivate User
+end
 
 @enduml

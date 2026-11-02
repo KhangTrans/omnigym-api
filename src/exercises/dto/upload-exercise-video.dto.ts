@@ -7,9 +7,9 @@ export class UploadExerciseVideoDto {
       'Dữ liệu tệp video dạng Base64 Data URI (data:video/mp4;base64,... hoặc data:video/webm;base64,...), dung lượng tối đa 50MB',
     example: 'data:video/mp4;base64,AAAAHGZ0eXBtcDQy...',
   })
-  @IsNotEmpty({ message: 'Dữ liệu tệp video không được để trống.' })
+  @IsNotEmpty({ message: 'Video file data cannot be empty.' })
   @IsString({
-    message: 'Dữ liệu tệp video phải là chuỗi ký tự Base64 Data URI.',
+    message: 'Video file data must be a Base64 Data URI string.',
   })
   video: string;
 
@@ -20,6 +20,6 @@ export class UploadExerciseVideoDto {
     default: 'omnigym/exercises/videos',
   })
   @IsOptional()
-  @IsString({ message: 'Tên thư mục phải là chuỗi ký tự.' })
+  @IsString({ message: 'Folder name must be a string.' })
   folder?: string;
 }

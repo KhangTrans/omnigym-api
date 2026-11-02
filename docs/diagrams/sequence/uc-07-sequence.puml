@@ -3,12 +3,11 @@ title UC-07: Calculate Fitness Metrics
 
 actor "Guest / Customer" as User
 participant "CalculateFitnessPage" as Boundary
-participant "FitnessRouter" as Router
-participant "CalculateFitnessDto" as Dto
 participant "FitnessController" as Controller
+participant "CalculateFitnessDto" as Dto
 participant "FitnessService" as Service
-participant "CustomerRepository" as CustomerRepo
-participant "BodyMetricRepository" as MetricRepo
+participant ":CustomerRepository" as CustomerRepo
+participant ":BodyMetricRepository" as MetricRepo
 database "Database" as DB
 
 User -> Boundary : 1. Fill Biometric Inputs & Click "Calculate"
@@ -16,79 +15,70 @@ activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Validate input fields
-activate Boundary
-deactivate Boundary
 
-opt [[Client Validation Failed]]
-    Boundary --> User : 2.1 Show validation error message
+opt [Client Validation Failed]
+    Boundary --> User : 2.1. Show validation error message
 end
 
-Boundary -> Router : 3. POST /api/fitness/calculate
-activate Router
+Boundary -> Controller : 3. POST /api/fitness/calculate
+activate Controller
 
-Router -> Dto : 4. new CalculateFitnessDto(data)
+Controller -> Dto : 4. new CalculateFitnessDto(data)
 activate Dto
 
 Dto -> Dto : 5. validate()
 activate Dto
 deactivate Dto
 
-opt [[Invalid DTO]]
-    Dto --> Router : 5.1 Return Validation Errors
-    Router --> Boundary : 5.1.1 Return 400 Bad Request
-    Boundary --> User : 5.1.2 Display Input Validation Errors
+opt [Invalid DTO]
+    Dto --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
 end
 
-Dto --> Router : 6. Return Validated DTO
+Dto --> Controller : 6. Return Validated DTO
 deactivate Dto
 
-Router -> Controller : 7. calculateFitness(dto, req)
-activate Controller
-
-Controller -> Service : 8. calculateFitness(dto, authHeader)
+Controller -> Service : 7. calculateFitness(dto, authHeader)
 activate Service
 
-Service -> Service : 9. Calculate BMI, BMR, TDEE & Targets
+Service -> Service : 8. Calculate BMI, BMR, TDEE & Targets
 activate Service
 deactivate Service
 
-alt [[Save To Profile (Customer)]]
-    Service -> CustomerRepo : 10. findUnique(customerId)
+alt [Save To Profile (Customer)]
+    Service -> CustomerRepo : 9. findUnique(customerId)
     activate CustomerRepo
-    CustomerRepo -> DB : 11. Execute SELECT Query
+    CustomerRepo -> DB : 10. Execute SELECT Query
     activate DB
-    DB --> CustomerRepo : 12. Return Result
+    DB --> CustomerRepo : 11. Return Result
     deactivate DB
-    CustomerRepo --> Service : 13. Return Customer Record
+    CustomerRepo --> Service : 12. Return Customer Record
     deactivate CustomerRepo
 
-    Service -> MetricRepo : 14. upsert(metricData)
+    Service -> MetricRepo : 13. upsert(metricData)
     activate MetricRepo
-    MetricRepo -> DB : 15. Execute UPSERT Query
+    MetricRepo -> DB : 14. Execute UPSERT Query
     activate DB
-    DB --> MetricRepo : 16. Return Result
+    DB --> MetricRepo : 15. Return Result
     deactivate DB
-    MetricRepo --> Service : 17. Return BodyMetric Record
+    MetricRepo --> Service : 16. Return BodyMetric Record
     deactivate MetricRepo
 
-    Service --> Controller : 18. Return FitnessMetricResponseDto
+    Service --> Controller : 17. Return FitnessMetricResponseDto
     deactivate Service
-    Controller --> Router : 18.1 Return 200 OK
+    Controller --> Boundary : 17.1. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 18.1.1 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 18.1.2 Display Metrics Dashboard & Saved Toast
+    Boundary --> User : 17.1.1. Display Metrics Dashboard & Saved Toast
     deactivate Boundary
     deactivate User
 
-else [[Stateless Calculation (Guest)]]
-    Service --> Controller : 18.2 Return FitnessMetricResponseDto
+else [Stateless Calculation (Guest)]
+    Service --> Controller : 17.2. Return FitnessMetricResponseDto
     deactivate Service
-    Controller --> Router : 18.2.1 Return 200 OK
+    Controller --> Boundary : 17.2.1. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 18.2.2 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 18.2.3 Display Metrics Dashboard
+    Boundary --> User : 17.2.2. Display Metrics Dashboard
     deactivate Boundary
     deactivate User
 end

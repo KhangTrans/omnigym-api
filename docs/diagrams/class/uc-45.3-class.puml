@@ -7,48 +7,48 @@ hide circle
 
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    -_exercisesService: ExercisesService
+    −_exercisesService: ExercisesService
     --
-    +createCustomExercise(dto: CreateExerciseDto, userId: string): Promise<CreateExerciseResponseDto>
+    ﹢createCustomExercise(dto: CreateExerciseDto, userId: string): Promise<CreateExerciseResponseDto>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    -_prisma: PrismaService
-    -_logger: Logger
-    -_cloudinaryService: CloudinaryService
+    −_prisma: PrismaService
+    −_logger: Logger
+    −_cloudinaryService: CloudinaryService
     --
-    +createCustomExercise(dto: CreateExerciseDto, trainerAccountId: string): Promise<CreateExerciseResponseDto>
+    ﹢createCustomExercise(dto: CreateExerciseDto, trainerAccountId: string): Promise<CreateExerciseResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ExerciseRepository <<Repository>> {
-    -_prisma: PrismaService
+    −_prisma: PrismaService
     --
-    +findFirst(where: object): Promise<any>
-    +createCustomExercise(data: object): Promise<any>
+    ﹢findFirst(where: object): Promise<any>
+    ﹢createCustomExercise(data: object): Promise<any>
 }
 
 ' --- DTOs ---
 class CreateExerciseDto <<DTO>> {
-    +name: string
-    +muscle_group: string
-    +equipment?: string
-    +level?: string
-    +videoUrl?: string
-    +instruction: string
+    ﹢name: string
+    ﹢muscle_group: string
+    ﹢equipment?: string
+    ﹢level?: string
+    ﹢videoUrl?: string
+    ﹢instruction: string
 }
 
 class CreateExerciseResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment?: string
-    +level?: string
-    +videoUrl?: string
-    +instruction?: string
-    +isCustom: boolean
-    +acc_id?: string
+    ﹢id: string
+    ﹢name: string
+    ﹢muscle_group: string
+    ﹢equipment?: string
+    ﹢level?: string
+    ﹢videoUrl?: string
+    ﹢instruction?: string
+    ﹢isCustom: boolean
+    ﹢acc_id?: string
 }
 
 ' --- RELATIONSHIPS ---

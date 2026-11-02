@@ -1,62 +1,68 @@
-@startuml uc_48_1_sequence
-title UC-48.1: View List My Customer - Sequence Diagram
+@startuml
+title UC-48.1: View List My Customer
 
 actor "Trainer" as User
 participant "TrainerCustomersPage" as Boundary
-participant "TrainersProxyRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-database "PostgreSQL Database" as DB
+participant ":TrainerRepository" as Repo
+database "Database" as DB
 
-User -> Boundary : 1. Điều hướng đến trang "Danh sách học viên"
+User -> Boundary : 1. Navigate to "My Customers" Page & Select Filter
 activate User
 activate Boundary
 
-Boundary -> Router : 2. GET /api/trainers/me/customers?search=&status=
-activate Router
+Boundary -> Boundary : 2. Set loading state & reset list
 
-Router -> Controller : 3. getMyCustomers(trainerAccountId, query)
+Boundary -> Controller : 3. GET /api/trainers/me/customers?search=&status=
 activate Controller
 
 Controller -> Service : 4. getMyCustomers(trainerAccountId, query)
 activate Service
 
-Service -> DB : 5. findUnique(trainers WHERE trn_id = trainerAccountId)
+Service -> Repo : 5. findTrainerByAccountId(trainerAccountId)
+activate Repo
+
+Repo -> DB : 6. Execute SELECT Query (trainers)
 activate DB
-DB --> Service : 6. Return Result
+
+DB --> Repo : 7. Return Result
 deactivate DB
 
-alt EX-01: Không tìm thấy thông tin Huấn luyện viên
-    Service --> Controller : 7.1. Throw NotFoundException("Không tìm thấy thông tin Huấn luyện viên")
-    Controller --> Router : 7.2. Return 404 Not Found
-    Router --> Boundary : 7.3. Forward 404 Error Response
-    Boundary --> User : 7.4. Hiển thị thông báo lỗi và nút "Thử lại"
-else Luồng chính: Huấn luyện viên hợp lệ (Happy Path)
-    Service -> DB : 8. findMany(customer_packages WHERE trn_id = trainer.id\nAND status & search filter)\nInclude: customers, accounts, packages,\nbody_metrics, workout_sessions
-    activate DB
-    DB --> Service : 9. Return Result
-    deactivate DB
+alt [Trainer Not Found]
+    Repo --> Service : 7.1. Return Null
+    deactivate Repo
+    Service --> Controller : 7.1.1. Throw NotFoundException
+    deactivate Service
+    Controller --> Boundary : 7.1.2. Return 404 Not Found
+    deactivate Controller
+    Boundary --> User : 7.1.3. Display Error Toast
+    deactivate Boundary
 
-    Service -> Service : 10. Sắp xếp ưu tiên ACTIVE & start_date giảm dần,\ntính toán số buổi hoàn thành & tiến độ %,\nẩn thông tin liên lạc riêng tư
+else [Trainer Exists]
+    Repo --> Service : 7.2. Return Trainer Record
+    activate Repo
+    deactivate Repo
+
+    Service -> Repo : 8. findCustomerPackagesByTrainerId(trainerId, filter)
+    activate Repo
+    Repo -> DB : 9. Execute SELECT Query (customer_packages)
+    activate DB
+    DB --> Repo : 10. Return Result
+    deactivate DB
+    Repo --> Service : 11. Return Customer Packages Records
+    deactivate Repo
+
+    Service -> Service : 12. Calculate Sessions & Progress Percentage
     activate Service
     deactivate Service
 
-    Service --> Controller : 11. Return MyCustomerResponseDto[]
+    Service --> Controller : 13. Return MyCustomerResponseDto[]
     deactivate Service
-
-    Controller --> Router : 12. Return 200 OK (MyCustomerResponseDto[])
+    Controller --> Boundary : 13.1. Return 200 OK
     deactivate Controller
-
-    Router --> Boundary : 13. Forward 200 OK Response
-    deactivate Router
-
-    alt Danh sách học viên có dữ liệu
-        Boundary --> User : 14.1. Hiển thị bảng danh sách học viên kèm thanh tiến độ,\nthời hạn gói tập, buổi gần nhất và trạng thái
-    else EX-02: Chưa được phân công học viên nào (Danh sách rỗng)
-        Boundary --> User : 14.2. Hiển thị thông báo trạng thái trống (Empty State)
-    end
+    Boundary --> User : 13.1.1. Render Customer List Grid & Progress
     deactivate Boundary
     deactivate User
 end
-
 @enduml

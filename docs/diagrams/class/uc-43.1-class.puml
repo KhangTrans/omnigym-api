@@ -1,104 +1,154 @@
 @startuml uc_43_1_class
-title UC-43.1: Update Trainer Profile - Class Diagram
-
-skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
 ' --- NEXT.JS UI PAGES ---
 class TrainerProfileEditPage {
+<<<<<<< Updated upstream
+    − fullName: string
+    − phone: string
+    − experienceYears: number
+    − specialization: string
+    − bio: string
+    − avatarUrl: string
+    − loading: boolean
+    − submitting: boolean
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
+    ﹢ handleAvatarFile(e: ChangeEvent): Promise<void>
+    ﹢ triggerToast(msg: string): void
+}
+
+' --- ROUTERS ---
+class TrainersRouter <<Router>> {
+    − trainersController: TrainersController
+    ﹢ patchProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+=======
     -fullName: string
     -phone: string
-    -experienceYears: number
     -specialization: string
     -bio: string
     -avatarUrl: string
     -loading: boolean
     -submitting: boolean
-    +handleSubmit(e: FormEvent): Promise<void>
-    +handleAvatarFile(e: ChangeEvent): Promise<void>
-    +triggerToast(msg: string): void
-}
-
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -trainersController: TrainersController
-    +patchProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+    +handleSubmit(e: any): Promise<void>
+    +handleAvatarFile(e: any): Promise<void>
+>>>>>>> Stashed changes
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -trainersService: TrainersService
+<<<<<<< Updated upstream
+    − trainersService: TrainersService
+    ﹢ updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+=======
+    -_trainersService: TrainersService
     +updateProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -trainerRepository: TrainerRepository
-    -cloudinaryService: CloudinaryService
-    -logger: Logger
+<<<<<<< Updated upstream
+    − trainerRepository: TrainerRepository
+    − cloudinaryService: CloudinaryService
+    − logger: Logger
+    ﹢ updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+=======
+    -_trainerRepository: TrainerRepository
+    -_cloudinaryService: CloudinaryService
     +updateTrainerProfile(userId: string, dto: UpdateTrainerProfileDto): Promise<TrainerProfileResponseDto>
+>>>>>>> Stashed changes
 }
 
 class CloudinaryService <<Service>> {
-    +uploadImage(fileData: string, folder: string): Promise<string>
+    ﹢ uploadImage(fileData: string, folder: string): Promise<string>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -prisma: PrismaService
-    +findByPhone(phone: string): Promise<Account | null>
-    +updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
+<<<<<<< Updated upstream
+    − prisma: PrismaService
+    ﹢ findByPhone(phone: string): Promise<Account | null>
+    ﹢ updateTrainerProfileTransaction(userId: string, data: object): Promise<Trainer>
+=======
+    -_prisma: PrismaService
+    +findByPhone(phone: string): Promise<any>
+    +updateTrainerProfileTransaction(userId: string, data: object): Promise<any>
+>>>>>>> Stashed changes
 }
 
 ' --- DTOs ---
 class UpdateTrainerProfileDto <<DTO>> {
-    +fullName: String
-    +phone: String
-    +avatarUrl: String
-    +specialization: String
-    +bio: String
+<<<<<<< Updated upstream
+    ﹢ fullName: String
+    ﹢ phone: String
+    ﹢ avatarUrl: String
+    ﹢ specialization: String
+    ﹢ bio: String
 }
 
 class TrainerProfileResponseDto <<DTO>> {
-    +id: String
-    +fullName: String
-    +email: String
-    +phone: String
-    +avatarUrl: String
-    +specialization: String
-    +experienceYears: Int
-    +bio: String
-    +ratingAvg: Decimal
-    +completedSessions: Int
-    +activeClients: Int
-    +approvalStatus: String
-    +certificates: Object[]
+    ﹢ id: String
+    ﹢ fullName: String
+    ﹢ email: String
+    ﹢ phone: String
+    ﹢ avatarUrl: String
+    ﹢ specialization: String
+    ﹢ experienceYears: Int
+    ﹢ bio: String
+    ﹢ ratingAvg: Decimal
+    ﹢ completedSessions: Int
+    ﹢ activeClients: Int
+    ﹢ approvalStatus: String
+    ﹢ certificates: Object[]
 }
 
 ' --- MODELS ---
 class Trainer <<Model>> {
-    +id: String
-    +fullName: String
-    +specialization: String
-    +trainer_tier: trainer_tier_enum
-    +bio: String
-    +identity_number: String
-    +identity_card_front: String
-    +identity_card_back: String
-    +approval_status: trainer_status_enum
-    +ratingAvg: Decimal
+    ﹢ id: String
+    ﹢ fullName: String
+    ﹢ specialization: String
+    ﹢ trainer_tier: trainer_tier_enum
+    ﹢ bio: String
+    ﹢ identity_number: String
+    ﹢ identity_card_front: String
+    ﹢ identity_card_back: String
+    ﹢ approval_status: trainer_status_enum
+    ﹢ ratingAvg: Decimal
 }
 
 class Account <<Model>> {
-    +id: String
-    +email: String
-    +phone: String
-    +passwordHash: String
-    +avatarUrl: String
-    +status: account_status_enum
+    ﹢ id: String
+    ﹢ email: String
+    ﹢ phone: String
+    ﹢ passwordHash: String
+    ﹢ avatarUrl: String
+    ﹢ status: account_status_enum
+=======
+    +fullName?: string
+    +phone?: string
+    +avatarUrl?: string
+    +specialization?: string
+    +bio?: string
+}
+
+class TrainerProfileResponseDto <<DTO>> {
+    +id: string
+    +fullName: string
+    +email: string
+    +phone: string
+    +avatarUrl: string
+    +specialization: string
+    +bio: string
+    +ratingAvg: number
+    +completedSessions: number
+    +activeClients: number
+    +approvalStatus: string
+>>>>>>> Stashed changes
 }
 
 enum trainer_status_enum <<enumeration>> {
@@ -107,29 +157,16 @@ enum trainer_status_enum <<enumeration>> {
     REJECTED
 }
 
-enum account_status_enum <<enumeration>> {
-    ACTIVE
-    LOCKED
-}
-
 ' --- RELATIONSHIPS ---
-TrainerProfileEditPage --> TrainersRouter
-TrainersRouter --> TrainersController
+TrainerProfileEditPage ..> TrainersController
 TrainersController --> TrainersService
 TrainersService --> CloudinaryService
 TrainersService --> TrainerRepository
-TrainerRepository --> Trainer
-TrainerRepository --> Account
 
-Trainer -- Account
-Trainer ..> trainer_status_enum
-Account ..> account_status_enum
-
-TrainersRouter ..> UpdateTrainerProfileDto
-TrainersRouter ..> TrainerProfileResponseDto
 TrainersController ..> UpdateTrainerProfileDto
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> UpdateTrainerProfileDto
 TrainersService ..> TrainerProfileResponseDto
+TrainerProfileResponseDto ..> trainer_status_enum
 
 @enduml

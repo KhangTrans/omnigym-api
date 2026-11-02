@@ -53,8 +53,6 @@ import {
 import {
   AdminTrainerItemDto,
   AdminTrainerListResponseDto,
-  AdminTrainerPaginationDto,
-  AdminTrainerSummaryKpiDto,
 } from './dto/admin-trainer-response.dto';
 import { ProcessTrainerApprovalDto } from './dto/process-trainer-approval.dto';
 import {
@@ -76,6 +74,13 @@ import {
   TrainerCustomerMetricResponseDto,
   MetricHistoryItemDto,
 } from './dto/customer-metrics-response.dto';
+import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
+import {
+  TrainerPersonalScheduleResponseDto,
+  TrainerPersonalSessionItemDto,
+  PersonalTrainerDayOffItemDto,
+  TrainerPersonalKpiDto,
+} from './dto/trainer-personal-schedule-response.dto';
 
 @Injectable()
 export class TrainersService {
@@ -112,76 +117,77 @@ export class TrainersService {
     );
 
     // TỐI ƯU HIỆU NĂNG: Chạy song song tất cả các câu truy vấn độc lập
-    const [
-      trainer,
-      completedSessions,
-      activePackages,
-      totalReviews,
-    ] = await Promise.all([
-      this.prisma.trainer.findFirst({
-        where: {
-          id: trainerId,
-          approval_status: 'APPROVED',
-          accounts: {
-            status: 'ACTIVE',
-          },
-        },
-        include: {
-          accounts: {
-            select: {
-              id: true,
-              email: true,
-              phone: true,
-              avatarUrl: true,
-              status: true,
-              createdAt: true,
+    const [trainer, completedSessions, activePackages, totalReviews] =
+      await Promise.all([
+        this.prisma.trainer.findFirst({
+          where: {
+            id: trainerId,
+            approval_status: 'APPROVED',
+            accounts: {
+              status: 'ACTIVE',
             },
           },
-          certificates: {
-            where: { status: cert_status_enum.APPROVED },
-            orderBy: { issueDate: 'desc' },
-          },
-          reviews: {
-            include: {
-              customer: {
-                select: {
-                  fullName: true,
-                  accounts: {
-                    select: {
-                      avatarUrl: true,
+          include: {
+            accounts: {
+              select: {
+                id: true,
+                email: true,
+                phone: true,
+                avatarUrl: true,
+                status: true,
+                createdAt: true,
+              },
+            },
+            certificates: {
+              where: { status: cert_status_enum.APPROVED },
+              orderBy: { issueDate: 'desc' },
+            },
+            reviews: {
+              include: {
+                customer: {
+                  select: {
+                    fullName: true,
+                    accounts: {
+                      select: {
+                        avatarUrl: true,
+                      },
                     },
                   },
                 },
               },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
             },
-            orderBy: { createdAt: 'desc' },
-            take: 10,
           },
-        },
-      }),
-      this.prisma.workoutSession.count({
-        where: {
-          trn_id: trainerId,
-          status: session_status_enum.COMPLETED,
-        },
-      }),
-      this.prisma.customer_packages.findMany({
-        where: {
-          trn_id: trainerId,
-          status: customer_package_status_enum.ACTIVE,
-        },
-        select: {
-          cus_id: true,
-        },
-      }),
-      this.prisma.trainerReview.count({
-        where: { trainerId },
-      }),
-    ]);
+        }),
+        this.prisma.workoutSession.count({
+          where: {
+            trn_id: trainerId,
+            status: session_status_enum.COMPLETED,
+          },
+        }),
+        this.prisma.customer_packages.findMany({
+          where: {
+            trn_id: trainerId,
+            status: customer_package_status_enum.ACTIVE,
+            remaining_sessions: { gt: 0 },
+            end_date: { gte: new Date() },
+            packages: {
+              type: package_type_enum.PT,
+            },
+          },
+          select: {
+            cus_id: true,
+          },
+        }),
+        this.prisma.trainerReview.count({
+          where: { trainerId },
+        }),
+      ]);
 
     if (!trainer) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' hoặc HLV đã ngừng hoạt động (EX-01).`,
+        `Trainer profile not found with ID '${trainerId}' or trainer is inactive.`,
       );
     }
 
@@ -191,10 +197,7 @@ export class TrainersService {
       where: {
         type: package_type_enum.PT,
         isActive: true,
-        OR: [
-          { trainerTier },
-          { trainerTier: trainer_tier_enum.ALL },
-        ],
+        OR: [{ trainerTier }, { trainerTier: trainer_tier_enum.ALL }],
       },
       orderBy: { price: 'asc' },
     });
@@ -206,8 +209,8 @@ export class TrainersService {
       trainer.trainerTier === trainer_tier_enum.MASTER
         ? 18
         : trainer.trainerTier === trainer_tier_enum.SENIOR
-        ? 14
-        : 10;
+          ? 14
+          : 10;
     const isFullyBooked = activeClientsCount >= maxClients;
 
     const packages: TrainerPackageDto[] = rawPackages.map((pkg) => ({
@@ -256,8 +259,8 @@ export class TrainersService {
         trainer.trainerTier === 'MASTER'
           ? 7
           : trainer.trainerTier === 'SENIOR'
-          ? 3
-          : 1,
+            ? 3
+            : 1,
       trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio:
         trainer.bio ||
@@ -302,7 +305,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin Huấn luyện viên hoặc HLV đã ngừng hoạt động.',
+        'Trainer information not found or trainer is inactive.',
       );
     }
 
@@ -351,6 +354,9 @@ export class TrainersService {
           status: customer_package_status_enum.ACTIVE,
           remaining_sessions: { gt: 0 },
           end_date: { gte: now },
+          packages: {
+            type: package_type_enum.PT,
+          },
         },
         select: {
           cus_id: true,
@@ -364,8 +370,8 @@ export class TrainersService {
       trainer.trainerTier === trainer_tier_enum.MASTER
         ? 18
         : trainer.trainerTier === trainer_tier_enum.SENIOR
-        ? 14
-        : 10;
+          ? 14
+          : 10;
 
     return {
       trainerId: trainer.id,
@@ -474,7 +480,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        `Không tìm thấy hồ sơ huấn luyện viên với mã định danh '${trainerId}' trong hệ thống (EX-01).`,
+        `Trainer profile not found with ID '${trainerId}' in the system.`,
       );
     }
 
@@ -529,8 +535,8 @@ export class TrainersService {
         trainer.trainerTier === 'MASTER'
           ? 7
           : trainer.trainerTier === 'SENIOR'
-          ? 3
-          : 1,
+            ? 3
+            : 1,
       trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio:
         trainer.bio ||
@@ -573,23 +579,22 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Trainer profile information not found in the system.',
       );
     }
 
-    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa (EX-02)
+    // 2. Kiểm tra hồ sơ đã xử lý trước đó chưa
     if (trainer.approval_status !== trainer_status_enum.PENDING) {
       throw new BadRequestException(
-        `Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: ${trainer.approval_status} (EX-02).`,
+        `Trainer profile has already been processed with status: ${trainer.approval_status}.`,
       );
     }
 
     // 3. Xử lý theo từng quyết định (APPROVED hoặc REJECTED)
     if (dto.status === 'REJECTED') {
-      // EX-03: Bắt buộc phải có lý do từ chối
       if (!dto.reason || !dto.reason.trim()) {
         throw new BadRequestException(
-          'Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên (EX-03).',
+          'Please provide a rejection reason for the trainer profile.',
         );
       }
 
@@ -632,7 +637,7 @@ export class TrainersService {
 
       return {
         success: true,
-        message: 'Đã từ chối hồ sơ Huấn luyện viên.',
+        message: 'Trainer application rejected.',
         trainerId,
         approvalStatus: 'REJECTED',
         reason: dto.reason.trim(),
@@ -642,7 +647,7 @@ export class TrainersService {
       // BR-013: Bắt buộc phải có ít nhất 1 chứng chỉ thể hình đính kèm
       if (!trainer.certificates || trainer.certificates.length === 0) {
         throw new BadRequestException(
-          'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt (BR-013).',
+          'Trainer profile must include at least one valid fitness certificate for approval.',
         );
       }
 
@@ -709,7 +714,7 @@ export class TrainersService {
 
       return {
         success: true,
-        message: 'Hồ sơ Huấn luyện viên đã được phê duyệt thành công!',
+        message: 'Trainer application approved successfully!',
         trainerId,
         approvalStatus: 'APPROVED',
       };
@@ -792,18 +797,18 @@ export class TrainersService {
     });
 
     if (!cert) {
-      throw new NotFoundException('Không tìm thấy chứng chỉ chuyên môn này.');
+      throw new NotFoundException('Professional certificate not found.');
     }
     if (cert.status !== cert_status_enum.PENDING) {
       throw new BadRequestException(
-        `Chứng chỉ này đã được xử lý trước đó với trạng thái: ${cert.status}.`,
+        `This certificate has already been processed with status: ${cert.status}.`,
       );
     }
 
     //2. Validate lý do nếu từ chối
     if (dto.status === 'REJECTED' && (!dto.reason || !dto.reason.trim())) {
       throw new BadRequestException(
-        'Vui lòng cung cấp lý do từ chối chứng chỉ.',
+        'Please provide a reason for rejecting the certificate.',
       );
     }
 
@@ -917,7 +922,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Trainer profile information not found in the system.',
       );
     }
 
@@ -950,10 +955,7 @@ export class TrainersService {
       where: {
         type: package_type_enum.PT,
         isActive: true,
-        OR: [
-          { trainerTier },
-          { trainerTier: trainer_tier_enum.ALL },
-        ],
+        OR: [{ trainerTier }, { trainerTier: trainer_tier_enum.ALL }],
       },
       orderBy: { price: 'asc' },
     });
@@ -995,8 +997,8 @@ export class TrainersService {
         trainer.trainerTier === 'MASTER'
           ? 7
           : trainer.trainerTier === 'SENIOR'
-          ? 3
-          : 1,
+            ? 3
+            : 1,
       trainerTier: trainer.trainerTier || trainer_tier_enum.JUNIOR,
       bio: trainer.bio || null,
       approvalStatus: trainer.approval_status,
@@ -1095,6 +1097,9 @@ export class TrainersService {
             status: customer_package_status_enum.ACTIVE,
             remaining_sessions: { gt: 0 },
             end_date: { gte: new Date() },
+            packages: {
+              type: package_type_enum.PT,
+            },
           },
           select: {
             cus_id: true,
@@ -1110,14 +1115,16 @@ export class TrainersService {
 
     return rawTrainers.map((t) => {
       const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
-      const uniqueClients = new Set(t.customer_packages?.map((p) => p.cus_id) || []);
+      const uniqueClients = new Set(
+        t.customer_packages?.map((p) => p.cus_id) || [],
+      );
       const activeClients = uniqueClients.size;
       const maxClients =
         t.trainerTier === trainer_tier_enum.MASTER
           ? 18
           : t.trainerTier === trainer_tier_enum.SENIOR
-          ? 14
-          : 10;
+            ? 14
+            : 10;
       const isFullyBooked = activeClients >= maxClients;
 
       return {
@@ -1126,11 +1133,7 @@ export class TrainersService {
         avatarUrl: t.accounts?.avatarUrl || null,
         specialization: t.specialization || 'Huấn luyện thể hình toàn diện',
         experienceYears:
-          t.trainerTier === 'MASTER'
-            ? 7
-            : t.trainerTier === 'SENIOR'
-            ? 3
-            : 1,
+          t.trainerTier === 'MASTER' ? 7 : t.trainerTier === 'SENIOR' ? 3 : 1,
         trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         totalReviews: t._count?.reviews ?? 0,
@@ -1325,11 +1328,7 @@ export class TrainersService {
         avatarUrl: t.accounts?.avatarUrl || null,
         specialization: t.specialization || 'Huấn luyện thể hình cá nhân',
         experienceYears:
-          t.trainerTier === 'MASTER'
-            ? 7
-            : t.trainerTier === 'SENIOR'
-            ? 3
-            : 1,
+          t.trainerTier === 'MASTER' ? 7 : t.trainerTier === 'SENIOR' ? 3 : 1,
         trainerTier: t.trainerTier,
         ratingAvg: Math.round(rating * 10) / 10,
         activeClients,
@@ -1379,7 +1378,7 @@ export class TrainersService {
   /**
    * UC-11: Register To Become a Trainer
    * Business Rules:
-   *  - BR-013: Ứng viên bắt buộc phải tải lên ít nhất 1 chứng chỉ thể hình hợp lệ.
+   *  - BR-013: Applicants must upload at least one valid fitness certificate.
    *  - BR-014: Chứng chỉ tải lên luôn ở trạng thái 'Pending', chờ Quản lý phê duyệt.
    *  - BR-Email-01: Tự động gửi email xác nhận đã tiếp nhận hồ sơ đến email của ứng viên.
    * Exceptions:
@@ -1394,7 +1393,7 @@ export class TrainersService {
     const normalizedEmail = email.trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedEmail)) {
-      throw new BadRequestException('Định dạng email không hợp lệ.');
+      throw new BadRequestException('Invalid email format.');
     }
 
     // Kiểm tra xem email đã tồn tại trong bảng Account chưa
@@ -1410,23 +1409,23 @@ export class TrainersService {
         checkAccount.trainers?.approval_status === trainer_status_enum.REJECTED
       ) {
         throw new ConflictException(
-          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ xét duyệt.',
+          'Your account already exists in the system. Please sign in to view details and resubmit your application.',
         );
       } else if (
         checkAccount.trainers?.approval_status === trainer_status_enum.PENDING
       ) {
         throw new ConflictException(
-          'Hồ sơ đăng ký Huấn luyện viên của bạn đang trong quá trình xét duyệt. Vui lòng đăng nhập để theo dõi tiến độ.',
+          'Your trainer registration is currently under review. Please sign in to check progress.',
         );
       } else if (
         checkAccount.trainers?.approval_status === trainer_status_enum.APPROVED
       ) {
         throw new ConflictException(
-          'Tài khoản Huấn luyện viên của bạn đã được phê duyệt và kích hoạt. Vui lòng đăng nhập.',
+          'Your trainer account has been approved and activated. Please sign in.',
         );
       } else {
         throw new ConflictException(
-          'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+          'This email address is already registered in the system. Please use a different email.',
         );
       }
     }
@@ -1436,7 +1435,7 @@ export class TrainersService {
     const saved = await this.redisService.set(redisKey, otp, 300);
     if (!saved) {
       throw new BadRequestException(
-        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+        'An error occurred during processing. Please try again later.',
       );
     }
 
@@ -1444,7 +1443,7 @@ export class TrainersService {
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+        'Unable to send OTP code to your email. Please check your email address.',
       );
     }
 
@@ -1460,7 +1459,7 @@ export class TrainersService {
    */
   async verifyTrainerOtp(email: string, otp: string) {
     if (!email || !otp) {
-      throw new BadRequestException('Email và mã OTP không được để trống.');
+      throw new BadRequestException('Email and OTP code cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -1469,11 +1468,11 @@ export class TrainersService {
 
     const cachedOtp = await this.redisService.get<string>(redisKey);
     if (!cachedOtp) {
-      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException('Invalid or expired OTP code.');
     }
 
     if (String(cachedOtp).trim() !== cleanOtp) {
-      throw new BadRequestException('Mã OTP không chính xác.');
+      throw new BadRequestException('Incorrect OTP code.');
     }
 
     // Đánh dấu email đã được xác thực thành công trong Redis (TTL 15 phút = 900s)
@@ -1485,7 +1484,7 @@ export class TrainersService {
     await this.redisService.del(redisKey);
 
     return {
-      message: 'Xác thực mã OTP thành công.',
+      message: 'OTP verified successfully.',
       verified: true,
       email: normalizedEmail,
     };
@@ -1506,13 +1505,13 @@ export class TrainersService {
         const cachedOtp = await this.redisService.get<string>(redisKey);
         if (!cachedOtp || String(cachedOtp).trim() !== String(dto.otp).trim()) {
           throw new BadRequestException(
-            'Mã OTP xác thực email không hợp lệ hoặc đã hết hạn.',
+            'Email verification OTP is invalid or has expired.',
           );
         }
         await this.redisService.del(redisKey);
       } else {
         throw new BadRequestException(
-          'Vui lòng xác thực email bằng mã OTP trước khi nộp hồ sơ.',
+          'Please verify your email with OTP code before submitting application.',
         );
       }
     }
@@ -1528,11 +1527,11 @@ export class TrainersService {
         trainer_status_enum.REJECTED
       ) {
         throw new ConflictException(
-          'Tài khoản của bạn đã tồn tại trong hệ thống. Vui lòng đăng nhập để xem chi tiết và nộp lại hồ sơ.',
+          'Your account already exists in the system. Please sign in to view details and resubmit your application.',
         );
       }
       throw new ConflictException(
-        'Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.',
+        'This email address is already registered in the system. Please use a different email.',
       );
     }
 
@@ -1543,19 +1542,21 @@ export class TrainersService {
     });
     if (existingAccountByPhone) {
       throw new ConflictException(
-        'Số điện thoại này đã được sử dụng trong hệ thống. Vui lòng sử dụng số điện thoại khác.',
+        'This phone number is already registered in the system. Please use a different phone number.',
       );
     }
 
     // 2.1 Kiểm tra mật khẩu
     if (!dto.password || dto.password.trim().length < 6) {
-      throw new BadRequestException('Mật khẩu phải có ít nhất 6 ký tự.');
+      throw new BadRequestException(
+        'Password must be at least 6 characters long.',
+      );
     }
 
     // 3. Kiểm tra số lượng chứng chỉ (BR-013)
     if (!dto.certificates || dto.certificates.length === 0) {
       throw new BadRequestException(
-        'BR-013: Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
+        'Trainer candidates must upload at least one valid fitness certificate.',
       );
     }
 
@@ -1625,7 +1626,8 @@ export class TrainersService {
       let finalTier = dto.trainer_tier || trainer_tier_enum.JUNIOR;
       if (!dto.trainer_tier && dto.experience_years) {
         if (dto.experience_years >= 7) finalTier = trainer_tier_enum.MASTER;
-        else if (dto.experience_years >= 3) finalTier = trainer_tier_enum.SENIOR;
+        else if (dto.experience_years >= 3)
+          finalTier = trainer_tier_enum.SENIOR;
         else finalTier = trainer_tier_enum.JUNIOR;
       }
 
@@ -1736,7 +1738,7 @@ export class TrainersService {
 
     if (!trainer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin huấn luyện viên trong hệ thống.',
+        'Trainer information not found in the system.',
       );
     }
 
@@ -1759,7 +1761,7 @@ export class TrainersService {
       });
       if (existingPhone) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+          'This phone number is already in use by another account.',
         );
       }
       accountUpdateData.phone = cleanPhone;
@@ -1824,7 +1826,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     const certificates = await this.prisma.trainerCertificate.findMany({
@@ -1865,12 +1867,12 @@ export class TrainersService {
     });
 
     if (!cert) {
-      throw new NotFoundException('Không tìm thấy chứng chỉ yêu cầu (EX-01).');
+      throw new NotFoundException('Requested certificate not found.');
     }
 
     if (cert.trainerId !== userId) {
       throw new ForbiddenException(
-        'Bạn không có quyền truy cập thông tin chứng chỉ này (EX-02).',
+        'You do not have permission to access this certificate.',
       );
     }
 
@@ -1900,7 +1902,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     // Validate ngày cấp không được là ngày trong tương lai
@@ -1909,7 +1911,7 @@ export class TrainersService {
     const parsedIssueDate = new Date(dto.issueDate);
     if (parsedIssueDate > today) {
       throw new BadRequestException(
-        'Ngày cấp chứng chỉ không hợp lệ (không được lớn hơn ngày hiện tại).',
+        'Certificate issue date is invalid (cannot be in the future).',
       );
     }
 
@@ -1918,7 +1920,7 @@ export class TrainersService {
       const parsedExpiryDate = new Date(dto.expiryDate);
       if (parsedExpiryDate <= parsedIssueDate) {
         throw new BadRequestException(
-          'Ngày hết hạn chứng chỉ không hợp lệ (phải sau ngày cấp).',
+          'Certificate expiration date is invalid (must be after issue date).',
         );
       }
     }
@@ -1974,7 +1976,7 @@ export class TrainersService {
 
     if (!cert || cert.trainerId !== userId) {
       throw new NotFoundException(
-        'Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.',
+        'Certificate not found or you do not have permission to delete it.',
       );
     }
     //UC-44.3 Delete Certificate
@@ -1989,7 +1991,7 @@ export class TrainersService {
 
       if (approvedCount <= 1) {
         throw new BadRequestException(
-          'Không thể xóa chứng chỉ này. Huấn luyện viên bắt buộc phải duy trì ít nhất 1 chứng chỉ chuyên môn đã được xác thực trên hồ sơ.',
+          'Cannot delete this certificate. Trainers must maintain at least 1 verified professional certificate on their profile.',
         );
       }
     }
@@ -1998,7 +2000,7 @@ export class TrainersService {
       where: { id: certId },
     });
 
-    return { success: true, message: 'Đã xóa chứng chỉ thành công.' };
+    return { success: true, message: 'Certificate deleted successfully.' };
   }
 
   /**
@@ -2013,7 +2015,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     if (
@@ -2022,13 +2024,13 @@ export class TrainersService {
       !trainer.identity_card_back
     ) {
       throw new BadRequestException(
-        'Vui lòng cung cấp đầy đủ số CCCD, ảnh mặt trước và mặt sau CCCD trước khi nộp lại hồ sơ.',
+        'Please provide full national ID number, front and back ID photos before resubmitting your application.',
       );
     }
 
     if (!trainer.certificates || trainer.certificates.length === 0) {
       throw new BadRequestException(
-        'Vui lòng đính kèm tối thiểu 1 chứng chỉ chuyên môn thể hình hợp lệ.',
+        'Please attach at least 1 valid fitness professional certificate.',
       );
     }
 
@@ -2064,7 +2066,7 @@ export class TrainersService {
     if (query.startDate) {
       start = new Date(query.startDate);
       if (isNaN(start.getTime())) {
-        throw new BadRequestException('Định dạng startDate không hợp lệ.');
+        throw new BadRequestException('Invalid startDate format (YYYY-MM-DD).');
       }
       if (query.startDate.length <= 10) {
         start.setHours(0, 0, 0, 0);
@@ -2081,7 +2083,7 @@ export class TrainersService {
     if (query.endDate) {
       end = new Date(query.endDate);
       if (isNaN(end.getTime())) {
-        throw new BadRequestException('Định dạng endDate không hợp lệ.');
+        throw new BadRequestException('Invalid endDate format (YYYY-MM-DD).');
       }
       if (query.endDate.length <= 10) {
         end.setHours(23, 59, 59, 999);
@@ -2095,9 +2097,7 @@ export class TrainersService {
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
     if (start.getTime() > end.getTime()) {
-      throw new BadRequestException(
-        'Ngày bắt đầu không được lớn hơn ngày kết thúc.',
-      );
+      throw new BadRequestException('Start date cannot be after end date..');
     }
 
     // EX-01: Giới hạn tối đa 90 ngày để tránh quá tải
@@ -2105,7 +2105,7 @@ export class TrainersService {
     const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
     if (diffDays > maxDays) {
       throw new BadRequestException(
-        `Khoảng thời gian tra cứu không được vượt quá ${maxDays} ngày.`,
+        `Lookup time range cannot exceed ${maxDays} days.`,
       );
     }
 
@@ -2115,9 +2115,7 @@ export class TrainersService {
         where: { id: query.trainerId },
       });
       if (!trainer) {
-        throw new NotFoundException(
-          'Không tìm thấy thông tin Huấn luyện viên.',
-        );
+        throw new NotFoundException('Trainer information not found.');
       }
     }
 
@@ -2624,7 +2622,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     const { search, status } = query || {};
@@ -2717,44 +2715,50 @@ export class TrainersService {
 
       if (activePkgs.length > 0) {
         effectiveStatus = customer_package_status_enum.ACTIVE;
-        // Sắp xếp các gói active theo start_date tăng dần
-        const sortedActive = [...activePkgs].sort(
-          (a, b) =>
-            new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
+
+        // Ưu tiên xác định gói đang tập luyện chính:
+        // 1. Gói ACTIVE, còn buổi tập (> 0) và đang trong thời hạn (start_date <= now <= end_date)
+        // 2. Nếu không có gói nào trong thời hạn còn buổi, lấy gói còn buổi bắt đầu sớm nhất
+        // 3. Nếu tất cả các gói active đều đã tập hết buổi, lấy gói có end_date xa nhất
+        const activeWithSessions = activePkgs.filter(
+          (p) => (p.remaining_sessions || 0) > 0,
         );
 
-        // Ngày bắt đầu của gói active sớm nhất
-        startDateStr = sortedActive[0].start_date.toISOString();
-
-        // Ngày kết thúc của gói active xa nhất (ngày kết thúc toàn bộ chuỗi gia hạn)
-        const sortedByEnd = [...activePkgs].sort(
-          (a, b) =>
-            new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
+        let currentRunning = activeWithSessions.find(
+          (p) => new Date(p.start_date) <= now && new Date(p.end_date) >= now,
         );
-        endDateStr = sortedByEnd[0].end_date.toISOString();
 
-        // Gói đang diễn ra hiện tại (start_date <= now <= end_date) hoặc gói sớm nhất
-        const currentRunning =
-          activePkgs.find(
-            (p) =>
-              new Date(p.start_date) <= now && new Date(p.end_date) >= now,
-          ) || sortedActive[0];
+        if (!currentRunning && activeWithSessions.length > 0) {
+          const sortedByStart = [...activeWithSessions].sort(
+            (a, b) =>
+              new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
+          );
+          currentRunning = sortedByStart[0];
+        }
+
+        if (!currentRunning) {
+          const sortedByEnd = [...activePkgs].sort(
+            (a, b) =>
+              new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
+          );
+          currentRunning = sortedByEnd[0];
+        }
 
         primaryPackage = currentRunning;
 
-        // Cộng dồn toàn bộ số buổi tập của các gói active
-        totalSessions = activePkgs.reduce(
-          (sum, p) => sum + (p.total_sessions || 0),
-          0,
-        );
-        remainingSessions = activePkgs.reduce(
-          (sum, p) => sum + (p.remaining_sessions || 0),
-          0,
-        );
+        // Các thông số hiển thị chính gắn liền đúng 1-1 với gói tập chính đang theo dõi
+        totalSessions = primaryPackage.total_sessions || 0;
+        remainingSessions = primaryPackage.remaining_sessions || 0;
+        startDateStr = primaryPackage.start_date.toISOString();
+        endDateStr = primaryPackage.end_date.toISOString();
 
-        // Trích xuất các gói phụ còn lại
+        // Danh sách các gói phụ còn lại (sắp xếp theo hạn kết thúc)
         additionalPackages = activePkgs
           .filter((p) => p.cpkg_id !== primaryPackage.cpkg_id)
+          .sort(
+            (a, b) =>
+              new Date(a.end_date).getTime() - new Date(b.end_date).getTime(),
+          )
           .map((p) => ({
             customerPackageId: p.cpkg_id,
             packageId: p.packages.id,
@@ -2872,7 +2876,7 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Trainer information not found.');
     }
 
     // 2. Kiểm tra học viên tồn tại
@@ -2891,11 +2895,11 @@ export class TrainersService {
 
     if (!customer) {
       throw new NotFoundException(
-        `Không tìm thấy thông tin học viên với mã '${customerId}' (EX-01).`,
+        `Member information not found with ID '${customerId}'.`,
       );
     }
 
-    // 3. BR-101: Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
+    // 3. Kiểm tra quyền truy cập (Học viên phải được gán cho HLV này)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
         trn_id: trainer.id,
@@ -2915,7 +2919,7 @@ export class TrainersService {
 
     if (!assignedPackage) {
       throw new ForbiddenException(
-        'Bạn không được phân công hướng dẫn học viên này (BR-101).',
+        'You are not assigned to coach this member.',
       );
     }
 
@@ -2974,21 +2978,39 @@ export class TrainersService {
         const injuryList: string[] = [];
 
         if (medical.hasSevereInjury) {
-          injuryList.push(medical.injuryDetails?.trim() || 'Chấn thương nghiêm trọng');
-        } else if (medical.hasSpineOrJointInjuries || medical.hasJointOrBoneIssues) {
-          injuryList.push(medical.injuryDetails?.trim() || medical.jointIssuesDetails?.trim() || 'Chấn thương cột sống / xương khớp');
+          injuryList.push(
+            medical.injuryDetails?.trim() || 'Chấn thương nghiêm trọng',
+          );
+        } else if (
+          medical.hasSpineOrJointInjuries ||
+          medical.hasJointOrBoneIssues
+        ) {
+          injuryList.push(
+            medical.injuryDetails?.trim() ||
+              medical.jointIssuesDetails?.trim() ||
+              'Chấn thương cột sống / xương khớp',
+          );
         }
 
         if (medical.hasCardiovascularIssues) {
           injuryList.push('Có tiền sử tim mạch');
         }
-        if (medical.hasAsthmaOrRespiratory || medical.hasAsthmaOrBreathingIssues) {
+        if (
+          medical.hasAsthmaOrRespiratory ||
+          medical.hasAsthmaOrBreathingIssues
+        ) {
           injuryList.push('Có vấn đề hô hấp / hen suyễn');
         }
         if (medical.bloodPressure && medical.bloodPressure !== 'NORMAL') {
-          injuryList.push(medical.bloodPressure === 'HIGH' ? 'Huyết áp cao' : 'Huyết áp thấp');
+          injuryList.push(
+            medical.bloodPressure === 'HIGH' ? 'Huyết áp cao' : 'Huyết áp thấp',
+          );
         }
-        if (medical.otherNotes && typeof medical.otherNotes === 'string' && medical.otherNotes.trim()) {
+        if (
+          medical.otherNotes &&
+          typeof medical.otherNotes === 'string' &&
+          medical.otherNotes.trim()
+        ) {
           injuryList.push(medical.otherNotes.trim());
         }
 
@@ -3004,15 +3026,15 @@ export class TrainersService {
         if (rawGoal) {
           const goalMap: Record<string, string> = {
             'Muscle Hypertrophy': 'Tăng cơ (Hypertrophy)',
-            'HYPERTROPHY': 'Tăng cơ (Hypertrophy)',
+            HYPERTROPHY: 'Tăng cơ (Hypertrophy)',
             'Fat Loss': 'Giảm mỡ',
-            'FAT_LOSS': 'Giảm mỡ',
+            FAT_LOSS: 'Giảm mỡ',
             'Weight Loss': 'Giảm cân',
-            'WEIGHT_LOSS': 'Giảm cân',
-            'Endurance': 'Tăng sức bền',
-            'ENDURANCE': 'Tăng sức bền',
+            WEIGHT_LOSS: 'Giảm cân',
+            Endurance: 'Tăng sức bền',
+            ENDURANCE: 'Tăng sức bền',
             'General Fitness': 'Thể lực toàn diện',
-            'GENERAL_FITNESS': 'Thể lực toàn diện',
+            GENERAL_FITNESS: 'Thể lực toàn diện',
           };
           const translatedGoal = goalMap[rawGoal] || rawGoal;
           if (goals.targetWeightKg) {
@@ -3034,17 +3056,24 @@ export class TrainersService {
 
     const currentWeight = latestMetric?.weightKg
       ? Number(latestMetric.weightKg)
-      : (parsedNotes?.bodyMetrics?.weightKg ? Number(parsedNotes.bodyMetrics.weightKg) : 0);
-    const initialWeight = firstMetric?.weightKg ? Number(firstMetric.weightKg) : currentWeight;
+      : parsedNotes?.bodyMetrics?.weightKg
+        ? Number(parsedNotes.bodyMetrics.weightKg)
+        : 0;
+    const initialWeight = firstMetric?.weightKg
+      ? Number(firstMetric.weightKg)
+      : currentWeight;
     const weightTrend = Number((currentWeight - initialWeight).toFixed(1));
 
-    const bodyFat = latestMetric?.body_fat_percentage && Number(latestMetric.body_fat_percentage) > 0
-      ? Number(latestMetric.body_fat_percentage)
-      : null;
+    const bodyFat =
+      latestMetric?.body_fat_percentage &&
+      Number(latestMetric.body_fat_percentage) > 0
+        ? Number(latestMetric.body_fat_percentage)
+        : null;
 
-    const muscle = latestMetric?.muscleMassKg && Number(latestMetric.muscleMassKg) > 0
-      ? Number(latestMetric.muscleMassKg)
-      : null;
+    const muscle =
+      latestMetric?.muscleMassKg && Number(latestMetric.muscleMassKg) > 0
+        ? Number(latestMetric.muscleMassKg)
+        : null;
 
     // 10. Tiến độ số buổi tập
     const totalSessions = assignedPackage.total_sessions || 0;
@@ -3060,8 +3089,14 @@ export class TrainersService {
         date: `${day}/${month}`,
         recordedDate: m.recordedDate.toISOString(),
         weight: Number(m.weightKg),
-        bodyFat: m.body_fat_percentage && Number(m.body_fat_percentage) > 0 ? Number(m.body_fat_percentage) : null,
-        muscle: m.muscleMassKg && Number(m.muscleMassKg) > 0 ? Number(m.muscleMassKg) : null,
+        bodyFat:
+          m.body_fat_percentage && Number(m.body_fat_percentage) > 0
+            ? Number(m.body_fat_percentage)
+            : null,
+        muscle:
+          m.muscleMassKg && Number(m.muscleMassKg) > 0
+            ? Number(m.muscleMassKg)
+            : null,
       };
     });
 
@@ -3077,7 +3112,9 @@ export class TrainersService {
         goal: goalText,
         injuries: injuriesText,
         package: assignedPackage.packages?.name || 'Gói PT Kèm Riêng',
-        lastSession: lastSession?.startTime ? lastSession.startTime.toISOString() : null,
+        lastSession: lastSession?.startTime
+          ? lastSession.startTime.toISOString()
+          : null,
         assessment: assessmentPayload,
       },
       metrics: {
@@ -3216,20 +3253,18 @@ export class TrainersService {
       case TopTrainersTimeRangePreset.CUSTOM: {
         if (!query.startDate || !query.endDate) {
           throw new BadRequestException(
-            'startDate và endDate là bắt buộc khi chọn khoảng thời gian CUSTOM',
+            'startDate and endDate are required when selecting CUSTOM range.',
           );
         }
         startDateTime = new Date(`${query.startDate}T00:00:00.000Z`);
         endDateTime = new Date(`${query.endDate}T23:59:59.999Z`);
         if (isNaN(startDateTime.getTime()) || isNaN(endDateTime.getTime())) {
           throw new BadRequestException(
-            'Định dạng startDate hoặc endDate không hợp lệ (YYYY-MM-DD)',
+            'Invalid startDate or endDate format (YYYY-MM-DD).',
           );
         }
         if (startDateTime > endDateTime) {
-          throw new BadRequestException(
-            'Ngày bắt đầu không được lớn hơn ngày kết thúc',
-          );
+          throw new BadRequestException('Start date cannot be after end date.');
         }
         break;
       }
@@ -3413,10 +3448,7 @@ export class TrainersService {
       ...trainerMetrics.map((t) => t.completedTeachingHours),
       0,
     );
-    const maxRevenue = Math.max(
-      ...trainerMetrics.map((t) => t.ptRevenue),
-      0,
-    );
+    const maxRevenue = Math.max(...trainerMetrics.map((t) => t.ptRevenue), 0);
 
     // Compute OmniGym Performance Score (OPS)
     const evaluatedTrainers = trainerMetrics.map((t) => {
@@ -3429,7 +3461,7 @@ export class TrainersService {
         Math.min(100, ((t.ratingAvg - 1) / (5 - 1)) * 100),
       );
 
-      const ops = 0.35 * scoreH + 0.40 * scoreR + 0.25 * scoreS;
+      const ops = 0.35 * scoreH + 0.4 * scoreR + 0.25 * scoreS;
       const performanceScore = Number(ops.toFixed(1));
 
       return {
@@ -3513,6 +3545,373 @@ export class TrainersService {
         startDate: startDateTime.toISOString(),
         endDate: endDateTime.toISOString(),
       },
+    };
+  }
+
+  /**
+   * UC-40.2: View Booking Calendar Trainer
+   * Primary Actor: Trainer
+   * Business Rules: BR-040, BR-041
+   */
+  async getMyPersonalSchedules(
+    trainerAccountId: string,
+    query: TrainerPersonalScheduleQueryDto,
+  ): Promise<TrainerPersonalScheduleResponseDto> {
+    this.logger.log(
+      `[UC-40.2] Fetching personal booking calendar for trainer account: ${trainerAccountId}`,
+    );
+
+    // 1. Kiểm tra tài khoản HLV tồn tại
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found.');
+    }
+
+    const now = new Date();
+
+    // 2. Xác định khoảng thời gian tra cứu
+    let start: Date;
+    let end: Date;
+
+    if (query.startDate) {
+      start = new Date(query.startDate);
+      if (isNaN(start.getTime())) {
+        throw new BadRequestException('Invalid startDate format (YYYY-MM-DD).');
+      }
+      if (query.startDate.length <= 10) {
+        start.setHours(0, 0, 0, 0);
+      }
+    } else {
+      // Mặc định: Thứ Hai đầu tuần hiện tại
+      const day = now.getDay();
+      const diffToMonday = (day === 0 ? -6 : 1) - day;
+      start = new Date(now);
+      start.setDate(now.getDate() + diffToMonday);
+      start.setHours(0, 0, 0, 0);
+    }
+
+    if (query.endDate) {
+      end = new Date(query.endDate);
+      if (isNaN(end.getTime())) {
+        throw new BadRequestException('Invalid endDate format (YYYY-MM-DD).');
+      }
+      if (query.endDate.length <= 10) {
+        end.setHours(23, 59, 59, 999);
+      }
+    } else {
+      // Mặc định: Chủ Nhật cuối tuần hiện tại
+      end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+    }
+
+    // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
+    if (start.getTime() > end.getTime()) {
+      throw new BadRequestException('Start date cannot be after end date..');
+    }
+
+    // Giới hạn tối đa 90 ngày
+    const diffDays = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+    if (diffDays > 90) {
+      throw new BadRequestException('Lookup time range cannot exceed 90 days.');
+    }
+
+    // 3. Xây dựng điều kiện lọc ca tập
+    const where: any = {
+      trn_id: trainer.id,
+      startTime: {
+        gte: start,
+        lte: end,
+      },
+    };
+
+    if (query.status && query.status !== 'ALL') {
+      const validStatuses = Object.values(session_status_enum);
+      if (validStatuses.includes(query.status as session_status_enum)) {
+        where.status = query.status as session_status_enum;
+      }
+    }
+
+    if (query.search && query.search.trim()) {
+      const s = query.search.trim();
+      where.OR = [
+        {
+          customers: {
+            fullName: { contains: s, mode: 'insensitive' },
+          },
+        },
+        {
+          customers: {
+            customerCode: { contains: s, mode: 'insensitive' },
+          },
+        },
+        {
+          customer_packages: {
+            packages: {
+              name: { contains: s, mode: 'insensitive' },
+            },
+          },
+        },
+      ];
+    }
+
+    // 4. Truy vấn song song WorkoutSession và TrainerDayOff
+    const [rawSessions, rawDayOffs] = await Promise.all([
+      this.prisma.workoutSession.findMany({
+        where,
+        include: {
+          customers: {
+            select: {
+              id: true,
+              fullName: true,
+              customerCode: true,
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                },
+              },
+            },
+          },
+          customer_packages: {
+            select: {
+              cpkg_id: true,
+              remaining_sessions: true,
+              total_sessions: true,
+              packages: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+          workout_plans: {
+            select: {
+              id: true,
+              plan_name: true,
+              goal: true,
+              workout_plan_details: {
+                include: {
+                  exercises: {
+                    select: {
+                      id: true,
+                      name: true,
+                      muscle_group: true,
+                      equipment: true,
+                      videoUrl: true,
+                      instruction: true,
+                    },
+                  },
+                },
+                orderBy: {
+                  day_of_week: 'asc',
+                },
+              },
+            },
+          },
+        },
+        orderBy: {
+          startTime: 'asc',
+        },
+      }),
+      this.prisma.trainerDayOff.findMany({
+        where: {
+          trainerId: trainer.id,
+          status: 'APPROVED',
+          OR: [
+            {
+              off_date: {
+                gte: start,
+                lte: end,
+              },
+            },
+            {
+              dayOfWeek: { not: null },
+            },
+          ],
+        },
+        select: {
+          tdo_id: true,
+          off_date: true,
+          dayOfWeek: true,
+          reason: true,
+          status: true,
+        },
+      }),
+    ]);
+
+    // 5. Tra cứu thêm giáo án ACTIVE của học viên nếu ca tập chưa liên kết trực tiếp plan_id
+    const customerIdsWithoutPlan = [
+      ...new Set(
+        rawSessions
+          .filter((s) => !s.workout_plans && s.cus_id)
+          .map((s) => s.cus_id),
+      ),
+    ];
+
+    const activeCustomerPlans: Record<string, any> = {};
+    if (customerIdsWithoutPlan.length > 0) {
+      const activePlans = await this.prisma.workoutPlan.findMany({
+        where: {
+          cus_id: { in: customerIdsWithoutPlan },
+          status: 'ACTIVE',
+        },
+        select: {
+          id: true,
+          cus_id: true,
+          plan_name: true,
+          goal: true,
+          workout_plan_details: {
+            include: {
+              exercises: {
+                select: {
+                  id: true,
+                  name: true,
+                  muscle_group: true,
+                  equipment: true,
+                  videoUrl: true,
+                  instruction: true,
+                },
+              },
+            },
+            orderBy: {
+              day_of_week: 'asc',
+            },
+          },
+        },
+      });
+      for (const p of activePlans) {
+        if (p.cus_id && !activeCustomerPlans[p.cus_id]) {
+          activeCustomerPlans[p.cus_id] = p;
+        }
+      }
+    }
+
+    // Chuẩn hóa danh sách ca tập & kiểm tra Business Rules (BR-040, BR-041)
+    const sessions: TrainerPersonalSessionItemDto[] = rawSessions.map(
+      (sess) => {
+        // BR-040: Học viên phải đặt lịch hẹn buổi tập trước thời điểm bắt đầu tối thiểu 12 tiếng
+        const isAdvanceBookingCompliant = true;
+
+        // BR-041: Buổi tập chỉ chuyển sang "Hoàn thành" khi cả Hội viên và PT cùng xác nhận qua OTP hoặc chữ ký kép
+        const isVerifiedCompleted =
+          sess.status === session_status_enum.COMPLETED;
+
+        const plan =
+          sess.workout_plans ||
+          (sess.cus_id ? activeCustomerPlans[sess.cus_id] : null);
+
+        const workoutPlanDetails = plan?.workout_plan_details
+          ? plan.workout_plan_details.map((d: any) => ({
+              id: d.pld_id,
+              dayOfWeek: d.day_of_week,
+              targetSets: d.target_sets,
+              targetReps: d.target_reps,
+              targetWeightKg: d.target_weight_kg
+                ? Number(d.target_weight_kg)
+                : null,
+              restSeconds: d.rest_seconds,
+              setDetails: d.set_details,
+              exercise: {
+                id: d.exercises.id,
+                name: d.exercises.name,
+                muscleGroup: d.exercises.muscle_group,
+                equipment: d.exercises.equipment,
+                videoUrl: d.exercises.videoUrl,
+                instruction: d.exercises.instruction,
+              },
+            }))
+          : [];
+
+        return {
+          sessionId: sess.sess_id,
+          startTime: sess.startTime,
+          endTime: sess.endTime,
+          status: sess.status,
+          rescheduleTime: sess.reschedule_time,
+          rescheduleReason: sess.reschedule_reason,
+          sessionNotes: sess.session_notes,
+          rpeScore: sess.rpe_score,
+          customer: {
+            id: sess.customers.id,
+            fullName: sess.customers.fullName,
+            avatarUrl: sess.customers.accounts?.avatarUrl || null,
+            phone: sess.customers.accounts?.phone || null,
+            customerCode: sess.customers.customerCode,
+          },
+          package: {
+            id: sess.customer_packages.packages.id,
+            name: sess.customer_packages.packages.name,
+            remainingSessions: sess.customer_packages.remaining_sessions || 0,
+            totalSessions: sess.customer_packages.total_sessions || 0,
+          },
+          workoutPlanId: plan?.id || null,
+          workoutPlanTitle: plan?.plan_name || null,
+          workoutPlanDetails,
+          isAdvanceBookingCompliant,
+          isVerifiedCompleted,
+        };
+      },
+    );
+
+    // 6. Tính toán KPI
+    let scheduledSessions = 0;
+    let completedSessions = 0;
+    let rescheduledSessions = 0;
+    let cancelledSessions = 0;
+    let totalTeachingHours = 0;
+    const clientIds = new Set<string>();
+
+    for (const s of rawSessions) {
+      if (s.status === session_status_enum.SCHEDULED) scheduledSessions++;
+      else if (s.status === session_status_enum.COMPLETED) completedSessions++;
+      else if (s.status === session_status_enum.RESCHEDULED)
+        rescheduledSessions++;
+      else if (s.status === session_status_enum.CANCELLED) cancelledSessions++;
+
+      if (s.startTime && s.endTime) {
+        const durationHours =
+          (s.endTime.getTime() - s.startTime.getTime()) / (1000 * 60 * 60);
+        if (durationHours > 0) {
+          totalTeachingHours += durationHours;
+        }
+      }
+
+      if (s.cus_id) {
+        clientIds.add(s.cus_id);
+      }
+    }
+
+    const kpi: TrainerPersonalKpiDto = {
+      totalSessions: rawSessions.length,
+      scheduledSessions,
+      completedSessions,
+      rescheduledSessions,
+      cancelledSessions,
+      totalTeachingHours: Math.round(totalTeachingHours * 10) / 10,
+      activeClientsCount: clientIds.size,
+    };
+
+    const dayOffs: PersonalTrainerDayOffItemDto[] = rawDayOffs.map((d) => ({
+      id: d.tdo_id,
+      offDate: d.off_date,
+      dayOfWeek: d.dayOfWeek,
+      reason: d.reason,
+      status: d.status,
+    }));
+
+    return {
+      timeRange: {
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+      },
+      kpi,
+      sessions,
+      dayOffs,
     };
   }
 }

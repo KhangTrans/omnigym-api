@@ -1,6 +1,10 @@
 @startuml uc_52_2_sequence
 title UC-52.2: View Gym Reviews Detail (Staff)
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Staff" as User
 participant "AdminBlogReviewsPage" as Boundary
 participant "GymInfoController" as Controller

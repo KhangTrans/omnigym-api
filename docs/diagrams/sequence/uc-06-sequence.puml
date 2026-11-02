@@ -3,10 +3,9 @@ title UC-06: View Trainer Profile
 
 actor "Guest / Customer" as User
 participant "TrainerDetailPage" as Boundary
-participant "TrainersRouter" as Router
 participant "TrainersController" as Controller
 participant "TrainersService" as Service
-participant "TrainerRepository" as Repo
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Click Trainer Card / Eye Icon (id)
@@ -14,50 +13,40 @@ activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Set loading state & reset profile
-activate Boundary
-deactivate Boundary
 
-Boundary -> Router : 3. GET /api/trainers/:id
-activate Router
-
-Router -> Controller : 4. getPublicTrainerDetail(id)
+Boundary -> Controller : 3. GET /api/trainers/:id
 activate Controller
 
-Controller -> Service : 5. getPublicTrainerDetail(id)
+Controller -> Service : 4. getPublicTrainerDetail(id)
 activate Service
 
-Service -> Repo : 6. findFirst(whereClause, includeRelations)
+Service -> Repo : 5. findFirst(whereClause, includeRelations)
 activate Repo
 
-Repo -> DB : 7. Execute SELECT Query
+Repo -> DB : 6. Execute SELECT Query
 activate DB
 
-DB --> Repo : 8. Return Result
+DB --> Repo : 7. Return Result
 deactivate DB
 
-alt [[Record Found]]
-    Repo --> Service : 8.1 Return Trainer Record
+alt [Trainer Not Found]
+    Repo --> Service : 7.1. Return Null
     deactivate Repo
-    Service --> Controller : 8.1.1 Return TrainerProfileResponseDto
+    Service --> Controller : 7.1.1. Throw NotFoundException
     deactivate Service
-    Controller --> Router : 8.1.2 Return 200 OK
+    Controller --> Boundary : 7.1.2. Return 404 Not Found
     deactivate Controller
-    Router --> Boundary : 8.1.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 8.1.4 Render Comprehensive Profile Screen
+    Boundary --> User : 7.1.3. Display Not Found Toast
     deactivate Boundary
-    deactivate User
 
-else [[Record Not Found]]
-    Repo --> Service : 8.2 Return Null
+else [Trainer Exists]
+    Repo --> Service : 7.2. Return Trainer Record
     deactivate Repo
-    Service --> Controller : 8.2.1 Throw NotFoundException
+    Service --> Controller : 7.2.1. Return TrainerProfileResponseDto
     deactivate Service
-    Controller --> Router : 8.2.2 Return 404 Not Found
+    Controller --> Boundary : 7.2.2. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 8.2.3 Forward Error Response
-    deactivate Router
-    Boundary --> User : 8.2.4 Display Not Found Toast
+    Boundary --> User : 7.2.3. Render Comprehensive Profile Screen
     deactivate Boundary
     deactivate User
 end

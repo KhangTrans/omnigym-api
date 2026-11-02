@@ -9,106 +9,75 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS CLIENT PAGES ---
-class AdminTrainersPage {
-    -isDetailOpen: boolean
-    -selectedTrainerForDetail: AdminTrainerItemDto | null
-    +handleOpenDetail(trainer: AdminTrainerItemDto): void
-}
-
-class TrainerDetailModal {
-    -trainer: TrainerProfileResponseDto | null
-    -activeTab: string
-    -previewImage: object | null
-    +onClose(): void
-    +handleApproveConfirm(): Promise<void>
-    +handleRejectConfirm(): Promise<void>
+' --- NEXT.JS CLIENT VIEW ---
+class TrainerDetailModal <<React Component>> {
+    − trainer: TrainerProfileResponseDto | null
+    − activeTab: string
+    − previewImage: object | null
+    ﹢ onClose(): void
+    ﹢ handleApproveConfirm(): Promise<void>
+    ﹢ handleRejectConfirm(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -_trainersService: TrainersService
-    +getAdminTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
+    − _trainersService: TrainersService
+    ﹢ getAdminTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -_trainerRepository: TrainerRepository
-    -_logger: Logger
-    +getAdminTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ getAdminTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findTrainerDetailById(id: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findTrainerDetailById(id: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class TrainerProfileResponseDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +avatarUrl?: string
-    +specialization?: string
-    +experienceYears: number
-    +trainerTier: string
-    +bio?: string
-    +approvalStatus: string
-    +identityNumber?: string
-    +identityCardFront?: string
-    +identityCardBack?: string
-    +ratingAvg: number
-    +reviewCount?: number
-    +completedSessions: number
-    +activeClients: number
-    +joinedDate: Date
-    +certificates: TrainerCertificateDto[]
-    +packages: TrainerPackageDto[]
-    +reviews: TrainerReviewDto[]
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ avatarUrl?: string
+    ﹢ specialization?: string
+    ﹢ experienceYears: number
+    ﹢ trainerTier: string
+    ﹢ bio?: string
+    ﹢ approvalStatus: string
+    ﹢ identityNumber?: string
+    ﹢ ratingAvg: number
+    ﹢ completedSessions: number
+    ﹢ activeClients: number
+    ﹢ joinedDate: Date
+    ﹢ certificates: TrainerCertificateDto[]
+    ﹢ packages: any[]
+    ﹢ reviews: any[]
 }
 
 class TrainerCertificateDto <<DTO>> {
-    +id: string
-    +name: string
-    +issuer: string
-    +certificateUrl?: string
-    +issueDate: Date
-    +expiryDate?: Date
-    +status: string
-    +reviewedBy?: string
-}
-
-class TrainerReviewDto <<DTO>> {
-    +id: string
-    +customerName: string
-    +customerAvatar?: string
-    +rating: number
-    +comment?: string
-    +replyComment?: string
-    +createdAt: Date
-}
-
-class TrainerPackageDto <<DTO>> {
-    +id: string
-    +name: string
-    +price: number
-    +durationDays: number
-    +totalSessions?: number
+    ﹢ id: string
+    ﹢ name: string
+    ﹢ issuer: string
+    ﹢ certificateUrl?: string
+    ﹢ issueDate: Date
+    ﹢ expiryDate?: Date
+    ﹢ status: string
 }
 
 ' --- RELATIONSHIPS ---
-AdminTrainersPage *-- TrainerDetailModal
 TrainerDetailModal ..> TrainersController : calls GET /api/trainers/admin/:id
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries DB
 
-TrainersController ..> TrainerProfileResponseDto
-TrainersService ..> TrainerProfileResponseDto
+TrainersController ..> TrainerProfileResponseDto : returns
+TrainersService ..> TrainerProfileResponseDto : returns
 
 TrainerProfileResponseDto *-- TrainerCertificateDto
-TrainerProfileResponseDto *-- TrainerReviewDto
-TrainerProfileResponseDto *-- TrainerPackageDto
 
 @enduml

@@ -17,46 +17,47 @@ User -> Boundary : 1. Open Trainers Management Page & Apply Filters
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/trainers/admin (QueryDto)
+Boundary -> Controller : 2. GET /api/trainers/admin (query)
 activate Controller
 
-Controller -> DTO : 3. new AdminTrainerQueryDto(params)
+Controller -> DTO : 3. new AdminTrainerQueryDto(query)
 activate DTO
-DTO -> DTO : 4. validate()
-activate DTO
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. getAdminTrainersList(AdminTrainerQueryDto)
+Controller -> Service : 7. getAdminTrainersList(dto)
 activate Service
 
-Service -> Repo : 7. findMany(where, skip, take) & count(where)
+Service -> Repo : 8. findMany(where, skip, take) & count(where)
 activate Repo
-Repo -> DB : 8. Execute SELECT (Trainers, Accounts, Certificates)
+Repo -> DB : 9. Execute SELECT (Trainers, Accounts, Certificates)
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 10. Return Trainers Data & KPI Counts
+Repo --> Service : 11. Return Trainers Data & KPI Counts
 deactivate Repo
 
-Service -> Service : 11. Aggregate KPI Summary
+Service -> Service : 12. Aggregate KPI Summary
 activate Service
 deactivate Service
 
-Service --> Controller : 12. Return AdminTrainerListResponseDto
+Service --> Controller : 13. Return AdminTrainerListResponseDto
 deactivate Service
-Controller --> Boundary : 13. Return 200 OK
+Controller --> Boundary : 14. Return 200 OK (AdminTrainerListResponseDto)
 deactivate Controller
 
-Boundary --> User : 14. Render Trainer Data Table & Summary KPI Cards
+Boundary --> User : 15. Render Trainer Data Table & Summary KPI Cards
 deactivate Boundary
 deactivate User
+
 @enduml

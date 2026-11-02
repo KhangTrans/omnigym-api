@@ -7,50 +7,42 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- ROUTERS ---
-class ExercisesRouter <<Router>> {
-    -_exercisesController: ExercisesController
-    +getExerciseById(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class ExercisesController <<Controller>> {
-    -_exercisesService: ExercisesService
-    +getExerciseById(id: string): Promise<ExerciseDetailResponseDto>
+    −_exercisesService: ExercisesService
+    ﹢getExerciseById(id: string): Promise<ExerciseDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class ExercisesService <<Service>> {
-    -_exerciseRepository: ExerciseRepository
-    -_logger: Logger
-    +getExerciseById(id: string): Promise<ExerciseDetailResponseDto>
+    −_exerciseRepository: ExerciseRepository
+    −_logger: Logger
+    ﹢getExerciseById(id: string): Promise<ExerciseDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class ExerciseRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findUnique(id: string): Promise<object | null>
+    −_prisma: PrismaService
+    ﹢findUnique(id: string): Promise<object | null>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class ExerciseDetailResponseDto <<DTO>> {
-    +id: string
-    +name: string
-    +muscle_group: string
-    +equipment: string | null
-    +videoUrl: string | null
-    +instruction: string | null
-    +isCustom: boolean
-    +acc_id: string | null
-    +creatorName?: string
+    ﹢id: string
+    ﹢name: string
+    ﹢muscle_group: string
+    ﹢equipment: string | null
+    ﹢videoUrl: string | null
+    ﹢instruction: string | null
+    ﹢isCustom: boolean
+    ﹢acc_id: string | null
+    ﹢creatorName?: string
 }
 
 ' --- RELATIONSHIPS ---
-ExercisesRouter --> ExercisesController : invokes
 ExercisesController --> ExercisesService : delegates
 ExercisesService --> ExerciseRepository : queries data
 
-ExercisesRouter ..> ExerciseDetailResponseDto
 ExercisesController ..> ExerciseDetailResponseDto
 ExercisesService ..> ExerciseDetailResponseDto
 

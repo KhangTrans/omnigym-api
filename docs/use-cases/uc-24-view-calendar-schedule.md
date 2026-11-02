@@ -1,43 +1,21 @@
-# Use Case Specification: UC-24 View Calendar Schedule
+# USE CASE SPECIFICATION: UC-24 VIEW CALENDAR SCHEDULE
 
-**ID and Name:**  
-UC-24 View Calendar Schedule
-
-**Created By:**  
-Đào Văn Hà Phương (CE181438)
-
-**Date Created:**  
-2026-10-22
-
-**Primary Actor:**  
-Customer
-
-**Secondary Actors:**  
-None
-
-**Description:**  
-Allows a gym customer to inspect their comprehensive workout calendar through an intuitive scheduling interface. The system visualizes personal training (PT) sessions booked with assigned trainers, confirmed group exercise classes, and upcoming workout reminders across weekly and monthly calendar views.
-
-**Trigger:**  
-Customer navigates to the workout calendar page (`/member/schedule` or `/member/calendar`).
-
-**Preconditions:**  
-1. Customer has an active, authenticated session in the system.
-2. Customer possesses an active membership package or active personal training package.
-
-**Postconditions:**  
-The system renders the customer's personal training timeline with full session details, trainer tags, workout locations, and time slots.
-
-**Normal Flow:**  
-1. Customer selects the "Lịch tập" (Workout Schedule) tab on their dashboard.
-2. The system retrieves scheduled personal training sessions, group fitness classes, and custom workout plans assigned to the customer.
-3. The system renders an interactive calendar board displaying day columns, assigned workout time slots, and status badges (e.g., "Lịch hẹn" / Scheduled, "Hoàn thành" / Completed).
-4. Customer can toggle between 1-week, 2-week, or monthly view modes.
-5. Customer can click on any scheduled session tile to inspect assigned lesson plan details, exercises, sets, reps, and notes from their trainer.
-
-**Alternative Flows:**  
-- **Alt 1: No scheduled sessions found**
-  - If the customer has not scheduled any workouts, the system renders an empty state illustration with an action button to "Đặt lịch tập với HLV" (Book workout with PT) or "Xem giáo án tự tập" (View self-guided plan).
-
-**Business Rules:**  
-- **BR-040 (Member Training Calendar):** The customer training calendar visualizes scheduled sessions mapped against standard gym operating hours and confirmed coach appointments.
+| Field | Content |
+|---|---|
+| **ID and Name:** | UC-24: View Calendar Schedule |
+| **Created By:** | PhuongDVH |
+| **Date Created:** | 2026-10-22 |
+| **Primary Actor:** | Customer |
+| **Secondary Actors:** | None |
+| **Description:** | Enables the Customer to view their comprehensive training timetable on an interactive visual calendar schedule. The system presents scheduled workout sessions with their assigned Personal Trainer, individual workout routines from assigned lesson plans, session statuses, remaining PT package sessions, and allows inspecting detailed exercise configurations (sets, reps, weight, rest, technical guidance) in a session details modal. |
+| **Trigger:** | Customer navigates to the Workout Schedule section (`/luyen-tap`) from the application navigation bar. |
+| **Preconditions:** | 1. Customer has authenticated with a valid JWT access token.<br>2. Customer account status is ACTIVE in the database. |
+| **Postconditions:** | 1. Interactive weekly calendar with scheduled sessions, trainer information, and exercise counts is rendered. |
+| **Normal Flow:** | 1. **Customer** navigates to the workout calendar interface (`/luyen-tap`).<br>2. **System** retrieves workout sessions, active PT packages, and assigned workout plans via `GET /api/workout-plans/my-calendar`.<br>3. **System** renders KPI metrics (completed sessions, upcoming sessions, remaining PT package balance, assigned trainer info).<br>4. **System** renders the visual calendar grid across standard slots, displaying session cards with trainer avatar, status badges, slot times, and exercise summaries (AF-1).<br>5. **Customer** reviews the weekly training schedule (AF-2). |
+| **Alternative Flows:** | - **AF-1. Navigate Calendar Views and Weeks:**<br>Customer switches date periods (Previous Week, Next Week, Today) or selects view modes (1 Week, 2 Weeks, Month). System recalculates date ranges and refreshes session cards dynamically.<br>- **AF-2. Inspect Session Workout Details:**<br>Customer clicks on a scheduled session card. System opens the Workout Session Detail modal displaying the two-column exercise grid with sets, reps, weight ranges, rest duration, and technical video guidance. |
+| **Exceptions:** | - **EX-01. Unauthorized Session (Step 1):**<br>The customer token is expired or missing. System terminates the request with HTTP 401 Unauthorized and redirects to login.<br>- **EX-02. Calendar Data Fetch Error (Step 2):**<br>A server or database communication error occurs. System displays an error toast notification. |
+| **Priority:** | High |
+| **Frequency of Use:** | Daily |
+| **Business Rules:** | BR-040 |
+| **Other Information:** | - Security: Access is strictly scoped to the authenticated customer's ID extracted from the JWT token.<br>- Authorization: Restricted to `Role.CUSTOMER` via `JwtAuthGuard` and `RolesGuard`.<br>- Data Integrity: Session statuses accurately reflect database states and PT quota balances.<br>- Notification: None. |
+| **Assumptions:** | Scheduled sessions and packages are managed within the single gym facility environment. |

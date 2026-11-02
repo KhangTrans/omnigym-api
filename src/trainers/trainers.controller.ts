@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  BadRequestException,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -46,6 +47,8 @@ import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
 import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-response.dto';
+import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
+import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -336,6 +339,50 @@ export class TrainersController {
   }
 
   /**
+   * UC-40.2: View Booking Calendar Trainer
+   * Primary Actor: Trainer
+   * Business Rules: BR-040, BR-041
+   */
+  @Get('me/schedules')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên xem lịch giảng dạy tổng thể trên giao diện lịch làm việc (UC-40.2: View Booking Calendar Trainer)',
+    description:
+      'Cho phép Huấn luyện viên xem lịch giảng dạy tổng thể theo tuần hoặc tháng, hiển thị trực quan các buổi tập đã được học viên đặt hẹn theo từng khung giờ kèm thông tin học viên tương ứng, đối chiếu quy tắc đặt trước 12h (BR-040) và xác nhận hoàn thành (BR-041).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất thời khóa biểu và lịch dạy của HLV thành công.',
+    type: TrainerPersonalScheduleResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Khoảng thời gian không hợp lệ hoặc vượt quá 90 ngày cho phép.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Huấn luyện viên).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin Huấn luyện viên trong hệ thống.',
+  })
+  async getMyPersonalSchedules(
+    @CurrentUser('sub') userId: string,
+    @Query() query: TrainerPersonalScheduleQueryDto,
+  ): Promise<TrainerPersonalScheduleResponseDto> {
+    return this.trainersService.getMyPersonalSchedules(userId, query);
+  }
+
+  /**
    * UC-48.1: View List My Customer
    * Primary Actor: Trainer
    * Lấy danh sách học viên đang được phân công cho Huấn luyện viên
@@ -405,7 +452,8 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền truy cập hoặc không phụ trách học viên này (BR-101, EX-02).',
+    description:
+      'Không có quyền truy cập hoặc không phụ trách học viên này (BR-101, EX-02).',
   })
   @ApiResponse({
     status: 404,
@@ -635,7 +683,7 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Định dạng email không hợp lệ.',
+    description: 'Invalid email format.',
   })
   @ApiResponse({
     status: 409,
@@ -655,7 +703,7 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Xác thực mã OTP thành công.',
+    description: 'OTP verified successfully.',
   })
   @ApiResponse({
     status: 400,
@@ -694,7 +742,7 @@ export class TrainersController {
   /**
    * Tải tệp hình ảnh từ thiết bị lên Cloudinary
    */
-  @Post('upload')
+  @Post(['upload', 'certificates/upload'])
   @ApiOperation({
     summary: 'Tải lên hình ảnh lên Cloudinary (Chân dung, CCCD, Bằng cấp)',
     description:
@@ -705,7 +753,11 @@ export class TrainersController {
     description: 'Tải ảnh lên Cloudinary thành công.',
   })
   async uploadMedia(@Body() dto: UploadTrainerMediaDto) {
-    return this.trainersService.uploadTrainerMedia(dto.file, dto.folder);
+    const file = dto.file || dto.imageBase64;
+    if (!file) {
+      throw new BadRequestException('Image file data cannot be empty.');
+    }
+    return this.trainersService.uploadTrainerMedia(file, dto.folder);
   }
 
   /**

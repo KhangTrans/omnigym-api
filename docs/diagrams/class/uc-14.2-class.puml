@@ -11,53 +11,64 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class AvailabilityTab <<React Component>> {
-    -slots: AvailabilitySlotDto[]
-    -loading: boolean
-    -saving: boolean
-    -errorMsg: string
-    +fetchAvailability(): Promise<void>
-    +handleSaveAvailability(): Promise<void>
+    − slots: AvailabilitySlotDto[]
+    − loading: boolean
+    − saving: boolean
+    − errorMsg: string
+    − isLocked: boolean
+    − lockReason: string
+    − activePackageInfo: object | null
+    ﹢ fetchAvailability(): Promise<void>
+    ﹢ handleSaveAvailability(): Promise<void>
+    ﹢ handleToggleSlot(dayOfWeek: number, slotDef: any): Promise<void>
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class CustomerAvailabilitiesController <<Controller>> {
-    -_availabilitiesService: CustomerAvailabilitiesService
-    +getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
-    +setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
+    − _availabilitiesService: CustomerAvailabilitiesService
+    ﹢ getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
+    ﹢ setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class CustomerAvailabilitiesService <<Service>> {
-    -_availabilityRepository: CustomerAvailabilityRepository
-    -_logger: Logger
-    +getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
-    +setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
+    − _availabilityRepository: CustomerAvailabilityRepository
+    − _logger: Logger
+    ﹢ getActivePtPackage(customerId: string): Promise<any>
+    ﹢ getMyAvailability(customerId: string): Promise<CustomerAvailabilityListResponseDto>
+    ﹢ setMyAvailability(customerId: string, dto: SetAvailabilityDto): Promise<CustomerAvailabilityListResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class CustomerAvailabilityRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findUpcomingConfirmedSessions(customerId: string): Promise<any[]>
-    +replaceAvailabilitySlotsTransaction(customerId: string, slots: any[]): Promise<any>
-    +findSlotsByCustomerId(customerId: string): Promise<any[]>
+    − _prisma: PrismaService
+    ﹢ findActivePtPackage(customerId: string): Promise<any>
+    ﹢ findUpcomingConfirmedSessions(customerId: string): Promise<any[]>
+    ﹢ replaceAvailabilitySlotsTransaction(customerId: string, slots: any[]): Promise<any>
+    ﹢ findSlotsByCustomerId(customerId: string): Promise<any[]>
 }
 
 ' --- DTO LAYER ---
 class AvailabilitySlotDto <<DTO>> {
-    +dayOfWeek: number
-    +startTime: string
-    +endTime: string
-    +note?: string
+    ﹢ dayOfWeek: number
+    ﹢ startTime: string
+    ﹢ endTime: string
+    ﹢ note?: string
 }
 
 class SetAvailabilityDto <<DTO>> {
-    +slots: AvailabilitySlotDto[]
+    ﹢ slots: AvailabilitySlotDto[]
 }
 
 class CustomerAvailabilityListResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: AvailabilitySlotDto[]
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: AvailabilitySlotDto[]
+    ﹢ totalSlots: number
+    ﹢ maxAllowedSlots: number = 56
+    ﹢ canEdit: boolean
+    ﹢ lockReason?: string
+    ﹢ activePackage?: object
 }
 
 SetAvailabilityDto *-- AvailabilitySlotDto

@@ -9,18 +9,9 @@ import { ChatController } from './chat.controller';
 import { ChatGateway } from './chat.gateway';
 
 @Module({
-  imports: [
-    ConfigModule,
-    PrismaModule,
-    AuthModule,
-    CloudinaryModule,
-  ],
+  imports: [ConfigModule, PrismaModule, AuthModule, CloudinaryModule],
   controllers: [ChatController],
-  providers: [
-    ChatService,
-    ChatEncryptionService,
-    ChatGateway,
-  ],
+  providers: [ChatService, ChatEncryptionService, ChatGateway],
   exports: [ChatService, ChatEncryptionService],
 })
 export class ChatModule {}

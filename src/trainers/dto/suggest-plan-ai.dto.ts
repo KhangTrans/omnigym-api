@@ -1,12 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum WorkoutGoalEnum {
@@ -33,7 +26,7 @@ export class SuggestPlanAiDto {
     ],
     {
       message:
-        'Mục tiêu phải là FAT_LOSS, MUSCLE_GAIN, STRENGTH hoặc GENERAL_FITNESS.',
+        'Goal must be FAT_LOSS, MUSCLE_GAIN, STRENGTH, or GENERAL_FITNESS.',
     },
   )
   goal?: WorkoutGoalEnum;
@@ -47,9 +40,9 @@ export class SuggestPlanAiDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Thời lượng lộ trình phải là số nguyên (số tuần).' })
-  @Min(1, { message: 'Thời lượng tối thiểu là 1 tuần.' })
-  @Max(12, { message: 'Thời lượng tối đa là 12 tuần.' })
+  @IsInt({ message: 'Plan duration must be an integer (in weeks).' })
+  @Min(1, { message: 'Minimum duration is 1 week.' })
+  @Max(12, { message: 'Maximum duration is 12 weeks.' })
   durationWeeks?: number;
 
   @ApiPropertyOptional({
@@ -61,9 +54,9 @@ export class SuggestPlanAiDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Số buổi tập trong tuần phải là số nguyên.' })
-  @Min(2, { message: 'Tối thiểu 2 buổi/tuần.' })
-  @Max(6, { message: 'Tối đa 6 buổi/tuần.' })
+  @IsInt({ message: 'Weekly workout sessions must be an integer.' })
+  @Min(2, { message: 'Minimum 2 sessions/week.' })
+  @Max(6, { message: 'Maximum 6 sessions/week.' })
   daysPerWeek?: number;
 
   @ApiPropertyOptional({
@@ -82,6 +75,31 @@ export class SuggestPlanAiDto {
   @IsOptional()
   @IsString()
   customNotes?: string;
+}
+
+export class SuggestedSetDto {
+  @ApiProperty({ description: 'Hiệp số (1, 2, 3...)', example: 1 })
+  setNumber: number;
+
+  @ApiProperty({
+    description: 'Số lần lặp đề xuất cho hiệp này (Reps)',
+    example: 12,
+  })
+  reps: number | string;
+
+  @ApiProperty({
+    description:
+      'Mức tạ đề xuất cho hiệp này (kg). Đặt bằng 0 nếu là bài tập thể trọng Bodyweight',
+    example: 30,
+  })
+  weightKg: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Ghi chú kỹ thuật hoặc vai trò hiệp (Khởi động, Tăng tải, Hiệp chính...)',
+    example: 'Khởi động làm quen biên độ khớp',
+  })
+  note?: string;
 }
 
 export class SuggestedExerciseDto {
@@ -121,6 +139,13 @@ export class SuggestedExerciseDto {
 
   @ApiPropertyOptional({ description: 'Hướng dẫn kỹ thuật chi tiết bài tập' })
   instruction?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Chi tiết từng hiệp tập (Progressive Overload / Pyramid Sets: Hiệp 1 bao nhiêu cái bao nhiêu kg, Hiệp 2...)',
+    type: [SuggestedSetDto],
+  })
+  setDetails?: SuggestedSetDto[];
 }
 
 export class SuggestedDayScheduleDto {
@@ -142,6 +167,38 @@ export class SuggestedDayScheduleDto {
     type: [SuggestedExerciseDto],
   })
   exercises: SuggestedExerciseDto[];
+}
+
+export class CustomerActivePackageDto {
+  @ApiProperty({ description: 'Mã đăng ký gói của học viên' })
+  cpkgId: string;
+
+  @ApiProperty({ description: 'Tên gói tập' })
+  packageName: string;
+
+  @ApiProperty({ description: 'Loại gói (PT hoặc MEMBERSHIP)' })
+  packageType: string;
+
+  @ApiProperty({ description: 'Tổng số ngày hiệu lực của gói' })
+  durationDays: number;
+
+  @ApiProperty({ description: 'Tổng số buổi tập trong gói' })
+  totalSessions: number;
+
+  @ApiProperty({ description: 'Số buổi tập còn lại' })
+  remainingSessions: number;
+
+  @ApiProperty({ description: 'Số tuần tính toán dựa theo gói mua' })
+  packageWeeks: number;
+
+  @ApiProperty({ description: 'Trạng thái gói' })
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Ngày bắt đầu gói' })
+  startDate?: string;
+
+  @ApiPropertyOptional({ description: 'Ngày kết thúc gói' })
+  endDate?: string;
 }
 
 export class CustomerBiometricSummaryDto {
@@ -173,6 +230,34 @@ export class CustomerBiometricSummaryDto {
   healthNotes?: string;
 
   @ApiPropertyOptional({
+    description: 'Mục tiêu rèn luyện tự động trích xuất từ khảo sát học viên',
+    enum: WorkoutGoalEnum,
+  })
+  customerGoal?: WorkoutGoalEnum;
+
+  @ApiPropertyOptional({
+    description: 'Tên mục tiêu tiếng Việt hiển thị trên giao diện',
+  })
+  customerGoalLabel?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
+  })
+  rawGoalText?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cân nặng mục tiêu kỳ vọng đạt được (kg)',
+  })
+  targetWeightKg?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
+  })
+  hasAssessment?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Danh sách các ngày rảnh trong tuần của học viên',
   })
   availableDays?: Array<{
@@ -180,6 +265,24 @@ export class CustomerBiometricSummaryDto {
     dayLabel: string;
     timeRange: string;
   }>;
+
+  @ApiPropertyOptional({
+    description: 'Thông tin gói tập đang kích hoạt của học viên',
+  })
+  activePackage?: CustomerActivePackageDto;
+
+  @ApiPropertyOptional({
+    description: 'Thời lượng khuyến nghị (số tuần) dựa theo mục tiêu sinh học',
+    example: 8,
+  })
+  recommendedDurationWeeks?: number;
+
+  @ApiPropertyOptional({
+    description: 'Lý giải đề xuất thời lượng theo mục tiêu rèn luyện',
+    example:
+      'Mục tiêu Giảm Mỡ cần tối thiểu 8-12 tuần để kích hoạt chuyển hóa calo sâu và bảo toàn khối cơ.',
+  })
+  recommendedDurationReason?: string;
 }
 
 export class AiInsightsDto {

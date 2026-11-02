@@ -1,141 +1,94 @@
-@startuml uc_14_1_class
-title UC-14.1: Submit Initial Assessment - Class Diagram
-
+@startuml
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
-
-' --- NEXT.JS PAGES & COMPONENTS ---
-class InitialAssessmentPage {
-    +render(): JSX.Element
-}
-
-class AssessmentWizard {
-    -currentStep: number
-    -formData: AssessmentFormData
-    -isLoading: boolean
-    -isSubmitting: boolean
-    -validationError: string | null
-    -hasCompletedBefore: boolean
-    -lastSubmittedAt: string | null
-    -submitSuccess: boolean
-    +loadInitialData(): Promise<void>
-    +validateStep(stepIndex: number): boolean
-    +handleNext(): void
-    +handlePrev(): void
-    +handleSaveDraft(): void
-    +handleResetForm(): void
-    +handleSubmit(): Promise<void>
-}
-
-class MedicalHistoryStep {
-    -data: MedicalHistoryData
-    -onChange(data: MedicalHistoryData): void
-    +updateField(field: string, value: any): void
-}
-
-class FitnessGoalStep {
-    -goals: FitnessGoalsData
-    -bodyMetrics: BodyMetricsData
-    -onGoalsChange(goals: FitnessGoalsData): void
-    -onBodyMetricsChange(metrics: BodyMetricsData): void
-}
-
-class LifestyleHabitsStep {
-    -data: LifestyleHabitsData
-    -onChange(data: LifestyleHabitsData): void
-    +updateField(field: string, value: any): void
-}
-
-class AssessmentSummaryStep {
-    -formData: AssessmentFormData
-    -onEditStep(stepIndex: number): void
-}
 
 ' --- CONTROLLERS ---
 class CustomersController <<Controller>> {
-    -customersService: CustomersService
-    +getMyAssessment(userId: string): Promise<any>
-    +submitMyAssessment(userId: string, dto: SubmitAssessmentDto): Promise<any>
+    −_customersService: CustomersService
+    ﹢getMyAssessment(userId: string): Promise<AssessmentResponseDto>
+    ﹢submitMyAssessment(userId: string, dto: SubmitAssessmentDto): Promise<SubmitAssessmentResponseDto>
 }
 
 ' --- SERVICES ---
 class CustomersService <<Service>> {
-    -prisma: PrismaService
-    -redisService: RedisService
-    +submitInitialAssessment(userId: string, dto: SubmitAssessmentDto): Promise<any>
-    +getInitialAssessment(userId: string): Promise<any>
+    −_customerRepository: CustomerRepository
+    −_bodyMetricRepository: BodyMetricRepository
+    ﹢getInitialAssessment(userId: string): Promise<AssessmentResponseDto>
+    ﹢submitInitialAssessment(userId: string, dto: SubmitAssessmentDto): Promise<SubmitAssessmentResponseDto>
 }
 
-class PrismaService <<Service>> {
-    +customer: any
-    +bodyMetric: any
+' --- REPOSITORIES ---
+class CustomerRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findUnique(id: string): Promise<object | null>
+    ﹢updateHealthNotes(id: string, healthNotes: object): Promise<object>
 }
 
-' --- DATABASE MODELS ---
-class Customer {
-    +id: string
-    +fullName: string
-    +gender: string
-    +dob?: Date
-    +address?: string
-    +customerCode: string
-    +health_notes?: string
-    +bodyMetrics: BodyMetric[]
+class BodyMetricRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findTodayMetric(customerId: string, date: Date): Promise<object | null>
+    ﹢upsert(metricData: object): Promise<object>
 }
 
-class BodyMetric {
-    +id: string
-    +customerId: string
-    +recordedDate: Date
-    +weightKg: number
-    +heightCm: number
-    +bmi?: number
-}
-
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class SubmitAssessmentDto <<DTO>> {
-    +medicalHistory: MedicalHistoryDto
-    +fitnessGoals: FitnessGoalsDto
-    +lifestyleHabits: LifestyleHabitsDto
-    +bodyMetrics?: AssessmentBodyMetricDto
+    ﹢medicalHistory: MedicalHistoryDto
+    ﹢fitnessGoals: FitnessGoalsDto
+    ﹢lifestyleHabits: LifestyleHabitsDto
+    ﹢bodyMetrics?: AssessmentBodyMetricDto
 }
 
 class MedicalHistoryDto <<DTO>> {
-    +hasCardiovascularIssues: boolean
-    +hasAsthmaOrRespiratory: boolean
-    +bloodPressure: BloodPressureLevel
-    +hasSpineOrJointInjuries: boolean
-    +injuryDetails?: string
-    +hasSevereInjury: boolean
+    ﹢hasCardiovascularIssues: boolean
+    ﹢hasAsthmaOrRespiratory: boolean
+    ﹢bloodPressure: BloodPressureLevel
+    ﹢hasSpineOrJointInjuries: boolean
+    ﹢injuryDetails?: string
+    ﹢hasSevereInjury: boolean
 }
 
 class FitnessGoalsDto <<DTO>> {
-    +primaryGoal: string
-    +targetWeightKg?: number
+    ﹢primaryGoal: string
+    ﹢targetWeightKg?: number
 }
 
 class LifestyleHabitsDto <<DTO>> {
-    +activityLevel: ActivityLevel
-    +sleepHoursPerNight: number
-    +dietaryHabit?: string
+    ﹢activityLevel: ActivityLevel
+    ﹢sleepHoursPerNight: number
+    ﹢dietaryHabit?: string
 }
 
 class AssessmentBodyMetricDto <<DTO>> {
-    +heightCm: number
-    +weightKg: number
+    ﹢heightCm: number
+    ﹢weightKg: number
+}
+
+class SubmitAssessmentResponseDto <<DTO>> {
+    ﹢success: boolean
+    ﹢message: string
+    ﹢submittedAt: Date
+}
+
+class AssessmentResponseDto <<DTO>> {
+    ﹢hasCompletedBefore: boolean
+    ﹢lastSubmittedAt: Date | null
+    ﹢healthNotes?: object
+    ﹢latestMetrics?: object
 }
 
 ' --- ENUMS ---
-enum BloodPressureLevel {
+enum BloodPressureLevel <<enumeration>> {
     NORMAL
     HIGH
     LOW
 }
 
-enum ActivityLevel {
+enum ActivityLevel <<enumeration>> {
     SEDENTARY
     LIGHT
     MODERATE
@@ -143,27 +96,23 @@ enum ActivityLevel {
 }
 
 ' --- RELATIONSHIPS ---
-InitialAssessmentPage *-- AssessmentWizard
-AssessmentWizard *-- MedicalHistoryStep
-AssessmentWizard *-- FitnessGoalStep
-AssessmentWizard *-- LifestyleHabitsStep
-AssessmentWizard *-- AssessmentSummaryStep
+CustomersController --> CustomersService : delegates
+CustomersService --> CustomerRepository : queries customer
+CustomersService --> BodyMetricRepository : upserts metrics
 
-AssessmentWizard ..> CustomersController : "Gọi API qua NextApiProxy"
-CustomersController --> CustomersService : injects
-CustomersService --> PrismaService : injects
+CustomersController ..> SubmitAssessmentDto
+CustomersController ..> SubmitAssessmentResponseDto
+CustomersController ..> AssessmentResponseDto
+CustomersService ..> SubmitAssessmentDto
+CustomersService ..> SubmitAssessmentResponseDto
+CustomersService ..> AssessmentResponseDto
 
-CustomersController ..> SubmitAssessmentDto : validates
 SubmitAssessmentDto *-- MedicalHistoryDto
 SubmitAssessmentDto *-- FitnessGoalsDto
 SubmitAssessmentDto *-- LifestyleHabitsDto
 SubmitAssessmentDto *-- AssessmentBodyMetricDto
 
-MedicalHistoryDto ..> BloodPressureLevel : uses
-LifestyleHabitsDto ..> ActivityLevel : uses
-
-CustomersService ..> Customer : reads & updates health_notes
-CustomersService ..> BodyMetric : creates new metric
-Customer "1" *-- "0..*" BodyMetric : tracks
+MedicalHistoryDto ..> BloodPressureLevel
+LifestyleHabitsDto ..> ActivityLevel
 
 @enduml

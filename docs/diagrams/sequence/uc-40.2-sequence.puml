@@ -1,0 +1,87 @@
+@startuml uc_40_2_sequence
+title UC-40.2: View Booking Calendar Trainer
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "TrainerCalendarPage" as Boundary
+participant "TrainersController" as Controller
+participant "TrainerPersonalScheduleQueryDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Open Trainer Calendar & Select Week/Month
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/trainers/me/schedules (query)
+activate Controller
+
+Controller -> DTO : 3. new TrainerPersonalScheduleQueryDto(query)
+activate DTO
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
+end
+DTO --> Controller : 6. Validation passed
+deactivate DTO
+
+Controller -> Service : 7. getMyPersonalSchedules(userId, dto)
+activate Service
+
+Service -> Repo : 8. findTrainerById(userId)
+activate Repo
+Repo -> DB : 9. Execute SELECT FROM trainers
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Trainer Entity
+deactivate Repo
+
+alt Trainer Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return Error Response (404)
+    Boundary --> User : 11.3. Show Not Found Notification
+end
+
+Service -> Repo : 12. findManyWorkoutSessions(trn_id, timeRange, status)
+activate Repo
+Repo -> DB : 13. Execute SELECT workout_sessions JOIN customers, packages, plans
+activate DB
+DB --> Repo : 14. Return Result
+deactivate DB
+Repo --> Service : 15. Return Workout Sessions Data
+deactivate Repo
+
+Service -> Repo : 16. findManyTrainerDayOffs(trn_id, timeRange)
+activate Repo
+Repo -> DB : 17. Execute SELECT FROM trainer_day_offs
+activate DB
+DB --> Repo : 18. Return Result
+deactivate DB
+Repo --> Service : 19. Return Approved Day Offs Data
+deactivate Repo
+
+Service -> Service : 20. Calculate Workload KPIs, Advance Booking Notice & Dual Verification
+activate Service
+deactivate Service
+
+Service --> Controller : 21. Return TrainerPersonalScheduleResponseDto
+deactivate Service
+Controller --> Boundary : 22. Return 200 OK (TrainerPersonalScheduleResponseDto)
+deactivate Controller
+
+Boundary --> User : 23. Render Weekly Schedule Grid (8 Slots), KPI Cards & Day Off Badges
+deactivate Boundary
+deactivate User
+
+@enduml

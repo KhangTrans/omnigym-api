@@ -5,24 +5,26 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  SetAvailabilityDto,
-  AvailabilitySlotDto,
-} from './dto/set-availability.dto';
+import { SetAvailabilityDto } from './dto/set-availability.dto';
 import {
   CustomerAvailabilityListResponseDto,
   AvailabilitySlotResponseDto,
 } from './dto/availability-response.dto';
-import { session_status_enum } from '@prisma/client';
+import {
+  session_status_enum,
+  customer_package_status_enum,
+  package_type_enum,
+} from '@prisma/client';
+import { getTodayUtc } from '../common/utils/date.util';
 
 const DAY_LABELS: Record<number, string> = {
-  2: 'Thứ 2',
-  3: 'Thứ 3',
-  4: 'Thứ 4',
-  5: 'Thứ 5',
-  6: 'Thứ 6',
-  7: 'Thứ 7',
-  8: 'Chủ nhật',
+  2: 'Monday',
+  3: 'Tuesday',
+  4: 'Wednesday',
+  5: 'Thursday',
+  6: 'Friday',
+  7: 'Saturday',
+  8: 'Sunday',
 };
 
 // 8 Khung giờ tập (Slot) chuẩn cố định của phòng tập OmniGym (mỗi slot 90 phút, nghỉ giữa các slot 30 phút)
@@ -42,6 +44,41 @@ export class CustomerAvailabilitiesService {
   private readonly logger = new Logger(CustomerAvailabilitiesService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Tra cứu gói PT đang có hiệu lực của hội viên:
+   * - Trạng thái: ACTIVE
+   * - Còn buổi tập: remaining_sessions > 0
+   * - Chưa hết hạn: end_date >= today
+   * - Là gói PT hoặc có huấn luyện viên được phân công
+   */
+  async getActivePtPackage(customerId: string) {
+    return this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customerId,
+        status: customer_package_status_enum.ACTIVE,
+        remaining_sessions: { gt: 0 },
+        end_date: { gte: getTodayUtc() },
+        OR: [
+          { packages: { type: package_type_enum.PT } },
+          { trn_id: { not: null } },
+        ],
+      },
+      include: {
+        packages: {
+          select: { name: true, type: true },
+        },
+        trainers: {
+          include: {
+            accounts: { select: { phone: true, avatarUrl: true } },
+          },
+        },
+      },
+      orderBy: {
+        end_date: 'desc',
+      },
+    });
+  }
 
   /**
    * Chuyển đổi chuỗi "HH:mm" thành số phút trong ngày để so sánh
@@ -85,7 +122,7 @@ export class CustomerAvailabilitiesService {
     });
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        'Member information not found in the system.',
       );
     }
 
@@ -107,12 +144,44 @@ export class CustomerAvailabilitiesService {
       isActive: item.is_active,
     }));
 
+    // Kiểm tra gói PT đang active và trạng thái khóa lịch rảnh
+    const activePtPackage = await this.getActivePtPackage(customerId);
+    const hasExistingSlots = data.length > 0;
+    const isLocked = Boolean(activePtPackage && hasExistingSlots);
+
+    let lockReason: string | null = null;
+    let activePackageSummary: any = null;
+
+    if (activePtPackage) {
+      const pkgName = activePtPackage.packages?.name || 'Gói Huấn luyện viên';
+      const trainerName =
+        activePtPackage.trainers?.fullName || 'Huấn luyện viên';
+      const endDateStr = activePtPackage.end_date.toLocaleDateString('vi-VN');
+
+      activePackageSummary = {
+        cpkgId: activePtPackage.cpkg_id,
+        packageName: pkgName,
+        trainerName,
+        totalSessions: activePtPackage.total_sessions,
+        remainingSessions: activePtPackage.remaining_sessions,
+        startDate: activePtPackage.start_date.toISOString().slice(0, 10),
+        endDate: activePtPackage.end_date.toISOString().slice(0, 10),
+      };
+
+      if (isLocked) {
+        lockReason = `Bạn đang trong thời hạn gói tập PT "${pkgName}" cùng ${trainerName} (còn ${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} buổi, hạn dùng đến ${endDateStr}). Để tránh xung đột với lịch dạy của Huấn luyện viên và đảm bảo không bị mất slot tập, bạn không thể thay đổi lịch rảnh trong khi gói tập còn hiệu lực. Lịch rảnh sẽ được mở khóa lại khi gói tập này hết hạn.`;
+      }
+    }
+
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách khung giờ rảnh thành công.',
+      message: 'Available time slots retrieved successfully.',
       data,
       totalSlots: data.length,
       maxAllowedSlots: 56,
+      canEdit: !isLocked,
+      lockReason,
+      activePackage: activePackageSummary,
     };
   }
 
@@ -136,7 +205,7 @@ export class CustomerAvailabilitiesService {
     });
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        'Member information not found in the system.',
       );
     }
 
@@ -157,14 +226,33 @@ export class CustomerAvailabilitiesService {
 
     if (!isAssessmentCompleted) {
       throw new BadRequestException(
-        'Theo tiêu chuẩn an toàn y tế thể thao, hội viên bắt buộc phải hoàn thành khảo sát thể trạng ban đầu trước khi thiết lập lịch rảnh cùng Huấn luyện viên.',
+        'Under health safety standards, members must complete the initial health assessment before configuring availability with a trainer.',
+      );
+    }
+
+    // 1.1. Quy tắc nghiệp vụ: Khóa thay đổi lịch rảnh khi gói tập PT còn hiệu lực
+    const currentSlotsCount = await this.prisma.customerAvailability.count({
+      where: { customerId, is_active: true },
+    });
+
+    const activePtPackage = await this.getActivePtPackage(customerId);
+
+    // Nếu học viên ĐÃ CÓ lịch rảnh và gói PT đang ACTIVE thì CHẶN TUYỆT ĐỐI không cho sửa / xóa / thay đổi
+    if (activePtPackage && currentSlotsCount > 0) {
+      const pkgName = activePtPackage.packages?.name || 'Gói Huấn luyện viên';
+      const trainerName =
+        activePtPackage.trainers?.fullName || 'Huấn luyện viên';
+      const endDateStr = activePtPackage.end_date.toLocaleDateString('vi-VN');
+
+      throw new BadRequestException(
+        `Cannot change availability: You have an active PT package "${pkgName}" with ${trainerName} (${activePtPackage.remaining_sessions}/${activePtPackage.total_sessions} sessions remaining, valid until ${endDateStr}). Modifying availability would conflict with your trainer's schedule. You may update availability once this package completes or expires.`,
       );
     }
 
     // 2. Cho phép thiết lập full tuần theo 8 slot cố định (tối đa 56 slot: 7 ngày x 8 slot)
     if (!dto.slots || dto.slots.length > 56) {
       throw new BadRequestException(
-        'Hội viên chỉ được thiết lập tối đa 56 slot rảnh trong tuần (7 ngày x 8 slot chuẩn).',
+        'Members can configure a maximum of 56 available slots per week (7 days x 8 standard slots).',
       );
     }
 
@@ -176,7 +264,7 @@ export class CustomerAvailabilitiesService {
 
       if (startMin >= endMin) {
         throw new BadRequestException(
-          `Khung giờ thứ ${i + 1} (${DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}: ${slot.startTime} - ${slot.endTime}) không hợp lệ: Thời gian bắt đầu phải trước thời gian kết thúc.`,
+          `Slot ${i + 1} (${DAY_LABELS[slot.dayOfWeek] || slot.dayOfWeek}: ${slot.startTime} - ${slot.endTime}) is invalid: Start time must be before end time.`,
         );
       }
     }
@@ -196,7 +284,7 @@ export class CustomerAvailabilitiesService {
           const isOverlapping = !(endA <= startB || startA >= endB);
           if (isOverlapping) {
             throw new BadRequestException(
-              `Hai khung giờ rảnh trong ngày ${DAY_LABELS[slotA.dayOfWeek] || slotA.dayOfWeek} (${slotA.startTime}-${slotA.endTime} và ${slotB.startTime}-${slotB.endTime}) bị trùng lặp thời gian với nhau.`,
+              `Two available slots on ${DAY_LABELS[slotA.dayOfWeek] || slotA.dayOfWeek} (${slotA.startTime}-${slotA.endTime} and ${slotB.startTime}-${slotB.endTime}) have overlapping times.`,
             );
           }
         }
@@ -241,7 +329,7 @@ export class CustomerAvailabilitiesService {
           if (isConflict) {
             const sessDateStr = session.startTime.toLocaleDateString('vi-VN');
             throw new BadRequestException(
-              `khung giờ rảnh ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) bị trùng với ca tập PT đã lên lịch của bạn vào ngày ${sessDateStr}. Vui lòng chọn khung giờ khác.`,
+              `Available slot ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) conflicts with your scheduled PT session on ${sessDateStr}. Please choose another slot.`,
             );
           }
         }

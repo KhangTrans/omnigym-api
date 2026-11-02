@@ -151,7 +151,8 @@ export class MyCustomerResponseDto {
   latestWeight: number | null;
 
   @ApiProperty({
-    description: 'Danh sách các gói tập bổ sung / nối tiếp đang có hiệu lực của học viên',
+    description:
+      'Danh sách các gói tập bổ sung / nối tiếp đang có hiệu lực của học viên',
     type: [AdditionalPackageDto],
     required: false,
   })

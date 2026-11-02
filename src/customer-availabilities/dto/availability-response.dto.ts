@@ -41,6 +41,29 @@ export class AvailabilitySlotResponseDto {
   isActive: boolean;
 }
 
+export class ActivePtPackageInfoDto {
+  @ApiProperty({ description: 'Mã gói đăng ký (cpkg_id)' })
+  cpkgId: string;
+
+  @ApiProperty({ description: 'Tên gói tập' })
+  packageName: string;
+
+  @ApiPropertyOptional({ description: 'Tên Huấn luyện viên phụ trách' })
+  trainerName?: string | null;
+
+  @ApiProperty({ description: 'Tổng số buổi' })
+  totalSessions: number;
+
+  @ApiProperty({ description: 'Số buổi còn lại' })
+  remainingSessions: number;
+
+  @ApiProperty({ description: 'Ngày bắt đầu gói (YYYY-MM-DD)' })
+  startDate: string;
+
+  @ApiProperty({ description: 'Ngày hết hạn gói (YYYY-MM-DD)' })
+  endDate: string;
+}
+
 export class CustomerAvailabilityListResponseDto {
   @ApiProperty({ example: 200 })
   statusCode: number;
@@ -49,7 +72,7 @@ export class CustomerAvailabilityListResponseDto {
   message: string;
 
   @ApiProperty({
-    description: 'Danh sách các khung giờ rảnh đã đăng ký (tối đa 3 khung giờ)',
+    description: 'Danh sách các khung giờ rảnh đã đăng ký',
     type: [AvailabilitySlotResponseDto],
   })
   data: AvailabilitySlotResponseDto[];
@@ -62,7 +85,26 @@ export class CustomerAvailabilityListResponseDto {
 
   @ApiProperty({
     description: 'Số lượng slot tối đa được phép thiết lập theo BR-020',
-    example: 3,
+    example: 56,
   })
   maxAllowedSlots: number;
+
+  @ApiProperty({
+    description:
+      'Học viên có quyền chỉnh sửa/thay đổi lịch rảnh hay không (bị khóa nếu đang trong thời gian gói PT)',
+    example: false,
+  })
+  canEdit: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Lý do bị khóa chỉnh sửa (nếu canEdit = false)',
+    example: 'Bạn đang trong thời hạn gói tập PT...',
+  })
+  lockReason?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Thông tin gói PT đang hoạt động',
+    type: ActivePtPackageInfoDto,
+  })
+  activePackage?: ActivePtPackageInfoDto | null;
 }

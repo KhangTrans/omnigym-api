@@ -11,78 +11,63 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class AdminManagersPage <<React Page>> {
-    -managerList: ManagerListItemDto[]
-    -isInitialLoading: boolean
-    -currentPage: number
-    -totalPages: number
-    -totalCount: number
-    +fetchManagerList(silent?: boolean): Promise<void>
+    − managerList: ManagerListItemDto[]
+    − isInitialLoading: boolean
+    − currentPage: number
+    − totalPages: number
+    − totalCount: number
+    ﹢ fetchManagerList(silent?: boolean): Promise<void>
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class ManagersController <<Controller>> {
-    -_managersService: ManagersService
-    +getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    − _managersService: ManagersService
+    ﹢ getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class ManagersService <<Service>> {
-    -_managerRepository: ManagerRepository
-    -_logger: Logger
-    +getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
+    − _managerRepository: ManagerRepository
+    − _logger: Logger
+    ﹢ getManagerList(query: ManagerQueryDto): Promise<ManagerListResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class ManagerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findManyManagers(where: any, skip: number, take: number): Promise<any[]>
-    +countManagers(where: any): Promise<number>
+    − _prisma: PrismaService
+    ﹢ findManyManagers(where: any, skip: number, take: number): Promise<any[]>
+    ﹢ countManagers(where: any): Promise<number>
 }
 
 ' --- DTO LAYER ---
 class ManagerQueryDto <<DTO>> {
-    +page?: number = 1
-    +limit?: number = 10
-    +search?: string
-    +status?: string = "ALL"
-    +sortBy?: string = "createdAt"
-    +sortOrder?: "asc" | "desc" = "desc"
+    ﹢ page?: number = 1
+    ﹢ limit?: number = 10
+    ﹢ search?: string
+    ﹢ status?: string = "ALL"
+    ﹢ sortBy?: string = "createdAt"
+    ﹢ sortOrder?: "asc" | "desc" = "desc"
 }
 
 class ManagerListResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: ManagerListItemDto[]
-    +meta: PaginationMetaDto
-    +summaryStats: ManagerSummaryStatsDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: ManagerListItemDto[]
+    ﹢ meta: object
+    ﹢ summaryStats?: object
 }
 
 class ManagerListItemDto <<DTO>> {
-    +mgr_id: string
-    +managerCode: string
-    +fullName: string
-    +email: string
-    +phone: string | null
-    +status: account_status_enum
-    +createdAt: Date
-}
-
-class PaginationMetaDto <<DTO>> {
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
-}
-
-class ManagerSummaryStatsDto <<DTO>> {
-    +total: number
-    +active: number
-    +locked: number
+    ﹢ mgr_id: string
+    ﹢ managerCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string | null
+    ﹢ status: string
+    ﹢ createdAt: Date
 }
 
 ManagerListResponseDto *-- ManagerListItemDto
-ManagerListResponseDto *-- PaginationMetaDto
-ManagerListResponseDto *-- ManagerSummaryStatsDto
 
 ' --- RELATIONSHIPS ---
 AdminManagersPage ..> ManagersController : invokes GET /api/managers

@@ -17,26 +17,26 @@ export class CreateMembershipPackageDto {
     description: 'Tên gói thẻ hội viên (duy nhất trong hệ thống)',
     example: 'Thẻ Hội Viên Vàng 12 Tháng',
   })
-  @IsString({ message: 'Tên gói tập phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Tên gói tập không được để trống.' })
-  @MinLength(2, { message: 'Tên gói tập tối thiểu 2 ký tự.' })
-  @MaxLength(100, { message: 'Tên gói tập không vượt quá 100 ký tự.' })
+  @IsString({ message: 'Package name must be a string.' })
+  @IsNotEmpty({ message: 'Package name cannot be empty.' })
+  @MinLength(2, { message: 'Package name must have at least 2 characters.' })
+  @MaxLength(100, { message: 'Package name cannot exceed 100 characters.' })
   name: string;
 
   @ApiProperty({
     description: 'Giá niêm yết của gói thẻ (VND, phải lớn hơn 0)',
     example: 9600000,
   })
-  @IsNumber({}, { message: 'Giá gói tập phải là số hợp lệ.' })
-  @IsPositive({ message: 'Giá gói tập phải lớn hơn 0' })
+  @IsNumber({}, { message: 'Package price must be a valid number.' })
+  @IsPositive({ message: 'Package price must be greater than 0.' })
   price: number;
 
   @ApiProperty({
     description: 'Thời hạn hiệu lực của gói tính theo ngày',
     example: 365,
   })
-  @IsInt({ message: 'Thời hạn sử dụng phải là số nguyên.' })
-  @Min(1, { message: 'Thời hạn hiệu lực tối thiểu là 1 ngày' })
+  @IsInt({ message: 'Validity period must be an integer.' })
+  @Min(1, { message: 'Validity period must be at least 1 day.' })
   durationDays: number;
 
   @ApiPropertyOptional({
@@ -45,8 +45,8 @@ export class CreateMembershipPackageDto {
     default: 0,
   })
   @IsOptional()
-  @IsInt({ message: 'Số buổi tập phải là số nguyên.' })
-  @Min(0, { message: 'Số buổi tập không được là số âm.' })
+  @IsInt({ message: 'Number of sessions must be an integer.' })
+  @Min(0, { message: 'Number of sessions cannot be negative.' })
   totalSessions?: number;
 
   @ApiPropertyOptional({
@@ -55,7 +55,7 @@ export class CreateMembershipPackageDto {
     default: true,
   })
   @IsOptional()
-  @IsBoolean({ message: 'Trạng thái kích hoạt phải là kiểu boolean.' })
+  @IsBoolean({ message: 'Active status must be a boolean.' })
   isActive?: boolean;
 
   @ApiPropertyOptional({
@@ -64,7 +64,7 @@ export class CreateMembershipPackageDto {
       'Gói thẻ dành cho người bắt đầu tập luyện thể hình, tập không giới hạn giờ.',
   })
   @IsOptional()
-  @IsString({ message: 'Mô tả gói tập phải là chuỗi ký tự.' })
+  @IsString({ message: 'Package description must be a string.' })
   description?: string;
 
   @ApiPropertyOptional({
@@ -76,7 +76,7 @@ export class CreateMembershipPackageDto {
     ],
   })
   @IsOptional()
-  @IsString({ each: true, message: 'Mỗi đặc quyền phải là chuỗi ký tự.' })
+  @IsString({ each: true, message: 'Each perk must be a string.' })
   benefits?: string[];
 
   @ApiPropertyOptional({
@@ -84,6 +84,6 @@ export class CreateMembershipPackageDto {
     example: ['Khu Cardio', 'Khu Tạ tự do', 'Phòng xông hơi'],
   })
   @IsOptional()
-  @IsString({ each: true, message: 'Mỗi phân khu phải là chuỗi ký tự.' })
+  @IsString({ each: true, message: 'Each zone must be a string.' })
   facilityPrivileges?: string[];
 }

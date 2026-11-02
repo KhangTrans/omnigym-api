@@ -11,8 +11,8 @@ export class ManagerQueryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Trang phải là số nguyên.' })
-  @Min(1, { message: 'Trang phải lớn hơn hoặc bằng 1.' })
+  @IsInt({ message: 'Page must be an integer.' })
+  @Min(1, { message: 'Page must be greater than or equal to 1.' })
   page?: number = 1;
 
   @ApiPropertyOptional({
@@ -22,9 +22,9 @@ export class ManagerQueryDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Giới hạn bản ghi phải là số nguyên.' })
-  @Min(1, { message: 'Giới hạn tối thiểu là 1 bản ghi.' })
-  @Max(50, { message: 'Giới hạn tối đa là 50 bản ghi trên một trang.' })
+  @IsInt({ message: 'Limit must be an integer.' })
+  @Min(1, { message: 'Minimum limit is 1 record.' })
+  @Max(50, { message: 'Maximum limit is 50 records per page.' })
   limit?: number = 10;
 
   @ApiPropertyOptional({
@@ -33,7 +33,7 @@ export class ManagerQueryDto {
     example: 'Phạm Quốc Bảo',
   })
   @IsOptional()
-  @IsString({ message: 'Từ khóa tìm kiếm phải là chuỗi ký tự.' })
+  @IsString({ message: 'Search keyword must be a string..' })
   search?: string;
 
   @ApiPropertyOptional({
@@ -60,6 +60,6 @@ export class ManagerQueryDto {
     default: 'desc',
   })
   @IsOptional()
-  @IsEnum(['asc', 'desc'], { message: 'Thứ tự sắp xếp phải là asc hoặc desc.' })
+  @IsEnum(['asc', 'desc'], { message: 'Sort order must be asc or desc.' })
   sortOrder?: 'asc' | 'desc' = 'desc';
 }

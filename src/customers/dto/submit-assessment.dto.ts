@@ -30,14 +30,14 @@ export class MedicalHistoryDto {
     description: 'Có tiền sử bệnh tim mạch hoặc đau thắt ngực hay không',
     example: false,
   })
-  @IsBoolean({ message: 'Tiền sử tim mạch phải là giá trị đúng/sai' })
+  @IsBoolean({ message: 'Cardiovascular history must be a boolean value.' })
   hasCardiovascularIssues: boolean;
 
   @ApiProperty({
     description: 'Có tiền sử hen suyễn hoặc khó thở khi vận động hay không',
     example: false,
   })
-  @IsBoolean({ message: 'Tiền sử hô hấp/hen suyễn phải là giá trị đúng/sai' })
+  @IsBoolean({ message: 'Respiratory/asthma history must be a boolean value.' })
   hasAsthmaOrRespiratory: boolean;
 
   @ApiProperty({
@@ -46,15 +46,16 @@ export class MedicalHistoryDto {
     example: BloodPressureLevel.NORMAL,
   })
   @IsEnum(BloodPressureLevel, {
-    message: 'Tình trạng huyết áp phải thuộc một trong các giá trị: NORMAL, HIGH, LOW',
+    message: 'Blood pressure status must be one of: NORMAL, HIGH, LOW.',
   })
   bloodPressure: BloodPressureLevel;
 
   @ApiProperty({
-    description: 'Có tiền sử chấn thương cột sống, khớp gối hoặc khớp vai hay không',
+    description:
+      'Có tiền sử chấn thương cột sống, khớp gối hoặc khớp vai hay không',
     example: false,
   })
-  @IsBoolean({ message: 'Tiền sử chấn thương xương khớp phải là giá trị đúng/sai' })
+  @IsBoolean({ message: 'Joint/bone injury history must be a boolean value.' })
   hasSpineOrJointInjuries: boolean;
 
   @ApiPropertyOptional({
@@ -62,7 +63,7 @@ export class MedicalHistoryDto {
     example: 'Thoái hóa nhẹ đốt sống lưng L4-L5',
   })
   @IsOptional()
-  @IsString({ message: 'Chi tiết chấn thương phải là chuỗi ký tự' })
+  @IsString({ message: 'Injury details must be a string.' })
   injuryDetails?: string;
 
   @ApiProperty({
@@ -70,7 +71,7 @@ export class MedicalHistoryDto {
       'Cờ cảnh báo chấn thương nặng hoặc thoát vị đĩa đệm (phục vụ loại trừ tự động bài tập nặng)',
     example: false,
   })
-  @IsBoolean({ message: 'Cờ cảnh báo chấn thương nặng phải là giá trị đúng/sai' })
+  @IsBoolean({ message: 'Severe injury flag must be a boolean value.' })
   hasSevereInjury: boolean;
 }
 
@@ -80,8 +81,8 @@ export class FitnessGoalsDto {
       'Mục tiêu thể hình cốt lõi (ví dụ: Fat Loss, Muscle Hypertrophy, Strength, Endurance, Rehabilitation)',
     example: 'Fat Loss',
   })
-  @IsString({ message: 'Mục tiêu thể hình chính phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Vui lòng chọn hoặc nhập mục tiêu thể hình chính' })
+  @IsString({ message: 'Primary fitness goal must be a string.' })
+  @IsNotEmpty({ message: 'Please select or enter your primary fitness goal.' })
   primaryGoal: string;
 
   @ApiPropertyOptional({
@@ -89,9 +90,9 @@ export class FitnessGoalsDto {
     example: 65,
   })
   @IsOptional()
-  @IsNumber({}, { message: 'Cân nặng mục tiêu phải là số' })
-  @Min(20, { message: 'Cân nặng mục tiêu tối thiểu là 20 kg' })
-  @Max(300, { message: 'Cân nặng mục tiêu tối đa là 300 kg' })
+  @IsNumber({}, { message: 'Target weight must be a valid number.' })
+  @Min(20, { message: 'Minimum target weight is 20 kg.' })
+  @Max(300, { message: 'Maximum target weight is 300 kg.' })
   targetWeightKg?: number;
 }
 
@@ -104,7 +105,7 @@ export class LifestyleHabitsDto {
   })
   @IsEnum(ActivityLevel, {
     message:
-      'Mức độ vận động phải thuộc các mức: SEDENTARY, LIGHT, MODERATE, VERY_ACTIVE',
+      'Activity level must be one of: SEDENTARY, LIGHT, MODERATE, VERY_ACTIVE.',
   })
   activityLevel: ActivityLevel;
 
@@ -112,17 +113,18 @@ export class LifestyleHabitsDto {
     description: 'Thời lượng giấc ngủ trung bình mỗi đêm (giờ)',
     example: 7.5,
   })
-  @IsNumber({}, { message: 'Thời lượng giấc ngủ phải là số' })
-  @Min(1, { message: 'Thời lượng giấc ngủ tối thiểu là 1 giờ/ngày' })
-  @Max(24, { message: 'Thời lượng giấc ngủ tối đa là 24 giờ/ngày' })
+  @IsNumber({}, { message: 'Sleep duration must be a valid number.' })
+  @Min(1, { message: 'Sleep duration must be at least 1 hour/day.' })
+  @Max(24, { message: 'Sleep duration cannot exceed 24 hours/day.' })
   sleepHoursPerNight: number;
 
   @ApiPropertyOptional({
-    description: 'Thói quen dinh dưỡng, chế độ ăn kiêng hoặc sử dụng chất kích thích',
+    description:
+      'Thói quen dinh dưỡng, chế độ ăn kiêng hoặc sử dụng chất kích thích',
     example: 'Ăn đủ 3 bữa, hạn chế đường, không hút thuốc lá',
   })
   @IsOptional()
-  @IsString({ message: 'Thói quen dinh dưỡng phải là chuỗi ký tự' })
+  @IsString({ message: 'Dietary habits must be a string.' })
   dietaryHabit?: string;
 }
 
@@ -131,18 +133,18 @@ export class AssessmentBodyMetricDto {
     description: 'Chiều cao hiện tại của hội viên (cm)',
     example: 172.5,
   })
-  @IsNumber({}, { message: 'Chiều cao phải là số' })
-  @Min(50, { message: 'Chiều cao tối thiểu là 50 cm' })
-  @Max(250, { message: 'Chiều cao tối đa là 250 cm' })
+  @IsNumber({}, { message: 'Height must be a valid number.' })
+  @Min(50, { message: 'Minimum height is 50 cm.' })
+  @Max(250, { message: 'Maximum height is 250 cm.' })
   heightCm: number;
 
   @ApiProperty({
     description: 'Cân nặng hiện tại của hội viên (kg)',
     example: 68.0,
   })
-  @IsNumber({}, { message: 'Cân nặng phải là số' })
-  @Min(20, { message: 'Cân nặng tối thiểu là 20 kg' })
-  @Max(300, { message: 'Cân nặng tối đa là 300 kg' })
+  @IsNumber({}, { message: 'Weight must be a valid number.' })
+  @Min(20, { message: 'Minimum weight is 20 kg.' })
+  @Max(300, { message: 'Maximum weight is 300 kg.' })
   weightKg: number;
 }
 
@@ -153,7 +155,7 @@ export class SubmitAssessmentDto {
   })
   @ValidateNested()
   @Type(() => MedicalHistoryDto)
-  @IsNotEmpty({ message: 'Thông tin tiền sử y tế không được để trống' })
+  @IsNotEmpty({ message: 'Medical history cannot be empty.' })
   medicalHistory: MedicalHistoryDto;
 
   @ApiProperty({
@@ -162,7 +164,7 @@ export class SubmitAssessmentDto {
   })
   @ValidateNested()
   @Type(() => FitnessGoalsDto)
-  @IsNotEmpty({ message: 'Mục tiêu thể chất không được để trống' })
+  @IsNotEmpty({ message: 'Fitness goal cannot be empty.' })
   fitnessGoals: FitnessGoalsDto;
 
   @ApiProperty({
@@ -171,7 +173,7 @@ export class SubmitAssessmentDto {
   })
   @ValidateNested()
   @Type(() => LifestyleHabitsDto)
-  @IsNotEmpty({ message: 'Thói quen sinh hoạt không được để trống' })
+  @IsNotEmpty({ message: 'Lifestyle habits cannot be empty.' })
   lifestyleHabits: LifestyleHabitsDto;
 
   @ApiPropertyOptional({

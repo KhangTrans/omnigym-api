@@ -16,10 +16,10 @@ export class CreateFacilityDto {
     description: 'Tên thiết bị hoặc tiện ích phòng gym',
     example: 'Máy chạy bộ Technogym Excite Live Run',
   })
-  @IsString({ message: 'Tên thiết bị phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Tên thiết bị không được để trống.' })
-  @MinLength(2, { message: 'Tên thiết bị tối thiểu 2 ký tự.' })
-  @MaxLength(100, { message: 'Tên thiết bị không vượt quá 100 ký tự.' })
+  @IsString({ message: 'Equipment name must be a string.' })
+  @IsNotEmpty({ message: 'Equipment name cannot be empty.' })
+  @MinLength(2, { message: 'Equipment name must have at least 2 characters.' })
+  @MaxLength(100, { message: 'Equipment name cannot exceed 100 characters.' })
   name: string;
 
   @ApiProperty({
@@ -27,8 +27,8 @@ export class CreateFacilityDto {
     enum: FacilityCategory,
     example: FacilityCategory.CARDIO,
   })
-  @IsString({ message: 'Phân loại thiết bị không được để trống.' })
-  @IsNotEmpty({ message: 'Phân loại thiết bị không được để trống.' })
+  @IsString({ message: 'Equipment category cannot be empty.' })
+  @IsNotEmpty({ message: 'Equipment category cannot be empty.' })
   category: string;
 
   @ApiPropertyOptional({
@@ -36,8 +36,8 @@ export class CreateFacilityDto {
     example: 'TG-RUN-2026-001',
   })
   @IsOptional()
-  @IsString({ message: 'Số sê-ri phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Số sê-ri không vượt quá 100 ký tự.' })
+  @IsString({ message: 'Serial number must be a string.' })
+  @MaxLength(100, { message: 'Serial number cannot exceed 100 characters.' })
   serialNumber?: string;
 
   @ApiPropertyOptional({
@@ -45,8 +45,8 @@ export class CreateFacilityDto {
     example: 'Technogym (Italy)',
   })
   @IsOptional()
-  @IsString({ message: 'Nhà sản xuất phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Nhà sản xuất không vượt quá 100 ký tự.' })
+  @IsString({ message: 'Manufacturer must be a string.' })
+  @MaxLength(100, { message: 'Manufacturer cannot exceed 100 characters.' })
   manufacturer?: string;
 
   @ApiPropertyOptional({
@@ -71,8 +71,8 @@ export class CreateFacilityDto {
     default: 90,
   })
   @IsOptional()
-  @IsInt({ message: 'Chu kỳ bảo trì phải là số nguyên.' })
-  @Min(1, { message: 'Chu kỳ bảo trì tối thiểu 1 ngày.' })
+  @IsInt({ message: 'Maintenance cycle must be an integer.' })
+  @Min(1, { message: 'Maintenance cycle must be at least 1 day.' })
   maintenanceInterval?: number;
 
   @ApiPropertyOptional({
@@ -105,7 +105,7 @@ export class CreateFacilityDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(100, { message: 'Vị trí không vượt quá 100 ký tự.' })
+  @MaxLength(100, { message: 'Location cannot exceed 100 characters.' })
   location?: string;
 
   @ApiPropertyOptional({
@@ -123,7 +123,7 @@ export class CreateFacilityDto {
   })
   @IsOptional()
   @IsString()
-  @MaxLength(255, { message: 'URL ảnh không vượt quá 255 ký tự.' })
+  @MaxLength(255, { message: 'Image URL cannot exceed 255 characters.' })
   imageUrl?: string;
 
   @ApiPropertyOptional({
@@ -132,6 +132,6 @@ export class CreateFacilityDto {
     default: FacilityStatus.AVAILABLE,
   })
   @IsOptional()
-  @IsEnum(FacilityStatus, { message: 'Trạng thái không hợp lệ.' })
+  @IsEnum(FacilityStatus, { message: 'Invalid status.' })
   status?: FacilityStatus;
 }

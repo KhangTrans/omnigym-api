@@ -13,10 +13,10 @@ export class CreateExerciseDto {
     description: 'Tên bài tập chuẩn (3 - 100 ký tự)',
     example: 'Barbell Bench Press (Đẩy ngực ngang với tạ đòn)',
   })
-  @IsNotEmpty({ message: 'Tên bài tập không được để trống.' })
-  @IsString({ message: 'Tên bài tập phải là chuỗi ký tự.' })
-  @MinLength(3, { message: 'Tên bài tập phải có độ dài tối thiểu 3 ký tự.' })
-  @MaxLength(100, { message: 'Tên bài tập không được vượt quá 100 ký tự.' })
+  @IsNotEmpty({ message: 'Exercise name cannot be empty.' })
+  @IsString({ message: 'Exercise name must be a string.' })
+  @MinLength(3, { message: 'Exercise name must have at least 3 characters.' })
+  @MaxLength(100, { message: 'Exercise name cannot exceed 100 characters.' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   name: string;
 
@@ -25,9 +25,9 @@ export class CreateExerciseDto {
       'Nhóm cơ tác động chính (Ngực, Lưng, Chân, Vai, Tay trước, Tay sau, Bụng, Toàn thân...)',
     example: 'Ngực',
   })
-  @IsNotEmpty({ message: 'Nhóm cơ tác động không được để trống.' })
-  @IsString({ message: 'Nhóm cơ tác động phải là chuỗi ký tự.' })
-  @MaxLength(50, { message: 'Tên nhóm cơ không được vượt quá 50 ký tự.' })
+  @IsNotEmpty({ message: 'Target muscle group cannot be empty.' })
+  @IsString({ message: 'Target muscle group must be a string.' })
+  @MaxLength(50, { message: 'Muscle group name cannot exceed 50 characters.' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   muscle_group: string;
 
@@ -37,8 +37,8 @@ export class CreateExerciseDto {
     example: 'Tạ đòn',
   })
   @IsOptional()
-  @IsString({ message: 'Dụng cụ tập luyện phải là chuỗi ký tự.' })
-  @MaxLength(50, { message: 'Tên dụng cụ không được vượt quá 50 ký tự.' })
+  @IsString({ message: 'Equipment name must be a string.' })
+  @MaxLength(50, { message: 'Equipment name cannot exceed 50 characters.' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   equipment?: string;
 
@@ -47,8 +47,8 @@ export class CreateExerciseDto {
     example: 'Trung bình',
   })
   @IsOptional()
-  @IsString({ message: 'Mức độ vận động phải là chuỗi ký tự.' })
-  @MaxLength(50, { message: 'Mức độ vận động không được vượt quá 50 ký tự.' })
+  @IsString({ message: 'Activity level must be a string.' })
+  @MaxLength(50, { message: 'Activity level cannot exceed 50 characters.' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   level?: string;
 
@@ -59,8 +59,8 @@ export class CreateExerciseDto {
       'https://res.cloudinary.com/dsom4uuux/video/upload/v1727000000/omnigym/exercises/videos/sample.mp4',
   })
   @IsOptional()
-  @IsString({ message: 'Đường dẫn video phải là chuỗi ký tự.' })
-  @MaxLength(255, { message: 'Đường dẫn video không được vượt quá 255 ký tự.' })
+  @IsString({ message: 'Video path must be a string.' })
+  @MaxLength(255, { message: 'Video path cannot exceed 255 characters.' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   videoUrl?: string;
 
@@ -70,7 +70,7 @@ export class CreateExerciseDto {
     example:
       'Bước 1: Nằm phẳng trên ghế...\nNhịp thở: Hít sâu khi hạ tạ, thở ra khi đẩy tạ.\nLỗi sai: Cong lưng quá mức.',
   })
-  @IsNotEmpty({ message: 'Hướng dẫn kỹ thuật bài tập không được để trống.' })
-  @IsString({ message: 'Hướng dẫn kỹ thuật phải là chuỗi ký tự.' })
+  @IsNotEmpty({ message: 'Exercise instructions cannot be empty.' })
+  @IsString({ message: 'Instructions must be a string.' })
   instruction: string;
 }

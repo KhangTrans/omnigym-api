@@ -17,69 +17,86 @@ User -> Boundary : 1. Select Time Slots & Save
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. PUT /api/customer-availabilities (SetDto)
+Boundary -> Controller : 2. PUT /api/customer-availabilities/my-availability (dto)
 activate Controller
 
 Controller -> DTO : 3. new SetAvailabilityDto(data)
 activate DTO
-DTO -> DTO : 4. validate()
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
 activate DTO
-deactivate DTO
-
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. setMyAvailability(customerId, SetDto)
+Controller -> Service : 7. setMyAvailability(customerId, dto)
 activate Service
 
-Service -> Service : 7. Validate Slot Constraints & Self-Overlap Check
-activate Service
-deactivate Service
-
-Service -> Repo : 8. findUpcomingConfirmedSessions(...)
+Service -> Repo : 8. findActivePtPackage(customerId)
 activate Repo
-Repo -> DB : 9. Execute SELECT FROM workout_sessions
+Repo -> DB : 9. Execute SELECT FROM customer_packages WHERE status=ACTIVE
 activate DB
 DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 11. Return Confirmed Sessions List
+Repo --> Service : 11. Return Active PT Package Info
 deactivate Repo
 
-alt Conflict with Confirmed PT Session (BR-021)
-    Service --> Controller : 11.1. Throw ConflictException
-    Controller --> Boundary : 11.2. Return 409 Conflict
-    Boundary --> User : 11.3. Display Session Conflict Alert
+alt Locked Schedule
+    Service --> Controller : 11.1. Throw BadRequestException (400)
+    Controller --> Boundary : 11.2. Return Error Response (400)
+    Boundary --> User : 11.3. Display Lock Reason Alert & Disable Slots
 
-else No Conflicts
-    Service -> Repo : 12. replaceAvailabilitySlotsTransaction(...)
-    activate Repo
-    Repo -> DB : 13. Execute BEGIN TRANSACTION
-    activate DB
-    Repo -> DB : 14. Execute DELETE FROM customer_availabilities
-    Repo -> DB : 15. Execute INSERT customer_availabilities
-    Repo -> DB : 16. Execute COMMIT TRANSACTION
-    DB --> Repo : 17. Return Result
-    deactivate DB
-    Repo --> Service : 18. Return Updated Availability Entities
-    deactivate Repo
-
-    Service -> Service : 19. Logger.log
+else Allowed to Update
+    Service -> Service : 12. Validate Slot Constraints & Self-Overlap Check
     activate Service
     deactivate Service
 
-    Service --> Controller : 20. Return AvailabilityListResponseDto
-    deactivate Service
-    Controller --> Boundary : 21. Return 200 OK
-    deactivate Controller
+    Service -> Repo : 13. findUpcomingConfirmedSessions(customerId)
+    activate Repo
+    Repo -> DB : 14. Execute SELECT FROM workout_sessions WHERE cus_id=customerId
+    activate DB
+    DB --> Repo : 15. Return Result
+    deactivate DB
+    Repo --> Service : 16. Return Confirmed Sessions List
+    deactivate Repo
 
-    Boundary --> User : 22. Display Success Toast
-    deactivate Boundary
-    deactivate User
+    alt Conflict with Confirmed PT Session
+        Service --> Controller : 16.1. Throw ConflictException (409)
+        Controller --> Boundary : 16.2. Return Error Response (409)
+        Boundary --> User : 16.3. Display Session Conflict Alert
+
+    else No Conflicts
+        Service -> Repo : 17. replaceAvailabilitySlotsTransaction(...)
+        activate Repo
+        Repo -> DB : 18. BEGIN TRANSACTION
+        activate DB
+        Repo -> DB : 19. DELETE FROM customer_availabilities
+        Repo -> DB : 20. INSERT INTO customer_availabilities
+        Repo -> DB : 21. COMMIT TRANSACTION
+        DB --> Repo : 22. Return Success Result
+        deactivate DB
+        Repo --> Service : 23. Return Updated Availability Entities
+        deactivate Repo
+
+        Service -> Service : 24. Record Audit Log
+        activate Service
+        deactivate Service
+
+        Service --> Controller : 25. Return CustomerAvailabilityListResponseDto
+        deactivate Service
+        Controller --> Boundary : 26. Return 200 OK (CustomerAvailabilityListResponseDto)
+        deactivate Controller
+
+        Boundary --> User : 27. Display Success Toast & Synchronize State
+        deactivate Boundary
+        deactivate User
+    end
 end
+
 @enduml

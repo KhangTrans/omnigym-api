@@ -11,83 +11,69 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class TrainerLessonPlanDetail <<React Page>> {
-  -id: string
-  -plan: LessonPlanDetailData
-  -loading: boolean
-  -errorMsg: string
-  +fetchPlanDetail(): Promise<void>
-  +groupedDays: Map<number, ExerciseDetail[]>
+  − id: string
+  − plan: any
+  − loading: boolean
+  − errorMsg: string
+  − selectedExercise: any
+  ﹢ fetchPlanDetail(): Promise<void>
+  ﹢ getWeightSummary(item: any): string
+  ﹢ getRepsSummary(item: any): string
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  -_workoutPlansService: WorkoutPlansService
-  +getLessonPlanDetail(trainerId: string, planId: string): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansService: WorkoutPlansService
+  ﹢ getLessonPlanDetail(trainerId: string, planId: string): Promise<WorkoutPlanDetailResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-  -_workoutPlansRepository: WorkoutPlansRepository
-  -_logger: Logger
-  +getLessonPlanDetail(trainerId: string, planId: string): Promise<WorkoutPlanDetailResponseDto>
+  − _workoutPlansRepository: WorkoutPlansRepository
+  − _logger: Logger
+  ﹢ getLessonPlanDetail(trainerId: string, planId: string): Promise<WorkoutPlanDetailResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class WorkoutPlansRepository <<Repository>> {
-  -_prisma: PrismaService
-  +findPlanDetailById(trainerId: string, planId: string): Promise<any>
+  − _prisma: PrismaService
+  ﹢ findPlanDetailById(trainerId: string, planId: string): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class WorkoutPlanDetailResponseDto <<DTO>> {
-  +statusCode: number = 200
-  +message: string
-  +data: WorkoutPlanFullDetailDto
+  ﹢ statusCode: number = 200
+  ﹢ message: string
+  ﹢ data: WorkoutPlanFullDetailDto
 }
 
 class WorkoutPlanFullDetailDto <<DTO>> {
-  +id: string
-  +trainerId: string
-  +planName: string
-  +goal: string
-  +durationWeeks: number
-  +version: number
-  +isAiGenerated: boolean
-  +status: plan_status_enum
-  +parentPlanId?: string
-  +customer?: CustomerBasicDto
-  +details: WorkoutPlanDetailItemResponseDto[]
+  ﹢ id: string
+  ﹢ trainerId: string
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ version: number
+  ﹢ isAiGenerated: boolean
+  ﹢ status: string
+  ﹢ parentPlanId?: string
+  ﹢ customer?: object
+  ﹢ details: WorkoutPlanDetailItemResponseDto[]
 }
 
 class WorkoutPlanDetailItemResponseDto <<DTO>> {
-  +id: string
-  +dayOfWeek: number
-  +targetSets: number
-  +targetReps: string
-  +targetWeightKg?: number
-  +restSeconds?: number
-  +exercise: ExerciseBasicDto
-}
-
-class ExerciseBasicDto <<DTO>> {
-  +id: string
-  +name: string
-  +muscleGroup: string
-  +equipment?: string
-  +videoUrl?: string
-}
-
-class CustomerBasicDto <<DTO>> {
-  +id: string
-  +fullName: string
-  +customerCode: string
-  +avatarUrl?: string
+  ﹢ id: string
+  ﹢ dayOfWeek: number
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
+  ﹢ setDetails?: any[]
+  ﹢ exercise: object
 }
 
 WorkoutPlanDetailResponseDto *-- WorkoutPlanFullDetailDto
 WorkoutPlanFullDetailDto *-- WorkoutPlanDetailItemResponseDto
-WorkoutPlanFullDetailDto o-- CustomerBasicDto
-WorkoutPlanDetailItemResponseDto *-- ExerciseBasicDto
 
 ' --- RELATIONSHIPS ---
 TrainerLessonPlanDetail ..> WorkoutPlansController : invokes GET /api/workout-plans/:id

@@ -146,6 +146,46 @@ export class WorkoutPlansController {
     return this.workoutPlansService.createLessonPlan(trainerId, dto);
   }
 
+  // =========================================================================
+  // UC-24: VIEW CALENDAR SCHEDULE (CUSTOMER)
+  // BR-040: Session Booking (Đặt lịch trước giờ tập tối thiểu 12 tiếng)
+  // =========================================================================
+
+  @Get('my-calendar')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Khách hàng xem lịch trình tập luyện của mình trên giao diện lịch trực quan (UC-24: View Calendar Schedule)',
+    description:
+      'Truy xuất danh sách ca tập (WorkoutSession) cùng PT, khung giờ rảnh hàng tuần, thông tin gói PT và giáo án đang áp dụng của chính hội viên kèm đánh giá quy định đặt lịch trước 12 tiếng (BR-040).',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Truy xuất dữ liệu lịch trình tập luyện khách hàng thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Member information not found.',
+  })
+  async getMyTrainingCalendar(
+    @CurrentUser('sub') userId: string,
+    @Query() query: CustomerTrainingCalendarQueryDto,
+  ) {
+    return this.workoutPlansService.getMyTrainingCalendar(userId, query);
+  }
+
   /**
    * UC-41.2: Xem chi tiết giáo án rèn luyện (View Lesson Plan Detail)
    * BR-047: Tra cứu giáo án tập luyện và các bài tập chi tiết theo từng buổi
@@ -445,7 +485,7 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy học viên tương ứng.',
+    description: 'Member not found.',
   })
   async getCustomerTrainingCalendar(
     @CurrentUser('sub') trainerId: string,

@@ -1,0 +1,75 @@
+@startuml uc_24_class
+title UC-24: View Calendar Schedule - Class Diagram
+hide circle
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class ClientWorkoutsPage <<React Page>> {
+    − viewMode: CalendarViewModeEnum
+    − startDate: string
+    − endDate: string
+    − calendarData: any
+    − selectedSession: any
+    − isDetailModalOpen: boolean
+    ﹢ handleChangeViewMode(mode: CalendarViewModeEnum): void
+    ﹢ handlePrevPeriod(): void
+    ﹢ handleNextPeriod(): void
+    ﹢ handleToday(): void
+    ﹢ handleSelectSession(session: any): void
+}
+
+' --- API CONTROLLER LAYER (NESTJS) ---
+class WorkoutPlansController <<Controller>> {
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+}
+
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class WorkoutPlansService <<Service>> {
+    − _workoutPlanRepository: WorkoutPlanRepository
+    − _logger: Logger
+    ﹢ getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+    − formatDateToYMD(date: Date): string
+    − formatTimeToString(val: any): string
+}
+
+' --- REPOSITORY LAYER (DATA ACCESS) ---
+class WorkoutPlanRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findCustomerById(userId: string): Promise<any>
+    ﹢ findWorkoutSessions(customerId: string, startDate: Date, endDate: Date): Promise<any[]>
+    ﹢ findCustomerAvailabilities(customerId: string): Promise<any[]>
+    ﹢ findActiveCustomerPackages(customerId: string): Promise<any[]>
+    ﹢ findActiveWorkoutPlan(customerId: string): Promise<any>
+}
+
+' --- DTO LAYER (DATA TRANSFER OBJECTS) ---
+class CustomerTrainingCalendarQueryDto <<DTO>> {
+    ﹢ startDate?: string
+    ﹢ endDate?: string
+    ﹢ cpkgId?: string
+    ﹢ viewMode?: CalendarViewModeEnum
+}
+
+enum CalendarViewModeEnum {
+    ONE_WEEK
+    TWO_WEEKS
+    FOUR_WEEKS
+}
+
+' --- RELATIONSHIPS ---
+ClientWorkoutsPage ..> WorkoutPlansController : invokes GET /api/workout-plans/my-calendar
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlanRepository : queries data
+
+WorkoutPlansController ..> CustomerTrainingCalendarQueryDto : validates
+WorkoutPlansService ..> CustomerTrainingCalendarQueryDto : receives
+CustomerTrainingCalendarQueryDto --> CalendarViewModeEnum : uses
+
+@enduml

@@ -47,7 +47,7 @@ else Package Exists
     activate Service
     deactivate Service
 
-    Service --> Controller : 9.3. Return PackageDetailResponseDto
+    Service --> Controller : 9.3. Return Package Details with Statistics
     deactivate Service
     Controller --> Boundary : 9.4. Return 200 OK
     deactivate Controller

@@ -1,0 +1,90 @@
+@startuml uc_48_10_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    --
+    ﹢updateScheduledSession(trainerId: string, sessionId: string, dto: UpdateScheduledSessionDto): Promise<UpdateSessionResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_prisma: PrismaService
+    −_logger: Logger
+    --
+    ﹢updateScheduledSession(trainerId: string, sessionId: string, dto: UpdateScheduledSessionDto): Promise<UpdateSessionResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findSessionById(sessionId: string): Promise<any>
+    ﹢updateSessionAndPlanDetails(sessionId: string, dto: object): Promise<any>
+}
+
+' --- DTOs ---
+class UpdateScheduledSessionDto <<DTO>> {
+    ﹢planId?: string
+    ﹢workoutTitle?: string
+    ﹢customExercises?: CustomSessionExerciseDto[]
+    ﹢sessionNotes?: string
+}
+
+class CustomSessionExerciseDto <<DTO>> {
+    ﹢exerciseId: string
+    ﹢sets?: number
+    ﹢reps?: string
+    ﹢weightKg?: number
+    ﹢restSeconds?: number
+}
+
+class UpdateSessionResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: UpdateSessionDataDto
+}
+
+class UpdateSessionDataDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢planId: string
+    ﹢planName: string
+    ﹢sessionNotes?: string
+    ﹢exercisesCount: number
+}
+
+' --- ENUMS ---
+enum session_status_enum <<enumeration>> {
+    SCHEDULED
+    COMPLETED
+    RESCHEDULED
+    CANCELLED
+}
+
+enum plan_status_enum <<enumeration>> {
+    DRAFT
+    ACTIVE
+    ARCHIVED
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+UpdateScheduledSessionDto *-- CustomSessionExerciseDto
+UpdateSessionResponseDto *-- UpdateSessionDataDto
+
+WorkoutPlansController ..> UpdateScheduledSessionDto
+WorkoutPlansController ..> UpdateSessionResponseDto
+WorkoutPlansService ..> UpdateScheduledSessionDto
+WorkoutPlansService ..> UpdateSessionResponseDto
+
+WorkoutPlanRepository ..> session_status_enum
+WorkoutPlanRepository ..> plan_status_enum
+
+@enduml

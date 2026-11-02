@@ -10,91 +10,77 @@ skinparam ranksep 80
 hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
-class AdminTrainersPage {
-    -trainers: AdminTrainerItemDto[]
-    -totalCount: number
-    -totalPages: number
-    -currentPage: number
-    -searchQuery: string
-    -statusFilter: string
-    -approvalStatusFilter: string
-    -specializationFilter: string
-    +fetchTrainers(silent?: boolean): Promise<void>
-    +handleFilterChange(): void
-    +handlePageChange(page: number): void
-    +handleOpenDetail(trainer: AdminTrainerItemDto): void
+class AdminTrainersPage <<React Page>> {
+    − trainers: AdminTrainerItemDto[]
+    − totalCount: number
+    − totalPages: number
+    − currentPage: number
+    − searchQuery: string
+    − statusFilter: string
+    − approvalStatusFilter: string
+    − specializationFilter: string
+    ﹢ fetchTrainers(silent?: boolean): Promise<void>
+    ﹢ handleFilterChange(): void
+    ﹢ handlePageChange(page: number): void
+    ﹢ handleOpenDetail(trainer: AdminTrainerItemDto): void
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -_trainersService: TrainersService
-    +getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+    − _trainersService: TrainersService
+    ﹢ getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -_trainerRepository: TrainerRepository
-    -_logger: Logger
-    +getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ getAdminTrainersList(query: AdminTrainerQueryDto): Promise<AdminTrainerListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findMany(options: object): Promise<any>
-    +count(where: object): Promise<number>
+    − _prisma: PrismaService
+    ﹢ findMany(options: object): Promise<any>
+    ﹢ count(where: object): Promise<number>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class AdminTrainerQueryDto <<DTO>> {
-    +search?: string
-    +status?: string
-    +approvalStatus?: string
-    +trainerTier?: string
-    +specialization?: string
-    +page?: number = 1
-    +limit?: number = 10
-    +sortBy?: AdminTrainerSortBy
-    +sortOrder?: AdminTrainerSortOrder
+    ﹢ search?: string
+    ﹢ status?: string
+    ﹢ approvalStatus?: string
+    ﹢ trainerTier?: string
+    ﹢ specialization?: string
+    ﹢ page?: number = 1
+    ﹢ limit?: number = 10
+    ﹢ sortBy?: AdminTrainerSortBy
+    ﹢ sortOrder?: AdminTrainerSortOrder
 }
 
 class AdminTrainerListResponseDto <<DTO>> {
-    +summary: AdminTrainerSummaryKpiDto
-    +trainers: AdminTrainerItemDto[]
-    +pagination: AdminTrainerPaginationDto
-}
-
-class AdminTrainerSummaryKpiDto <<DTO>> {
-    +totalTrainers: number
-    +activeTrainers: number
-    +lockedTrainers: number
-    +pendingTrainers: number
+    ﹢ summary: object
+    ﹢ trainers: AdminTrainerItemDto[]
+    ﹢ pagination: object
 }
 
 class AdminTrainerItemDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +avatarUrl?: string
-    +specialization: string
-    +experienceYears: number
-    +trainerTier: string
-    +ratingAvg: number
-    +activeClients: number
-    +completedSessions: number
-    +accountStatus: string
-    +lockReason?: string
-    +approvalStatus: string
-    +verifiedCertificatesCount: number
-    +joinedDate: Date
-}
-
-class AdminTrainerPaginationDto <<DTO>> {
-    +page: number
-    +limit: number
-    +totalItems: number
-    +totalPages: number
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ avatarUrl?: string
+    ﹢ specialization: string
+    ﹢ experienceYears: number
+    ﹢ trainerTier: string
+    ﹢ ratingAvg: number
+    ﹢ activeClients: number
+    ﹢ completedSessions: number
+    ﹢ accountStatus: string
+    ﹢ lockReason?: string
+    ﹢ approvalStatus: string
+    ﹢ verifiedCertificatesCount: number
+    ﹢ joinedDate: Date
 }
 
 ' --- ENUMS ---
@@ -117,15 +103,12 @@ AdminTrainersPage ..> TrainersController : calls GET /api/trainers/admin
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries DB
 
-TrainersController ..> AdminTrainerQueryDto
-TrainersController ..> AdminTrainerListResponseDto
-TrainersService ..> AdminTrainerQueryDto
-TrainersService ..> AdminTrainerListResponseDto
+TrainersController ..> AdminTrainerQueryDto : validates
+TrainersController ..> AdminTrainerListResponseDto : returns
+TrainersService ..> AdminTrainerQueryDto : receives
+TrainersService ..> AdminTrainerListResponseDto : maps & returns
 
-AdminTrainerListResponseDto *-- AdminTrainerSummaryKpiDto
 AdminTrainerListResponseDto *-- AdminTrainerItemDto
-AdminTrainerListResponseDto *-- AdminTrainerPaginationDto
-
 AdminTrainerQueryDto o-- AdminTrainerSortBy
 AdminTrainerQueryDto o-- AdminTrainerSortOrder
 

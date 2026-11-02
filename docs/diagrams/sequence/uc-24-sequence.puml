@@ -1,0 +1,78 @@
+@startuml uc_24_sequence
+title UC-24: View Calendar Schedule
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
+participant "ClientWorkoutsPage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "CustomerTrainingCalendarQueryDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Navigate to Training Calendar (/luyen-tap)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/workout-plans/my-calendar (query)
+activate Controller
+
+Controller -> DTO : 3. new CustomerTrainingCalendarQueryDto(query)
+activate DTO
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
+end
+DTO --> Controller : 6. Validation passed
+deactivate DTO
+
+Controller -> Service : 7. getMyTrainingCalendar(userId, dto)
+activate Service
+
+Service -> Repo : 8. findCustomerById(userId)
+activate Repo
+Repo -> DB : 9. Execute SELECT FROM customers
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return customer record / null
+deactivate Repo
+
+alt Customer Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return Error Response (404)
+    Boundary --> User : 11.3. Show Not Found Notification
+end
+
+Service -> Repo : 12. findCustomerTrainingSchedule(customerId, startDate, endDate)
+activate Repo
+Repo -> DB : 13. Execute SELECT workout_sessions, packages, availabilities, plans
+activate DB
+DB --> Repo : 14. Return Result
+deactivate DB
+Repo --> Service : 15. Return Schedule Records & Plan Details
+deactivate Repo
+
+Service -> Service : 16. Calculate Advance Booking Eligibility & Aggregate KPI Metrics
+activate Service
+deactivate Service
+
+Service --> Controller : 17. Return Calendar Schedule Data (200)
+deactivate Service
+Controller --> Boundary : 18. Return HTTP 200 OK
+deactivate Controller
+
+Boundary --> User : 19. Render Weekly Calendar Grid & 4 KPI Cards
+deactivate Boundary
+deactivate User
+
+@enduml

@@ -11,53 +11,53 @@ skinparam ranksep 60
 
 ' --- CLIENT VIEW LAYER (NEXT.JS) ---
 class StaffDetailModal <<React Component>> {
-    -staff: StaffDetailResponseDto | null
-    -isOpen: boolean
-    +onClose(): void
-    +onEdit(staff: any): void
+    − staff: StaffDetailResponseDto | null
+    − isOpen: boolean
+    ﹢ onClose(): void
+    ﹢ onEdit(staff: any): void
 }
 
 ' --- API CONTROLLER LAYER (NESTJS) ---
 class StaffController <<Controller>> {
-    -_staffService: StaffService
-    +getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    − _staffService: StaffService
+    ﹢ getStaffDetail(id: string): Promise<StaffDetailResponseDto>
 }
 
 ' --- SERVICE LAYER (BUSINESS LOGIC) ---
 class StaffService <<Service>> {
-    -_staffRepository: StaffRepository
-    -_logger: Logger
-    +getStaffDetail(id: string): Promise<StaffDetailResponseDto>
+    − _staffRepository: StaffRepository
+    − _logger: Logger
+    ﹢ getStaffDetail(id: string): Promise<StaffDetailResponseDto>
 }
 
 ' --- REPOSITORY LAYER (DATA ACCESS) ---
 class StaffRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findStaffDetailById(id: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findStaffDetailById(id: string): Promise<any>
 }
 
 ' --- DTO LAYER ---
 class StaffDetailResponseDto <<DTO>> {
-    +statusCode: number = 200
-    +message: string
-    +data: StaffDetailItemDto
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: StaffListItemDto
 }
 
-class StaffDetailItemDto <<DTO>> {
-    +staff_id: string
-    +staffCode: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +gender: gender_enum
-    +dob: Date
-    +hometown: string
-    +status: account_status_enum
-    +currentShift: string
-    +checkInCount: number
+class StaffListItemDto <<DTO>> {
+    ﹢ staff_id: string
+    ﹢ staffCode: string
+    ﹢ fullName: string
+    ﹢ email: string
+    ﹢ phone: string
+    ﹢ gender: gender_enum
+    ﹢ dob: Date
+    ﹢ hometown: string
+    ﹢ status: account_status_enum
+    ﹢ currentShift: string
+    ﹢ checkInCount: number
 }
 
-StaffDetailResponseDto *-- StaffDetailItemDto
+StaffDetailResponseDto *-- StaffListItemDto
 
 ' --- RELATIONSHIPS ---
 StaffDetailModal ..> StaffController : invokes GET /api/staff/:id

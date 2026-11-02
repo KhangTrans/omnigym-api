@@ -1,12 +1,12 @@
 import { IsNotEmpty, IsString, MinLength } from 'class-validator';
 
 export class ChangePasswordDto {
-  @IsString({ message: 'Mật khẩu cũ phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Mật khẩu hiện tại không được để trống.' })
+  @IsString({ message: 'Old password must be a string.' })
+  @IsNotEmpty({ message: 'Current password cannot be empty.' })
   oldPassword: string;
 
-  @IsString({ message: 'Mật khẩu mới phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Mật khẩu mới không được để trống.' })
-  @MinLength(6, { message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' })
+  @IsString({ message: 'New password must be a string.' })
+  @IsNotEmpty({ message: 'New password cannot be empty.' })
+  @MinLength(6, { message: 'New password must be at least 6 characters long.' })
   newPassword: string;
 }

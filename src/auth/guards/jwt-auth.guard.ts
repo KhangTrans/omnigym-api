@@ -1,18 +1,22 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { account_status_enum } from '@prisma/client';
 import { JwtPayload } from '../interfaces/auth.interface';
+import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -21,22 +25,44 @@ export class JwtAuthGuard implements CanActivate {
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException(
-        'Bạn chưa đăng nhập hoặc thiếu token xác thực (Authorization header).',
+        'Authentication token is missing or not provided.',
       );
     }
 
     const token = authHeader.split(' ')[1];
+    let payload: JwtPayload;
     try {
       const secret = this.configService.get<string>('JWT_SECRET');
-      const payload: JwtPayload = await this.jwtService.verifyAsync(token, {
+      payload = await this.jwtService.verifyAsync(token, {
         secret,
       });
-      request.user = payload;
-      return true;
     } catch {
       throw new UnauthorizedException(
-        'Token không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+        'Session expired or token is invalid. Please sign in again.',
       );
     }
+
+    // Gate Enforcement: Kiểm tra tài khoản còn tồn tại và còn ACTIVE hay không
+    if (payload?.sub) {
+      const account = await this.prisma.account.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, status: true },
+      });
+
+      if (!account) {
+        throw new UnauthorizedException(
+          'User account no longer exists in the system.',
+        );
+      }
+
+      if (account.status === account_status_enum.LOCKED) {
+        throw new ForbiddenException(
+          'Your account has been locked or deactivated. Please contact support.',
+        );
+      }
+    }
+
+    request.user = payload;
+    return true;
   }
 }

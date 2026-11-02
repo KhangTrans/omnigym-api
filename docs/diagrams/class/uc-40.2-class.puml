@@ -1,0 +1,93 @@
+@startuml uc_40_2_class
+title UC-40.2: View Booking Calendar Trainer - Class Diagram
+hide circle
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+
+' --- 1. CLIENT VIEW LAYER (NEXT.JS) ---
+class TrainerCalendarPage <<React Page>> {
+    − view: "week" | "month"
+    − currentDate: Date
+    − statusFilter: string
+    − searchQuery: string
+    − selectedSession: TrainerPersonalSessionItemDto | null
+    − viewingPlanSession: TrainerPersonalSessionItemDto | null
+    − scheduleData: TrainerPersonalScheduleResponseDto | null
+    − loading: boolean
+    ﹢ fetchSchedules(): Promise<void>
+    ﹢ handlePrev(): void
+    ﹢ handleNext(): void
+    ﹢ handleToday(): void
+    ﹢ handleSelectSession(session: TrainerPersonalSessionItemDto): void
+    ﹢ handleViewPlanSession(session: TrainerPersonalSessionItemDto): void
+}
+
+' --- 2. API CONTROLLER LAYER (NESTJS) ---
+class TrainersController <<Controller>> {
+    − _trainersService: TrainersService
+    ﹢ getMyPersonalSchedules(userId: string, query: TrainerPersonalScheduleQueryDto): Promise<TrainerPersonalScheduleResponseDto>
+}
+
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
+class TrainersService <<Service>> {
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ getMyPersonalSchedules(trainerAccountId: string, query: TrainerPersonalScheduleQueryDto): Promise<TrainerPersonalScheduleResponseDto>
+}
+
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class TrainerRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findTrainerById(id: string): Promise<any>
+    ﹢ findManyWorkoutSessions(trnId: string, start: Date, end: Date, status?: string): Promise<any[]>
+    ﹢ findManyTrainerDayOffs(trnId: string, start: Date, end: Date): Promise<any[]>
+}
+
+' --- 5. DTO LAYER (DATA TRANSFER OBJECTS) ---
+class TrainerPersonalScheduleQueryDto <<DTO>> {
+    ﹢ startDate?: string
+    ﹢ endDate?: string
+    ﹢ status?: string
+    ﹢ search?: string
+}
+
+class TrainerPersonalScheduleResponseDto <<DTO>> {
+    ﹢ timeRange: object
+    ﹢ kpi: object
+    ﹢ sessions: TrainerPersonalSessionItemDto[]
+    ﹢ dayOffs: any[]
+}
+
+class TrainerPersonalSessionItemDto <<DTO>> {
+    ﹢ sessionId: string
+    ﹢ startTime: Date
+    ﹢ endTime: Date
+    ﹢ status: string
+    ﹢ rescheduleTime: Date | null
+    ﹢ sessionNotes: string | null
+    ﹢ rpeScore: number | null
+    ﹢ customer: object
+    ﹢ package: object
+    ﹢ workoutPlanId?: string | null
+    ﹢ workoutPlanTitle?: string | null
+    ﹢ isAdvanceBookingCompliant: boolean
+    ﹢ isVerifiedCompleted: boolean
+}
+
+TrainerPersonalScheduleResponseDto *-- TrainerPersonalSessionItemDto
+
+' --- 6. RELATIONSHIPS ---
+TrainerCalendarPage ..> TrainersController : invokes GET /api/trainers/me/schedules
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainerRepository : queries data
+
+TrainersController ..> TrainerPersonalScheduleQueryDto : validates
+TrainersController ..> TrainerPersonalScheduleResponseDto : returns
+TrainersService ..> TrainerPersonalScheduleQueryDto : receives
+TrainersService ..> TrainerPersonalScheduleResponseDto : maps & returns
+@enduml

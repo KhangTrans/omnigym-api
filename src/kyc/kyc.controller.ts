@@ -59,7 +59,7 @@ export class KycController {
     status: 200,
     description: 'Đã nhận webhook thành công ({ received: true }).',
   })
-  async handleWebhook(@Body() payload: KycWebhookDto | any) {
+  async handleWebhook(@Body() payload: KycWebhookDto) {
     this.logger.log(`[eKYC Webhook] Nhận request webhook từ Didit`);
     await this.kycService.processWebhook(payload);
     return { received: true };
