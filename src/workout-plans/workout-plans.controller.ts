@@ -31,7 +31,14 @@ import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
 import { UpdateScheduledSessionDto } from './dto/update-scheduled-session.dto';
-import { InitiateSessionCompletionResponseDto } from './dto/initiate-session-completion.dto';
+import {
+  InitiateSessionCompletionResponseDto,
+  SessionCompletionStatusResponseDto,
+} from './dto/initiate-session-completion.dto';
+import {
+  VerifySessionCompletionDto,
+  VerifySessionCompletionResponseDto,
+} from './dto/verify-session-completion.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
@@ -570,6 +577,89 @@ export class WorkoutPlansController {
     return this.workoutPlansService.initiateSessionCompletion(
       sessionId,
       trainerId,
+    );
+  }
+
+  /**
+   * UC-32: Customer Verify & Finish Session
+   * Customer confirms workout completion via 6-digit OTP or scanned dynamic QR payload (BR-041).
+   * Atomically marks session COMPLETED and deducts 1 session from PT package balance.
+   */
+  @Post('sessions/:sessionId/verify-completion')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Customer verify and finish workout session (UC-32 / BR-041)',
+    description:
+      'Customer confirms session completion using the 6-digit OTP or scanned QR payload provided by the Trainer. Verifies token within 10 minutes, updates session status to COMPLETED, and deducts 1 session from the PT package balance.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workout session verified and finished successfully.',
+    type: VerifySessionCompletionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid OTP, expired verification window, session not started, or package exhausted.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized to verify a workout session belonging to another customer.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or customer profile not found.',
+  })
+  async verifySessionCompletion(
+    @CurrentUser('sub') customerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: VerifySessionCompletionDto,
+  ): Promise<VerifySessionCompletionResponseDto> {
+    return this.workoutPlansService.verifySessionCompletion(
+      sessionId,
+      customerId,
+      dto,
+    );
+  }
+
+  /**
+   * UC-40.3 / UC-32: Check Workout Session Completion Status
+   * Polling endpoint for Trainer and Customer to check if attendance sign-off has concluded.
+   */
+  @Get('sessions/:sessionId/status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Check session completion status (UC-40.3 / UC-32 / BR-041)',
+    description:
+      'Queries current session status (SCHEDULED, COMPLETED, etc.) to detect mutual verification conclusion without overhead.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Current session status retrieved successfully.',
+    type: SessionCompletionStatusResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Not authorized to view status of this workout session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session not found.',
+  })
+  async getSessionCompletionStatus(
+    @CurrentUser('sub') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<SessionCompletionStatusResponseDto> {
+    return this.workoutPlansService.getSessionCompletionStatus(
+      sessionId,
+      userId,
     );
   }
 
