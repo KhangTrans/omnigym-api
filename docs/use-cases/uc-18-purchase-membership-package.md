@@ -58,10 +58,11 @@ High
 Frequent
 
 **Business Rules:**  
-- BR-PAY-01: Only active MEMBERSHIP packages can be purchased through this flow.
-- BR-PAY-02: `total_sessions` and `remaining_sessions` for membership packages are initialized to 0 (unlimited access based on duration days).
-- BR-PAY-03: Membership `start_date` begins upon successful payment confirmation, `end_date = start_date + duration_days`.
-- BR-PAY-04: Order code sent to PayOS must be a unique integer ($\le 9007199254740991$).
+- **BR-024 (Package Duration):** Membership packages must specify validity duration in days (e.g., 30, 90, 365 days) and service benefits scope.  
+- **BR-025 (Concurrent Package Limit):** A Member cannot hold more than 2 active concurrent membership packages of the identical package tier.  
+- **BR-028 (Electronic Receipt & Monotonic Numbering):** All financial transactions must generate an immutable, monotonically increasing receipt number and digital invoice.  
+- **BR-029 (Payment Gateway & IPN Webhook Verification):** Supported online payment gateway (PayOS / VietQR) must confirm IPN callbacks with cryptographic signature verification.  
+- **BR-030 (Order Timeout & Cancellation):** Incomplete checkout orders are automatically cancelled and purged after 15 minutes of inactivity.
 
 **Other Information:**  
 - Security: Transaction integrity guaranteed via PayOS checksum signature (`PAYOS_CHECKSUM_KEY`).

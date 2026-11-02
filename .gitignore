@@ -31,4 +31,5 @@ Thumbs.db
 
 # Test Coverage
 /coverage
+coverage/
 *.lcov
