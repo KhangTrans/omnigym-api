@@ -1,0 +1,88 @@
+@startuml uc_27_sequence
+title UC-27: View Training Roadmap
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
+participant "ClientWorkoutsPage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "PostgreSQL Database" as DB
+participant "ExerciseDetailModal" as Modal
+
+User -> Boundary : 1. Chọn tab "Lộ trình rèn luyện" (/luyen-tap)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/workout-plans/my-roadmap (JWT Bearer Token)
+activate Controller
+
+Controller -> Service : 3. getMyRoadmap(userId)
+activate Service
+
+Service -> Repo : 4. findCustomerById(userId)
+activate Repo
+Repo -> DB : 5. Execute SELECT FROM customers WHERE cus_id = userId
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Customer Record / Null
+deactivate Repo
+
+alt Thông tin hội viên không tồn tại
+    Service --> Controller : 8. Throw NotFoundException (404)
+    Controller --> Boundary : 9. Return HTTP 404 Not Found
+    Boundary --> User : 10. Hiển thị thông báo không tìm thấy hội viên
+end
+
+Service -> Repo : 11. findActiveWorkoutPlan(customerId)
+activate Repo
+Repo -> DB : 12. Execute SELECT FROM workout_plans\nWHERE cus_id = customerId AND status = 'ACTIVE'
+activate DB
+DB --> Repo : 13. Return Result
+deactivate DB
+Repo --> Service : 14. Return Active Plan & Plan Details / Null
+deactivate Repo
+
+alt Không có giáo án nào đang kích hoạt (EX-01)
+    Service --> Controller : 15. Return Response Payload (data: null)
+    Controller --> Boundary : 16. Return HTTP 200 OK (data: null)
+    Boundary --> User : 17. Hiển thị giao diện Empty State & Gợi ý khảo sát thể trạng
+else Có giáo án đang kích hoạt
+    Service -> Repo : 18. findWorkoutSessions(customerId, planId)
+    activate Repo
+    Repo -> DB : 19. Execute SELECT FROM workout_sessions\nWHERE cus_id = customerId AND plan_id = planId
+    activate DB
+    DB --> Repo : 20. Return Result
+    deactivate DB
+    Repo --> Service : 21. Return Session Records
+    deactivate Repo
+
+    Service -> Service : 22. Calculate Completion Progress & Map Exercises with Session Dates
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 23. Return WorkoutRoadmapResponseDto (200)
+    deactivate Service
+
+    Controller --> Boundary : 24. Return HTTP 200 OK (data: WorkoutRoadmap)
+    deactivate Controller
+
+    Boundary --> User : 25. Hiển thị Card Tổng quan, Thanh tiến độ và Danh sách bài tập theo ngày kèm ngày giờ thực tế
+end
+
+opt Hội viên chọn xem chi tiết bài tập (AF-2)
+    User -> Boundary : 26. Click vào một bài tập trên lộ trình
+    Boundary -> Modal : 27. Mở ExerciseDetailModal(exercise)
+    activate Modal
+    Modal --> User : 28. Hiển thị Video thị phạm, Nhịp thở và Kỹ thuật động tác
+    deactivate Modal
+end
+
+deactivate Boundary
+deactivate User
+
+@enduml

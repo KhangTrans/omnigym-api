@@ -26,6 +26,7 @@ import {
   WorkoutPlanDetailResponseDto,
   TrainerCustomerOptionDto,
 } from './dto/workout-plan-response.dto';
+import { WorkoutRoadmapResponseDto } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
@@ -194,6 +195,45 @@ export class WorkoutPlansController {
     @Query() query: CustomerTrainingCalendarQueryDto,
   ) {
     return this.workoutPlansService.getMyTrainingCalendar(userId, query);
+  }
+
+  // =========================================================================
+  // UC-27: VIEW TRAINING ROADMAP (CUSTOMER)
+  // Khách hàng xem lộ trình rèn luyện cá nhân
+  // =========================================================================
+
+  @Get('my-roadmap')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Khách hàng xem lộ trình rèn luyện cá nhân (UC-27: View Training Roadmap)',
+    description:
+      'Học viên theo dõi lộ trình huấn luyện bài bản được thiết kế riêng cho bản thân gồm các giai đoạn, mục tiêu thể lực, tiến độ và danh mục bài tập tương ứng do HLV cá nhân đề ra.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
+    type: WorkoutRoadmapResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (Yêu cầu vai trò Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin hội viên.',
+  })
+  async getMyRoadmap(
+    @CurrentUser('sub') userId: string,
+  ): Promise<WorkoutRoadmapResponseDto> {
+    return this.workoutPlansService.getMyRoadmap(userId);
   }
 
   // =========================================================================

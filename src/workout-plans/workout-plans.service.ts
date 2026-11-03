@@ -15,6 +15,11 @@ import {
   WorkoutPlanFullDetailDto,
   TrainerCustomerOptionDto,
 } from './dto/workout-plan-response.dto';
+import {
+  WorkoutRoadmapResponseDto,
+  RoadmapExerciseDto,
+  RoadmapDayScheduleDto,
+} from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
@@ -3947,4 +3952,326 @@ export class WorkoutPlansService {
     };
   }
 
+  /**
+   * UC-27: View Training Roadmap (Customer)
+   * Khách hàng theo dõi lộ trình huấn luyện bài bản được thiết kế riêng cho bản thân.
+   * Hiển thị giáo án ACTIVE, tiến độ hoàn thành các ca tập và danh mục bài tập phân nhóm theo ngày.
+   */
+  async getMyRoadmap(userId: string): Promise<WorkoutRoadmapResponseDto> {
+    // 1. Xác định thông tin học viên dựa trên userId từ JWT
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+
+    if (!customer) {
+      throw new NotFoundException(
+        'Không tìm thấy thông tin hội viên trong hệ thống.',
+      );
+    }
+
+    // 2. Tìm giáo án rèn luyện đang ACTIVE của chính học viên này (Data Isolation)
+    let activePlan = await this.prisma.workoutPlan.findFirst({
+      where: {
+        cus_id: customer.id,
+        status: plan_status_enum.ACTIVE,
+      },
+      include: {
+        trainer: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+                email: true,
+              },
+            },
+          },
+        },
+        workout_plan_details: {
+          include: {
+            exercises: true,
+          },
+          orderBy: [
+            { day_of_week: 'asc' },
+            { pld_id: 'asc' },
+          ],
+        },
+      },
+    });
+
+    // Fallback thông minh: Nếu HLV chưa kích hoạt lộ trình cứng hàng loạt mà xếp các slot tập lẻ theo lộ trình
+    // Hệ thống sẽ nhận diện giáo án của ca tập sắp tới (hoặc ca tập gần nhất) làm lộ trình hiển thị
+    if (!activePlan) {
+      // 1. Ưu tiên tìm ca tập sắp tới có gắn giáo án (startTime >= hiện tại)
+      let sessionWithPlan = await this.prisma.workoutSession.findFirst({
+        where: {
+          cus_id: customer.id,
+          plan_id: { not: null },
+          status: { not: session_status_enum.CANCELLED },
+          startTime: { gte: new Date() },
+        },
+        orderBy: { startTime: 'asc' },
+        select: { plan_id: true },
+      });
+
+      // 2. Nếu không có ca trong tương lai, tìm ca tập gần nhất trong quá khứ
+      if (!sessionWithPlan) {
+        sessionWithPlan = await this.prisma.workoutSession.findFirst({
+          where: {
+            cus_id: customer.id,
+            plan_id: { not: null },
+            status: { not: session_status_enum.CANCELLED },
+          },
+          orderBy: { startTime: 'desc' },
+          select: { plan_id: true },
+        });
+      }
+
+      // 3. Nếu tìm thấy ca tập có gắn giáo án, nạp thông tin chi tiết bài tập của giáo án đó
+      if (sessionWithPlan?.plan_id) {
+        activePlan = await this.prisma.workoutPlan.findUnique({
+          where: { id: sessionWithPlan.plan_id },
+          include: {
+            trainer: {
+              include: {
+                accounts: {
+                  select: {
+                    avatarUrl: true,
+                    phone: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+            workout_plan_details: {
+              include: {
+                exercises: true,
+              },
+              orderBy: [
+                { day_of_week: 'asc' },
+                { pld_id: 'asc' },
+              ],
+            },
+          },
+        });
+      }
+    }
+
+    // EX-01: Nếu không có cả giáo án ACTIVE lẫn ca tập nào có gắn giáo án -> Phản hồi data: null an toàn
+    if (!activePlan) {
+      return {
+        statusCode: 200,
+        message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+        data: null,
+      };
+    }
+
+    // 3. Tính toán tiến độ dựa trên Gói PT của học viên (nếu có)
+    const activePtPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customer.id,
+        status: customer_package_status_enum.ACTIVE,
+        packages: { type: package_type_enum.PT },
+      },
+      include: {
+        packages: {
+          select: { name: true },
+        },
+      },
+      orderBy: { end_date: 'asc' },
+    });
+
+    // Truy vấn các ca tập của giáo án để đối chiếu ngày tháng, giờ tập và tính tiến độ
+    const activeSessions =
+      (await this.prisma.workoutSession.findMany({
+        where: {
+          cus_id: customer.id,
+          plan_id: activePlan.id,
+          status: { not: session_status_enum.CANCELLED },
+        },
+        select: {
+          sess_id: true,
+          startTime: true,
+          endTime: true,
+          status: true,
+        },
+        orderBy: { startTime: 'asc' },
+      })) || [];
+
+    let totalSessions = 0;
+    let completedSessions = 0;
+    let remainingSessions = 0;
+    let packageName: string | null = null;
+
+    if (activePtPackage && activePtPackage.total_sessions > 0) {
+      totalSessions = activePtPackage.total_sessions;
+      remainingSessions = activePtPackage.remaining_sessions;
+      completedSessions = Math.max(0, totalSessions - remainingSessions);
+      packageName = activePtPackage.packages?.name || null;
+    } else {
+      // Fallback: Nếu không có gói PT, tính theo các buổi tập của giáo án
+      totalSessions = activeSessions.length;
+      completedSessions = activeSessions.filter(
+        (s) => s.status === session_status_enum.COMPLETED,
+      ).length;
+      remainingSessions = Math.max(0, totalSessions - completedSessions);
+    }
+
+    // Chặn triệt để lỗi chia cho 0 (NaN%)
+    const completionPercentage =
+      totalSessions > 0
+        ? Math.round((completedSessions / totalSessions) * 100)
+        : 0;
+
+    // 4. Gom nhóm danh sách bài tập theo từng ngày trong tuần (Day of Week)
+    const DAY_NAME_MAP: Record<number, string> = {
+      2: 'Thứ Hai',
+      3: 'Thứ Ba',
+      4: 'Thứ Tư',
+      5: 'Thứ Năm',
+      6: 'Thứ Sáu',
+      7: 'Thứ Bảy',
+      8: 'Chủ Nhật',
+    };
+
+    const scheduleMap = new Map<number, RoadmapExerciseDto[]>();
+
+    for (const d of activePlan.workout_plan_details) {
+      const day = d.day_of_week;
+      if (!scheduleMap.has(day)) {
+        scheduleMap.set(day, []);
+      }
+
+      let setDetails = (d as any).set_details;
+      if (typeof setDetails === 'string') {
+        try {
+          setDetails = JSON.parse(setDetails);
+        } catch {
+          setDetails = null;
+        }
+      }
+      if (
+        !setDetails ||
+        !Array.isArray(setDetails) ||
+        setDetails.length === 0
+      ) {
+        setDetails = Array.from(
+          { length: d.target_sets || 1 },
+          (_, sIdx) => ({
+            set: sIdx + 1,
+            reps: d.target_reps || '10-12',
+            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
+          }),
+        );
+      }
+
+      const exerciseDto: RoadmapExerciseDto = {
+        id: d.exercises.id,
+        name: d.exercises.name,
+        muscleGroup: d.exercises.muscle_group,
+        equipment: d.exercises.equipment || null,
+        level: d.exercises.level || null,
+        videoUrl: d.exercises.videoUrl || null,
+        instruction: d.exercises.instruction || null,
+        targetSets: d.target_sets,
+        targetReps: d.target_reps,
+        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+        restSeconds: d.rest_seconds || 60,
+        setDetails,
+      };
+
+      scheduleMap.get(day)!.push(exerciseDto);
+    }
+
+    const now = new Date();
+    const sortedDays = Array.from(scheduleMap.keys()).sort((a, b) => a - b);
+    const schedule: RoadmapDayScheduleDto[] = sortedDays.map((day) => {
+      const exercises = scheduleMap.get(day) || [];
+
+      // Tìm ca tập khớp với thứ này (day: 2 -> Thứ 2, ..., 8 -> Chủ nhật)
+      // JS getDay(): 0 (Chủ nhật) -> 8, 1 (Thứ 2) -> 2, ...
+      const daySessions = activeSessions.filter((s) => {
+        if (!s.startTime) return false;
+        const start =
+          s.startTime instanceof Date ? s.startTime : new Date(s.startTime);
+        if (isNaN(start.getTime())) return false;
+        const jsD = start.getDay();
+        const omniDay = jsD === 0 ? 8 : jsD + 1;
+        return omniDay === day;
+      });
+
+      // Ưu tiên ca tập sắp tới (startTime >= now)
+      let matchedSession = daySessions.find((s) => {
+        const start =
+          s.startTime instanceof Date ? s.startTime : new Date(s.startTime);
+        return start >= now;
+      });
+      // Nếu không có ca trong tương lai, lấy ca tập gần nhất trong quá khứ
+      if (!matchedSession && daySessions.length > 0) {
+        matchedSession = daySessions[daySessions.length - 1];
+      }
+
+      const sessionDate = matchedSession?.startTime
+        ? this.formatDateToYMD(
+            matchedSession.startTime instanceof Date
+              ? matchedSession.startTime
+              : new Date(matchedSession.startTime),
+          )
+        : null;
+      const sessionTime =
+        matchedSession?.startTime && matchedSession?.endTime
+          ? `${this.formatTimeToString(matchedSession.startTime)} - ${this.formatTimeToString(matchedSession.endTime)}`
+          : null;
+      const sessionStatus = matchedSession ? matchedSession.status : null;
+
+      return {
+        dayOfWeek: day,
+        dayName: DAY_NAME_MAP[day] || `Thứ ${day}`,
+        sessionDate,
+        sessionTime,
+        sessionStatus,
+        totalExercises: exercises.length,
+        exercises,
+      };
+    });
+
+    const version = activePlan.parent_plan_id ? 'v1.1' : 'v1.0';
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
+      data: {
+        id: activePlan.id,
+        planName: activePlan.plan_name,
+        goal: activePlan.goal,
+        durationWeeks: activePlan.durationWeeks,
+        version,
+        status: activePlan.status,
+        isAiGenerated: activePlan.is_ai_generated,
+        daysPerWeek: sortedDays.length,
+        trainer: {
+          id: activePlan.trainer.id,
+          fullName: activePlan.trainer.fullName,
+          avatarUrl: activePlan.trainer.accounts?.avatarUrl || null,
+          specialization: activePlan.trainer.specialization || null,
+          trainerTier: activePlan.trainer.trainerTier || null,
+          phone: activePlan.trainer.accounts?.phone || null,
+        },
+        progress: {
+          totalSessions,
+          completedSessions,
+          remainingSessions,
+          completionPercentage,
+          packageName,
+        },
+        schedule,
+      },
+    };
+  }
 }

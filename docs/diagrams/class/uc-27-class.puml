@@ -1,0 +1,203 @@
+@startuml uc_27_class
+title UC-27: View Training Roadmap - Class Diagram
+hide circle
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 50
+skinparam ranksep 50
+
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class ClientWorkoutsPage <<React Page>> {
+    - activeTab: string
+    - guideExercise: ExerciseItem
+    - isGuideOpen: boolean
+    + handleRoadmapSelectExercise(exercise: RoadmapExercise): void
+    + setActiveTab(tab: string): void
+}
+
+class RoadmapTab <<React Component>> {
+    + onSelectExercise(exercise: RoadmapExercise): void
+}
+
+class RoadmapHeader <<React Component>> {
+    - roadmap: WorkoutRoadmap
+}
+
+class RoadmapScheduleList <<React Component>> {
+    - schedule: RoadmapDaySchedule[]
+    - selectedDay: number
+    + onSelectExercise(exercise: RoadmapExercise): void
+}
+
+class RoadmapEmptyState <<React Component>> {
+}
+
+class ExerciseDetailModal <<React Component>> {
+    - exercise: ExerciseItem
+    - isOpen: boolean
+    + onClose(): void
+}
+
+' --- API CONTROLLER LAYER (NESTJS) ---
+class WorkoutPlansController <<Controller>> {
+    - workoutPlansService: WorkoutPlansService
+    + getMyRoadmap(userId: string): Promise<WorkoutRoadmapResponseDto>
+}
+
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class WorkoutPlansService <<Service>> {
+    - prisma: PrismaService
+    - logger: Logger
+    + getMyRoadmap(userId: string): Promise<WorkoutRoadmapResponseDto>
+}
+
+' --- DTO LAYER (DATA TRANSFER OBJECTS) ---
+class WorkoutRoadmapResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: WorkoutRoadmapDto
+}
+
+class WorkoutRoadmapDto <<DTO>> {
+    + id: string
+    + planName: string
+    + goal: string
+    + durationWeeks: number
+    + version: string
+    + status: string
+    + isAiGenerated: boolean
+    + daysPerWeek: number
+    + trainer: RoadmapTrainerDto
+    + progress: RoadmapProgressDto
+    + schedule: RoadmapDayScheduleDto[]
+}
+
+class RoadmapTrainerDto <<DTO>> {
+    + id: string
+    + fullName: string
+    + avatarUrl?: string
+    + specialization?: string
+    + trainerTier?: string
+    + phone?: string
+}
+
+class RoadmapProgressDto <<DTO>> {
+    + totalSessions: number
+    + completedSessions: number
+    + remainingSessions: number
+    + completionPercentage: number
+}
+
+class RoadmapDayScheduleDto <<DTO>> {
+    + dayOfWeek: number
+    + dayName: string
+    + sessionDate?: string
+    + sessionTime?: string
+    + sessionStatus?: string
+    + totalExercises: number
+    + exercises: RoadmapExerciseDto[]
+}
+
+class RoadmapExerciseDto <<DTO>> {
+    + id: string
+    + name: string
+    + muscleGroup: string
+    + equipment?: string
+    + level?: string
+    + videoUrl?: string
+    + instruction?: string
+    + targetSets: number
+    + targetReps: string
+    + targetWeightKg?: number
+    + restSeconds?: number
+    + setDetails?: any[]
+}
+
+' --- DATABASE ENTITIES (PRISMA SCHEMA) ---
+class WorkoutPlan <<Entity>> {
+    + id: string
+    + trainerId: string
+    + cus_id: string
+    + parent_plan_id: string
+    + plan_name: string
+    + goal: string
+    + durationWeeks: number
+    + is_ai_generated: boolean
+    + plan_type: string
+    + status: plan_status_enum
+}
+
+class workout_plan_details <<Entity>> {
+    + pld_id: string
+    + plan_id: string
+    + day_of_week: number
+    + ex_id: string
+    + target_sets: number
+    + target_reps: string
+    + target_weight_kg: Decimal
+    + rest_seconds: number
+    + set_details: Json
+}
+
+class Exercise <<Entity>> {
+    + id: string
+    + name: string
+    + muscle_group: string
+    + equipment: string
+    + level: string
+    + videoUrl: string
+    + instruction: string
+}
+
+class WorkoutSession <<Entity>> {
+    + sess_id: string
+    + cpkg_id: string
+    + trn_id: string
+    + cus_id: string
+    + plan_id: string
+    + startTime: DateTime
+    + endTime: DateTime
+    + status: session_status_enum
+}
+
+class Customer <<Entity>> {
+    + id: string
+    + fullName: string
+    + customerCode: string
+}
+
+class Trainer <<Entity>> {
+    + id: string
+    + fullName: string
+    + specialization: string
+    + trainerTier: trainer_tier_enum
+}
+
+' --- RELATIONSHIPS ---
+ClientWorkoutsPage *-- RoadmapTab
+RoadmapTab *-- RoadmapHeader
+RoadmapTab *-- RoadmapScheduleList
+RoadmapTab *-- RoadmapEmptyState
+ClientWorkoutsPage ..> ExerciseDetailModal : opens on exercise click
+
+ClientWorkoutsPage ..> WorkoutPlansController : GET /api/workout-plans/my-roadmap
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService ..> WorkoutRoadmapResponseDto : returns
+WorkoutRoadmapResponseDto *-- WorkoutRoadmapDto
+WorkoutRoadmapDto *-- RoadmapTrainerDto
+WorkoutRoadmapDto *-- RoadmapProgressDto
+WorkoutRoadmapDto *-- RoadmapDayScheduleDto
+RoadmapDayScheduleDto *-- RoadmapExerciseDto
+
+WorkoutPlansService ..> WorkoutPlan : queries
+WorkoutPlansService ..> WorkoutSession : queries progress
+WorkoutPlan "1" *-- "many" workout_plan_details : contains
+workout_plan_details "many" --> "1" Exercise : refers to
+WorkoutPlan "many" --> "1" Trainer : assigned by
+WorkoutPlan "many" --> "1" Customer : designed for
+WorkoutSession "many" --> "1" WorkoutPlan : belongs to
+
+@enduml
