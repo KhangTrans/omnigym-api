@@ -16,7 +16,8 @@ import { ChatService } from './services/chat.service';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
 
 interface SendWsMessagePayload {
-  partnerId: string;
+  partnerId?: string;
+  receiverId?: string;
   content?: string;
   attachmentUrl?: string;
 }
@@ -183,16 +184,21 @@ export class ChatGateway
       return { status: 'error', message: 'Chưa xác thực' };
     }
 
+    const partnerId = payload?.partnerId || payload?.receiverId;
+    if (!partnerId) {
+      return { status: 'error', message: 'partnerId is required.' };
+    }
+
     try {
       // 1. Lưu tin nhắn vào CSDL qua ChatService (mã hóa AES-256 theo BR-058)
       const savedMsg = await this.chatService.sendMessage(user.sub, user.role, {
-        partnerId: payload.partnerId,
+        partnerId,
         content: payload.content,
         attachmentUrl: payload.attachmentUrl,
       });
 
       // 2. Phát tin nhắn tức thời
-      this.broadcastNewMessage(savedMsg, payload.partnerId, {
+      this.broadcastNewMessage(savedMsg, partnerId, {
         id: user.sub,
         fullName: user.fullName || '',
       });
