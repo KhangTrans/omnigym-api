@@ -1,112 +1,130 @@
-@startuml uc_48_5_create_diet_nutrition_plan
+@startuml uc_48_5_sequence
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam sequenceLifeLineBorderColor #000000
+skinparam sequenceLifeLineBackgroundColor #E2E8F0
+skinparam sequenceGroupBorderColor #475569
+skinparam sequenceGroupBackgroundColor #F1F5F9
+skinparam sequenceGroupHeaderFontStyle bold
+
+skinparam sequenceParticipant {
+    BackgroundColor #F8FAFC
+    BorderColor #000000
+    FontColor #000000
+    FontSize 12
+    FontStyle bold
+}
+
+skinparam sequenceActor {
+    BackgroundColor #F8FAFC
+    BorderColor #000000
+    FontColor #000000
+    FontSize 12
+    FontStyle bold
+}
+
+skinparam sequenceArrow {
+    Color #000000
+    FontColor #000000
+    FontSize 11
+}
+
+autonumber 1 "<b>[00]</b>"
 title UC-48.5: Create Diet & Nutrition Plan
 
-actor "Trainer" as User
-participant "TrainerNutritionPlanPage" as Boundary
-participant "NutritionPlansController" as Controller
-participant "CreateNutritionPlanDto" as DTO
-participant "NutritionPlansService" as Service
-participant "PrismaService" as Repo
-database "PostgreSQL" as DB
+actor Trainer as "Trainer\n(Personal Trainer)"
+boundary TrainerNutritionPlanPage as "TrainerNutritionPlanPage\n(Boundary/View)"
+control NutritionPlansController as "NutritionPlansController\n(Controller)"
+control NutritionPlansService as "NutritionPlansService\n(Service)"
+entity PrismaService as "PrismaService\n(Repository)"
+database PostgreSQL as "PostgreSQL Database\n(Database)"
 
-User -> Boundary : 1. Enter Calories, Water, Meals & Notes -> Click "Lưu và kích hoạt thực đơn"
-activate User
-activate Boundary
+Trainer -> TrainerNutritionPlanPage: Enter Plan Name, Calories, Meals & Notes -> Click "Lưu và kích hoạt thực đơn"
+activate Trainer
+activate TrainerNutritionPlanPage
 
-Boundary -> Boundary : 2. Validate client-side (Calories 800..6000, Meals.length >= 1)
-activate Boundary
-deactivate Boundary
+TrainerNutritionPlanPage -> TrainerNutritionPlanPage: Validate client-side inputs (Calories 800..6000, Meals.length >= 1)
 
 opt Client Validation Failed
-    Boundary --> User : 2.1. Show validation error toast ("Vui lòng nhập đầy đủ bữa ăn và Calo mục tiêu")
+    TrainerNutritionPlanPage --> Trainer: Show validation error toast ("Vui lòng nhập đầy đủ bữa ăn và Calo mục tiêu")
 end
 
-Boundary -> Controller : 3. POST /api/nutrition-plans (payload)
-activate Controller
+TrainerNutritionPlanPage -> NutritionPlansController: POST /api/nutrition-plans (CreateNutritionPlanDto)
+activate NutritionPlansController
 
-Controller -> DTO : 4. new CreateNutritionPlanDto(data)
-activate DTO
-DTO -> DTO : 5. validate()
-activate DTO
-deactivate DTO
+NutritionPlansController -> NutritionPlansService: createNutritionPlan(trainerId, CreateNutritionPlanDto)
+activate NutritionPlansService
 
-opt Invalid DTO (Missing fields / Invalid range)
-    DTO --> Controller : 5.1. Return Validation Errors
-    Controller --> Boundary : 5.1.1. Return 400 Bad Request
-    Boundary --> User : 5.1.2. Display input validation error message
-end
-
-DTO --> Controller : 6. Return Validated DTO
-deactivate DTO
-
-Controller -> Service : 7. createNutritionPlan(trainerId, CreateNutritionPlanDto)
-activate Service
-
-Service -> Repo : 8. findUnique trainer by id
-activate Repo
-Repo -> DB : 9. Execute SELECT FROM trainers WHERE trn_id = trainerId
-activate DB
-DB --> Repo : 10. Return Trainer record
-deactivate DB
-Repo --> Service : 11. Return Trainer entity
-deactivate Repo
+NutritionPlansService -> PrismaService: findUnique trainer (where id = trainerId)
+activate PrismaService
+PrismaService -> PostgreSQL: SELECT * FROM trainers WHERE trn_id = $1
+activate PostgreSQL
+PostgreSQL --> PrismaService: Return Trainer record
+deactivate PostgreSQL
+PrismaService --> NutritionPlansService: Return Trainer entity
+deactivate PrismaService
 
 opt Trainer Not Found
-    Service --> Controller : 11.1. Throw NotFoundException (404)
-    Controller --> Boundary : 11.1.1. Return 404 Not Found
-    Boundary --> User : 11.1.2. Display Trainer Not Found Toast
+    NutritionPlansService --> NutritionPlansController: Throw NotFoundException (404)
+    NutritionPlansController --> TrainerNutritionPlanPage: 404 Not Found
+    TrainerNutritionPlanPage --> Trainer: Display Trainer Not Found Toast
 end
 
-Service -> Repo : 12. findUnique customer by id
-activate Repo
-Repo -> DB : 13. Execute SELECT FROM customers WHERE cus_id = customerId
-activate DB
-DB --> Repo : 14. Return Customer record
-deactivate DB
-Repo --> Service : 15. Return Customer entity
-deactivate Repo
+NutritionPlansService -> PrismaService: findUnique customer (where id = customerId)
+activate PrismaService
+PrismaService -> PostgreSQL: SELECT * FROM customers WHERE cus_id = $1
+activate PostgreSQL
+PostgreSQL --> PrismaService: Return Customer record
+deactivate PostgreSQL
+PrismaService --> NutritionPlansService: Return Customer entity
+deactivate PrismaService
 
 opt Customer Not Found
-    Service --> Controller : 15.1. Throw NotFoundException (404)
-    Controller --> Boundary : 15.1.1. Return 404 Not Found
-    Boundary --> User : 15.1.2. Display Customer Not Found Toast
+    NutritionPlansService --> NutritionPlansController: Throw NotFoundException (404)
+    NutritionPlansController --> TrainerNutritionPlanPage: 404 Not Found
+    TrainerNutritionPlanPage --> Trainer: Display Customer Not Found Toast
 end
 
-Service -> Service : 16. Calculate Grams from Macro Distribution (P: 4kcal/g, C: 4kcal/g, F: 9kcal/g)
-activate Service
-deactivate Service
-
-Service -> Repo : 17. Execute Transaction (BR-047 Archive Old Plans & Insert New Plan)
-activate Repo
+NutritionPlansService -> PrismaService: $transaction(archive old plans & insert new plan)
+activate PrismaService
 
 opt Target Status is ACTIVE (BR-047 Plan Publishing)
-    Repo -> DB : 18. UPDATE nutrition_plans SET status = 'ARCHIVED' WHERE cus_id = customerId AND status = 'ACTIVE'
-    activate DB
-    DB --> Repo : 19. Return Archived count
-    deactivate DB
+    PrismaService -> PostgreSQL: UPDATE nutrition_plans SET status = 'ARCHIVED' WHERE cus_id = $1 AND status = 'ACTIVE'
+    activate PostgreSQL
+    PostgreSQL --> PrismaService: Return Archived count
+    deactivate PostgreSQL
 end
 
-Repo -> DB : 20. INSERT INTO nutrition_plans (nplan_id, cus_id, trn_id, plan_name, daily_calories, protein_percent, carb_percent, fat_percent, protein_grams, carb_grams, fat_grams, water_liters, meals, notes, status)
-activate DB
-DB --> Repo : 21. Return Created NutritionPlan Record
-deactivate DB
+PrismaService -> PostgreSQL: INSERT INTO nutrition_plans (nplan_id, cus_id, trn_id, plan_name, daily_calories, meals, notes, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+activate PostgreSQL
+PostgreSQL --> PrismaService: Return Created NutritionPlan Record
+deactivate PostgreSQL
 
 alt Transaction Success
-    Repo --> Service : 21.1. Return Created NutritionPlan with Customer & Trainer
-    deactivate Repo
-    Service --> Controller : 21.2. Return Response Payload (message, data)
-    Controller --> Boundary : 21.3. Return 201 Created
-    Boundary --> User : 21.4. Render Active Nutrition Plan, Update History & Show Success Toast
+    PrismaService --> NutritionPlansService: Return Created NutritionPlan with Customer & Trainer
+    deactivate PrismaService
+    NutritionPlansService --> NutritionPlansController: Return Response Payload (message, data)
+    deactivate NutritionPlansService
+    NutritionPlansController --> TrainerNutritionPlanPage: 201 Created (data)
+    deactivate NutritionPlansController
+    TrainerNutritionPlanPage --> Trainer: Render Active Nutrition Plan, Update History & Show Success Toast
 
 else Transaction Failed
-    Repo --> Service : 21.5. Rollback Transaction & Throw Exception
-    Service --> Controller : 21.6. Throw InternalServerErrorException / BadRequestException
-    deactivate Service
-    Controller --> Boundary : 21.7. Return Error Response
-    deactivate Controller
-    Boundary --> User : 21.8. Display Error Toast
-    deactivate Boundary
-    deactivate User
+    PrismaService --> NutritionPlansService: Rollback Transaction & Throw Exception
+    activate NutritionPlansService
+    NutritionPlansService --> NutritionPlansController: Throw InternalServerErrorException / BadRequestException
+    deactivate NutritionPlansService
+    activate NutritionPlansController
+    NutritionPlansController --> TrainerNutritionPlanPage: Error Response (500/400)
+    deactivate NutritionPlansController
+    TrainerNutritionPlanPage --> Trainer: Display Error Toast
+    deactivate TrainerNutritionPlanPage
+    deactivate Trainer
 end
 
 @enduml

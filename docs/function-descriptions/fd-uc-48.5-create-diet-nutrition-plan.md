@@ -1,4 +1,4 @@
-# 3.48.5 Function: Create Diet & Nutrition Plan (UC-48.5)
+﻿# 3.48.5 Function: Create Diet & Nutrition Plan (UC-48.5)
 
 ---
 
@@ -30,19 +30,22 @@ Chức năng **Create Diet & Nutrition Plan (UC-48.5)** thuộc phân hệ Huấ
 ```
 +----------------------------------------------------------------------------------------------------+
 |  < [Họ tên Học viên] / Khu vực huấn luyện / Thiết lập Kế hoạch Dinh dưỡng                          |
-+----------------------------------------------------------------------------------------------------+
-|  [V] Lưu ý kích hoạt thực đơn:                                                                     |
-|      Khi kích hoạt thực đơn mới cho học viên, kế hoạch dinh dưỡng đang hoạt động trước đó           |
-|      của học viên này sẽ tự động được chuyển sang trạng thái Lưu trữ (Archived).                   |
-+----------------------------------------------------------------------------------------------------+
+
 |                                                                                                    |
 |  [THỰC ĐƠN ĐANG KÍCH HOẠT CỦA HỌC VIÊN] (Nếu có)                                                  |
 |  * [•] Thực đơn Tăng cơ & Săn chắc v1.0  [ĐANG ÁP DỤNG]                   Tổng: 2000 kcal/ngày     |
 |    HLV: Lê Minh Tú • Cập nhật: 20/10/2026                                                          |
-|    +-----------------------------+-------------------------------+------------------------------+  |
-|    |      2000 kcal/ngày         |           2.5 Lít nước        |         4 bữa ăn/ngày        |  |
-|    |    Mục tiêu Calo/ngày       |      Nước uống khuyến nghị    |    Số bữa trong thực đơn     |  |
-|    +-----------------------------+-------------------------------+------------------------------+  |
+|    +---------------------------------------------+----------------------------------------------+  |
+|    |              2000 kcal/ngày                 |                 4 bữa ăn/ngày                |  |
+|    |            Mục tiêu Calo/ngày               |            Số bữa trong thực đơn             |  |
+|    +---------------------------------------------+----------------------------------------------+  |
+|                                                                                                    |
+|  [KHẢO SÁT DINH DƯỠNG & THỂ TRẠNG HỌC VIÊN] (Chỉ hiển thị các trường phục vụ lên thực đơn)         |
+|  +---------------------+--------------------+--------------------+-------------------------------+ |
+|  | Mục tiêu thể hình   | Thể trạng hiện tại | Chế độ & Số bữa ăn | Cảnh báo Dị ứng & Tiêu hóa    | |
+|  | Giảm mỡ & Thon gọn  | 72 kg • Cao 175 cm | Eat Clean          | Dị ứng: Hải sản, Đậu phộng    | |
+|  | Mục tiêu: 65 kg     | BMI: 23.5          | 3 bữa/ngày • 150k  | Tiêu hóa: Đau dạ dày (IBS)    | |
+|  +---------------------+--------------------+--------------------+-------------------------------+ |
 |                                                                                                    |
 +-----------------------------------------+----------------------------------------------------------+
 | CỘT 1: MỤC TIÊU DINH DƯỠNG              | CỘT 2 & 3: THỰC ĐƠN CHI TIẾT CÁC BỮA TRONG NGÀY          |
@@ -55,7 +58,6 @@ Chức năng **Create Diet & Nutrition Plan (UC-48.5)** thuộc phân hệ Huấ
 |   (Calo thực tế các bữa: 1730 kcal)     | +-- [1] Bữa sáng ------------------------- [ 420 kcal ]--+ |
 |                                         | | Món ăn & Khẩu phần:                                    | |
 | * Nước uống khuyến nghị:                | | [ Yến mạch 50g, 2 quả trứng gà luộc, 1 quả chuối...  ] | |
-|   [ 2.5 ] Lít/ngày                      | | Ghi chú chế biến: [ Ăn sau khi thức dậy             ]  | |
 |                                         | +--------------------------------------------------------+ |
 |                                         |                                                          |
 |                                         | +-- [2] Bữa trưa ------------------------- [ 580 kcal ]--+ |

@@ -76,7 +76,6 @@ export class NutritionPlansService {
           trainerId: trainer.id,
           planName: dto.planName,
           dailyCalories: dto.dailyCalories,
-          waterLiters: dto.waterLiters ?? 2.5,
           meals: dto.meals && dto.meals.length > 0 ? (dto.meals as any) : null,
           notes: dto.notes ?? null,
           status: targetStatus,
@@ -132,6 +131,12 @@ export class NutritionPlansService {
             id: true,
             fullName: true,
             specialization: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
           },
         },
       },
@@ -158,6 +163,11 @@ export class NutritionPlansService {
           select: {
             id: true,
             fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
           },
         },
       },
@@ -191,6 +201,12 @@ export class NutritionPlansService {
             id: true,
             fullName: true,
             specialization: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
           },
         },
       },
