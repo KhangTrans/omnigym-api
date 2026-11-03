@@ -8,16 +8,16 @@ skinparam ranksep 80
 hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
-class CustomerScheduleModal {
-    - modalSession: CustomerScheduleSessionDto
+class CustomerRescheduleModal {
+    - session: WorkoutSessionResponseDto
     - rescheduleDate: string
-    - rescheduleTime: string
+    - selectedSlot: RescheduleSlotItemDto
     - rescheduleReason: string
-    - isSubmittingReschedule: boolean
-    - rescheduleError: string
-    + handleOpenRescheduleModal(session: CustomerScheduleSessionDto): void
-    + handleSubmitReschedule(e: FormEvent): Promise<void>
-    + handleCloseModal(): void
+    - isSubmitting: boolean
+    - errorMsg: string
+    + handleSlotSelect(slot: RescheduleSlotItemDto): void
+    + handleSubmit(e: FormEvent): Promise<void>
+    + onClose(): void
 }
 
 ' --- CONTROLLERS ---
@@ -42,29 +42,22 @@ class WorkoutPlanRepository <<Repository>> {
 
 ' --- DTOs (Data Transfer Objects) ---
 class RequestRescheduleDto <<DTO>> {
-    + proposedStartTime: string
-    + reason: string
+    + rescheduleTime: string
+    + rescheduleReason: string
     + validate(): boolean
 }
 
 class RequestRescheduleResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: RequestRescheduleDataDto
-}
-
-class RequestRescheduleDataDto <<DTO>> {
-    + sessionId: string
-    + currentStartTime: string
-    + proposedStartTime: string
-    + reason: string
+    + id: string
     + status: string
-    + trainerName: string
-    + requestedAt: string
+    + startTime: string
+    + endTime: string
+    + rescheduleTime: string
+    + rescheduleReason: string
 }
 
 ' --- RELATIONSHIPS ---
-CustomerScheduleModal ..> WorkoutPlansController
+CustomerRescheduleModal ..> WorkoutPlansController
 WorkoutPlansController --> WorkoutPlansService
 WorkoutPlansService --> WorkoutPlanRepository
 
@@ -72,7 +65,5 @@ WorkoutPlansController ..> RequestRescheduleDto
 WorkoutPlansController ..> RequestRescheduleResponseDto
 WorkoutPlansService ..> RequestRescheduleDto
 WorkoutPlansService ..> RequestRescheduleResponseDto
-
-RequestRescheduleResponseDto *-- RequestRescheduleDataDto
 
 @enduml

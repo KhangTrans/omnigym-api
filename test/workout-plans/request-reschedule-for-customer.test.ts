@@ -67,9 +67,13 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
         findUnique: jest.fn().mockResolvedValue(mockCustomer),
         findFirst: jest.fn(),
       },
+      trainerDayOff: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       workoutSession: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
       },
     };
@@ -287,4 +291,53 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
       service.requestRescheduleSession(mockSessionId, dto, mockCustomerId),
     ).rejects.toThrow(ConflictException);
   });
+  describe("getRescheduleAvailableSlots (UC-25 Slot Picker)", () => {
+    it("[RESCHEDULE_SLOTS_UTC12] should retrieve 8 standard slots with availability status for target date", async () => {
+      prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
+      prisma.trainerDayOff.findFirst.mockResolvedValue(null);
+      prisma.workoutSession.findMany.mockResolvedValue([]);
+
+      const targetDate = "2026-11-10";
+      const result = await service.getRescheduleAvailableSlots(
+        mockSessionId,
+        targetDate,
+        mockCustomerId,
+      );
+
+      expect(result.statusCode).toBe(200);
+      expect(result.data.date).toBe(targetDate);
+      expect(result.data.slots).toHaveLength(8);
+      expect(result.data.isTrainerDayOff).toBe(false);
+      expect(result.data.slots[0].slotNumber).toBe(1);
+    });
+
+    it("[RESCHEDULE_SLOTS_UTC13] should mark slots as unavailable when trainer has day off", async () => {
+      prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
+      prisma.trainerDayOff.findFirst.mockResolvedValue({
+        tdo_id: "dayoff-123",
+        status: "APPROVED",
+      });
+      prisma.workoutSession.findMany.mockResolvedValue([]);
+
+      const targetDate = "2026-11-10";
+      const result = await service.getRescheduleAvailableSlots(
+        mockSessionId,
+        targetDate,
+        mockCustomerId,
+      );
+
+      expect(result.data.isTrainerDayOff).toBe(true);
+      expect(result.data.slots.every((s: any) => !s.isAvailable)).toBe(true);
+      expect(result.data.slots[0].unavailableReason).toBe("Trainer day off");
+    });
+
+    it("[RESCHEDULE_SLOTS_UTC14] should throw BadRequestException when date format is invalid", async () => {
+      prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
+
+      await expect(
+        service.getRescheduleAvailableSlots(mockSessionId, "invalid-date", mockCustomerId),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
 });

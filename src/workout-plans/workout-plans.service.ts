@@ -3554,6 +3554,408 @@ export class WorkoutPlansService {
    * BR-042: Đổi lịch trước giờ tập tối thiểu 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch không quá 2 lần.
    * BR-043: Yêu cầu dời lịch dưới 4 tiếng bị từ chối và tính là vi phạm chính sách hủy muộn.
    */
+  /**
+   * UC-25: Get available time slots for session rescheduling (Customer)
+   * BR-042: Allows customer to view trainer's open 8 standard slots on a target date.
+   */
+  async getRescheduleAvailableSlots(
+    sessionId: string,
+    targetDateStr: string,
+    userId: string,
+  ) {
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+    if (!customer) {
+      throw new NotFoundException('Member information not found in the system.');
+    }
+
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: { select: { name: true } },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.cus_id !== customer.id) {
+      throw new NotFoundException(
+        'Session not found or you do not have permission to access this session.',
+      );
+    }
+
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException('Only scheduled sessions can be rescheduled.');
+    }
+
+    // Parse target date YYYY-MM-DD
+    const parts = (targetDateStr || '').split('-').map(Number);
+    if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
+      throw new BadRequestException('Invalid date format (must be YYYY-MM-DD).');
+    }
+    const [y, m, d] = parts;
+
+    const startOfDay = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const endOfDay = new Date(y, m - 1, d, 23, 59, 59, 999);
+    const dayOfWeek = startOfDay.getDay(); // 0 is Sunday, 1 is Monday...
+
+    // 1. Check if trainer has day off on this date
+    const trainerDayOff = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: session.trn_id,
+        status: dayoff_status_enum.APPROVED,
+        OR: [
+          { off_date: startOfDay },
+          { dayOfWeek: dayOfWeek },
+        ],
+      },
+    });
+    const isTrainerDayOff = Boolean(trainerDayOff);
+
+    // 2. Check package expiry
+    let isPackageExpired = false;
+    if (session.customer_packages?.end_date) {
+      const packageEndDate = new Date(session.customer_packages.end_date);
+      packageEndDate.setHours(23, 59, 59, 999);
+      if (startOfDay > packageEndDate) {
+        isPackageExpired = true;
+      }
+    }
+
+    // 3. Find trainer's existing sessions on that date
+    const trainerSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        trn_id: session.trn_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        startTime: { gte: startOfDay, lte: endOfDay },
+      },
+      select: {
+        sess_id: true,
+        startTime: true,
+        endTime: true,
+      },
+    });
+
+    // 4. Find customer's existing sessions on that date
+    const customerSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: customer.id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        startTime: { gte: startOfDay, lte: endOfDay },
+      },
+      select: {
+        sess_id: true,
+        startTime: true,
+        endTime: true,
+      },
+    });
+
+    const now = Date.now();
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+
+    // Current session slot matching
+    const currentSessionDateStr = this.formatDateToYMD(session.startTime);
+    const currentSessionTimeStr = this.formatTimeToString(session.startTime);
+
+    // 5. Build 8 slot statuses
+    const slots = STANDARD_SLOTS.map((slot) => {
+      const [sh, sm] = slot.startTime.split(':').map(Number);
+      const [eh, em] = slot.endTime.split(':').map(Number);
+      const slotStartDateTime = new Date(y, m - 1, d, sh, sm, 0, 0);
+      const slotEndDateTime = new Date(y, m - 1, d, eh, em, 0, 0);
+
+      // Check under 4 hours from now
+      const isUnder4h = slotStartDateTime.getTime() - now < fourHoursMs;
+
+      // Check if identical to current session time
+      const isCurrentSessionSlot =
+        targetDateStr === currentSessionDateStr &&
+        slot.startTime === currentSessionTimeStr;
+
+      // Check trainer conflict
+      const isTrainerBusy = trainerSessions.some((s) => {
+        return s.startTime < slotEndDateTime && s.endTime > slotStartDateTime;
+      });
+
+      // Check customer conflict
+      const isCustomerBusy = customerSessions.some((s) => {
+        return s.startTime < slotEndDateTime && s.endTime > slotStartDateTime;
+      });
+
+      let unavailableReason: string | null = null;
+      if (isPackageExpired) {
+        unavailableReason = 'Package expired';
+      } else if (isTrainerDayOff) {
+        unavailableReason = 'Trainer day off';
+      } else if (isUnder4h) {
+        unavailableReason = 'Under 4 hours';
+      } else if (isCurrentSessionSlot) {
+        unavailableReason = 'Current slot';
+      } else if (isTrainerBusy) {
+        unavailableReason = 'Trainer busy';
+      } else if (isCustomerBusy) {
+        unavailableReason = 'You have a session';
+      }
+
+      const isAvailable = !unavailableReason;
+
+      return {
+        slotNumber: slot.slotNumber,
+        name: `Slot ${slot.slotNumber}`,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        isoStartTime: slotStartDateTime.toISOString(),
+        isAvailable,
+        unavailableReason,
+      };
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Retrieved available reschedule slots successfully.',
+      data: {
+        date: targetDateStr,
+        trainerName: session.trainers?.fullName || 'Huấn luyện viên',
+        isTrainerDayOff,
+        isPackageExpired,
+        slots,
+      },
+    };
+  }
+
+  /**
+   * Tra cứu các khung giờ trống theo lịch rảnh của học viên để HLV đề xuất dời lịch (UC-40.5)
+   */
+  async trainerGetRescheduleAvailableSlots(
+    sessionId: string,
+    targetDateStr: string,
+    userId: string,
+  ) {
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found in the system.');
+    }
+
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: { select: { name: true } },
+          },
+        },
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.trn_id !== trainer.id) {
+      throw new NotFoundException(
+        'Session not found or you do not have permission to access this session.',
+      );
+    }
+
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException('Only scheduled sessions can be rescheduled.');
+    }
+
+    // Parse target date YYYY-MM-DD
+    const parts = (targetDateStr || '').split('-').map(Number);
+    if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
+      throw new BadRequestException('Invalid date format (must be YYYY-MM-DD).');
+    }
+    const [y, m, d] = parts;
+
+    const startOfDay = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const endOfDay = new Date(y, m - 1, d, 23, 59, 59, 999);
+    const jsDay = startOfDay.getDay(); // 0 is Sunday, 1 is Monday...
+    const omniDay = jsDay === 0 ? 8 : jsDay + 1; // 2..8
+
+    // 1. Check if trainer has day off on this date
+    const trainerDayOff = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: trainer.id,
+        status: dayoff_status_enum.APPROVED,
+        OR: [
+          { off_date: startOfDay },
+          { dayOfWeek: jsDay },
+        ],
+      },
+    });
+    const isTrainerDayOff = Boolean(trainerDayOff);
+
+    // 2. Check package expiry
+    let isPackageExpired = false;
+    if (session.customer_packages?.end_date) {
+      const packageEndDate = new Date(session.customer_packages.end_date);
+      packageEndDate.setHours(23, 59, 59, 999);
+      if (startOfDay > packageEndDate) {
+        isPackageExpired = true;
+      }
+    }
+
+    // 3. Lấy lịch rảnh đã đăng ký của học viên (customer_availabilities)
+    const customerAvailabilities = await this.prisma.customerAvailability.findMany({
+      where: {
+        customerId: session.cus_id,
+        dayOfWeek: omniDay,
+        is_active: true,
+      },
+    });
+    const hasRegisteredAvailability = customerAvailabilities.length > 0;
+
+    // 4. Find trainer's existing sessions on that date
+    const trainerSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        trn_id: trainer.id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        startTime: { gte: startOfDay, lte: endOfDay },
+      },
+      select: {
+        sess_id: true,
+        startTime: true,
+        endTime: true,
+      },
+    });
+
+    // 5. Find customer's existing sessions on that date
+    const customerSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: session.cus_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        startTime: { gte: startOfDay, lte: endOfDay },
+      },
+      select: {
+        sess_id: true,
+        startTime: true,
+        endTime: true,
+      },
+    });
+
+    const now = Date.now();
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+
+    // Current session slot matching
+    const currentSessionDateStr = this.formatDateToYMD(session.startTime);
+    const currentSessionTimeStr = this.formatTimeToString(session.startTime);
+
+    // 6. Build 8 slot statuses based on customer availability
+    const slots = STANDARD_SLOTS.map((slot) => {
+      const [sh, sm] = slot.startTime.split(':').map(Number);
+      const [eh, em] = slot.endTime.split(':').map(Number);
+      const slotStartDateTime = new Date(y, m - 1, d, sh, sm, 0, 0);
+      const slotEndDateTime = new Date(y, m - 1, d, eh, em, 0, 0);
+
+      // Check under 4 hours from now
+      const isUnder4h = slotStartDateTime.getTime() - now < fourHoursMs;
+
+      // Check if identical to current session time
+      const isCurrentSessionSlot =
+        targetDateStr === currentSessionDateStr &&
+        slot.startTime === currentSessionTimeStr;
+
+      // Check trainer conflict
+      const isTrainerBusy = trainerSessions.some((s) => {
+        return s.startTime < slotEndDateTime && s.endTime > slotStartDateTime;
+      });
+
+      // Check customer conflict
+      const isCustomerBusy = customerSessions.some((s) => {
+        return s.startTime < slotEndDateTime && s.endTime > slotStartDateTime;
+      });
+
+      // Check member registered availability
+      const isWithinCustomerAvailability = hasRegisteredAvailability
+        ? customerAvailabilities.some((avail) => {
+            const aStart = this.formatTimeToString(avail.startTime);
+            const aEnd = this.formatTimeToString(avail.endTime);
+            return aStart <= slot.startTime && aEnd >= slot.endTime;
+          })
+        : true;
+
+      let unavailableReason: string | null = null;
+      if (isPackageExpired) {
+        unavailableReason = 'Package expired';
+      } else if (isTrainerDayOff) {
+        unavailableReason = 'Trainer day off';
+      } else if (isUnder4h) {
+        unavailableReason = 'Under 4 hours';
+      } else if (isCurrentSessionSlot) {
+        unavailableReason = 'Current slot';
+      } else if (isTrainerBusy) {
+        unavailableReason = 'You have another session';
+      } else if (isCustomerBusy) {
+        unavailableReason = 'Member has another session';
+      } else if (!isWithinCustomerAvailability) {
+        unavailableReason = "Not in member's available schedule";
+      }
+
+      const isAvailable = !unavailableReason;
+
+      return {
+        slotNumber: slot.slotNumber,
+        name: "Slot " + slot.slotNumber,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        fullStartTimeISO: slotStartDateTime.toISOString(),
+        isAvailable,
+        unavailableReason,
+        isInMemberAvailability: isWithinCustomerAvailability,
+      };
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Retrieved available reschedule slots for trainer successfully.',
+      data: {
+        date: targetDateStr,
+        dayLabel: DAY_LABELS[omniDay] || ("Day " + omniDay),
+        customerName: session.customers?.fullName || 'Học viên',
+        hasRegisteredAvailability,
+        isTrainerDayOff,
+        isPackageExpired,
+        slots,
+      },
+    };
+  }
+
   async requestRescheduleSession(
     sessionId: string,
     dto: RequestRescheduleDto,
@@ -3888,6 +4290,33 @@ export class WorkoutPlansService {
       throw new ConflictException(
         'You already have another session scheduled during this time slot. Please choose another time.',
       );
+    }
+
+    // 6.5. Kiểm tra lịch rảnh đã đăng ký của học viên (customer_availabilities)
+    const omniDay = proposedDayOfWeek === 0 ? 8 : proposedDayOfWeek + 1;
+    const customerAvailabilities =
+      await this.prisma.customerAvailability.findMany({
+        where: {
+          customerId: session.cus_id,
+          dayOfWeek: omniDay,
+          is_active: true,
+        },
+      });
+
+    if (customerAvailabilities.length > 0) {
+      const finalStartTime = this.formatTimeToString(proposedStart);
+      const finalEndTime = this.formatTimeToString(proposedEnd);
+      const isSlotFree = customerAvailabilities.some((avail) => {
+        const aStart = this.formatTimeToString(avail.startTime);
+        const aEnd = this.formatTimeToString(avail.endTime);
+        return aStart <= finalStartTime && aEnd >= finalEndTime;
+      });
+
+      if (!isSlotFree) {
+        throw new BadRequestException(
+          "Proposed time [" + finalStartTime + " - " + finalEndTime + "] is not in member's available schedule on " + (DAY_LABELS[omniDay] || ("Day " + omniDay)) + ". Please choose a slot matching member's availability.",
+        );
+      }
     }
 
     // 7. Kiểm tra trùng lịch tập của Khách hàng

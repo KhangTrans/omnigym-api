@@ -8,21 +8,15 @@ skinparam ranksep 80
 hide circle
 
 ' --- NEXT.JS CLIENT COMPONENTS ---
-class SessionDetailModal {
-    - session: PersonalSessionItem
-    - rescheduleModalOpen: boolean
-    - toastMessage: string
-    + handleOpenReschedule(): void
-    + onClose(): void
-}
-
 class TrainerRescheduleModal {
     - session: PersonalSessionItem
     - rescheduleDate: string
-    - rescheduleTime: string
+    - selectedSlotNumber: number
+    - selectedIsoTime: string
     - rescheduleReason: string
     - isSubmitting: boolean
     - error: string
+    + handleSelectSlot(slot: RescheduleSlotItem): void
     + handleSubmit(e: FormEvent): Promise<void>
     + onClose(): void
 }
@@ -30,6 +24,7 @@ class TrainerRescheduleModal {
 ' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
     - _workoutPlansService: WorkoutPlansService
+    + trainerGetRescheduleAvailableSlots(sessionId: string, date: string, userId: string): Promise<any>
     + trainerRequestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
 }
 
@@ -37,6 +32,7 @@ class WorkoutPlansController <<Controller>> {
 class WorkoutPlansService <<Service>> {
     - _workoutPlanRepository: WorkoutPlanRepository
     - _logger: Logger
+    + trainerGetRescheduleAvailableSlots(sessionId: string, date: string, userId: string): Promise<any>
     + trainerRequestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
 }
 
@@ -71,7 +67,6 @@ class RequestRescheduleDataDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-SessionDetailModal --> TrainerRescheduleModal
 TrainerRescheduleModal ..> WorkoutPlansController
 WorkoutPlansController --> WorkoutPlansService
 WorkoutPlansService --> WorkoutPlanRepository

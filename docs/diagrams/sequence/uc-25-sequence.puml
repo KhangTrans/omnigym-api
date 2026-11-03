@@ -6,7 +6,7 @@ skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Customer" as User
-participant "CustomerScheduleModal" as Boundary
+participant "CustomerRescheduleModal" as Boundary
 participant "WorkoutPlansController" as Controller
 participant "RequestRescheduleDto" as DTO
 participant "WorkoutPlansService" as Service
