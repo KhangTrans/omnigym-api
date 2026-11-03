@@ -6,87 +6,79 @@ skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Trainer" as User
-participant "SessionDetailModal" as SessionUI
-participant "TrainerRescheduleModal" as RescheduleUI
+participant "TrainerRescheduleModal" as Boundary
 participant "WorkoutPlansController" as Controller
 participant "RequestRescheduleDto" as DTO
 participant "WorkoutPlansService" as Service
 participant ":WorkoutPlanRepository" as Repo
 database "Database" as DB
 
-User -> SessionUI : 1. Click "Request Reschedule"
+User -> Boundary : 1. Click "Submit Proposal"\n(RequestRescheduleDto)
 activate User
-activate SessionUI
+activate Boundary
 
-SessionUI -> RescheduleUI : 2. Render TrainerRescheduleModal(isOpen=true)
-activate RescheduleUI
-
-User -> RescheduleUI : 3. Click "Submit Proposal"\n(RequestRescheduleDto)
-
-RescheduleUI -> Controller : 4. POST /api/workout-plans/sessions/:id/trainer-reschedule-request\n(RequestRescheduleDto)
+Boundary -> Controller : 2. POST /api/workout-plans/sessions/:id/trainer-reschedule-request\n(RequestRescheduleDto)
 activate Controller
 
-Controller -> DTO : 5. new RequestRescheduleDto(body)
+Controller -> DTO : 3. new RequestRescheduleDto(body)
 activate DTO
 
-DTO -> DTO : 6. validate()
+DTO -> DTO : 4. validate()
 activate DTO
 deactivate DTO
 
 opt Invalid DTO
-    DTO --> Controller : 6.1. Return Validation Errors
-    Controller --> RescheduleUI : 6.1.1. Return 400 Bad Request
-    RescheduleUI --> User : 6.1.2. Display Error Alert
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Alert Notification
 end
 
-DTO --> Controller : 7. Return Validated DTO
+DTO --> Controller : 5. Return Validated DTO
 deactivate DTO
 
-Controller -> Service : 8. trainerRequestRescheduleSession(sessionId, dto, userId)
+Controller -> Service : 6. trainerRequestRescheduleSession(sessionId, dto, userId)
 activate Service
 
-Service -> Repo : 9. findSessionAndTrainer(sessionId, userId)
+Service -> Repo : 7. findSessionAndTrainer(sessionId, userId)
 activate Repo
-Repo -> DB : 10. Execute SELECT Query
+Repo -> DB : 8. Execute SELECT Query
 activate DB
-DB --> Repo : 11. Return Result
+DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 12. Return Session & Trainer Entity / Null
+Repo --> Service : 10. Return Session & Trainer Entity / Null
 deactivate Repo
 
-Service -> Service : 13. Validate 4-Hour Threshold (BR-042/BR-043)\n& Check Day Off / Conflicts
+Service -> Service : 11. Validate 4-Hour Threshold (BR-042/BR-043),\nCustomer Availability & Check Conflicts
 activate Service
 deactivate Service
 
 alt Valid Reschedule Proposal
-    Service -> Repo : 14. updateSessionReschedule(sessionId, proposedStart, reason)
+    Service -> Repo : 12. updateSessionReschedule(sessionId, proposedStart, reason)
     activate Repo
-    Repo -> DB : 15. Execute UPDATE Query
+    Repo -> DB : 13. Execute UPDATE Query
     activate DB
-    DB --> Repo : 16. Return Updated Session
+    DB --> Repo : 14. Return Updated Session
     deactivate DB
-    Repo --> Service : 17. Return Updated Entity
+    Repo --> Service : 15. Return Updated Entity
     deactivate Repo
 
-    Service --> Controller : 18. Return RequestRescheduleResponseDto
+    Service --> Controller : 16. Return RequestRescheduleResponseDto
     deactivate Service
-    Controller --> RescheduleUI : 19. Return 200 OK (RequestRescheduleResponseDto)
+    Controller --> Boundary : 17. Return 200 OK (RequestRescheduleResponseDto)
     deactivate Controller
 
-    RescheduleUI --> SessionUI : 20. Close Modal & Trigger onRescheduleSuccess()
-    deactivate RescheduleUI
-    SessionUI --> User : 21. Refresh Calendar Data & Display Success Toast
-    deactivate SessionUI
+    Boundary --> User : 18. Close Modal, Refresh Calendar\n& Display Success Toast
+    deactivate Boundary
     deactivate User
 
-else Late Reschedule, Day Off, or Conflict
-    Service --> Controller : 13.1. Throw BadRequestException / ConflictException
+else Late Reschedule, Outside Customer Availability, or Conflict
+    Service --> Controller : 11.1. Throw BadRequestException / ConflictException
     deactivate Service
-    Controller --> RescheduleUI : 13.1.1. Return 400 / 409 Error
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 400/409 Error
     deactivate Controller
 
-    RescheduleUI --> User : 13.1.2. Display Error Alert Notification
-    deactivate RescheduleUI
+    Boundary --> User : 11.1.2. Display Error Alert Notification
+    deactivate Boundary
     deactivate User
 end
 

@@ -70,8 +70,12 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
       trainerDayOff: {
         findFirst: jest.fn().mockResolvedValue(null), // No day off by default
       },
+      customerAvailability: {
+        findMany: jest.fn().mockResolvedValue([]), // No registered availability by default (flexible)
+      },
       workoutSession: {
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn(),
         update: jest.fn(),
       },
@@ -101,6 +105,7 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
   it('[RESCHEDULE_TRN_UTC01] should successfully submit trainer reschedule proposal when advance notice >= 4h and slot is free (BR-042)', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
     prisma.trainerDayOff.findFirst.mockResolvedValue(null);
+    prisma.customerAvailability.findMany.mockResolvedValue([]);
     prisma.workoutSession.findFirst.mockResolvedValue(null); // No conflicts
     prisma.workoutSession.update.mockResolvedValue({
       ...mockSession,
@@ -277,6 +282,7 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
   it('[RESCHEDULE_TRN_UTC11] should throw ConflictException when Trainer already has another scheduled session during slot', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
     prisma.trainerDayOff.findFirst.mockResolvedValue(null);
+    prisma.customerAvailability.findMany.mockResolvedValue([]);
     // Conflict on trainer's other sessions
     prisma.workoutSession.findFirst.mockResolvedValueOnce({
       sess_id: 'trainer-conflict-session-id',
@@ -296,6 +302,7 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
   it('[RESCHEDULE_TRN_UTC12] should throw ConflictException when Customer already has another scheduled session during slot', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
     prisma.trainerDayOff.findFirst.mockResolvedValue(null);
+    prisma.customerAvailability.findMany.mockResolvedValue([]);
     // Trainer is free
     prisma.workoutSession.findFirst.mockResolvedValueOnce(null);
     // Customer has a conflict
@@ -312,5 +319,79 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
     await expect(
       service.trainerRequestRescheduleSession(mockSessionId, dto, mockTrainerId),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('[RESCHEDULE_TRN_UTC13] should throw BadRequestException when proposed slot is not in member registered available schedule', async () => {
+    prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
+    prisma.trainerDayOff.findFirst.mockResolvedValue(null);
+    // Customer has registered availability from 07:00 to 08:30 only
+    prisma.customerAvailability.findMany.mockResolvedValue([
+      {
+        cavail_id: 'cavail-1',
+        dayOfWeek: 3,
+        startTime: new Date('1970-01-01T07:00:00Z'),
+        endTime: new Date('1970-01-01T08:30:00Z'),
+        is_active: true,
+      },
+    ]);
+
+    // Proposed time is 15:00 - 16:30 (outside member's registered availability)
+    const proposedDate = new Date();
+    proposedDate.setDate(proposedDate.getDate() + 3);
+    proposedDate.setHours(15, 0, 0, 0);
+
+    const dto: RequestRescheduleDto = {
+      proposedStartTime: proposedDate.toISOString(),
+      reason: 'Chọn khung giờ chiều ngoài giờ rảnh của học viên',
+    };
+
+    await expect(
+      service.trainerRequestRescheduleSession(mockSessionId, dto, mockTrainerId),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('[RESCHEDULE_TRN_UTC14] should retrieve available reschedule slots based on customer availability for Trainer', async () => {
+    prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
+    prisma.trainerDayOff.findFirst.mockResolvedValue(null);
+    // Customer registered availability for Slot 2: 07:00 - 08:30
+    prisma.customerAvailability.findMany.mockResolvedValue([
+      {
+        cavail_id: 'cavail-slot2',
+        dayOfWeek: 3,
+        startTime: new Date('1970-01-01T07:00:00Z'),
+        endTime: new Date('1970-01-01T08:30:00Z'),
+        is_active: true,
+      },
+    ]);
+    prisma.workoutSession.findMany.mockResolvedValue([]);
+
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + 3);
+    const y = targetDate.getFullYear();
+    const m = String(targetDate.getMonth() + 1).padStart(2, '0');
+    const d = String(targetDate.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${d}`;
+
+    const result = await service.trainerGetRescheduleAvailableSlots(
+      mockSessionId,
+      dateStr,
+      mockTrainerId,
+    );
+
+    expect(result.statusCode).toBe(200);
+    expect(result.data.hasRegisteredAvailability).toBe(true);
+    expect(result.data.customerName).toBe('Trần Nhật Khang');
+    expect(result.data.slots).toHaveLength(8);
+
+    // Slot 2 (07:00 - 08:30) should be available and in member availability
+    const slot2 = result.data.slots.find((s) => s.slotNumber === 2);
+    expect(slot2?.isInMemberAvailability).toBe(true);
+    expect(slot2?.isAvailable).toBe(true);
+
+    // Other slots (e.g. Slot 3: 09:00 - 10:30) should be marked unavailable because not in member's schedule
+    const slot3 = result.data.slots.find((s) => s.slotNumber === 3);
+    expect(slot3?.isInMemberAvailability).toBe(false);
+    expect(slot3?.isAvailable).toBe(false);
+    expect(slot3?.unavailableReason).toBe("Not in member's available schedule");
   });
 });

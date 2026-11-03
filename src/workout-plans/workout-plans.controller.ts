@@ -299,7 +299,41 @@ export class WorkoutPlansController {
   // BR-043: Late Cancellation & Rescheduling Policy (Dưới 4 tiếng bị từ chối)
   // =========================================================================
 
-  @Post('sessions/:sessionId/trainer-reschedule-request')
+  @Get('sessions/:sessionId/trainer-reschedule-slots')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Tra cứu các khung giờ trống theo lịch rảnh của học viên (UC-40.5: Trainer Reschedule Slots)',
+    description:
+      'Huấn luyện viên tra cứu 8 khung giờ chuẩn được đối soát với lịch rảnh đã đăng ký của học viên để chọn khung giờ đề xuất dời lịch phù hợp.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Mã định danh buổi tập (UUID)',
+    example: 'b4a3c2d1-0000-0000-0000-123456789abc',
+  })
+  @ApiQuery({
+    name: 'date',
+    description: 'Ngày muốn tra cứu (YYYY-MM-DD)',
+    example: '2026-11-05',
+    required: true,
+  })
+  async trainerGetRescheduleAvailableSlots(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Query('date') date: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.workoutPlansService.trainerGetRescheduleAvailableSlots(
+      sessionId,
+      date,
+      userId,
+    );
+  }
+
+    @Post('sessions/:sessionId/trainer-reschedule-request')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.TRAINER)
   @ApiBearerAuth('JWT-auth')
