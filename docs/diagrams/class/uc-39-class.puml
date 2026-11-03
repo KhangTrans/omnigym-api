@@ -1,4 +1,4 @@
-﻿@startuml uc_39_class_diagram
+@startuml uc_39_class_diagram
 title UC-39: View Diet & Nutrition Plan - Class Diagram V8.0
 
 hide circle
@@ -12,17 +12,15 @@ skinparam defaultFontSize 11
 ' 1. BOUNDARY LAYER (FRONTEND VIEW)
 ' ============================================================
 package "Boundary Layer (React / Next.js)" {
-  class CustomerNutritionPage <<Boundary>> {
-    − activeTab: "plan" | "survey"
+  class NutritionPlanPage <<Boundary>> {
     − activePlan: NutritionPlan | null
-    − mySurvey: CustomerHealthSurvey | null
-    − isLoadingPlan: boolean
-    − isLoadingSurvey: boolean
-    − isSavingSurvey: boolean
-    ﹢ fetchActiveNutritionPlan(): Promise<void>
-    ﹢ fetchMySurvey(): Promise<void>
-    ﹢ handleSaveSurvey(dto: SaveCustomerHealthSurveyDto): Promise<void>
-    ﹢ handleTabChange(tab: "plan" | "survey"): void
+    − history: NutritionPlan[]
+    − hasCompletedAssessment: boolean
+    − isLoading: boolean
+    − isRefreshing: boolean
+    − isHistoryOpen: boolean
+    − selectedHistoryPlan: NutritionPlan | null
+    ﹢ loadAllData(): Promise<void>
   }
 }
 
@@ -32,16 +30,14 @@ package "Boundary Layer (React / Next.js)" {
 package "Controller Layer (NestJS)" {
   class NutritionPlansController <<Controller>> {
     − nutritionPlansService: NutritionPlansService
-    ﹢ getActivePlan(customerId: string): Promise<NutritionPlan | null>
-    ﹢ getPlanHistory(customerId: string): Promise<NutritionPlan[]>
-    ﹢ getPlanDetail(id: string): Promise<NutritionPlan>
+    ﹢ getMyActivePlan(customerId: string): Promise<any>
+    ﹢ getMyPlanHistory(customerId: string): Promise<any>
+    ﹢ getPlanDetail(id: string): Promise<any>
   }
 
-  class HealthSurveysController <<Controller>> {
-    − healthSurveysService: HealthSurveysService
-    ﹢ getMySurvey(userId: string): Promise<CustomerHealthSurvey | null>
-    ﹢ saveMySurvey(userId: string, dto: SaveCustomerHealthSurveyDto): Promise<CustomerHealthSurvey>
-    ﹢ getCustomerSurvey(customerId: string): Promise<CustomerHealthSurvey | null>
+  class CustomersController <<Controller>> {
+    − customersService: CustomersService
+    ﹢ getMyAssessment(userId: string): Promise<any>
   }
 }
 
@@ -52,16 +48,16 @@ package "Service Layer (Business Logic)" {
   class NutritionPlansService <<Service>> {
     − prisma: PrismaService
     − logger: Logger
-    ﹢ getActivePlanByCustomer(customerId: string): Promise<NutritionPlan | null>
-    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<NutritionPlan[]>
-    ﹢ getPlanById(id: string): Promise<NutritionPlan>
+    ﹢ getActivePlanByCustomer(customerId: string): Promise<any>
+    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<any>
+    ﹢ getPlanById(id: string): Promise<any>
   }
 
-  class HealthSurveysService <<Service>> {
+  class CustomersService <<Service>> {
     − prisma: PrismaService
+    − redisService: RedisService
     − logger: Logger
-    ﹢ getSurveyByCustomerId(customerId: string): Promise<CustomerHealthSurvey | null>
-    ﹢ upsertCustomerSurvey(customerId: string, dto: SaveCustomerHealthSurveyDto): Promise<CustomerHealthSurvey>
+    ﹢ getInitialAssessment(userId: string): Promise<any>
   }
 }
 
@@ -71,76 +67,58 @@ package "Service Layer (Business Logic)" {
 package "Repository Layer (Data Access)" {
   class PrismaService <<Repository>> {
     ﹢ nutritionPlan: any
-    ﹢ customerHealthSurvey: any
     ﹢ customer: any
     ﹢ trainer: any
+    ﹢ bodyMetric: any
     ﹢ $transaction(fn: any): Promise<any>
   }
 }
 
 ' ============================================================
-' 5. DTO & DOMAIN ENTITIES
+' 5. DTOs & DOMAIN MODELS
 ' ============================================================
-package "DTOs & Domain Entities" {
-  class SaveCustomerHealthSurveyDto <<DTO>> {
-    ﹢ fitnessGoal?: string
-    ﹢ dietaryPreference?: string
-    ﹢ allergies?: string[]
-    ﹢ allergiesOther?: string
-    ﹢ mealsPerDay?: number
-    ﹢ waterIntake?: string
-    ﹢ medicalConditions?: string[]
-    ﹢ medicalNotes?: string
-    ﹢ activityLevel?: string
-    ﹢ dailyBudget?: string
-  }
-
-  class NutritionPlan <<Entity>> {
+package "DTOs & Domain Models" {
+  class NutritionPlan <<Model>> {
     ﹢ id: string
     ﹢ customerId: string
     ﹢ trainerId: string
     ﹢ planName: string
     ﹢ dailyCalories: number
-    ﹢ waterLiters: number
     ﹢ meals: any
     ﹢ notes: string
-    ﹢ status: string
+    ﹢ status: plan_status_enum
     ﹢ createdAt: Date
     ﹢ updatedAt: Date
   }
 
-  class CustomerHealthSurvey <<Entity>> {
-    ﹢ id: string
-    ﹢ customerId: string
-    ﹢ fitnessGoal: string
-    ﹢ dietaryPreference: string
-    ﹢ allergies: string[]
-    ﹢ allergiesOther: string
-    ﹢ mealsPerDay: number
-    ﹢ waterIntake: string
-    ﹢ medicalConditions: string[]
-    ﹢ medicalNotes: string
-    ﹢ activityLevel: string
-    ﹢ dailyBudget: string
-    ﹢ createdAt: Date
-    ﹢ updatedAt: Date
+  class MealItem <<Interface>> {
+    ﹢ mealName: string
+    ﹢ foods: string
+    ﹢ calories?: number
+  }
+
+  class AssessmentStatusResponse <<Interface>> {
+    ﹢ isCompleted: boolean
+    ﹢ primaryGoal?: string
+    ﹢ targetWeightKg?: number
+    ﹢ dietaryHabit?: string
   }
 }
 
 ' ============================================================
 ' RELATIONSHIPS & FLOW ARCHITECTURE
 ' ============================================================
-CustomerNutritionPage ..> NutritionPlansController : "GET /api/nutrition-plans/customer/:id/active"
-CustomerNutritionPage ..> HealthSurveysController : "GET /my-survey | POST /api/health-surveys"
+NutritionPlanPage ..> NutritionPlansController : "GET /api/nutrition-plans/my-active-plan\nGET /api/nutrition-plans/my-history"
+NutritionPlanPage ..> CustomersController : "GET /api/customers/me/assessment"
 
 NutritionPlansController --> NutritionPlansService : delegates
-HealthSurveysController --> HealthSurveysService : delegates
-HealthSurveysController ..> SaveCustomerHealthSurveyDto : validates payload
+CustomersController --> CustomersService : delegates
 
 NutritionPlansService --> PrismaService : queries nutritionPlan
-HealthSurveysService --> PrismaService : queries & upserts customerHealthSurvey
+CustomersService --> PrismaService : queries customer & bodyMetrics
 
 PrismaService ..> NutritionPlan : maps to DB
-PrismaService ..> CustomerHealthSurvey : maps to DB
+NutritionPlan *-- MealItem : aggregates
+NutritionPlanPage ..> AssessmentStatusResponse : checks status
 
 @enduml

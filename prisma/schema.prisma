@@ -718,7 +718,6 @@ model NutritionPlan {
   trainerId      String           @map("trn_id") @db.Uuid
   planName       String           @map("plan_name") @db.VarChar(150)
   dailyCalories  Int              @map("daily_calories")
-  waterLiters    Decimal?         @default(2.5) @map("water_liters") @db.Decimal(3, 1)
   meals          Json?            @map("meals")
   notes          String?          @db.Text
   status         plan_status_enum @default(ACTIVE)
