@@ -1,70 +1,115 @@
-# 3.25 Function: Request Reschedule For Customer (UC-25)
+# 3.25 Function: Yêu Cầu Dời Lịch Buổi Tập Dành Cho Khách Hàng (UC-25: Request Reschedule For Customer)
 
 ## 3.25.1 Function Description
-
-- **Primary Actor:** Customer
-- **Secondary Actors:** Trainer
-- **Interface:** Web Modal (`/luyen-tap` -> Modal "Request Session Reschedule").
+- **Primary Actor:** Customer (Khách hàng / Hội viên).
+- **Secondary Actor:** Trainer (Huấn luyện viên cá nhân).
+- **Interface:**
+  - Giao diện Luyện tập và Lịch trình cá nhân (`/workout`): Modal chi tiết buổi tập (`SessionDetailModal`) và Hộp thoại chọn khung giờ dời lịch chuyên biệt (`CustomerRescheduleModal`).
 - **Data Processing Overview:**
-  - **Receive:** Accept customer reschedule request (`POST /api/workout-plans/sessions/:sessionId/reschedule-request`) accompanied by JWT Bearer Token in `Authorization` header, target session identifier `:sessionId` in URL route parameter, and JSON body conforming to `RequestRescheduleDto` (`proposedStartTime`, `reason`).
-  - **Validate Session & Role:** Authenticate active session via `JwtAuthGuard` and enforce role authorization via `RolesGuard` (`CUSTOMER`). If token is invalid or missing, return HTTP 401 `UnauthorizedException`; if role is unauthorized, return HTTP 403 `ForbiddenException`.
-  - **Verify Ownership & Session Status:** Query `workout_sessions` by `sess_id = :sessionId` and ensure `cus_id = :customerId`. If not found, return HTTP 404 `NotFoundException` (EX-01); if session status is not `SCHEDULED`, return HTTP 400 `BadRequestException` (EX-02).
-  - **Enforce 4-Hour Advance Notice Threshold (BR-042, BR-043):** Calculate time difference between current timestamp and `startTime`. If difference is less than 4 hours, reject request with HTTP 400 `BadRequestException` ("Rescheduling is only permitted at least 4 hours prior to session start time.") (EX-04).
-  - **Validate Proposed Slot & Package Window:** Verify that `proposedStartTime` is in the future, distinct from the current session time, at least 4 hours from current time, and within package validity (`customer_packages.end_date`). If past, duplicate, under 4 hours, or expired, return HTTP 400 `BadRequestException` (EX-03, EX-05).
-  - **Detect Scheduling Conflicts:** Query `workout_sessions` to verify that neither the Trainer nor the Customer has overlapping sessions (`SCHEDULED` or `RESCHEDULED`) during the proposed time window. If a conflict exists, return HTTP 409 `ConflictException` (EX-06).
-  - **Persist Reschedule Request:** Update `workout_sessions` setting `reschedule_time = :proposedStartTime` and `reschedule_reason = :reason`.
-  - **Return Response:** Return HTTP 200 OK with confirmation payload containing session ID, proposed start time, reason, and assigned trainer name.
+  - Tiếp nhận yêu cầu kiểm tra danh sách 8 khung giờ chuẩn (`STANDARD_SLOTS`) của Huấn luyện viên phụ trách theo ngày được chọn thông qua endpoint `GET /api/workout-plans/sessions/:sessionId/reschedule-slots?date=YYYY-MM-DD`.
+  - Phân tích và đánh giá tính khả dụng theo thời gian thực của từng khung giờ 90 phút:
+    - Loại trừ các ngày nghỉ đã được phê duyệt của Huấn luyện viên (`trainer_day_offs`).
+    - Loại trừ các khung giờ vượt quá thời hạn kết thúc hợp đồng của gói tập cá nhân (`customer_packages.end_date`).
+    - Áp dụng nghiêm ngặt quy tắc báo trước tối thiểu 4 tiếng trước giờ tập theo quy định **BR-042** và **BR-043**; tự động khóa các khung giờ trong quá khứ hoặc có khoảng cách dưới 4 tiếng tính từ thời điểm hiện tại.
+    - Loại trừ khung giờ trùng với lịch của buổi tập hiện tại.
+    - Kiểm tra và khóa các khung giờ nếu Huấn luyện viên hoặc chính Khách hàng đã có một buổi tập khác đã xác nhận (`workout_sessions`) trong cùng thời điểm.
+  - Tiếp nhận yêu cầu gửi đề xuất dời lịch từ Khách hàng thông qua `POST /api/workout-plans/sessions/:sessionId/reschedule-request` với payload `RequestRescheduleDto` gồm thời gian đề xuất mới (`rescheduleTime`) và lý do dời lịch (`rescheduleReason`).
+  - Xác thực quyền sở hữu buổi tập: Buổi tập phải thuộc về Khách hàng đang đăng nhập và đang ở trạng thái đã lên lịch (`SCHEDULED`).
+  - Ghi nhận thông tin thời gian đề xuất dời lịch (`reschedule_time`) và lý do (`reschedule_reason`) vào bảng `workout_sessions`, giữ nguyên thời gian bắt đầu và kết thúc ban đầu của buổi tập trong khi chờ Huấn luyện viên phản hồi duyệt hoặc từ chối (UC-40.4).
+  - Phản hồi dữ liệu buổi tập đã cập nhật trạng thái yêu cầu dời lịch kèm mã HTTP 200 OK, đồng thời hiển thị thông báo thành công và cập nhật thẻ lịch trên giao diện.
 
 ---
 
 ## 3.25.2 Screen Layout
 
-*Figure 25: Customer Reschedule Request Modal Screen*
+### Giao diện Hộp thoại Chọn Khung Giờ Dời Lịch Buổi Tập (`CustomerRescheduleModal`)
 
-The reschedule request modal dialog is triggered when a Customer clicks "Request Reschedule" from the Session Detail Modal on the training schedule calendar (`/luyen-tap`):
+*Figure 25.1: Hộp thoại Yêu cầu Dời lịch Buổi tập Dành cho Khách hàng (Customer Reschedule Modal)*
 
-- **Modal Header:**
-  - Title: "Request Session Reschedule" with clock icon (`Clock`).
-  - Subtitle: "Submit a reschedule proposal to Trainer [Trainer Name]".
-  - Close button: "✕" button to dismiss dialog.
-- **Current Session Summary Card:**
-  - Displays workout plan name, current session date, day label, and time slot (`07:00 – 08:30`).
-- **Reschedule Request Form:**
-  - **Proposed New Date:** Date picker input (`input[type="date"]`) with minimum constraint set to current date.
-  - **Proposed Start Time:** Time picker input (`input[type="time"]`) constrained between gym operating hours (`06:00` to `21:00`).
-  - **Reason for Reschedule:** Multi-line text field (`textarea`) requesting reason explanation (5 to 255 characters).
-- **Policy Notice Box:**
-  - Amber banner highlighting **BR-042 & BR-043**: "Reschedule Policy: Requests must be submitted at least 4 hours before session start time and within package validity. Your Trainer will review available slots and process your request."
-- **Action Buttons:**
-  - **Cancel Button:** Dismisses modal and preserves original session.
-  - **Submit Request Button:** Primary button with submit handler or spinning loader indicator (`Loader2`) during network processing.
+Giao diện là một hộp thoại (Modal popup) chuyên biệt được thiết kế đồng bộ theo chuẩn Dark Mode với tông màu thương hiệu **Emerald Green**, hiển thị khi Khách hàng nhấn nút "Yêu cầu dời lịch" (Request Reschedule) từ Modal chi tiết ca tập:
+
+1. **[Header Modal]:**
+   - Tiêu đề nổi bật: "Yêu cầu dời lịch buổi tập" kèm icon lịch đồng hồ `CalendarClock`.
+   - Thông tin tóm tắt ca tập hiện tại: Tên bài tập/giáo án, Huấn luyện viên phụ trách, thứ, ngày và khung giờ gốc đang lên lịch.
+   - Nút đóng "X" ở góc trên bên phải để hủy bỏ thao tác.
+
+2. **[Bộ chọn ngày đề xuất mới (Date Picker Input)]:**
+   - Trường chọn ngày (`input type="date"`) cho phép khách hàng chọn ngày mong muốn chuyển buổi tập sang.
+   - Tự động giới hạn ngày nhỏ nhất (`min`) là ngày hiện tại, ngăn ngừa chọn ngày trong quá khứ.
+
+3. **[Lưới hiển thị 8 Khung giờ Chuẩn (Standard Slots Grid)]:**
+   - Hiển thị danh sách 8 khung giờ cố định trong ngày của phòng tập OmniGym (mỗi ca 90 phút):
+     - `05:00 – 06:30` | `07:00 – 08:30` | `09:00 – 10:30` | `11:00 – 12:30`
+     - `13:00 – 14:30` | `15:00 – 16:30` | `17:00 – 18:30` | `19:00 – 20:30`
+   - Mỗi thẻ khung giờ có trạng thái trực quan:
+     - **Khung giờ trống khả dụng (`Free`):** Viền sáng, nền xanh ngọc đậm (`emerald-950/20`), huy hiệu tick xanh (`CheckCircle2 Trống`), cho phép người dùng click chọn.
+     - **Khung giờ không khả dụng (`Unavailable`):** Bị làm mờ (`opacity-50 cursor-not-allowed`), viền đỏ/xám nhạt kèm huy hiệu ghi rõ nguyên nhân cụ thể (ví dụ: `HLV bận`, `Bạn có ca tập khác`, `HLV nghỉ phép`, `Báo trước < 4 tiếng`, `Khung giờ hiện tại`).
+
+4. **[Ô nhập lý do dời lịch (Reschedule Reason Textarea)]:**
+   - Trường nhập văn bản nhiều dòng cho phép học viên giải thích lý do cần đổi lịch (ví dụ: bận công tác đột xuất, sức khỏe).
+   - Đặt giới hạn tối thiểu 5 ký tự và gợi ý văn bản rõ ràng.
+
+5. **[Cụm nút điều khiển chân trang (Footer Actions)]:**
+   - **Nút Hủy bỏ (Secondary Button):** Đóng hộp thoại, giữ nguyên ca tập ban đầu và không lưu dữ liệu.
+   - **Nút Gửi yêu cầu (Primary Emerald Button):** Gửi đề xuất dời lịch đến Huấn luyện viên; tự động chuyển sang trạng thái loading xoay spinner khi đang xử lý nhằm chống nhấp đúp (Double Submission).
 
 ---
 
 ## 3.25.3 Function Details
 
-- **Input Data**
+### Input Data
 
-| Data Name | Description |
-|---|---|
-| `sessionId` | Unique workout session identifier (UUID) passed via URL path parameter (`params`). |
-| `proposedStartTime` | Proposed new session start time in ISO 8601 format passed in JSON body. |
-| `reason` | Explanation text for the reschedule request (5 to 255 characters) passed in JSON body. |
-| `Authorization` | JWT access token in `Bearer <token>` format, containing customer `sub` (Account UUID). |
+#### 1. Tra cứu Khung giờ Khả dụng (`GET /api/workout-plans/sessions/:sessionId/reschedule-slots`)
+| Data Name | Type | Constraint | Description |
+| :--- | :--- | :--- | :--- |
+| `sessionId` | Path Parameter (UUID) | Bắt buộc | Định danh duy nhất của buổi tập cần đổi lịch |
+| `date` | Query Parameter (String) | Bắt buộc, định dạng `YYYY-MM-DD` | Ngày mục tiêu mà khách hàng muốn kiểm tra khung giờ trống |
 
-- **Validation Rules**
+#### 2. Gửi Yêu cầu Dời lịch (`POST /api/workout-plans/sessions/:sessionId/reschedule-request`)
+| Data Name | Type | Constraint | Description |
+| :--- | :--- | :--- | :--- |
+| `sessionId` | Path Parameter (UUID) | Bắt buộc | Định danh duy nhất của buổi tập cần đổi lịch |
+| `rescheduleTime` | Body (ISO 8601 String) | Bắt buộc, >= hiện tại + 4h | Thời điểm bắt đầu của khung giờ mới được chọn |
+| `rescheduleReason` | Body (String) | Bắt buộc, tối thiểu 5 ký tự | Lý do giải thích nhu cầu dời lịch của khách hàng |
 
-- `sessionId` must be a valid UUID; returns HTTP 404 `NotFoundException` if session does not exist or does not belong to the authenticated customer.
-- Session must be in `SCHEDULED` status; returns HTTP 400 `BadRequestException` if already completed or cancelled.
-- Current time must be at least 4 hours prior to scheduled `startTime` (BR-042, BR-043); returns HTTP 400 `BadRequestException` if under 4 hours.
-- `proposedStartTime` must be a valid ISO 8601 timestamp in the future, distinct from the current session time, at least 4 hours from the current time, and within package validity; returns HTTP 400 `BadRequestException` if past, identical to current slot, under 4 hours, or expired.
-- Proposed time slot must not conflict with existing schedules of either the Trainer or the Customer; returns HTTP 409 `ConflictException`.
-- `reason` must not be blank and must contain between 5 and 255 characters; returns HTTP 400 `BadRequestException` if invalid.
+### Validation Rules
+- **Quyền hạn tác tử:** Người thực hiện bắt buộc phải có vai trò Khách hàng (`Role.CUSTOMER`) và là chủ sở hữu hợp pháp của buổi tập (`session.workoutPlan.customerPackage.customerId === user.customerId`).
+- **Trạng thái buổi tập:** Chỉ cho phép dời lịch đối với các buổi tập đang ở trạng thái đã lên lịch (`SCHEDULED`). Không cho phép dời các ca đã hoàn thành (`COMPLETED`) hoặc đã hủy (`CANCELLED`).
+- **Quy tắc 4 tiếng (BR-042, BR-043):**
+  - Thời gian bắt đầu của buổi tập hiện tại phải còn cách thời điểm hiện tại tối thiểu 4 tiếng (`startTime - now >= 4h`).
+  - Thời gian mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (`rescheduleTime - now >= 4h`).
+- **Thời hạn gói tập:** Thời gian mới đề xuất không được vượt quá ngày hết hạn của gói tập cá nhân (`rescheduleTime <= package.end_date`).
+- **Ngày nghỉ của HLV:** Ngày đề xuất không được trùng vào ngày nghỉ đã duyệt của Huấn luyện viên (`trainer_day_offs.status === 'APPROVED'`).
+- **Không xung đột lịch:** Khung giờ đề xuất không được trùng với bất kỳ buổi tập nào khác của Huấn luyện viên hoặc của chính Khách hàng.
 
-- **Output Data**
+### Output Data
 
-| Data Name | Description |
-|---|---|
-| `statusCode` | HTTP status code (200). |
-| `message` | Success confirmation message ("Reschedule request submitted to trainer successfully."). |
-| `data` | Object containing updated reschedule details (`sessionId`, `currentStartTime`, `proposedStartTime`, `reason`, `status`, `trainerName`, `requestedAt`). |
+#### 1. Phản hồi Tra cứu Khung giờ (`RescheduleSlotsResponseDto`)
+| Data Name | Type | Description |
+| :--- | :--- | :--- |
+| `date` | String (`YYYY-MM-DD`) | Ngày được tra cứu |
+| `trainerName` | String | Họ và tên của Huấn luyện viên phụ trách ca dạy |
+| `slots` | Array<`RescheduleSlotItemDto`> | Danh sách 8 slot chuẩn kèm trạng thái `isAvailable` và `unavailableReason` |
+
+#### 2. Phản hồi Gửi Đề xuất Dời lịch (`WorkoutSessionResponseDto`)
+| Data Name | Type | Description |
+| :--- | :--- | :--- |
+| `id` | String (UUID) | Định danh của buổi tập |
+| `status` | String | Trạng thái buổi tập (`SCHEDULED`) |
+| `startTime` | ISO String | Thời gian bắt đầu gốc của buổi tập |
+| `endTime` | ISO String | Thời gian kết thúc gốc của buổi tập |
+| `rescheduleTime` | ISO String | Thời gian mới đề xuất dời lịch đang chờ duyệt |
+| `rescheduleReason` | String | Lý do dời lịch do khách hàng cung cấp |
+
+### Error Handling Matrix
+
+| Điều kiện phát sinh | Mã lỗi | HTTP Status | Thông điệp thông báo người dùng |
+| :--- | :--- | :--- | :--- |
+| Không tìm thấy buổi tập hoặc không có quyền truy cập | `NOT_FOUND` | `404` | Buổi tập không tồn tại hoặc bạn không có quyền truy cập |
+| Buổi tập không ở trạng thái `SCHEDULED` | `BAD_REQUEST` | `400` | Chỉ có thể yêu cầu dời lịch cho các buổi tập sắp diễn ra |
+| Thời gian gửi yêu cầu dưới 4 tiếng trước giờ tập | `BAD_REQUEST` | `400` | Yêu cầu dời lịch phải được gửi trước giờ tập tối thiểu 4 tiếng (BR-042) |
+| Giờ đề xuất trong quá khứ hoặc dưới 4 tiếng | `BAD_REQUEST` | `400` | Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng |
+| Giờ đề xuất vượt quá hạn kết thúc gói tập | `BAD_REQUEST` | `400` | Khung giờ đề xuất vượt quá hạn sử dụng của gói tập cá nhân |
+| Huấn luyện viên có lịch nghỉ đã duyệt trong ngày | `CONFLICT` | `409` | Huấn luyện viên có lịch nghỉ phép đã được phê duyệt vào ngày này |
+| Xung đột lịch tập của HLV hoặc Khách hàng | `CONFLICT` | `409` | Khung giờ này đã có lịch tập khác được lên lịch trước đó |
+| Dữ liệu gửi lên không đúng định dạng (`validate()`) | `BAD_REQUEST` | `400` | Dữ liệu yêu cầu dời lịch không hợp lệ |
