@@ -1,0 +1,124 @@
+@startuml uc_48_5_class_diagram
+title UC-48.5: Create Diet & Nutrition Plan - Class Diagram V8.0
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' ============================================================
+' 1. BOUNDARY LAYER (FRONTEND VIEW)
+' ============================================================
+package "Boundary Layer (React / Next.js)" {
+  class TrainerNutritionPlanPage <<Boundary>> {
+    − customerId: string
+    − planName: string
+    − dailyCalories: number
+    − waterLiters: number
+    − meals: MealItem[]
+    − notes: string
+    − isSubmitting: boolean
+    ﹢ handleAddMeal(): void
+    ﹢ handleRemoveMeal(id: string): void
+    ﹢ handleUpdateMeal(id: string, field: string, value: any): void
+    ﹢ handleSubmit(status: "ACTIVE" | "DRAFT"): Promise<void>
+  }
+}
+
+' ============================================================
+' 2. CONTROLLER LAYER
+' ============================================================
+package "Controller Layer (NestJS)" {
+  class NutritionPlansController <<Controller>> {
+    − nutritionPlansService: NutritionPlansService
+    ﹢ createNutritionPlan(trainerId: string, dto: CreateNutritionPlanDto): Promise<any>
+    ﹢ getActivePlan(customerId: string): Promise<any>
+    ﹢ getPlanHistory(customerId: string): Promise<any>
+    ﹢ getPlanDetail(id: string): Promise<any>
+  }
+}
+
+' ============================================================
+' 3. SERVICE LAYER
+' ============================================================
+package "Service Layer (Business Logic)" {
+  class NutritionPlansService <<Service>> {
+    − prisma: PrismaService
+    − logger: Logger
+    ﹢ createNutritionPlan(trainerId: string, dto: CreateNutritionPlanDto): Promise<any>
+    ﹢ getActivePlanByCustomer(customerId: string): Promise<any>
+    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<any>
+    ﹢ getPlanById(id: string): Promise<any>
+  }
+}
+
+' ============================================================
+' 4. REPOSITORY LAYER
+' ============================================================
+package "Repository Layer (Data Access)" {
+  class PrismaService <<Repository>> {
+    ﹢ trainer: TrainerDelegate
+    ﹢ customer: CustomerDelegate
+    ﹢ nutritionPlan: NutritionPlanDelegate
+    ﹢ $transaction(fn: Function): Promise<any>
+  }
+}
+
+' ============================================================
+' 5. DATA TRANSFER OBJECTS (DTO) & ENTITY MODELS
+' ============================================================
+package "DTO & Entity Layer" {
+  class CreateNutritionPlanDto <<DTO>> {
+    ﹢ customerId: string
+    ﹢ planName: string
+    ﹢ dailyCalories: number
+    ﹢ waterLiters?: number
+    ﹢ meals?: NutritionMealDto[]
+    ﹢ notes?: string
+    ﹢ status?: plan_status_enum
+  }
+
+  class NutritionMealDto <<DTO>> {
+    ﹢ name: string
+    ﹢ time?: string
+    ﹢ items: string
+    ﹢ calories?: number
+    ﹢ notes?: string
+  }
+
+  class NutritionPlan <<Entity>> {
+    ﹢ id: string
+    ﹢ customerId: string
+    ﹢ trainerId: string
+    ﹢ planName: string
+    ﹢ dailyCalories: number
+    ﹢ waterLiters: Decimal
+    ﹢ meals: Json
+    ﹢ notes: string
+    ﹢ status: plan_status_enum
+    ﹢ createdAt: DateTime
+    ﹢ updatedAt: DateTime
+  }
+
+  enum plan_status_enum <<Enumeration>> {
+    DRAFT
+    ACTIVE
+    ARCHIVED
+  }
+}
+
+' ============================================================
+' RELATIONSHIPS & DEPENDENCIES
+' ============================================================
+TrainerNutritionPlanPage ..> NutritionPlansController : invokes HTTP POST / GET
+NutritionPlansController --> NutritionPlansService : delegates
+NutritionPlansController ..> CreateNutritionPlanDto : receives payload
+CreateNutritionPlanDto *-- NutritionMealDto : contains 1..*
+CreateNutritionPlanDto ..> plan_status_enum : uses
+NutritionPlansService --> PrismaService : queries / updates
+NutritionPlansService ..> NutritionPlan : creates / queries
+NutritionPlan ..> plan_status_enum : status
+
+@enduml

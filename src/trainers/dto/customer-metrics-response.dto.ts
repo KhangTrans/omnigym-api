@@ -38,6 +38,7 @@ export class CustomerProfileDto {
     description: 'Dữ liệu khảo sát thể trạng ban đầu nếu có',
   })
   assessment?: any;
+
 }
 
 export class MetricSummaryDto {

@@ -72,6 +72,26 @@ export class PrismaService
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS is_ai_generated BOOLEAN DEFAULT false;
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'TEMPLATE';
         ALTER TABLE workout_plan_details ADD COLUMN IF NOT EXISTS set_details JSONB;
+        CREATE TABLE IF NOT EXISTS nutrition_plans (
+          nplan_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          cus_id UUID NOT NULL REFERENCES customers(cus_id) ON DELETE CASCADE,
+          trn_id UUID NOT NULL REFERENCES trainers(trn_id) ON DELETE CASCADE,
+          plan_name VARCHAR(150) NOT NULL,
+          daily_calories INT NOT NULL,
+          water_liters DECIMAL(3, 1) DEFAULT 2.5,
+          meals JSONB,
+          notes TEXT,
+          status plan_status_enum NOT NULL DEFAULT 'ACTIVE',
+          created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
+        );
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS protein_percent;
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS carb_percent;
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS fat_percent;
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS protein_grams;
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS carb_grams;
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS fat_grams;
+        ALTER TABLE nutrition_plans DROP COLUMN IF EXISTS water_liters;
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS verify_method VARCHAR(50) DEFAULT 'QR_CODE';
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completion_requested_at TIMESTAMPTZ;

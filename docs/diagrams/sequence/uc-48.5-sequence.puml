@@ -1,0 +1,130 @@
+@startuml uc_48_5_sequence
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam shadowing false
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam sequenceLifeLineBorderColor #000000
+skinparam sequenceLifeLineBackgroundColor #E2E8F0
+skinparam sequenceGroupBorderColor #475569
+skinparam sequenceGroupBackgroundColor #F1F5F9
+skinparam sequenceGroupHeaderFontStyle bold
+
+skinparam sequenceParticipant {
+    BackgroundColor #F8FAFC
+    BorderColor #000000
+    FontColor #000000
+    FontSize 12
+    FontStyle bold
+}
+
+skinparam sequenceActor {
+    BackgroundColor #F8FAFC
+    BorderColor #000000
+    FontColor #000000
+    FontSize 12
+    FontStyle bold
+}
+
+skinparam sequenceArrow {
+    Color #000000
+    FontColor #000000
+    FontSize 11
+}
+
+autonumber 1 "<b>[00]</b>"
+title UC-48.5: Create Diet & Nutrition Plan
+
+actor Trainer as "Trainer\n(Personal Trainer)"
+boundary TrainerNutritionPlanPage as "TrainerNutritionPlanPage\n(Boundary/View)"
+control NutritionPlansController as "NutritionPlansController\n(Controller)"
+control NutritionPlansService as "NutritionPlansService\n(Service)"
+entity PrismaService as "PrismaService\n(Repository)"
+database PostgreSQL as "PostgreSQL Database\n(Database)"
+
+Trainer -> TrainerNutritionPlanPage: Enter Plan Name, Calories, Meals & Notes -> Click "Lưu và kích hoạt thực đơn"
+activate Trainer
+activate TrainerNutritionPlanPage
+
+TrainerNutritionPlanPage -> TrainerNutritionPlanPage: Validate client-side inputs (Calories 800..6000, Meals.length >= 1)
+
+opt Client Validation Failed
+    TrainerNutritionPlanPage --> Trainer: Show validation error toast ("Vui lòng nhập đầy đủ bữa ăn và Calo mục tiêu")
+end
+
+TrainerNutritionPlanPage -> NutritionPlansController: POST /api/nutrition-plans (CreateNutritionPlanDto)
+activate NutritionPlansController
+
+NutritionPlansController -> NutritionPlansService: createNutritionPlan(trainerId, CreateNutritionPlanDto)
+activate NutritionPlansService
+
+NutritionPlansService -> PrismaService: findUnique trainer (where id = trainerId)
+activate PrismaService
+PrismaService -> PostgreSQL: SELECT * FROM trainers WHERE trn_id = $1
+activate PostgreSQL
+PostgreSQL --> PrismaService: Return Trainer record
+deactivate PostgreSQL
+PrismaService --> NutritionPlansService: Return Trainer entity
+deactivate PrismaService
+
+opt Trainer Not Found
+    NutritionPlansService --> NutritionPlansController: Throw NotFoundException (404)
+    NutritionPlansController --> TrainerNutritionPlanPage: 404 Not Found
+    TrainerNutritionPlanPage --> Trainer: Display Trainer Not Found Toast
+end
+
+NutritionPlansService -> PrismaService: findUnique customer (where id = customerId)
+activate PrismaService
+PrismaService -> PostgreSQL: SELECT * FROM customers WHERE cus_id = $1
+activate PostgreSQL
+PostgreSQL --> PrismaService: Return Customer record
+deactivate PostgreSQL
+PrismaService --> NutritionPlansService: Return Customer entity
+deactivate PrismaService
+
+opt Customer Not Found
+    NutritionPlansService --> NutritionPlansController: Throw NotFoundException (404)
+    NutritionPlansController --> TrainerNutritionPlanPage: 404 Not Found
+    TrainerNutritionPlanPage --> Trainer: Display Customer Not Found Toast
+end
+
+NutritionPlansService -> PrismaService: $transaction(archive old plans & insert new plan)
+activate PrismaService
+
+opt Target Status is ACTIVE (BR-047 Plan Publishing)
+    PrismaService -> PostgreSQL: UPDATE nutrition_plans SET status = 'ARCHIVED' WHERE cus_id = $1 AND status = 'ACTIVE'
+    activate PostgreSQL
+    PostgreSQL --> PrismaService: Return Archived count
+    deactivate PostgreSQL
+end
+
+PrismaService -> PostgreSQL: INSERT INTO nutrition_plans (nplan_id, cus_id, trn_id, plan_name, daily_calories, meals, notes, status) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+activate PostgreSQL
+PostgreSQL --> PrismaService: Return Created NutritionPlan Record
+deactivate PostgreSQL
+
+alt Transaction Success
+    PrismaService --> NutritionPlansService: Return Created NutritionPlan with Customer & Trainer
+    deactivate PrismaService
+    NutritionPlansService --> NutritionPlansController: Return Response Payload (message, data)
+    deactivate NutritionPlansService
+    NutritionPlansController --> TrainerNutritionPlanPage: 201 Created (data)
+    deactivate NutritionPlansController
+    TrainerNutritionPlanPage --> Trainer: Render Active Nutrition Plan, Update History & Show Success Toast
+
+else Transaction Failed
+    PrismaService --> NutritionPlansService: Rollback Transaction & Throw Exception
+    activate NutritionPlansService
+    NutritionPlansService --> NutritionPlansController: Throw InternalServerErrorException / BadRequestException
+    deactivate NutritionPlansService
+    activate NutritionPlansController
+    NutritionPlansController --> TrainerNutritionPlanPage: Error Response (500/400)
+    deactivate NutritionPlansController
+    TrainerNutritionPlanPage --> Trainer: Display Error Toast
+    deactivate TrainerNutritionPlanPage
+    deactivate Trainer
+end
+
+@enduml

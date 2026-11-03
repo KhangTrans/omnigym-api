@@ -2968,6 +2968,8 @@ export class TrainersService {
     let goalText = 'Rèn luyện thể lực';
     let assessmentPayload: any = null;
 
+
+
     if (customer.health_notes) {
       try {
         parsedNotes = JSON.parse(customer.health_notes);
