@@ -47,6 +47,7 @@ import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
 import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-response.dto';
+import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
 
@@ -464,6 +465,58 @@ export class TrainersController {
     @Param('id', ParseUUIDPipe) customerId: string,
   ): Promise<TrainerCustomerMetricResponseDto> {
     return this.trainersService.getCustomerMetrics(userId, customerId);
+  }
+
+  /**
+   * UC-48.12: Update Customer Body Metrics
+   * Primary Actor: Trainer
+   * Business Rules: BR-113
+   */
+  @Post('me/customers/:id/metrics')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Ghi nhận và cập nhật chỉ số đo lường hình thể InBody của học viên (UC-48.12: Update Customer Body Metrics)',
+    description:
+      'Cho phép Huấn luyện viên nhập các thông số cân nặng, chiều cao, tỷ lệ mỡ và khối lượng cơ sau buổi đo InBody định kỳ của học viên do mình phụ trách. Hệ thống tự động tính BMI và lưu vào lịch sử thể trạng.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của học viên (UUID)',
+    example: 'f6f6085f-24f7-4dea-8e74-f33cf0d72826',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Ghi nhận chỉ số thể trạng học viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc ngày đo ở tương lai.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền phụ trách học viên này.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin học viên hoặc huấn luyện viên.',
+  })
+  async recordCustomerBodyMetric(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+    @Body() dto: RecordCustomerBodyMetricDto,
+  ) {
+    return this.trainersService.recordCustomerBodyMetric(
+      userId,
+      customerId,
+      dto,
+    );
   }
 
   /**
