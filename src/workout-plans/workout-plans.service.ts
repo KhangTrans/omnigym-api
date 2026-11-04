@@ -22,6 +22,7 @@ import {
 } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
+import { TrainerRescheduleResponseDto } from './dto/trainer-reschedule-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import {
@@ -2033,8 +2034,7 @@ export class WorkoutPlansService {
           startTime: startDateTime,
           endTime: endDateTime,
           status: session_status_enum.SCHEDULED,
-          session_notes:
-            `[Slot ${slotNumber} | ${finalStartTime} - ${finalEndTime}] ${finalPlanName}. ${sessionNotes || ''}`.trim(),
+          session_notes: sessionNotes?.trim() ? sessionNotes.trim() : null,
         },
         include: {
           workout_plans: {
@@ -2223,18 +2223,9 @@ export class WorkoutPlansService {
         }
       }
 
-      // Giữ lại prefix [Slot X | HH:MM - HH:MM] nếu có
-      let updatedSessionNotes = session.session_notes || '';
-      const slotPrefixMatch = updatedSessionNotes.match(
-        /^(\[Slot\s+\d+\s*\|[^\]]+\])/i,
-      );
-      const slotPrefix = slotPrefixMatch ? `${slotPrefixMatch[1]} ` : '';
-
+      let updatedSessionNotes = session.session_notes;
       if (sessionNotes !== undefined) {
-        updatedSessionNotes =
-          `${slotPrefix}${finalPlanName}. ${sessionNotes.trim()}`.trim();
-      } else if (workoutTitle || planId) {
-        updatedSessionNotes = `${slotPrefix}${finalPlanName}`;
+        updatedSessionNotes = sessionNotes.trim() ? sessionNotes.trim() : null;
       }
 
       const updatedSession = await tx.workoutSession.update({
@@ -3030,7 +3021,7 @@ export class WorkoutPlansService {
       startTime: Date;
       endTime: Date;
       status: session_status_enum;
-      session_notes: string;
+      session_notes: string | null;
     }> = [];
 
     for (let week = 0; week < durationWeeks; week++) {
@@ -3131,8 +3122,7 @@ export class WorkoutPlansService {
           startTime,
           endTime,
           status: session_status_enum.SCHEDULED,
-          session_notes:
-            `[Slot ${scheduleConfig.slotNumber} | ${scheduleConfig.startTime} - ${scheduleConfig.endTime}] Giáo án: ${plan.plan_name}. ${generalNotes || ''}`.trim(),
+          session_notes: generalNotes?.trim() ? generalNotes.trim() : null,
         });
 
         targetPackage.remaining -= 1;
@@ -4781,6 +4771,340 @@ export class WorkoutPlansService {
         status: updatedSession.status,
         customerName: updatedSession.customers?.fullName || 'Khách hàng',
         requestedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  /**
+   * UC-40.4: Danh sách các yêu cầu dời lịch từ học viên gửi cho HLV (Get Trainer Reschedule Requests)
+   * Role: Trainer
+   * Lấy danh sách các buổi tập của HLV đang có yêu cầu đổi lịch từ học viên cần phê duyệt.
+   */
+  async getTrainerRescheduleRequests(userId: string) {
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found in the system.');
+    }
+
+    const sessions = await this.prisma.workoutSession.findMany({
+      where: {
+        trn_id: trainer.id,
+        reschedule_time: { not: null },
+        status: session_status_enum.SCHEDULED,
+      },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: {
+              select: { name: true },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+      orderBy: { reschedule_time: 'asc' },
+    });
+
+    const formattedRequests = sessions.map((s) => ({
+      id: s.sess_id,
+      sessionId: s.sess_id,
+      customerId: s.customers.id,
+      customerName: s.customers.fullName,
+      customerCode: s.customers.customerCode,
+      customerAvatar: s.customers.accounts?.avatarUrl || null,
+      customerPhone: s.customers.accounts?.phone || null,
+      packageName: s.customer_packages?.packages?.name || 'Gói Huấn luyện viên',
+      planName: s.workout_plans?.plan_name || 'Buổi tập cá nhân',
+      currentStartTime: s.startTime.toISOString(),
+      currentEndTime: s.endTime.toISOString(),
+      proposedStartTime: s.reschedule_time?.toISOString() || null,
+      reason: s.reschedule_reason || null,
+      rescheduleCount: s.reschedule_count || 0,
+      status: s.status,
+    }));
+
+    return {
+      statusCode: 200,
+      message: 'Retrieved trainer reschedule requests successfully.',
+      data: formattedRequests,
+    };
+  }
+
+  /**
+   * UC-40.4: Huấn luyện viên phản hồi yêu cầu dời lịch của học viên (Process Reschedule Request For Trainer)
+   * Role: Trainer (BR-042)
+   * HLV phê duyệt (ACCEPT) hoặc từ chối (DECLINE) yêu cầu dời lịch hẹn từ học viên.
+   * Khi ACCEPT: Kiểm tra hạn gói tập, ngày nghỉ của HLV, xung đột ca dạy của HLV và ca học của hội viên.
+   */
+  async trainerProcessReschedule(
+    sessionId: string,
+    dto: TrainerRescheduleResponseDto,
+    userId: string,
+  ) {
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found in the system.');
+    }
+
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: { select: { name: true } },
+          },
+        },
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: { avatarUrl: true, phone: true },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.trn_id !== trainer.id) {
+      throw new NotFoundException(
+        'Session not found or you do not have permission to manage this session.',
+      );
+    }
+
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException('Only scheduled sessions can be processed for reschedule.');
+    }
+
+    if (!session.reschedule_time) {
+      throw new BadRequestException('No pending reschedule request found for this session.');
+    }
+
+    // Trường hợp HLV TỪ CHỐI yêu cầu dời lịch
+    if (dto.action === 'DECLINE') {
+      const updatedSession = await this.prisma.workoutSession.update({
+        where: { sess_id: sessionId },
+        data: {
+          reschedule_time: null,
+          reschedule_reason: null,
+        },
+        include: {
+          customers: { select: { id: true, fullName: true } },
+          trainers: { select: { id: true, fullName: true } },
+        },
+      });
+
+      // Tạo thông báo nội bộ cho học viên
+      await this.prisma.message.create({
+        data: {
+          cus_id: session.cus_id,
+          trn_id: trainer.id,
+          sender_type: sender_type_enum.TRAINER,
+          content: `Huấn luyện viên ${trainer.fullName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
+          isRead: false,
+        },
+      });
+
+      this.logger.log(
+        `[BR-042] UC-40.4 Trainer DECLINE Reschedule - SessionId: ${sessionId} - TrainerId: ${trainer.id}`,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Reschedule request declined. Original workout schedule has been preserved.',
+        data: {
+          sessionId: updatedSession.sess_id,
+          status: updatedSession.status,
+          action: 'DECLINE',
+          startTime: updatedSession.startTime.toISOString(),
+          endTime: updatedSession.endTime.toISOString(),
+          trainerName: trainer.fullName,
+          customerName: session.customers?.fullName || 'Học viên',
+          declineReason: dto.declineReason || null,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    }
+
+    // Trường hợp HLV CHẤP THUẬN yêu cầu dời lịch (ACCEPT)
+    const proposedStart = new Date(session.reschedule_time);
+    if (isNaN(proposedStart.getTime()) || proposedStart.getTime() <= Date.now()) {
+      throw new BadRequestException('The proposed reschedule time is invalid or has already passed.');
+    }
+
+    const durationMs = session.endTime.getTime() - session.startTime.getTime();
+    const proposedEnd = new Date(proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000));
+
+    // 1. Kiểm tra hạn gói tập của học viên
+    if (session.customer_packages?.end_date) {
+      const packageEndDate = new Date(session.customer_packages.end_date);
+      packageEndDate.setHours(23, 59, 59, 999);
+      if (proposedStart > packageEndDate) {
+        throw new BadRequestException('The proposed session time exceeds member PT package expiration date.');
+      }
+    }
+
+    // 2. Kiểm tra ngày nghỉ của HLV
+    const proposedDayOfWeek = proposedStart.getDay();
+    const proposedDateOnly = new Date(proposedStart);
+    proposedDateOnly.setHours(0, 0, 0, 0);
+
+    const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: trainer.id,
+        status: dayoff_status_enum.APPROVED,
+        OR: [
+          { off_date: proposedDateOnly },
+          { dayOfWeek: proposedDayOfWeek },
+        ],
+      },
+    });
+
+    if (dayOffConflict) {
+      throw new ConflictException(
+        'You have an approved day off during this proposed time. Cannot accept this reschedule request.',
+      );
+    }
+
+    // 3. Kiểm tra xung đột lịch dạy khác của HLV
+    const trainerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        trn_id: trainer.id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (trainerConflict) {
+      throw new ConflictException(
+        'You already have another workout session scheduled at this new time slot.',
+      );
+    }
+
+    // 4. Kiểm tra xung đột lịch tập khác của Học viên
+    const customerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        cus_id: session.cus_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (customerConflict) {
+      throw new ConflictException(
+        'The customer already has another scheduled workout session at this new time slot.',
+      );
+    }
+
+    // 5. BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 6. Cập nhật buổi tập sang thời gian mới, tăng số lần đổi lịch và xóa cờ chờ (BR-042)
+    const updatedSession = await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        startTime: proposedStart,
+        endTime: proposedEnd,
+        reschedule_time: null,
+        reschedule_reason: null,
+        reschedule_count: { increment: 1 },
+      },
+      include: {
+        customers: { select: { id: true, fullName: true } },
+        trainers: { select: { id: true, fullName: true } },
+      },
+    });
+
+    // Tạo thông báo nội bộ cho học viên
+    await this.prisma.message.create({
+      data: {
+        cus_id: session.cus_id,
+        trn_id: trainer.id,
+        sender_type: sender_type_enum.TRAINER,
+        content: `Huấn luyện viên ${trainer.fullName} đã chấp thuận yêu cầu dời lịch của bạn. Buổi tập đã được chuyển sang ${this.formatDateToYMD(proposedStart)} (${this.formatTimeToString(proposedStart)} - ${this.formatTimeToString(proposedEnd)}).`,
+        isRead: false,
+      },
+    });
+
+    this.logger.log(
+      `[BR-042] UC-40.4 Trainer ACCEPT Reschedule - SessionId: ${sessionId} - New Start: ${proposedStart.toISOString()}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Reschedule request accepted successfully. Workout schedule has been updated.',
+      data: {
+        sessionId: updatedSession.sess_id,
+        status: updatedSession.status,
+        action: 'ACCEPT',
+        startTime: updatedSession.startTime.toISOString(),
+        endTime: updatedSession.endTime.toISOString(),
+        trainerName: trainer.fullName,
+        customerName: session.customers?.fullName || 'Học viên',
+        rescheduleCount: updatedSession.reschedule_count,
+        updatedAt: new Date().toISOString(),
       },
     };
   }
