@@ -170,6 +170,13 @@ export class TrainerPersonalSessionItemDto {
     example: false,
   })
   isVerifiedCompleted: boolean;
+
+  @ApiProperty({
+    description: 'Đã có đánh giá chuyên môn sau buổi tập (UC-47.3)',
+    example: true,
+    required: false,
+  })
+  isReviewed?: boolean;
 }
 
 export class PersonalTrainerDayOffItemDto {

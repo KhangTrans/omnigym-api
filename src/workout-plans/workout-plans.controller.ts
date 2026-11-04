@@ -1,3 +1,7 @@
+﻿import {
+  RecordSessionFeedbackDto,
+  SessionFeedbackResponseDto,
+} from './dto/record-session-feedback.dto';
 import {
   Controller,
   Get,
@@ -771,6 +775,91 @@ export class WorkoutPlansController {
     return this.workoutPlansService.getSessionCompletionStatus(
       sessionId,
       userId,
+    );
+  }
+
+
+  /**
+   * UC-47.3: Get Post-Session Trainer Feedback
+   * Retrieves professional feedback, ratings, and BR-036 editable status for a workout session.
+   */
+  @Get('sessions/:sessionId/feedback')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.CUSTOMER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get post-session trainer feedback (UC-47.3 / BR-036)',
+    description:
+      'Retrieves professional trainer feedback, form correction notes, RPE rating, and BR-036 24h edit window status for a session.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Post-session feedback details retrieved successfully.',
+    type: SessionFeedbackResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Not authorized to view feedback for this session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session not found.',
+  })
+  async getSessionFeedback(
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('role') role: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<SessionFeedbackResponseDto> {
+    return this.workoutPlansService.getSessionFeedback(
+      sessionId,
+      userId,
+      role,
+    );
+  }
+
+  /**
+   * UC-47.3: Record Post-Session Trainer Feedback
+   * Trainer records professional feedback, exercise form corrections, engagement ratings, and homework.
+   * Strictly enforces BR-036 (must be within 24 hours of session completion).
+   */
+  @Post('sessions/:sessionId/feedback')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Record post-session trainer feedback (UC-47.3 / BR-036)',
+    description:
+      'Records professional feedback, technique score, focus score, endurance score, RPE, and homework into student session history within 24 hours (BR-036).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Post-session feedback recorded successfully.',
+    type: SessionFeedbackResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid feedback data or cancelled workout session.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized for this session or BR-036 24-hour edit window has expired.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async recordSessionFeedback(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: RecordSessionFeedbackDto,
+  ): Promise<SessionFeedbackResponseDto> {
+    return this.workoutPlansService.recordSessionFeedback(
+      sessionId,
+      trainerId,
+      dto,
     );
   }
 
