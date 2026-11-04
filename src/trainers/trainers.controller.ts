@@ -43,6 +43,7 @@ import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
+import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
@@ -714,6 +715,56 @@ export class TrainersController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getPublicTrainerDetail(id);
+  }
+
+  /**
+   * UC-63: Kiểm tra điều kiện viết đánh giá Huấn luyện viên (BR-055)
+   * Primary Actor: Customer
+   */
+  @Get(':id/review-eligibility')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Kiểm tra điều kiện viết đánh giá Huấn luyện viên (UC-63)',
+    description:
+      'Kiểm tra xem học viên đang đăng nhập đã hoàn thành tối thiểu 1 buổi tập PT với HLV này chưa (BR-055) và đã từng gửi đánh giá chưa.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+  })
+  async checkTrainerReviewEligibility(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.checkTrainerReviewEligibility(id, userId);
+  }
+
+  /**
+   * UC-63: Khách hàng đánh giá Huấn luyện viên cá nhân
+   * Primary Actor: Customer
+   * Business Rules: BR-054, BR-055, BR-056, BR-087
+   */
+  @Post(':id/reviews')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Gửi đánh giá và nhận xét Huấn luyện viên cá nhân (UC-63)',
+    description:
+      'Cho phép học viên chấm điểm sao (1 - 5 sao) và để lại nhận xét về HLV sau khi hoàn thành buổi tập. Hệ thống kiểm tra điều kiện (BR-055), lọc từ ngữ thô tục (BR-054), lưu nhận xét (BR-087) và tự động tính lại điểm trung bình 12 tháng của HLV (BR-056).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+  })
+  async createTrainerReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateTrainerReviewDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.createTrainerReview(id, dto, userId);
   }
 
   /**
