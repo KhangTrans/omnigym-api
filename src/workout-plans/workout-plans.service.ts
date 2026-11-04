@@ -21,6 +21,7 @@ import {
   RoadmapDayScheduleDto,
 } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
+import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import {
@@ -49,6 +50,11 @@ import {
   VerifySessionCompletionDto,
   VerifySessionCompletionResponseDto,
 } from './dto/verify-session-completion.dto';
+import {
+  WorkoutPlanVersionResponseDto,
+  WorkoutPlanVersionItemDto,
+  VersionExerciseDetailDto,
+} from './dto/workout-plan-version.dto';
 import { RedisService } from '../redis/redis.service';
 import {
   SESSION_VERIFY_TTL_SECONDS,
@@ -215,6 +221,7 @@ export class WorkoutPlansService {
         durationWeeks: plan.durationWeeks,
         isAiGenerated: plan.is_ai_generated,
         status: plan.status,
+        version: plan.version || 1,
         daysPerWeek,
         totalExercises: plan.workout_plan_details.length,
         customer: plan.customers
@@ -427,6 +434,7 @@ export class WorkoutPlansService {
       durationWeeks: createdPlan.durationWeeks,
       isAiGenerated: createdPlan.is_ai_generated,
       status: createdPlan.status,
+      version: createdPlan.version || 1,
       parentPlanId: createdPlan.parent_plan_id,
       customer: createdPlan.customers
         ? {
@@ -637,6 +645,7 @@ export class WorkoutPlansService {
       durationWeeks: plan.durationWeeks,
       isAiGenerated: plan.is_ai_generated,
       status: plan.status,
+      version: plan.version || 1,
       parentPlanId: plan.parent_plan_id,
       customer: plan.customers
         ? {
@@ -730,8 +739,136 @@ export class WorkoutPlansService {
       }
     }
 
+    if (existingPlan.status === plan_status_enum.ARCHIVED) {
+      throw new BadRequestException(
+        'Archived workout plans cannot be edited directly. Please use or modify the active version.',
+      );
+    }
+
     const updatedPlan = await this.prisma.$transaction(async (tx) => {
-      // 1. Cập nhật thông tin chính của giáo án
+      // BR-046: Khi chỉnh sửa giáo án đang kích hoạt (ACTIVE):
+      // Hệ thống tự động nhảy version (v1.0 -> v2.0), lưu trữ bản cũ (ARCHIVED) và tạo bản ghi mới (ACTIVE) kế thừa parent_plan_id
+      if (existingPlan.status === plan_status_enum.ACTIVE) {
+        // 1. Lưu trữ bản cũ
+        await tx.workoutPlan.update({
+          where: { id: planId },
+          data: { status: plan_status_enum.ARCHIVED },
+        });
+
+        // 2. Tạo bản ghi giáo án phiên bản mới
+        const nextVersion = (existingPlan.version || 1) + 1;
+        const newPlan = await tx.workoutPlan.create({
+          data: {
+            trainerId,
+            cus_id: existingPlan.cus_id,
+            parent_plan_id: existingPlan.id,
+            plan_name:
+              dto.planName !== undefined
+                ? dto.planName.trim()
+                : existingPlan.plan_name,
+            goal: dto.goal !== undefined ? dto.goal.trim() : existingPlan.goal,
+            durationWeeks:
+              dto.durationWeeks !== undefined
+                ? dto.durationWeeks
+                : existingPlan.durationWeeks,
+            version: nextVersion,
+            is_ai_generated: existingPlan.is_ai_generated,
+            plan_type: existingPlan.plan_type,
+            status:
+              dto.status !== undefined ? dto.status : plan_status_enum.ACTIVE,
+          },
+        });
+
+        // 3. Chuẩn bị danh sách bài tập cho phiên bản mới
+        let detailsToInsert = dto.details;
+        if (!detailsToInsert || detailsToInsert.length === 0) {
+          const oldDetails = await tx.workout_plan_details.findMany({
+            where: { plan_id: planId },
+          });
+          detailsToInsert = oldDetails.map((od) => ({
+            dayOfWeek: od.day_of_week,
+            exerciseId: od.ex_id,
+            targetSets: od.target_sets,
+            targetReps: od.target_reps,
+            targetWeightKg: od.target_weight_kg
+              ? Number(od.target_weight_kg)
+              : undefined,
+            restSeconds: od.rest_seconds || 60,
+            setDetails: (od as any).set_details,
+          }));
+        }
+
+        const detailsData = detailsToInsert.map((item) => {
+          let setsCount = item.targetSets;
+          if (item.setDetails && item.setDetails.length > 0) {
+            setsCount = item.setDetails.length;
+          }
+
+          let repsSummary = String(item.targetReps || '10-12').trim();
+          if (item.setDetails && item.setDetails.length > 0) {
+            const allReps = item.setDetails.map((s) => s.reps).filter(Boolean);
+            if (allReps.length > 0) {
+              const joined = allReps.join('-');
+              repsSummary = joined.length <= 20 ? joined : allReps[0];
+            }
+          }
+
+          let firstWeight = item.targetWeightKg;
+          if (
+            item.setDetails &&
+            item.setDetails.length > 0 &&
+            item.setDetails[0]?.weight !== undefined
+          ) {
+            firstWeight = item.setDetails[0].weight;
+          }
+
+          return {
+            plan_id: newPlan.id,
+            day_of_week: item.dayOfWeek,
+            ex_id: item.exerciseId,
+            target_sets: setsCount,
+            target_reps: repsSummary,
+            target_weight_kg:
+              firstWeight !== undefined && firstWeight !== null
+                ? firstWeight
+                : null,
+            rest_seconds:
+              item.restSeconds !== undefined ? item.restSeconds : 60,
+            set_details:
+              item.setDetails && item.setDetails.length > 0
+                ? (item.setDetails as any)
+                : null,
+          };
+        });
+
+        await tx.workout_plan_details.createMany({
+          data: detailsData,
+        });
+
+        // 4. Truy vấn trả về bản ghi phiên bản mới đầy đủ
+        return tx.workoutPlan.findUniqueOrThrow({
+          where: { id: newPlan.id },
+          include: {
+            customers: {
+              include: {
+                accounts: {
+                  select: {
+                    avatarUrl: true,
+                  },
+                },
+              },
+            },
+            workout_plan_details: {
+              include: {
+                exercises: true,
+              },
+              orderBy: [{ day_of_week: 'asc' }],
+            },
+          },
+        });
+      }
+
+      // 1. Cập nhật thông tin chính của giáo án nháp (DRAFT)
       const planUpdateData: any = {};
       if (dto.planName !== undefined) {
         planUpdateData.plan_name = dto.planName.trim();
@@ -836,6 +973,7 @@ export class WorkoutPlansService {
       durationWeeks: updatedPlan.durationWeeks,
       isAiGenerated: updatedPlan.is_ai_generated,
       status: updatedPlan.status,
+      version: updatedPlan.version || 1,
       parentPlanId: updatedPlan.parent_plan_id,
       customer: updatedPlan.customers
         ? {
@@ -1500,9 +1638,11 @@ export class WorkoutPlansService {
       const diffHours = (s.startTime.getTime() - Date.now()) / (1000 * 60 * 60);
       const isAdvanceBookingCompliant = diffHours >= 12;
 
-      // BR-042: Cho phép đổi lịch tối đa trước 4 tiếng
+      // BR-042: Cho phép đổi lịch tối đa trước 4 tiếng và tối đa không quá 2 lần
       const canReschedule =
-        diffHours >= 4 && s.status === session_status_enum.SCHEDULED;
+        diffHours >= 4 &&
+        s.status === session_status_enum.SCHEDULED &&
+        (s.reschedule_count || 0) < 2;
 
       return {
         id: s.sess_id,
@@ -1532,6 +1672,7 @@ export class WorkoutPlansService {
         hoursUntilStart: Math.round(diffHours * 10) / 10,
         rescheduleTime: s.reschedule_time ? s.reschedule_time.toISOString() : null,
         rescheduleReason: s.reschedule_reason || null,
+        rescheduleCount: s.reschedule_count || 0,
         completionRequestedAt: s.completion_requested_at
           ? s.completion_requested_at.toISOString()
           : null,
@@ -3557,8 +3698,7 @@ export class WorkoutPlansService {
   /**
    * UC-25: Yêu cầu dời lịch buổi tập dành cho khách hàng (Request Reschedule For Customer)
    * BR-042: Đổi lịch trước giờ tập tối thiểu 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch không quá 2 lần.
-   * BR-043: Yêu cầu dời lịch dưới 4 tiếng bị từ chối và tính là vi phạm chính sách hủy muộn.
-   */
+     */
   /**
    * UC-25: Get available time slots for session rescheduling (Customer)
    * BR-042: Allows customer to view trainer's open 8 standard slots on a target date.
@@ -3609,6 +3749,22 @@ export class WorkoutPlansService {
 
     if (session.status !== session_status_enum.SCHEDULED) {
       throw new BadRequestException('Only scheduled sessions can be rescheduled.');
+    }
+
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // Kiểm tra quy tắc 4 tiếng (BR-042)
+    const timeUntilStartMs = session.startTime.getTime() - Date.now();
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+    if (timeUntilStartMs < fourHoursMs) {
+      throw new BadRequestException(
+        'Rescheduling is only permitted at least 4 hours prior to session start time.',
+      );
     }
 
     // Parse target date YYYY-MM-DD
@@ -3676,7 +3832,6 @@ export class WorkoutPlansService {
     });
 
     const now = Date.now();
-    const fourHoursMs = 4 * 60 * 60 * 1000;
 
     // Current session slot matching
     const currentSessionDateStr = this.formatDateToYMD(session.startTime);
@@ -3799,6 +3954,28 @@ export class WorkoutPlansService {
       throw new BadRequestException('Only scheduled sessions can be rescheduled.');
     }
 
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // Kiểm tra cửa sổ thời gian dời lịch của HLV (BR-108 & BR-042: 4h - 12h)
+    const timeUntilStartMs = session.startTime.getTime() - Date.now();
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+    const twelveHoursMs = 12 * 60 * 60 * 1000;
+    if (timeUntilStartMs > twelveHoursMs) {
+      throw new BadRequestException(
+        'Reschedule proposals are only permitted for sessions starting within 12 hours.',
+      );
+    }
+    if (timeUntilStartMs < fourHoursMs) {
+      throw new BadRequestException(
+        'Rescheduling is only permitted at least 4 hours prior to session start time.',
+      );
+    }
+
     // Parse target date YYYY-MM-DD
     const parts = (targetDateStr || '').split('-').map(Number);
     if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
@@ -3875,7 +4052,6 @@ export class WorkoutPlansService {
     });
 
     const now = Date.now();
-    const fourHoursMs = 4 * 60 * 60 * 1000;
 
     // Current session slot matching
     const currentSessionDateStr = this.formatDateToYMD(session.startTime);
@@ -4016,7 +4192,14 @@ export class WorkoutPlansService {
       );
     }
 
-    // 2. Kiểm tra quy tắc 4 tiếng (BR-042 & BR-043)
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 2. Kiểm tra quy tắc 4 tiếng (BR-042)
     const fourHoursMs = 4 * 60 * 60 * 1000;
     const timeUntilStartMs = session.startTime.getTime() - Date.now();
     if (timeUntilStartMs < fourHoursMs) {
@@ -4024,7 +4207,6 @@ export class WorkoutPlansService {
         'Rescheduling is only permitted at least 4 hours prior to session start time.',
       );
     }
-
     // 3. Kiểm tra tính hợp lệ của thời gian đề xuất mới
     const proposedStart = new Date(dto.proposedStartTime);
     if (isNaN(proposedStart.getTime())) {
@@ -4042,7 +4224,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042 & BR-043)
+    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042)
     const timeUntilProposedStartMs = proposedStart.getTime() - Date.now();
     if (timeUntilProposedStartMs < fourHoursMs) {
       throw new BadRequestException(
@@ -4145,8 +4327,216 @@ export class WorkoutPlansService {
 
 
   /**
+   * UC-26: Phản hồi đề xuất dời lịch của HLV dành cho khách hàng (Process Reschedule Request For Customer)
+   * BR-042: Cập nhật lịch tập tự động khi đồng thuận dời lịch
+   */
+  async customerProcessReschedule(
+    sessionId: string,
+    dto: CustomerRescheduleResponseDto,
+    userId: string,
+  ) {
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+    if (!customer) {
+      throw new NotFoundException('Member information not found in the system.');
+    }
+
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: { select: { name: true } },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.cus_id !== customer.id) {
+      throw new NotFoundException(
+        'Session not found or you do not have permission to access this session.',
+      );
+    }
+
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException('Only scheduled sessions can be processed for reschedule.');
+    }
+
+    if (!session.reschedule_time) {
+      throw new BadRequestException('No pending reschedule proposal found for this session.');
+    }
+
+    if (dto.action === 'DECLINE') {
+      const updatedSession = await this.prisma.workoutSession.update({
+        where: { sess_id: sessionId },
+        data: {
+          reschedule_time: null,
+          reschedule_reason: null,
+        },
+        include: {
+          trainers: { select: { id: true, fullName: true } },
+        },
+      });
+
+      this.logger.log(
+        `[BR-042] UC-26 Customer DECLINE Reschedule - SessionId: ${sessionId} - CustomerId: ${customer.id}`,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Reschedule proposal declined. Original workout schedule has been preserved.',
+        data: {
+          sessionId: updatedSession.sess_id,
+          status: updatedSession.status,
+          action: 'DECLINE',
+          startTime: updatedSession.startTime.toISOString(),
+          endTime: updatedSession.endTime.toISOString(),
+          trainerName: updatedSession.trainers?.fullName || 'Huấn luyện viên',
+          customerName: customer.fullName || 'Học viên',
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    }
+
+    // Khi action === 'ACCEPT':
+    const proposedStart = new Date(session.reschedule_time);
+    if (isNaN(proposedStart.getTime()) || proposedStart.getTime() <= Date.now()) {
+      throw new BadRequestException('The proposed reschedule time is invalid or has already passed.');
+    }
+
+    const durationMs = session.endTime.getTime() - session.startTime.getTime();
+    const proposedEnd = new Date(proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000));
+
+    // 1. Kiểm tra hạn gói tập
+    if (session.customer_packages?.end_date) {
+      const packageEndDate = new Date(session.customer_packages.end_date);
+      packageEndDate.setHours(23, 59, 59, 999);
+      if (proposedStart > packageEndDate) {
+        throw new BadRequestException('The proposed session time exceeds your PT package expiration date.');
+      }
+    }
+
+    // 2. Kiểm tra ngày nghỉ của HLV
+    const proposedDayOfWeek = proposedStart.getDay();
+    const proposedDateOnly = new Date(proposedStart);
+    proposedDateOnly.setHours(0, 0, 0, 0);
+
+    const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: session.trn_id,
+        status: dayoff_status_enum.APPROVED,
+        OR: [
+          { off_date: proposedDateOnly },
+          { dayOfWeek: proposedDayOfWeek },
+        ],
+      },
+    });
+
+    if (dayOffConflict) {
+      throw new ConflictException(
+        'The trainer has an approved day off during this proposed time. Cannot accept this schedule.',
+      );
+    }
+
+    // 3. Kiểm tra xung đột lịch dạy của HLV
+    const trainerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        trn_id: session.trn_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (trainerConflict) {
+      throw new ConflictException(
+        'The trainer has another workout session scheduled at this new time slot.',
+      );
+    }
+
+    // 4. Kiểm tra xung đột lịch tập của khách hàng
+    const customerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        cus_id: session.cus_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (customerConflict) {
+      throw new ConflictException(
+        'You have another scheduled workout session at this new time slot.',
+      );
+    }
+
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 5. Cập nhật buổi tập sang thời gian mới, giải phóng cờ dời lịch và tăng số lần đổi lịch (BR-042)
+    const updatedSession = await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        startTime: proposedStart,
+        endTime: proposedEnd,
+        reschedule_time: null,
+        reschedule_reason: null,
+        reschedule_count: { increment: 1 },
+      },
+      include: {
+        trainers: { select: { id: true, fullName: true } },
+      },
+    });
+
+    this.logger.log(
+      `[BR-042] UC-26 Customer ACCEPT Reschedule - SessionId: ${sessionId} - New Start: ${proposedStart.toISOString()}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Reschedule proposal accepted successfully. Workout schedule has been updated.',
+      data: {
+        sessionId: updatedSession.sess_id,
+        status: updatedSession.status,
+        action: 'ACCEPT',
+        startTime: updatedSession.startTime.toISOString(),
+        endTime: updatedSession.endTime.toISOString(),
+        trainerName: updatedSession.trainers?.fullName || 'Huấn luyện viên',
+        customerName: customer.fullName || 'Học viên',
+        updatedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+    /**
    * UC-40.5: Request Reschedule For Trainer
-   * Role: Trainer (BR-042, BR-043)
+   * Role: Trainer (BR-108, BR-042)
    * Trainer initiates a reschedule proposal for an upcoming session.
    * Validates 4-hour advance threshold, package validity, trainer day-offs, and scheduling conflicts.
    */
@@ -4205,15 +4595,29 @@ export class WorkoutPlansService {
       );
     }
 
-    // 2. Kiểm tra quy tắc 4 tiếng (BR-042 & BR-043)
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 2. Kiểm tra quy tắc cửa sổ thời gian dời lịch của HLV (BR-108 & BR-042: 4h - 12h)
     const fourHoursMs = 4 * 60 * 60 * 1000;
+    const twelveHoursMs = 12 * 60 * 60 * 1000;
     const timeUntilStartMs = session.startTime.getTime() - Date.now();
+
+    if (timeUntilStartMs > twelveHoursMs) {
+      throw new BadRequestException(
+        'Reschedule proposals are only permitted for sessions starting within 12 hours. For sessions scheduled further in advance, please adjust your calendar directly.',
+      );
+    }
+
     if (timeUntilStartMs < fourHoursMs) {
       throw new BadRequestException(
         'Rescheduling is only permitted at least 4 hours prior to session start time.',
       );
     }
-
     // 3. Kiểm tra tính hợp lệ của thời gian đề xuất mới
     const proposedStart = new Date(dto.proposedStartTime);
     if (isNaN(proposedStart.getTime())) {
@@ -4231,7 +4635,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042 & BR-043)
+    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042)
     const timeUntilProposedStartMs = proposedStart.getTime() - Date.now();
     if (timeUntilProposedStartMs < fourHoursMs) {
       throw new BadRequestException(
@@ -4400,7 +4804,7 @@ export class WorkoutPlansService {
 
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        "Không tìm thấy thông tin hội viên trong hệ thống.",
       );
     }
 
@@ -4427,8 +4831,8 @@ export class WorkoutPlansService {
             exercises: true,
           },
           orderBy: [
-            { day_of_week: 'asc' },
-            { pld_id: 'asc' },
+            { day_of_week: "asc" },
+            { pld_id: "asc" },
           ],
         },
       },
@@ -4445,7 +4849,7 @@ export class WorkoutPlansService {
           status: { not: session_status_enum.CANCELLED },
           startTime: { gte: new Date() },
         },
-        orderBy: { startTime: 'asc' },
+        orderBy: { startTime: "asc" },
         select: { plan_id: true },
       });
 
@@ -4457,7 +4861,7 @@ export class WorkoutPlansService {
             plan_id: { not: null },
             status: { not: session_status_enum.CANCELLED },
           },
-          orderBy: { startTime: 'desc' },
+          orderBy: { startTime: "desc" },
           select: { plan_id: true },
         });
       }
@@ -4483,8 +4887,8 @@ export class WorkoutPlansService {
                 exercises: true,
               },
               orderBy: [
-                { day_of_week: 'asc' },
-                { pld_id: 'asc' },
+                { day_of_week: "asc" },
+                { pld_id: "asc" },
               ],
             },
           },
@@ -4496,7 +4900,7 @@ export class WorkoutPlansService {
     if (!activePlan) {
       return {
         statusCode: 200,
-        message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+        message: "Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.",
         data: null,
       };
     }
@@ -4513,7 +4917,7 @@ export class WorkoutPlansService {
           select: { name: true },
         },
       },
-      orderBy: { end_date: 'asc' },
+      orderBy: { end_date: "asc" },
     });
 
     // Truy vấn các ca tập của giáo án để đối chiếu ngày tháng, giờ tập và tính tiến độ
@@ -4530,7 +4934,7 @@ export class WorkoutPlansService {
           endTime: true,
           status: true,
         },
-        orderBy: { startTime: 'asc' },
+        orderBy: { startTime: "asc" },
       })) || [];
 
     let totalSessions = 0;
@@ -4560,13 +4964,13 @@ export class WorkoutPlansService {
 
     // 4. Gom nhóm danh sách bài tập theo từng ngày trong tuần (Day of Week)
     const DAY_NAME_MAP: Record<number, string> = {
-      2: 'Thứ Hai',
-      3: 'Thứ Ba',
-      4: 'Thứ Tư',
-      5: 'Thứ Năm',
-      6: 'Thứ Sáu',
-      7: 'Thứ Bảy',
-      8: 'Chủ Nhật',
+      2: "Thứ Hai",
+      3: "Thứ Ba",
+      4: "Thứ Tư",
+      5: "Thứ Năm",
+      6: "Thứ Sáu",
+      7: "Thứ Bảy",
+      8: "Chủ Nhật",
     };
 
     const scheduleMap = new Map<number, RoadmapExerciseDto[]>();
@@ -4578,7 +4982,7 @@ export class WorkoutPlansService {
       }
 
       let setDetails = (d as any).set_details;
-      if (typeof setDetails === 'string') {
+      if (typeof setDetails === "string") {
         try {
           setDetails = JSON.parse(setDetails);
         } catch {
@@ -4594,7 +4998,7 @@ export class WorkoutPlansService {
           { length: d.target_sets || 1 },
           (_, sIdx) => ({
             set: sIdx + 1,
-            reps: d.target_reps || '10-12',
+            reps: d.target_reps || "10-12",
             weight: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
           }),
         );
@@ -4670,11 +5074,11 @@ export class WorkoutPlansService {
       };
     });
 
-    const version = activePlan.parent_plan_id ? 'v1.1' : 'v1.0';
+    const version = activePlan.parent_plan_id ? "v1.1" : "v1.0";
 
     return {
       statusCode: 200,
-      message: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
+      message: "Truy xuất lộ trình rèn luyện cá nhân thành công.",
       data: {
         id: activePlan.id,
         planName: activePlan.plan_name,
@@ -4701,6 +5105,211 @@ export class WorkoutPlansService {
         },
         schedule,
       },
+    };
+  }
+
+  /**
+   * UC-48.8: View Plan Version History (Huấn luyện viên xem lịch sử phiên bản giáo án)
+   * Tuân thủ BR-046 (Plan Versioning) và BR-047 (Plan Publishing)
+   */
+  async getPlanVersionHistory(
+    trainerId: string,
+    planId: string,
+  ): Promise<WorkoutPlanVersionResponseDto> {
+    let actualTrainerId = trainerId;
+    const trainerRecord = await this.prisma.trainer.findFirst({
+      where: { OR: [{ id: trainerId }, { accounts: { id: trainerId } }] },
+      select: { id: true },
+    });
+    if (trainerRecord) {
+      actualTrainerId = trainerRecord.id;
+    }
+
+    const currentPlan = await this.prisma.workoutPlan.findUnique({
+      where: { id: planId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: { select: { avatarUrl: true } },
+          },
+        },
+      },
+    });
+
+    if (!currentPlan) {
+      throw new NotFoundException(`Workout plan not found with ID ${planId}.`);
+    }
+
+    if (currentPlan.trainerId !== actualTrainerId) {
+      throw new ForbiddenException(
+        "You do not have permission to view versions of another trainer's workout plan.",
+      );
+    }
+
+    // 1. Truy vết ngược lên Root Plan (giáo án gốc có parent_plan_id = null hoặc gốc của nhánh)
+    let rootPlanId = currentPlan.id;
+    let curr: any = currentPlan;
+    const visitedAncestors = new Set<string>([currentPlan.id]);
+
+    while (curr.parent_plan_id) {
+      if (visitedAncestors.has(curr.parent_plan_id)) break;
+      visitedAncestors.add(curr.parent_plan_id);
+
+      const parent = await this.prisma.workoutPlan.findUnique({
+        where: { id: curr.parent_plan_id },
+        select: { id: true, parent_plan_id: true, trainerId: true },
+      });
+      if (!parent || parent.trainerId !== actualTrainerId) break;
+      rootPlanId = parent.id;
+      curr = parent;
+    }
+
+    // 2. Thu thập toàn bộ các thế hệ con cháu từ rootPlanId (cây phả hệ version)
+    const familyPlanIds = new Set<string>([rootPlanId]);
+    const queue = [rootPlanId];
+
+    while (queue.length > 0) {
+      const pId = queue.shift()!;
+      const children = await this.prisma.workoutPlan.findMany({
+        where: {
+          parent_plan_id: pId,
+          trainerId: actualTrainerId,
+        },
+        select: { id: true },
+      });
+      for (const child of children) {
+        if (!familyPlanIds.has(child.id)) {
+          familyPlanIds.add(child.id);
+          queue.push(child.id);
+        }
+      }
+    }
+
+    // 3. Chỉ truy vấn các phiên bản thuộc đúng chuỗi phả hệ của giáo án này (không gom các giáo án khác của học viên)
+    const whereFilter: any = {
+      trainerId: actualTrainerId,
+      id: { in: Array.from(familyPlanIds) },
+    };
+
+    const rawPlans = await this.prisma.workoutPlan.findMany({
+      where: whereFilter,
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: { select: { avatarUrl: true } },
+          },
+        },
+        workout_plan_details: {
+          include: {
+            exercises: true,
+          },
+          orderBy: [{ day_of_week: "asc" }],
+        },
+      },
+      orderBy: [{ version: "asc" }, { id: "asc" }],
+    });
+
+    // 4. Map sang DTO với số hiệu version mạch lạc và sắp xếp giảm dần (mới nhất lên đầu)
+    const versionItems: WorkoutPlanVersionItemDto[] = rawPlans.map((p, idx) => {
+      // Số buổi tập trong tuần (distinct day_of_week)
+      const distinctDays = new Set(
+        p.workout_plan_details.map((d) => d.day_of_week),
+      );
+      const daysPerWeek = distinctDays.size;
+
+      // Danh sách nhóm cơ duy nhất từ danh mục bài tập
+      const muscleGroups = Array.from(
+        new Set(
+          p.workout_plan_details
+            .map((d) => d.exercises?.muscle_group)
+            .filter((mg): mg is string => !!mg),
+        ),
+      );
+
+      // Chi tiết bài tập
+      const details: VersionExerciseDetailDto[] = p.workout_plan_details.map(
+        (d) => {
+          let setDetails = (d as any).set_details;
+          if (
+            !setDetails ||
+            !Array.isArray(setDetails) ||
+            setDetails.length === 0
+          ) {
+            setDetails = Array.from(
+              { length: d.target_sets || 1 },
+              (_, sIdx) => ({
+                set: sIdx + 1,
+                reps: d.target_reps || "10-12",
+                weight: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+              }),
+            );
+          }
+
+          return {
+            id: d.pld_id,
+            dayOfWeek: d.day_of_week,
+            targetSets: d.target_sets,
+            targetReps: d.target_reps,
+            targetWeightKg: d.target_weight_kg
+              ? Number(d.target_weight_kg)
+              : null,
+            restSeconds: d.rest_seconds,
+            setDetails,
+            exercise: {
+              id: d.exercises.id,
+              name: d.exercises.name,
+              muscleGroup: d.exercises.muscle_group,
+              equipment: d.exercises.equipment,
+              level: d.exercises.level,
+              videoUrl: d.exercises.videoUrl,
+              instruction: d.exercises.instruction,
+            },
+          };
+        },
+      );
+
+      // Version number: lấy từ cột version hoặc số thứ tự tăng dần
+      const versionNum = p.version && p.version > 0 ? p.version : idx + 1;
+
+      return {
+        id: p.id,
+        version: versionNum,
+        planName: p.plan_name,
+        goal: p.goal,
+        durationWeeks: p.durationWeeks,
+        status: p.status,
+        isAiGenerated: p.is_ai_generated,
+        planType: p.plan_type,
+        parentPlanId: p.parent_plan_id,
+        isCurrent: p.id === currentPlan.id,
+        daysPerWeek,
+        totalExercises: p.workout_plan_details.length,
+        muscleGroups,
+        customer: p.customers
+          ? {
+              id: p.customers.id,
+              fullName: p.customers.fullName,
+              customerCode: p.customers.customerCode,
+              avatarUrl: p.customers.accounts?.avatarUrl || null,
+            }
+          : null,
+        details,
+      };
+    });
+
+    // Sắp xếp version giảm dần (version cao nhất / mới nhất lên đầu tiên)
+    versionItems.sort((a, b) => b.version - a.version);
+
+    return {
+      statusCode: 200,
+      message: "Plan version history retrieved successfully.",
+      data: versionItems,
     };
   }
 }

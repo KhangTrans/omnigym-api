@@ -20,8 +20,8 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
   const mockCustomerId = 'c1111111-1111-1111-1111-111111111111';
   const mockSessionId = 's1111111-1111-1111-1111-111111111111';
 
-  // Base session: 24 hours in the future
-  const currentStartTime = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  // Base session: 8 hours in the future (within the 4h - 12h emergency window)
+  const currentStartTime = new Date(Date.now() + 8 * 60 * 60 * 1000);
   const currentEndTime = new Date(currentStartTime.getTime() + 90 * 60 * 1000);
 
   // Proposed slot: 48 hours in the future
@@ -43,6 +43,7 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
     startTime: currentStartTime,
     endTime: currentEndTime,
     status: session_status_enum.SCHEDULED,
+    reschedule_count: 0,
     customer_packages: {
       cpkg_id: 'pkg-123',
       start_date: new Date(),
@@ -186,7 +187,7 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('[RESCHEDULE_TRN_UTC05] should throw BadRequestException when session starts in less than 4 hours (BR-042, BR-043)', async () => {
+  it('[RESCHEDULE_TRN_UTC05] should throw BadRequestException when session starts in less than 4 hours (BR-042)', async () => {
     // Session starts in 2 hours (< 4h)
     const lateSessionStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
     prisma.workoutSession.findUnique.mockResolvedValue({
@@ -393,5 +394,90 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
     expect(slot3?.isInMemberAvailability).toBe(false);
     expect(slot3?.isAvailable).toBe(false);
     expect(slot3?.unavailableReason).toBe("Not in member's available schedule");
+  });
+
+  it('[RESCHEDULE_TRN_UTC15] should throw BadRequestException when session starts in more than 12 hours (> 12h)', async () => {
+    // Session starts in 24 hours (> 12h)
+    const futureSession = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    prisma.workoutSession.findUnique.mockResolvedValue({
+      ...mockSession,
+      startTime: futureSession,
+    });
+
+    const dto: RequestRescheduleDto = {
+      proposedStartTime: validProposedStartTime.toISOString(),
+      reason: 'Đề xuất dời lịch trước 24 tiếng',
+    };
+
+    await expect(
+      service.trainerRequestRescheduleSession(mockSessionId, dto, mockTrainerId),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Reschedule proposals are only permitted for sessions starting within 12 hours. For sessions scheduled further in advance, please adjust your calendar directly.',
+      ),
+    );
+  });
+
+  it('[RESCHEDULE_TRN_UTC16] should throw BadRequestException when fetching available slots for session starting in more than 12 hours (> 12h)', async () => {
+    const futureSession = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    prisma.workoutSession.findUnique.mockResolvedValue({
+      ...mockSession,
+      startTime: futureSession,
+    });
+
+    await expect(
+      service.trainerGetRescheduleAvailableSlots(mockSessionId, '2026-11-10', mockTrainerId),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Reschedule proposals are only permitted for sessions starting within 12 hours.',
+      ),
+    );
+  });
+
+  it('[RESCHEDULE_TRN_UTC17] should throw BadRequestException when fetching available slots for session starting in less than 4 hours (< 4h)', async () => {
+    const lateSession = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    prisma.workoutSession.findUnique.mockResolvedValue({
+      ...mockSession,
+      startTime: lateSession,
+    });
+
+    await expect(
+      service.trainerGetRescheduleAvailableSlots(mockSessionId, '2026-11-10', mockTrainerId),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'Rescheduling is only permitted at least 4 hours prior to session start time.',
+      ),
+    );
+  });
+
+  it('[RESCHEDULE_TRN_UTC18] should throw BadRequestException when session has reached maximum 2 reschedules (BR-042)', async () => {
+    prisma.workoutSession.findUnique.mockResolvedValue({
+      ...mockSession,
+      reschedule_count: 2,
+    });
+
+    const dto: RequestRescheduleDto = {
+      proposedStartTime: validProposedStartTime.toISOString(),
+      reason: 'HLV xin đổi lịch lần thứ 3',
+    };
+
+    await expect(
+      service.trainerRequestRescheduleSession(mockSessionId, dto, mockTrainerId),
+    ).rejects.toThrow(
+      new BadRequestException('This workout session has reached the maximum reschedule limit of 2 times.'),
+    );
+  });
+
+  it('[RESCHEDULE_TRN_UTC19] should throw BadRequestException when querying slots for session with reschedule_count >= 2', async () => {
+    prisma.workoutSession.findUnique.mockResolvedValue({
+      ...mockSession,
+      reschedule_count: 2,
+    });
+
+    await expect(
+      service.trainerGetRescheduleAvailableSlots(mockSessionId, '2026-11-10', mockTrainerId),
+    ).rejects.toThrow(
+      new BadRequestException('This workout session has reached the maximum reschedule limit of 2 times.'),
+    );
   });
 });
