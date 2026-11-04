@@ -1,4 +1,9 @@
 import {
+  RecordSessionFeedbackDto,
+  SessionFeedbackResponseDto,
+} from './dto/record-session-feedback.dto';
+import { Role } from '../auth/enums/role.enum';
+import {
   Injectable,
   Logger,
   BadRequestException,
@@ -1310,6 +1315,20 @@ export class WorkoutPlansService {
         };
       });
 
+      let isReviewed = false;
+      if (s.rpe_score !== null && s.rpe_score !== undefined) {
+        isReviewed = true;
+      } else if (s.session_notes) {
+        try {
+          const parsed = JSON.parse(s.session_notes);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+          }
+        } catch {
+          // plain text notes
+        }
+      }
+
       return {
         id: s.sess_id,
         planId: s.plan_id,
@@ -1330,6 +1349,8 @@ export class WorkoutPlansService {
           : null,
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
+        isReviewed,
+        rpeScore: s.rpe_score,
       };
     });
 
@@ -1666,6 +1687,21 @@ export class WorkoutPlansService {
         s.status === session_status_enum.SCHEDULED &&
         (s.reschedule_count || 0) < 2;
 
+      // UC-62 / BR-112: Kiểm tra buổi tập đã được HLV ghi nhận xét chuyên môn hay chưa
+      let isReviewed = false;
+      if (s.rpe_score !== null && s.rpe_score !== undefined) {
+        isReviewed = true;
+      } else if (s.session_notes) {
+        try {
+          const parsed = JSON.parse(s.session_notes);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+          }
+        } catch {
+          // plain text notes
+        }
+      }
+
       return {
         id: s.sess_id,
         planId: s.plan_id,
@@ -1700,6 +1736,8 @@ export class WorkoutPlansService {
           : null,
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
+        isReviewed,
+        rpeScore: s.rpe_score,
       };
     });
 
@@ -5413,6 +5451,333 @@ export class WorkoutPlansService {
       statusCode: 200,
       message: "Plan version history retrieved successfully.",
       data: versionItems,
+    };
+  }
+
+  /**
+   * UC-47.3: Lấy đánh giá chuyên môn sau buổi tập (Post-Session Trainer Feedback)
+   * Trả về chi tiết buổi tập, thông tin học viên & HLV, điểm kỹ thuật, tinh thần tập luyện,
+   * nhận xét chuyên môn và các lỗi kỹ thuật cần khắc phục.
+   */
+  async getSessionFeedback(
+    sessionId: string,
+    userId: string,
+    userRole: string,
+  ): Promise<SessionFeedbackResponseDto> {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            packages: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // Kiểm tra quyền truy cập (Access Control)
+    let isTrainerOwner = false;
+    if (userRole === Role.TRAINER) {
+      if (session.trn_id !== userId) {
+        throw new ForbiddenException(
+          'You are not authorized to view or manage feedback for another trainer session.',
+        );
+      }
+      isTrainerOwner = true;
+    } else if (userRole === Role.CUSTOMER) {
+      let isCustomerOwner = session.cus_id === userId;
+      if (!isCustomerOwner) {
+        const cust = await this.prisma.customer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+        if (cust && cust.id === session.cus_id) {
+          isCustomerOwner = true;
+        }
+      }
+      if (!isCustomerOwner) {
+        throw new ForbiddenException(
+          'You are not authorized to view feedback for another member session.',
+        );
+      }
+    }
+
+    const now = new Date();
+    // BR-112: Tính toán thời hạn 48 giờ kể từ khi ca tập kết thúc
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const isLocked = hoursSinceEnd > 48;
+    const remainingEditHours = Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10);
+
+    // Parse session_notes nếu đã lưu JSON feedback
+    let parsedFeedback: any = null;
+    if (session.session_notes) {
+      try {
+        const parsed = JSON.parse(session.session_notes);
+        if (parsed && typeof parsed === 'object' && parsed.strengths) {
+          parsedFeedback = {
+            techniqueScore: parsed.techniqueScore ?? 8,
+            focusScore: parsed.focusScore ?? 8,
+            enduranceScore: parsed.enduranceScore ?? 7,
+            rpeScore: parsed.rpeScore ?? session.rpe_score ?? 7,
+            strengths: parsed.strengths || '',
+            improvements: parsed.improvements || '',
+            recoveryAdvice: parsed.recoveryAdvice || '',
+            nextSessionAdjustments: Array.isArray(parsed.nextSessionAdjustments)
+              ? parsed.nextSessionAdjustments
+              : [],
+            submittedAt: parsed.submittedAt || session.completed_at?.toISOString() || null,
+          };
+        }
+      } catch {
+        // session_notes is a legacy string or system slot header, not an evaluation record yet
+        parsedFeedback = null;
+      }
+    }
+
+    return {
+      sessionId: session.sess_id,
+      status: session.status,
+      startTime: session.startTime.toISOString(),
+      endTime: session.endTime.toISOString(),
+      completedAt: session.completed_at?.toISOString() || null,
+      customer: {
+        id: session.cus_id,
+        fullName: session.customers?.fullName || 'Member',
+        avatarUrl: session.customers?.accounts?.avatarUrl || null,
+        phone: session.customers?.accounts?.phone || null,
+      },
+      trainer: {
+        id: session.trn_id,
+        fullName: session.trainers?.fullName || 'Personal Trainer',
+        avatarUrl: session.trainers?.accounts?.avatarUrl || null,
+      },
+      planName: session.workout_plans?.plan_name || null,
+      packageName: session.customer_packages?.packages?.name || null,
+      feedback: parsedFeedback,
+      canEdit: isTrainerOwner && !isLocked,
+      remainingEditHours,
+      isLocked,
+    };
+  }
+
+  /**
+   * UC-47.3: Ghi nhận đánh giá chuyên môn sau buổi tập của Huấn luyện viên
+   * Lưu điểm kỹ thuật, tinh thần tập luyện, thể lực, RPE và nhận xét chuyên môn vào hồ sơ buổi tập.
+   */
+  async recordSessionFeedback(
+    sessionId: string,
+    trainerUserId: string,
+    dto: RecordSessionFeedbackDto,
+  ): Promise<SessionFeedbackResponseDto> {
+    // 1. Tìm buổi tập mục tiêu
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            packages: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 2. Kiểm tra quyền sở hữu ca tập
+    if (session.trn_id !== trainerUserId) {
+      throw new ForbiddenException(
+        'You are not authorized to record feedback for a workout session assigned to another trainer.',
+      );
+    }
+
+    // 3. Kiểm tra trạng thái ca tập
+    if (session.status === session_status_enum.CANCELLED) {
+      throw new BadRequestException(
+        'Cannot record feedback for a cancelled workout session.',
+      );
+    }
+
+    const now = new Date();
+
+    // BR-112: Kiểm tra thời hạn 48 giờ kể từ khi ca tập kết thúc
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    if (hoursSinceEnd > 48) {
+      throw new BadRequestException(
+        "The evaluation window for this workout session has expired (maximum 48 hours following session completion per BR-112).",
+      );
+    }
+
+    // 4. Giữ lại slot prefix nếu có trong session_notes cũ
+    let slotPrefix = '';
+    if (session.session_notes) {
+      const slotMatch = session.session_notes.match(/\[Slot\s+(\d+)\s*\|[^\]]+\]/i);
+      if (slotMatch) {
+        slotPrefix = slotMatch[0];
+      }
+    }
+
+    // 5. Tạo payload feedback JSON
+    const feedbackData = {
+      slotPrefix,
+      techniqueScore: dto.techniqueScore ?? 8,
+      focusScore: dto.focusScore ?? 8,
+      enduranceScore: dto.enduranceScore ?? 7,
+      rpeScore: dto.rpeScore ?? 7,
+      strengths: dto.strengths.trim(),
+      improvements: dto.improvements?.trim() || '',
+      recoveryAdvice: dto.recoveryAdvice?.trim() || '',
+      nextSessionAdjustments: dto.nextSessionAdjustments || [],
+      submittedAt: now.toISOString(),
+    };
+
+    // 6. Cập nhật vào cơ sở dữ liệu
+    const updatedSession = await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        session_notes: JSON.stringify(feedbackData),
+        rpe_score: dto.rpeScore ?? null,
+      },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            packages: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `UC-47.3 Record Post-Session Trainer Feedback - SessionId: ${sessionId} - TrainerId: ${trainerUserId} - RPE: ${dto.rpeScore} - Technique: ${dto.techniqueScore}`,
+    );
+
+    return {
+      sessionId: updatedSession.sess_id,
+      status: updatedSession.status,
+      startTime: updatedSession.startTime.toISOString(),
+      endTime: updatedSession.endTime.toISOString(),
+      completedAt: updatedSession.completed_at?.toISOString() || null,
+      customer: {
+        id: updatedSession.cus_id,
+        fullName: updatedSession.customers?.fullName || 'Member',
+        avatarUrl: updatedSession.customers?.accounts?.avatarUrl || null,
+        phone: updatedSession.customers?.accounts?.phone || null,
+      },
+      trainer: {
+        id: updatedSession.trn_id,
+        fullName: updatedSession.trainers?.fullName || 'Personal Trainer',
+        avatarUrl: updatedSession.trainers?.accounts?.avatarUrl || null,
+      },
+      planName: updatedSession.workout_plans?.plan_name || null,
+      packageName: updatedSession.customer_packages?.packages?.name || null,
+      feedback: feedbackData,
+      canEdit: true,
+      remainingEditHours: Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10),
+      isLocked: false,
     };
   }
 

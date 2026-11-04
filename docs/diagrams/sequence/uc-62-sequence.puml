@@ -1,0 +1,68 @@
+@startuml uc_62_sequence
+title UC-62: View Post-Session Trainer Feedback
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as Customer
+boundary "CustomerWorkoutPage
+(Boundary)" as View
+control "WorkoutPlansController" as Controller
+entity "SessionFeedbackResponseDto" as ResDTO
+control "WorkoutPlansService" as Service
+database "PrismaService
+(Repository)" as Repo
+database "Database" as DB
+
+== Phase 1: Retrieve Workout Session & Feedback ==
+
+Customer -> View: 1. Click on completed session card
+activate View
+
+View -> Controller: 1.1. GET /api/workout-plans/sessions/:sessionId/feedback
+activate Controller
+
+Controller -> Service: 1.2. getSessionFeedback(sessionId, customerId, "CUSTOMER")
+activate Service
+
+Service -> Repo: 1.3. workoutSession.findUnique(sessionId, include relations)
+activate Repo
+
+Repo -> DB: 1.4. Execute SELECT query
+activate DB
+DB --> Repo: 1.5. Return Result
+deactivate DB
+
+Repo --> Service: 1.6. Return WorkoutSession Entity
+deactivate Repo
+
+alt Session Not Found
+    Service --> Controller: 1.7. Throw NotFoundException (404)
+    Controller --> View: 1.8. HTTP 404 Not Found
+    View --> Customer: 1.9. Display Session Not Found Error
+else Session Belongs to Another Member
+    Service --> Controller: 1.10. Throw ForbiddenException (403)
+    Controller --> View: 1.11. HTTP 403 Forbidden
+    View --> Customer: 1.12. Display Unauthorized Access Error
+else Authorized Member Access
+    Service -> Service: 1.13. Parse feedback JSON from session_notes if available
+    Service -> ResDTO: 1.14. Instantiate response
+    activate ResDTO
+    ResDTO --> Service: 1.15. Return SessionFeedbackResponseDto
+    deactivate ResDTO
+    Service --> Controller: 1.16. Return SessionFeedbackResponseDto
+    Controller --> View: 1.17. HTTP 200 OK (Session & Feedback Data)
+    deactivate Controller
+
+    alt Feedback Available (BR-112 Evaluated)
+        View --> Customer: 1.18. Render Trainer Evaluation Card
+(4 Rating Scores + 3 Structured Feedback Sections)
+    else Feedback Not Yet Submitted (Pending)
+        View --> Customer: 1.19. Render "Awaiting Trainer Evaluation" notice
+    end
+    deactivate View
+end
+deactivate Service
+
+@enduml

@@ -1,0 +1,129 @@
+@startuml uc_47_3_sequence
+title UC-47.3: Record Post-Session Trainer Feedback
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as Trainer
+boundary "TrainerSessionFeedback
+(View)" as View
+control "WorkoutPlansController" as Controller
+entity "RecordSessionFeedbackDto" as DTO
+entity "SessionFeedbackResponseDto" as ResDTO
+control "WorkoutPlansService" as Service
+database "PrismaService
+(Repository)" as Repo
+database "Database" as DB
+
+== Phase 1: Retrieve Session Evaluation Context ==
+
+Trainer -> View: 1. Navigate to Post-Session Feedback page
+activate View
+
+View -> Controller: 1.1. GET /api/workout-plans/sessions/:sessionId/feedback
+activate Controller
+
+Controller -> Service: 1.2. getSessionFeedback(sessionId, userId, role)
+activate Service
+
+Service -> Repo: 1.3. workoutSession.findUnique(sessionId, include relations)
+activate Repo
+
+Repo -> DB: 1.4. Execute SELECT query
+activate DB
+DB --> Repo: 1.5. Return Result
+deactivate DB
+
+Repo --> Service: 1.6. Return WorkoutSession Entity
+deactivate Repo
+
+alt Session Not Found
+    Service --> Controller: 1.7. Throw NotFoundException (404)
+    Controller --> View: 1.8. HTTP 404 Not Found
+    View --> Trainer: 1.9. Display Session Not Found Error
+else Session Assigned to Another Trainer
+    Service --> Controller: 1.10. Throw ForbiddenException (403)
+    Controller --> View: 1.11. HTTP 403 Forbidden
+    View --> Trainer: 1.12. Display Unauthorized Access Notification
+else Authorized Access
+    Service -> Service: 1.13. Parse existing feedback JSON from session_notes if present
+    Service -> ResDTO: 1.14. Instantiate response
+    activate ResDTO
+    ResDTO --> Service: 1.15. Return SessionFeedbackResponseDto
+    deactivate ResDTO
+    Service --> Controller: 1.16. Return SessionFeedbackResponseDto
+    Controller --> View: 1.17. HTTP 200 OK (Session Context & Active Feedback)
+    deactivate Controller
+
+    alt Feedback Previously Recorded
+        View --> Trainer: 1.18. Pre-fill evaluation form and render "Update Feedback" button
+    else Initial Feedback Recording
+        View --> Trainer: 1.19. Render default evaluation form with "Submit Feedback" button
+    end
+end
+deactivate Service
+
+== Phase 2: Record / Update Post-Session Feedback (BR-112) ==
+
+Trainer -> View: 2. Input ratings (1-10), complete 3 mandatory feedback textareas & click "Submit Feedback"
+
+View -> DTO: 2.1. Instantiate and map feedback payload (BR-112 validation)
+activate DTO
+DTO --> View: 2.2. Return RecordSessionFeedbackDto
+deactivate DTO
+
+alt Any Required Field Empty (BR-112 Violation)
+    View --> Trainer: 2.3. Display validation warning toast prompting non-empty input
+else All Required Fields Completed
+    View -> Controller: 2.4. POST /api/workout-plans/sessions/:sessionId/feedback
+(RecordSessionFeedbackDto)
+    activate Controller
+
+    Controller -> Service: 2.5. recordSessionFeedback(sessionId, trainerId, dto)
+    activate Service
+
+    Service -> Repo: 2.6. workoutSession.findUnique(sessionId)
+    activate Repo
+
+    Repo -> DB: 2.7. Execute SELECT query
+    activate DB
+    DB --> Repo: 2.8. Return Result
+    deactivate DB
+
+    Repo --> Service: 2.9. Return WorkoutSession Entity
+    deactivate Repo
+
+    alt Session Cancelled
+        Service --> Controller: 2.10. Throw BadRequestException (400)
+        Controller --> View: 2.11. HTTP 400 Bad Request
+        View --> Trainer: 2.12. Display Cannot evaluate cancelled session error
+    else Valid Submission (BR-112 Compliance)
+        Service -> Service: 2.13. Preserve existing slot prefix & serialize feedback JSON
+        Service -> Repo: 2.14. workoutSession.update(session_notes, rpe_score)
+        activate Repo
+        Repo -> DB: 2.15. Execute UPDATE query
+        activate DB
+        DB --> Repo: 2.16. Return Result
+        deactivate DB
+        Repo --> Service: 2.17. Return Updated WorkoutSession Entity
+        deactivate Repo
+
+        Service -> ResDTO: 2.18. Instantiate response
+        activate ResDTO
+        ResDTO --> Service: 2.19. Return SessionFeedbackResponseDto
+        deactivate ResDTO
+
+        Service --> Controller: 2.20. Return SessionFeedbackResponseDto
+        Controller --> View: 2.21. HTTP 200 OK (Saved Feedback Record)
+        deactivate Controller
+
+        View -> View: 2.22. Update session state, transition button to "Update Feedback"
+and set session card highlight to Emerald Green ("Reviewed ✓")
+        View --> Trainer: 2.23. Display success notification toast
+        deactivate View
+    end
+    deactivate Service
+end
+
+@enduml
