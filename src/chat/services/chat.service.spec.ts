@@ -143,6 +143,15 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('phải ném BadRequestException nếu partnerId bị thiếu hoặc rỗng', async () => {
+      await expect(
+        service.sendMessage(mockCustomerId, 'CUSTOMER', {
+          partnerId: '' as any,
+          content: 'Hello Coach',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('phải ném NotFoundException nếu người nhận không tồn tại', async () => {
       prisma.trainer.findUnique.mockResolvedValueOnce(null);
 

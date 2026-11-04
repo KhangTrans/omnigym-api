@@ -283,7 +283,7 @@ export class ChatService {
     userId: string,
     role: string,
     partnerId: string,
-    limit = 50,
+    limit = 100,
   ) {
     const normalizedRole = role?.toUpperCase();
     let cusId: string;
@@ -351,15 +351,18 @@ export class ChatService {
       data: { isRead: true },
     });
 
-    // Truy vấn lịch sử tin nhắn
+    // Truy vấn lịch sử tin nhắn: Lấy các tin nhắn mới nhất (tối đa limit tin)
     const rawMessages = await this.prisma.message.findMany({
       where: {
         cus_id: cusId,
         trn_id: trnId,
       },
-      orderBy: { sentAt: 'asc' },
+      orderBy: { sentAt: 'desc' },
       take: limit,
     });
+
+    // Đảo ngược danh sách để hiển thị theo thứ tự thời gian tăng dần (cũ ở trên, mới nhất ở dưới cùng)
+    rawMessages.reverse();
 
     const messages: FormattedMessage[] = rawMessages.map((msg) => ({
       id: msg.id,
@@ -399,6 +402,10 @@ export class ChatService {
       throw new BadRequestException(
         'Message content or attachment cannot be empty.',
       );
+    }
+
+    if (!dto.partnerId) {
+      throw new BadRequestException('Recipient partnerId is required.');
     }
 
     let cusId: string;

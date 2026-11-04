@@ -86,7 +86,7 @@ export class ChatController {
       user.sub,
       user.role,
       partnerId,
-      limit ? Number(limit) : 50,
+      limit ? Number(limit) : 100,
     );
   }
 
