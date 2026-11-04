@@ -1,0 +1,217 @@
+@startuml uc_47_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+hide circle
+
+' --- NEXT.JS CLIENT PAGES & COMPONENTS ---
+class SessionDetailModal {
+    session: PersonalSessionItem
+    isStartingLive: boolean
+    handleStartLive(): Promise<void>
+    onClose(): void
+}
+
+class TrainerLiveSession {
+    id: string
+    sessionData: LiveSessionData
+    elapsedSeconds: number
+    activeExerciseIndex: number
+    setsMap: Record<string, SetRow[]>
+    handleToggleTimer(): Promise<void>
+    handleStartLive(): Promise<void>
+}
+
+class ClientWorkoutsPage {
+    activeLiveSession: LiveSessionData
+    liveElapsedSeconds: number
+    handleViewModeChange(mode: string): void
+}
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    _workoutPlansService: WorkoutPlansService
+    +startLiveWorkoutSession(trainerId: string, sessionId: string): Promise<StartLiveSessionResponseDto>
+    +getLiveSessionStatus(userId: string, sessionId: string): Promise<LiveSessionStatusResponseDto>
+    +pauseResumeLiveTimer(trainerId: string, sessionId: string): Promise<LiveSessionStatusResponseDto>
+    +getCustomerActiveLiveSession(customerId: string): Promise<object>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    _prisma: PrismaService
+    _redisService: RedisService
+    +startLiveWorkoutSession(sessionId: string, userId: string): Promise<StartLiveSessionResponseDto>
+    +getLiveSessionStatus(sessionId: string, userId: string): Promise<LiveSessionStatusResponseDto>
+    +pauseResumeLiveTimer(sessionId: string, userId: string): Promise<LiveSessionStatusResponseDto>
+    +getCustomerActiveLiveSession(userId: string): Promise<LiveSessionStatusResponseDto | null>
+    -calculateElapsedSeconds(startedAt: string, totalPausedDuration: number, isPaused: boolean, pausedAt: string): number
+    -extractExercisesFromSession(session: any): LiveSessionExerciseItemDto[]
+}
+
+class RedisService <<Service>> {
+    -client: Redis
+    -memoryStore: Map<string, any>
+    +get<T>(key: string): Promise<T | null>
+    +set(key: string, value: any, ttlSeconds?: number): Promise<boolean>
+    +del(key: string): Promise<boolean>
+    +exists(key: string): Promise<boolean>
+}
+
+class PrismaService <<Service>> {
+    +workoutSession: any
+    +trainer: any
+    +customer: any
+    +workoutPlan: any
+    +workout_plan_details: any
+    +customer_packages: any
+    +$transaction(cb: Function): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class StartLiveSessionResponseDto <<DTO>> {
+    +sessionId: string
+    +trainerId: string
+    +trainerName: string
+    +customerId: string
+    +customerName: string
+    +customerAvatarUrl?: string
+    +planId?: string
+    +planName: string
+    +startedAt: string
+    +isPaused: boolean
+    +isRunning: boolean
+    +elapsedSeconds: number
+    +exercises: LiveSessionExerciseItemDto[]
+    +status: string
+}
+
+class LiveSessionStatusResponseDto <<DTO>> {
+    +sessionId: string
+    +isLive: boolean
+    +status: string
+    +trainerId: string
+    +trainerName: string
+    +customerId: string
+    +customerName: string
+    +customerAvatarUrl?: string
+    +planId?: string
+    +planName: string
+    +startedAt?: string
+    +isPaused: boolean
+    +isRunning: boolean
+    +elapsedSeconds: number
+    +exercises: LiveSessionExerciseItemDto[]
+}
+
+class LiveSessionExerciseItemDto <<DTO>> {
+    +pldId: string
+    +exerciseId: string
+    +exerciseName: string
+    +muscleGroup: string
+    +equipment?: string
+    +level?: string
+    +videoUrl?: string
+    +instruction?: string
+    +targetSets: number
+    +targetReps: string
+    +targetWeightKg: number
+    +restSeconds: number
+    +setDetails?: any
+}
+
+' --- DATABASE PRISMA ENTITIES ---
+class WorkoutSession <<Entity>> {
+    +sess_id: string
+    +cpkg_id: string
+    +trn_id: string
+    +cus_id: string
+    +plan_id?: string
+    +startTime: DateTime
+    +endTime: DateTime
+    +status: session_status_enum
+    +completed_at?: DateTime
+    +verify_method?: string
+}
+
+class Trainer <<Entity>> {
+    +id: string
+    +fullName: string
+    +specialization?: string
+}
+
+class Customer <<Entity>> {
+    +id: string
+    +fullName: string
+    +customerCode: string
+}
+
+class WorkoutPlan <<Entity>> {
+    +id: string
+    +plan_name: string
+    +goal: string
+    +durationWeeks: number
+    +status: string
+}
+
+class workout_plan_details <<Entity>> {
+    +pld_id: string
+    +plan_id: string
+    +day_of_week: number
+    +ex_id: string
+    +target_sets: number
+    +target_reps: string
+    +target_weight_kg?: Decimal
+    +rest_seconds?: number
+}
+
+class Exercise <<Entity>> {
+    +id: string
+    +name: string
+    +muscle_group: string
+    +equipment?: string
+    +videoUrl?: string
+    +instruction?: string
+}
+
+class customer_packages <<Entity>> {
+    +cpkg_id: string
+    +cus_id: string
+    +pkg_id: string
+    +remaining_sessions: number
+    +total_sessions: number
+    +status: string
+}
+
+enum session_status_enum {
+    SCHEDULED
+    COMPLETED
+    RESCHEDULED
+    CANCELLED
+}
+
+' --- RELATIONSHIPS ---
+SessionDetailModal ..> WorkoutPlansController : HTTP POST start-live
+TrainerLiveSession ..> WorkoutPlansController : HTTP GET/POST live-status, pause-timer
+ClientWorkoutsPage ..> WorkoutPlansController : HTTP GET active-live-session
+
+WorkoutPlansController --> WorkoutPlansService : delegates to
+WorkoutPlansService --> PrismaService : queries DB
+WorkoutPlansService --> RedisService : manages live cache & lock
+WorkoutPlansService ..> StartLiveSessionResponseDto : returns
+WorkoutPlansService ..> LiveSessionStatusResponseDto : returns
+StartLiveSessionResponseDto *-- LiveSessionExerciseItemDto : contains
+LiveSessionStatusResponseDto *-- LiveSessionExerciseItemDto : contains
+
+WorkoutSession --> session_status_enum : status
+WorkoutSession --> Trainer : assigned trainer
+WorkoutSession --> Customer : student
+WorkoutSession --> WorkoutPlan : follows
+WorkoutSession --> customer_packages : package balance
+WorkoutPlan *-- workout_plan_details : details
+workout_plan_details --> Exercise : targets
+
+@enduml

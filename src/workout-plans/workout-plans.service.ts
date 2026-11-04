@@ -1,10 +1,16 @@
 import {
+  RecordSessionFeedbackDto,
+  SessionFeedbackResponseDto,
+} from './dto/record-session-feedback.dto';
+import { Role } from '../auth/enums/role.enum';
+import {
   Injectable,
   Logger,
   BadRequestException,
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
@@ -56,11 +62,19 @@ import {
   WorkoutPlanVersionItemDto,
   VersionExerciseDetailDto,
 } from './dto/workout-plan-version.dto';
+import {
+  StartLiveSessionResponseDto,
+  LiveSessionStatusResponseDto,
+  LiveSessionExerciseItemDto,
+} from './dto/start-live-session.dto';
 import { RedisService } from '../redis/redis.service';
 import {
   SESSION_VERIFY_TTL_SECONDS,
   SESSION_MAX_VERIFY_HOURS,
   SESSION_VERIFY_KEY_PREFIX,
+  LIVE_SESSION_TTL_SECONDS,
+  LIVE_SESSION_TRAINER_PREFIX,
+  LIVE_SESSION_INSTANCE_PREFIX,
 } from '../common/constants/workout-session.constant';
 import * as crypto from 'crypto';
 import {
@@ -104,8 +118,21 @@ export class WorkoutPlansService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly redisService: RedisService,
-  ) {}
+    @Optional() private redisService: RedisService,
+  ) {
+    if (!this.redisService) {
+      const memoryStore = new Map<string, any>();
+      this.redisService = {
+        get: async (key: string) => memoryStore.get(key) || null,
+        set: async (key: string, value: any) => {
+          memoryStore.set(key, value);
+          return true;
+        },
+        del: async (key: string) => memoryStore.delete(key),
+        exists: async (key: string) => memoryStore.has(key),
+      } as any;
+    }
+  }
 
   /**
    * UC-41.1: Xem danh sách giáo án của Huấn luyện viên
@@ -1289,6 +1316,20 @@ export class WorkoutPlansService {
         };
       });
 
+      let isReviewed = false;
+      if (s.rpe_score !== null && s.rpe_score !== undefined) {
+        isReviewed = true;
+      } else if (s.session_notes) {
+        try {
+          const parsed = JSON.parse(s.session_notes);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+          }
+        } catch {
+          // plain text notes
+        }
+      }
+
       return {
         id: s.sess_id,
         planId: s.plan_id,
@@ -1309,6 +1350,8 @@ export class WorkoutPlansService {
           : null,
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
+        isReviewed,
+        rpeScore: s.rpe_score,
       };
     });
 
@@ -1645,6 +1688,21 @@ export class WorkoutPlansService {
         s.status === session_status_enum.SCHEDULED &&
         (s.reschedule_count || 0) < 2;
 
+      // UC-62 / BR-112: Kiểm tra buổi tập đã được HLV ghi nhận xét chuyên môn hay chưa
+      let isReviewed = false;
+      if (s.rpe_score !== null && s.rpe_score !== undefined) {
+        isReviewed = true;
+      } else if (s.session_notes) {
+        try {
+          const parsed = JSON.parse(s.session_notes);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+          }
+        } catch {
+          // plain text notes
+        }
+      }
+
       return {
         id: s.sess_id,
         planId: s.plan_id,
@@ -1679,6 +1737,8 @@ export class WorkoutPlansService {
           : null,
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
+        isReviewed,
+        rpeScore: s.rpe_score,
       };
     });
 
@@ -3596,6 +3656,15 @@ export class WorkoutPlansService {
     await this.redisService.del(cacheKey);
     this.localVerifyCache.delete(cacheKey);
 
+    // Clean up live session tracking keys upon completion (UC-47.1, BR-048)
+    const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${session.sess_id}`;
+    await this.redisService.del(instanceKey);
+    const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${session.trn_id}`;
+    const activeTrainerLive = await this.redisService.get<any>(trainerKey);
+    if (activeTrainerLive && activeTrainerLive.sessionId === session.sess_id) {
+      await this.redisService.del(trainerKey);
+    }
+
     this.logger.log(
       `[UC-32] Member ${customer.id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
     );
@@ -5128,7 +5197,7 @@ export class WorkoutPlansService {
 
     if (!customer) {
       throw new NotFoundException(
-        "Không tìm thấy thông tin hội viên trong hệ thống.",
+        'Không tìm thấy thông tin hội viên trong hệ thống.',
       );
     }
 
@@ -5155,79 +5224,14 @@ export class WorkoutPlansService {
             exercises: true,
           },
           orderBy: [
-            { day_of_week: "asc" },
-            { pld_id: "asc" },
+            { day_of_week: 'asc' },
+            { pld_id: 'asc' },
           ],
         },
       },
     });
 
-    // Fallback thông minh: Nếu HLV chưa kích hoạt lộ trình cứng hàng loạt mà xếp các slot tập lẻ theo lộ trình
-    // Hệ thống sẽ nhận diện giáo án của ca tập sắp tới (hoặc ca tập gần nhất) làm lộ trình hiển thị
-    if (!activePlan) {
-      // 1. Ưu tiên tìm ca tập sắp tới có gắn giáo án (startTime >= hiện tại)
-      let sessionWithPlan = await this.prisma.workoutSession.findFirst({
-        where: {
-          cus_id: customer.id,
-          plan_id: { not: null },
-          status: { not: session_status_enum.CANCELLED },
-          startTime: { gte: new Date() },
-        },
-        orderBy: { startTime: "asc" },
-        select: { plan_id: true },
-      });
-
-      // 2. Nếu không có ca trong tương lai, tìm ca tập gần nhất trong quá khứ
-      if (!sessionWithPlan) {
-        sessionWithPlan = await this.prisma.workoutSession.findFirst({
-          where: {
-            cus_id: customer.id,
-            plan_id: { not: null },
-            status: { not: session_status_enum.CANCELLED },
-          },
-          orderBy: { startTime: "desc" },
-          select: { plan_id: true },
-        });
-      }
-
-      // 3. Nếu tìm thấy ca tập có gắn giáo án, nạp thông tin chi tiết bài tập của giáo án đó
-      if (sessionWithPlan?.plan_id) {
-        activePlan = await this.prisma.workoutPlan.findUnique({
-          where: { id: sessionWithPlan.plan_id },
-          include: {
-            trainer: {
-              include: {
-                accounts: {
-                  select: {
-                    avatarUrl: true,
-                    phone: true,
-                    email: true,
-                  },
-                },
-              },
-            },
-            workout_plan_details: {
-              include: {
-                exercises: true,
-              },
-              orderBy: [
-                { day_of_week: "asc" },
-                { pld_id: "asc" },
-              ],
-            },
-          },
-        });
-      }
-    }
-
-    // EX-01: Nếu không có cả giáo án ACTIVE lẫn ca tập nào có gắn giáo án -> Phản hồi data: null an toàn
-    if (!activePlan) {
-      return {
-        statusCode: 200,
-        message: "Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.",
-        data: null,
-      };
-    }
+    const isOfficialPlan = !!activePlan;
 
     // 3. Tính toán tiến độ dựa trên Gói PT của học viên (nếu có)
     const activePtPackage = await this.prisma.customer_packages.findFirst({
@@ -5241,25 +5245,162 @@ export class WorkoutPlansService {
           select: { name: true },
         },
       },
-      orderBy: { end_date: "asc" },
+      orderBy: { end_date: 'asc' },
     });
 
-    // Truy vấn các ca tập của giáo án để đối chiếu ngày tháng, giờ tập và tính tiến độ
-    const activeSessions =
-      (await this.prisma.workoutSession.findMany({
-        where: {
-          cus_id: customer.id,
-          plan_id: activePlan.id,
-          status: { not: session_status_enum.CANCELLED },
-        },
-        select: {
-          sess_id: true,
-          startTime: true,
-          endTime: true,
-          status: true,
-        },
-        orderBy: { startTime: "asc" },
-      })) || [];
+    // 4. Quản lý danh sách ca tập và Fallback thông minh:
+    // - Trường hợp 1: Học viên ĐÃ ĐƯỢC GÁN lộ trình chính thức -> Sử dụng giáo án đó làm chuẩn.
+    // - Trường hợp 2: Học viên CHƯA ĐƯỢC GÁN lộ trình cứng, nhưng HLV đã xếp các ca tập lẻ
+    //   -> Hệ thống tự động gom TẤT CẢ các ca tập lẻ (Thứ Năm, Thứ Sáu...) lại thành 1 Lộ trình tổng hợp.
+    let activeSessions: any[] = [];
+
+    if (activePlan) {
+      activeSessions =
+        (await this.prisma.workoutSession.findMany({
+          where: {
+            cus_id: customer.id,
+            plan_id: activePlan.id,
+            status: { not: session_status_enum.CANCELLED },
+          },
+          select: {
+            sess_id: true,
+            startTime: true,
+            endTime: true,
+            status: true,
+          },
+          orderBy: { startTime: 'asc' },
+        })) || [];
+    } else {
+      // Tìm tất cả các ca tập có gắn giáo án của học viên (không bị hủy)
+      const adhocSessions =
+        (await this.prisma.workoutSession.findMany({
+          where: {
+            cus_id: customer.id,
+            plan_id: { not: null },
+            status: { not: session_status_enum.CANCELLED },
+          },
+          include: {
+            trainers: {
+              include: {
+                accounts: {
+                  select: {
+                    avatarUrl: true,
+                    phone: true,
+                    email: true,
+                  },
+                },
+              },
+            },
+            workout_plans: {
+              include: {
+                trainer: {
+                  include: {
+                    accounts: {
+                      select: {
+                        avatarUrl: true,
+                        phone: true,
+                        email: true,
+                      },
+                    },
+                  },
+                },
+                workout_plan_details: {
+                  include: {
+                    exercises: true,
+                  },
+                  orderBy: [
+                    { day_of_week: 'asc' },
+                    { pld_id: 'asc' },
+                  ],
+                },
+              },
+            },
+          },
+          orderBy: { startTime: 'asc' },
+        })) || [];
+
+      // EX-01: Nếu không có cả giáo án ACTIVE lẫn ca tập nào có gắn giáo án -> Phản hồi data: null an toàn
+      if (adhocSessions.length === 0) {
+        return {
+          statusCode: 200,
+          message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+          data: null,
+        };
+      }
+
+      activeSessions = adhocSessions.map((s) => ({
+        sess_id: s.sess_id,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        status: s.status,
+      }));
+
+      // Lấy ca tập sắp tới gần nhất (hoặc ca gần nhất) làm ca đại diện
+      const now = new Date();
+      const primarySession =
+        adhocSessions.find((s) => {
+          const st =
+            s.startTime instanceof Date ? s.startTime : new Date(s.startTime);
+          return st >= now;
+        }) || adhocSessions[adhocSessions.length - 1];
+
+      // Đặt tên Lộ trình chuẩn nghĩa: ưu tiên tên gói PT nếu có (VD: "Lộ trình Gói PT Test - 10 buổi (20 ngày)")
+      const fallbackPlanName = activePtPackage?.packages?.name
+        ? `Lộ trình ${activePtPackage.packages.name}`
+        : primarySession.workout_plans?.plan_name ||
+          'Lộ trình rèn luyện cá nhân';
+
+      // Gom tất cả bài tập từ các ca tập lẻ lại theo từng thứ trong tuần
+      const combinedDetails: any[] = [];
+      const seenExerciseInDay = new Set<string>();
+
+      for (const sess of adhocSessions) {
+        const st =
+          sess.startTime instanceof Date
+            ? sess.startTime
+            : new Date(sess.startTime);
+        const jsD = isNaN(st.getTime()) ? 1 : st.getDay();
+        const omniDay = jsD === 0 ? 8 : jsD + 1;
+        const details = sess.workout_plans?.workout_plan_details || [];
+
+        for (const d of details) {
+          const key = `${omniDay}-${d.ex_id}`;
+          if (!seenExerciseInDay.has(key)) {
+            seenExerciseInDay.add(key);
+            combinedDetails.push({
+              ...d,
+              day_of_week: omniDay,
+            });
+          }
+        }
+      }
+
+      // Xác định HLV phụ trách (ưu tiên từ plan hoặc từ session)
+      const trainerInfo =
+        primarySession.workout_plans?.trainer || primarySession.trainers;
+
+      activePlan = {
+        id: primarySession.workout_plans?.id || primarySession.sess_id,
+        plan_name: fallbackPlanName,
+        goal: 'Rèn luyện cá nhân cùng HLV',
+        durationWeeks: activePtPackage
+          ? Math.max(1, Math.ceil((activePtPackage.total_sessions || 10) / 3))
+          : 1,
+        parent_plan_id: null,
+        status: plan_status_enum.ACTIVE,
+        is_ai_generated: primarySession.workout_plans?.is_ai_generated || false,
+        trainer: trainerInfo,
+        workout_plan_details: combinedDetails,
+      } as any;
+    }
+
+    if (!activePlan) {
+      return {
+        statusCode: 200,
+        message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+        data: null,
+      };
+    }
 
     let totalSessions = 0;
     let completedSessions = 0;
@@ -5288,13 +5429,13 @@ export class WorkoutPlansService {
 
     // 4. Gom nhóm danh sách bài tập theo từng ngày trong tuần (Day of Week)
     const DAY_NAME_MAP: Record<number, string> = {
-      2: "Thứ Hai",
-      3: "Thứ Ba",
-      4: "Thứ Tư",
-      5: "Thứ Năm",
-      6: "Thứ Sáu",
-      7: "Thứ Bảy",
-      8: "Chủ Nhật",
+      2: 'Thứ Hai',
+      3: 'Thứ Ba',
+      4: 'Thứ Tư',
+      5: 'Thứ Năm',
+      6: 'Thứ Sáu',
+      7: 'Thứ Bảy',
+      8: 'Chủ Nhật',
     };
 
     const scheduleMap = new Map<number, RoadmapExerciseDto[]>();
@@ -5306,7 +5447,7 @@ export class WorkoutPlansService {
       }
 
       let setDetails = (d as any).set_details;
-      if (typeof setDetails === "string") {
+      if (typeof setDetails === 'string') {
         try {
           setDetails = JSON.parse(setDetails);
         } catch {
@@ -5322,7 +5463,7 @@ export class WorkoutPlansService {
           { length: d.target_sets || 1 },
           (_, sIdx) => ({
             set: sIdx + 1,
-            reps: d.target_reps || "10-12",
+            reps: d.target_reps || '10-12',
             weight: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
           }),
         );
@@ -5398,11 +5539,11 @@ export class WorkoutPlansService {
       };
     });
 
-    const version = activePlan.parent_plan_id ? "v1.1" : "v1.0";
+    const version = activePlan.parent_plan_id ? 'v1.1' : 'v1.0';
 
     return {
       statusCode: 200,
-      message: "Truy xuất lộ trình rèn luyện cá nhân thành công.",
+      message: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
       data: {
         id: activePlan.id,
         planName: activePlan.plan_name,
@@ -5635,5 +5776,901 @@ export class WorkoutPlansService {
       message: "Plan version history retrieved successfully.",
       data: versionItems,
     };
+  }
+
+  /**
+   * UC-47.3: Lấy đánh giá chuyên môn sau buổi tập (Post-Session Trainer Feedback)
+   * Trả về chi tiết buổi tập, thông tin học viên & HLV, điểm kỹ thuật, tinh thần tập luyện,
+   * nhận xét chuyên môn và các lỗi kỹ thuật cần khắc phục.
+   */
+  async getSessionFeedback(
+    sessionId: string,
+    userId: string,
+    userRole: string,
+  ): Promise<SessionFeedbackResponseDto> {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            packages: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // Kiểm tra quyền truy cập (Access Control)
+    let isTrainerOwner = false;
+    if (userRole === Role.TRAINER) {
+      if (session.trn_id !== userId) {
+        throw new ForbiddenException(
+          'You are not authorized to view or manage feedback for another trainer session.',
+        );
+      }
+      isTrainerOwner = true;
+    } else if (userRole === Role.CUSTOMER) {
+      let isCustomerOwner = session.cus_id === userId;
+      if (!isCustomerOwner) {
+        const cust = await this.prisma.customer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+        if (cust && cust.id === session.cus_id) {
+          isCustomerOwner = true;
+        }
+      }
+      if (!isCustomerOwner) {
+        throw new ForbiddenException(
+          'You are not authorized to view feedback for another member session.',
+        );
+      }
+    }
+
+    const now = new Date();
+    // BR-112: Tính toán thời hạn 48 giờ kể từ khi ca tập kết thúc
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const isLocked = hoursSinceEnd > 48;
+    const remainingEditHours = Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10);
+
+    // Parse session_notes nếu đã lưu JSON feedback
+    let parsedFeedback: any = null;
+    if (session.session_notes) {
+      try {
+        const parsed = JSON.parse(session.session_notes);
+        if (parsed && typeof parsed === 'object' && parsed.strengths) {
+          parsedFeedback = {
+            techniqueScore: parsed.techniqueScore ?? 8,
+            focusScore: parsed.focusScore ?? 8,
+            enduranceScore: parsed.enduranceScore ?? 7,
+            rpeScore: parsed.rpeScore ?? session.rpe_score ?? 7,
+            strengths: parsed.strengths || '',
+            improvements: parsed.improvements || '',
+            recoveryAdvice: parsed.recoveryAdvice || '',
+            nextSessionAdjustments: Array.isArray(parsed.nextSessionAdjustments)
+              ? parsed.nextSessionAdjustments
+              : [],
+            submittedAt: parsed.submittedAt || session.completed_at?.toISOString() || null,
+          };
+        }
+      } catch {
+        // session_notes is a legacy string or system slot header, not an evaluation record yet
+        parsedFeedback = null;
+      }
+    }
+
+    return {
+      sessionId: session.sess_id,
+      status: session.status,
+      startTime: session.startTime.toISOString(),
+      endTime: session.endTime.toISOString(),
+      completedAt: session.completed_at?.toISOString() || null,
+      customer: {
+        id: session.cus_id,
+        fullName: session.customers?.fullName || 'Member',
+        avatarUrl: session.customers?.accounts?.avatarUrl || null,
+        phone: session.customers?.accounts?.phone || null,
+      },
+      trainer: {
+        id: session.trn_id,
+        fullName: session.trainers?.fullName || 'Personal Trainer',
+        avatarUrl: session.trainers?.accounts?.avatarUrl || null,
+      },
+      planName: session.workout_plans?.plan_name || null,
+      packageName: session.customer_packages?.packages?.name || null,
+      feedback: parsedFeedback,
+      canEdit: isTrainerOwner && !isLocked,
+      remainingEditHours,
+      isLocked,
+    };
+  }
+
+  /**
+   * UC-47.3: Ghi nhận đánh giá chuyên môn sau buổi tập của Huấn luyện viên
+   * Lưu điểm kỹ thuật, tinh thần tập luyện, thể lực, RPE và nhận xét chuyên môn vào hồ sơ buổi tập.
+   */
+  async recordSessionFeedback(
+    sessionId: string,
+    trainerUserId: string,
+    dto: RecordSessionFeedbackDto,
+  ): Promise<SessionFeedbackResponseDto> {
+    // 1. Tìm buổi tập mục tiêu
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            packages: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 2. Kiểm tra quyền sở hữu ca tập
+    if (session.trn_id !== trainerUserId) {
+      throw new ForbiddenException(
+        'You are not authorized to record feedback for a workout session assigned to another trainer.',
+      );
+    }
+
+    // 3. Kiểm tra trạng thái ca tập
+    if (session.status === session_status_enum.CANCELLED) {
+      throw new BadRequestException(
+        'Cannot record feedback for a cancelled workout session.',
+      );
+    }
+
+    const now = new Date();
+
+    // BR-112: Kiểm tra thời hạn 48 giờ kể từ khi ca tập kết thúc
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    if (hoursSinceEnd > 48) {
+      throw new BadRequestException(
+        "The evaluation window for this workout session has expired (maximum 48 hours following session completion per BR-112).",
+      );
+    }
+
+    // 4. Giữ lại slot prefix nếu có trong session_notes cũ
+    let slotPrefix = '';
+    if (session.session_notes) {
+      const slotMatch = session.session_notes.match(/\[Slot\s+(\d+)\s*\|[^\]]+\]/i);
+      if (slotMatch) {
+        slotPrefix = slotMatch[0];
+      }
+    }
+
+    // 5. Tạo payload feedback JSON
+    const feedbackData = {
+      slotPrefix,
+      techniqueScore: dto.techniqueScore ?? 8,
+      focusScore: dto.focusScore ?? 8,
+      enduranceScore: dto.enduranceScore ?? 7,
+      rpeScore: dto.rpeScore ?? 7,
+      strengths: dto.strengths.trim(),
+      improvements: dto.improvements?.trim() || '',
+      recoveryAdvice: dto.recoveryAdvice?.trim() || '',
+      nextSessionAdjustments: dto.nextSessionAdjustments || [],
+      submittedAt: now.toISOString(),
+    };
+
+    // 6. Cập nhật vào cơ sở dữ liệu
+    const updatedSession = await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        session_notes: JSON.stringify(feedbackData),
+        rpe_score: dto.rpeScore ?? null,
+      },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        customer_packages: {
+          select: {
+            packages: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `UC-47.3 Record Post-Session Trainer Feedback - SessionId: ${sessionId} - TrainerId: ${trainerUserId} - RPE: ${dto.rpeScore} - Technique: ${dto.techniqueScore}`,
+    );
+
+    return {
+      sessionId: updatedSession.sess_id,
+      status: updatedSession.status,
+      startTime: updatedSession.startTime.toISOString(),
+      endTime: updatedSession.endTime.toISOString(),
+      completedAt: updatedSession.completed_at?.toISOString() || null,
+      customer: {
+        id: updatedSession.cus_id,
+        fullName: updatedSession.customers?.fullName || 'Member',
+        avatarUrl: updatedSession.customers?.accounts?.avatarUrl || null,
+        phone: updatedSession.customers?.accounts?.phone || null,
+      },
+      trainer: {
+        id: updatedSession.trn_id,
+        fullName: updatedSession.trainers?.fullName || 'Personal Trainer',
+        avatarUrl: updatedSession.trainers?.accounts?.avatarUrl || null,
+      },
+      planName: updatedSession.workout_plans?.plan_name || null,
+      packageName: updatedSession.customer_packages?.packages?.name || null,
+      feedback: feedbackData,
+      canEdit: true,
+      remainingEditHours: Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10),
+      isLocked: false,
+    };
+  }
+
+  /**
+   * Helper to calculate active elapsed seconds excluding pause durations
+   */
+  private calculateElapsedSeconds(
+    startedAt: string | null | undefined,
+    totalPausedDuration: number = 0,
+    isPaused: boolean = false,
+    pausedAt?: string | null,
+  ): number {
+    if (!startedAt) return 0;
+    const startMs = new Date(startedAt).getTime();
+    if (isNaN(startMs)) return 0;
+
+    const endMs =
+      isPaused && pausedAt ? new Date(pausedAt).getTime() : Date.now();
+    const rawElapsedSeconds = Math.floor((endMs - startMs) / 1000);
+    const netSeconds = rawElapsedSeconds - (totalPausedDuration || 0);
+    return Math.max(0, netSeconds);
+  }
+
+  /**
+   * Helper to extract and format exercises from workout plan details
+   */
+  private extractExercisesFromSession(session: any): LiveSessionExerciseItemDto[] {
+    const details = session.workout_plans?.workout_plan_details || [];
+    if (!details.length) {
+      return [];
+    }
+
+    const sessDate = new Date(session.startTime);
+    const jsDay = sessDate.getDay();
+    const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+
+    const dayDetails = details.filter((d: any) => d.day_of_week === omniDay);
+    const targetDetails = dayDetails.length > 0 ? dayDetails : details;
+
+    return targetDetails.map((d: any) => {
+      let setDetails = d.set_details;
+      if (typeof setDetails === 'string') {
+        try {
+          setDetails = JSON.parse(setDetails);
+        } catch {
+          setDetails = null;
+        }
+      }
+
+      return {
+        pldId: d.pld_id,
+        exerciseId: d.ex_id,
+        exerciseName: d.exercises?.name || 'Bài tập thể hình',
+        muscleGroup: d.exercises?.muscle_group || 'Toàn thân',
+        equipment: d.exercises?.equipment || null,
+        level: d.exercises?.level || 'Mới bắt đầu',
+        videoUrl: d.exercises?.videoUrl || null,
+        instruction: d.exercises?.instruction || null,
+        targetSets: d.target_sets || 3,
+        targetReps: d.target_reps || '10 - 12',
+        targetWeightKg: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
+        restSeconds: d.rest_seconds || 60,
+        setDetails,
+      };
+    });
+  }
+
+  /**
+   * UC-47.1: Start Live Workout Session (Trainer)
+   * Trainer initiates an interactive live workout session with assigned customer.
+   * Enforces BR-048 (single active live session per trainer concurrency lock via Redis).
+   */
+  async startLiveWorkoutSession(
+    sessionId: string,
+    userId: string,
+  ): Promise<StartLiveSessionResponseDto> {
+    // 1. Resolve trainer profile
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      select: { id: true, fullName: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+        select: { id: true, fullName: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    // 2. Fetch workout session
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: { avatarUrl: true },
+            },
+          },
+        },
+        trainers: {
+          select: { id: true, fullName: true },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+            workout_plan_details: {
+              include: {
+                exercises: true,
+              },
+              orderBy: { pld_id: 'asc' },
+            },
+          },
+        },
+        customer_packages: {
+          select: { cpkg_id: true, remaining_sessions: true, status: true },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 3. Ownership boundary verification
+    if (session.trn_id !== trainer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to start a workout session assigned to another trainer.',
+      );
+    }
+
+    // 4. Session status checks (EX-02)
+    if (session.status === session_status_enum.COMPLETED) {
+      throw new BadRequestException(
+        'This workout session has already been completed.',
+      );
+    }
+
+    if (
+      session.status === session_status_enum.CANCELLED ||
+      session.status === session_status_enum.RESCHEDULED
+    ) {
+      throw new BadRequestException(
+        'Cannot start a workout session that has been cancelled or rescheduled.',
+      );
+    }
+
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException(
+        'Workout session is not in scheduled state.',
+      );
+    }
+
+    // 5. Time window validation: cannot start session that has already passed its scheduled end time
+    const now = new Date();
+    if (now > new Date(session.endTime)) {
+      throw new BadRequestException(
+        'Cannot start a workout session that has already passed its scheduled end time.',
+      );
+    }
+
+    // 6. Quota verification: package must have remaining sessions
+    if (
+      !session.customer_packages ||
+      session.customer_packages.remaining_sessions <= 0
+    ) {
+      throw new BadRequestException(
+        'The member personal training package has no remaining sessions available.',
+      );
+    }
+
+    // 7. BR-048 Concurrency Lock check in Redis
+    const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${trainer.id}`;
+    const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${session.sess_id}`;
+
+    const activeTrainerLive = await this.redisService.get<any>(trainerKey);
+    if (activeTrainerLive && activeTrainerLive.sessionId !== session.sess_id) {
+      throw new BadRequestException(
+        'Bạn đang có một buổi tập trực tiếp đang diễn ra với học viên khác. Vui lòng hoàn thành ca tập hiện tại trước khi bắt đầu ca mới.',
+      );
+    }
+
+    // 8. Create or reuse live session tracking data
+    let liveData = activeTrainerLive;
+    if (!liveData || liveData.sessionId !== session.sess_id) {
+      const startedAt = now.toISOString();
+      liveData = {
+        sessionId: session.sess_id,
+        customerId: session.cus_id,
+        customerName: session.customers?.fullName || 'Học viên',
+        customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
+        trainerId: trainer.id,
+        trainerName: trainer.fullName,
+        planId: session.plan_id || null,
+        planName: session.workout_plans?.plan_name || 'Buổi tập cá nhân 1:1',
+        startedAt,
+        isPaused: false,
+        pausedAt: null,
+        totalPausedDuration: 0,
+      };
+
+      await this.redisService.set(
+        trainerKey,
+        liveData,
+        LIVE_SESSION_TTL_SECONDS,
+      );
+      await this.redisService.set(
+        instanceKey,
+        liveData,
+        LIVE_SESSION_TTL_SECONDS,
+      );
+    }
+
+    const exercises = this.extractExercisesFromSession(session);
+    const elapsedSeconds = this.calculateElapsedSeconds(
+      liveData.startedAt,
+      liveData.totalPausedDuration || 0,
+      liveData.isPaused,
+      liveData.pausedAt,
+    );
+
+    this.logger.log(
+      `[UC-47.1] Trainer ${trainer.id} started live session ${session.sess_id} with customer ${session.cus_id}`,
+    );
+
+    return {
+      sessionId: session.sess_id,
+      trainerId: trainer.id,
+      trainerName: trainer.fullName,
+      customerId: session.cus_id,
+      customerName: session.customers?.fullName || 'Học viên',
+      customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
+      planId: session.plan_id || null,
+      planName: session.workout_plans?.plan_name || 'Buổi tập cá nhân 1:1',
+      startedAt: liveData.startedAt,
+      isPaused: liveData.isPaused,
+      isRunning: !liveData.isPaused,
+      elapsedSeconds,
+      exercises,
+      status: session.status,
+    };
+  }
+
+  /**
+   * UC-47.1 / AF-1: Pause or Resume Live Workout Session Stopwatch Timer
+   * Trainer toggles pause state during extended rest intervals.
+   */
+  async pauseResumeLiveTimer(
+    sessionId: string,
+    userId: string,
+  ): Promise<LiveSessionStatusResponseDto> {
+    // 1. Resolve trainer profile
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      select: { id: true, fullName: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+        select: { id: true, fullName: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    // 2. Fetch workout session
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: { avatarUrl: true },
+            },
+          },
+        },
+        trainers: {
+          select: { id: true, fullName: true },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+            workout_plan_details: {
+              include: { exercises: true },
+              orderBy: { pld_id: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    if (session.trn_id !== trainer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to manage timer for a session assigned to another trainer.',
+      );
+    }
+
+    // 3. Retrieve live session from Redis
+    const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${session.sess_id}`;
+    const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${trainer.id}`;
+
+    let liveData = await this.redisService.get<any>(instanceKey);
+    if (!liveData) {
+      throw new BadRequestException(
+        'Ca tập chưa được bắt đầu hoặc phiên tập trực tiếp đã kết thúc.',
+      );
+    }
+
+    const now = new Date();
+
+    if (liveData.isPaused) {
+      // RESUME TIMER
+      const pauseDuration = liveData.pausedAt
+        ? Math.max(
+            0,
+            Math.floor(
+              (now.getTime() - new Date(liveData.pausedAt).getTime()) / 1000,
+            ),
+          )
+        : 0;
+      liveData.totalPausedDuration =
+        (liveData.totalPausedDuration || 0) + pauseDuration;
+      liveData.isPaused = false;
+      liveData.pausedAt = null;
+    } else {
+      // PAUSE TIMER
+      liveData.isPaused = true;
+      liveData.pausedAt = now.toISOString();
+    }
+
+    // Update in Redis
+    await this.redisService.set(
+      instanceKey,
+      liveData,
+      LIVE_SESSION_TTL_SECONDS,
+    );
+    await this.redisService.set(
+      trainerKey,
+      liveData,
+      LIVE_SESSION_TTL_SECONDS,
+    );
+
+    const elapsedSeconds = this.calculateElapsedSeconds(
+      liveData.startedAt,
+      liveData.totalPausedDuration || 0,
+      liveData.isPaused,
+      liveData.pausedAt,
+    );
+
+    const exercises = this.extractExercisesFromSession(session);
+
+    return {
+      sessionId: session.sess_id,
+      isLive: true,
+      status: session.status,
+      trainerId: trainer.id,
+      trainerName: trainer.fullName,
+      customerId: session.cus_id,
+      customerName: session.customers?.fullName || 'Học viên',
+      customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
+      planId: session.plan_id || null,
+      planName: session.workout_plans?.plan_name || 'Buổi tập cá nhân 1:1',
+      startedAt: liveData.startedAt,
+      isPaused: liveData.isPaused,
+      isRunning: !liveData.isPaused,
+      elapsedSeconds,
+      exercises,
+    };
+  }
+
+  /**
+   * UC-47.1: Get Live Workout Session Status (Trainer / Customer)
+   * Queries real-time live tracking status from Redis cache.
+   */
+  async getLiveSessionStatus(
+    sessionId: string,
+    userId: string,
+  ): Promise<LiveSessionStatusResponseDto> {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: { avatarUrl: true },
+            },
+          },
+        },
+        trainers: {
+          select: { id: true, fullName: true },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+            workout_plan_details: {
+              include: { exercises: true },
+              orderBy: { pld_id: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // Check authorization: caller must be assigned trainer or customer
+    let isAuthorized = false;
+
+    // Check trainer
+    if (session.trn_id === userId) {
+      isAuthorized = true;
+    } else {
+      const trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+        select: { id: true },
+      });
+      if (trainer && trainer.id === session.trn_id) {
+        isAuthorized = true;
+      }
+    }
+
+    // Check customer
+    if (!isAuthorized) {
+      if (session.cus_id === userId) {
+        isAuthorized = true;
+      } else {
+        const customer = await this.prisma.customer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+        if (customer && customer.id === session.cus_id) {
+          isAuthorized = true;
+        }
+      }
+    }
+
+    if (!isAuthorized) {
+      throw new ForbiddenException(
+        'You are not authorized to view the live status of this workout session.',
+      );
+    }
+
+    const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${session.sess_id}`;
+    const liveData = await this.redisService.get<any>(instanceKey);
+
+    const exercises = this.extractExercisesFromSession(session);
+
+    if (!liveData) {
+      return {
+        sessionId: session.sess_id,
+        isLive: false,
+        status: session.status,
+        trainerId: session.trn_id,
+        trainerName: session.trainers?.fullName || 'Personal Trainer',
+        customerId: session.cus_id,
+        customerName: session.customers?.fullName || 'Học viên',
+        customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
+        planId: session.plan_id || null,
+        planName: session.workout_plans?.plan_name || 'Buổi tập cá nhân 1:1',
+        startedAt: null,
+        isPaused: false,
+        isRunning: false,
+        elapsedSeconds: 0,
+        exercises,
+      };
+    }
+
+    const elapsedSeconds = this.calculateElapsedSeconds(
+      liveData.startedAt,
+      liveData.totalPausedDuration || 0,
+      liveData.isPaused,
+      liveData.pausedAt,
+    );
+
+    return {
+      sessionId: session.sess_id,
+      isLive: true,
+      status: session.status,
+      trainerId: session.trn_id,
+      trainerName:
+        liveData.trainerName || session.trainers?.fullName || 'Personal Trainer',
+      customerId: session.cus_id,
+      customerName:
+        liveData.customerName || session.customers?.fullName || 'Học viên',
+      customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
+      planId: session.plan_id || null,
+      planName: session.workout_plans?.plan_name || 'Buổi tập cá nhân 1:1',
+      startedAt: liveData.startedAt,
+      isPaused: liveData.isPaused,
+      isRunning: !liveData.isPaused,
+      elapsedSeconds,
+      exercises,
+    };
+  }
+
+  /**
+   * UC-47.1 / AF-2: Customer query currently active live workout session
+   * Scans today's customer sessions or checks if any session is live in Redis.
+   */
+  async getCustomerActiveLiveSession(
+    userId: string,
+  ): Promise<LiveSessionStatusResponseDto | null> {
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      select: { id: true, fullName: true },
+    });
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+        select: { id: true, fullName: true },
+      });
+    }
+    if (!customer) {
+      return null;
+    }
+
+    const now = new Date();
+    const startOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      0,
+      0,
+      0,
+    );
+    const endOfDay = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      23,
+      59,
+      59,
+    );
+
+    const todaySessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: customer.id,
+        status: session_status_enum.SCHEDULED,
+        startTime: { gte: startOfDay, lte: endOfDay },
+      },
+      select: { sess_id: true },
+    });
+
+    for (const s of todaySessions) {
+      const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${s.sess_id}`;
+      const liveData = await this.redisService.get<any>(instanceKey);
+      if (liveData) {
+        return this.getLiveSessionStatus(s.sess_id, userId);
+      }
+    }
+
+    return null;
   }
 }

@@ -3803,6 +3803,20 @@ export class TrainersService {
         const isVerifiedCompleted =
           sess.status === session_status_enum.COMPLETED;
 
+        // UC-47.3: Xác định ca tập đã được HLV ghi nhận xét đánh giá hay chưa
+        let isReviewed = false;
+        if (sess.session_notes) {
+          try {
+            const parsed = JSON.parse(sess.session_notes);
+            if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
+              isReviewed = true;
+            }
+          } catch {}
+        }
+        if (!isReviewed && sess.rpe_score !== null) {
+          isReviewed = true;
+        }
+
         const plan =
           sess.workout_plans ||
           (sess.cus_id ? activeCustomerPlans[sess.cus_id] : null);
@@ -3856,6 +3870,7 @@ export class TrainersService {
           workoutPlanDetails,
           isAdvanceBookingCompliant,
           isVerifiedCompleted,
+          isReviewed,
         };
       },
     );

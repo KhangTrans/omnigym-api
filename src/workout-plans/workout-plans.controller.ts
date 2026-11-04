@@ -1,3 +1,7 @@
+﻿import {
+  RecordSessionFeedbackDto,
+  SessionFeedbackResponseDto,
+} from './dto/record-session-feedback.dto';
 import {
   Controller,
   Get,
@@ -43,6 +47,10 @@ import {
   VerifySessionCompletionDto,
   VerifySessionCompletionResponseDto,
 } from './dto/verify-session-completion.dto';
+import {
+  StartLiveSessionResponseDto,
+  LiveSessionStatusResponseDto,
+} from './dto/start-live-session.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
@@ -956,6 +964,237 @@ export class WorkoutPlansController {
       sessionId,
       userId,
     );
+  }
+
+
+  /**
+   * UC-47.3: Get Post-Session Trainer Feedback
+   * Retrieves professional feedback, ratings, and BR-036 editable status for a workout session.
+   */
+  @Get('sessions/:sessionId/feedback')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.CUSTOMER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get post-session trainer feedback (UC-47.3 / BR-036)',
+    description:
+      'Retrieves professional trainer feedback, form correction notes, RPE rating, and BR-036 24h edit window status for a session.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Post-session feedback details retrieved successfully.',
+    type: SessionFeedbackResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Not authorized to view feedback for this session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session not found.',
+  })
+  async getSessionFeedback(
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('role') role: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<SessionFeedbackResponseDto> {
+    return this.workoutPlansService.getSessionFeedback(
+      sessionId,
+      userId,
+      role,
+    );
+  }
+
+  /**
+   * UC-47.3: Record Post-Session Trainer Feedback
+   * Trainer records professional feedback, exercise form corrections, engagement ratings, and homework.
+   * Strictly enforces BR-036 (must be within 24 hours of session completion).
+   */
+  @Post('sessions/:sessionId/feedback')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Record post-session trainer feedback (UC-47.3 / BR-036)',
+    description:
+      'Records professional feedback, technique score, focus score, endurance score, RPE, and homework into student session history within 24 hours (BR-036).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Post-session feedback recorded successfully.',
+    type: SessionFeedbackResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid feedback data or cancelled workout session.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized for this session or BR-036 24-hour edit window has expired.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async recordSessionFeedback(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: RecordSessionFeedbackDto,
+  ): Promise<SessionFeedbackResponseDto> {
+    return this.workoutPlansService.recordSessionFeedback(
+      sessionId,
+      trainerId,
+      dto,
+    );
+  }
+
+  /**
+   * UC-47.1: Start Live Workout Session (Trainer)
+   * Trainer initiates an interactive live workout session.
+   * Enforces BR-048 (single active live session per trainer concurrency lock via Redis).
+   */
+  @Post('sessions/:sessionId/start-live')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Start live workout session (UC-47.1 / BR-048)',
+    description:
+      'Trainer initiates an interactive live workout session with an assigned customer. Enforces BR-048 concurrency lock ensuring PT only has at most 1 active live session.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Live workout session started successfully.',
+    type: StartLiveSessionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Concurrent active session detected (EX-01), invalid session status (EX-02), or exhausted package quota.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized to start a workout session assigned to another trainer.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async startLiveWorkoutSession(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<StartLiveSessionResponseDto> {
+    return this.workoutPlansService.startLiveWorkoutSession(
+      sessionId,
+      trainerId,
+    );
+  }
+
+  /**
+   * UC-47.1: Get Live Workout Session Status
+   * Queries real-time status of live session, stopwatch timer, and exercises.
+   */
+  @Get('sessions/:sessionId/live-status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get live workout session status (UC-47.1 / BR-048)',
+    description:
+      'Allows both Trainer and Customer to query real-time live tracker state, resilient elapsed seconds, and exercise details.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Live session status retrieved successfully.',
+    type: LiveSessionStatusResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized to view live status of this workout session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session not found.',
+  })
+  async getLiveSessionStatus(
+    @CurrentUser('sub') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<LiveSessionStatusResponseDto> {
+    return this.workoutPlansService.getLiveSessionStatus(sessionId, userId);
+  }
+
+  /**
+   * UC-47.1 / AF-1: Pause or Resume Live Workout Stopwatch Timer
+   * Trainer toggles pause / resume state during customer rest intervals.
+   */
+  @Post('sessions/:sessionId/pause-timer')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Pause or resume live stopwatch timer (UC-47.1 / AF-1)',
+    description:
+      'Toggles pause/resume state of the live workout timer without timer drift.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Stopwatch timer state toggled successfully.',
+    type: LiveSessionStatusResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Session is not currently active in live mode.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Not authorized to manage timer for another trainer\'s session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async pauseResumeLiveTimer(
+    @CurrentUser('sub') trainerId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<LiveSessionStatusResponseDto> {
+    return this.workoutPlansService.pauseResumeLiveTimer(
+      sessionId,
+      trainerId,
+    );
+  }
+
+  /**
+   * UC-47.1 / AF-2: Customer Check Current Active Live Session
+   */
+  @Get('customer/active-live-session')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Check customer active live session (UC-47.1 / AF-2)',
+    description:
+      'Allows customer to detect if any of their scheduled sessions today is currently live with their trainer.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Active live session returned if one exists, otherwise null.',
+  })
+  async getCustomerActiveLiveSession(
+    @CurrentUser('sub') customerId: string,
+  ): Promise<{ data: LiveSessionStatusResponseDto | null }> {
+    const session =
+      await this.workoutPlansService.getCustomerActiveLiveSession(customerId);
+    return { data: session };
   }
 
   /**

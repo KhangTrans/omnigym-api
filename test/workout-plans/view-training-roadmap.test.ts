@@ -323,31 +323,94 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
       expect(result.data).toBeNull();
     });
 
-    it('Fallback thông minh: Tự động hiển thị giáo án từ ca tập lẻ khi chưa kích hoạt lộ trình cứng', async () => {
+    it('Fallback thông minh: Tự động gom nhiều ca tập lẻ (Thứ Năm, Thứ Sáu...) thành 1 lộ trình hoàn chỉnh', async () => {
       prisma.customer.findUnique.mockResolvedValue(mockCustomerA);
       // Giả lập chưa có plan ACTIVE cố định
       prisma.workoutPlan.findFirst.mockResolvedValue(null);
-      // Giả lập có ca tập sắp tới gắn planId
-      prisma.workoutSession.findFirst.mockResolvedValue({
-        sess_id: 'sess-123',
-        plan_id: mockActivePlanA.id,
-      });
-      prisma.workoutPlan.findUnique.mockResolvedValue(mockActivePlanA);
+      // Giả lập có 2 ca tập lẻ gắn 2 plan khác nhau (Thứ Năm: Chest & Triceps, Thứ Sáu: Back & Biceps)
+      const thursdayDate = new Date('2026-11-05T09:00:00');
+      const fridayDate = new Date('2026-11-06T09:00:00');
+      prisma.workoutSession.findMany.mockResolvedValue([
+        {
+          sess_id: 'sess-thursday',
+          plan_id: 'plan-chest',
+          startTime: thursdayDate,
+          endTime: new Date('2026-11-05T10:30:00'),
+          status: session_status_enum.SCHEDULED,
+          workout_plans: {
+            id: 'plan-chest',
+            plan_name: 'Chest & Triceps',
+            trainer: mockTrainer,
+            workout_plan_details: [
+              {
+                pld_id: 'pld-thursday',
+                day_of_week: 5,
+                ex_id: mockExercise1.id,
+                target_sets: 3,
+                target_reps: '12',
+                target_weight_kg: 30,
+                rest_seconds: 180,
+                exercises: mockExercise1,
+              },
+            ],
+          },
+        },
+        {
+          sess_id: 'sess-friday',
+          plan_id: 'plan-back',
+          startTime: fridayDate,
+          endTime: new Date('2026-11-06T10:30:00'),
+          status: session_status_enum.SCHEDULED,
+          workout_plans: {
+            id: 'plan-back',
+            plan_name: 'Back & Biceps',
+            trainer: mockTrainer,
+            workout_plan_details: [
+              {
+                pld_id: 'pld-friday',
+                day_of_week: 6,
+                ex_id: mockExercise2.id,
+                target_sets: 3,
+                target_reps: '12',
+                target_weight_kg: 40,
+                rest_seconds: 120,
+                exercises: mockExercise2,
+              },
+            ],
+          },
+        },
+      ]);
       prisma.customer_packages.findFirst.mockResolvedValue({
-        total_sessions: 20,
-        remaining_sessions: 19,
-        packages: { name: 'Gói PT 20 Buổi' },
+        total_sessions: 10,
+        remaining_sessions: 10,
+        packages: { name: 'Gói PT Test - 10 buổi (20 ngày)' },
       });
 
       const result = await service.getMyRoadmap(mockCustomerA.id);
 
       expect(result.statusCode).toBe(200);
       expect(result.data).not.toBeNull();
-      expect(result.data?.planName).toBe(mockActivePlanA.plan_name);
-      expect(result.data?.progress.totalSessions).toBe(20);
-      expect(result.data?.progress.remainingSessions).toBe(19);
-      expect(result.data?.progress.completedSessions).toBe(1);
-      expect(result.data?.progress.completionPercentage).toBe(5);
+      expect(result.data?.planName).toBe('Lộ trình Gói PT Test - 10 buổi (20 ngày)');
+      expect(result.data?.daysPerWeek).toBe(2);
+      expect(result.data?.schedule).toHaveLength(2);
+
+      // Thứ Năm (05/11)
+      const day5 = result.data?.schedule.find((s) => s.dayOfWeek === 5);
+      expect(day5).toBeDefined();
+      expect(day5?.dayName).toBe('Thứ Năm');
+      expect(day5?.sessionDate).toBe('2026-11-05');
+      expect(day5?.sessionTime).toBe('09:00 - 10:30');
+      expect(day5?.sessionStatus).toBe(session_status_enum.SCHEDULED);
+      expect(day5?.exercises[0].name).toBe(mockExercise1.name);
+
+      // Thứ Sáu (06/11)
+      const day6 = result.data?.schedule.find((s) => s.dayOfWeek === 6);
+      expect(day6).toBeDefined();
+      expect(day6?.dayName).toBe('Thứ Sáu');
+      expect(day6?.sessionDate).toBe('2026-11-06');
+      expect(day6?.sessionTime).toBe('09:00 - 10:30');
+      expect(day6?.sessionStatus).toBe(session_status_enum.SCHEDULED);
+      expect(day6?.exercises[0].name).toBe(mockExercise2.name);
     });
 
     it('Ném NotFoundException nếu tài khoản không tồn tại thông tin khách hàng', async () => {
