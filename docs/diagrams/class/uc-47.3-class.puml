@@ -1,0 +1,94 @@
+﻿@startuml uc_47_3_class
+title UC-47.3: Record Post-Session Trainer Feedback - Class Diagram
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' 1. Boundary Layer (React View)
+class TrainerSessionFeedback <<Boundary>> {
+  − sessionId: string
+  − loading: boolean
+  − sessionData: SessionFeedbackData | null
+  − techniqueScore: number
+  − focusScore: number
+  − enduranceScore: number
+  − rpeScore: number
+  − strengths: string
+  − improvements: string
+  − recoveryAdvice: string
+  − selectedAdjustments: string[]
+  ﹢ toggleAdjustment(item: string): void
+  ﹢ handleSubmit(e: FormEvent): void
+}
+
+' 2. Controller Layer (NestJS)
+class WorkoutPlansController <<Controller>> {
+  ﹢ getSessionFeedback(userId: string, role: string, sessionId: string): Promise<SessionFeedbackResponseDto>
+  ﹢ recordSessionFeedback(trainerId: string, sessionId: string, dto: RecordSessionFeedbackDto): Promise<SessionFeedbackResponseDto>
+}
+
+' 3. Service Layer (Business Logic)
+class WorkoutPlansService <<Service>> {
+  − prisma: PrismaService
+  − redisService: RedisService
+  ﹢ getSessionFeedback(sessionId: string, userId: string, userRole: string): Promise<SessionFeedbackResponseDto>
+  ﹢ recordSessionFeedback(sessionId: string, trainerUserId: string, dto: RecordSessionFeedbackDto): Promise<SessionFeedbackResponseDto>
+}
+
+' 4. Repository Layer (Data Access)
+class PrismaService <<Repository>> {
+  ﹢ workoutSession: WorkoutSessionDelegate
+  ﹢ trainer: TrainerDelegate
+  ﹢ customer: CustomerDelegate
+  ﹢ $transaction(actions: any[]): Promise<any>
+}
+
+' 5. DTO Layer
+class RecordSessionFeedbackDto <<DTO>> {
+  ﹢ techniqueScore?: number
+  ﹢ focusScore?: number
+  ﹢ enduranceScore?: number
+  ﹢ rpeScore?: number
+  ﹢ strengths: string
+  ﹢ improvements: string
+  ﹢ recoveryAdvice: string
+  ﹢ nextSessionAdjustments?: string[]
+}
+
+class SessionFeedbackResponseDto <<DTO>> {
+  ﹢ sessionId: string
+  ﹢ status: string
+  ﹢ startTime: string
+  ﹢ endTime: string
+  ﹢ completedAt?: string | null
+  ﹢ customer: TraineeProfileDto
+  ﹢ trainer: TrainerProfileDto
+  ﹢ planName?: string | null
+  ﹢ packageName?: string | null
+  ﹢ feedback?: SessionFeedbackDetailDto | null
+  ﹢ canEdit: boolean
+  ﹢ remainingEditHours: number
+  ﹢ isLocked: boolean
+}
+
+' Relationships
+TrainerSessionFeedback ..> WorkoutPlansController : "<<HTTP GET/POST>>"
+WorkoutPlansController --> WorkoutPlansService : "delegates to"
+WorkoutPlansService --> PrismaService : "queries / updates"
+WorkoutPlansController ..> RecordSessionFeedbackDto : "receives"
+WorkoutPlansController ..> SessionFeedbackResponseDto : "returns"
+WorkoutPlansService ..> RecordSessionFeedbackDto : "validates & processes"
+WorkoutPlansService ..> SessionFeedbackResponseDto : "constructs"
+
+
+note bottom of RecordSessionFeedbackDto
+  BR-112: Post-Session Trainer Feedback Policy
+  All 3 evaluation fields (strengths, improvements, recoveryAdvice)
+  are mandatory and cannot be empty.
+end note
+
+@enduml
