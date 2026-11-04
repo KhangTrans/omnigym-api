@@ -1,0 +1,94 @@
+@startuml uc_26_sequence
+title UC-26: Process Reschedule Request For Customer
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
+participant "CustomerScheduleModal" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "CustomerRescheduleResponseDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Accept New Time"\n(CustomerRescheduleResponseDto)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/workout-plans/sessions/:id/customer-reschedule-response\n(CustomerRescheduleResponseDto)
+activate Controller
+
+Controller -> DTO : 3. new CustomerRescheduleResponseDto(body)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Alert Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. customerProcessReschedule(sessionId, dto, userId)
+activate Service
+
+Service -> Repo : 7. findSessionAndCustomer(sessionId, userId)
+activate Repo
+Repo -> DB : 8. Execute SELECT Query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Session & Customer Entity / Null
+deactivate Repo
+
+alt Action is ACCEPT
+    Service -> Service : 11. Validate Package Expiry,\nTrainer Day Off & Check Slot Conflicts
+    activate Service
+    deactivate Service
+
+    alt Valid Accept & No Conflicts
+        Service -> Repo : 12. updateSessionSchedule(sessionId, proposedStart, proposedEnd)
+        activate Repo
+        Repo -> DB : 13. Execute UPDATE Query
+        activate DB
+        DB --> Repo : 14. Return Updated Session
+        deactivate DB
+        Repo --> Service : 15. Return Updated Entity
+        deactivate Repo
+
+        Service --> Controller : 16. Return CustomerRescheduleResponseResultDto
+        Controller --> Boundary : 17. Return 200 OK (Schedule Updated)
+        Boundary --> User : 18. Close Modal, Refresh Calendar\n& Display Success Toast
+    else Slot Conflict or Expired Package
+        Service --> Controller : 11.1. Throw ConflictException / BadRequestException
+        Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 409/400 Error
+        Boundary --> User : 11.1.2. Display Error Alert Notification
+    end
+
+else Action is DECLINE
+    Service -> Repo : 19. clearSessionReschedule(sessionId)
+    activate Repo
+    Repo -> DB : 20. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 21. Return Updated Session
+    deactivate DB
+    Repo --> Service : 22. Return Updated Entity
+    deactivate Repo
+
+    Service --> Controller : 23. Return CustomerRescheduleResponseResultDto
+    deactivate Service
+    Controller --> Boundary : 24. Return 200 OK (Proposal Declined)
+    deactivate Controller
+    Boundary --> User : 25. Close Modal, Keep Original Schedule\n& Display Success Toast
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

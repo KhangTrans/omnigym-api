@@ -1,0 +1,113 @@
+@startuml
+title UC-48.8: View Plan Version History
+
+actor "Trainer" as User
+participant "TrainerPlanVersionsPage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Version History" from Lesson Plan Detail
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Set loading = true & reset versions state
+
+Boundary -> Controller : 2. GET /api/workout-plans/:id/versions (Bearer Token)
+activate Controller
+
+Controller -> Service : 3. getPlanVersionHistory(trainerId, planId)
+activate Service
+
+Service -> Repo : 4. findUnique(planId) with relations
+activate Repo
+
+Repo -> DB : 5. Execute SELECT Query (workout_plans)
+activate DB
+
+DB --> Repo : 6. Return Result
+deactivate DB
+
+alt [Plan Not Found]
+    Repo --> Service : 6.1. Return Null
+    deactivate Repo
+    Service --> Controller : 6.1.1. Throw NotFoundException (Plan Not Found)
+    deactivate Service
+    Controller --> Boundary : 6.1.2. Return 404 Not Found
+    deactivate Controller
+    Boundary --> User : 6.1.3. Display Empty State ("Plan not found")
+    deactivate Boundary
+
+else [Unauthorized Trainer]
+    activate Repo
+    Repo --> Service : 6.2. Return Plan Record (trainerId mismatch)
+    deactivate Repo
+    activate Service
+    Service --> Controller : 6.2.1. Throw ForbiddenException (Ownership violation)
+    deactivate Service
+    activate Controller
+    Controller --> Boundary : 6.2.2. Return 403 Forbidden
+    deactivate Controller
+    activate Boundary
+    Boundary --> User : 6.2.3. Display Permission Error Message
+    deactivate Boundary
+
+else [Plan Exists & Authorized (Happy Path)]
+    activate Repo
+    Repo --> Service : 6.3. Return Current Plan Record
+    deactivate Repo
+    activate Service
+
+    Service -> Service : 7. Trace Ancestors to Root Plan (parent_plan_id)
+    activate Service
+    deactivate Service
+
+    Service -> Repo : 8. findMany (family tree of this specific plan only)
+    activate Repo
+    Repo -> DB : 9. Execute SELECT Query (workout_plans, details, exercises)
+    activate DB
+    DB --> Repo : 10. Return Result
+    deactivate DB
+    Repo --> Service : 11. Return Raw Plan Versions Records
+    deactivate Repo
+
+    Service -> Service : 12. Aggregate muscle groups, days/week & assign version sequence
+    activate Service
+    deactivate Service
+
+    Service -> Service : 13. Sort versions descending (newest v3 -> v2 -> v1)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 14. Return WorkoutPlanVersionResponseDto
+    deactivate Service
+    activate Controller
+
+    Controller --> Boundary : 15. Return 200 OK (Version History List)
+    deactivate Controller
+    activate Boundary
+
+    Boundary --> User : 16. Render Timeline Cards with Emerald Theme & Badges
+    deactivate Boundary
+
+    opt [Trainer Views Exercises of a Specific Version]
+        User -> Boundary : 17. Click "Xem chi tiết bài tập" on Version Card
+        activate Boundary
+        Boundary -> Boundary : 17.1. Open PlanVersionDetailModal(selectedVersion)
+        Boundary --> User : 17.2. Display Exercises List grouped by Day
+        deactivate Boundary
+    end
+
+    opt [Trainer Filters by Plan Type]
+        User -> Boundary : 18. Select Filter Tab (All / AI / Template)
+        activate Boundary
+        Boundary -> Boundary : 18.1. Filter versions in-memory
+        Boundary --> User : 18.2. Update Timeline Cards view
+        deactivate Boundary
+    end
+
+    deactivate User
+end
+
+@enduml

@@ -48,7 +48,7 @@ deactivate DB
 Repo --> Service : 10. Return Session & Trainer Entity / Null
 deactivate Repo
 
-Service -> Service : 11. Validate 4-Hour Threshold (BR-042/BR-043),\nCustomer Availability & Check Conflicts
+Service -> Service : 11. Validate 4h-12h Window (BR-108/BR-042),\nCustomer Availability & Check Conflicts
 activate Service
 deactivate Service
 
@@ -71,7 +71,7 @@ alt Valid Reschedule Proposal
     deactivate Boundary
     deactivate User
 
-else Late Reschedule, Outside Customer Availability, or Conflict
+else Outside 4h-12h Window, Outside Availability, or Conflict
     Service --> Controller : 11.1. Throw BadRequestException / ConflictException
     deactivate Service
     Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 400/409 Error

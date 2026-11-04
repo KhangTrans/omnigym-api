@@ -48,7 +48,7 @@ deactivate DB
 Repo --> Service : 10. Return Session & Customer Entity / Null
 deactivate Repo
 
-Service -> Service : 11. Validate 4-Hour Threshold (BR-042/BR-043)\n& Check Conflicts
+Service -> Service : 11. Validate 4-Hour Threshold (BR-042)\n& Check Conflicts
 activate Service
 deactivate Service
 

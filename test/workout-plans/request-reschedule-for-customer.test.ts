@@ -43,6 +43,7 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
     startTime: currentStartTime,
     endTime: currentEndTime,
     status: session_status_enum.SCHEDULED,
+    reschedule_count: 0,
     customer_packages: {
       cpkg_id: 'pkg-123',
       start_date: new Date(),
@@ -180,7 +181,7 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('[RESCHEDULE_CUST_UTC05] should throw BadRequestException when session starts in less than 4 hours (BR-042, BR-043)', async () => {
+  it('[RESCHEDULE_CUST_UTC05] should throw BadRequestException when session starts in less than 4 hours (BR-042)', async () => {
     // Session starts in 2 hours (< 4h)
     const lateSessionStart = new Date(Date.now() + 2 * 60 * 60 * 1000);
     prisma.workoutSession.findUnique.mockResolvedValue({
@@ -338,6 +339,36 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
         service.getRescheduleAvailableSlots(mockSessionId, "invalid-date", mockCustomerId),
       ).rejects.toThrow(BadRequestException);
     });
+
+    it("[RESCHEDULE_SLOTS_UTC15] should throw BadRequestException when session has reached maximum 2 reschedules (BR-042)", async () => {
+      prisma.workoutSession.findUnique.mockResolvedValue({
+        ...mockSession,
+        reschedule_count: 2,
+      });
+
+      await expect(
+        service.getRescheduleAvailableSlots(mockSessionId, "2026-11-10", mockCustomerId),
+      ).rejects.toThrow(
+        new BadRequestException("This workout session has reached the maximum reschedule limit of 2 times."),
+      );
+    });
   });
 
+  it("[RESCHEDULE_CUST_UTC16] should throw BadRequestException when requesting reschedule for session with reschedule_count >= 2 (BR-042)", async () => {
+    prisma.workoutSession.findUnique.mockResolvedValue({
+      ...mockSession,
+      reschedule_count: 2,
+    });
+
+    const dto: RequestRescheduleDto = {
+      proposedStartTime: validProposedStartTime.toISOString(),
+      reason: "Học viên xin đổi lịch lần thứ 3",
+    };
+
+    await expect(
+      service.requestRescheduleSession(mockSessionId, dto, mockCustomerId),
+    ).rejects.toThrow(
+      new BadRequestException("This workout session has reached the maximum reschedule limit of 2 times."),
+    );
+  });
 });
