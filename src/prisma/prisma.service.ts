@@ -95,6 +95,7 @@ export class PrismaService
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS verify_method VARCHAR(50) DEFAULT 'QR_CODE';
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completion_requested_at TIMESTAMPTZ;
+        ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS reschedule_count INT DEFAULT 0;
       `);
     } catch (error: any) {
       this.logger.error(`Failed to connect to database: ${error?.message || error}`);

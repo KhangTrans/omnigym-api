@@ -21,6 +21,7 @@ import {
   RoadmapDayScheduleDto,
 } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
+import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import {
@@ -1500,9 +1501,11 @@ export class WorkoutPlansService {
       const diffHours = (s.startTime.getTime() - Date.now()) / (1000 * 60 * 60);
       const isAdvanceBookingCompliant = diffHours >= 12;
 
-      // BR-042: Cho phép đổi lịch tối đa trước 4 tiếng
+      // BR-042: Cho phép đổi lịch tối đa trước 4 tiếng và tối đa không quá 2 lần
       const canReschedule =
-        diffHours >= 4 && s.status === session_status_enum.SCHEDULED;
+        diffHours >= 4 &&
+        s.status === session_status_enum.SCHEDULED &&
+        (s.reschedule_count || 0) < 2;
 
       return {
         id: s.sess_id,
@@ -1532,6 +1535,7 @@ export class WorkoutPlansService {
         hoursUntilStart: Math.round(diffHours * 10) / 10,
         rescheduleTime: s.reschedule_time ? s.reschedule_time.toISOString() : null,
         rescheduleReason: s.reschedule_reason || null,
+        rescheduleCount: s.reschedule_count || 0,
         completionRequestedAt: s.completion_requested_at
           ? s.completion_requested_at.toISOString()
           : null,
@@ -3557,8 +3561,7 @@ export class WorkoutPlansService {
   /**
    * UC-25: Yêu cầu dời lịch buổi tập dành cho khách hàng (Request Reschedule For Customer)
    * BR-042: Đổi lịch trước giờ tập tối thiểu 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch không quá 2 lần.
-   * BR-043: Yêu cầu dời lịch dưới 4 tiếng bị từ chối và tính là vi phạm chính sách hủy muộn.
-   */
+     */
   /**
    * UC-25: Get available time slots for session rescheduling (Customer)
    * BR-042: Allows customer to view trainer's open 8 standard slots on a target date.
@@ -3609,6 +3612,22 @@ export class WorkoutPlansService {
 
     if (session.status !== session_status_enum.SCHEDULED) {
       throw new BadRequestException('Only scheduled sessions can be rescheduled.');
+    }
+
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // Kiểm tra quy tắc 4 tiếng (BR-042)
+    const timeUntilStartMs = session.startTime.getTime() - Date.now();
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+    if (timeUntilStartMs < fourHoursMs) {
+      throw new BadRequestException(
+        'Rescheduling is only permitted at least 4 hours prior to session start time.',
+      );
     }
 
     // Parse target date YYYY-MM-DD
@@ -3676,7 +3695,6 @@ export class WorkoutPlansService {
     });
 
     const now = Date.now();
-    const fourHoursMs = 4 * 60 * 60 * 1000;
 
     // Current session slot matching
     const currentSessionDateStr = this.formatDateToYMD(session.startTime);
@@ -3799,6 +3817,28 @@ export class WorkoutPlansService {
       throw new BadRequestException('Only scheduled sessions can be rescheduled.');
     }
 
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // Kiểm tra cửa sổ thời gian dời lịch của HLV (BR-108 & BR-042: 4h - 12h)
+    const timeUntilStartMs = session.startTime.getTime() - Date.now();
+    const fourHoursMs = 4 * 60 * 60 * 1000;
+    const twelveHoursMs = 12 * 60 * 60 * 1000;
+    if (timeUntilStartMs > twelveHoursMs) {
+      throw new BadRequestException(
+        'Reschedule proposals are only permitted for sessions starting within 12 hours.',
+      );
+    }
+    if (timeUntilStartMs < fourHoursMs) {
+      throw new BadRequestException(
+        'Rescheduling is only permitted at least 4 hours prior to session start time.',
+      );
+    }
+
     // Parse target date YYYY-MM-DD
     const parts = (targetDateStr || '').split('-').map(Number);
     if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
@@ -3875,7 +3915,6 @@ export class WorkoutPlansService {
     });
 
     const now = Date.now();
-    const fourHoursMs = 4 * 60 * 60 * 1000;
 
     // Current session slot matching
     const currentSessionDateStr = this.formatDateToYMD(session.startTime);
@@ -4016,7 +4055,14 @@ export class WorkoutPlansService {
       );
     }
 
-    // 2. Kiểm tra quy tắc 4 tiếng (BR-042 & BR-043)
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 2. Kiểm tra quy tắc 4 tiếng (BR-042)
     const fourHoursMs = 4 * 60 * 60 * 1000;
     const timeUntilStartMs = session.startTime.getTime() - Date.now();
     if (timeUntilStartMs < fourHoursMs) {
@@ -4024,7 +4070,6 @@ export class WorkoutPlansService {
         'Rescheduling is only permitted at least 4 hours prior to session start time.',
       );
     }
-
     // 3. Kiểm tra tính hợp lệ của thời gian đề xuất mới
     const proposedStart = new Date(dto.proposedStartTime);
     if (isNaN(proposedStart.getTime())) {
@@ -4042,7 +4087,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042 & BR-043)
+    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042)
     const timeUntilProposedStartMs = proposedStart.getTime() - Date.now();
     if (timeUntilProposedStartMs < fourHoursMs) {
       throw new BadRequestException(
@@ -4145,8 +4190,216 @@ export class WorkoutPlansService {
 
 
   /**
+   * UC-26: Phản hồi đề xuất dời lịch của HLV dành cho khách hàng (Process Reschedule Request For Customer)
+   * BR-042: Cập nhật lịch tập tự động khi đồng thuận dời lịch
+   */
+  async customerProcessReschedule(
+    sessionId: string,
+    dto: CustomerRescheduleResponseDto,
+    userId: string,
+  ) {
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+      });
+    }
+    if (!customer) {
+      throw new NotFoundException('Member information not found in the system.');
+    }
+
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            start_date: true,
+            end_date: true,
+            status: true,
+            packages: { select: { name: true } },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.cus_id !== customer.id) {
+      throw new NotFoundException(
+        'Session not found or you do not have permission to access this session.',
+      );
+    }
+
+    if (session.status !== session_status_enum.SCHEDULED) {
+      throw new BadRequestException('Only scheduled sessions can be processed for reschedule.');
+    }
+
+    if (!session.reschedule_time) {
+      throw new BadRequestException('No pending reschedule proposal found for this session.');
+    }
+
+    if (dto.action === 'DECLINE') {
+      const updatedSession = await this.prisma.workoutSession.update({
+        where: { sess_id: sessionId },
+        data: {
+          reschedule_time: null,
+          reschedule_reason: null,
+        },
+        include: {
+          trainers: { select: { id: true, fullName: true } },
+        },
+      });
+
+      this.logger.log(
+        `[BR-042] UC-26 Customer DECLINE Reschedule - SessionId: ${sessionId} - CustomerId: ${customer.id}`,
+      );
+
+      return {
+        statusCode: 200,
+        message: 'Reschedule proposal declined. Original workout schedule has been preserved.',
+        data: {
+          sessionId: updatedSession.sess_id,
+          status: updatedSession.status,
+          action: 'DECLINE',
+          startTime: updatedSession.startTime.toISOString(),
+          endTime: updatedSession.endTime.toISOString(),
+          trainerName: updatedSession.trainers?.fullName || 'Huấn luyện viên',
+          customerName: customer.fullName || 'Học viên',
+          updatedAt: new Date().toISOString(),
+        },
+      };
+    }
+
+    // Khi action === 'ACCEPT':
+    const proposedStart = new Date(session.reschedule_time);
+    if (isNaN(proposedStart.getTime()) || proposedStart.getTime() <= Date.now()) {
+      throw new BadRequestException('The proposed reschedule time is invalid or has already passed.');
+    }
+
+    const durationMs = session.endTime.getTime() - session.startTime.getTime();
+    const proposedEnd = new Date(proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000));
+
+    // 1. Kiểm tra hạn gói tập
+    if (session.customer_packages?.end_date) {
+      const packageEndDate = new Date(session.customer_packages.end_date);
+      packageEndDate.setHours(23, 59, 59, 999);
+      if (proposedStart > packageEndDate) {
+        throw new BadRequestException('The proposed session time exceeds your PT package expiration date.');
+      }
+    }
+
+    // 2. Kiểm tra ngày nghỉ của HLV
+    const proposedDayOfWeek = proposedStart.getDay();
+    const proposedDateOnly = new Date(proposedStart);
+    proposedDateOnly.setHours(0, 0, 0, 0);
+
+    const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: session.trn_id,
+        status: dayoff_status_enum.APPROVED,
+        OR: [
+          { off_date: proposedDateOnly },
+          { dayOfWeek: proposedDayOfWeek },
+        ],
+      },
+    });
+
+    if (dayOffConflict) {
+      throw new ConflictException(
+        'The trainer has an approved day off during this proposed time. Cannot accept this schedule.',
+      );
+    }
+
+    // 3. Kiểm tra xung đột lịch dạy của HLV
+    const trainerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        trn_id: session.trn_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (trainerConflict) {
+      throw new ConflictException(
+        'The trainer has another workout session scheduled at this new time slot.',
+      );
+    }
+
+    // 4. Kiểm tra xung đột lịch tập của khách hàng
+    const customerConflict = await this.prisma.workoutSession.findFirst({
+      where: {
+        cus_id: session.cus_id,
+        sess_id: { not: sessionId },
+        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        AND: [
+          { startTime: { lt: proposedEnd } },
+          { endTime: { gt: proposedStart } },
+        ],
+      },
+    });
+
+    if (customerConflict) {
+      throw new ConflictException(
+        'You have another scheduled workout session at this new time slot.',
+      );
+    }
+
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 5. Cập nhật buổi tập sang thời gian mới, giải phóng cờ dời lịch và tăng số lần đổi lịch (BR-042)
+    const updatedSession = await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        startTime: proposedStart,
+        endTime: proposedEnd,
+        reschedule_time: null,
+        reschedule_reason: null,
+        reschedule_count: { increment: 1 },
+      },
+      include: {
+        trainers: { select: { id: true, fullName: true } },
+      },
+    });
+
+    this.logger.log(
+      `[BR-042] UC-26 Customer ACCEPT Reschedule - SessionId: ${sessionId} - New Start: ${proposedStart.toISOString()}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Reschedule proposal accepted successfully. Workout schedule has been updated.',
+      data: {
+        sessionId: updatedSession.sess_id,
+        status: updatedSession.status,
+        action: 'ACCEPT',
+        startTime: updatedSession.startTime.toISOString(),
+        endTime: updatedSession.endTime.toISOString(),
+        trainerName: updatedSession.trainers?.fullName || 'Huấn luyện viên',
+        customerName: customer.fullName || 'Học viên',
+        updatedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+    /**
    * UC-40.5: Request Reschedule For Trainer
-   * Role: Trainer (BR-042, BR-043)
+   * Role: Trainer (BR-108, BR-042)
    * Trainer initiates a reschedule proposal for an upcoming session.
    * Validates 4-hour advance threshold, package validity, trainer day-offs, and scheduling conflicts.
    */
@@ -4205,15 +4458,29 @@ export class WorkoutPlansService {
       );
     }
 
-    // 2. Kiểm tra quy tắc 4 tiếng (BR-042 & BR-043)
+    // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
+    if ((session.reschedule_count || 0) >= 2) {
+      throw new BadRequestException(
+        'This workout session has reached the maximum reschedule limit of 2 times.',
+      );
+    }
+
+    // 2. Kiểm tra quy tắc cửa sổ thời gian dời lịch của HLV (BR-108 & BR-042: 4h - 12h)
     const fourHoursMs = 4 * 60 * 60 * 1000;
+    const twelveHoursMs = 12 * 60 * 60 * 1000;
     const timeUntilStartMs = session.startTime.getTime() - Date.now();
+
+    if (timeUntilStartMs > twelveHoursMs) {
+      throw new BadRequestException(
+        'Reschedule proposals are only permitted for sessions starting within 12 hours. For sessions scheduled further in advance, please adjust your calendar directly.',
+      );
+    }
+
     if (timeUntilStartMs < fourHoursMs) {
       throw new BadRequestException(
         'Rescheduling is only permitted at least 4 hours prior to session start time.',
       );
     }
-
     // 3. Kiểm tra tính hợp lệ của thời gian đề xuất mới
     const proposedStart = new Date(dto.proposedStartTime);
     if (isNaN(proposedStart.getTime())) {
@@ -4231,7 +4498,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042 & BR-043)
+    // Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (BR-042)
     const timeUntilProposedStartMs = proposedStart.getTime() - Date.now();
     if (timeUntilProposedStartMs < fourHoursMs) {
       throw new BadRequestException(

@@ -1,71 +1,21 @@
-**ID and Name:**  
-UC-26 Process Reschedule Request For Customer
+# USE CASE SPECIFICATION: UC-26 PROCESS RESCHEDULE REQUEST FOR CUSTOMER
 
-**Created By:**  
-
-**Date Created:**  
-2026-10-12
-
-**Primary Actor:**  
-Customer
-
-**Secondary Actors:**  
-Trainer
-
-**Description:**  
-Enables an authenticated Customer to review a reschedule proposal or response submitted by their assigned Personal Trainer for an existing workout session. Upon the Customer's review and confirmation, the system updates the reschedule request status and automatically synchronizes the new workout session schedule across both the Customer's calendar and the Trainer's schedule.
-
-**Trigger:**  
-Customer opens a pending reschedule notification or selects a reschedule request awaiting review from the schedule management view.
-
-**Preconditions:**  
-1\. Customer has an active, authenticated session with the `CUSTOMER` role.  
-2\. A reschedule request associated with the Customer's workout session exists in the system with `PENDING` status.  
-3\. The target workout session belongs to an active personal training package.
-
-**Postconditions:**  
-1\. The reschedule request status is updated to `APPROVED`.  
-2\. The target workout session is updated with the agreed new start and end times.  
-3\. The new session time is reflected on both the Customer's and Trainer's calendars.  
-4\. An automated notification is sent to the assigned Trainer confirming the Customer's decision.
-
-**Normal Flow:**  
-1\. Customer accesses the notification center or schedule interface.  
-2\. System retrieves and displays the pending reschedule request details, including the original session time, Trainer's proposed new date and time, and the stated reason.  
-3\. Customer reviews the proposed reschedule details.  
-4\. Customer selects the action to accept the proposed reschedule.  
-5\. System validates that the proposed time slot remains available without schedule conflicts for either party.  
-6\. System verifies that the target workout session has not exceeded the maximum allowed reschedule limit of 2 times (BR-042).  
-7\. System updates the reschedule request status to `APPROVED`.  
-8\. System updates the target workout session (`WorkoutSession`) with the new start time, new end time, and increments the reschedule count.  
-9\. System synchronizes the updated session schedule across the Customer's calendar and the Trainer's working schedule.  
-10\. System dispatches an automated confirmation notification to the assigned Trainer.  
-11\. System displays a success message confirming the updated workout session schedule to the Customer.
-
-**Alternative Flows:**  
-AF-1. Reject Reschedule Proposal (Step 4): Customer rejects the proposed new time from the Trainer. System prompts for an optional rejection reason, records the rejection, updates the request status to `REJECTED`, retains the original workout session schedule, and notifies the Trainer.  
-AF-2. Propose Alternative Time (Step 4): Customer does not accept the proposed time and selects another available time slot. System records the counter-proposal, updates the request, and dispatches a notification returning the request to the Trainer for review.
-
-**Exceptions:**  
-EX-01. Reschedule Request Not Found (Step 2): The reschedule request cannot be located in the database or has been deleted. System terminates the operation and displays an error message.  
-EX-02. Request Already Processed (Step 4): The reschedule request has already been approved, rejected, or cancelled by another process. System prevents redundant modification and prompts the Customer to refresh the view.  
-EX-03. Schedule Time Slot Conflict (Step 5): The proposed time slot conflicts with another scheduled session or registered day off for the Trainer or Customer. System displays a scheduling conflict error message and prompts the Customer to choose an alternative time or reject the request.  
-EX-04. Reschedule Limit Exceeded (Step 6): The workout session has already reached the maximum allowed reschedule limit of 2 times (BR-042). System halts processing and displays an error message informing the Customer that the maximum reschedule limit for this session has been reached.
-
-**Priority:**  
-High
-
-**Frequency of Use:**  
-High (Daily)
-
-**Business Rules:**  
-- **BR-042 (Session Rescheduling):** Cho phép đổi lịch hẹn buổi tập tối đa trước 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần (Session rescheduling is permitted up to 4 hours prior to start time; max 2 reschedules allowed per booked session).
-
-**Other Information:**  
-- Security: Only the Customer who owns the target workout session is authorized to review and respond to the reschedule request.  
-- Data Integrity: The update of the request status, workout session schedule, and calendar synchronization must execute atomically within a single database transaction.  
-- Notification: System creates an in-app notification directed to the assigned Trainer upon the Customer's completion of the review.
-
-**Assumptions:**  
-1\. The assigned Trainer has previously submitted a proposed schedule change or responded to an existing session request.  
-2\. The workout session duration remains consistent with the original booking duration.
+| Field | Content |
+|---|---|
+| **ID and Name:** | UC-26: Process Reschedule Request For Customer |
+| **Created By:** | Trần Nhật Khang |
+| **Date Created:** | 2026-11-04 |
+| **Primary Actor:** | Customer |
+| **Secondary Actors:** | Trainer |
+| **Description:** | Allows an authenticated Customer to review and process a pending session reschedule proposal initiated by their Personal Trainer (UC-40.5). From their workout calendar interface (`/workout`), the Customer can inspect the Trainer's proposed new date, time slot, and reason, then choose to either Accept or Decline the proposal. Upon Acceptance, the system verifies schedule availability, updates the session's official timing (`startTime` and `endTime`), clears the pending proposal flags, and automatically reschedules the session on both parties' calendars. |
+| **Trigger:** | Customer opens an upcoming scheduled session modal containing a pending reschedule proposal in the workout calendar (`/workout`). |
+| **Preconditions:** | 1. Customer is authenticated with an active session in the system (`Role.CUSTOMER`).<br>2. The target workout session exists in `workout_sessions`, belongs to the authenticated Customer (`cus_id`), and is in `SCHEDULED` status.<br>3. The workout session has an active pending reschedule proposal (`reschedule_time` is not null). |
+| **Postconditions:** | 1. If Accepted: The session's `startTime` and `endTime` are officially updated to the proposed time slot, `reschedule_time` and `reschedule_reason` are cleared to null, and the updated schedule is immediately reflected across both Customer and Trainer calendars.<br>2. If Declined: Original `startTime` and `endTime` remain preserved, `reschedule_time` and `reschedule_reason` are cleared to null, and the proposal banner is removed. |
+| **Normal Flow:** | 1. **Customer** navigates to the workout calendar page (`/workout`) and clicks on an upcoming session with a pending reschedule indicator.<br>2. **System** displays the session detail modal (`CustomerScheduleModal`) prominently featuring the reschedule review banner with proposed date/time, Trainer explanation, and action buttons.<br>3. **Customer** reviews the proposal and clicks "Accept New Time" (or "Decline") (AF-1).<br>4. **System** validates the incoming payload against `CustomerRescheduleResponseDto` constraints (EX-01).<br>5. **System** verifies that the session is in `SCHEDULED` status and has an active pending reschedule proposal (EX-02).<br>6. **System** performs real-time anti-conflict validation: ensures proposed time is in the future, within PT package validity (`end_date`), does not land on an approved trainer day off, and does not overlap with existing confirmed sessions of either Trainer or Customer (EX-03, EX-04, EX-05, EX-06).<br>7. **System** executes an atomic update on `workout_sessions`: setting `startTime` to the proposed start time, `endTime` to `startTime + duration`, and clearing `reschedule_time` and `reschedule_reason`.<br>8. **System** returns HTTP 200 OK with the updated session payload.<br>9. **System** closes the modal, triggers calendar SWR revalidation (`mutate()`), and displays a success toast notification confirming schedule synchronization. |
+| **Alternative Flows:** | - **AF-1. Customer Declines Reschedule Proposal:**<br>Customer clicks "Decline". System clears `reschedule_time` and `reschedule_reason` from `workout_sessions`, leaves the original schedule timing intact, returns HTTP 200 OK, closes modal, and refreshes the calendar view without altering session dates. |
+| **Exceptions:** | - **EX-01. Invalid Input Data:**<br>The submitted action is neither ACCEPT nor DECLINE. System rejects submission and returns HTTP 400 Bad Request.<br>- **EX-02. Ineligible Session / No Pending Proposal:**<br>The workout session record is not found, does not belong to the customer, is not in `SCHEDULED` status, or does not contain a pending reschedule proposal (`reschedule_time` is null). System returns HTTP 404 Not Found or HTTP 400 Bad Request.<br>- **EX-03. Proposed Time in Past:**<br>The proposed reschedule time has expired or fallen into the past. System aborts update and returns HTTP 400 Bad Request.<br>- **EX-04. Package Expiration Exceeded:**<br>The proposed new time exceeds the active package validity end date (`customer_packages.end_date`). System rejects acceptance and returns HTTP 400 Bad Request.<br>- **EX-05. Trainer Day Off Conflict:**<br>The proposed slot overlaps with an approved day off of the Trainer (`trainer_day_offs`). System returns HTTP 409 Conflict.<br>- **EX-06. Schedule Slot Conflict:**<br>A newly confirmed session has been booked during the proposed slot by either the Trainer or Customer. System returns HTTP 409 Conflict. |
+| **Priority:** | High |
+| **Frequency of Use:** | High (Daily) |
+| **Business Rules:** | BR-042 |
+| **Other Information:** | - Security: Restricted to session owner (`Role.CUSTOMER`) via `JwtAuthGuard` and `RolesGuard`.<br>- Non-destructive: No session deletion occurs; uses single-row update to preserve lesson plan details, exercises, sets, and reps.<br>- Synchronization: Real-time update synchronizes calendars for both Customer and Trainer immediately. |
+| **Assumptions:** | The Personal Trainer and Customer are connected through an active 1-on-1 personal training package. |

@@ -222,6 +222,7 @@ model WorkoutSession {
   status            session_status_enum @default(SCHEDULED)
   reschedule_time   DateTime?           @db.Timestamptz(6)
   reschedule_reason String?             @db.VarChar(255)
+  reschedule_count  Int                 @default(0)
   session_notes     String?
   rpe_score         Int?
   completed_at      DateTime?           @db.Timestamptz(6)

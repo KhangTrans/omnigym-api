@@ -29,6 +29,7 @@ import {
 } from './dto/workout-plan-response.dto';
 import { WorkoutRoadmapResponseDto } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
+import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
@@ -276,8 +277,7 @@ export class WorkoutPlansController {
 
 
   // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
-  // BR-043: Late Cancellation & Rescheduling Policy (Dưới 4 tiếng bị từ chối)
-  // =========================================================================
+  //   // =========================================================================
 
   @Post('sessions/:sessionId/reschedule-request')
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -288,7 +288,7 @@ export class WorkoutPlansController {
     summary:
       'Khách hàng gửi yêu cầu đổi lịch buổi tập với PT (UC-25: Request Reschedule For Customer)',
     description:
-      'Cho phép hội viên gửi yêu cầu xin dời lịch hẹn buổi tập đã lên lịch với PT do bận việc đột xuất. Hệ thống kiểm tra điều kiện trước 4 tiếng (BR-042, BR-043), lưu thời gian đề xuất mới và gửi thông báo cho huấn luyện viên.',
+      'Cho phép hội viên gửi yêu cầu xin dời lịch hẹn buổi tập đã lên lịch với PT do bận việc đột xuất. Hệ thống kiểm tra điều kiện trước 4 tiếng (BR-042, tối đa không quá 2 lần), lưu thời gian đề xuất mới và gửi thông báo cho huấn luyện viên.',
   })
   @ApiParam({
     name: 'sessionId',
@@ -302,7 +302,7 @@ export class WorkoutPlansController {
   @ApiResponse({
     status: 400,
     description:
-      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042, BR-043).',
+      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042).',
   })
   @ApiResponse({
     status: 401,
@@ -334,10 +334,58 @@ export class WorkoutPlansController {
   }
 
   // =========================================================================
+  // UC-26: PROCESS RESCHEDULE REQUEST FOR CUSTOMER
+  // BR-042: Customer confirms or declines trainer reschedule proposal
+  // =========================================================================
+
+  @Post('sessions/:sessionId/customer-reschedule-response')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Khách hàng phản hồi đề xuất dời lịch của HLV (UC-26: Process Reschedule Request For Customer)',
+    description:
+      'Cho phép hội viên chấp nhận (ACCEPT) hoặc từ chối (DECLINE) đề xuất dời lịch từ HLV. Khi ACCEPT, hệ thống tự động cập nhật thời gian buổi tập mới lên lịch làm việc của cả hai bên.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Mã định danh duy nhất của buổi tập (UUID)',
+    example: 'b4a3c2d1-0000-0000-0000-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xử lý đề xuất dời lịch thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Ca tập không có đề xuất dời lịch đang chờ hoặc dữ liệu không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy buổi tập hoặc khách hàng không có quyền truy cập.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Khung giờ mới bị xung đột lịch của PT hoặc khách hàng.',
+  })
+  async customerProcessReschedule(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: CustomerRescheduleResponseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.workoutPlansService.customerProcessReschedule(
+      sessionId,
+      dto,
+      userId,
+    );
+  }
+
+    // =========================================================================
   // UC-40.5: REQUEST RESCHEDULE FOR TRAINER
   // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
-  // BR-043: Late Cancellation & Rescheduling Policy (Dưới 4 tiếng bị từ chối)
-  // =========================================================================
+  //   // =========================================================================
 
   @Get('sessions/:sessionId/trainer-reschedule-slots')
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -382,7 +430,7 @@ export class WorkoutPlansController {
     summary:
       'Huấn luyện viên gửi yêu cầu đổi lịch buổi dạy (UC-40.5: Request Reschedule For Trainer)',
     description:
-      'Cho phép HLV gửi đề xuất đổi lịch hẹn ca dạy với khách hàng do bận việc đột xuất. Hệ thống kiểm tra điều kiện trước 4 tiếng (BR-042, BR-043), lưu thời gian đề xuất mới và gửi thông báo cho khách hàng.',
+      'Cho phép HLV gửi đề xuất đổi lịch hẹn ca dạy với khách hàng trong cửa sổ khẩn cấp 4h - 12h theo lịch rảnh của học viên (BR-108 & BR-042, tối đa không quá 2 lần), lưu thời gian đề xuất mới và gửi thông báo cho khách hàng.',
   })
   @ApiParam({
     name: 'sessionId',
@@ -396,7 +444,7 @@ export class WorkoutPlansController {
   @ApiResponse({
     status: 400,
     description:
-      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042, BR-043).',
+      'Dữ liệu không hợp lệ hoặc vi phạm chính sách thời gian tối thiểu 4 tiếng (BR-042).',
   })
   @ApiResponse({
     status: 401,

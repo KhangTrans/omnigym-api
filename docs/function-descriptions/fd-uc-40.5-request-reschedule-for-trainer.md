@@ -11,7 +11,7 @@
     - **Quy tắc bảo vệ lịch rảnh học viên:** Nếu học viên ĐÃ CÀI ĐẶT lịch rảnh vào thứ tương ứng trong tuần, HLV CHỈ ĐƯỢC CHỌN các khung giờ nằm trọn trong khoảng thời gian rảnh đó. Các khung giờ ngoài lịch rảnh sẽ bị khóa (`isAvailable: false`, `unavailableReason: "Not in member's available schedule"`). Nếu học viên CHƯA CÀI ĐẶT lịch rảnh vào thứ đó, hệ thống mở cả 8 slot cho HLV linh hoạt chọn.
     - Loại trừ các ngày nghỉ phép đã được phê duyệt của Huấn luyện viên (`trainer_day_offs`).
     - Loại trừ các khung giờ vượt quá thời hạn kết thúc hợp đồng gói tập cá nhân (`customer_packages.end_date`).
-    - Áp dụng quy tắc tối thiểu 4 tiếng trước giờ tập theo quy định **BR-042** và **BR-043**; tự động khóa các khung giờ trong quá khứ hoặc dưới 4 tiếng.
+    - Áp dụng quy tắc tối thiểu 4 tiếng trước giờ tập theo quy định **BR-042**; tự động khóa các khung giờ trong quá khứ hoặc dưới 4 tiếng.
     - Khóa các khung giờ trùng với ca dạy khác của Huấn luyện viên hoặc ca tập khác của học viên (`workout_sessions`).
     - Khóa khung giờ trùng với chính ca dạy hiện tại.
   - Tiếp nhận yêu cầu gửi đề xuất dời lịch từ Huấn luyện viên thông qua `POST /api/workout-plans/sessions/:sessionId/trainer-reschedule-request` với payload `RequestRescheduleDto` gồm thời gian bắt đầu đề xuất mới (`proposedStartTime`) và lý do dời lịch (`reason`).
@@ -84,9 +84,12 @@ Giao diện là một hộp thoại (Modal popup) chuyên biệt hiển thị kh
 ### Validation Rules
 - **Quyền hạn tác tử:** Chỉ Huấn luyện viên phụ trách ca dạy (`Role.TRAINER` và `session.trn_id === trainer.id`) mới có quyền gửi đề xuất.
 - **Trạng thái ca dạy:** Ca dạy phải ở trạng thái `SCHEDULED`.
-- **Ràng buộc thời gian (BR-042, BR-043):**
-  - Ca dạy hiện tại phải còn cách thời điểm gửi yêu cầu tối thiểu 4 tiếng.
-  - Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng.
+- **Giới hạn số lần dời lịch (BR-042):** Mỗi ca tập chỉ được dời lịch tối đa không quá 2 lần (`reschedule_count < 2`). Nếu ca tập đã dời đủ 2 lần, nút đề xuất dời lịch bị vô hiệu hóa (`disabled`) và API chặn mã 400.
+- **Cửa sổ thời gian đề xuất dời lịch của HLV (BR-108 & BR-042: 4h - 12h):**
+  - Ca dạy chỉ được phép gửi đề xuất dời lịch trong khoảng thời gian từ **4 đến 12 tiếng** trước giờ bắt đầu (`4h <= timeUntilStart <= 12h`).
+  - Nếu ca dạy cách hiện tại trên 12 tiếng (`> 12h`), HLV được yêu cầu điều chỉnh trực tiếp trên Bàn cờ lịch / Giáo án; nút bấm không xuất hiện trên giao diện và API chặn bằng mã 400.
+  - Nếu ca dạy cách hiện tại dưới 4 tiếng (`< 4h`) hoặc đã qua, nút bấm hiển thị mờ/vô hiệu hóa (`disabled`) và API chặn bằng mã 400 theo quy định chống hủy muộn.
+  - Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (`>= 4h`) và không ở quá khứ.
 - **Lịch rảnh của học viên:** Nếu học viên có đăng ký lịch rảnh vào thứ tương ứng (`customer_availabilities`), khung giờ đề xuất bắt buộc phải nằm trong khoảng thời gian rảnh đó.
 - **Hạn gói tập:** Khung giờ mới không được vượt quá hạn kết thúc hợp đồng của gói tập cá nhân (`customer_packages.end_date`).
 - **Ngày nghỉ của HLV:** Không được đề xuất vào ngày HLV có lịch nghỉ phép đã được duyệt (`trainer_day_offs.status === 'APPROVED'`).
@@ -122,6 +125,8 @@ Giao diện là một hộp thoại (Modal popup) chuyên biệt hiển thị kh
 | :--- | :--- | :--- | :--- |
 | Không tìm thấy buổi dạy hoặc không có quyền phụ trách | `NOT_FOUND` | `404` | Session not found or you do not have permission to access this session. |
 | Buổi dạy không ở trạng thái `SCHEDULED` | `BAD_REQUEST` | `400` | Only scheduled sessions can be rescheduled. |
+| Ca dạy đã đạt giới hạn dời lịch tối đa (2 lần) | `BAD_REQUEST` | `400` | This workout session has reached the maximum reschedule limit of 2 times. |
+| Gửi đề xuất hoặc tra cứu slot cho ca dạy cách hiện tại trên 12 tiếng | `BAD_REQUEST` | `400` | Reschedule proposals are only permitted for sessions starting within 12 hours. |
 | Gửi đề xuất dưới 4 tiếng trước giờ dạy | `BAD_REQUEST` | `400` | Rescheduling is only permitted at least 4 hours prior to session start time. |
 | Giờ đề xuất trong quá khứ hoặc dưới 4 tiếng | `BAD_REQUEST` | `400` | Proposed time must be at least 4 hours from the current time. |
 | Giờ đề xuất nằm ngoài lịch rảnh đã đăng ký của học viên | `BAD_REQUEST` | `400` | Proposed time is not in member's available schedule. |

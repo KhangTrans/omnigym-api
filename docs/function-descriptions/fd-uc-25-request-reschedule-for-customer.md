@@ -10,7 +10,7 @@
   - Phân tích và đánh giá tính khả dụng theo thời gian thực của từng khung giờ 90 phút:
     - Loại trừ các ngày nghỉ đã được phê duyệt của Huấn luyện viên (`trainer_day_offs`).
     - Loại trừ các khung giờ vượt quá thời hạn kết thúc hợp đồng của gói tập cá nhân (`customer_packages.end_date`).
-    - Áp dụng nghiêm ngặt quy tắc báo trước tối thiểu 4 tiếng trước giờ tập theo quy định **BR-042** và **BR-043**; tự động khóa các khung giờ trong quá khứ hoặc có khoảng cách dưới 4 tiếng tính từ thời điểm hiện tại.
+    - Áp dụng nghiêm ngặt quy tắc báo trước tối thiểu 4 tiếng trước giờ tập theo quy định **BR-042**; tự động khóa các khung giờ trong quá khứ hoặc có khoảng cách dưới 4 tiếng tính từ thời điểm hiện tại.
     - Loại trừ khung giờ trùng với lịch của buổi tập hiện tại.
     - Kiểm tra và khóa các khung giờ nếu Huấn luyện viên hoặc chính Khách hàng đã có một buổi tập khác đã xác nhận (`workout_sessions`) trong cùng thời điểm.
   - Tiếp nhận yêu cầu gửi đề xuất dời lịch từ Khách hàng thông qua `POST /api/workout-plans/sessions/:sessionId/reschedule-request` với payload `RequestRescheduleDto` gồm thời gian đề xuất mới (`rescheduleTime`) và lý do dời lịch (`rescheduleReason`).
@@ -75,7 +75,8 @@ Giao diện là một hộp thoại (Modal popup) chuyên biệt được thiế
 ### Validation Rules
 - **Quyền hạn tác tử:** Người thực hiện bắt buộc phải có vai trò Khách hàng (`Role.CUSTOMER`) và là chủ sở hữu hợp pháp của buổi tập (`session.workoutPlan.customerPackage.customerId === user.customerId`).
 - **Trạng thái buổi tập:** Chỉ cho phép dời lịch đối với các buổi tập đang ở trạng thái đã lên lịch (`SCHEDULED`). Không cho phép dời các ca đã hoàn thành (`COMPLETED`) hoặc đã hủy (`CANCELLED`).
-- **Quy tắc 4 tiếng (BR-042, BR-043):**
+- **Giới hạn số lần dời lịch (BR-042):** Mỗi ca tập chỉ được dời lịch tối đa không quá 2 lần (`reschedule_count < 2`). Nếu ca tập đã đổi đủ 2 lần, hệ thống vô hiệu hóa nút dời lịch và chặn bằng mã 400.
+- **Quy tắc 4 tiếng (BR-042):**
   - Thời gian bắt đầu của buổi tập hiện tại phải còn cách thời điểm hiện tại tối thiểu 4 tiếng (`startTime - now >= 4h`).
   - Thời gian mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng (`rescheduleTime - now >= 4h`).
 - **Thời hạn gói tập:** Thời gian mới đề xuất không được vượt quá ngày hết hạn của gói tập cá nhân (`rescheduleTime <= package.end_date`).
@@ -107,6 +108,7 @@ Giao diện là một hộp thoại (Modal popup) chuyên biệt được thiế
 | :--- | :--- | :--- | :--- |
 | Không tìm thấy buổi tập hoặc không có quyền truy cập | `NOT_FOUND` | `404` | Buổi tập không tồn tại hoặc bạn không có quyền truy cập |
 | Buổi tập không ở trạng thái `SCHEDULED` | `BAD_REQUEST` | `400` | Chỉ có thể yêu cầu dời lịch cho các buổi tập sắp diễn ra |
+| Buổi tập đã đạt giới hạn dời lịch tối đa (2 lần) | `BAD_REQUEST` | `400` | This workout session has reached the maximum reschedule limit of 2 times. |
 | Thời gian gửi yêu cầu dưới 4 tiếng trước giờ tập | `BAD_REQUEST` | `400` | Yêu cầu dời lịch phải được gửi trước giờ tập tối thiểu 4 tiếng (BR-042) |
 | Giờ đề xuất trong quá khứ hoặc dưới 4 tiếng | `BAD_REQUEST` | `400` | Khung giờ mới đề xuất phải cách thời điểm hiện tại tối thiểu 4 tiếng |
 | Giờ đề xuất vượt quá hạn kết thúc gói tập | `BAD_REQUEST` | `400` | Khung giờ đề xuất vượt quá hạn sử dụng của gói tập cá nhân |
