@@ -34,6 +34,7 @@ import {
 import { WorkoutRoadmapResponseDto } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
+import { TrainerRescheduleResponseDto } from './dto/trainer-reschedule-response.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
@@ -484,6 +485,91 @@ export class WorkoutPlansController {
     );
   }
 
+  // =========================================================================
+  // UC-40.4: PROCESS RESCHEDULE REQUEST FOR TRAINER
+  // BR-042: Trainer confirms or declines customer reschedule request
+  // =========================================================================
+
+  @Get('trainer/reschedule-requests')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên xem danh sách các yêu cầu dời lịch từ học viên (UC-40.4: Get Trainer Reschedule Requests)',
+    description:
+      'Cho phép huấn luyện viên xem danh sách các buổi tập đang có yêu cầu xin dời lịch từ học viên phụ trách để kịp thời đối chiếu lịch và xử lý phê duyệt.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách yêu cầu dời lịch thành công.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Trainer).',
+  })
+  async getTrainerRescheduleRequests(@CurrentUser('sub') userId: string) {
+    return this.workoutPlansService.getTrainerRescheduleRequests(userId);
+  }
+
+  @Post('sessions/:sessionId/trainer-reschedule-response')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên phản hồi yêu cầu dời lịch của học viên (UC-40.4: Process Reschedule Request For Trainer)',
+    description:
+      'Cho phép HLV chấp thuận (ACCEPT) hoặc từ chối (DECLINE) yêu cầu dời lịch từ học viên. Khi ACCEPT, hệ thống tự động kiểm tra xung đột và cập nhật thời gian buổi tập mới lên lịch làm việc của cả hai bên.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Mã định danh duy nhất của buổi tập (UUID)',
+    example: 'b4a3c2d1-0000-0000-0000-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Phản hồi yêu cầu dời lịch thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu không hợp lệ hoặc buổi tập không ở trạng thái hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Trainer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy buổi tập hoặc huấn luyện viên.',
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Khung giờ mới bị trùng với lịch tập khác hoặc ngày nghỉ của PT hoặc lịch của khách hàng.',
+  })
+  async trainerProcessReschedule(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: TrainerRescheduleResponseDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.workoutPlansService.trainerProcessReschedule(
+      sessionId,
+      dto,
+      userId,
+    );
+  }
 
   /**
    * UC-48.8: View Plan Version History (Huấn luyện viên xem lịch sử phiên bản giáo án)
