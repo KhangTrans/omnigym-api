@@ -1,0 +1,141 @@
+@startuml uc_48_8_class
+title UC-48.8: View Plan Version History - Class Diagram
+hide circle
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+
+' --- CLIENT VIEW LAYER (NEXT.JS) ---
+class TrainerPlanVersions <<React Page>> {
+  − id: string
+  − versions: PlanVersionItem[]
+  − loading: boolean
+  − errorMsg: string
+  − filter: string
+  − selectedVersion: PlanVersionItem
+  ﹢ fetchVersions(): Promise<void>
+}
+
+class PlanVersionDetailModal <<React Component>> {
+  − version: PlanVersionItem
+  − isOpen: boolean
+  ﹢ onClose(): void
+}
+
+' --- API CONTROLLER LAYER (NESTJS) ---
+class WorkoutPlansController <<Controller>> {
+  − _workoutPlansService: WorkoutPlansService
+  ﹢ getPlanVersionHistory(trainerId: string, planId: string): Promise<WorkoutPlanVersionResponseDto>
+}
+
+' --- SERVICE LAYER (BUSINESS LOGIC) ---
+class WorkoutPlansService <<Service>> {
+  − _prisma: PrismaService
+  − _logger: Logger
+  ﹢ getPlanVersionHistory(trainerId: string, planId: string): Promise<WorkoutPlanVersionResponseDto>
+}
+
+' --- REPOSITORY / DATA ACCESS LAYER ---
+class WorkoutPlansRepository <<Repository>> {
+  − _prisma: PrismaService
+  ﹢ findPlanVersionFamily(trainerId: string, planId: string): Promise<any[]>
+}
+
+' --- DTO LAYER ---
+class WorkoutPlanVersionResponseDto <<DTO>> {
+  ﹢ statusCode: number = 200
+  ﹢ message: string
+  ﹢ data: WorkoutPlanVersionItemDto[]
+}
+
+class WorkoutPlanVersionItemDto <<DTO>> {
+  ﹢ id: string
+  ﹢ version: number
+  ﹢ planName: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ status: string
+  ﹢ isAiGenerated: boolean
+  ﹢ planType: string
+  ﹢ parentPlanId?: string
+  ﹢ isCurrent: boolean
+  ﹢ daysPerWeek: number
+  ﹢ totalExercises: number
+  ﹢ muscleGroups: string[]
+  ﹢ customer?: CustomerBasicDto
+  ﹢ details: VersionExerciseDetailDto[]
+}
+
+class VersionExerciseDetailDto <<DTO>> {
+  ﹢ id: string
+  ﹢ dayOfWeek: number
+  ﹢ targetSets: number
+  ﹢ targetReps: string
+  ﹢ targetWeightKg?: number
+  ﹢ restSeconds?: number
+  ﹢ setDetails?: object[]
+  ﹢ exercise: ExerciseBasicDto
+}
+
+class CustomerBasicDto <<DTO>> {
+  ﹢ id: string
+  ﹢ fullName: string
+  ﹢ customerCode: string
+  ﹢ avatarUrl?: string
+}
+
+class ExerciseBasicDto <<DTO>> {
+  ﹢ id: string
+  ﹢ name: string
+  ﹢ muscleGroup: string
+  ﹢ equipment?: string
+  ﹢ level?: string
+  ﹢ videoUrl?: string
+  ﹢ instruction?: string
+}
+
+' --- MODEL LAYER ---
+class WorkoutPlan <<Model>> {
+  ﹢ id: string
+  ﹢ trainerId: string
+  ﹢ cus_id?: string
+  ﹢ parent_plan_id?: string
+  ﹢ plan_name: string
+  ﹢ goal: string
+  ﹢ durationWeeks: number
+  ﹢ version: number
+  ﹢ is_ai_generated: boolean
+  ﹢ plan_type: string
+  ﹢ status: string
+}
+
+class WorkoutPlanDetail <<Model>> {
+  ﹢ id: string
+  ﹢ plan_id: string
+  ﹢ day_of_week: number
+  ﹢ ex_id: string
+  ﹢ target_sets: number
+  ﹢ target_reps: string
+  ﹢ target_weight_kg?: number
+  ﹢ rest_seconds?: number
+  ﹢ set_details?: object
+}
+
+' --- RELATIONSHIPS ---
+TrainerPlanVersions *-- PlanVersionDetailModal
+TrainerPlanVersions ..> WorkoutPlansController : invokes GET /api/workout-plans/:id/versions
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlansRepository : queries
+WorkoutPlansRepository --> WorkoutPlan : fetches
+WorkoutPlan "1" *-- "many" WorkoutPlanDetail : contains
+
+WorkoutPlanVersionResponseDto *-- WorkoutPlanVersionItemDto
+WorkoutPlanVersionItemDto *-- VersionExerciseDetailDto
+WorkoutPlanVersionItemDto o-- CustomerBasicDto
+VersionExerciseDetailDto o-- ExerciseBasicDto
+
+@enduml

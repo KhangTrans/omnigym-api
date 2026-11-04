@@ -45,6 +45,7 @@ import {
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
+import { WorkoutPlanVersionResponseDto } from './dto/workout-plan-version.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -475,6 +476,55 @@ export class WorkoutPlansController {
     );
   }
 
+
+  /**
+   * UC-48.8: View Plan Version History (Huấn luyện viên xem lịch sử phiên bản giáo án)
+   * Tuân thủ BR-046 (Plan Versioning) và BR-047 (Plan Publishing)
+   */
+  @Get(':id/versions')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Xem lịch sử phiên bản giáo án rèn luyện (UC-48.8: View Plan Version History)',
+    description:
+      'Huấn luyện viên xem danh sách các phiên bản giáo án (v1, v2, v3...) theo dòng thời gian, bao gồm cả giáo án mẫu theo nhóm cơ và giáo án AI. Hỗ trợ xem thông số bài tập, mức tạ, số hiệp của từng phiên bản cũ.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID của giáo án cần tra cứu lịch sử phiên bản',
+    example: 'a0b1c2d3-e4f5-6789-0123-456789abcdef',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất lịch sử phiên bản giáo án thành công.',
+    type: WorkoutPlanVersionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Mã giáo án không phải UUID hợp lệ.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền truy cập (Yêu cầu vai trò Trainer hoặc không sở hữu giáo án).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy giáo án trong hệ thống.',
+  })
+  async getPlanVersionHistory(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+  ): Promise<WorkoutPlanVersionResponseDto> {
+    return this.workoutPlansService.getPlanVersionHistory(trainerId, planId);
+  }
 
   /**
    * UC-41.2: Xem chi tiết giáo án rèn luyện (View Lesson Plan Detail)

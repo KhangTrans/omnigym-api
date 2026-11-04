@@ -48,6 +48,9 @@ export class WorkoutPlanListItemDto {
     description: 'Thông tin học viên được chỉ định giáo án',
   })
   customer?: CustomerBasicDto | null;
+
+  @ApiPropertyOptional({ description: 'Phiên bản giáo án (v1, v2...)' })
+  version?: number;
 }
 
 export class PaginationMetaDto {
@@ -172,6 +175,9 @@ export class WorkoutPlanFullDetailDto {
     enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'],
   })
   status: string;
+
+  @ApiPropertyOptional({ description: 'Phiên bản giáo án (v1, v2...)' })
+  version?: number;
 
   @ApiPropertyOptional({ description: 'Mã giáo án gốc nếu là bản nâng cấp' })
   parentPlanId?: string | null;

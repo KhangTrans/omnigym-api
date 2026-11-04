@@ -50,6 +50,11 @@ import {
   VerifySessionCompletionDto,
   VerifySessionCompletionResponseDto,
 } from './dto/verify-session-completion.dto';
+import {
+  WorkoutPlanVersionResponseDto,
+  WorkoutPlanVersionItemDto,
+  VersionExerciseDetailDto,
+} from './dto/workout-plan-version.dto';
 import { RedisService } from '../redis/redis.service';
 import {
   SESSION_VERIFY_TTL_SECONDS,
@@ -216,6 +221,7 @@ export class WorkoutPlansService {
         durationWeeks: plan.durationWeeks,
         isAiGenerated: plan.is_ai_generated,
         status: plan.status,
+        version: plan.version || 1,
         daysPerWeek,
         totalExercises: plan.workout_plan_details.length,
         customer: plan.customers
@@ -428,6 +434,7 @@ export class WorkoutPlansService {
       durationWeeks: createdPlan.durationWeeks,
       isAiGenerated: createdPlan.is_ai_generated,
       status: createdPlan.status,
+      version: createdPlan.version || 1,
       parentPlanId: createdPlan.parent_plan_id,
       customer: createdPlan.customers
         ? {
@@ -638,6 +645,7 @@ export class WorkoutPlansService {
       durationWeeks: plan.durationWeeks,
       isAiGenerated: plan.is_ai_generated,
       status: plan.status,
+      version: plan.version || 1,
       parentPlanId: plan.parent_plan_id,
       customer: plan.customers
         ? {
@@ -731,8 +739,136 @@ export class WorkoutPlansService {
       }
     }
 
+    if (existingPlan.status === plan_status_enum.ARCHIVED) {
+      throw new BadRequestException(
+        'Archived workout plans cannot be edited directly. Please use or modify the active version.',
+      );
+    }
+
     const updatedPlan = await this.prisma.$transaction(async (tx) => {
-      // 1. Cập nhật thông tin chính của giáo án
+      // BR-046: Khi chỉnh sửa giáo án đang kích hoạt (ACTIVE):
+      // Hệ thống tự động nhảy version (v1.0 -> v2.0), lưu trữ bản cũ (ARCHIVED) và tạo bản ghi mới (ACTIVE) kế thừa parent_plan_id
+      if (existingPlan.status === plan_status_enum.ACTIVE) {
+        // 1. Lưu trữ bản cũ
+        await tx.workoutPlan.update({
+          where: { id: planId },
+          data: { status: plan_status_enum.ARCHIVED },
+        });
+
+        // 2. Tạo bản ghi giáo án phiên bản mới
+        const nextVersion = (existingPlan.version || 1) + 1;
+        const newPlan = await tx.workoutPlan.create({
+          data: {
+            trainerId,
+            cus_id: existingPlan.cus_id,
+            parent_plan_id: existingPlan.id,
+            plan_name:
+              dto.planName !== undefined
+                ? dto.planName.trim()
+                : existingPlan.plan_name,
+            goal: dto.goal !== undefined ? dto.goal.trim() : existingPlan.goal,
+            durationWeeks:
+              dto.durationWeeks !== undefined
+                ? dto.durationWeeks
+                : existingPlan.durationWeeks,
+            version: nextVersion,
+            is_ai_generated: existingPlan.is_ai_generated,
+            plan_type: existingPlan.plan_type,
+            status:
+              dto.status !== undefined ? dto.status : plan_status_enum.ACTIVE,
+          },
+        });
+
+        // 3. Chuẩn bị danh sách bài tập cho phiên bản mới
+        let detailsToInsert = dto.details;
+        if (!detailsToInsert || detailsToInsert.length === 0) {
+          const oldDetails = await tx.workout_plan_details.findMany({
+            where: { plan_id: planId },
+          });
+          detailsToInsert = oldDetails.map((od) => ({
+            dayOfWeek: od.day_of_week,
+            exerciseId: od.ex_id,
+            targetSets: od.target_sets,
+            targetReps: od.target_reps,
+            targetWeightKg: od.target_weight_kg
+              ? Number(od.target_weight_kg)
+              : undefined,
+            restSeconds: od.rest_seconds || 60,
+            setDetails: (od as any).set_details,
+          }));
+        }
+
+        const detailsData = detailsToInsert.map((item) => {
+          let setsCount = item.targetSets;
+          if (item.setDetails && item.setDetails.length > 0) {
+            setsCount = item.setDetails.length;
+          }
+
+          let repsSummary = String(item.targetReps || '10-12').trim();
+          if (item.setDetails && item.setDetails.length > 0) {
+            const allReps = item.setDetails.map((s) => s.reps).filter(Boolean);
+            if (allReps.length > 0) {
+              const joined = allReps.join('-');
+              repsSummary = joined.length <= 20 ? joined : allReps[0];
+            }
+          }
+
+          let firstWeight = item.targetWeightKg;
+          if (
+            item.setDetails &&
+            item.setDetails.length > 0 &&
+            item.setDetails[0]?.weight !== undefined
+          ) {
+            firstWeight = item.setDetails[0].weight;
+          }
+
+          return {
+            plan_id: newPlan.id,
+            day_of_week: item.dayOfWeek,
+            ex_id: item.exerciseId,
+            target_sets: setsCount,
+            target_reps: repsSummary,
+            target_weight_kg:
+              firstWeight !== undefined && firstWeight !== null
+                ? firstWeight
+                : null,
+            rest_seconds:
+              item.restSeconds !== undefined ? item.restSeconds : 60,
+            set_details:
+              item.setDetails && item.setDetails.length > 0
+                ? (item.setDetails as any)
+                : null,
+          };
+        });
+
+        await tx.workout_plan_details.createMany({
+          data: detailsData,
+        });
+
+        // 4. Truy vấn trả về bản ghi phiên bản mới đầy đủ
+        return tx.workoutPlan.findUniqueOrThrow({
+          where: { id: newPlan.id },
+          include: {
+            customers: {
+              include: {
+                accounts: {
+                  select: {
+                    avatarUrl: true,
+                  },
+                },
+              },
+            },
+            workout_plan_details: {
+              include: {
+                exercises: true,
+              },
+              orderBy: [{ day_of_week: 'asc' }],
+            },
+          },
+        });
+      }
+
+      // 1. Cập nhật thông tin chính của giáo án nháp (DRAFT)
       const planUpdateData: any = {};
       if (dto.planName !== undefined) {
         planUpdateData.plan_name = dto.planName.trim();
@@ -837,6 +973,7 @@ export class WorkoutPlansService {
       durationWeeks: updatedPlan.durationWeeks,
       isAiGenerated: updatedPlan.is_ai_generated,
       status: updatedPlan.status,
+      version: updatedPlan.version || 1,
       parentPlanId: updatedPlan.parent_plan_id,
       customer: updatedPlan.customers
         ? {
@@ -4667,7 +4804,7 @@ export class WorkoutPlansService {
 
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        "Không tìm thấy thông tin hội viên trong hệ thống.",
       );
     }
 
@@ -4694,8 +4831,8 @@ export class WorkoutPlansService {
             exercises: true,
           },
           orderBy: [
-            { day_of_week: 'asc' },
-            { pld_id: 'asc' },
+            { day_of_week: "asc" },
+            { pld_id: "asc" },
           ],
         },
       },
@@ -4712,7 +4849,7 @@ export class WorkoutPlansService {
           status: { not: session_status_enum.CANCELLED },
           startTime: { gte: new Date() },
         },
-        orderBy: { startTime: 'asc' },
+        orderBy: { startTime: "asc" },
         select: { plan_id: true },
       });
 
@@ -4724,7 +4861,7 @@ export class WorkoutPlansService {
             plan_id: { not: null },
             status: { not: session_status_enum.CANCELLED },
           },
-          orderBy: { startTime: 'desc' },
+          orderBy: { startTime: "desc" },
           select: { plan_id: true },
         });
       }
@@ -4750,8 +4887,8 @@ export class WorkoutPlansService {
                 exercises: true,
               },
               orderBy: [
-                { day_of_week: 'asc' },
-                { pld_id: 'asc' },
+                { day_of_week: "asc" },
+                { pld_id: "asc" },
               ],
             },
           },
@@ -4763,7 +4900,7 @@ export class WorkoutPlansService {
     if (!activePlan) {
       return {
         statusCode: 200,
-        message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+        message: "Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.",
         data: null,
       };
     }
@@ -4780,7 +4917,7 @@ export class WorkoutPlansService {
           select: { name: true },
         },
       },
-      orderBy: { end_date: 'asc' },
+      orderBy: { end_date: "asc" },
     });
 
     // Truy vấn các ca tập của giáo án để đối chiếu ngày tháng, giờ tập và tính tiến độ
@@ -4797,7 +4934,7 @@ export class WorkoutPlansService {
           endTime: true,
           status: true,
         },
-        orderBy: { startTime: 'asc' },
+        orderBy: { startTime: "asc" },
       })) || [];
 
     let totalSessions = 0;
@@ -4827,13 +4964,13 @@ export class WorkoutPlansService {
 
     // 4. Gom nhóm danh sách bài tập theo từng ngày trong tuần (Day of Week)
     const DAY_NAME_MAP: Record<number, string> = {
-      2: 'Thứ Hai',
-      3: 'Thứ Ba',
-      4: 'Thứ Tư',
-      5: 'Thứ Năm',
-      6: 'Thứ Sáu',
-      7: 'Thứ Bảy',
-      8: 'Chủ Nhật',
+      2: "Thứ Hai",
+      3: "Thứ Ba",
+      4: "Thứ Tư",
+      5: "Thứ Năm",
+      6: "Thứ Sáu",
+      7: "Thứ Bảy",
+      8: "Chủ Nhật",
     };
 
     const scheduleMap = new Map<number, RoadmapExerciseDto[]>();
@@ -4845,7 +4982,7 @@ export class WorkoutPlansService {
       }
 
       let setDetails = (d as any).set_details;
-      if (typeof setDetails === 'string') {
+      if (typeof setDetails === "string") {
         try {
           setDetails = JSON.parse(setDetails);
         } catch {
@@ -4861,7 +4998,7 @@ export class WorkoutPlansService {
           { length: d.target_sets || 1 },
           (_, sIdx) => ({
             set: sIdx + 1,
-            reps: d.target_reps || '10-12',
+            reps: d.target_reps || "10-12",
             weight: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
           }),
         );
@@ -4937,11 +5074,11 @@ export class WorkoutPlansService {
       };
     });
 
-    const version = activePlan.parent_plan_id ? 'v1.1' : 'v1.0';
+    const version = activePlan.parent_plan_id ? "v1.1" : "v1.0";
 
     return {
       statusCode: 200,
-      message: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
+      message: "Truy xuất lộ trình rèn luyện cá nhân thành công.",
       data: {
         id: activePlan.id,
         planName: activePlan.plan_name,
@@ -4968,6 +5105,211 @@ export class WorkoutPlansService {
         },
         schedule,
       },
+    };
+  }
+
+  /**
+   * UC-48.8: View Plan Version History (Huấn luyện viên xem lịch sử phiên bản giáo án)
+   * Tuân thủ BR-046 (Plan Versioning) và BR-047 (Plan Publishing)
+   */
+  async getPlanVersionHistory(
+    trainerId: string,
+    planId: string,
+  ): Promise<WorkoutPlanVersionResponseDto> {
+    let actualTrainerId = trainerId;
+    const trainerRecord = await this.prisma.trainer.findFirst({
+      where: { OR: [{ id: trainerId }, { accounts: { id: trainerId } }] },
+      select: { id: true },
+    });
+    if (trainerRecord) {
+      actualTrainerId = trainerRecord.id;
+    }
+
+    const currentPlan = await this.prisma.workoutPlan.findUnique({
+      where: { id: planId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: { select: { avatarUrl: true } },
+          },
+        },
+      },
+    });
+
+    if (!currentPlan) {
+      throw new NotFoundException(`Workout plan not found with ID ${planId}.`);
+    }
+
+    if (currentPlan.trainerId !== actualTrainerId) {
+      throw new ForbiddenException(
+        "You do not have permission to view versions of another trainer's workout plan.",
+      );
+    }
+
+    // 1. Truy vết ngược lên Root Plan (giáo án gốc có parent_plan_id = null hoặc gốc của nhánh)
+    let rootPlanId = currentPlan.id;
+    let curr: any = currentPlan;
+    const visitedAncestors = new Set<string>([currentPlan.id]);
+
+    while (curr.parent_plan_id) {
+      if (visitedAncestors.has(curr.parent_plan_id)) break;
+      visitedAncestors.add(curr.parent_plan_id);
+
+      const parent = await this.prisma.workoutPlan.findUnique({
+        where: { id: curr.parent_plan_id },
+        select: { id: true, parent_plan_id: true, trainerId: true },
+      });
+      if (!parent || parent.trainerId !== actualTrainerId) break;
+      rootPlanId = parent.id;
+      curr = parent;
+    }
+
+    // 2. Thu thập toàn bộ các thế hệ con cháu từ rootPlanId (cây phả hệ version)
+    const familyPlanIds = new Set<string>([rootPlanId]);
+    const queue = [rootPlanId];
+
+    while (queue.length > 0) {
+      const pId = queue.shift()!;
+      const children = await this.prisma.workoutPlan.findMany({
+        where: {
+          parent_plan_id: pId,
+          trainerId: actualTrainerId,
+        },
+        select: { id: true },
+      });
+      for (const child of children) {
+        if (!familyPlanIds.has(child.id)) {
+          familyPlanIds.add(child.id);
+          queue.push(child.id);
+        }
+      }
+    }
+
+    // 3. Chỉ truy vấn các phiên bản thuộc đúng chuỗi phả hệ của giáo án này (không gom các giáo án khác của học viên)
+    const whereFilter: any = {
+      trainerId: actualTrainerId,
+      id: { in: Array.from(familyPlanIds) },
+    };
+
+    const rawPlans = await this.prisma.workoutPlan.findMany({
+      where: whereFilter,
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: { select: { avatarUrl: true } },
+          },
+        },
+        workout_plan_details: {
+          include: {
+            exercises: true,
+          },
+          orderBy: [{ day_of_week: "asc" }],
+        },
+      },
+      orderBy: [{ version: "asc" }, { id: "asc" }],
+    });
+
+    // 4. Map sang DTO với số hiệu version mạch lạc và sắp xếp giảm dần (mới nhất lên đầu)
+    const versionItems: WorkoutPlanVersionItemDto[] = rawPlans.map((p, idx) => {
+      // Số buổi tập trong tuần (distinct day_of_week)
+      const distinctDays = new Set(
+        p.workout_plan_details.map((d) => d.day_of_week),
+      );
+      const daysPerWeek = distinctDays.size;
+
+      // Danh sách nhóm cơ duy nhất từ danh mục bài tập
+      const muscleGroups = Array.from(
+        new Set(
+          p.workout_plan_details
+            .map((d) => d.exercises?.muscle_group)
+            .filter((mg): mg is string => !!mg),
+        ),
+      );
+
+      // Chi tiết bài tập
+      const details: VersionExerciseDetailDto[] = p.workout_plan_details.map(
+        (d) => {
+          let setDetails = (d as any).set_details;
+          if (
+            !setDetails ||
+            !Array.isArray(setDetails) ||
+            setDetails.length === 0
+          ) {
+            setDetails = Array.from(
+              { length: d.target_sets || 1 },
+              (_, sIdx) => ({
+                set: sIdx + 1,
+                reps: d.target_reps || "10-12",
+                weight: d.target_weight_kg ? Number(d.target_weight_kg) : null,
+              }),
+            );
+          }
+
+          return {
+            id: d.pld_id,
+            dayOfWeek: d.day_of_week,
+            targetSets: d.target_sets,
+            targetReps: d.target_reps,
+            targetWeightKg: d.target_weight_kg
+              ? Number(d.target_weight_kg)
+              : null,
+            restSeconds: d.rest_seconds,
+            setDetails,
+            exercise: {
+              id: d.exercises.id,
+              name: d.exercises.name,
+              muscleGroup: d.exercises.muscle_group,
+              equipment: d.exercises.equipment,
+              level: d.exercises.level,
+              videoUrl: d.exercises.videoUrl,
+              instruction: d.exercises.instruction,
+            },
+          };
+        },
+      );
+
+      // Version number: lấy từ cột version hoặc số thứ tự tăng dần
+      const versionNum = p.version && p.version > 0 ? p.version : idx + 1;
+
+      return {
+        id: p.id,
+        version: versionNum,
+        planName: p.plan_name,
+        goal: p.goal,
+        durationWeeks: p.durationWeeks,
+        status: p.status,
+        isAiGenerated: p.is_ai_generated,
+        planType: p.plan_type,
+        parentPlanId: p.parent_plan_id,
+        isCurrent: p.id === currentPlan.id,
+        daysPerWeek,
+        totalExercises: p.workout_plan_details.length,
+        muscleGroups,
+        customer: p.customers
+          ? {
+              id: p.customers.id,
+              fullName: p.customers.fullName,
+              customerCode: p.customers.customerCode,
+              avatarUrl: p.customers.accounts?.avatarUrl || null,
+            }
+          : null,
+        details,
+      };
+    });
+
+    // Sắp xếp version giảm dần (version cao nhất / mới nhất lên đầu tiên)
+    versionItems.sort((a, b) => b.version - a.version);
+
+    return {
+      statusCode: 200,
+      message: "Plan version history retrieved successfully.",
+      data: versionItems,
     };
   }
 }
