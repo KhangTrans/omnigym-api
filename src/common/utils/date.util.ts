@@ -131,6 +131,40 @@ export function getTodayGymDate(): Date {
 }
 
 /**
+ * Chuyển đổi chuỗi ngày YYYY-MM-DD hoặc Date thành đối tượng Date neo tại 00:00:00.000 UTC
+ * tương thích với kiểu PostgreSQL DATE (@db.Date) và chống trôi ngày do lệch múi giờ.
+ */
+export function parseGymDate(dateInput?: string | Date): Date {
+  if (!dateInput) return getTodayGymDate();
+  if (dateInput instanceof Date) {
+    return new Date(
+      Date.UTC(
+        dateInput.getFullYear(),
+        dateInput.getMonth(),
+        dateInput.getDate(),
+        0,
+        0,
+        0,
+        0,
+      ),
+    );
+  }
+  const parts = String(dateInput).slice(0, 10).split('-').map(Number);
+  if (
+    parts.length === 3 &&
+    !isNaN(parts[0]) &&
+    !isNaN(parts[1]) &&
+    !isNaN(parts[2])
+  ) {
+    return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0));
+  }
+  const parsed = new Date(dateInput);
+  return new Date(
+    Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 0, 0, 0, 0),
+  );
+}
+
+/**
  * Định dạng ngày hiển thị theo múi giờ phòng gym (Asia/Ho_Chi_Minh).
  */
 export function formatGymDate(date: Date | string): string {

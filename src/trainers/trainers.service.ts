@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { RedisService } from '../redis/redis.service';
 import {
+  Prisma,
   account_status_enum,
   cert_status_enum,
   trainer_status_enum,
@@ -20,6 +21,8 @@ import {
   session_status_enum,
   payment_status_enum,
 } from '@prisma/client';
+import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
+import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import * as bcrypt from 'bcryptjs';
 import {
   TrainerCertificateDto,
@@ -3077,6 +3080,16 @@ export class TrainersService {
         ? Number(latestMetric.muscleMassKg)
         : null;
 
+    const currentHeight = latestMetric?.heightCm
+      ? Number(latestMetric.heightCm)
+      : parsedNotes?.bodyMetrics?.heightCm
+        ? Number(parsedNotes.bodyMetrics.heightCm)
+        : null;
+
+    const currentBmi = latestMetric?.bmi
+      ? Number(latestMetric.bmi)
+      : null;
+
     // 10. Tiến độ số buổi tập
     const totalSessions = assignedPackage.total_sessions || 0;
     const remainingSessions = assignedPackage.remaining_sessions || 0;
@@ -3091,6 +3104,8 @@ export class TrainersService {
         date: `${day}/${month}`,
         recordedDate: m.recordedDate.toISOString(),
         weight: Number(m.weightKg),
+        height: m.heightCm ? Number(m.heightCm) : null,
+        bmi: m.bmi ? Number(m.bmi) : null,
         bodyFat:
           m.body_fat_percentage && Number(m.body_fat_percentage) > 0
             ? Number(m.body_fat_percentage)
@@ -3123,6 +3138,8 @@ export class TrainersService {
         weight: currentWeight,
         startWeight: initialWeight,
         trend: weightTrend,
+        height: currentHeight,
+        bmi: currentBmi,
         bodyFat,
         muscle,
         sessionsDone,
@@ -3136,6 +3153,141 @@ export class TrainersService {
         weeks: p.durationWeeks,
         status: p.status,
       })),
+    };
+  }
+
+  /**
+   * UC-48.12: Update Customer Body Metrics (Huấn luyện viên cập nhật chỉ số đo lường cơ thể học viên)
+   * Role: Trainer (BR-113)
+   * HLV ghi nhận các chỉ số thể trạng đo InBody (cân nặng, chiều cao, % mỡ, khối lượng cơ) cho học viên do mình phụ trách.
+   * Hệ thống tự động tính toán chỉ số BMI và áp dụng cơ chế Upsert chống trùng lặp theo ngày đo.
+   */
+  async recordCustomerBodyMetric(
+    trainerAccountId: string,
+    customerId: string,
+    dto: RecordCustomerBodyMetricDto,
+  ) {
+    this.logger.log(
+      `[UC-48.12] Trainer account: ${trainerAccountId} recording body metrics for customer: ${customerId}`,
+    );
+
+    // 1. Kiểm tra tài khoản Huấn luyện viên
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: trainerAccountId } },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found.');
+    }
+
+    // 2. Kiểm tra học viên tồn tại
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundException(`Member not found with ID '${customerId}'.`);
+    }
+
+    // 3. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
+    const assignedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+      },
+    });
+
+    if (!assignedPackage) {
+      throw new ForbiddenException(
+        'You are not assigned to coach this member.',
+      );
+    }
+
+    // 4. Chuẩn hóa ngày đo theo múi giờ phòng gym (PostgreSQL DATE) qua date.util dùng chung
+    const targetDate = parseGymDate(dto.recordedDate);
+    const todayDate = getTodayGymDate();
+    if (targetDate > todayDate) {
+      throw new BadRequestException(
+        'Measurement date cannot be in the future.',
+      );
+    }
+
+    // 5. Tự động tính toán chỉ số BMI: BMI = weight / (height/100)^2
+    const heightM = dto.heightCm / 100;
+    const rawBmi = dto.weightKg / (heightM * heightM);
+    const calculatedBmi = Math.round(rawBmi * 10) / 10;
+
+    // 6. Thực thi cập nhật hoặc tạo mới trong Transaction (Safe Upsert)
+    const savedMetric = await this.prisma.$transaction(async (tx) => {
+      const existingMetrics = await tx.bodyMetric.findMany({
+        where: {
+          customerId: customer.id,
+          recordedDate: targetDate,
+        },
+        orderBy: { id: 'desc' },
+      });
+
+      const metricData = {
+        heightCm: new Prisma.Decimal(dto.heightCm),
+        weightKg: new Prisma.Decimal(dto.weightKg),
+        bmi: new Prisma.Decimal(calculatedBmi),
+        body_fat_percentage:
+          dto.bodyFatPercentage !== undefined &&
+          dto.bodyFatPercentage !== null
+            ? new Prisma.Decimal(dto.bodyFatPercentage)
+            : null,
+        muscleMassKg:
+          dto.muscleMassKg !== undefined && dto.muscleMassKg !== null
+            ? new Prisma.Decimal(dto.muscleMassKg)
+            : null,
+      };
+
+      if (existingMetrics.length > 0) {
+        const [first, ...duplicates] = existingMetrics;
+        const updated = await tx.bodyMetric.update({
+          where: { id: first.id },
+          data: metricData,
+        });
+
+        // Dọn dẹp bản ghi trùng lặp nếu có
+        if (duplicates.length > 0) {
+          await tx.bodyMetric.deleteMany({
+            where: { id: { in: duplicates.map((d) => d.id) } },
+          });
+        }
+
+        return updated;
+      } else {
+        return tx.bodyMetric.create({
+          data: {
+            customerId: customer.id,
+            recordedDate: targetDate,
+            ...metricData,
+          },
+        });
+      }
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Customer body metrics recorded successfully.',
+      data: {
+        id: savedMetric.id,
+        customerId: customer.id,
+        recordedDate: savedMetric.recordedDate.toISOString(),
+        heightCm: Number(savedMetric.heightCm),
+        weightKg: Number(savedMetric.weightKg),
+        bmi: Number(savedMetric.bmi),
+        bodyFatPercentage: savedMetric.body_fat_percentage
+          ? Number(savedMetric.body_fat_percentage)
+          : null,
+        muscleMassKg: savedMetric.muscleMassKg
+          ? Number(savedMetric.muscleMassKg)
+          : null,
+      },
     };
   }
 
