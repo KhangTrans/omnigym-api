@@ -1155,6 +1155,20 @@ export class WorkoutPlansService {
         };
       });
 
+      let isReviewed = false;
+      if (s.rpe_score !== null && s.rpe_score !== undefined) {
+        isReviewed = true;
+      } else if (s.session_notes) {
+        try {
+          const parsed = JSON.parse(s.session_notes);
+          if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+          }
+        } catch {
+          // plain text notes
+        }
+      }
+
       return {
         id: s.sess_id,
         planId: s.plan_id,
@@ -1175,6 +1189,8 @@ export class WorkoutPlansService {
           : null,
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
+        isReviewed,
+        rpeScore: s.rpe_score,
       };
     });
 
@@ -1509,6 +1525,21 @@ export class WorkoutPlansService {
       const canReschedule =
         diffHours >= 4 && s.status === session_status_enum.SCHEDULED;
 
+      // UC-62 / BR-112: Kiểm tra buổi tập đã được HLV ghi nhận xét chuyên môn hay chưa
+      let isReviewed = false;
+      if (s.rpe_score !== null && s.rpe_score !== undefined) {
+        isReviewed = true;
+      } else if (s.session_notes) {
+        try {
+          const parsed = JSON.parse(s.session_notes);
+          if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+          }
+        } catch {
+          // plain text notes
+        }
+      }
+
       return {
         id: s.sess_id,
         planId: s.plan_id,
@@ -1542,6 +1573,8 @@ export class WorkoutPlansService {
           : null,
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
+        isReviewed,
+        rpeScore: s.rpe_score,
       };
     });
 
@@ -4777,7 +4810,17 @@ export class WorkoutPlansService {
       }
       isTrainerOwner = true;
     } else if (userRole === Role.CUSTOMER) {
-      if (session.cus_id !== userId) {
+      let isCustomerOwner = session.cus_id === userId;
+      if (!isCustomerOwner) {
+        const cust = await this.prisma.customer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+        if (cust && cust.id === session.cus_id) {
+          isCustomerOwner = true;
+        }
+      }
+      if (!isCustomerOwner) {
         throw new ForbiddenException(
           'You are not authorized to view feedback for another member session.',
         );

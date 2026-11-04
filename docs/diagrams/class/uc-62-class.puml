@@ -1,0 +1,86 @@
+@startuml uc_62_class
+title UC-62: View Post-Session Trainer Feedback - Class Diagram
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' 1. Boundary Layer (React View)
+class CustomerWorkoutPage <<Boundary>> {
+  − selectedSession: PersonalSessionItem | null
+  − modalSession: PersonalSessionItem | null
+  − isLoading: boolean
+  − activeTab: string
+  ﹢ parseTrainerFeedback(notes: string | null): any
+  ﹢ handleOpenSessionModal(session: PersonalSessionItem): void
+  ﹢ handleCloseModal(): void
+}
+
+' 2. Controller Layer (NestJS)
+class WorkoutPlansController <<Controller>> {
+  ﹢ getSessionFeedback(userId: string, role: string, sessionId: string): Promise<SessionFeedbackResponseDto>
+  ﹢ getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+}
+
+' 3. Service Layer (Business Logic)
+class WorkoutPlansService <<Service>> {
+  − prisma: PrismaService
+  − redisService: RedisService
+  ﹢ getSessionFeedback(sessionId: string, userId: string, userRole: string): Promise<SessionFeedbackResponseDto>
+  ﹢ getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+}
+
+' 4. Repository Layer (Data Access)
+class PrismaService <<Repository>> {
+  ﹢ workoutSession: WorkoutSessionDelegate
+  ﹢ customer: CustomerDelegate
+  ﹢ trainer: TrainerDelegate
+  ﹢ workoutPlan: WorkoutPlanDelegate
+}
+
+' 5. DTO Layer
+class SessionFeedbackResponseDto <<DTO>> {
+  ﹢ sessionId: string
+  ﹢ status: string
+  ﹢ startTime: string
+  ﹢ endTime: string
+  ﹢ completedAt?: string | null
+  ﹢ customer: CustomerProfileDto
+  ﹢ trainer: TrainerProfileDto
+  ﹢ planName?: string | null
+  ﹢ packageName?: string | null
+  ﹢ feedback?: SessionFeedbackDetailDto | null
+  ﹢ canEdit: boolean
+  ﹢ remainingEditHours: number
+  ﹢ isLocked: boolean
+}
+
+class SessionFeedbackDetailDto <<DTO>> {
+  ﹢ techniqueScore: number
+  ﹢ focusScore: number
+  ﹢ enduranceScore: number
+  ﹢ rpeScore: number
+  ﹢ strengths: string
+  ﹢ improvements: string
+  ﹢ recoveryAdvice: string
+  ﹢ submittedAt?: string | null
+}
+
+note bottom of SessionFeedbackResponseDto
+  BR-112: Post-Session Feedback Policy
+  Displays 4 quantitative ratings and 3 structured
+  feedback sections when evaluated by the trainer.
+end note
+
+' Relationships
+CustomerWorkoutPage ..> WorkoutPlansController : "<<HTTP GET>>"
+WorkoutPlansController --> WorkoutPlansService : "delegates to"
+WorkoutPlansService --> PrismaService : "queries"
+WorkoutPlansController ..> SessionFeedbackResponseDto : "returns"
+WorkoutPlansService ..> SessionFeedbackResponseDto : "constructs"
+SessionFeedbackResponseDto *-- SessionFeedbackDetailDto : "contains"
+
+@enduml
