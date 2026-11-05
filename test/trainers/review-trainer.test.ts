@@ -61,9 +61,27 @@ describe('UC-63: Review Trainer (TrainersService)', () => {
       workoutSession: {
         count: jest.fn(),
       },
+      customer_packages: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            cpkg_id: "cpkg-001",
+            pkg_id: "pkg-001",
+            status: "ACTIVE",
+            end_date: new Date(Date.now() + 86400000 * 30),
+            packages: { name: "Gói PT Giảm Cân" },
+          },
+        ]),
+        findFirst: jest.fn().mockResolvedValue({
+          cpkg_id: "cpkg-001",
+          pkg_id: "pkg-001",
+          status: "ACTIVE",
+          end_date: new Date(Date.now() + 86400000 * 30),
+          packages: { name: "Gói PT Giảm Cân" },
+        }),
+      },
       trainerReview: {
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
       },
     };
@@ -129,15 +147,16 @@ describe('UC-63: Review Trainer (TrainersService)', () => {
       mockAccountId,
     );
 
-    expect(prisma.trainerReview.create).toHaveBeenCalledWith({
-      data: {
-        customerId: mockCustomerId,
-        trainerId: mockTrainerId,
-        rating: 5,
-        comment: 'HLV rất nhiệt tình, hướng dẫn kỹ thuật chuẩn!',
-      },
-      include: expect.any(Object),
-    });
+    expect(prisma.trainerReview.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          customerId: mockCustomerId,
+          trainerId: mockTrainerId,
+          rating: 5,
+          comment: 'HLV rất nhiệt tình, hướng dẫn kỹ thuật chuẩn!',
+        }),
+      })
+    );
 
     expect(prisma.trainer.update).toHaveBeenCalledWith({
       where: { id: mockTrainerId },

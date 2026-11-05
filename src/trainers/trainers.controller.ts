@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Ip,
   Patch,
   Delete,
   Body,
@@ -44,6 +46,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
 import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
+import { UpdateTrainerReviewDto } from './dto/update-trainer-review.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
@@ -766,6 +769,39 @@ export class TrainersController {
   ) {
     return this.trainersService.createTrainerReview(id, dto, userId);
   }
+
+  /**
+   * UC-65: Khách hàng chỉnh sửa bài đánh giá Huấn luyện viên cá nhân (Customer)
+   * Primary Actor: Customer
+   * Business Rules: BR-054, BR-055, BR-056, BR-072, BR-087
+   */
+  @Put(':id/reviews/:reviewId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Chỉnh sửa đánh giá và nhận xét Huấn luyện viên cá nhân (UC-65)',
+    description:
+      'Cho phép hội viên chỉnh sửa lại số sao (1-5 sao) hoặc nội dung nhận xét của bài đánh giá HLV đã gửi trước đó. Yêu cầu gói tập còn hiệu lực, chưa vượt quá 2 lần sửa trong chu kỳ gói (BR-055), kiểm duyệt nội dung (BR-054), ghi nhật ký vết kiểm toán (BR-072) và cập nhật lại điểm trung bình 12 tháng của HLV (BR-056, BR-087).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+  })
+  @ApiParam({
+    name: 'reviewId',
+    description: 'Mã định danh bài đánh giá (UUID)',
+  })
+  async updateTrainerReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: UpdateTrainerReviewDto,
+    @CurrentUser('sub') userId: string,
+    @Ip() ip: string,
+  ) {
+    return this.trainersService.updateTrainerReview(id, reviewId, dto, userId, ip);
+  }
+
 
   /**
    * UC-11: Register To Become a Trainer

@@ -99,6 +99,10 @@ export class PrismaService
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS edit_count INT DEFAULT 0;
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ(6);
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS cpkg_id UUID;
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS edit_count INT DEFAULT 0;
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ(6);
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS cpkg_id UUID;
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS pkg_id UUID;
       `);
     } catch (error: any) {
       this.logger.error(`Failed to connect to database: ${error?.message || error}`);

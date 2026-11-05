@@ -1,0 +1,113 @@
+@startuml uc_65_sequence
+title UC-65: Update Trainer Review
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
+participant "TrainerReviewModal" as Boundary
+participant "TrainersController" as Controller
+participant "UpdateTrainerReviewDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainersRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Save Changes"\n(UpdateTrainerReviewDto)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. PUT /api/trainers/:id/reviews/:reviewId\n(UpdateTrainerReviewDto)
+activate Controller
+
+Controller -> DTO : 4. new UpdateTrainerReviewDto(data)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. updateTrainerReview(id, reviewId, dto, userId, ip)
+activate Service
+
+Service -> Repo : 8. findReviewAndPackage(reviewId, trainerId, userId)
+activate Repo
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Review & Package Records
+deactivate Repo
+
+Service -> Service : 12. Validate Ownership, Package Active,\nEdit Limit & Filter Profanity
+activate Service
+deactivate Service
+
+alt Customer & Content Eligible (Happy Path)
+    Service -> Repo : 13.1. updateTrainerReview(reviewId, dto, editCount)
+    activate Repo
+    Repo -> DB : 13.1.1. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 13.1.2. Return Result
+    deactivate DB
+    Repo --> Service : 13.1.3. Return Updated Entity
+    deactivate Repo
+
+    Service -> Repo : 13.1.4. recalculate12MonthRatingAvg(trainerId)
+    activate Repo
+    Repo -> DB : 13.1.4.1. Execute SELECT & UPDATE Query
+    activate DB
+    DB --> Repo : 13.1.4.2. Return Result
+    deactivate DB
+    Repo --> Service : 13.1.4.3. Return New Average Rating
+    deactivate Repo
+
+    Service -> Service : 13.1.5. Log Audit Trail
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 13.1.6. Return UpdateTrainerReviewResponseDto
+    deactivate Service
+    Controller --> Boundary : 13.1.7. Return 200 OK
+    deactivate Controller
+    Boundary --> User : 13.1.8. Display Success Toast &\nRefresh Review Cards
+    deactivate Boundary
+    deactivate User
+
+else Review Not Found / Ownership Denied
+    Service --> Controller : 13.2. Throw NotFound / ForbiddenException
+    deactivate Service
+    Controller --> Boundary : 13.2.1. Propagate to NestJS Filter -> Return 403/404 Status
+    deactivate Controller
+    Boundary --> User : 13.2.2. Display Error Alert
+    deactivate Boundary
+    deactivate User
+
+else Package Expired / Edit Limit Reached / Profanity Detected
+    Service --> Controller : 13.3. Throw BadRequestException
+    deactivate Service
+    Controller --> Boundary : 13.3.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 13.3.2. Display Validation Error Alert
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml
