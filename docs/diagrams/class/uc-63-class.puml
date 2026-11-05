@@ -1,0 +1,87 @@
+@startuml uc_63_class
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- BOUNDARY / UI MODAL ---
+class TrainerReviewModal {
+    -trainerId: string
+    -trainerName: string
+    -rating: number
+    -comment: string
+    -isSubmitting: boolean
+    +handleSubmitReview(): Promise<void>
+    +handleStarClick(score: number): void
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    -_trainersService: TrainersService
+    +checkTrainerReviewEligibility(trainerId: string, req: any): Promise<ReviewEligibilityResponseDto>
+    +createTrainerReview(trainerId: string, dto: CreateTrainerReviewDto, req: any): Promise<TrainerReviewResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    -_trainerRepository: TrainerRepository
+    -_logger: Logger
+    +checkTrainerReviewEligibility(trainerId: string, userId: string): Promise<ReviewEligibilityResponseDto>
+    +createTrainerReview(trainerId: string, dto: CreateTrainerReviewDto, userId: string): Promise<TrainerReviewResponseDto>
+    -checkProfanity(text?: string): boolean
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findTrainerById(trainerId: string): Promise<any>
+    +countCompletedSessions(trainerId: string, customerId: string): Promise<number>
+    +findExistingReview(trainerId: string, customerId: string): Promise<any>
+    +createReview(reviewData: any): Promise<any>
+    +findReviewsPast12Months(trainerId: string, oneYearAgo: Date): Promise<any[]>
+    +updateTrainerRating(trainerId: string, ratingAvg: number): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CreateTrainerReviewDto <<DTO>> {
+    +rating: number
+    +comment?: string
+}
+
+class TrainerReviewResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: ReviewDataDto
+}
+
+class ReviewDataDto <<DTO>> {
+    +review: object
+    +newRatingAvg: number
+}
+
+class ReviewEligibilityResponseDto <<DTO>> {
+    +isEligible: boolean
+    +reason?: string
+    +completedSessions: number
+    +hasReviewed: boolean
+    +canReview: boolean
+}
+
+' --- RELATIONSHIPS ---
+TrainerReviewModal ..> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+
+TrainersController ..> CreateTrainerReviewDto
+TrainersController ..> TrainerReviewResponseDto
+TrainersController ..> ReviewEligibilityResponseDto
+
+TrainersService ..> CreateTrainerReviewDto
+TrainersService ..> TrainerReviewResponseDto
+TrainersService ..> ReviewEligibilityResponseDto
+
+TrainerReviewResponseDto *-- ReviewDataDto
+
+@enduml

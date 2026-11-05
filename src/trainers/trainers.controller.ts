@@ -43,10 +43,12 @@ import { Role } from '../auth/enums/role.enum';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
+import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
 import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-response.dto';
+import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
 
@@ -467,6 +469,58 @@ export class TrainersController {
   }
 
   /**
+   * UC-48.12: Update Customer Body Metrics
+   * Primary Actor: Trainer
+   * Business Rules: BR-113
+   */
+  @Post('me/customers/:id/metrics')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Ghi nhận và cập nhật chỉ số đo lường hình thể InBody của học viên (UC-48.12: Update Customer Body Metrics)',
+    description:
+      'Cho phép Huấn luyện viên nhập các thông số cân nặng, chiều cao, tỷ lệ mỡ và khối lượng cơ sau buổi đo InBody định kỳ của học viên do mình phụ trách. Hệ thống tự động tính BMI và lưu vào lịch sử thể trạng.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của học viên (UUID)',
+    example: 'f6f6085f-24f7-4dea-8e74-f33cf0d72826',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Ghi nhận chỉ số thể trạng học viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu đầu vào không hợp lệ hoặc ngày đo ở tương lai.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền phụ trách học viên này.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin học viên hoặc huấn luyện viên.',
+  })
+  async recordCustomerBodyMetric(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+    @Body() dto: RecordCustomerBodyMetricDto,
+  ) {
+    return this.trainersService.recordCustomerBodyMetric(
+      userId,
+      customerId,
+      dto,
+    );
+  }
+
+  /**
    * Cập nhật hồ sơ Huấn luyện viên (Thông tin, CCCD, Tiểu sử)
    */
   @Patch('profile')
@@ -661,6 +715,56 @@ export class TrainersController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<TrainerProfileResponseDto> {
     return this.trainersService.getPublicTrainerDetail(id);
+  }
+
+  /**
+   * UC-63: Kiểm tra điều kiện viết đánh giá Huấn luyện viên (BR-055)
+   * Primary Actor: Customer
+   */
+  @Get(':id/review-eligibility')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Kiểm tra điều kiện viết đánh giá Huấn luyện viên (UC-63)',
+    description:
+      'Kiểm tra xem học viên đang đăng nhập đã hoàn thành tối thiểu 1 buổi tập PT với HLV này chưa (BR-055) và đã từng gửi đánh giá chưa.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+  })
+  async checkTrainerReviewEligibility(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.checkTrainerReviewEligibility(id, userId);
+  }
+
+  /**
+   * UC-63: Khách hàng đánh giá Huấn luyện viên cá nhân
+   * Primary Actor: Customer
+   * Business Rules: BR-054, BR-055, BR-056, BR-087
+   */
+  @Post(':id/reviews')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Gửi đánh giá và nhận xét Huấn luyện viên cá nhân (UC-63)',
+    description:
+      'Cho phép học viên chấm điểm sao (1 - 5 sao) và để lại nhận xét về HLV sau khi hoàn thành buổi tập. Hệ thống kiểm tra điều kiện (BR-055), lọc từ ngữ thô tục (BR-054), lưu nhận xét (BR-087) và tự động tính lại điểm trung bình 12 tháng của HLV (BR-056).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+  })
+  async createTrainerReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateTrainerReviewDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.createTrainerReview(id, dto, userId);
   }
 
   /**

@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { RedisService } from '../redis/redis.service';
 import {
+  Prisma,
   account_status_enum,
   cert_status_enum,
   trainer_status_enum,
@@ -20,6 +21,8 @@ import {
   session_status_enum,
   payment_status_enum,
 } from '@prisma/client';
+import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
+import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import * as bcrypt from 'bcryptjs';
 import {
   TrainerCertificateDto,
@@ -28,6 +31,7 @@ import {
   TrainerReviewDto,
 } from './dto/trainer-profile-response.dto';
 import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
+import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
 import {
   SortOrder,
   TrainerQueryDto,
@@ -3077,6 +3081,16 @@ export class TrainersService {
         ? Number(latestMetric.muscleMassKg)
         : null;
 
+    const currentHeight = latestMetric?.heightCm
+      ? Number(latestMetric.heightCm)
+      : parsedNotes?.bodyMetrics?.heightCm
+        ? Number(parsedNotes.bodyMetrics.heightCm)
+        : null;
+
+    const currentBmi = latestMetric?.bmi
+      ? Number(latestMetric.bmi)
+      : null;
+
     // 10. Tiến độ số buổi tập
     const totalSessions = assignedPackage.total_sessions || 0;
     const remainingSessions = assignedPackage.remaining_sessions || 0;
@@ -3091,6 +3105,8 @@ export class TrainersService {
         date: `${day}/${month}`,
         recordedDate: m.recordedDate.toISOString(),
         weight: Number(m.weightKg),
+        height: m.heightCm ? Number(m.heightCm) : null,
+        bmi: m.bmi ? Number(m.bmi) : null,
         bodyFat:
           m.body_fat_percentage && Number(m.body_fat_percentage) > 0
             ? Number(m.body_fat_percentage)
@@ -3123,6 +3139,8 @@ export class TrainersService {
         weight: currentWeight,
         startWeight: initialWeight,
         trend: weightTrend,
+        height: currentHeight,
+        bmi: currentBmi,
         bodyFat,
         muscle,
         sessionsDone,
@@ -3136,6 +3154,141 @@ export class TrainersService {
         weeks: p.durationWeeks,
         status: p.status,
       })),
+    };
+  }
+
+  /**
+   * UC-48.12: Update Customer Body Metrics (Huấn luyện viên cập nhật chỉ số đo lường cơ thể học viên)
+   * Role: Trainer (BR-113)
+   * HLV ghi nhận các chỉ số thể trạng đo InBody (cân nặng, chiều cao, % mỡ, khối lượng cơ) cho học viên do mình phụ trách.
+   * Hệ thống tự động tính toán chỉ số BMI và áp dụng cơ chế Upsert chống trùng lặp theo ngày đo.
+   */
+  async recordCustomerBodyMetric(
+    trainerAccountId: string,
+    customerId: string,
+    dto: RecordCustomerBodyMetricDto,
+  ) {
+    this.logger.log(
+      `[UC-48.12] Trainer account: ${trainerAccountId} recording body metrics for customer: ${customerId}`,
+    );
+
+    // 1. Kiểm tra tài khoản Huấn luyện viên
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: trainerAccountId } },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found.');
+    }
+
+    // 2. Kiểm tra học viên tồn tại
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundException(`Member not found with ID '${customerId}'.`);
+    }
+
+    // 3. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
+    const assignedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+      },
+    });
+
+    if (!assignedPackage) {
+      throw new ForbiddenException(
+        'You are not assigned to coach this member.',
+      );
+    }
+
+    // 4. Chuẩn hóa ngày đo theo múi giờ phòng gym (PostgreSQL DATE) qua date.util dùng chung
+    const targetDate = parseGymDate(dto.recordedDate);
+    const todayDate = getTodayGymDate();
+    if (targetDate > todayDate) {
+      throw new BadRequestException(
+        'Measurement date cannot be in the future.',
+      );
+    }
+
+    // 5. Tự động tính toán chỉ số BMI: BMI = weight / (height/100)^2
+    const heightM = dto.heightCm / 100;
+    const rawBmi = dto.weightKg / (heightM * heightM);
+    const calculatedBmi = Math.round(rawBmi * 10) / 10;
+
+    // 6. Thực thi cập nhật hoặc tạo mới trong Transaction (Safe Upsert)
+    const savedMetric = await this.prisma.$transaction(async (tx) => {
+      const existingMetrics = await tx.bodyMetric.findMany({
+        where: {
+          customerId: customer.id,
+          recordedDate: targetDate,
+        },
+        orderBy: { id: 'desc' },
+      });
+
+      const metricData = {
+        heightCm: new Prisma.Decimal(dto.heightCm),
+        weightKg: new Prisma.Decimal(dto.weightKg),
+        bmi: new Prisma.Decimal(calculatedBmi),
+        body_fat_percentage:
+          dto.bodyFatPercentage !== undefined &&
+          dto.bodyFatPercentage !== null
+            ? new Prisma.Decimal(dto.bodyFatPercentage)
+            : null,
+        muscleMassKg:
+          dto.muscleMassKg !== undefined && dto.muscleMassKg !== null
+            ? new Prisma.Decimal(dto.muscleMassKg)
+            : null,
+      };
+
+      if (existingMetrics.length > 0) {
+        const [first, ...duplicates] = existingMetrics;
+        const updated = await tx.bodyMetric.update({
+          where: { id: first.id },
+          data: metricData,
+        });
+
+        // Dọn dẹp bản ghi trùng lặp nếu có
+        if (duplicates.length > 0) {
+          await tx.bodyMetric.deleteMany({
+            where: { id: { in: duplicates.map((d) => d.id) } },
+          });
+        }
+
+        return updated;
+      } else {
+        return tx.bodyMetric.create({
+          data: {
+            customerId: customer.id,
+            recordedDate: targetDate,
+            ...metricData,
+          },
+        });
+      }
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Customer body metrics recorded successfully.',
+      data: {
+        id: savedMetric.id,
+        customerId: customer.id,
+        recordedDate: savedMetric.recordedDate.toISOString(),
+        heightCm: Number(savedMetric.heightCm),
+        weightKg: Number(savedMetric.weightKg),
+        bmi: Number(savedMetric.bmi),
+        bodyFatPercentage: savedMetric.body_fat_percentage
+          ? Number(savedMetric.body_fat_percentage)
+          : null,
+        muscleMassKg: savedMetric.muscleMassKg
+          ? Number(savedMetric.muscleMassKg)
+          : null,
+      },
     };
   }
 
@@ -3929,6 +4082,250 @@ export class TrainersService {
       kpi,
       sessions,
       dayOffs,
+    };
+  }
+
+  /**
+   * UC-63: Kiểm tra điều kiện viết đánh giá Huấn luyện viên (BR-055)
+   */
+  async checkTrainerReviewEligibility(trainerId: string, userId: string) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerId },
+    });
+    if (!trainer) {
+      throw new NotFoundException('Trainer not found in the system.');
+    }
+
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      include: {
+        accounts: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+        include: {
+          accounts: {
+            select: { id: true, status: true },
+          },
+        },
+      });
+    }
+
+    if (!customer) {
+      throw new NotFoundException('Member information not found in the system.');
+    }
+
+    if (customer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException('Member account is currently suspended or deactivated.');
+    }
+
+    // BR-055: Đếm số buổi tập PT đã hoàn thành với chính Huấn luyện viên này
+    const completedSessionsCount = await this.prisma.workoutSession.count({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+        status: session_status_enum.COMPLETED,
+      },
+    });
+
+    // Kiểm tra xem học viên đã từng đánh giá HLV này chưa
+    const existingReview = await this.prisma.trainerReview.findFirst({
+      where: {
+        trainerId: trainer.id,
+        customerId: customer.id,
+      },
+      select: {
+        trev_id: true,
+        rating: true,
+        comment: true,
+        createdAt: true,
+      },
+    });
+
+    return {
+      statusCode: 200,
+      data: {
+        isEligible: completedSessionsCount >= 1,
+        completedSessionsCount,
+        hasReviewed: Boolean(existingReview),
+        existingReview: existingReview
+          ? {
+              id: existingReview.trev_id,
+              rating: existingReview.rating,
+              comment: existingReview.comment,
+              createdAt: existingReview.createdAt.toISOString(),
+            }
+          : null,
+      },
+    };
+  }
+
+  /**
+   * UC-63: Khách hàng đánh giá Huấn luyện viên cá nhân (BR-054, BR-055, BR-056, BR-087)
+   */
+  async createTrainerReview(
+    trainerId: string,
+    dto: CreateTrainerReviewDto,
+    userId: string,
+  ) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerId },
+    });
+    if (!trainer) {
+      throw new NotFoundException('Trainer not found in the system.');
+    }
+
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      include: {
+        accounts: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+        include: {
+          accounts: {
+            select: { id: true, status: true },
+          },
+        },
+      });
+    }
+
+    if (!customer) {
+      throw new NotFoundException('Member information not found in the system.');
+    }
+
+    if (customer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException('Member account is currently suspended or deactivated.');
+    }
+
+    // 1. Kiểm tra điều kiện: hoàn thành ít nhất 1 buổi tập PT với HLV này (BR-055)
+    const completedSessionsCount = await this.prisma.workoutSession.count({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+        status: session_status_enum.COMPLETED,
+      },
+    });
+
+    if (completedSessionsCount < 1) {
+      throw new BadRequestException(
+        'Members must complete at least 1 workout session with this trainer before submitting a review.',
+      );
+    }
+
+    // 2. Chặn gửi trùng đánh giá: 1 học viên chỉ được tạo 1 review (chỉnh sửa dùng UC-65)
+    const existingReview = await this.prisma.trainerReview.findFirst({
+      where: {
+        trainerId: trainer.id,
+        customerId: customer.id,
+      },
+    });
+
+    if (existingReview) {
+      throw new BadRequestException(
+        'You have already reviewed this trainer. Please use the update review function to modify your feedback.',
+      );
+    }
+
+    // 3. Kiểm duyệt nội dung từ ngữ thô tục / xúc phạm (BR-054)
+    if (dto.comment && dto.comment.trim().length > 0) {
+      const profanityList = [
+        'đm',
+        'dm',
+        'vcl',
+        'clgt',
+        'đụ',
+        'địt',
+        'lồn',
+        'buồi',
+        'cặc',
+        'chó chết',
+        'fuck',
+        'shit',
+        'bitch',
+        'asshole',
+      ];
+      const lowerComment = dto.comment.toLowerCase();
+      const hasProfanity = profanityList.some((word) =>
+        lowerComment.includes(word),
+      );
+
+      if (hasProfanity) {
+        throw new BadRequestException(
+          'Review content contains inappropriate language or violates community guidelines.',
+        );
+      }
+    }
+
+    // 4. Lưu nhận xét đánh giá vào bảng trainer_reviews (BR-087)
+    const review = await this.prisma.trainerReview.create({
+      data: {
+        customerId: customer.id,
+        trainerId: trainer.id,
+        rating: dto.rating,
+        comment: dto.comment ? dto.comment.trim() : null,
+      },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: { avatarUrl: true },
+            },
+          },
+        },
+      },
+    });
+
+    // 5. Tự động tính toán lại điểm rating trung bình của PT theo 12 tháng gần nhất (BR-056)
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
+
+    const rollingReviews = await this.prisma.trainerReview.findMany({
+      where: {
+        trainerId: trainer.id,
+        createdAt: { gte: twelveMonthsAgo },
+      },
+      select: { rating: true },
+    });
+
+    let newRatingAvg = 5.0;
+    if (rollingReviews.length > 0) {
+      const sum = rollingReviews.reduce((acc, curr) => acc + curr.rating, 0);
+      newRatingAvg = Math.round((sum / rollingReviews.length) * 10) / 10;
+    }
+
+    await this.prisma.trainer.update({
+      where: { id: trainer.id },
+      data: { ratingAvg: new Prisma.Decimal(newRatingAvg) },
+    });
+
+    this.logger.log(
+      `[UC-63] Trainer review submitted: ReviewID ${review.trev_id} - Trainer: ${trainer.id} - Rating: ${review.rating} - New Avg: ${newRatingAvg}`,
+    );
+
+    return {
+      statusCode: 201,
+      message: 'Trainer review submitted successfully.',
+      data: {
+        reviewId: review.trev_id,
+        trainerId: trainer.id,
+        rating: review.rating,
+        comment: review.comment,
+        newTrainerRatingAvg: newRatingAvg,
+        createdAt: review.createdAt.toISOString(),
+      },
     };
   }
 }

@@ -51,6 +51,12 @@ export class MetricSummaryDto {
   @ApiProperty({ example: -4.8 })
   trend: number;
 
+  @ApiPropertyOptional({ example: 170.0, nullable: true })
+  height?: number | null;
+
+  @ApiPropertyOptional({ example: 21.5, nullable: true })
+  bmi?: number | null;
+
   @ApiPropertyOptional({ example: 26.1, nullable: true })
   bodyFat: number | null;
 
@@ -73,6 +79,12 @@ export class MetricHistoryItemDto {
 
   @ApiProperty({ example: 63.2 })
   weight: number;
+
+  @ApiPropertyOptional({ example: 170.0, nullable: true })
+  height?: number | null;
+
+  @ApiPropertyOptional({ example: 21.5, nullable: true })
+  bmi?: number | null;
 
   @ApiPropertyOptional({ example: 29.5, nullable: true })
   bodyFat?: number | null;
