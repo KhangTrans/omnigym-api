@@ -3362,6 +3362,13 @@ export class WorkoutPlansService {
       );
     }
 
+    // 4.1. Prerequisite: Trainer must complete post-session evaluation and feedback before initiating completion
+    if (!session.trainer_feedback) {
+      throw new BadRequestException(
+        'Trainer must complete post-session evaluation and feedback before initiating session completion verification.',
+      );
+    }
+
     // 5. Time window validation: cannot verify before start time, and cannot verify after 48-hour deadline (BR-111)
     const now = new Date();
     if (now < session.startTime) {
@@ -3583,6 +3590,13 @@ export class WorkoutPlansService {
       );
     }
 
+    // 5.1. Prerequisite: Trainer must have recorded post-session feedback before verification
+    if (!session.trainer_feedback) {
+      throw new BadRequestException(
+        'Trainer has not yet recorded post-session evaluation for this workout session.',
+      );
+    }
+
     // 6. Time window validation: cannot verify before session start time, and cannot exceed 48h limit (BR-111)
     const now = new Date();
     if (now < session.startTime) {
@@ -3725,6 +3739,7 @@ export class WorkoutPlansService {
         verify_method: true,
         trn_id: true,
         cus_id: true,
+        trainer_feedback: true,
         customers: {
           select: {
             id: true,
@@ -3777,6 +3792,7 @@ export class WorkoutPlansService {
       verifyMethod: session.verify_method || null,
       customerName: session.customers?.fullName || 'Member',
       planName: session.workout_plans?.plan_name || 'Personal Training Session',
+      hasFeedback: Boolean(session.trainer_feedback),
     };
   }
 

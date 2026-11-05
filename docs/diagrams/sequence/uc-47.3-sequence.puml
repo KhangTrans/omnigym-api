@@ -6,76 +6,88 @@ skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Trainer" as Trainer
-boundary "TrainerSessionFeedback
+boundary "TrainerSessionVerify
 (View)" as View
 control "WorkoutPlansController" as Controller
 entity "RecordSessionFeedbackDto" as DTO
 entity "SessionFeedbackResponseDto" as ResDTO
+entity "InitiateSessionCompletionResponseDto" as InitDTO
 control "WorkoutPlansService" as Service
 database "PrismaService
 (Repository)" as Repo
 database "Database" as DB
 
-== Phase 1: Retrieve Session Evaluation Context ==
+== Phase 1: Retrieve Session & Feedback Context ==
 
-Trainer -> View: 1. Navigate to Post-Session Feedback page
+Trainer -> View: 1. Navigate to Unified Verify & Evaluation page (/trainer/sessions/:id/verify)
 activate View
 
-View -> Controller: 1.1. GET /api/workout-plans/sessions/:sessionId/feedback
+View -> Controller: 1.1. GET /api/workout-plans/sessions/:sessionId/status
 activate Controller
-
-Controller -> Service: 1.2. getSessionFeedback(sessionId, userId, role)
+Controller -> Service: 1.2. getSessionCompletionStatus(sessionId, userId)
 activate Service
-
-Service -> Repo: 1.3. workoutSession.findUnique(sessionId, include relations)
+Service -> Repo: 1.3. workoutSession.findUnique(sessionId)
 activate Repo
-
 Repo -> DB: 1.4. Execute SELECT query
 activate DB
 DB --> Repo: 1.5. Return Result
 deactivate DB
-
 Repo --> Service: 1.6. Return WorkoutSession Entity
+deactivate Repo
+Service --> Controller: 1.7. Return SessionCompletionStatusResponseDto (hasFeedback)
+Controller --> View: 1.8. HTTP 200 OK (hasFeedback, isCompleted, session details)
+deactivate Controller
+
+View -> Controller: 1.9. GET /api/workout-plans/sessions/:sessionId/feedback
+activate Controller
+Controller -> Service: 1.10. getSessionFeedback(sessionId, userId, role)
+Service -> Repo: 1.11. workoutSession.findUnique(sessionId, include relations)
+activate Repo
+Repo -> DB: 1.12. Execute SELECT query
+activate DB
+DB --> Repo: 1.13. Return Result
+deactivate DB
+Repo --> Service: 1.14. Return WorkoutSession Entity
 deactivate Repo
 
 alt Session Not Found
-    Service --> Controller: 1.7. Throw NotFoundException (404)
-    Controller --> View: 1.8. HTTP 404 Not Found
-    View --> Trainer: 1.9. Display Session Not Found Error
+    Service --> Controller: 1.15. Throw NotFoundException (404)
+    Controller --> View: 1.16. HTTP 404 Not Found
+    View --> Trainer: 1.17. Display Session Not Found Warning
 else Session Assigned to Another Trainer
-    Service --> Controller: 1.10. Throw ForbiddenException (403)
-    Controller --> View: 1.11. HTTP 403 Forbidden
-    View --> Trainer: 1.12. Display Unauthorized Access Notification
+    Service --> Controller: 1.18. Throw ForbiddenException (403)
+    Controller --> View: 1.19. HTTP 403 Forbidden
+    View --> Trainer: 1.20. Display Unauthorized Access Notification
 else Authorized Access
-    Service -> Service: 1.13. Parse existing feedback JSON from trainer_feedback if present
-    Service -> ResDTO: 1.14. Instantiate response
+    Service -> Service: 1.21. Parse existing feedback JSON from trainer_feedback if present
+    Service -> ResDTO: 1.22. Instantiate response
     activate ResDTO
-    ResDTO --> Service: 1.15. Return SessionFeedbackResponseDto
+    ResDTO --> Service: 1.23. Return SessionFeedbackResponseDto
     deactivate ResDTO
-    Service --> Controller: 1.16. Return SessionFeedbackResponseDto
-    Controller --> View: 1.17. HTTP 200 OK (Session Context & Active Feedback)
+    Service --> Controller: 1.24. Return SessionFeedbackResponseDto
+    Controller --> View: 1.25. HTTP 200 OK (Evaluation Context)
     deactivate Controller
 
     alt Feedback Previously Recorded
-        View --> Trainer: 1.18. Pre-fill evaluation form and render "Update Feedback" button
-    else Initial Feedback Recording
-        View --> Trainer: 1.19. Render default evaluation form with "Submit Feedback" button
+        View --> Trainer: 1.26. Pre-fill evaluation form, display badge "Evaluated", button "Update Evaluation"
+    else Initial Evaluation (Prerequisite Step)
+        View --> Trainer: 1.27. Render blank evaluation form (Required *) and lock attendance sign-off panel
     end
 end
 deactivate Service
 
-== Phase 2: Record / Update Post-Session Feedback (BR-112) ==
+== Phase 2: Save Post-Session Evaluation (BR-112 Prerequisite) ==
 
-Trainer -> View: 2. Input ratings (1-10), complete mandatory textareas (Additional Notes optional) & click "Submit Feedback"
+Trainer -> View: 2. Adjust score sliders (1-10), fill mandatory textareas & click "Save Evaluation & Unlock QR Sign-Off"
 
-View -> DTO: 2.1. Instantiate and map feedback payload (BR-112 validation)
+View -> DTO: 2.1. Instantiate feedback payload (BR-112 validation)
 activate DTO
 DTO --> View: 2.2. Return RecordSessionFeedbackDto
 deactivate DTO
 
-alt Required Field Empty (BR-112 Violation: strengths or improvements missing)
+alt Required Field Empty (strengths or improvements missing)
     View --> Trainer: 2.3. Display validation warning toast prompting non-empty input
-else Required Fields Completed
+else Required Fields Completed (Additional Notes optional)
     View -> Controller: 2.4. POST /api/workout-plans/sessions/:sessionId/feedback
 (RecordSessionFeedbackDto)
     activate Controller
@@ -85,21 +97,19 @@ else Required Fields Completed
 
     Service -> Repo: 2.6. workoutSession.findUnique(sessionId)
     activate Repo
-
     Repo -> DB: 2.7. Execute SELECT query
     activate DB
     DB --> Repo: 2.8. Return Result
     deactivate DB
-
     Repo --> Service: 2.9. Return WorkoutSession Entity
     deactivate Repo
 
-    alt Session Cancelled
+    alt Session Cancelled or Rescheduled
         Service --> Controller: 2.10. Throw BadRequestException (400)
         Controller --> View: 2.11. HTTP 400 Bad Request
         View --> Trainer: 2.12. Display Cannot evaluate cancelled session error
     else Valid Submission (BR-112 Compliance)
-        Service -> Service: 2.13. Serialize feedback JSON (leaving session_notes intact)
+        Service -> Service: 2.13. Serialize feedback JSON (session_notes preserved, rpe_score embedded)
         Service -> Repo: 2.14. workoutSession.update(data: { trainer_feedback: JSON })
         activate Repo
         Repo -> DB: 2.15. Execute UPDATE query
@@ -118,9 +128,32 @@ else Required Fields Completed
         Controller --> View: 2.21. HTTP 200 OK (Saved Feedback Record)
         deactivate Controller
 
-        View -> View: 2.22. Update session state, transition button to "Update Feedback"
-and set session card highlight to Emerald Green ("Reviewed ✓")
+        View -> View: 2.22. Set hasFeedback = true, update badge to "Evaluated"
         View --> Trainer: 2.23. Display success notification toast
+
+        alt Initial Feedback Submission (Unlock Attendance Verification)
+            View -> Controller: 2.24. POST /api/workout-plans/sessions/:sessionId/initiate-completion
+            activate Controller
+            Controller -> Service: 2.25. initiateSessionCompletion(sessionId, trainerId)
+            activate Service
+            Service -> Service: 2.26. Generate cryptographically secure 6-digit OTP & QR payload
+            Service -> Repo: 2.27. Store verification token in Redis Cache (TTL: 600s)
+            activate Repo
+            Repo --> Service: 2.28. Confirm Cache Set
+            deactivate Repo
+            Service -> InitDTO: 2.29. Instantiate response
+            activate InitDTO
+            InitDTO --> Service: 2.30. Return InitiateSessionCompletionResponseDto
+            deactivate InitDTO
+            Service --> Controller: 2.31. Return InitiateSessionCompletionResponseDto
+            deactivate Service
+            Controller --> View: 2.32. HTTP 200 OK (OTP, QR Payload, 600s Expiry)
+            deactivate Controller
+            View -> View: 2.33. Render QR Code, 6-digit OTP & start 10-minute countdown
+            View --> Trainer: 2.34. Display active verification display for member sign-off
+        else Subsequent Feedback Update (Update Evaluation)
+            View -> View: 2.35. Maintain existing active OTP, QR code & countdown without regeneration
+        end
         deactivate View
     end
     deactivate Service
