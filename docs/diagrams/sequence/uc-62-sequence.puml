@@ -46,7 +46,7 @@ else Session Belongs to Another Member
     Controller --> View: 1.11. HTTP 403 Forbidden
     View --> Customer: 1.12. Display Unauthorized Access Error
 else Authorized Member Access
-    Service -> Service: 1.13. Parse feedback JSON from session_notes if available
+    Service -> Service: 1.13. Parse feedback JSON from trainer_feedback if available
     Service -> ResDTO: 1.14. Instantiate response
     activate ResDTO
     ResDTO --> Service: 1.15. Return SessionFeedbackResponseDto
@@ -56,8 +56,8 @@ else Authorized Member Access
     deactivate Controller
 
     alt Feedback Available (BR-112 Evaluated)
-        View --> Customer: 1.18. Render Trainer Evaluation Card
-(4 Rating Scores + 3 Structured Feedback Sections)
+        View --> Customer: 1.18. Render CustomerSessionFeedbackModal
+(4 Emerald Progress Bars + Feedback Sections)
     else Feedback Not Yet Submitted (Pending)
         View --> Customer: 1.19. Render "Awaiting Trainer Evaluation" notice
     end

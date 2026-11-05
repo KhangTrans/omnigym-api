@@ -9,14 +9,21 @@ skinparam defaultFontName Arial
 skinparam defaultFontSize 11
 
 ' 1. Boundary Layer (React View)
+class CustomerSessionFeedbackModal <<Boundary>> {
+  − session: CustomerScheduleSession
+  − isOpen: boolean
+  − data: SessionFeedbackResponse | null
+  − loading: boolean
+  − hasFeedback: boolean
+  ﹢ onClose(): void
+}
+
 class CustomerWorkoutPage <<Boundary>> {
   − selectedSession: PersonalSessionItem | null
-  − modalSession: PersonalSessionItem | null
+  − feedbackModalOpen: boolean
   − isLoading: boolean
-  − activeTab: string
-  ﹢ parseTrainerFeedback(notes: string | null): any
-  ﹢ handleOpenSessionModal(session: PersonalSessionItem): void
-  ﹢ handleCloseModal(): void
+  ﹢ handleOpenFeedback(session: CustomerScheduleSession): void
+  ﹢ handleCloseFeedback(): void
 }
 
 ' 2. Controller Layer (NestJS)
@@ -65,18 +72,20 @@ class SessionFeedbackDetailDto <<DTO>> {
   ﹢ rpeScore: number
   ﹢ strengths: string
   ﹢ improvements: string
-  ﹢ recoveryAdvice: string
+  ﹢ recoveryAdvice?: string
   ﹢ submittedAt?: string | null
 }
 
 note bottom of SessionFeedbackResponseDto
   BR-112: Post-Session Feedback Policy
-  Displays 4 quantitative ratings and 3 structured
-  feedback sections when evaluated by the trainer.
+  Displays 4 quantitative ratings (Technique, Focus,
+  Endurance, RPE) and detailed narrative feedback
+  extracted from dedicated trainer_feedback column.
 end note
 
 ' Relationships
-CustomerWorkoutPage ..> WorkoutPlansController : "<<HTTP GET>>"
+CustomerWorkoutPage *-- CustomerSessionFeedbackModal : "mounts"
+CustomerSessionFeedbackModal ..> WorkoutPlansController : "<<HTTP GET>>"
 WorkoutPlansController --> WorkoutPlansService : "delegates to"
 WorkoutPlansService --> PrismaService : "queries"
 WorkoutPlansController ..> SessionFeedbackResponseDto : "returns"
