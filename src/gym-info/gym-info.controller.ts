@@ -22,6 +22,7 @@ import { GymInfoService } from './gym-info.service';
 import { CreateGymInfoDto } from './dto/create-gym-info.dto';
 import { UpdateGymInfoDto } from './dto/update-gym-info.dto';
 import { CreateGymReviewDto } from './dto/create-gym-review.dto';
+import { UpdateGymReviewDto } from './dto/update-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
@@ -195,7 +196,7 @@ export class GymInfoController {
   /**
    * UC-17: Review Gym (Customer)
    * BR-054: Kiểm duyệt từ ngữ thô tục / nội dung nhận xét
-   * BR-055: Điều kiện đánh giá (đã mua gói phòng gym và check-in tối thiểu 1 lần)
+   * BR-055: Điều kiện đánh giá & chỉnh sửa (đã check-in tối thiểu 1 lần hoặc 1 buổi PT; chỉnh sửa tối đa 2 lần khi gói còn hiệu lực)
    * BR-087: Lưu trữ đánh giá vào CSDL
    */
   @Post('reviews')
@@ -231,6 +232,59 @@ export class GymInfoController {
   ) {
     return this.gymInfoService.createGymReview(dto, customerId);
   }
+
+  /**
+   * UC-64: Update Gym Review (Customer)
+   * BR-054: Kiểm duyệt từ ngữ thô tục / nội dung nhận xét
+   * BR-055: Điều kiện đánh giá & chỉnh sửa (chỉ được sửa khi gói còn hiệu lực, tối đa 2 lần trong chu kỳ gói)
+   * BR-072: Ghi nhật ký vết thay đổi hệ thống (Audit Trail) kèm IP
+   * BR-087: Cập nhật đánh giá vào CSDL và cập nhật điểm trung bình
+   */
+  @Put('reviews/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Chỉnh sửa đánh giá phòng gym (UC-64: Update Gym Review - Customer)',
+    description:
+      'Hội viên chỉnh sửa lại số sao (1-5 sao) hoặc nội dung nhận xét của bài đánh giá đã gửi trước đó. Yêu cầu gói dịch vụ còn hiệu lực và chưa vượt quá 2 lần chỉnh sửa trong chu kỳ gói.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của đánh giá (UUID)',
+    example: 'c1f7b9c2-5e63-4b5f-bf92-123456789abc',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật đánh giá phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Đã vượt quá 2 lần chỉnh sửa, gói dịch vụ đã hết hạn hoặc nội dung vi phạm tiêu chuẩn cộng đồng.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền chỉnh sửa đánh giá này hoặc tài khoản bị khóa.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy bài đánh giá phòng gym.',
+  })
+  async updateGymReview(
+    @Param('id') id: string,
+    @Body() dto: UpdateGymReviewDto,
+    @CurrentUser('sub') customerId: string,
+    @Ip() ip: string,
+  ) {
+    return this.gymInfoService.updateGymReview(id, dto, customerId, ip);
+  }
+
 
   /**
    * UC-42.1: Add Gym Information

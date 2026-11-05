@@ -4156,7 +4156,7 @@ export class TrainersService {
       throw new ForbiddenException('Member account is currently suspended or deactivated.');
     }
 
-    // BR-055: Đếm số buổi tập PT đã hoàn thành với chính Huấn luyện viên này
+    // BR-055: Kiểm tra hoàn thành ít nhất 1 buổi tập PT với chính HLV này trong thời gian gói còn hiệu lực
     const completedSessionsCount = await this.prisma.workoutSession.count({
       where: {
         trn_id: trainer.id,
