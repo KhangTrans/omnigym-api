@@ -430,7 +430,7 @@ async function seedSchedules() {
         endTime,
         status: t.status,
         session_notes: t.notes,
-        rpe_score: t.rpe,
+        trainer_feedback: t.rpe ? JSON.stringify({ rpeScore: t.rpe, strengths: 'Hội viên hoàn thành tốt buổi tập.' }) : null,
       },
     });
     sessionCount++;

@@ -1321,13 +1321,23 @@ export class WorkoutPlansService {
       });
 
       let isReviewed = false;
-      if (s.rpe_score !== null && s.rpe_score !== undefined) {
-        isReviewed = true;
+      let sessionRpe: number | null = null;
+      if (s.trainer_feedback) {
+        try {
+          const parsed = JSON.parse(s.trainer_feedback);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+          }
+        } catch {
+          // malformed or plain
+        }
       } else if (s.session_notes) {
         try {
           const parsed = JSON.parse(s.session_notes);
           if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
             isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
           }
         } catch {
           // plain text notes
@@ -1346,6 +1356,7 @@ export class WorkoutPlansService {
         endTime: this.formatTimeToString(s.endTime),
         status: s.status,
         sessionNotes: s.session_notes,
+        trainerFeedback: s.trainer_feedback || null,
         trainerName: s.trainers.fullName,
         exercisesCount: exercises.length,
         exercises,
@@ -1355,7 +1366,7 @@ export class WorkoutPlansService {
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
         isReviewed,
-        rpeScore: s.rpe_score,
+        rpeScore: sessionRpe,
       };
     });
 
@@ -1694,13 +1705,23 @@ export class WorkoutPlansService {
 
       // UC-62 / BR-112: Kiểm tra buổi tập đã được HLV ghi nhận xét chuyên môn hay chưa
       let isReviewed = false;
-      if (s.rpe_score !== null && s.rpe_score !== undefined) {
-        isReviewed = true;
+      let sessionRpe: number | null = null;
+      if (s.trainer_feedback) {
+        try {
+          const parsed = JSON.parse(s.trainer_feedback);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+          }
+        } catch {
+          // malformed
+        }
       } else if (s.session_notes) {
         try {
           const parsed = JSON.parse(s.session_notes);
           if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
             isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
           }
         } catch {
           // plain text notes
@@ -1721,6 +1742,7 @@ export class WorkoutPlansService {
         endTime: this.formatTimeToString(s.endTime),
         status: s.status,
         sessionNotes: s.session_notes,
+        trainerFeedback: s.trainer_feedback || null,
         trainer: {
           id: s.trainers.id,
           fullName: s.trainers.fullName,
@@ -1742,7 +1764,7 @@ export class WorkoutPlansService {
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
         isReviewed,
-        rpeScore: s.rpe_score,
+        rpeScore: sessionRpe,
       };
     });
 
@@ -5873,17 +5895,18 @@ export class WorkoutPlansService {
     const isLocked = hoursSinceEnd > 48;
     const remainingEditHours = Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10);
 
-    // Parse session_notes nếu đã lưu JSON feedback
+    // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
-    if (session.session_notes) {
+    const rawFeedback = session.trainer_feedback || session.session_notes;
+    if (rawFeedback) {
       try {
-        const parsed = JSON.parse(session.session_notes);
-        if (parsed && typeof parsed === 'object' && parsed.strengths) {
+        const parsed = JSON.parse(rawFeedback);
+        if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
           parsedFeedback = {
             techniqueScore: parsed.techniqueScore ?? 8,
             focusScore: parsed.focusScore ?? 8,
             enduranceScore: parsed.enduranceScore ?? 7,
-            rpeScore: parsed.rpeScore ?? session.rpe_score ?? 7,
+            rpeScore: parsed.rpeScore ?? 7,
             strengths: parsed.strengths || '',
             improvements: parsed.improvements || '',
             recoveryAdvice: parsed.recoveryAdvice || '',
@@ -5894,7 +5917,6 @@ export class WorkoutPlansService {
           };
         }
       } catch {
-        // session_notes is a legacy string or system slot header, not an evaluation record yet
         parsedFeedback = null;
       }
     }
@@ -6007,18 +6029,8 @@ export class WorkoutPlansService {
       );
     }
 
-    // 4. Giữ lại slot prefix nếu có trong session_notes cũ
-    let slotPrefix = '';
-    if (session.session_notes) {
-      const slotMatch = session.session_notes.match(/\[Slot\s+(\d+)\s*\|[^\]]+\]/i);
-      if (slotMatch) {
-        slotPrefix = slotMatch[0];
-      }
-    }
-
-    // 5. Tạo payload feedback JSON
+    // 4. Tạo payload feedback JSON (chuyên trách lưu trong trường trainer_feedback)
     const feedbackData = {
-      slotPrefix,
       techniqueScore: dto.techniqueScore ?? 8,
       focusScore: dto.focusScore ?? 8,
       enduranceScore: dto.enduranceScore ?? 7,
@@ -6030,12 +6042,11 @@ export class WorkoutPlansService {
       submittedAt: now.toISOString(),
     };
 
-    // 6. Cập nhật vào cơ sở dữ liệu
+    // 5. Cập nhật vào cơ sở dữ liệu: lưu vào trường trainer_feedback, KHÔNG ghi đè session_notes
     const updatedSession = await this.prisma.workoutSession.update({
       where: { sess_id: sessionId },
       data: {
-        session_notes: JSON.stringify(feedbackData),
-        rpe_score: dto.rpeScore ?? null,
+        trainer_feedback: JSON.stringify(feedbackData),
       },
       include: {
         customers: {

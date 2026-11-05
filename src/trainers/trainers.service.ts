@@ -2265,15 +2265,38 @@ export class TrainersService {
     }
 
     // 6. Định dạng danh sách ca dạy
-    const mappedSessions: TrainerScheduleItemDto[] = sessions.map((sess) => ({
-      sessionId: sess.sess_id,
-      startTime: sess.startTime,
-      endTime: sess.endTime,
-      status: sess.status,
-      rescheduleTime: sess.reschedule_time,
-      rescheduleReason: sess.reschedule_reason,
-      sessionNotes: sess.session_notes,
-      rpeScore: sess.rpe_score,
+    const mappedSessions: TrainerScheduleItemDto[] = sessions.map((sess) => {
+      let isReviewed = false;
+      let sessionRpe: number | null = null;
+      if (sess.trainer_feedback) {
+        try {
+          const parsed = JSON.parse(sess.trainer_feedback);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+          }
+        } catch {}
+      } else if (sess.session_notes) {
+        try {
+          const parsed = JSON.parse(sess.session_notes);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+          }
+        } catch {}
+      }
+
+      return {
+        sessionId: sess.sess_id,
+        startTime: sess.startTime,
+        endTime: sess.endTime,
+        status: sess.status,
+        rescheduleTime: sess.reschedule_time,
+        rescheduleReason: sess.reschedule_reason,
+        sessionNotes: sess.session_notes,
+        trainerFeedback: sess.trainer_feedback || null,
+        isReviewed,
+        rpeScore: sessionRpe,
       trainer: {
         id: sess.trainers.id,
         fullName: sess.trainers.fullName,
@@ -2295,7 +2318,8 @@ export class TrainersService {
         totalSessions: sess.customer_packages.total_sessions,
       },
       workoutPlanTitle: sess.workout_plans?.plan_name || null,
-    }));
+    };
+  });
 
     // 7. Lọc và định dạng ngày nghỉ HLV liên quan
     const mappedDayOffs: TrainerDayOffItemDto[] = rawDayOffs
@@ -3958,16 +3982,23 @@ export class TrainersService {
 
         // UC-47.3: Xác định ca tập đã được HLV ghi nhận xét đánh giá hay chưa
         let isReviewed = false;
-        if (sess.session_notes) {
+        let sessionRpe: number | null = null;
+        if (sess.trainer_feedback) {
+          try {
+            const parsed = JSON.parse(sess.trainer_feedback);
+            if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
+              isReviewed = true;
+              if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            }
+          } catch {}
+        } else if (sess.session_notes) {
           try {
             const parsed = JSON.parse(sess.session_notes);
             if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
               isReviewed = true;
+              if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
             }
           } catch {}
-        }
-        if (!isReviewed && sess.rpe_score !== null) {
-          isReviewed = true;
         }
 
         const plan =
@@ -4004,7 +4035,8 @@ export class TrainersService {
           rescheduleTime: sess.reschedule_time,
           rescheduleReason: sess.reschedule_reason,
           sessionNotes: sess.session_notes,
-          rpeScore: sess.rpe_score,
+          trainerFeedback: sess.trainer_feedback || null,
+          rpeScore: sessionRpe,
           customer: {
             id: sess.customers.id,
             fullName: sess.customers.fullName,
