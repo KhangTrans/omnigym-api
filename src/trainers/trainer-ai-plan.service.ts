@@ -202,10 +202,10 @@ export class TrainerAiPlanService {
       combinedNotes.includes('khớp gối')
     ) {
       safetyCautions.push(
-        'Phát hiện tiền sử chấn thương khớp gối: Loại trừ các bài Squat tạ nặng hoặc Jump Squat áp lực cao.',
+        'Knee sensitivity / injury history detected: Exclude heavy barbell squats or high-impact jump squats.',
       );
       safetyCautions.push(
-        'Thay thế bằng các bài Leg Extension tải trọng vừa phải, Bodyweight Glute Bridge hoặc tập trung phần thân trên.',
+        'Substitute with moderate-load leg extensions, bodyweight glute bridges, or upper-body emphasis.',
       );
       restrictedMuscleGroups.add('HEAVY_KNEE');
     }
@@ -217,10 +217,10 @@ export class TrainerAiPlanService {
       combinedNotes.includes('back pain')
     ) {
       safetyCautions.push(
-        'Phát hiện dấu hiệu đau lưng/cột sống: Hạn chế Deadlift nặng và Barbell Row tự do không có điểm tựa.',
+        'Lower back / spine pain history detected: Restrict heavy deadlifts and unsupported free barbell rows.',
       );
       safetyCautions.push(
-        'Ưu tiên các bài kéo lưng có đệm đỡ (Chest-Supported Row, Lat Pulldown) và bài tập bổ trợ cơ lõi (Plank).',
+        'Prioritize chest-supported rows (Chest-Supported Row, Lat Pulldown) and core stabilization work (Plank).',
       );
       restrictedMuscleGroups.add('HEAVY_SPINE');
     }
@@ -231,14 +231,14 @@ export class TrainerAiPlanService {
       combinedNotes.includes('khớp vai')
     ) {
       safetyCautions.push(
-        'Phát hiện lưu ý vùng vai: Tránh các động tác Behind-The-Neck Press và Lateral Raise mức tạ quá nặng.',
+        'Shoulder discomfort noted: Avoid behind-the-neck presses and excessively heavy lateral raises.',
       );
       restrictedMuscleGroups.add('HEAVY_SHOULDER');
     }
 
     if (safetyCautions.length === 0) {
       safetyCautions.push(
-        'Thể trạng học viên an toàn, sẵn sàng thích ứng với khối lượng vận động tiêu chuẩn.',
+        'Client biometrics are optimal. Cleared for standard progressive training loads.',
       );
     }
 
@@ -266,6 +266,13 @@ export class TrainerAiPlanService {
       MUSCLE_GAIN: 'Tăng Cơ & Phì Đại',
       STRENGTH: 'Tăng Sức Mạnh Cực Đại',
       GENERAL_FITNESS: 'Thể Lực & Sức Khỏe Toàn Diện',
+    };
+
+    const goalNameEn: Record<string, string> = {
+      FAT_LOSS: 'Fat Loss',
+      MUSCLE_GAIN: 'Hypertrophy',
+      STRENGTH: 'Maximal Strength',
+      GENERAL_FITNESS: 'General Fitness',
     };
 
     // Chuẩn bị thông tin lịch rảnh cho Prompt AI
@@ -338,15 +345,16 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 3. YÊU CẦU ĐẶC BIỆT VỀ CHI TIẾT TỪNG HIỆP TẬP (SET-BY-SET PROGRESSIVE OVERLOAD / PYRAMID TRAINING):
    Đối với MỖI bài tập, bạn BẮT BUỘC PHẢI lên kế hoạch chi tiết từng hiệp trong mảng "setDetails" (Ví dụ bài chân có bàn chân sau / Squat / Leg Press: Hiệp 1 bao nhiêu cái bao nhiêu ký, Hiệp 2 bao nhiêu cái bao nhiêu ký...).
    - Nguyên tắc: Mức tạ tăng dần qua từng hiệp (mô hình Pyramid / Progressive Overload).
-   - Trường "note" của mỗi hiệp BẮT BUỘC ghi rõ hướng dẫn mục tiêu kỹ thuật cụ thể (ví dụ: "Khởi động khớp & làm quen biên độ chuyển động", "Tăng tải vừa sức, kiểm soát nhịp hạ eccentric", "Hiệp tải trọng chính, gồng cơ bùng nổ", "Hiệp tạ nặng nhất (Top Set), tập trung cơ đích"). TUYỆT ĐỐI KHÔNG chỉ ghi 1-2 từ cộc lốc như "Khởi động" hay "Tăng tải".
+   - Trường "note" của mỗi hiệp BẮT BUỘC ghi rõ hướng dẫn mục tiêu kỹ thuật cụ thể bằng tiếng Anh (ví dụ: "Warm-up set: joint lubrication & movement preparation", "Moderate load, control eccentric tempo", "Working set: full target load, clean contraction", "Top working set: peak progressive overload").
    - Nếu bài tập thể trọng Bodyweight (như Plank, Hít đất): weightKg là 0.
    - Nếu học viên có chấn thương (đau gối, đau lưng): giảm tải tạ an toàn và ghi chú rõ trong note của từng hiệp.
-4. Trả về định dạng JSON thuần túy (JSON Schema):
+4. YÊU CẦU NGÔN NGỮ: TẤT CẢ các trường text kết quả (strategy, recoveryAdvice, safetyCautions, dayTitle, notes, note) BẮT BUỘC viết hoàn toàn bằng tiếng Anh chuyên môn (All content fields MUST be written entirely in fluent English).
+5. Trả về định dạng JSON thuần túy (JSON Schema):
 {
-  "strategy": "string - Phân tích chiến lược cá nhân hóa cho học viên",
-  "estimatedCaloriesBurnPerSession": number - Lượng calo tiêu hao ước tính (vd: 350),
-  "recoveryAdvice": "string - Hướng dẫn dinh dưỡng, giấc ngủ, bù nước",
-  "safetyCautions": ["string - Cảnh báo an toàn 1", "string - Cảnh báo an toàn 2"],
+  "strategy": "string - Personalized training strategy in English",
+  "estimatedCaloriesBurnPerSession": number,
+  "recoveryAdvice": "string - Nutrition, hydration, and sleep recovery advice in English",
+  "safetyCautions": ["string - Safety precaution 1 in English", "string - Safety precaution 2 in English"],
   "schedule": [
     {
       "dayOfWeek": 2,
@@ -362,10 +370,10 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           "restSeconds": 60,
           "notes": "string hoặc để trống",
           "setDetails": [
-            { "setNumber": 1, "reps": 15, "weightKg": 20, "note": "Khởi động làm quen biên độ khớp" },
-            { "setNumber": 2, "reps": 12, "weightKg": 30, "note": "Tăng tải vừa sức" },
-            { "setNumber": 3, "reps": 10, "weightKg": 40, "note": "Hiệp tải trọng chính" },
-            { "setNumber": 4, "reps": 8, "weightKg": 45, "note": "Hiệp tạ nặng nhất (Top Set)" }
+            { "setNumber": 1, "reps": 15, "weightKg": 20, "note": "Warm-up set: joint lubrication" },
+            { "setNumber": 2, "reps": 12, "weightKg": 30, "note": "Moderate load: control tempo" },
+            { "setNumber": 3, "reps": 10, "weightKg": 40, "note": "Main working set" },
+            { "setNumber": 4, "reps": 8, "weightKg": 45, "note": "Top set: peak overload" }
           ]
         }
       ]
@@ -507,7 +515,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
               : safetyCautions,
         },
         suggestedPlan: {
-          planName: `AI Giáo Án ${goalNameVi[goal] || goal} ${durationWeeks} Tuần - ${customer.fullName}`,
+          planName: `AI Workout Plan - ${goalNameEn[goal] || goal} (${durationWeeks} Weeks) - ${customer.fullName}`,
           goal,
           durationWeeks,
           daysPerWeek,
@@ -532,9 +540,9 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         restSeconds = 45;
         estimatedCalories = 420;
         strategy =
-          'Tối ưu hóa đốt mỡ thâm hụt calo thông qua khối lượng bài tập mật độ cao (Volume Density), số lần lặp 12-15 reps và thời gian nghỉ ngắn.';
+          'Maximize calorie deficit and fat oxidation through high-volume training density, 12-15 reps per set, and concise rest intervals.';
         recoveryAdvice =
-          'Duy trì thâm hụt calo từ 300-500 kcal/ngày, bổ sung đủ nước (2.5 - 3 lít/ngày) và tối thiểu 1.8g Protein/kg cân nặng để giữ khối lượng cơ bắp.';
+          'Maintain a daily caloric deficit of 300-500 kcal, hydrate with 2.5-3L water daily, and consume at least 1.8g protein/kg body weight to preserve lean muscle.';
         break;
 
       case WorkoutGoalEnum.MUSCLE_GAIN:
@@ -543,9 +551,9 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         restSeconds = 75;
         estimatedCalories = 320;
         strategy =
-          'Tối đa hóa kích thích phì đại cơ bắp (Hypertrophy) với dải lặp vàng 8-12 reps, kiểm soát chuyển động eccentric chậm và tăng dần tải trọng tuần hoàn.';
+          'Maximize muscular hypertrophy within the 8-12 rep range, emphasizing controlled eccentric tempos and progressive weekly overload.';
         recoveryAdvice =
-          'Ăn dư thừa calo nhẹ (+200-300 kcal/ngày), nạp 2.0g Protein/kg cân nặng, ngủ đủ 7-8 tiếng/đêm để cơ bắp phục hồi và tổng hợp sợi cơ mới.';
+          'Maintain a slight caloric surplus (+200-300 kcal/day), consume 2.0g protein/kg body weight, and get 7-8 hours of sleep for optimal muscle protein synthesis.';
         break;
 
       case WorkoutGoalEnum.STRENGTH:
@@ -554,9 +562,9 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         restSeconds = 120;
         estimatedCalories = 280;
         strategy =
-          'Phát triển sức mạnh cực đại (Maximal Strength) với các bài tập đa khớp (Compound Movements), mức tạ nặng 80-85% 1RM và thời gian hồi phục thần kinh đầy đủ.';
+          'Develop maximal neuromuscular strength through compound multi-joint movements at 80-85% 1RM (4-6 reps) with comprehensive neural recovery intervals.';
         recoveryAdvice =
-          'Bổ sung Creatine 5g/ngày và Carb phức trước buổi tập. Giữ khoảng cách tối thiểu 48 tiếng giữa các buổi tập cùng nhóm cơ lớn.';
+          'Supplement with 5g Creatine monohydrate daily, consume complex carbohydrates pre-workout, and allow at least 48 hours between training the same major muscle groups.';
         break;
 
       case WorkoutGoalEnum.GENERAL_FITNESS:
@@ -566,9 +574,9 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         restSeconds = 60;
         estimatedCalories = 300;
         strategy =
-          'Cân bằng toàn diện giữa sức bền tim mạch, độ linh hoạt khớp và sức mạnh cơ bắp tổng quát.';
+          'Achieve balanced cardiovascular endurance, functional joint mobility, and overall muscular stamina.';
         recoveryAdvice =
-          'Chế độ ăn cân bằng dinh dưỡng Eat Clean, khởi động kỹ 10 phút trước tập và giãn cơ (Cool-down) 10 phút sau tập.';
+          'Follow a wholesome clean diet, dedicate 10 minutes to dynamic warm-up before training, and 10 minutes to static cool-down mobility post-workout.';
         break;
     }
 
@@ -585,7 +593,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
     );
 
     const suggestedPlan: SuggestedWorkoutPlanDto = {
-      planName: `AI Giáo Án ${goalNameVi[goal] || goal} ${durationWeeks} Tuần - ${customer.fullName}`,
+      planName: `AI Workout Plan - ${goalNameEn[goal] || goal} (${durationWeeks} Weeks) - ${customer.fullName}`,
       goal,
       durationWeeks,
       daysPerWeek,
@@ -1460,7 +1468,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           actualWeight = Math.max(10, Math.round(weight * 0.4));
           actualRest = rest + 30;
           notes =
-            '⚠️ Điều chỉnh: Giảm tạ an toàn do tiền sử khớp gối, tập trung cảm nhận cơ.';
+            '⚠️ Adjusted: Safe load reduction due to knee sensitivity, prioritize mind-muscle connection.';
         }
 
         const setDetails = this.generateProgressiveSets(
