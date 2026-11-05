@@ -728,7 +728,7 @@ export class TrainersController {
   @ApiOperation({
     summary: 'Kiểm tra điều kiện viết đánh giá Huấn luyện viên (UC-63)',
     description:
-      'Kiểm tra xem học viên đang đăng nhập đã hoàn thành tối thiểu 1 buổi tập PT với HLV này chưa (BR-055) và đã từng gửi đánh giá chưa.',
+      'Kiểm tra xem học viên đang đăng nhập đã hoàn thành tối thiểu 1 buổi tập PT với HLV này chưa, gói tập còn hiệu lực không (BR-055) và đã từng gửi đánh giá chưa.',
   })
   @ApiParam({
     name: 'id',
@@ -753,7 +753,7 @@ export class TrainersController {
   @ApiOperation({
     summary: 'Gửi đánh giá và nhận xét Huấn luyện viên cá nhân (UC-63)',
     description:
-      'Cho phép học viên chấm điểm sao (1 - 5 sao) và để lại nhận xét về HLV sau khi hoàn thành buổi tập. Hệ thống kiểm tra điều kiện (BR-055), lọc từ ngữ thô tục (BR-054), lưu nhận xét (BR-087) và tự động tính lại điểm trung bình 12 tháng của HLV (BR-056).',
+      'Cho phép học viên chấm điểm sao (1 - 5 sao) và để lại nhận xét về HLV sau khi hoàn thành buổi tập. Hệ thống kiểm tra điều kiện tối thiểu 1 buổi tập và gói tập còn hiệu lực (BR-055), lọc từ ngữ thô tục (BR-054), lưu nhận xét (BR-087) và tự động tính lại điểm trung bình 12 tháng của HLV (BR-056).',
   })
   @ApiParam({
     name: 'id',

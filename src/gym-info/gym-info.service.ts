@@ -12,6 +12,7 @@ import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
+import { UpdateGymReviewDto } from './dto/update-gym-review.dto';
 
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { parseDateFilterRange } from '../common/utils/date.util';
@@ -59,6 +60,7 @@ export class GymInfoService {
         customers: {
           select: {
             fullName: true,
+            customerCode: true,
           },
         },
       },
@@ -67,7 +69,7 @@ export class GymInfoService {
     if (!gym) {
       return {
         statusCode: 200,
-        message: 'Gym information not found.',
+        message: 'Chưa có thông tin phòng gym.',
         data: null,
       };
     }
@@ -98,11 +100,18 @@ export class GymInfoService {
         })),
         reviews: reviews.map((r) => ({
           id: r.grev_id,
-          user: r.customers?.fullName || 'Hội viên',
+          customerId: r.cus_id,
+          customerCode: r.customers?.customerCode || null,
+          user: r.customers?.fullName || 'Hội viên OmniGym',
           rating: r.rating,
           comment: r.comment,
           reply: r.reply_comment,
-          date: new Date(r.created_at).toLocaleDateString('vi-VN'),
+          date: new Date(r.updated_at || r.created_at).toLocaleDateString('vi-VN'),
+          createdAt: r.created_at.toISOString(),
+          updatedAt: r.updated_at ? r.updated_at.toISOString() : null,
+          editCount: r.edit_count || 0,
+          isEdited: (r.edit_count || 0) > 0,
+          tier: 'Hội viên OmniGym',
         })),
       },
     };
@@ -129,6 +138,7 @@ export class GymInfoService {
           customers: {
             select: {
               fullName: true,
+              customerCode: true,
               accounts: {
                 select: {
                   avatarUrl: true,
@@ -211,12 +221,18 @@ export class GymInfoService {
         },
         reviews: reviews.map((r) => ({
           id: r.grev_id,
+          customerId: r.cus_id,
+          customerCode: r.customers?.customerCode || null,
           user: r.customers?.fullName || 'Hội viên OmniGym',
           avatarUrl: r.customers?.accounts?.avatarUrl || null,
           rating: r.rating,
           comment: r.comment,
           reply: r.reply_comment,
-          date: new Date(r.created_at).toLocaleDateString('vi-VN'),
+          date: new Date(r.updated_at || r.created_at).toLocaleDateString('vi-VN'),
+          createdAt: r.created_at.toISOString(),
+          updatedAt: r.updated_at ? r.updated_at.toISOString() : null,
+          editCount: r.edit_count || 0,
+          isEdited: (r.edit_count || 0) > 0,
           tier: 'Hội viên OmniGym',
         })),
         pagination: {
@@ -316,8 +332,11 @@ export class GymInfoService {
           comment: r.comment || '(Không có nhận xét chi tiết)',
           replyText: r.reply_comment || null,
           status: r.reply_comment ? 'Đã trả lời' : 'Chưa trả lời',
+          editCount: r.edit_count || 0,
+          isEdited: (r.edit_count || 0) > 0,
           createdAt: r.created_at.toISOString(),
-          formattedDate: new Date(r.created_at).toLocaleDateString('vi-VN'),
+          updatedAt: r.updated_at ? r.updated_at.toISOString() : null,
+          formattedDate: new Date(r.updated_at || r.created_at).toLocaleDateString('vi-VN'),
         })),
         pagination: {
           page,
@@ -375,7 +394,7 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Gym review record not found in the system.');
+      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01).');
     }
 
     const currentPackage = review.customers?.customer_packages?.[0];
@@ -389,7 +408,10 @@ export class GymInfoService {
         comment: review.comment || '(Không có nhận xét chi tiết)',
         replyComment: review.reply_comment || null,
         createdAt: review.created_at.toISOString(),
-        formattedDate: new Date(review.created_at).toLocaleString('vi-VN'),
+        updatedAt: review.updated_at ? review.updated_at.toISOString() : null,
+        formattedDate: new Date(review.updated_at || review.created_at).toLocaleString('vi-VN'),
+        editCount: review.edit_count || 0,
+        isEdited: (review.edit_count || 0) > 0,
         status: review.reply_comment ? 'Đã phản hồi' : 'Chờ phản hồi',
         targetType: 'Phòng gym',
         targetName: 'OmniGym Fitness & Yoga Center',
@@ -542,7 +564,7 @@ export class GymInfoService {
 
     if (!purchasedPackage) {
       throw new BadRequestException(
-        'Members must own a gym membership package before submitting a review.',
+        'Hội viên cần phải sở hữu gói tập tại phòng gym trước khi có thể gửi đánh giá.',
       );
     }
 
@@ -556,7 +578,7 @@ export class GymInfoService {
 
     if (checkInCount < 1) {
       throw new BadRequestException(
-        'Members must complete at least 1 check-in at the gym before submitting a review.',
+        'Hội viên phải hoàn thành ít nhất 1 lần check-in tại phòng gym mới đủ điều kiện gửi đánh giá.',
       );
     }
 
@@ -585,7 +607,7 @@ export class GymInfoService {
 
       if (hasProfanity) {
         throw new BadRequestException(
-          'Review content contains inappropriate language or violates community guidelines.',
+          'Nội dung đánh giá chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
         );
       }
     }
@@ -603,7 +625,8 @@ export class GymInfoService {
         data: {
           rating: dto.rating,
           comment: dto.comment?.trim() || null,
-          created_at: new Date(),
+          cpkg_id: purchasedPackage.cpkg_id,
+          updated_at: new Date(),
         },
       });
     } else {
@@ -613,6 +636,8 @@ export class GymInfoService {
           acc_id: customerId,
           rating: dto.rating,
           comment: dto.comment?.trim() || null,
+          cpkg_id: purchasedPackage.cpkg_id,
+          edit_count: 0,
         },
       });
     }
@@ -629,6 +654,155 @@ export class GymInfoService {
         rating: review.rating,
         comment: review.comment,
         createdAt: review.created_at,
+      },
+    };
+  }
+
+  /**
+   * UC-64: Update Gym Review (Customer)
+   * BR-054: Kiểm duyệt từ ngữ thô tục / nội dung nhận xét
+   * BR-055: Điều kiện đánh giá & chỉnh sửa (chỉ được sửa khi gói còn hiệu lực, tối đa 2 lần trong chu kỳ gói)
+   * BR-072: Ghi nhật ký vết thay đổi hệ thống (Audit Trail) kèm IP
+   * BR-087: Cập nhật đánh giá vào CSDL và cập nhật điểm trung bình
+   */
+  async updateGymReview(
+    reviewId: string,
+    dto: UpdateGymReviewDto,
+    customerId: string,
+    ipAddress?: string,
+  ) {
+    // 1. Kiểm tra bản ghi đánh giá có tồn tại không
+    const review = await this.prisma.gym_reviews.findUnique({
+      where: { grev_id: reviewId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: {
+              select: {
+                id: true,
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Không tìm thấy bài đánh giá phòng gym.');
+    }
+
+    // 2. Quyền sở hữu: Chỉ chính chủ đánh giá mới được sửa
+    if (review.cus_id !== customerId) {
+      throw new ForbiddenException(
+        'Bạn không có quyền chỉnh sửa bài đánh giá này.',
+      );
+    }
+
+    // 3. Kiểm tra tài khoản Customer đang hoạt động
+    if (review.customers?.accounts?.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng hoạt động.',
+      );
+    }
+
+    // 4. BR-055: Kiểm tra hội viên có gói tập đang ACTIVE và còn hiệu lực
+    const today = new Date();
+    const activePackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customerId,
+        status: 'ACTIVE',
+        end_date: {
+          gte: today,
+        },
+      },
+      orderBy: {
+        end_date: 'desc',
+      },
+    });
+
+    if (!activePackage) {
+      throw new BadRequestException(
+        'Hội viên chỉ được chỉnh sửa đánh giá khi gói dịch vụ còn hiệu lực.',
+      );
+    }
+
+    // 5. BR-055: Kiểm tra số lần sửa theo chu kỳ gói tập
+    let newEditCount = (review.edit_count || 0) + 1;
+    if (review.cpkg_id && review.cpkg_id !== activePackage.cpkg_id) {
+      // Chu kỳ gói mới sau gia hạn: reset lượt sửa cho gói mới này về 1
+      newEditCount = 1;
+    } else if (
+      review.cpkg_id === activePackage.cpkg_id &&
+      (review.edit_count || 0) >= 2
+    ) {
+      // Đã chạm trần 2 lần sửa trong cùng chu kỳ gói
+      throw new BadRequestException(
+        'Mỗi bài đánh giá chỉ được phép chỉnh sửa tối đa 2 lần trong thời gian gói dịch vụ còn hiệu lực.',
+      );
+    }
+
+    // 6. BR-054: Lọc từ ngữ thô tục, công kích trong nội dung nhận xét mới
+    if (dto.comment && dto.comment.trim().length > 0) {
+      const profanityList = [
+        'đm',
+        'dm',
+        'vcl',
+        'clgt',
+        'đụ',
+        'địt',
+        'lồn',
+        'buồi',
+        'cặc',
+        'chó chết',
+        'fuck',
+        'shit',
+        'bitch',
+        'asshole',
+      ];
+      const lowerComment = dto.comment.toLowerCase();
+      const hasProfanity = profanityList.some((word) =>
+        lowerComment.includes(word),
+      );
+
+      if (hasProfanity) {
+        throw new BadRequestException(
+          'Nội dung đánh giá chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
+        );
+      }
+    }
+
+    // 7. BR-087: Cập nhật đánh giá vào bảng gym_reviews
+    const updatedReview = await this.prisma.gym_reviews.update({
+      where: { grev_id: reviewId },
+      data: {
+        rating: dto.rating,
+        comment: dto.comment?.trim() || null,
+        edit_count: newEditCount,
+        cpkg_id: activePackage.cpkg_id,
+        updated_at: new Date(),
+      },
+    });
+
+    // 8. BR-072: Ghi nhật ký Audit Trail
+    this.logger.log(
+      `[BR-072 AUDIT] UC-64 Update Gym Review - ReviewId: ${reviewId} - Actor: ${customerId} - IP: ${ipAddress || 'unknown'} - OldRating: ${review.rating} -> NewRating: ${updatedReview.rating} - EditCount: ${newEditCount}/2`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật đánh giá phòng gym thành công.',
+      data: {
+        id: updatedReview.grev_id,
+        rating: updatedReview.rating,
+        comment: updatedReview.comment,
+        editCount: updatedReview.edit_count,
+        maxEditsAllowed: 2,
+        remainingEdits: Math.max(0, 2 - updatedReview.edit_count),
+        updatedAt: updatedReview.updated_at,
       },
     };
   }
@@ -662,7 +836,7 @@ export class GymInfoService {
 
     return {
       statusCode: 201,
-      message: 'Gym information configured successfully.',
+      message: 'Thiết lập thông tin phòng gym thành công.',
       data: created,
     };
   }
@@ -706,7 +880,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Gym information updated successfully.',
+      message: 'Cập nhật thông tin phòng gym thành công.',
       data: existing,
     };
   }

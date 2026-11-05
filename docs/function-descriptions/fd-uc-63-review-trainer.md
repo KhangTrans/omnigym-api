@@ -16,7 +16,7 @@
   - Khi nhấn *"Submit Review"*, Frontend gửi yêu cầu `POST /api/trainers/[id]/reviews` mang payload `CreateTrainerReviewDto`:
     - Backend xác thực DTO (`@IsInt()`, `@Min(1)`, `@Max(5)`, `@MaxLength(500)`).
     - Áp dụng quy tắc kiểm duyệt nội dung **BR-054**: Chạy bộ lọc từ khóa tự động (`checkProfanity`) quét toàn bộ nội dung nhận xét; nếu phát hiện từ ngữ thô tục hoặc spam, ném ngoại lệ `BadRequestException` (HTTP 400).
-    - Áp dụng quy tắc điều kiện gửi đánh giá **BR-055**: Đảm bảo Hội viên có ít nhất 1 buổi tập hoàn thành (`completedSessions >= 1`); nếu không, ném ngoại lệ `ForbiddenException` (HTTP 403).
+    - Áp dụng quy tắc điều kiện gửi đánh giá **BR-055**: Đảm bảo Hội viên có ít nhất 1 buổi tập hoàn thành (`completedSessions >= 1`) và gói tập còn hiệu lực; mỗi bài đánh giá được phép chỉnh sửa tối đa 2 lần trong thời gian gói còn hiệu lực (UC-65); nếu không đủ điều kiện, ném ngoại lệ `ForbiddenException` (HTTP 403).
     - Ngăn chặn đánh giá trùng lặp: Nếu đã tồn tại đánh giá, ném ngoại lệ `ConflictException` (HTTP 409) hướng dẫn sử dụng chức năng chỉnh sửa (UC-65).
     - Tạo bản ghi mới trong bảng `trainer_reviews` với `rating`, `comment`, `cus_id`, `trn_id` và thời gian tạo.
     - Áp dụng quy tắc tính điểm HLV **BR-056**: Truy vấn tất cả đánh giá của HLV trong vòng 12 tháng gần nhất (`createdAt >= now - 1 year`), tính điểm trung bình cộng có trọng số làm tròn 1 chữ số thập phân (`Math.round((sum / count) * 10) / 10`), và cập nhật vào trường `trainers.rating_avg`.
@@ -65,7 +65,7 @@ Giao diện hộp thoại gửi đánh giá HLV (`TrainerReviewModal`) hiển th
 ### Validation Rules
 
 - **Phân quyền truy cập (Authorization):** Bắt buộc đăng nhập với vai trò Hội viên (`Role.CUSTOMER`), có tài khoản hoạt động (`accounts.status = 'ACTIVE'`).
-- **Quy tắc điều kiện hoàn thành buổi tập (BR-055):** Hội viên bắt buộc phải có ít nhất 1 buổi tập ở trạng thái hoàn thành (`workout_sessions.status = 'COMPLETED'`) với chính HLV này. Nếu `completedSessions < 1`, trả về mã lỗi HTTP 403 Forbidden (**EX-01**).
+- **Quy tắc điều kiện hoàn thành buổi tập (BR-055):** Hội viên bắt buộc phải có ít nhất 1 buổi tập ở trạng thái hoàn thành (`workout_sessions.status = 'COMPLETED'`) với chính HLV này và gói dịch vụ còn hiệu lực. Mỗi bài đánh giá được phép chỉnh sửa tối đa 2 lần trong thời gian gói dịch vụ tương ứng còn hiệu lực. Nếu `completedSessions < 1`, trả về mã lỗi HTTP 403 Forbidden (**EX-01**).
 - **Quy tắc ngăn chặn trùng lặp:** Mỗi hội viên chỉ được gửi 1 đánh giá ban đầu cho mỗi HLV. Nếu đã tồn tại bản ghi, trả về mã lỗi HTTP 409 Conflict (**EX-02**).
 - **Bộ lọc kiểm duyệt từ khóa tự động (BR-054):** Nội dung nhận xét được quét qua từ điển từ ngữ thô tục, công kích hoặc quấy rối. Nếu phát hiện vi phạm, từ chối lưu và trả về mã lỗi HTTP 400 Bad Request (**EX-03**).
 - **Ràng buộc định dạng dữ liệu:**

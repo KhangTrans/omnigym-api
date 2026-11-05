@@ -69,7 +69,7 @@ The review modal dialog is opened when an authenticated member clicks the "Viế
 
 - **Active Session:** Must provide a valid, unexpired JWT Bearer Token belonging to an account with role `CUSTOMER`.
 - **Active Account Status (EX-01, EX-02):** The member account must exist and have status `ACTIVE`. Suspended or deactivated accounts cannot post reviews.
-- **Package Ownership Requirement (BR-055, EX-03):** The customer must own at least one gym membership package (`customer_packages` with status `ACTIVE` or `EXPIRED`).
+- **Package Ownership Requirement (BR-055, EX-03):** The customer must own at least one gym membership package (`customer_packages` with status `ACTIVE` or `EXPIRED`). Each review can be updated a maximum of 2 times while the corresponding service package remains active.
 - **Verified Physical Attendance (BR-055, EX-04):** The customer must have at least one successfully recorded physical check-in (`check_in_logs.count >= 1`).
 - **Rating Score Range (EX-05):** `rating` must be an integer between 1 and 5.
 - **Profanity & Hate Speech Screening (BR-054, EX-05):** The comment text must not contain vulgarity, profanities, or abusive content matching prohibited keyword filters.
