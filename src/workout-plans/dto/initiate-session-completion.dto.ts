@@ -92,4 +92,10 @@ export class SessionCompletionStatusResponseDto {
     example: 'Hypertrophy Upper Body Split',
   })
   planName: string;
+
+  @ApiPropertyOptional({
+    description: 'Boolean flag indicating if trainer has recorded post-session feedback',
+    example: true,
+  })
+  hasFeedback?: boolean;
 }

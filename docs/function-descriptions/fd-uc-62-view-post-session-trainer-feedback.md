@@ -7,7 +7,7 @@
 - **Data Processing Overview:**
   1. Xác thực danh tính học viên (Customer) qua Bearer JWT Token (`Role.CUSTOMER`).
   2. Tải danh sách lịch tập và ca tập cá nhân của học viên thông qua `GET /api/workout-plans/my-calendar`.
-  3. Khi học viên chọn xem một ca tập đã hoàn thành (nhấp `Reviewed ✓` hoặc `Review →`), hệ thống mở modal chuyên biệt `CustomerSessionFeedbackModal` và phân tích cấu trúc dữ liệu JSON lưu trong cột `trainer_feedback` của bản ghi ca tập.
+  3. Khi học viên chọn xem một ca tập đã hoàn thành (nhấp `Reviewed ✓` hoặc `Review →`), hệ thống mở modal chuyên biệt `CustomerSessionFeedbackModal` và phân tích cấu trúc dữ liệu JSON lưu trong cột chuyên biệt `trainer_feedback` của bản ghi ca tập.
   4. Hiển thị bảng đánh giá chuyên môn toàn diện từ HLV gồm:
      - **Hai trạng thái động:**
        + *Awaiting Trainer Evaluation:* Nếu HLV chưa gửi đánh giá, hiển thị thẻ thông báo lịch sự cùng icon đồng hồ nhắc nhở HLV đang chuẩn bị đánh giá.
@@ -16,11 +16,11 @@
        + *Technique & Form:* Đánh giá độ chuẩn xác của kỹ thuật và biên độ chuyển động.
        + *Focus & Engagement:* Đánh giá tinh thần tập trung và thái độ luyện tập.
        + *Endurance & Stamina:* Đánh giá thể lực và khả năng phục hồi giữa các hiệp.
-       + *RPE Exertion Score:* Thang đo gắng sức thực tế của buổi tập trích xuất từ dữ liệu đánh giá.
+       + *RPE Exertion Score:* Thang đo gắng sức thực tế của buổi tập trích xuất từ dữ liệu đánh giá `trainer_feedback`.
      - **Các khối nhận xét chuyên sâu:**
        + *Member Performance & Attitude:* Ghi nhận điểm sáng, bài tập hoàn thành tốt, tinh thần nỗ lực (Bắt buộc).
        + *Form Correction & Technical Errors:* Chỉ rõ các lỗi sai kỹ thuật cần khắc phục ở các ca tập sau (Bắt buộc).
-       + *Additional Notes:* Ghi chú thêm, hướng dẫn dinh dưỡng, bài tập giãn cơ và thời gian ngủ nghỉ (Tùy chọn - chỉ hiển thị khi có dữ liệu).
+       + *Additional Notes:* Ghi chú thêm, hướng dẫn dinh dưỡng, bài tập giãn cơ và thời gian ngủ nghỉ (Tùy chọn `Optional` - hiển thị khi có dữ liệu).
      - **Tách biệt chuyên biệt:** Modal dành riêng cho việc xem đánh giá, hoàn toàn không hiển thị lẫn lộn danh sách bài tập (Exercise List) để tối ưu không gian hiển thị và sự tập trung của học viên.
   5. Cung cấp endpoint tra cứu độc lập `GET /api/workout-plans/sessions/:sessionId/feedback`, bảo đảm kiểm tra ranh giới dữ liệu cá nhân (`session.cus_id === userId`).
 
@@ -77,10 +77,10 @@
 
 - **Xác thực phiên & Phân quyền (Authentication & RBAC):** Bắt buộc Bearer Token hợp lệ với vai trò `Role.CUSTOMER`.
 - **Ranh giới dữ liệu cá nhân (Data Isolation):** Học viên chỉ được xem đánh giá của chính mình (`session.cus_id === customer.id`). Việc cố tình truy cập ca tập của học viên khác bị chặn với mã lỗi HTTP 403 Forbidden.
-- **Quy chuẩn Đánh giá Chuyên môn (BR-112):** 
+- **Quy chuẩn Đánh giá Chuyên môn (BR-112):**
   + Chỉ hiển thị đánh giá khi ca tập đã diễn ra (`startTime <= now`) hoặc đã hoàn tất (`status = COMPLETED`).
-  + Nếu HLV đã gửi đánh giá, hiển thị đầy đủ 4 điểm số lượng hóa và 3 khối nhận xét bắt buộc.
-  + Nếu HLV chưa gửi đánh giá, hiển thị trạng thái "Awaiting Trainer Feedback" để học viên nắm rõ tiến độ.
+  + Nếu HLV đã gửi đánh giá, hiển thị đầy đủ 4 điểm số lượng hóa, 2 khối nhận xét bắt buộc và khối ghi chú bổ sung tùy chọn (nếu có).
+  + Nếu HLV chưa gửi đánh giá, hiển thị trạng thái "Awaiting Trainer Evaluation" để học viên nắm rõ tiến độ.
 
 ### Output Data
 
@@ -93,5 +93,5 @@
 | `trainer` | Object | Thông tin HLV phụ trách (`id`, `fullName`, `avatarUrl`, `phone`) |
 | `planName` | String / null | Tên giáo án áp dụng |
 | `packageName` | String / null | Tên gói huấn luyện cá nhân PT |
-| `feedback` | Object / null | Dữ liệu đánh giá chuyên môn: `techniqueScore`, `focusScore`, `enduranceScore`, `rpeScore`, `strengths`, `improvements`, `recoveryAdvice`, `submittedAt` |
+| `feedback` | Object / null | Dữ liệu đánh giá chuyên môn: `techniqueScore`, `focusScore`, `enduranceScore`, `rpeScore`, `strengths`, `improvements`, `recoveryAdvice`, `submittedAt` (trích xuất trực tiếp từ cột `trainer_feedback`) |
 | `exercises` | Array | Danh sách bài tập, hiệp, mức tạ và thời gian nghỉ của ca tập |
