@@ -55,7 +55,7 @@ class RecordSessionFeedbackDto <<DTO>> {
   ﹢ rpeScore?: number
   ﹢ strengths: string
   ﹢ improvements: string
-  ﹢ recoveryAdvice: string
+  ﹢ recoveryAdvice?: string
   ﹢ nextSessionAdjustments?: string[]
 }
 
@@ -87,8 +87,9 @@ WorkoutPlansService ..> SessionFeedbackResponseDto : "constructs"
 
 note bottom of RecordSessionFeedbackDto
   BR-112: Post-Session Trainer Feedback Policy
-  All 3 evaluation fields (strengths, improvements, recoveryAdvice)
-  are mandatory and cannot be empty.
+  strengths and improvements are mandatory;
+  recoveryAdvice is optional. Feedback is saved
+  into dedicated trainer_feedback column.
 end note
 
 @enduml

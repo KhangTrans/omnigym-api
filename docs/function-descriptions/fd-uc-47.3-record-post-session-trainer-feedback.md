@@ -14,9 +14,9 @@
      - **Nhận xét chuyên sâu:** Điểm sáng & bài tập hoàn thành tốt (Member Performance & Attitude), Lỗi kỹ thuật cần khắc phục (Form Correction / Technical Errors), Dặn dò bài tập về nhà & hồi phục (Additional Notes).
      - **Điều chỉnh ca tập kế tiếp:** Lựa chọn danh mục chiến thuật điều chỉnh giáo án sắp tới.
   5. Ghi nhận dữ liệu đánh giá vào cơ sở dữ liệu (`POST /api/workout-plans/sessions/:sessionId/feedback`):
-     - Lưu trữ điểm RPE vào cột `rpe_score` của bảng `workout_sessions`.
-     - Lưu trữ cấu trúc JSON đánh giá đầy đủ vào cột `session_notes` (kèm bảo lưu mã slot ca tập để tương thích lịch trình).
-  6. Đồng bộ bản ghi đánh giá vào hồ sơ học viên: Học viên mở chi tiết ca tập đã hoàn thành tại màn hình Luyện tập (`/workout`) sẽ thấy ngay Thẻ đánh giá chuyên môn từ HLV.
+     - Lưu trữ cấu trúc JSON đánh giá đầy đủ gồm các thang điểm (Technique, Focus, Endurance, RPE) và các phần nhận xét vào cột `trainer_feedback` của bảng `workout_sessions`.
+     - Cột `session_notes` được bảo toàn nguyên vẹn cho dữ liệu mã slot và ghi chú vận hành ban đầu của ca tập.
+  6. Đồng bộ bản ghi đánh giá vào hồ sơ học viên: Học viên mở chi tiết ca tập đã hoàn thành tại màn hình Luyện tập (`/workout`) sẽ thấy ngay Thẻ đánh giá chuyên môn từ HLV qua modal chuyên biệt `CustomerSessionFeedbackModal`.
 
 ---
 
@@ -44,10 +44,10 @@ Giao diện được thiết kế hiện đại trên nền tối (Dark Theme), 
 ### 4. Khối Nhận xét Chuyên môn & Khắc phục Lỗi Kỹ thuật
 - **Member Performance & Attitude (Textarea, bắt buộc):** Ghi nhận các động tác làm tốt, thái độ tích cực, tinh thần tập luyện.
 - **Technical Errors & Form Correction (Textarea, bắt buộc):** Ghi chú các lỗi sai cần khắc phục ở các buổi tập tới (ví dụ: gối chụm khi squat, cong thắt lưng khi deadlift, nhịp thở chưa đều).
-- **Additional Notes (Textarea, bắt buộc):** Ghi chú bổ sung, dặn dò dinh dưỡng, giấc ngủ hoặc lưu ý thêm cho buổi tập.
+- **Additional Notes (Textarea, tùy chọn - Optional):** Ghi chú bổ sung, dặn dò dinh dưỡng, giấc ngủ hoặc lưu ý thêm cho buổi tập (không bắt buộc nhập).
 
 ### 5. Thanh Điều khiển & Nút Lưu Hành động (Action Controls)
-- Nút "Submit Feedback" màu xanh ngọc nổi bật, tự động chuyển sang "Update Feedback" ngay sau khi gửi thành công để HLV có thể cập nhật linh hoạt bất cứ lúc nào.
+- Nút "Submit Feedback" màu xanh ngọc nổi bật, tự động chuyển sang "Update Feedback" ngay sau khi gửi thành công để HLV có thể cập nhật linh hoạt trong thời hạn 48 giờ.
 - Nút "Back to Schedule" liên kết nhanh quay lại trang Lịch dạy của Huấn luyện viên.
 
 ---
