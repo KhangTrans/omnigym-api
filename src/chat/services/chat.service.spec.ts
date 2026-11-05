@@ -4,7 +4,7 @@ import { ChatService } from './chat.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ChatEncryptionService } from './chat-encryption.service';
 import { CloudinaryService } from '../../cloudinary/cloudinary.service';
-import { sender_type_enum } from '@prisma/client';
+import { customer_package_status_enum, sender_type_enum } from '@prisma/client';
 
 describe('ChatService (UC-29 Real-time Chat)', () => {
   let service: ChatService;
@@ -15,25 +15,43 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
   const mockCustomerId = '11111111-1111-1111-1111-111111111111';
   const mockTrainerId = '22222222-2222-2222-2222-222222222222';
 
+  const mockActivePackage = {
+    cpkg_id: 'pkg-1',
+    cus_id: mockCustomerId,
+    trn_id: mockTrainerId,
+    status: customer_package_status_enum.ACTIVE,
+    remaining_sessions: 10,
+    end_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // +30 days
+  };
+
   beforeEach(async () => {
     prisma = {
       message: {
-        findMany: jest.fn(),
-        findFirst: jest.fn(),
-        count: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
         create: jest.fn(),
-        updateMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       customer_packages: {
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([mockActivePackage]),
       },
       customer: {
-        findUnique: jest.fn(),
-        findMany: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue({
+          id: mockCustomerId,
+          fullName: 'Học viên Nguyễn Văn A',
+          customerCode: 'CUS001',
+          accounts: { avatarUrl: null },
+        }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       trainer: {
-        findUnique: jest.fn(),
-        findMany: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue({
+          id: mockTrainerId,
+          fullName: 'HLV Minh Tú',
+          accounts: { avatarUrl: 'https://avatar.png' },
+        }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
     };
 
@@ -67,9 +85,9 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
   });
 
   describe('AC-01: Lấy danh sách hội thoại (getConversations)', () => {
-    it('phải trả về danh sách hội thoại của Khách hàng kèm tin nhắn cuối và số tin chưa đọc', async () => {
+    it('phải trả về danh sách hội thoại của Khách hàng kèm trạng thái gói (BR-114, BR-115)', async () => {
       prisma.message.findMany.mockResolvedValueOnce([{ trn_id: mockTrainerId }]);
-      prisma.customer_packages.findMany.mockResolvedValueOnce([]);
+      prisma.customer_packages.findMany.mockResolvedValue([mockActivePackage]);
       prisma.trainer.findMany.mockResolvedValueOnce([
         {
           id: mockTrainerId,
@@ -90,6 +108,8 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
       expect(result[0].partnerName).toBe('HLV Minh Tú');
       expect(result[0].lastMessage).toBe('Tối nay 18h tập nhé');
       expect(result[0].unreadCount).toBe(2);
+      expect(result[0].canChat).toBe(true);
+      expect(result[0].isReadOnly).toBe(false);
       expect(encryptionService.decrypt).toHaveBeenCalledWith(
         'enc:gcm:mock:Tối nay 18h tập nhé',
       );
@@ -103,8 +123,9 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
   });
 
   describe('AC-02 & AC-04: Gửi tin nhắn mới (sendMessage) & Mã hóa AES-256 (BR-058)', () => {
-    it('phải mã hóa nội dung và lưu tin nhắn từ Khách hàng đến Huấn luyện viên', async () => {
+    it('phải mã hóa nội dung và lưu tin nhắn từ Khách hàng đến Huấn luyện viên khi có gói hợp lệ', async () => {
       prisma.trainer.findUnique.mockResolvedValueOnce({ id: mockTrainerId });
+      prisma.customer_packages.findMany.mockResolvedValue([mockActivePackage]);
       prisma.message.create.mockResolvedValueOnce({
         id: 'msg-uuid-1',
         cus_id: mockCustomerId,
@@ -164,6 +185,91 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
     });
   });
 
+  describe('BR-114 & BR-115: Kiểm tra ràng buộc gói tập cá nhân & Chế độ chỉ đọc', () => {
+    it('[BR-114] phải từ chối nếu Hội viên chưa từng mua gói tập với Huấn luyện viên này', async () => {
+      prisma.trainer.findUnique.mockResolvedValueOnce({ id: mockTrainerId });
+      prisma.customer_packages.findMany.mockResolvedValueOnce([]); // Không có gói nào
+
+      await expect(
+        service.sendMessage(mockCustomerId, 'CUSTOMER', {
+          partnerId: mockTrainerId,
+          content: 'Xin chào HLV',
+        }),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'Members are only permitted to send messages if they hold an active personal training package with this trainer (BR-114).',
+        ),
+      );
+    });
+
+    it('[BR-114] phải từ chối gửi tin nhắn nếu gói tập đã hết số buổi tập (remaining_sessions = 0)', async () => {
+      prisma.trainer.findUnique.mockResolvedValueOnce({ id: mockTrainerId });
+      prisma.customer_packages.findMany.mockResolvedValueOnce([
+        {
+          ...mockActivePackage,
+          remaining_sessions: 0,
+        },
+      ]);
+
+      await expect(
+        service.sendMessage(mockCustomerId, 'CUSTOMER', {
+          partnerId: mockTrainerId,
+          content: 'Xin chào HLV',
+        }),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'Personal training package has exhausted all sessions. Conversation has transitioned to Read-Only mode (BR-114, BR-115).',
+        ),
+      );
+    });
+
+    it('[BR-115] phải từ chối gửi tin nhắn nếu gói tập đã quá hạn sử dụng (end_date < now)', async () => {
+      prisma.trainer.findUnique.mockResolvedValueOnce({ id: mockTrainerId });
+      prisma.customer_packages.findMany.mockResolvedValueOnce([
+        {
+          ...mockActivePackage,
+          end_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000), // Hết hạn 5 ngày trước
+        },
+      ]);
+
+      await expect(
+        service.sendMessage(mockCustomerId, 'CUSTOMER', {
+          partnerId: mockTrainerId,
+          content: 'Xin chào HLV',
+        }),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'Personal training package with this trainer has expired. Conversation has transitioned to Read-Only mode (BR-114, BR-115).',
+        ),
+      );
+    });
+
+    it('[BR-115] getMessages phải trả về isReadOnly = true và canChat = false khi gói hết hạn', async () => {
+      prisma.trainer.findUnique.mockResolvedValueOnce({
+        id: mockTrainerId,
+        fullName: 'HLV Minh Tú',
+        accounts: { avatarUrl: null },
+      });
+      prisma.customer_packages.findMany.mockResolvedValueOnce([
+        {
+          ...mockActivePackage,
+          end_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+        },
+      ]);
+      prisma.message.findMany.mockResolvedValueOnce([]);
+
+      const result = await service.getMessages(
+        mockCustomerId,
+        'CUSTOMER',
+        mockTrainerId,
+      );
+
+      expect(result.canChat).toBe(false);
+      expect(result.isReadOnly).toBe(true);
+      expect(result.packageInfo.reason).toBe('EXPIRED');
+    });
+  });
+
   describe('AC-05: Kiểm soát truy cập và lịch sử tin nhắn (getMessages)', () => {
     it('phải giải mã các tin nhắn và cập nhật isRead = true cho tin nhắn từ đối phương', async () => {
       prisma.trainer.findUnique.mockResolvedValueOnce({
@@ -171,6 +277,7 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
         fullName: 'HLV Minh Tú',
         accounts: { avatarUrl: null },
       });
+      prisma.customer_packages.findMany.mockResolvedValue([mockActivePackage]);
       prisma.message.updateMany.mockResolvedValueOnce({ count: 3 });
       prisma.message.findMany.mockResolvedValueOnce([
         {
@@ -195,6 +302,8 @@ describe('ChatService (UC-29 Real-time Chat)', () => {
       expect(result.messages).toHaveLength(1);
       expect(result.messages[0].content).toBe('Chào bạn');
       expect(result.messages[0].isMe).toBe(false);
+      expect(result.canChat).toBe(true);
+      expect(result.isReadOnly).toBe(false);
       expect(prisma.message.updateMany).toHaveBeenCalledWith({
         where: {
           cus_id: mockCustomerId,

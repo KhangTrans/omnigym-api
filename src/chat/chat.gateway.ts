@@ -53,7 +53,7 @@ export class ChatGateway
 
   afterInit() {
     this.logger.log(
-      'Chat WebSocket Gateway đã khởi tạo thành công (/chat namespace)',
+      'Chat WebSocket Gateway initialized successfully (/chat namespace)',
     );
   }
 
@@ -69,7 +69,7 @@ export class ChatGateway
 
       if (!authHeader) {
         this.logger.warn(
-          `Client ${client.id} kết nối bị từ chối: Thiếu token.`,
+          `Client ${client.id} connection rejected: Missing token.`,
         );
         client.disconnect();
         return;
@@ -93,7 +93,7 @@ export class ChatGateway
       this.connectedUsers.get(userId)?.add(client.id);
 
       this.logger.log(
-        `Người dùng [${payload.fullName || userId} (${payload.role})] đã kết nối socket ${client.id}`,
+        `User [${payload.fullName || userId} (${payload.role})] connected to socket ${client.id}`,
       );
 
       // Thông báo trạng thái online tới các đối tác
@@ -103,7 +103,7 @@ export class ChatGateway
       });
     } catch (err: any) {
       this.logger.warn(
-        `Xác thực socket client ${client.id} thất bại: ${err.message}`,
+        `Socket client ${client.id} authentication failed: ${err.message}`,
       );
       client.disconnect();
     }
@@ -124,7 +124,7 @@ export class ChatGateway
         }
       }
       this.logger.log(
-        `Socket ${client.id} của người dùng [${user.fullName || user.sub}] đã ngắt kết nối`,
+        `Socket ${client.id} of user [${user.fullName || user.sub}] disconnected`,
       );
     }
   }
@@ -150,7 +150,7 @@ export class ChatGateway
 
     const roomId = this.getRoomId(user.sub, data.partnerId);
     client.join(roomId);
-    this.logger.log(`User ${user.sub} đã tham gia phòng ${roomId}`);
+    this.logger.log(`User ${user.sub} joined room ${roomId}`);
     return { event: 'room_joined', roomId };
   }
 
@@ -167,7 +167,7 @@ export class ChatGateway
 
     const roomId = this.getRoomId(user.sub, data.partnerId);
     client.leave(roomId);
-    this.logger.log(`User ${user.sub} đã rời khỏi phòng ${roomId}`);
+    this.logger.log(`User ${user.sub} left room ${roomId}`);
     return { event: 'room_left', roomId };
   }
 
@@ -181,7 +181,7 @@ export class ChatGateway
   ) {
     const user: JwtPayload = client.data.user;
     if (!user) {
-      return { status: 'error', message: 'Chưa xác thực' };
+      return { status: 'error', message: 'Unauthorized' };
     }
 
     const partnerId = payload?.partnerId || payload?.receiverId;
@@ -205,7 +205,7 @@ export class ChatGateway
 
       return { status: 'ok', data: savedMsg };
     } catch (err: any) {
-      this.logger.error(`Lỗi WebSocket gửi tin nhắn: ${err.message}`);
+      this.logger.error(`WebSocket error sending message: ${err.message}`);
       return { status: 'error', message: err.message };
     }
   }
@@ -219,13 +219,13 @@ export class ChatGateway
     sender: { id: string; fullName: string },
   ) {
     if (!this.server) {
-      this.logger.warn('WebSocket server chưa khởi tạo.');
+      this.logger.warn('WebSocket server not initialized.');
       return;
     }
 
     const roomId = this.getRoomId(sender.id, partnerId);
     this.logger.log(
-      `[WebSocket Broadcast] Gửi tin nhắn tới ${roomId}, user_${partnerId}, user_${sender.id}`,
+      `[WebSocket Broadcast] Broadcasting message to ${roomId}, user_${partnerId}, user_${sender.id}`,
     );
 
     // 1. Phát tới phòng hội thoại 1-1
