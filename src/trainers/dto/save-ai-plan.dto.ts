@@ -45,6 +45,22 @@ export class SaveExerciseDetailDto {
   @Type(() => Number)
   @IsInt()
   restSeconds?: number;
+
+  @ApiPropertyOptional({
+    description: 'Ghi chú kỹ thuật hoặc lưu ý của HLV cho bài tập này',
+    example: 'Giữ lưng thẳng, kiểm soát tạ khi hạ xuống',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Chi tiết từng hiệp tập (Progressive Overload: hiệp 1, hiệp 2...) đã qua HLV hiệu chỉnh',
+  })
+  @IsOptional()
+  @IsArray()
+  setDetails?: any[];
 }
 
 export class SaveDayScheduleDto {
@@ -58,6 +74,14 @@ export class SaveDayScheduleDto {
   @Min(2)
   @Max(8)
   dayOfWeek: number;
+
+  @ApiPropertyOptional({
+    description: 'Tiêu đề buổi tập (có thể chỉnh sửa bởi HLV)',
+    example: 'Thứ 2: Thân trên - Ngực & Tay sau',
+  })
+  @IsOptional()
+  @IsString()
+  dayTitle?: string;
 
   @ApiProperty({
     description: 'Danh sách bài tập của ngày',

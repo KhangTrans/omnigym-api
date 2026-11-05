@@ -699,6 +699,13 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
             }
           }
 
+          const setDetailsJson =
+            ex.setDetails && ex.setDetails.length > 0
+              ? ex.setDetails
+              : ex.notes
+              ? [{ note: ex.notes }]
+              : undefined;
+
           await tx.workout_plan_details.create({
             data: {
               plan_id: plan.id,
@@ -708,6 +715,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
               target_reps: ex.targetReps,
               target_weight_kg: ex.targetWeightKg || null,
               rest_seconds: ex.restSeconds || 60,
+              set_details: setDetailsJson ? (setDetailsJson as any) : undefined,
             },
           });
           exerciseCount++;
