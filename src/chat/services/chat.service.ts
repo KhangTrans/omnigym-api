@@ -9,7 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ChatEncryptionService } from './chat-encryption.service';
 import { CloudinaryService } from '../../cloudinary/cloudinary.service';
 import { SendMessageDto } from '../dto/send-message.dto';
-import { sender_type_enum } from '@prisma/client';
+import { customer_package_status_enum, sender_type_enum } from '@prisma/client';
 
 export interface ConversationSummary {
   partnerId: string;
@@ -21,6 +21,9 @@ export interface ConversationSummary {
   lastMessage: string | null;
   lastMessageTime: Date | null;
   unreadCount: number;
+  canChat: boolean;
+  isReadOnly: boolean;
+  packageStatus?: 'ACTIVE' | 'EXPIRED' | 'NO_PACKAGE' | 'NO_REMAINING_SESSIONS';
 }
 
 export interface FormattedMessage {
@@ -44,6 +47,93 @@ export class ChatService {
     private readonly encryptionService: ChatEncryptionService,
     private readonly cloudinaryService: CloudinaryService,
   ) {}
+
+  /**
+   * Kiểm tra điều kiện gói tập cá nhân giữa Khách hàng và Huấn luyện viên (BR-114, BR-115)
+   */
+  async checkPackageEligibility(
+    customerId: string,
+    trainerId: string,
+  ): Promise<{
+    canChat: boolean;
+    isReadOnly: boolean;
+    reason: 'ACTIVE' | 'EXPIRED' | 'NO_PACKAGE' | 'NO_REMAINING_SESSIONS';
+    packageInfo?: {
+      id: string;
+      endDate: Date;
+      remainingSessions: number;
+      status: customer_package_status_enum;
+    };
+  }> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const packages =
+      (await this.prisma.customer_packages.findMany({
+        where: {
+          cus_id: customerId,
+          trn_id: trainerId,
+        },
+        orderBy: { end_date: 'desc' },
+      })) || [];
+
+    if (packages.length === 0) {
+      return {
+        canChat: false,
+        isReadOnly: true,
+        reason: 'NO_PACKAGE',
+      };
+    }
+
+    // 1. Kiểm tra gói hợp lệ: ACTIVE, end_date >= today, remaining_sessions > 0 (BR-114)
+    const activePackage = packages.find((pkg) => {
+      const pkgEnd = new Date(pkg.end_date);
+      pkgEnd.setHours(23, 59, 59, 999);
+      return (
+        pkg.status === customer_package_status_enum.ACTIVE &&
+        pkgEnd >= today &&
+        pkg.remaining_sessions > 0
+      );
+    });
+
+    if (activePackage) {
+      return {
+        canChat: true,
+        isReadOnly: false,
+        reason: 'ACTIVE',
+        packageInfo: {
+          id: activePackage.cpkg_id,
+          endDate: activePackage.end_date,
+          remainingSessions: activePackage.remaining_sessions,
+          status: activePackage.status,
+        },
+      };
+    }
+
+    // 2. Không có gói hợp lệ -> Xác định lý do đóng băng cuộc trò chuyện theo BR-115
+    const latestPkg = packages[0];
+    const latestEnd = new Date(latestPkg.end_date);
+    latestEnd.setHours(23, 59, 59, 999);
+
+    let reason: 'EXPIRED' | 'NO_REMAINING_SESSIONS' = 'EXPIRED';
+    if (latestPkg.remaining_sessions <= 0) {
+      reason = 'NO_REMAINING_SESSIONS';
+    } else if (latestEnd < today || latestPkg.status !== customer_package_status_enum.ACTIVE) {
+      reason = 'EXPIRED';
+    }
+
+    return {
+      canChat: false,
+      isReadOnly: true,
+      reason,
+      packageInfo: {
+        id: latestPkg.cpkg_id,
+        endDate: latestPkg.end_date,
+        remainingSessions: latestPkg.remaining_sessions,
+        status: latestPkg.status,
+      },
+    };
+  }
 
   /**
    * Lấy danh sách cuộc trò chuyện của người dùng hiện tại (Customer hoặc Trainer)
@@ -138,6 +228,9 @@ export class ChatService {
         },
       });
 
+      // BR-114, BR-115: Kiểm tra điều kiện gói tập
+      const eligibility = await this.checkPackageEligibility(customerId, trnId);
+
       conversations.push({
         partnerId: trainer.id,
         partnerName: trainer.fullName,
@@ -149,6 +242,9 @@ export class ChatService {
           : null,
         lastMessageTime: lastMsg ? lastMsg.sentAt : null,
         unreadCount,
+        canChat: eligibility.canChat,
+        isReadOnly: eligibility.isReadOnly,
+        packageStatus: eligibility.reason,
       });
     }
 
@@ -223,6 +319,9 @@ export class ChatService {
         },
       });
 
+      // BR-114, BR-115: Kiểm tra điều kiện gói tập
+      const eligibility = await this.checkPackageEligibility(cusId, trainerId);
+
       conversations.push({
         partnerId: customer.id,
         partnerName: customer.fullName,
@@ -234,6 +333,9 @@ export class ChatService {
           : null,
         lastMessageTime: lastMsg ? lastMsg.sentAt : null,
         unreadCount,
+        canChat: eligibility.canChat,
+        isReadOnly: eligibility.isReadOnly,
+        packageStatus: eligibility.reason,
       });
     }
 
@@ -380,9 +482,20 @@ export class ChatService {
           msg.sender_type === sender_type_enum.TRAINER),
     }));
 
+    // BR-114, BR-115: Kiểm tra quyền gửi và trạng thái Chỉ đọc
+    const eligibility = await this.checkPackageEligibility(cusId, trnId);
+
     return {
       partner: partnerInfo,
       messages,
+      canChat: eligibility.canChat,
+      isReadOnly: eligibility.isReadOnly,
+      packageInfo: {
+        reason: eligibility.reason,
+        endDate: eligibility.packageInfo?.endDate || null,
+        remainingSessions: eligibility.packageInfo?.remainingSessions ?? 0,
+        status: eligibility.packageInfo?.status || null,
+      },
     };
   }
 
@@ -440,6 +553,31 @@ export class ChatService {
       );
     }
 
+    // BR-114 & BR-115: Kiểm tra điều kiện gói tập cá nhân trước khi cho phép gửi tin nhắn
+    const eligibility = await this.checkPackageEligibility(cusId, trnId);
+
+    if (!eligibility.canChat) {
+      if (normalizedRole === 'CUSTOMER') {
+        if (eligibility.reason === 'NO_PACKAGE') {
+          throw new ForbiddenException(
+            'Members are only permitted to send messages if they hold an active personal training package with this trainer (BR-114).',
+          );
+        } else if (eligibility.reason === 'NO_REMAINING_SESSIONS') {
+          throw new ForbiddenException(
+            'Personal training package has exhausted all sessions. Conversation has transitioned to Read-Only mode (BR-114, BR-115).',
+          );
+        } else {
+          throw new ForbiddenException(
+            'Personal training package with this trainer has expired. Conversation has transitioned to Read-Only mode (BR-114, BR-115).',
+          );
+        }
+      } else {
+        throw new ForbiddenException(
+          'Member package has ended or expired. Conversation is currently in Read-Only mode (BR-115).',
+        );
+      }
+    }
+
     // Mã hóa nội dung tin nhắn trước khi lưu vào CSDL (BR-058)
     const encryptedContent = content
       ? this.encryptionService.encrypt(content)
@@ -457,7 +595,7 @@ export class ChatService {
     });
 
     this.logger.log(
-      `Tin nhắn đã lưu an toàn: ${savedMsg.id} (${senderType} -> ${dto.partnerId})`,
+      `Message securely saved: ${savedMsg.id} (${senderType} -> ${dto.partnerId})`,
     );
 
     return {
@@ -519,7 +657,7 @@ export class ChatService {
       const url = await this.cloudinaryService.uploadImage(fileData, folder);
       return { secureUrl: url };
     } catch (err: any) {
-      this.logger.error(`Tải tệp đính kèm thất bại: ${err.message}`);
+      this.logger.error(`Failed to upload file attachment: ${err.message}`);
       throw new BadRequestException(
         err.message || 'Failed to upload file to storage server.',
       );

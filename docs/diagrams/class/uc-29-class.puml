@@ -1,0 +1,69 @@
+@startuml uc_29_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class MessagesPage {
+    ﹢ partnerId: string
+    ﹢ inputText: string
+    ﹢ selectedFile: File
+    ﹢ isSending: boolean
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class ChatController <<Controller>> {
+    − _chatService: ChatService
+    ﹢ sendMessage(user: JwtPayload, dto: SendMessageDto): Promise<FormattedMessage>
+}
+
+' --- SERVICES ---
+class ChatService <<Service>> {
+    − _chatRepository: ChatRepository
+    − _key: Buffer
+    − _algorithm: string
+    − _encrypt(plainText: string): string
+    ﹢ sendMessage(userId: string, role: string, dto: SendMessageDto): Promise<FormattedMessage>
+}
+
+' --- REPOSITORIES ---
+class ChatRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ createMessage(data: object): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class SendMessageDto <<DTO>> {
+    ﹢ partnerId: string
+    ﹢ content?: string
+    ﹢ attachmentUrl?: string
+}
+
+class FormattedMessage <<DTO>> {
+    ﹢ id: string
+    ﹢ cusId: string
+    ﹢ trnId: string
+    ﹢ senderType: string
+    ﹢ content: string
+    ﹢ attachmentUrl: string
+    ﹢ isRead: boolean
+    ﹢ sentAt: Date
+    ﹢ isMe: boolean
+}
+
+' --- RELATIONSHIPS ---
+MessagesPage ..> ChatController : invokes POST /api/chat/send
+ChatController --> ChatService : delegates
+ChatService --> ChatRepository : queries data
+
+ChatController ..> SendMessageDto : validates
+ChatController ..> FormattedMessage : returns
+ChatService ..> SendMessageDto : receives
+ChatService ..> FormattedMessage : maps & returns
+
+@enduml
