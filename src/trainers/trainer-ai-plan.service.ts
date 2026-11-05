@@ -350,7 +350,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
   "schedule": [
     {
       "dayOfWeek": 2,
-      "dayTitle": "Thứ 2: ...",
+      "dayTitle": "Monday (Session 1): Upper Body Power",
       "exercises": [
         {
           "exerciseId": "string",
@@ -424,11 +424,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       let scheduleToEnrich = aiGeneratedResult.schedule || [];
       scheduleToEnrich = scheduleToEnrich.map((day, idx) => {
         const assignedDay = targetDays[idx % targetDays.length];
-        const dayLabel = DAY_LABELS[assignedDay] || `Thứ ${assignedDay}`;
+        const dayLabel = DAY_LABELS[assignedDay] || 'Monday';
         const cleanTitle = (day.dayTitle || '')
-          .replace(/^(Thứ\s+\d+|Chủ\s+Nhật)(\s*\(Buổi\s+\d+\))?:?\s*/i, '')
+          .replace(/^(Thứ\s+\d+|Chủ\s+Nhật|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(\s*\((Buổi|Session)\s+\d+\))?:?\s*/i, '')
           .trim();
-        const updatedTitle = `${dayLabel} (Buổi ${idx + 1}): ${cleanTitle || 'Rèn luyện'}`;
+        const updatedTitle = `${dayLabel} (Session ${idx + 1}): ${cleanTitle || 'Workout'}`;
         return {
           ...day,
           dayOfWeek: assignedDay,
@@ -846,7 +846,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       const d2 = targetDays[1] || 5;
       schedule.push({
         dayOfWeek: d1,
-        dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`} (Buổi 1): Toàn Thân Sức Mạnh A (Full Body A)`,
+        dayTitle: `${DAY_LABELS[d1] || 'Monday'} (Session 1): Full Body Strength A`,
         exercises: this.buildDayExercises(
           [
             chestExercises[0],
@@ -863,7 +863,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
       schedule.push({
         dayOfWeek: d2,
-        dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`} (Buổi 2): Toàn Thân Sức Bền B (Full Body B)`,
+        dayTitle: `${DAY_LABELS[d2] || 'Thursday'} (Session 2): Full Body Endurance B`,
         exercises: this.buildDayExercises(
           [
             shoulderExercises[0],
@@ -884,7 +884,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       const d3 = targetDays[2] || 6;
       schedule.push({
         dayOfWeek: d1,
-        dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`} (Buổi 1): Đẩy Thân Trên (Push Day - Ngực & Vai & Tay sau)`,
+        dayTitle: `${DAY_LABELS[d1] || 'Monday'} (Session 1): Upper Body Push (Chest, Shoulders & Triceps)`,
         exercises: this.buildDayExercises(
           [
             chestExercises[0],
@@ -901,7 +901,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
       schedule.push({
         dayOfWeek: d2,
-        dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`} (Buổi 2): Kéo Thân Trên (Pull Day - Lưng & Tay trước)`,
+        dayTitle: `${DAY_LABELS[d2] || 'Wednesday'} (Session 2): Upper Body Pull (Back & Biceps)`,
         exercises: this.buildDayExercises(
           [
             backExercises[0],
@@ -918,7 +918,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
       schedule.push({
         dayOfWeek: d3,
-        dayTitle: `${DAY_LABELS[d3] || `Thứ ${d3}`} (Buổi 3): Thân Dưới & Cơ Lõi (Legs & Core Day)`,
+        dayTitle: `${DAY_LABELS[d3] || 'Friday'} (Session 3): Lower Body & Core`,
         exercises: this.buildDayExercises(
           [
             legExercises[0],
@@ -940,7 +940,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 
       schedule.push({
         dayOfWeek: d1,
-        dayTitle: `${DAY_LABELS[d1] || `Thứ ${d1}`} (Buổi 1): Thân Trên Cường Độ Cao (Upper Body Power)`,
+        dayTitle: `${DAY_LABELS[d1] || 'Monday'} (Session 1): Upper Body Power`,
         exercises: this.buildDayExercises(
           [
             chestExercises[0],
@@ -957,7 +957,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
       schedule.push({
         dayOfWeek: d2,
-        dayTitle: `${DAY_LABELS[d2] || `Thứ ${d2}`} (Buổi 2): Thân Dưới & Cơ Đùi (Lower Body Focus)`,
+        dayTitle: `${DAY_LABELS[d2] || 'Tuesday'} (Session 2): Lower Body Focus`,
         exercises: this.buildDayExercises(
           [
             legExercises[0],
@@ -973,7 +973,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
       schedule.push({
         dayOfWeek: d3,
-        dayTitle: `${DAY_LABELS[d3] || `Thứ ${d3}`} (Buổi 3): Thân Trên Phì Đại Cơ (Upper Body Hypertrophy)`,
+        dayTitle: `${DAY_LABELS[d3] || 'Thursday'} (Session 3): Upper Body Hypertrophy`,
         exercises: this.buildDayExercises(
           [
             chestExercises[1] || chestExercises[0],
@@ -990,7 +990,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       });
       schedule.push({
         dayOfWeek: d4,
-        dayTitle: `${DAY_LABELS[d4] || `Thứ ${d4}`} (Buổi 4): Thân Dưới & Sức Bền Cơ Lõi (Lower Body & Core Endurance)`,
+        dayTitle: `${DAY_LABELS[d4] || 'Friday'} (Session 4): Lower Body & Core Endurance`,
         exercises: this.buildDayExercises(
           [
             legExercises[0],
@@ -1009,7 +1009,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         const d5 = targetDays[4] || 7;
         schedule.push({
           dayOfWeek: d5,
-          dayTitle: `${DAY_LABELS[d5] || `Thứ ${d5}`} (Buổi 5): Bổ Trợ & Thể Lực Chức Năng (Functional Conditioning)`,
+          dayTitle: `${DAY_LABELS[d5] || 'Saturday'} (Session 5): Functional Conditioning`,
           exercises: this.buildDayExercises(
             [coreExercises[0], armExercises[0], shoulderExercises[0]],
             targetSets,
@@ -1025,7 +1025,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         const d6 = targetDays[5] || 8;
         schedule.push({
           dayOfWeek: d6,
-          dayTitle: `${DAY_LABELS[d6] || `Thứ ${d6}`} (Buổi 6): Kéo Giãn Phục Hồi & Cơ Lõi (Active Recovery & Mobility)`,
+          dayTitle: `${DAY_LABELS[d6] || 'Sunday'} (Session 6): Active Recovery & Mobility`,
           exercises: this.buildDayExercises(
             [
               coreExercises[0],
