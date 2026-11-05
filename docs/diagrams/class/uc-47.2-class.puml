@@ -1,0 +1,201 @@
+@startuml uc_47_2_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+hide circle
+
+' --- FRONTEND COMPONENTS ---
+class TrainerLiveSession {
+    - id: string
+    - sessionData: LiveSessionData
+    - setsMap: Record<string, SetRow[]>
+    - sessionNotes: string
+    - rpeScore: number
+    - isSavingLogs: boolean
+    - isEndingSession: boolean
+    - elapsedSeconds: number
+    + handleSaveLogs(): Promise<void>
+    + handleEndSession(): Promise<void>
+    + handleSetCompleted(setNumber: number, restSeconds: number): void
+}
+
+class LiveExerciseSetTable {
+    + exercise: LiveExerciseItem
+    + sets: SetRow[]
+    + onUpdateSet(index: number, patch: Partial<SetRow>): void
+    + onSetCompleted(index: number, restSeconds: number): void
+    - adjustWeight(index: number, currentWeight: number, delta: number): void
+    - adjustReps(index: number, currentReps: number, delta: number): void
+}
+
+class RestTimerWidget {
+    + targetSeconds: number
+    + exerciseName: string
+    + setNumber: number
+    - timeLeft: number
+    - isRunning: boolean
+    - isAlertVisible: boolean
+    + handleAddSeconds(extra: number): void
+    + handleReset(): void
+}
+
+' --- CONTROLLER ---
+class WorkoutPlansController <<Controller>> {
+    - workoutPlansService: WorkoutPlansService
+    + saveWorkoutLogs(sessionId: string, userId: string, dto: SaveWorkoutLogDto): Promise<WorkoutSessionLogsResponseDto>
+    + getWorkoutSessionLogs(sessionId: string, userId: string): Promise<WorkoutSessionLogsResponseDto>
+}
+
+' --- SERVICE ---
+class WorkoutPlansService <<Service>> {
+    - prisma: PrismaService
+    - redisService: RedisService
+    + saveWorkoutLogs(sessionId: string, userId: string, dto: SaveWorkoutLogDto): Promise<WorkoutSessionLogsResponseDto>
+    + getWorkoutSessionLogs(sessionId: string, userId: string): Promise<WorkoutSessionLogsResponseDto>
+}
+
+class PrismaService <<Service>> {
+    + workout_logs: any
+    + workoutSession: any
+    + workout_plan_details: any
+    + trainer: any
+    + exercise: any
+    + $transaction(cb: Function): Promise<any>
+}
+
+' --- DTOs (DATA TRANSFER OBJECTS) ---
+class LogSetDetailDto <<DTO>> {
+    + pldId: string
+    + setNumber: number
+    + actualWeightKg: number
+    + actualReps: number
+    + isCompleted: boolean
+}
+
+class SaveWorkoutLogDto <<DTO>> {
+    + sets: LogSetDetailDto[]
+    + rpeScore?: number
+    + sessionNotes?: string
+}
+
+class WorkoutLogItemDto <<DTO>> {
+    + wlogId: string
+    + sessionId: string
+    + pldId: string
+    + exerciseId?: string
+    + exerciseName?: string
+    + muscleGroup?: string
+    + setNumber: number
+    + actualWeightKg: number
+    + actualReps: number
+    + isCompleted: boolean
+}
+
+class WorkoutSessionLogsResponseDto <<DTO>> {
+    + sessionId: string
+    + status: string
+    + totalVolumeKg: number
+    + estimatedCalories: number
+    + rpeScore?: number
+    + sessionNotes?: string
+    + completedSetsCount: number
+    + totalSetsCount: number
+    + logs: WorkoutLogItemDto[]
+}
+
+' --- PRISMA DATABASE ENTITIES ---
+class workout_logs <<Entity>> {
+    + wlog_id: string
+    + sess_id: string
+    + pld_id: string
+    + set_number: number
+    + actual_weight_kg: Decimal
+    + actual_reps: number
+    + is_completed: boolean
+}
+
+class WorkoutSession <<Entity>> {
+    + sess_id: string
+    + cpkg_id: string
+    + trn_id: string
+    + cus_id: string
+    + plan_id?: string
+    + startTime: DateTime
+    + endTime: DateTime
+    + status: session_status_enum
+    + rpe_score?: number
+    + session_notes?: string
+}
+
+class workout_plan_details <<Entity>> {
+    + pld_id: string
+    + plan_id: string
+    + day_of_week: number
+    + ex_id: string
+    + target_sets: number
+    + target_reps: string
+    + target_weight_kg?: Decimal
+    + rest_seconds?: number
+    + set_details?: Json
+}
+
+class Exercise <<Entity>> {
+    + id: string
+    + name: string
+    + muscle_group: string
+    + equipment?: string
+    + level?: string
+    + videoUrl?: string
+    + instruction?: string
+}
+
+class Trainer <<Entity>> {
+    + id: string
+    + acc_id: string
+    + fullName: string
+    + phone: string
+}
+
+' --- ENUMS ---
+enum session_status_enum <<enumeration>> {
+    SCHEDULED
+    COMPLETED
+    RESCHEDULED
+    CANCELLED
+}
+
+enum Role <<enumeration>> {
+    SYSTEM_ADMIN
+    MANAGER
+    STAFF
+    TRAINER
+    CUSTOMER
+}
+
+' --- RELATIONSHIPS ---
+TrainerLiveSession *-- LiveExerciseSetTable
+TrainerLiveSession *-- RestTimerWidget
+TrainerLiveSession ..> SaveWorkoutLogDto : sends
+TrainerLiveSession ..> WorkoutSessionLogsResponseDto : receives
+
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansController ..> SaveWorkoutLogDto : validates & consumes
+WorkoutPlansController ..> WorkoutSessionLogsResponseDto : produces
+
+WorkoutPlansService --> PrismaService : queries & transactions
+WorkoutPlansService ..> SaveWorkoutLogDto : processes
+WorkoutPlansService ..> WorkoutSessionLogsResponseDto : returns
+
+SaveWorkoutLogDto *-- LogSetDetailDto
+WorkoutSessionLogsResponseDto *-- WorkoutLogItemDto
+
+WorkoutSession "1" *-- "0..*" workout_logs : records
+workout_plan_details "1" *-- "0..*" workout_logs : referenced by
+workout_plan_details --> Exercise : targets
+WorkoutSession --> Trainer : assigned to
+WorkoutSession --> session_status_enum : status
+
+@enduml

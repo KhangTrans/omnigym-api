@@ -1,0 +1,118 @@
+@startuml uc_47_2_sequence
+title UC-47.2: Log Workout Data (Trainer)
+
+actor "Trainer" as Trainer
+participant "TrainerLiveSession" as Boundary
+participant "SaveWorkoutLogDto" as DTO
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+database "PostgreSQL Database" as DB
+
+Trainer -> Boundary : 1. Adjust Weight/Reps via Steppers & Click "Save Logs" or "End Session"
+activate Trainer
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate input fields (Weights >= 0, Reps >= 1)
+activate Boundary
+deactivate Boundary
+
+opt [Client Validation Failed]
+    Boundary --> Trainer : 1.2. Show validation error toast
+end
+
+Boundary -> Controller : 2. POST /api/workout-plans/sessions/:sessionId/logs (SaveWorkoutLogDto)
+activate Controller
+
+Controller -> DTO : 3. new SaveWorkoutLogDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO (Negative Weights, Reps > 50, Weight > 300kg)]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> Trainer : 4.3. Highlight Invalid Set Rows
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. saveWorkoutLogs(sessionId, userId, dto)
+activate Service
+
+Service -> DB : 7. Find Trainer Profile by User ID (trainers table)
+activate DB
+DB --> Service : 8. Return Trainer Record / Null
+deactivate DB
+
+opt [Trainer Profile Not Found]
+    Service --> Controller : 8.1. Throw NotFoundException ("Trainer profile not found.")
+    Controller --> Boundary : 8.2. Return 404 Not Found
+    Boundary --> Trainer : 8.3. Display Trainer Not Found Error
+end
+
+Service -> DB : 9. Find Workout Session by Session ID (workout_sessions table)
+activate DB
+DB --> Service : 10. Return Session Record / Null
+deactivate DB
+
+opt [Workout Session Not Found]
+    Service --> Controller : 10.1. Throw NotFoundException ("Workout session not found.")
+    Controller --> Boundary : 10.2. Return 404 Not Found
+    Boundary --> Trainer : 10.3. Display Session Not Found Error
+end
+
+opt [Trainer Ownership Mismatch (session.trn_id != trainer.id)]
+    Service --> Controller : 10.4. Throw ForbiddenException ("You are not authorized...")
+    Controller --> Boundary : 10.5. Return 403 Forbidden
+    Boundary --> Trainer : 10.6. Display Unauthorized Action Toast
+end
+
+opt [Session Already Completed / Inactive (Hard Immutability Lock)]
+    Service --> Controller : 10.7. Throw BadRequestException ("This workout session has already been completed or is no longer valid. Logs cannot be modified.")
+    Controller --> Boundary : 10.8. Return 400 Bad Request
+    Boundary --> Trainer : 10.9. Display Session Locked Alert (Logs are Immutable)
+end
+
+Service -> Service : 11. Compute Cumulative Volume & Est. Calories (BR-037)
+activate Service
+deactivate Service
+
+Service -> DB : 12. Begin Transaction ($transaction)
+activate DB
+
+Service -> DB : 12.1. DELETE FROM workout_logs WHERE sess_id = :sessionId
+DB --> Service : 12.2. Confirm Deletion
+
+Service -> DB : 12.3. INSERT INTO workout_logs (sess_id, pld_id, set_number, actual_weight_kg, actual_reps, is_completed)
+DB --> Service : 12.4. Return Inserted Records
+
+opt [RPE Score or Session Notes Provided]
+    Service -> DB : 12.5. UPDATE workout_sessions SET rpe_score, session_notes WHERE sess_id = :sessionId
+    DB --> Service : 12.6. Return Updated Session
+end
+
+DB --> Service : 13. Commit Transaction
+deactivate DB
+
+Service -> DB : 14. Query Saved Logs with Exercise Details (workout_logs, workout_plan_details, exercises)
+activate DB
+DB --> Service : 15. Return Saved Logs Result
+deactivate DB
+
+Service --> Controller : 16. Return WorkoutSessionLogsResponseDto
+deactivate Service
+
+Controller --> Boundary : 17. Return 200 OK (WorkoutSessionLogsResponseDto)
+deactivate Controller
+
+alt [Action was "Save Logs"]
+    Boundary --> Trainer : 18. Display "Workout logs saved successfully." Toast & Update Volume KPI
+else [Action was "End Session"]
+    Boundary --> Trainer : 19. Redirect to Verification Screen (/trainer/sessions/:sessionId/verify)
+    deactivate Boundary
+    deactivate Trainer
+end
+
+@enduml
