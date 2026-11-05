@@ -50,7 +50,7 @@ describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
     reschedule_time: null,
     reschedule_reason: null,
     session_notes: 'Tập bài đẩy ngực và tay sau',
-    rpe_score: 8,
+    trainer_feedback: JSON.stringify({ rpeScore: 8 }),
     trainers: mockTrainer,
     customers: mockCustomer,
     customer_packages: {

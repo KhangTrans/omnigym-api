@@ -2,6 +2,10 @@ import {
   RecordSessionFeedbackDto,
   SessionFeedbackResponseDto,
 } from './dto/record-session-feedback.dto';
+import {
+  SaveWorkoutLogDto,
+  WorkoutSessionLogsResponseDto,
+} from './dto/save-workout-log.dto';
 import { Role } from '../auth/enums/role.enum';
 import {
   Injectable,
@@ -1317,13 +1321,23 @@ export class WorkoutPlansService {
       });
 
       let isReviewed = false;
-      if (s.rpe_score !== null && s.rpe_score !== undefined) {
-        isReviewed = true;
+      let sessionRpe: number | null = null;
+      if (s.trainer_feedback) {
+        try {
+          const parsed = JSON.parse(s.trainer_feedback);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+          }
+        } catch {
+          // malformed or plain
+        }
       } else if (s.session_notes) {
         try {
           const parsed = JSON.parse(s.session_notes);
           if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
             isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
           }
         } catch {
           // plain text notes
@@ -1342,6 +1356,7 @@ export class WorkoutPlansService {
         endTime: this.formatTimeToString(s.endTime),
         status: s.status,
         sessionNotes: s.session_notes,
+        trainerFeedback: s.trainer_feedback || null,
         trainerName: s.trainers.fullName,
         exercisesCount: exercises.length,
         exercises,
@@ -1351,7 +1366,7 @@ export class WorkoutPlansService {
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
         isReviewed,
-        rpeScore: s.rpe_score,
+        rpeScore: sessionRpe,
       };
     });
 
@@ -1690,13 +1705,23 @@ export class WorkoutPlansService {
 
       // UC-62 / BR-112: Kiểm tra buổi tập đã được HLV ghi nhận xét chuyên môn hay chưa
       let isReviewed = false;
-      if (s.rpe_score !== null && s.rpe_score !== undefined) {
-        isReviewed = true;
+      let sessionRpe: number | null = null;
+      if (s.trainer_feedback) {
+        try {
+          const parsed = JSON.parse(s.trainer_feedback);
+          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+            isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+          }
+        } catch {
+          // malformed
+        }
       } else if (s.session_notes) {
         try {
           const parsed = JSON.parse(s.session_notes);
           if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
             isReviewed = true;
+            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
           }
         } catch {
           // plain text notes
@@ -1717,6 +1742,7 @@ export class WorkoutPlansService {
         endTime: this.formatTimeToString(s.endTime),
         status: s.status,
         sessionNotes: s.session_notes,
+        trainerFeedback: s.trainer_feedback || null,
         trainer: {
           id: s.trainers.id,
           fullName: s.trainers.fullName,
@@ -1738,7 +1764,7 @@ export class WorkoutPlansService {
         completedAt: s.completed_at ? s.completed_at.toISOString() : null,
         verifyMethod: s.verify_method || null,
         isReviewed,
-        rpeScore: s.rpe_score,
+        rpeScore: sessionRpe,
       };
     });
 
@@ -5869,17 +5895,18 @@ export class WorkoutPlansService {
     const isLocked = hoursSinceEnd > 48;
     const remainingEditHours = Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10);
 
-    // Parse session_notes nếu đã lưu JSON feedback
+    // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
-    if (session.session_notes) {
+    const rawFeedback = session.trainer_feedback || session.session_notes;
+    if (rawFeedback) {
       try {
-        const parsed = JSON.parse(session.session_notes);
-        if (parsed && typeof parsed === 'object' && parsed.strengths) {
+        const parsed = JSON.parse(rawFeedback);
+        if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
           parsedFeedback = {
             techniqueScore: parsed.techniqueScore ?? 8,
             focusScore: parsed.focusScore ?? 8,
             enduranceScore: parsed.enduranceScore ?? 7,
-            rpeScore: parsed.rpeScore ?? session.rpe_score ?? 7,
+            rpeScore: parsed.rpeScore ?? 7,
             strengths: parsed.strengths || '',
             improvements: parsed.improvements || '',
             recoveryAdvice: parsed.recoveryAdvice || '',
@@ -5890,7 +5917,6 @@ export class WorkoutPlansService {
           };
         }
       } catch {
-        // session_notes is a legacy string or system slot header, not an evaluation record yet
         parsedFeedback = null;
       }
     }
@@ -6003,18 +6029,8 @@ export class WorkoutPlansService {
       );
     }
 
-    // 4. Giữ lại slot prefix nếu có trong session_notes cũ
-    let slotPrefix = '';
-    if (session.session_notes) {
-      const slotMatch = session.session_notes.match(/\[Slot\s+(\d+)\s*\|[^\]]+\]/i);
-      if (slotMatch) {
-        slotPrefix = slotMatch[0];
-      }
-    }
-
-    // 5. Tạo payload feedback JSON
+    // 4. Tạo payload feedback JSON (chuyên trách lưu trong trường trainer_feedback)
     const feedbackData = {
-      slotPrefix,
       techniqueScore: dto.techniqueScore ?? 8,
       focusScore: dto.focusScore ?? 8,
       enduranceScore: dto.enduranceScore ?? 7,
@@ -6026,12 +6042,11 @@ export class WorkoutPlansService {
       submittedAt: now.toISOString(),
     };
 
-    // 6. Cập nhật vào cơ sở dữ liệu
+    // 5. Cập nhật vào cơ sở dữ liệu: lưu vào trường trainer_feedback, KHÔNG ghi đè session_notes
     const updatedSession = await this.prisma.workoutSession.update({
       where: { sess_id: sessionId },
       data: {
-        session_notes: JSON.stringify(feedbackData),
-        rpe_score: dto.rpeScore ?? null,
+        trainer_feedback: JSON.stringify(feedbackData),
       },
       include: {
         customers: {
@@ -6672,5 +6687,255 @@ export class WorkoutPlansService {
     }
 
     return null;
+  }
+
+  /**
+   * UC-47.2: Save / Update Workout Session Logs (Trainer)
+   * Trainer records actual weight, reps, and completion status for sets.
+   * Computes cumulative training volume and estimated caloric expenditure (BR-037).
+   * Enforces immutability: completed/cancelled/rescheduled sessions are permanently locked.
+   */
+  async saveWorkoutLogs(
+    sessionId: string,
+    userId: string,
+    dto: SaveWorkoutLogDto,
+  ): Promise<WorkoutSessionLogsResponseDto> {
+    // 1. Resolve trainer profile
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      select: { id: true, fullName: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+        select: { id: true, fullName: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    // 2. Fetch workout session
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      select: {
+        sess_id: true,
+        trn_id: true,
+        cus_id: true,
+        status: true,
+        startTime: true,
+        endTime: true,
+      },
+    });
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 3. Authorization check: session must belong to current trainer
+    if (session.trn_id !== trainer.id) {
+      throw new ForbiddenException(
+        "You are not authorized to log workout data for another trainer's session.",
+      );
+    }
+
+    // 4. Immutability check: once session is COMPLETED, CANCELLED, or RESCHEDULED, logs cannot be modified
+    if (
+      session.status === session_status_enum.COMPLETED ||
+      session.status === session_status_enum.CANCELLED ||
+      session.status === session_status_enum.RESCHEDULED
+    ) {
+      throw new BadRequestException(
+        'This workout session has already been completed or is no longer valid. Logs cannot be modified.',
+      );
+    }
+
+    // 5. Calculate cumulative volume and estimated calories burned (BR-037)
+    const sets = dto.sets || [];
+    const completedSets = sets.filter((s) => s.isCompleted);
+    const totalVolumeKg = completedSets.reduce(
+      (sum, s) => sum + Number(s.actualWeightKg) * Number(s.actualReps),
+      0,
+    );
+
+    // BR-037: Resistance energy burn: ~0.045 kcal per kg volume + 10 kcal per completed set
+    const estimatedCalories = Math.round(
+      totalVolumeKg > 0
+        ? totalVolumeKg * 0.045 + completedSets.length * 10
+        : completedSets.length * 15,
+    );
+
+    // 6. Execute atomic transaction to commit logs and update session notes / RPE
+    await this.prisma.$transaction(async (tx) => {
+      // Clear existing logs for this session to ensure atomic sync
+      await tx.workout_logs.deleteMany({
+        where: { sess_id: sessionId },
+      });
+
+      if (sets.length > 0) {
+        await tx.workout_logs.createMany({
+          data: sets.map((s) => ({
+            sess_id: sessionId,
+            pld_id: s.pldId,
+            set_number: s.setNumber,
+            actual_weight_kg: s.actualWeightKg,
+            actual_reps: s.actualReps,
+            is_completed: s.isCompleted,
+          })),
+        });
+      }
+
+      // Update RPE score and session notes on the session entity if provided
+      const sessionUpdates: any = {};
+      if (dto.rpeScore !== undefined) {
+        sessionUpdates.rpe_score = dto.rpeScore;
+      }
+      if (dto.sessionNotes !== undefined) {
+        sessionUpdates.session_notes = dto.sessionNotes;
+      }
+
+      if (Object.keys(sessionUpdates).length > 0) {
+        await tx.workoutSession.update({
+          where: { sess_id: sessionId },
+          data: sessionUpdates,
+        });
+      }
+    });
+
+    // 7. Retrieve persisted logs with exercise info
+    const savedLogs = await this.prisma.workout_logs.findMany({
+      where: { sess_id: sessionId },
+      include: {
+        workout_plan_details: {
+          include: {
+            exercises: {
+              select: { id: true, name: true, muscle_group: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ pld_id: 'asc' }, { set_number: 'asc' }],
+    });
+
+    const refreshedSession = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      select: { rpe_score: true, session_notes: true, status: true },
+    });
+
+    return {
+      sessionId,
+      status: refreshedSession?.status || session.status,
+      totalVolumeKg,
+      estimatedCalories,
+      rpeScore: refreshedSession?.rpe_score ?? null,
+      sessionNotes: refreshedSession?.session_notes ?? null,
+      completedSetsCount: completedSets.length,
+      totalSetsCount: sets.length,
+      logs: savedLogs.map((l) => ({
+        wlogId: l.wlog_id,
+        sessionId: l.sess_id,
+        pldId: l.pld_id,
+        exerciseId: l.workout_plan_details?.exercises?.id,
+        exerciseName: l.workout_plan_details?.exercises?.name,
+        muscleGroup: l.workout_plan_details?.exercises?.muscle_group,
+        setNumber: l.set_number,
+        actualWeightKg: Number(l.actual_weight_kg),
+        actualReps: l.actual_reps,
+        isCompleted: l.is_completed,
+      })),
+    };
+  }
+
+  /**
+   * UC-47.2: Query recorded workout logs for a session
+   */
+  async getWorkoutSessionLogs(
+    sessionId: string,
+    userId: string,
+  ): Promise<WorkoutSessionLogsResponseDto> {
+    // 1. Resolve trainer profile
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: userId } },
+        select: { id: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    // 2. Fetch workout session
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      select: {
+        sess_id: true,
+        trn_id: true,
+        status: true,
+        rpe_score: true,
+        session_notes: true,
+      },
+    });
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 3. Authorization check
+    if (session.trn_id !== trainer.id) {
+      throw new ForbiddenException(
+        "You are not authorized to view workout logs for another trainer's session.",
+      );
+    }
+
+    // 4. Retrieve logs
+    const logs = await this.prisma.workout_logs.findMany({
+      where: { sess_id: sessionId },
+      include: {
+        workout_plan_details: {
+          include: {
+            exercises: {
+              select: { id: true, name: true, muscle_group: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ pld_id: 'asc' }, { set_number: 'asc' }],
+    });
+
+    const completedLogs = logs.filter((l) => l.is_completed);
+    const totalVolumeKg = completedLogs.reduce(
+      (sum, l) => sum + Number(l.actual_weight_kg) * l.actual_reps,
+      0,
+    );
+    const estimatedCalories = Math.round(
+      totalVolumeKg > 0
+        ? totalVolumeKg * 0.045 + completedLogs.length * 10
+        : completedLogs.length * 15,
+    );
+
+    return {
+      sessionId: session.sess_id,
+      status: session.status,
+      totalVolumeKg,
+      estimatedCalories,
+      rpeScore: session.rpe_score ?? null,
+      sessionNotes: session.session_notes ?? null,
+      completedSetsCount: completedLogs.length,
+      totalSetsCount: logs.length,
+      logs: logs.map((l) => ({
+        wlogId: l.wlog_id,
+        sessionId: l.sess_id,
+        pldId: l.pld_id,
+        exerciseId: l.workout_plan_details?.exercises?.id,
+        exerciseName: l.workout_plan_details?.exercises?.name,
+        muscleGroup: l.workout_plan_details?.exercises?.muscle_group,
+        setNumber: l.set_number,
+        actualWeightKg: Number(l.actual_weight_kg),
+        actualReps: l.actual_reps,
+        isCompleted: l.is_completed,
+      })),
+    };
   }
 }

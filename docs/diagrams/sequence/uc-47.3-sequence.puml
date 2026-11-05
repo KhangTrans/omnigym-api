@@ -47,7 +47,7 @@ else Session Assigned to Another Trainer
     Controller --> View: 1.11. HTTP 403 Forbidden
     View --> Trainer: 1.12. Display Unauthorized Access Notification
 else Authorized Access
-    Service -> Service: 1.13. Parse existing feedback JSON from session_notes if present
+    Service -> Service: 1.13. Parse existing feedback JSON from trainer_feedback if present
     Service -> ResDTO: 1.14. Instantiate response
     activate ResDTO
     ResDTO --> Service: 1.15. Return SessionFeedbackResponseDto
@@ -66,16 +66,16 @@ deactivate Service
 
 == Phase 2: Record / Update Post-Session Feedback (BR-112) ==
 
-Trainer -> View: 2. Input ratings (1-10), complete 3 mandatory feedback textareas & click "Submit Feedback"
+Trainer -> View: 2. Input ratings (1-10), complete mandatory textareas (Additional Notes optional) & click "Submit Feedback"
 
 View -> DTO: 2.1. Instantiate and map feedback payload (BR-112 validation)
 activate DTO
 DTO --> View: 2.2. Return RecordSessionFeedbackDto
 deactivate DTO
 
-alt Any Required Field Empty (BR-112 Violation)
+alt Required Field Empty (BR-112 Violation: strengths or improvements missing)
     View --> Trainer: 2.3. Display validation warning toast prompting non-empty input
-else All Required Fields Completed
+else Required Fields Completed
     View -> Controller: 2.4. POST /api/workout-plans/sessions/:sessionId/feedback
 (RecordSessionFeedbackDto)
     activate Controller
@@ -99,8 +99,8 @@ else All Required Fields Completed
         Controller --> View: 2.11. HTTP 400 Bad Request
         View --> Trainer: 2.12. Display Cannot evaluate cancelled session error
     else Valid Submission (BR-112 Compliance)
-        Service -> Service: 2.13. Preserve existing slot prefix & serialize feedback JSON
-        Service -> Repo: 2.14. workoutSession.update(session_notes, rpe_score)
+        Service -> Service: 2.13. Serialize feedback JSON (leaving session_notes intact)
+        Service -> Repo: 2.14. workoutSession.update(data: { trainer_feedback: JSON })
         activate Repo
         Repo -> DB: 2.15. Execute UPDATE query
         activate DB

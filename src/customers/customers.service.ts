@@ -14,7 +14,8 @@ import {
   CustomerSummaryStatsDto,
 } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
-import { account_status_enum, Prisma } from '@prisma/client';
+import { CustomerBodyMetricsResponseDto } from './dto/customer-body-metrics-response.dto';
+import { account_status_enum, Prisma, session_status_enum } from '@prisma/client';
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { getTodayGymDate } from '../common/utils/date.util';
 import { generateCustomerCode } from '../common/utils/code-generator.util';
@@ -487,4 +488,177 @@ export class CustomersService {
       },
     };
   }
+
+  /**
+   * UC-14.4: View Body Process Charts (Customer)
+   * Truy xuất toàn bộ lịch sử chỉ số InBody và thống kê tiến độ thể trạng của hội viên.
+   */
+  async getMyBodyMetrics(
+    userId: string,
+  ): Promise<CustomerBodyMetricsResponseDto> {
+    this.logger.log(`[UC-14.4] Fetching body metrics for customer account: ${userId}`);
+
+    // 1. Kiểm tra tài khoản hội viên trong hệ thống
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer information not found.');
+    }
+
+    // 2. Lấy toàn bộ lịch sử đo InBody sắp xếp theo thời gian tăng dần
+    const bodyMetrics = await this.prisma.bodyMetric.findMany({
+      where: { customerId: customer.id },
+      orderBy: { recordedDate: 'asc' },
+    });
+
+    // 3. Lấy thông tin gói tập PT kèm riêng gần nhất (nếu có)
+    const assignedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customer.id,
+        trn_id: { not: null },
+      },
+      include: {
+        trainers: {
+          include: {
+            accounts: {
+              select: {
+                phone: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        packages: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: {
+        start_date: 'desc',
+      },
+    });
+
+    // 4. Chuẩn hóa danh sách lịch sử đo InBody
+    const history = bodyMetrics.map((m) => {
+      const recDate = new Date(m.recordedDate);
+      const day = String(recDate.getDate()).padStart(2, '0');
+      const month = String(recDate.getMonth() + 1).padStart(2, '0');
+      return {
+        id: m.id,
+        date: `${day}/${month}`,
+        recordedDate: m.recordedDate.toISOString(),
+        weightKg: Number(m.weightKg),
+        heightCm: m.heightCm ? Number(m.heightCm) : null,
+        bmi: m.bmi ? Number(m.bmi) : null,
+        bodyFatPercentage:
+          m.body_fat_percentage && Number(m.body_fat_percentage) > 0
+            ? Number(m.body_fat_percentage)
+            : null,
+        muscleMassKg:
+          m.muscleMassKg && Number(m.muscleMassKg) > 0
+            ? Number(m.muscleMassKg)
+            : null,
+      };
+    });
+
+    // 5. Tính toán tóm tắt chỉ số và xu hướng
+    let summary: any = null;
+    const metricCount = bodyMetrics.length;
+
+    if (metricCount > 0) {
+      const latestMetric = bodyMetrics[metricCount - 1];
+      const firstMetric = bodyMetrics[0];
+
+      const currentWeight = Number(latestMetric.weightKg);
+      const startWeight = Number(firstMetric.weightKg);
+      const weightTrend = Math.round((currentWeight - startWeight) * 10) / 10;
+
+      const height = latestMetric.heightCm ? Number(latestMetric.heightCm) : null;
+      let bmi = latestMetric.bmi ? Number(latestMetric.bmi) : null;
+      if (!bmi && height && height > 0) {
+        const heightM = height / 100;
+        bmi = Math.round((currentWeight / Math.pow(heightM, 2)) * 10) / 10;
+      }
+
+      let bmiCategory = 'Normal';
+      if (bmi) {
+        if (bmi < 18.5) {
+          bmiCategory = 'Underweight';
+        } else if (bmi <= 24.9) {
+          bmiCategory = 'Normal';
+        } else if (bmi <= 29.9) {
+          bmiCategory = 'Overweight';
+        } else {
+          bmiCategory = 'Obese';
+        }
+      }
+
+      const currentFat =
+        latestMetric.body_fat_percentage && Number(latestMetric.body_fat_percentage) > 0
+          ? Number(latestMetric.body_fat_percentage)
+          : null;
+      const startFat =
+        firstMetric.body_fat_percentage && Number(firstMetric.body_fat_percentage) > 0
+          ? Number(firstMetric.body_fat_percentage)
+          : null;
+      const bodyFatTrend =
+        currentFat !== null && startFat !== null
+          ? Math.round((currentFat - startFat) * 10) / 10
+          : null;
+
+      const currentMuscle =
+        latestMetric.muscleMassKg && Number(latestMetric.muscleMassKg) > 0
+          ? Number(latestMetric.muscleMassKg)
+          : null;
+      const startMuscle =
+        firstMetric.muscleMassKg && Number(firstMetric.muscleMassKg) > 0
+          ? Number(firstMetric.muscleMassKg)
+          : null;
+      const muscleMassTrend =
+        currentMuscle !== null && startMuscle !== null
+          ? Math.round((currentMuscle - startMuscle) * 10) / 10
+          : null;
+
+      const totalSessions = assignedPackage?.total_sessions || 0;
+      const remainingSessions = assignedPackage?.remaining_sessions || 0;
+      const completedSessions = Math.max(0, totalSessions - remainingSessions);
+
+      summary = {
+        weight: currentWeight,
+        startWeight,
+        weightTrend,
+        height,
+        bmi,
+        bmiCategory,
+        bodyFat: currentFat,
+        bodyFatTrend,
+        muscleMass: currentMuscle,
+        muscleMassTrend,
+        completedSessions,
+        totalSessions,
+      };
+    }
+
+    // 6. Thông tin HLV phụ trách (nếu có)
+    let assignedTrainer: any = null;
+    if (assignedPackage?.trainers) {
+      assignedTrainer = {
+        id: assignedPackage.trainers.id,
+        fullName: assignedPackage.trainers.fullName,
+        avatarUrl: assignedPackage.trainers.accounts?.avatarUrl || null,
+        phone: assignedPackage.trainers.accounts?.phone || null,
+        packageName: assignedPackage.packages?.name || null,
+      };
+    }
+
+    return {
+      summary,
+      history,
+      assignedTrainer,
+    };
+  }
 }
+

@@ -224,7 +224,7 @@ model WorkoutSession {
   reschedule_reason String?             @db.VarChar(255)
   reschedule_count  Int                 @default(0)
   session_notes     String?
-  rpe_score         Int?
+  trainer_feedback  String?             @map("trainer_feedback")
   completed_at      DateTime?           @db.Timestamptz(6)
   verify_method     String?             @db.VarChar(50)
   completion_requested_at DateTime?     @db.Timestamptz(6)

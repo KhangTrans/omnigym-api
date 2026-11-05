@@ -23,6 +23,7 @@ import { CustomerQueryDto } from './dto/customer-query.dto';
 import { UpdateCustomerStatusDto } from './dto/update-customer-status.dto';
 import { CustomerListResponseDto } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
+import { CustomerBodyMetricsResponseDto } from './dto/customer-body-metrics-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -35,6 +36,40 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
+
+  /**
+   * UC-14.4: Xem biểu đồ tiến độ & chỉ số InBody (View Body Process Charts)
+   */
+  @Get('me/metrics')
+  @Roles(Role.CUSTOMER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem biểu đồ tiến độ và lịch sử chỉ số InBody của hội viên (UC-14.4)',
+    description:
+      'Cho phép hội viên tra cứu toàn bộ chuỗi số liệu đo InBody định kỳ, tóm tắt chỉ số thể chất (BMI, cân nặng, tỉ lệ mỡ, cơ) và thông tin HLV phụ trách.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chỉ số thể trạng và biểu đồ tiến độ thành công.',
+    type: CustomerBodyMetricsResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Tài khoản không có quyền hội viên (Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin hội viên.',
+  })
+  async getMyBodyMetrics(
+    @CurrentUser('sub') userId: string,
+  ): Promise<CustomerBodyMetricsResponseDto> {
+    return this.customersService.getMyBodyMetrics(userId);
+  }
 
   /**
    * UC-14.1: Tra cứu thông tin khảo sát thể trạng ban đầu của hội viên
