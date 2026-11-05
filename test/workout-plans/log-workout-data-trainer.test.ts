@@ -42,7 +42,7 @@ describe('UC-47.2: Log Workout Data - Trainer (WorkoutPlansService)', () => {
     status: session_status_enum.SCHEDULED,
     startTime: new Date(),
     endTime: new Date(Date.now() + 3600 * 1000),
-    rpe_score: null,
+    trainer_feedback: null,
     session_notes: null,
   };
 

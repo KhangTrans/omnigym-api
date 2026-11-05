@@ -6725,6 +6725,7 @@ export class WorkoutPlansService {
         status: true,
         startTime: true,
         endTime: true,
+        trainer_feedback: true,
       },
     });
     if (!session) {
@@ -6787,7 +6788,16 @@ export class WorkoutPlansService {
       // Update RPE score and session notes on the session entity if provided
       const sessionUpdates: any = {};
       if (dto.rpeScore !== undefined) {
-        sessionUpdates.rpe_score = dto.rpeScore;
+        let feedbackObj: any = {};
+        if (session.trainer_feedback) {
+          try {
+            feedbackObj = JSON.parse(session.trainer_feedback);
+          } catch {
+            feedbackObj = {};
+          }
+        }
+        feedbackObj.rpeScore = dto.rpeScore;
+        sessionUpdates.trainer_feedback = JSON.stringify(feedbackObj);
       }
       if (dto.sessionNotes !== undefined) {
         sessionUpdates.session_notes = dto.sessionNotes;
@@ -6818,15 +6828,25 @@ export class WorkoutPlansService {
 
     const refreshedSession = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
-      select: { rpe_score: true, session_notes: true, status: true },
+      select: { session_notes: true, trainer_feedback: true, status: true },
     });
+
+    let sessionRpe: number | null = null;
+    if (refreshedSession?.trainer_feedback) {
+      try {
+        const parsed = JSON.parse(refreshedSession.trainer_feedback);
+        if (typeof parsed?.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+      } catch {
+        // ignore
+      }
+    }
 
     return {
       sessionId,
       status: refreshedSession?.status || session.status,
       totalVolumeKg,
       estimatedCalories,
-      rpeScore: refreshedSession?.rpe_score ?? null,
+      rpeScore: sessionRpe,
       sessionNotes: refreshedSession?.session_notes ?? null,
       completedSetsCount: completedSets.length,
       totalSetsCount: sets.length,
@@ -6874,8 +6894,8 @@ export class WorkoutPlansService {
         sess_id: true,
         trn_id: true,
         status: true,
-        rpe_score: true,
         session_notes: true,
+        trainer_feedback: true,
       },
     });
     if (!session) {
@@ -6915,12 +6935,22 @@ export class WorkoutPlansService {
         : completedLogs.length * 15,
     );
 
+    let sessionRpe: number | null = null;
+    if (session.trainer_feedback) {
+      try {
+        const parsed = JSON.parse(session.trainer_feedback);
+        if (typeof parsed?.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+      } catch {
+        // ignore
+      }
+    }
+
     return {
       sessionId: session.sess_id,
       status: session.status,
       totalVolumeKg,
       estimatedCalories,
-      rpeScore: session.rpe_score ?? null,
+      rpeScore: sessionRpe,
       sessionNotes: session.session_notes ?? null,
       completedSetsCount: completedLogs.length,
       totalSetsCount: logs.length,
