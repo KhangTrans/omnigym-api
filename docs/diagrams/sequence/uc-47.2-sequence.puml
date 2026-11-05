@@ -88,8 +88,8 @@ DB --> Service : 12.2. Confirm Deletion
 Service -> DB : 12.3. INSERT INTO workout_logs (sess_id, pld_id, set_number, actual_weight_kg, actual_reps, is_completed)
 DB --> Service : 12.4. Return Inserted Records
 
-opt [RPE Score or Session Notes Provided]
-    Service -> DB : 12.5. UPDATE workout_sessions SET rpe_score, session_notes WHERE sess_id = :sessionId
+opt [Session Notes Provided]
+    Service -> DB : 12.5. UPDATE workout_sessions SET session_notes WHERE sess_id = :sessionId
     DB --> Service : 12.6. Return Updated Session
 end
 

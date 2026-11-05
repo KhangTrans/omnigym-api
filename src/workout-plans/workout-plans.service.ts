@@ -5223,7 +5223,7 @@ export class WorkoutPlansService {
 
     if (!customer) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin hội viên trong hệ thống.',
+        'Member information not found in the system.',
       );
     }
 
@@ -5349,7 +5349,7 @@ export class WorkoutPlansService {
       if (adhocSessions.length === 0) {
         return {
           statusCode: 200,
-          message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+          message: 'You do not have an active personalized training roadmap yet.',
           data: null,
         };
       }
@@ -5370,11 +5370,11 @@ export class WorkoutPlansService {
           return st >= now;
         }) || adhocSessions[adhocSessions.length - 1];
 
-      // Đặt tên Lộ trình chuẩn nghĩa: ưu tiên tên gói PT nếu có (VD: "Lộ trình Gói PT Test - 10 buổi (20 ngày)")
+      // Đặt tên Lộ trình chuẩn nghĩa: ưu tiên tên gói PT nếu có (VD: "Roadmap for Gói PT Test - 10 buổi (20 ngày)")
       const fallbackPlanName = activePtPackage?.packages?.name
-        ? `Lộ trình ${activePtPackage.packages.name}`
+        ? `Roadmap for ${activePtPackage.packages.name}`
         : primarySession.workout_plans?.plan_name ||
-          'Lộ trình rèn luyện cá nhân';
+          'Personal Training Roadmap';
 
       // Gom tất cả bài tập từ các ca tập lẻ lại theo từng thứ trong tuần
       const combinedDetails: any[] = [];
@@ -5408,7 +5408,7 @@ export class WorkoutPlansService {
       activePlan = {
         id: primarySession.workout_plans?.id || primarySession.sess_id,
         plan_name: fallbackPlanName,
-        goal: 'Rèn luyện cá nhân cùng HLV',
+        goal: 'Personal coaching and conditioning',
         durationWeeks: activePtPackage
           ? Math.max(1, Math.ceil((activePtPackage.total_sessions || 10) / 3))
           : 1,
@@ -5423,7 +5423,7 @@ export class WorkoutPlansService {
     if (!activePlan) {
       return {
         statusCode: 200,
-        message: 'Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.',
+        message: 'You do not have an active personalized training roadmap yet.',
         data: null,
       };
     }
@@ -5455,13 +5455,13 @@ export class WorkoutPlansService {
 
     // 4. Gom nhóm danh sách bài tập theo từng ngày trong tuần (Day of Week)
     const DAY_NAME_MAP: Record<number, string> = {
-      2: 'Thứ Hai',
-      3: 'Thứ Ba',
-      4: 'Thứ Tư',
-      5: 'Thứ Năm',
-      6: 'Thứ Sáu',
-      7: 'Thứ Bảy',
-      8: 'Chủ Nhật',
+      2: 'Monday',
+      3: 'Tuesday',
+      4: 'Wednesday',
+      5: 'Thursday',
+      6: 'Friday',
+      7: 'Saturday',
+      8: 'Sunday',
     };
 
     const scheduleMap = new Map<number, RoadmapExerciseDto[]>();
@@ -5518,8 +5518,7 @@ export class WorkoutPlansService {
     const schedule: RoadmapDayScheduleDto[] = sortedDays.map((day) => {
       const exercises = scheduleMap.get(day) || [];
 
-      // Tìm ca tập khớp với thứ này (day: 2 -> Thứ 2, ..., 8 -> Chủ nhật)
-      // JS getDay(): 0 (Chủ nhật) -> 8, 1 (Thứ 2) -> 2, ...
+      // Match session with this day (day: 2 -> Monday, ..., 8 -> Sunday)
       const daySessions = activeSessions.filter((s) => {
         if (!s.startTime) return false;
         const start =
@@ -5530,13 +5529,13 @@ export class WorkoutPlansService {
         return omniDay === day;
       });
 
-      // Ưu tiên ca tập sắp tới (startTime >= now)
+      // Prioritize upcoming session (startTime >= now)
       let matchedSession = daySessions.find((s) => {
         const start =
           s.startTime instanceof Date ? s.startTime : new Date(s.startTime);
         return start >= now;
       });
-      // Nếu không có ca trong tương lai, lấy ca tập gần nhất trong quá khứ
+      // Fallback to latest past session if none upcoming
       if (!matchedSession && daySessions.length > 0) {
         matchedSession = daySessions[daySessions.length - 1];
       }
@@ -5556,7 +5555,7 @@ export class WorkoutPlansService {
 
       return {
         dayOfWeek: day,
-        dayName: DAY_NAME_MAP[day] || `Thứ ${day}`,
+        dayName: DAY_NAME_MAP[day] || `Day ${day}`,
         sessionDate,
         sessionTime,
         sessionStatus,
@@ -5569,7 +5568,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
+      message: 'Personalized training roadmap retrieved successfully.',
       data: {
         id: activePlan.id,
         planName: activePlan.plan_name,
@@ -6785,20 +6784,8 @@ export class WorkoutPlansService {
         });
       }
 
-      // Update RPE score and session notes on the session entity if provided
+      // Update session notes on the session entity if provided
       const sessionUpdates: any = {};
-      if (dto.rpeScore !== undefined) {
-        let feedbackObj: any = {};
-        if (session.trainer_feedback) {
-          try {
-            feedbackObj = JSON.parse(session.trainer_feedback);
-          } catch {
-            feedbackObj = {};
-          }
-        }
-        feedbackObj.rpeScore = dto.rpeScore;
-        sessionUpdates.trainer_feedback = JSON.stringify(feedbackObj);
-      }
       if (dto.sessionNotes !== undefined) {
         sessionUpdates.session_notes = dto.sessionNotes;
       }
@@ -6828,25 +6815,14 @@ export class WorkoutPlansService {
 
     const refreshedSession = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
-      select: { session_notes: true, trainer_feedback: true, status: true },
+      select: { session_notes: true, status: true },
     });
-
-    let sessionRpe: number | null = null;
-    if (refreshedSession?.trainer_feedback) {
-      try {
-        const parsed = JSON.parse(refreshedSession.trainer_feedback);
-        if (typeof parsed?.rpeScore === 'number') sessionRpe = parsed.rpeScore;
-      } catch {
-        // ignore
-      }
-    }
 
     return {
       sessionId,
       status: refreshedSession?.status || session.status,
       totalVolumeKg,
       estimatedCalories,
-      rpeScore: sessionRpe,
       sessionNotes: refreshedSession?.session_notes ?? null,
       completedSetsCount: completedSets.length,
       totalSetsCount: sets.length,
@@ -6895,7 +6871,6 @@ export class WorkoutPlansService {
         trn_id: true,
         status: true,
         session_notes: true,
-        trainer_feedback: true,
       },
     });
     if (!session) {
@@ -6935,22 +6910,11 @@ export class WorkoutPlansService {
         : completedLogs.length * 15,
     );
 
-    let sessionRpe: number | null = null;
-    if (session.trainer_feedback) {
-      try {
-        const parsed = JSON.parse(session.trainer_feedback);
-        if (typeof parsed?.rpeScore === 'number') sessionRpe = parsed.rpeScore;
-      } catch {
-        // ignore
-      }
-    }
-
     return {
       sessionId: session.sess_id,
       status: session.status,
       totalVolumeKg,
       estimatedCalories,
-      rpeScore: sessionRpe,
       sessionNotes: session.session_notes ?? null,
       completedSetsCount: completedLogs.length,
       totalSetsCount: logs.length,

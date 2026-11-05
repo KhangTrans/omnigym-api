@@ -1,78 +1,78 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RoadmapTrainerDto {
-  @ApiProperty({ description: 'Mã Huấn luyện viên (trn_id)' })
+  @ApiProperty({ description: 'Trainer unique identifier (trn_id)' })
   id: string;
 
-  @ApiProperty({ description: 'Họ và tên Huấn luyện viên' })
+  @ApiProperty({ description: 'Full name of the assigned coach/trainer' })
   fullName: string;
 
-  @ApiPropertyOptional({ description: 'Đường dẫn ảnh đại diện của HLV' })
+  @ApiPropertyOptional({ description: 'Trainer profile avatar URL' })
   avatarUrl?: string | null;
 
-  @ApiPropertyOptional({ description: 'Chuyên môn đào tạo của HLV' })
+  @ApiPropertyOptional({ description: 'Trainer professional specialization' })
   specialization?: string | null;
 
-  @ApiPropertyOptional({ description: 'Hạng HLV (JUNIOR, SENIOR, MASTER)' })
+  @ApiPropertyOptional({ description: 'Trainer tier level (JUNIOR, SENIOR, MASTER)' })
   trainerTier?: string | null;
 
-  @ApiPropertyOptional({ description: 'Số điện thoại liên hệ' })
+  @ApiPropertyOptional({ description: 'Trainer contact phone number' })
   phone?: string | null;
 }
 
 export class RoadmapProgressDto {
-  @ApiProperty({ description: 'Tổng số buổi tập trong lộ trình hoặc gói PT' })
+  @ApiProperty({ description: 'Total sessions in the roadmap or linked PT package' })
   totalSessions: number;
 
-  @ApiProperty({ description: 'Số buổi tập đã hoàn thành (COMPLETED)' })
+  @ApiProperty({ description: 'Number of completed workout sessions (COMPLETED)' })
   completedSessions: number;
 
-  @ApiProperty({ description: 'Số buổi tập còn lại' })
+  @ApiProperty({ description: 'Remaining sessions available in package' })
   remainingSessions: number;
 
-  @ApiProperty({ description: 'Tỷ lệ hoàn thành lộ trình (0 - 100%)' })
+  @ApiProperty({ description: 'Overall completion percentage (0 - 100%)' })
   completionPercentage: number;
 
-  @ApiPropertyOptional({ description: 'Tên gói PT liên kết nếu có' })
+  @ApiPropertyOptional({ description: 'Associated PT package name if available' })
   packageName?: string | null;
 }
 
 export class RoadmapExerciseDto {
-  @ApiProperty({ description: 'Mã định danh bài tập (ex_id)' })
+  @ApiProperty({ description: 'Exercise unique identifier (ex_id)' })
   id: string;
 
-  @ApiProperty({ description: 'Tên bài tập rèn luyện' })
+  @ApiProperty({ description: 'Name of the workout exercise' })
   name: string;
 
-  @ApiProperty({ description: 'Nhóm cơ chính tác động' })
+  @ApiProperty({ description: 'Primary targeted muscle group' })
   muscleGroup: string;
 
-  @ApiPropertyOptional({ description: 'Dụng cụ hoặc thiết bị tập luyện' })
+  @ApiPropertyOptional({ description: 'Required gym equipment' })
   equipment?: string | null;
 
-  @ApiPropertyOptional({ description: 'Cấp độ bài tập (Mới bắt đầu, Trung bình, Nâng cao)' })
+  @ApiPropertyOptional({ description: 'Exercise difficulty level (Beginner, Intermediate, Advanced)' })
   level?: string | null;
 
-  @ApiPropertyOptional({ description: 'Đường dẫn video thị phạm động tác' })
+  @ApiPropertyOptional({ description: 'Demonstration technique video URL' })
   videoUrl?: string | null;
 
-  @ApiPropertyOptional({ description: 'Hướng dẫn kỹ thuật và nhịp thở' })
+  @ApiPropertyOptional({ description: 'Instructional cues and breathing technique' })
   instruction?: string | null;
 
-  @ApiProperty({ description: 'Số hiệp tập luyện mục tiêu (target sets)' })
+  @ApiProperty({ description: 'Target number of sets' })
   targetSets: number;
 
-  @ApiProperty({ description: 'Số lần lặp lại mục tiêu (target reps)' })
+  @ApiProperty({ description: 'Target repetitions range (e.g., "10-12")' })
   targetReps: string;
 
-  @ApiPropertyOptional({ description: 'Mức tạ mục tiêu dự kiến (kg)' })
+  @ApiPropertyOptional({ description: 'Target training weight in kg' })
   targetWeightKg?: number | null;
 
-  @ApiPropertyOptional({ description: 'Thời gian nghỉ giữa các hiệp (giây)' })
+  @ApiPropertyOptional({ description: 'Rest interval between sets in seconds' })
   restSeconds?: number | null;
 
   @ApiPropertyOptional({
-    description: 'Chi tiết thông số từng hiệp riêng biệt',
+    description: 'Detailed configuration for individual sets',
     type: 'array',
     items: {
       type: 'object',
@@ -87,65 +87,65 @@ export class RoadmapExerciseDto {
 }
 
 export class RoadmapDayScheduleDto {
-  @ApiProperty({ description: 'Thứ trong tuần (2: Thứ 2, ..., 8: Chủ nhật)' })
+  @ApiProperty({ description: 'Day of week index (2: Monday, ..., 8: Sunday)' })
   dayOfWeek: number;
 
-  @ApiProperty({ description: 'Tên hiển thị ngày trong tuần (VD: "Thứ Hai")' })
+  @ApiProperty({ description: 'Day of week display label (e.g., "Monday")' })
   dayName: string;
 
-  @ApiPropertyOptional({ description: 'Ngày diễn ra ca tập cụ thể nếu có (YYYY-MM-DD)' })
+  @ApiPropertyOptional({ description: 'Scheduled session date if exists (YYYY-MM-DD)' })
   sessionDate?: string | null;
 
-  @ApiPropertyOptional({ description: 'Khung giờ diễn ra ca tập (VD: "18:00 - 19:00")' })
+  @ApiPropertyOptional({ description: 'Session time window (e.g., "18:00 - 19:00")' })
   sessionTime?: string | null;
 
-  @ApiPropertyOptional({ description: 'Trạng thái ca tập (SCHEDULED, IN_PROGRESS, COMPLETED)' })
+  @ApiPropertyOptional({ description: 'Session execution status (SCHEDULED, IN_PROGRESS, COMPLETED)' })
   sessionStatus?: string | null;
 
-  @ApiProperty({ description: 'Tổng số bài tập trong ngày' })
+  @ApiProperty({ description: 'Total number of exercises scheduled for this day' })
   totalExercises: number;
 
-  @ApiProperty({ type: [RoadmapExerciseDto], description: 'Danh sách bài tập trong ngày' })
+  @ApiProperty({ type: [RoadmapExerciseDto], description: 'List of scheduled exercises' })
   exercises: RoadmapExerciseDto[];
 }
 
 export class WorkoutRoadmapDto {
-  @ApiProperty({ description: 'Mã giáo án rèn luyện (plan_id)' })
+  @ApiProperty({ description: 'Workout plan unique identifier (plan_id)' })
   id: string;
 
-  @ApiProperty({ description: 'Tên giáo án' })
+  @ApiProperty({ description: 'Name of the workout plan' })
   planName: string;
 
-  @ApiProperty({ description: 'Mục tiêu thể hình rèn luyện' })
+  @ApiProperty({ description: 'Fitness and physique goal' })
   goal: string;
 
-  @ApiProperty({ description: 'Thời lượng lộ trình tính theo tuần' })
+  @ApiProperty({ description: 'Roadmap duration in weeks' })
   durationWeeks: number;
 
-  @ApiProperty({ description: 'Phiên bản giáo án (VD: "v1.0")' })
+  @ApiProperty({ description: 'Plan version tag (e.g., "v1.0")' })
   version: string;
 
   @ApiProperty({
-    description: 'Trạng thái hoạt động của giáo án',
+    description: 'Plan lifecycle status',
     enum: ['ACTIVE', 'DRAFT', 'ARCHIVED'],
   })
   status: string;
 
-  @ApiProperty({ description: 'Cờ đánh dấu giáo án do AI đề xuất' })
+  @ApiProperty({ description: 'Flag indicating whether plan was generated by AI' })
   isAiGenerated: boolean;
 
-  @ApiProperty({ description: 'Số buổi tập được thiết kế mỗi tuần' })
+  @ApiProperty({ description: 'Target training frequency in days per week' })
   daysPerWeek: number;
 
-  @ApiProperty({ type: RoadmapTrainerDto, description: 'Thông tin Huấn luyện viên phụ trách' })
+  @ApiProperty({ type: RoadmapTrainerDto, description: 'Assigned coach details' })
   trainer: RoadmapTrainerDto;
 
-  @ApiProperty({ type: RoadmapProgressDto, description: 'Tiến độ rèn luyện tổng thể' })
+  @ApiProperty({ type: RoadmapProgressDto, description: 'Overall roadmap progress metrics' })
   progress: RoadmapProgressDto;
 
   @ApiProperty({
     type: [RoadmapDayScheduleDto],
-    description: 'Phân chia bài tập theo ngày trong tuần',
+    description: 'Weekly workout schedule breakdown by day',
   })
   schedule: RoadmapDayScheduleDto[];
 }
@@ -154,7 +154,7 @@ export class WorkoutRoadmapResponseDto {
   @ApiProperty({ example: 200 })
   statusCode: number;
 
-  @ApiProperty({ example: 'Truy xuất lộ trình rèn luyện cá nhân thành công.' })
+  @ApiProperty({ example: 'Personalized training roadmap retrieved successfully.' })
   message: string;
 
   @ApiPropertyOptional({ type: WorkoutRoadmapDto, nullable: true })

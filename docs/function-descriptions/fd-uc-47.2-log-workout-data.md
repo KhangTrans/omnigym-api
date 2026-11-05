@@ -10,7 +10,7 @@
   - **Smart Rest Timer & Visual Alert:** Automatically initializes and triggers a countdown Rest Timer upon completing each set based on the prescribed `rest_seconds` of the exercise. Offers quick-extension chips (`+30s`, `+60s`) and custom second input. Triggers an eye-catching emerald visual banner (*"Rest time is up! Ready for the next set!"*) at `00:00` without disturbing gym ambient sound.
   - **Real-Time Cumulative Metrics (BR-037):** Continuously calculates total volume ($$\text{Volume} = \sum (\text{Actual Reps} \times \text{Actual Weight})$$) across all sets marked as completed (`is_completed = true`) and dynamically estimates caloric expenditure based on training volume and set intensity.
   - **Strict Session Data Immutability (Security & Anti-Fraud Enhancement):** Personal trainers are strictly restricted to logging or modifying sets **only while the session is active/in progress**. Once the trainer clicks *"End Session"* and proceeds to student QR/OTP verification (UC-32), the session transitions to `COMPLETED`. At this point, the workout logs become **permanently immutable (hard-locked)**. No backdating or subsequent alterations are permitted, ensuring total data integrity and transparent performance tracking.
-  - **Atomic Persistence:** Commits all set logs, Rate of Perceived Exertion (RPE 1-10), and trainer observation notes atomically within a PostgreSQL transaction (`this.prisma.$transaction`).
+  - **Atomic Persistence:** Commits all set logs and trainer observation notes atomically within a PostgreSQL transaction (`this.prisma.$transaction`).
 
 ---
 
@@ -51,8 +51,6 @@ The screen is structured as an interactive real-time dashboard with high visual 
      - **Reps Stepper:** Decrement `[ - ]` and increment `[ + ]` buttons with `1 rep` step, centered numeric input, and `reps` unit tag.
      - **Set Volume Column:** Live computed product of $$(\text{Weight} \times \text{Reps})$$.
      - **Status / Done Button:** Toggles completion state. Marking done turns the button bright emerald (`✓ Done`) and starts the countdown Rest Timer.
-   - **Session Exertion Rating (RPE):**
-     - Interactive rating selector with chips from 1 to 10 (Rate of Perceived Exertion).
    - **Trainer Notes & Observations:**
      - Textarea allowing up to 500 characters for form corrections, posture feedback, and fatigue notes.
 
@@ -71,7 +69,6 @@ The screen is structured as an interactive real-time dashboard with high visual 
 | `sets[].actualWeightKg` | `number` (Decimal) | Required, $0 \le \text{actualWeightKg} \le 300$ | Actual lifted load in kilograms (supports 0.5 kg increments). |
 | `sets[].actualReps` | `number` (Int) | Required, $1 \le \text{actualReps} \le 50$ | Actual repetitions completed. |
 | `sets[].isCompleted` | `boolean` | Required | Set completion status flag. |
-| `rpeScore` | `number` (Int) | Optional, $1 \le \text{rpeScore} \le 10$ | Overall Rate of Perceived Exertion for the session. |
 | `sessionNotes` | `string` | Optional, $\le 500$ chars | Trainer qualitative observations and form feedback. |
 
 ### Validation Rules
@@ -86,7 +83,6 @@ The screen is structured as an interactive real-time dashboard with high visual 
    - `setNumber` must be an integer between 1 and 20.
    - `actualWeightKg` must be a non-negative number not exceeding 300 kg.
    - `actualReps` must be an integer between 1 and 50.
-   - `rpeScore` (if provided) must be an integer between 1 and 10.
    - `sessionNotes` (if provided) must not exceed 500 characters.
 4. **Volume & Calorie Computation (BR-037):**
    - $$\text{TotalVolumeKg} = \sum_{s \in \text{completedSets}} (\text{actualWeightKg}_s \times \text{actualReps}_s)$$
@@ -100,7 +96,6 @@ The screen is structured as an interactive real-time dashboard with high visual 
 | `status` | `string` | Current session status (`SCHEDULED`, etc.). |
 | `totalVolumeKg` | `number` | Cumulative weight lifted in kg from completed sets (BR-037). |
 | `estimatedCalories` | `number` | Estimated calories burned in kcal (BR-037). |
-| `rpeScore` | `number` \| `null` | Persisted session exertion rating (1-10). |
 | `sessionNotes` | `string` \| `null` | Persisted trainer observations. |
 | `completedSetsCount` | `number` | Total number of sets marked as completed. |
 | `totalSetsCount` | `number` | Total number of logged sets in this session. |

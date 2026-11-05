@@ -68,16 +68,6 @@ export class SaveWorkoutLogDto {
   sets: LogSetDetailDto[];
 
   @ApiPropertyOptional({
-    description: 'Rate of Perceived Exertion for the entire workout session (1-10)',
-    example: 8,
-  })
-  @IsOptional()
-  @IsInt({ message: 'RPE score must be an integer' })
-  @Min(1, { message: 'RPE score must be at least 1' })
-  @Max(10, { message: 'RPE score cannot exceed 10' })
-  rpeScore?: number;
-
-  @ApiPropertyOptional({
     description: 'Trainer observations, posture corrections, or notes on student condition',
     example: 'Student maintained good bench form. Increased weight by 2.5kg on set 3.',
   })
@@ -173,12 +163,6 @@ export class WorkoutSessionLogsResponseDto {
     example: 320,
   })
   estimatedCalories: number;
-
-  @ApiPropertyOptional({
-    description: 'Rate of Perceived Exertion score (1-10)',
-    example: 8,
-  })
-  rpeScore?: number | null;
 
   @ApiPropertyOptional({
     description: 'Trainer notes or feedback on student performance',

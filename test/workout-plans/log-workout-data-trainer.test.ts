@@ -182,7 +182,6 @@ describe('UC-47.2: Log Workout Data - Trainer (WorkoutPlansService)', () => {
           isCompleted: true,
         },
       ],
-      rpeScore: 8,
       sessionNotes: 'Customer pushed through final set with great form.',
     };
 
@@ -215,7 +214,6 @@ describe('UC-47.2: Log Workout Data - Trainer (WorkoutPlansService)', () => {
     expect(result.totalVolumeKg).toBe(1680);
     // Estimated calories = round(1680 * 0.045 + 3 * 10) = round(75.6 + 30) = 106 kcal
     expect(result.estimatedCalories).toBe(106);
-    expect(result.rpeScore).toBe(null); // or mocked session value
     expect(result.completedSetsCount).toBe(3);
     expect(result.totalSetsCount).toBe(3);
     expect(result.logs.length).toBe(3);
