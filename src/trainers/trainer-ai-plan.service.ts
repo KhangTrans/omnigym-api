@@ -299,10 +299,6 @@ export class TrainerAiPlanService {
 
     if (this.aiClient) {
       try {
-        this.logger.log(
-          `[Gemini AI] Gửi prompt phân tích học viên ${customer.fullName} tới model gemini-3.5-flash-lite...`,
-        );
-
         const exerciseCatalogSample = availableExercises.map((e) => ({
           id: e.id,
           name: e.name,
@@ -382,27 +378,51 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
 }
 `;
 
-        const geminiResponse = await this.aiClient.models.generateContent({
-          model: 'gemini-3.5-flash-lite',
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            temperature: 0.3,
-          },
-        });
+        const candidateModels = [
+          'gemini-3.1-flash-lite',
+          'gemini-3.5-flash-lite',
+          'gemini-flash-lite-latest',
+        ];
 
-        if (geminiResponse.text) {
-          const parsed = JSON.parse(geminiResponse.text);
-          if (parsed && parsed.schedule && Array.isArray(parsed.schedule)) {
-            aiGeneratedResult = parsed;
+        for (const modelName of candidateModels) {
+          try {
             this.logger.log(
-              '✅ Google Gemini AI đã phân tích và sinh giáo án thành công!',
+              `[Gemini AI] Gửi prompt phân tích học viên ${customer.fullName} tới model ${modelName}...`,
+            );
+            const geminiResponse = await this.aiClient.models.generateContent({
+              model: modelName,
+              contents: prompt,
+              config: {
+                responseMimeType: 'application/json',
+                temperature: 0.3,
+              },
+            });
+
+            if (geminiResponse.text) {
+              const parsed = JSON.parse(geminiResponse.text);
+              if (parsed && parsed.schedule && Array.isArray(parsed.schedule)) {
+                aiGeneratedResult = parsed;
+                this.logger.log(
+                  `✅ Google Gemini AI (${modelName}) đã phân tích và sinh giáo án thành công!`,
+                );
+                break;
+              }
+            }
+          } catch (modelError: any) {
+            this.logger.warn(
+              `⚠️ Model ${modelName} gặp sự cố: ${modelError.message}. Thử model tiếp theo...`,
             );
           }
         }
+
+        if (!aiGeneratedResult) {
+          this.logger.error(
+            '⚠️ Tất cả model Gemini AI đều tạm thời không khả dụng. Tự động kích hoạt Heuristic Engine nội bộ dự phòng!',
+          );
+        }
       } catch (geminiError: any) {
         this.logger.error(
-          `⚠️ Gọi Gemini AI gặp sự cố (${geminiError.message}). Tự động kích hoạt Heuristic Engine nội bộ dự phòng!`,
+          `⚠️ Lỗi xử lý AI: ${geminiError.message}. Tự động kích hoạt Heuristic Engine nội bộ dự phòng!`,
         );
       }
     }
