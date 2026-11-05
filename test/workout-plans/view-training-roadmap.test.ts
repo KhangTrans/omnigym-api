@@ -191,7 +191,7 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
       const result = await service.getMyRoadmap(mockCustomerA.id);
 
       expect(result.statusCode).toBe(200);
-      expect(result.message).toBe('Truy xuất lộ trình rèn luyện cá nhân thành công.');
+      expect(result.message).toBe('Personalized training roadmap retrieved successfully.');
       expect(result.data).toBeDefined();
 
       const roadmap = result.data!;
@@ -216,7 +216,7 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
 
       const day2 = roadmap.schedule.find((s) => s.dayOfWeek === 2);
       expect(day2).toBeDefined();
-      expect(day2!.dayName).toBe('Thứ Hai');
+      expect(day2!.dayName).toBe('Monday');
       expect(day2!.exercises).toHaveLength(1);
       expect(day2!.exercises[0].name).toBe('Barbell Bench Press');
       expect(day2!.exercises[0].muscleGroup).toBe('Ngực');
@@ -227,7 +227,7 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
 
       const day4 = roadmap.schedule.find((s) => s.dayOfWeek === 4);
       expect(day4).toBeDefined();
-      expect(day4!.dayName).toBe('Thứ Tư');
+      expect(day4!.dayName).toBe('Wednesday');
       expect(day4!.exercises[0].name).toBe('Barbell Squat');
       expect(day4!.exercises[0].muscleGroup).toBe('Chân');
     });
@@ -308,7 +308,7 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
 
       expect(result.statusCode).toBe(200);
       expect(result.data).toBeNull();
-      expect(result.message).toBe('Bạn chưa có lộ trình rèn luyện cá nhân nào được kích hoạt.');
+      expect(result.message).toBe('You do not have an active personalized training roadmap yet.');
     });
 
     it('Không hiển thị giáo án nếu trạng thái chỉ là DRAFT hoặc ARCHIVED và không có ca tập nào', async () => {
@@ -390,14 +390,14 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
 
       expect(result.statusCode).toBe(200);
       expect(result.data).not.toBeNull();
-      expect(result.data?.planName).toBe('Lộ trình Gói PT Test - 10 buổi (20 ngày)');
+      expect(result.data?.planName).toBe('Roadmap for Gói PT Test - 10 buổi (20 ngày)');
       expect(result.data?.daysPerWeek).toBe(2);
       expect(result.data?.schedule).toHaveLength(2);
 
       // Thứ Năm (05/11)
       const day5 = result.data?.schedule.find((s) => s.dayOfWeek === 5);
       expect(day5).toBeDefined();
-      expect(day5?.dayName).toBe('Thứ Năm');
+      expect(day5?.dayName).toBe('Thursday');
       expect(day5?.sessionDate).toBe('2026-11-05');
       expect(day5?.sessionTime).toBe('09:00 - 10:30');
       expect(day5?.sessionStatus).toBe(session_status_enum.SCHEDULED);
@@ -406,7 +406,7 @@ describe('UC-27: View Training Roadmap (Customer)', () => {
       // Thứ Sáu (06/11)
       const day6 = result.data?.schedule.find((s) => s.dayOfWeek === 6);
       expect(day6).toBeDefined();
-      expect(day6?.dayName).toBe('Thứ Sáu');
+      expect(day6?.dayName).toBe('Friday');
       expect(day6?.sessionDate).toBe('2026-11-06');
       expect(day6?.sessionTime).toBe('09:00 - 10:30');
       expect(day6?.sessionStatus).toBe(session_status_enum.SCHEDULED);

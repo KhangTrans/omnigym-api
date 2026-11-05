@@ -225,26 +225,26 @@ export class WorkoutPlansController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Khách hàng xem lộ trình rèn luyện cá nhân (UC-27: View Training Roadmap)',
+      'Customer views personalized training roadmap (UC-27: View Training Roadmap)',
     description:
-      'Học viên theo dõi lộ trình huấn luyện bài bản được thiết kế riêng cho bản thân gồm các giai đoạn, mục tiêu thể lực, tiến độ và danh mục bài tập tương ứng do HLV cá nhân đề ra.',
+      'Allows customer to view their active personalized training roadmap, overall progress metrics, and exercises categorized by day of week.',
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất lộ trình rèn luyện cá nhân thành công.',
+    description: 'Retrieved personalized training roadmap successfully.',
     type: WorkoutRoadmapResponseDto,
   })
   @ApiResponse({
     status: 401,
-    description: 'Chưa xác thực hoặc token hết hạn (Unauthorized).',
+    description: 'Unauthorized or token expired.',
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền truy cập (Yêu cầu vai trò Customer).',
+    description: 'Forbidden (Customer role required).',
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy thông tin hội viên.',
+    description: 'Customer profile not found.',
   })
   async getMyRoadmap(
     @CurrentUser('sub') userId: string,
