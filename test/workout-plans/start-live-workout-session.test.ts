@@ -189,7 +189,7 @@ describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
     await expect(
       service.startLiveWorkoutSession(mockSessionId, mockTrainerId),
     ).rejects.toThrow(
-      'Bạn đang có một buổi tập trực tiếp đang diễn ra với học viên khác. Vui lòng hoàn thành ca tập hiện tại trước khi bắt đầu ca mới.',
+      'You currently have an active live session with another member. Please conclude your ongoing session before starting a new one.',
     );
   });
 

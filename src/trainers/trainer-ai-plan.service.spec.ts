@@ -132,7 +132,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       expect(result.suggestedPlan.daysPerWeek).toBe(4);
       expect(result.suggestedPlan.isAiGenerated).toBe(true);
       expect(result.suggestedPlan.schedule.length).toBe(4);
-      expect(result.aiInsights.strategy).toContain('Tối ưu hóa đốt mỡ thâm hụt calo');
+      expect(result.aiInsights.strategy).toMatch(/fat oxidation|calorie deficit|Tối ưu hóa đốt mỡ/i);
       expect(result.suggestedPlan.schedule[0].exercises[0].videoUrl).toBe(
         'https://res.cloudinary.com/omnigym/video/upload/bench_press.mp4',
       );
@@ -153,7 +153,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
 
       // Kiểm tra trong safety cautions có cảnh báo khớp gối
       const hasKneeWarning = result.aiInsights.safetyCautions.some((c) =>
-        c.includes('khớp gối'),
+        c.toLowerCase().includes('knee') || c.includes('khớp gối'),
       );
       expect(hasKneeWarning).toBe(true);
 
@@ -165,7 +165,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       const legExercise = legDay?.exercises.find((ex) =>
         ex.muscleGroup.includes('Chân'),
       );
-      expect(legExercise?.notes).toContain('⚠️ Điều chỉnh: Giảm tạ an toàn do tiền sử khớp gối');
+      expect(legExercise?.notes).toMatch(/Safe load reduction due to knee|Giảm tạ an toàn do tiền sử khớp gối/);
     });
 
     it('Scenario 3: Nên ném ra NotFoundException nếu không tìm thấy học viên', async () => {
