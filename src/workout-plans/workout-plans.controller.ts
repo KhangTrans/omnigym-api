@@ -50,6 +50,10 @@ import {
   StartLiveSessionResponseDto,
   LiveSessionStatusResponseDto,
 } from './dto/start-live-session.dto';
+import {
+  SaveWorkoutLogDto,
+  WorkoutSessionLogsResponseDto,
+} from './dto/save-workout-log.dto';
 import { PlanSchedulePreviewQueryDto } from './dto/schedule-preview.dto';
 import { AssignAndSchedulePlanDto } from './dto/assign-and-schedule-plan.dto';
 import { CustomerTrainingCalendarQueryDto } from './dto/customer-training-calendar.dto';
@@ -1084,6 +1088,94 @@ export class WorkoutPlansController {
       sessionId,
       trainerId,
     );
+  }
+
+  /**
+   * UC-47.2: Log Workout Data (Trainer)
+   * Trainer logs real-time performance metrics (weight, reps, completion) for workout sets.
+   * Automatically computes cumulative volume and estimated calorie burn (BR-037).
+   * Enforces data locking: records become permanently immutable once session is COMPLETED, CANCELLED, or RESCHEDULED.
+   */
+  @Post('sessions/:sessionId/logs')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Save workout session logs (UC-47.2 / BR-037)',
+    description:
+      'Allows a personal trainer to log or update actual performance metrics (weights, reps, completion status) and optional RPE and session notes during an active training session. Enforces immutability once the session is completed or cancelled.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Unique identifier of the workout session (UUID v4)',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workout logs recorded successfully with volume and calorie metrics.',
+    type: WorkoutSessionLogsResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Session is completed, cancelled, or rescheduled (logs are permanently immutable).',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      "Not authorized to log workout data for another trainer's session.",
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async saveWorkoutLogs(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @CurrentUser('sub') userId: string,
+    @Body() dto: SaveWorkoutLogDto,
+  ): Promise<WorkoutSessionLogsResponseDto> {
+    return this.workoutPlansService.saveWorkoutLogs(sessionId, userId, dto);
+  }
+
+  /**
+   * UC-47.2: Get Workout Session Logs (Trainer)
+   * Retrieves all recorded performance logs, total volume, and estimated calories for the workout session.
+   */
+  @Get('sessions/:sessionId/logs')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get workout session logs (UC-47.2 / BR-037)',
+    description:
+      'Retrieves all recorded performance metrics, cumulative volume, and estimated calories for the specified workout session.',
+  })
+  @ApiParam({
+    name: 'sessionId',
+    description: 'Unique identifier of the workout session (UUID v4)',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workout session logs retrieved successfully.',
+    type: WorkoutSessionLogsResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      "Not authorized to view workout logs for another trainer's session.",
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session or trainer profile not found.',
+  })
+  async getWorkoutSessionLogs(
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @CurrentUser('sub') userId: string,
+  ): Promise<WorkoutSessionLogsResponseDto> {
+    return this.workoutPlansService.getWorkoutSessionLogs(sessionId, userId);
   }
 
   /**
