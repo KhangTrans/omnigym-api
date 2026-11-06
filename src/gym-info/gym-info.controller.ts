@@ -26,6 +26,7 @@ import { UpdateGymReviewDto } from './dto/update-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
+import { UpdateGymReviewReplyDto } from './dto/update-gym-review-reply.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -172,6 +173,53 @@ export class GymInfoController {
     @CurrentUser('sub') staffAccountId: string,
   ) {
     return this.gymInfoService.replyGymReview(id, dto, staffAccountId);
+  }
+
+  /**
+   * UC-52.6: Update Gym Review (Staff)
+   * BR-054, BR-057, BR-072, BR-087: Chỉnh sửa phản hồi đánh giá phòng gym từ nhân viên
+   */
+  @Put('reviews/staff/:id/reply')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'UC-52.6: Update Gym Review Reply (Staff / Manager / Admin)',
+    description:
+      'Nhân viên chỉnh sửa lại nội dung phản hồi CSKH đã đăng dưới bài đánh giá phòng gym (BR-054, BR-057, BR-072, BR-087).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID của đánh giá phòng gym (grev_id - UUID)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật phản hồi đánh giá phòng gym thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Nội dung phản hồi không hợp lệ hoặc chứa từ ngữ thô tục (BR-054).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Tài khoản nhân viên bị khóa hoặc không đủ quyền.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy đánh giá phòng gym trong hệ thống.',
+  })
+  async updateGymReviewReply(
+    @Param('id') id: string,
+    @Body() dto: UpdateGymReviewReplyDto,
+    @CurrentUser('sub') staffAccountId: string,
+    @Ip() ip: string,
+  ) {
+    return this.gymInfoService.updateGymReviewReply(id, dto, staffAccountId, ip);
   }
 
   /**
