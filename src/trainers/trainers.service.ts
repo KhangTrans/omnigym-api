@@ -32,6 +32,7 @@ import {
 } from './dto/trainer-profile-response.dto';
 import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
 import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
+import { UpdateTrainerReviewDto } from './dto/update-trainer-review.dto';
 import {
   SortOrder,
   TrainerQueryDto,
@@ -238,14 +239,33 @@ export class TrainersService {
       }),
     );
 
+    // Lấy thông tin các gói tập liên quan đến reviews
+    const pkgIds = (trainer.reviews as any[])
+      .map((r: any) => r.pkg_id)
+      .filter(Boolean) as string[];
+    const packageMap = new Map<string, string>();
+    if (pkgIds.length > 0) {
+      const pkgs = await this.prisma.package.findMany({
+        where: { id: { in: pkgIds } },
+        select: { id: true, name: true },
+      });
+      pkgs.forEach((p) => packageMap.set(p.id, p.name));
+    }
+
     // Đánh giá thực tế từ học viên
-    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
+    const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map((rev: any) => ({
       id: rev.trev_id,
+      customerId: rev.customerId,
       customerName: rev.customer?.fullName || 'Hội viên OmniGym',
       customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+      packageId: rev.pkg_id || null,
+      packageName: rev.pkg_id ? (packageMap.get(rev.pkg_id) || null) : null,
       rating: rev.rating,
       comment: rev.comment,
       replyComment: rev.reply_comment,
+      editCount: rev.edit_count || 0,
+      isEdited: (rev.edit_count || 0) > 0,
+      updatedAt: rev.updated_at ? rev.updated_at.toISOString() : null,
       createdAt: rev.createdAt,
     }));
 
@@ -511,13 +531,31 @@ export class TrainersService {
       }),
     );
 
-    const reviews: TrainerReviewDto[] = trainer.reviews.map((rev) => ({
+    const adminPkgIds = (trainer.reviews as any[])
+      .map((r: any) => r.pkg_id)
+      .filter(Boolean) as string[];
+    const adminPackageMap = new Map<string, string>();
+    if (adminPkgIds.length > 0) {
+      const pkgs = await this.prisma.package.findMany({
+        where: { id: { in: adminPkgIds } },
+        select: { id: true, name: true },
+      });
+      pkgs.forEach((p) => adminPackageMap.set(p.id, p.name));
+    }
+
+    const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map((rev: any) => ({
       id: rev.trev_id,
+      customerId: rev.customerId,
       customerName: rev.customer?.fullName || 'Hội viên OmniGym',
       customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+      packageId: rev.pkg_id || null,
+      packageName: rev.pkg_id ? (adminPackageMap.get(rev.pkg_id) || null) : null,
       rating: rev.rating,
       comment: rev.comment,
       replyComment: rev.reply_comment,
+      editCount: rev.edit_count || 0,
+      isEdited: (rev.edit_count || 0) > 0,
+      updatedAt: rev.updated_at ? rev.updated_at.toISOString() : null,
       createdAt: rev.createdAt,
     }));
 
@@ -4255,11 +4293,32 @@ export class TrainersService {
       );
     }
 
-    // 2. Chặn gửi trùng đánh giá: 1 học viên chỉ được tạo 1 review (chỉnh sửa dùng UC-65)
+    // Lấy gói tập PT đang ACTIVE của học viên với HLV này
+    const activePackages = await this.prisma.customer_packages.findMany({
+      where: {
+        cus_id: customer.id,
+        trn_id: trainer.id,
+        status: customer_package_status_enum.ACTIVE,
+        end_date: { gte: new Date() },
+      },
+      include: { packages: true },
+      orderBy: { end_date: 'desc' },
+    });
+
+    if (activePackages.length === 0) {
+      throw new BadRequestException(
+        'Members must have an active training package with this trainer to submit a review.',
+      );
+    }
+
+    const targetPackage = activePackages[0];
+
+    // Chặn gửi trùng: Nếu gói này (hoặc HLV này) đã được review -> Yêu cầu dùng chức năng Edit
     const existingReview = await this.prisma.trainerReview.findFirst({
       where: {
         trainerId: trainer.id,
         customerId: customer.id,
+        ...(targetPackage?.pkg_id ? { pkg_id: targetPackage.pkg_id } : {}),
       },
     });
 
@@ -4304,6 +4363,8 @@ export class TrainersService {
       data: {
         customerId: customer.id,
         trainerId: trainer.id,
+        cpkg_id: targetPackage.cpkg_id,
+        pkg_id: targetPackage.pkg_id,
         rating: dto.rating,
         comment: dto.comment ? dto.comment.trim() : null,
       },
@@ -4357,6 +4418,208 @@ export class TrainersService {
         comment: review.comment,
         newTrainerRatingAvg: newRatingAvg,
         createdAt: review.createdAt.toISOString(),
+      },
+    };
+  }
+  /**
+   * UC-65: Khách hàng chỉnh sửa bài đánh giá Huấn luyện viên cá nhân (Customer)
+   * BR-054: Kiểm duyệt từ ngữ thô tục / xúc phạm
+   * BR-055: Giới hạn tối đa 2 lần sửa trong thời gian gói còn hiệu lực
+   * BR-056: Tính toán lại điểm số trung bình 12 tháng của HLV
+   * BR-072: Ghi nhật ký vết thay đổi hệ thống (Audit Trail)
+   * BR-087: Cập nhật hiển thị công khai trên hồ sơ HLV
+   */
+  async updateTrainerReview(
+    trainerId: string,
+    reviewId: string,
+    dto: UpdateTrainerReviewDto,
+    userId: string,
+    ipAddress?: string,
+  ) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerId },
+    });
+    if (!trainer) {
+      throw new NotFoundException('Trainer not found in the system.');
+    }
+
+    let customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      include: {
+        accounts: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    if (!customer) {
+      customer = await this.prisma.customer.findFirst({
+        where: { accounts: { id: userId } },
+        include: {
+          accounts: {
+            select: { id: true, status: true },
+          },
+        },
+      });
+    }
+
+    if (!customer) {
+      throw new NotFoundException('Member information not found in the system.');
+    }
+
+    if (customer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException('Member account is currently suspended or deactivated.');
+    }
+
+    // 1. Kiểm tra bản ghi bài đánh giá
+    const review = await this.prisma.trainerReview.findUnique({
+      where: { trev_id: reviewId },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Trainer review not found in the system.');
+    }
+
+    // 2. Quyền sở hữu: Chỉ chính chủ đánh giá mới được sửa (EX-04)
+    if (review.customerId !== customer.id || review.trainerId !== trainer.id) {
+      throw new ForbiddenException('You do not have permission to edit this review.');
+    }
+
+    // 3. Kiểm tra điều kiện gói tập tương ứng với bài review này
+    const activePackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customer.id,
+        trn_id: trainer.id,
+        status: customer_package_status_enum.ACTIVE,
+        end_date: { gte: new Date() },
+        ...(review.pkg_id ? { pkg_id: review.pkg_id } : {}),
+      },
+      include: { packages: true },
+      orderBy: { end_date: 'desc' },
+    });
+
+    if (!activePackage) {
+      throw new BadRequestException(
+        'Members can only edit reviews while the corresponding training package is actively valid.',
+      );
+    }
+
+    // 4. Kiểm tra điều kiện hoàn thành ít nhất 1 buổi tập (BR-055)
+    const completedSessionsCount = await this.prisma.workoutSession.count({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+        status: session_status_enum.COMPLETED,
+      },
+    });
+
+    if (completedSessionsCount < 1) {
+      throw new BadRequestException(
+        'Members must complete at least 1 workout session with this trainer before reviewing.',
+      );
+    }
+
+    // 5. Kiểm tra giới hạn số lần sửa (BR-055: tối đa 2 lần trong chu kỳ gói)
+    const isRenewedCycle = Boolean(
+      review.cpkg_id && activePackage.cpkg_id !== review.cpkg_id,
+    );
+
+    let newEditCount = (review.edit_count || 0) + 1;
+    if (isRenewedCycle) {
+      // Khi gia hạn gói mới, cấp chu kỳ 2 lần sửa mới
+      newEditCount = 1;
+    } else if ((review.edit_count || 0) >= 2) {
+      throw new BadRequestException(
+        'Each review can only be edited up to 2 times while the training package is active.',
+      );
+    }
+
+    // 6. Kiểm duyệt nội dung từ ngữ thô tục / xúc phạm (BR-054)
+    if (dto.comment && dto.comment.trim().length > 0) {
+      const profanityList = [
+        'đm',
+        'dm',
+        'vcl',
+        'clgt',
+        'đụ',
+        'địt',
+        'lồn',
+        'buồi',
+        'cặc',
+        'chó chết',
+        'fuck',
+        'shit',
+        'bitch',
+        'asshole',
+      ];
+      const lowerComment = dto.comment.toLowerCase();
+      const hasProfanity = profanityList.some((word) =>
+        lowerComment.includes(word),
+      );
+
+      if (hasProfanity) {
+        throw new BadRequestException(
+          'Review content contains inappropriate language or violates community guidelines.',
+        );
+      }
+    }
+
+    // 7. Cập nhật bài đánh giá
+    const updatedReview = await this.prisma.trainerReview.update({
+      where: { trev_id: reviewId },
+      data: {
+        rating: dto.rating,
+        comment: dto.comment ? dto.comment.trim() : null,
+        edit_count: newEditCount,
+        cpkg_id: activePackage.cpkg_id,
+        pkg_id: activePackage.pkg_id,
+        updated_at: new Date(),
+      },
+    });
+
+    // 8. Tự động tính toán lại điểm rating trung bình của PT theo 12 tháng gần nhất (BR-056)
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
+
+    const rollingReviews = await this.prisma.trainerReview.findMany({
+      where: {
+        trainerId: trainer.id,
+        createdAt: { gte: twelveMonthsAgo },
+      },
+      select: { rating: true },
+    });
+
+    let newRatingAvg = 5.0;
+    if (rollingReviews.length > 0) {
+      const sum = rollingReviews.reduce((acc, curr) => acc + curr.rating, 0);
+      newRatingAvg = Math.round((sum / rollingReviews.length) * 10) / 10;
+    }
+
+    await this.prisma.trainer.update({
+      where: { id: trainer.id },
+      data: { ratingAvg: new Prisma.Decimal(newRatingAvg) },
+    });
+
+    // 9. BR-072: Ghi nhật ký Audit Trail
+    this.logger.log(
+      `[BR-072 AUDIT] UC-65 Update Trainer Review - ReviewId: ${reviewId} - TrainerId: ${trainer.id} - Actor: ${customer.id} - IP: ${ipAddress || 'unknown'} - OldRating: ${review.rating} -> NewRating: ${updatedReview.rating} - EditCount: ${newEditCount}/2`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Trainer review updated successfully.',
+      data: {
+        reviewId: updatedReview.trev_id,
+        trainerId: trainer.id,
+        packageId: activePackage.pkg_id,
+        packageName: activePackage.packages?.name || 'Personal Training Package',
+        rating: updatedReview.rating,
+        comment: updatedReview.comment,
+        newTrainerRatingAvg: newRatingAvg,
+        editCount: updatedReview.edit_count,
+        maxEditsAllowed: 2,
+        remainingEdits: Math.max(0, 2 - updatedReview.edit_count),
+        updatedAt: updatedReview.updated_at,
       },
     };
   }

@@ -33,11 +33,20 @@ export class TrainerReviewDto {
   @ApiProperty({ example: 'c9a2db20-21a4-4ca8-9584-c8c3683f3e1b' })
   id: string;
 
+  @ApiPropertyOptional({ example: 'c9a2db20-21a4-4ca8-9584-c8c3683f3e1a' })
+  customerId?: string;
+
   @ApiProperty({ example: 'Nguyễn Thu Hà' })
   customerName: string;
 
   @ApiProperty({ example: null, nullable: true })
   customerAvatar: string | null;
+
+  @ApiPropertyOptional({ example: 'd1e2db20-21a4-4ca8-9584-c8c3683f3e1c' })
+  packageId?: string | null;
+
+  @ApiPropertyOptional({ example: 'Gói PT kèm riêng 1:1 - 24 buổi' })
+  packageName?: string | null;
 
   @ApiProperty({ example: 5 })
   rating: number;
@@ -49,6 +58,15 @@ export class TrainerReviewDto {
 
   @ApiProperty({ example: 'Cảm ơn bạn đã tin tưởng!', nullable: true })
   replyComment: string | null;
+
+  @ApiPropertyOptional({ example: 0 })
+  editCount?: number;
+
+  @ApiPropertyOptional({ example: false })
+  isEdited?: boolean;
+
+  @ApiPropertyOptional({ example: '2026-11-06T10:30:00.000Z' })
+  updatedAt?: string | null;
 
   @ApiProperty({ example: '2026-09-18T10:30:00.000Z' })
   createdAt: Date;

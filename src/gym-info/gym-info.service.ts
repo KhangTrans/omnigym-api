@@ -12,6 +12,7 @@ import { CreateGymReviewDto } from './dto/create-gym-review.dto';
 import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
+import { UpdateGymReviewReplyDto } from './dto/update-gym-review-reply.dto';
 import { UpdateGymReviewDto } from './dto/update-gym-review.dto';
 
 import { parsePagination } from '../common/dto/pagination-query.dto';
@@ -515,6 +516,153 @@ export class GymInfoService {
         repliedByName: responderName,
         status: 'Đã phản hồi',
         updatedAt: new Date().toISOString(),
+      },
+    };
+  }
+
+  /**
+   * UC-52.6: Update Gym Review (Staff)
+   * BR-054: Kiểm duyệt từ ngữ thô tục trong phản hồi
+   * BR-057: Phản hồi chăm sóc khách hàng được lưu vết chỉnh sửa
+   * BR-072: Ghi nhật ký kiểm toán hệ thống bất biến kèm mã nhân viên và địa chỉ IP
+   * BR-087: Hiển thị phản hồi công khai ngay sau khi cập nhật
+   */
+  async updateGymReviewReply(
+    id: string,
+    dto: UpdateGymReviewReplyDto,
+    staffAccountId: string,
+    ip?: string,
+  ) {
+    if (!dto?.replyComment || !dto.replyComment.trim()) {
+      throw new BadRequestException('Nội dung phản hồi không được để trống.');
+    }
+
+    // 1. Kiểm tra tài khoản nhân viên có tồn tại và đang hoạt động không
+    const staffAccount = await this.prisma.account.findUnique({
+      where: { id: staffAccountId },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+    if (!staffAccount) {
+      throw new NotFoundException('Thông tin tài khoản nhân viên không tồn tại trong hệ thống.');
+    }
+
+    if (staffAccount.status !== 'ACTIVE') {
+      throw new ForbiddenException('Tài khoản nhân viên đang bị tạm khóa hoặc ngừng hoạt động.');
+    }
+
+    // 2. Kiểm tra bài đánh giá có tồn tại trong hệ thống không
+    const review = await this.prisma.gym_reviews.findUnique({
+      where: { grev_id: id },
+      include: {
+        customers: {
+          select: {
+            fullName: true,
+            customerCode: true,
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Không tìm thấy đánh giá phòng gym trong hệ thống.');
+    }
+
+    // 3. BR-057: Bài đánh giá bắt buộc phải có phản hồi trước đó mới được phép chỉnh sửa
+    if (!review.reply_comment || !review.reply_comment.trim()) {
+      throw new BadRequestException(
+        'Bài đánh giá này chưa có phản hồi để chỉnh sửa. Vui lòng sử dụng chức năng phản hồi mới.',
+      );
+    }
+
+    // 4. BR-054: Lọc từ ngữ thô tục, công kích trong nội dung phản hồi mới
+    const profanityList = [
+      'đm',
+      'dm',
+      'vcl',
+      'clgt',
+      'đụ',
+      'địt',
+      'lồn',
+      'buồi',
+      'cặc',
+      'chó chết',
+      'fuck',
+      'shit',
+      'bitch',
+      'asshole',
+    ];
+    const lowerComment = dto.replyComment.toLowerCase();
+    const hasProfanity = profanityList.some((word) => lowerComment.includes(word));
+
+    if (hasProfanity) {
+      throw new BadRequestException(
+        'Nội dung phản hồi chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
+      );
+    }
+
+    // 5. Cập nhật nội dung phản hồi mới, cập nhật nhân viên sửa gần nhất
+    const updatedReview = await this.prisma.gym_reviews.update({
+      where: { grev_id: id },
+      data: {
+        reply_comment: dto.replyComment,
+        acc_id: staffAccountId,
+      },
+      include: {
+        customers: {
+          select: {
+            fullName: true,
+            customerCode: true,
+          },
+        },
+        accounts: {
+          select: {
+            id: true,
+            email: true,
+            staff: {
+              select: {
+                fullName: true,
+              },
+            },
+            managers: {
+              select: {
+                fullName: true,
+              },
+            },
+            system_admins: {
+              select: {
+                fullName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // 6. BR-072: Ghi nhật ký kiểm toán hệ thống (Audit Trail)
+    this.logger.log(
+      `[BR-072 AUDIT] UC-52.6 Update Gym Review Reply - ReviewId: ${id} - StaffAccountId: ${staffAccountId} - IP: ${ip || 'N/A'}`,
+    );
+
+    const responderName =
+      updatedReview.accounts?.staff?.fullName ||
+      updatedReview.accounts?.managers?.fullName ||
+      updatedReview.accounts?.system_admins?.fullName ||
+      'OmniGym Representative';
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật phản hồi đánh giá phòng gym thành công.',
+      data: {
+        id: updatedReview.grev_id,
+        replyComment: updatedReview.reply_comment,
+        repliedByAccountId: updatedReview.acc_id,
+        repliedByName: responderName,
+        status: 'Đã phản hồi',
+        updatedAt: updatedReview.updated_at?.toISOString() || new Date().toISOString(),
       },
     };
   }
