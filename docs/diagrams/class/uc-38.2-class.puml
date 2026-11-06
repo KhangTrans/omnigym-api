@@ -1,0 +1,117 @@
+@startuml uc_38_2_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES & MODALS ---
+class PurchasedPackagesTab <<Boundary>> {
+    + packages: PurchasedPackageItem[]
+    + isLoading: boolean
+    + viewRefundPackage: PurchasedPackageItem | null
+    + refundPackage: PurchasedPackageItem | null
+    + onRefresh(): void
+    + renderStatusBadge(item: PurchasedPackageItem): JSX.Element
+    + renderActionButton(item: PurchasedPackageItem): JSX.Element
+    + isEligibleForRefund(item: PurchasedPackageItem): boolean
+}
+
+class ViewRefundModal <<Boundary>> {
+    + isOpen: boolean
+    + packageItem: PurchasedPackageItem | null
+    + showImagePreview: boolean
+    + onClose(): void
+    + onResubmit(item: PurchasedPackageItem): void
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    - paymentService: PaymentService
+    + getRefundRequestDetail(id: string, userId: string, userRole: string): Promise<RefundDetailResponseDto>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    - prisma: PrismaService
+    + getRefundRequestDetail(userId: string, userRole: string, refundId: string): Promise<RefundDetailResponseDto>
+}
+
+' --- DATABASE SERVICE ---
+class PrismaService <<Service>> {
+    + refundRequest: any
+    + customerPackage: any
+    + payment_transactions: any
+    + workout_sessions: any
+}
+
+' --- DTOs & INTERFACES ---
+class RefundDetailResponseDto <<DTO>> {
+    + id: string
+    + refundCode: string
+    + cpkgId: string
+    + packageName: string
+    + packageType: string
+    + originalAmount: number
+    + adminFeeAmount: number
+    + refundAmount: number
+    + reason: string
+    + proofUrl: string | null
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+    + status: RefundStatus
+    + managerNote: string | null
+    + rejectionReason: string | null
+    + reviewedAt: Date | null
+    + bankRef: string | null
+    + processedAt: Date | null
+    + createdAt: Date
+    + isResubmittable: boolean
+}
+
+' --- MODELS & ENUMS ---
+class RefundRequest <<Entity>> {
+    + id: string
+    + refundCode: string
+    + cpkgId: string
+    + customerId: string
+    + originalAmount: Decimal
+    + adminFeeAmount: Decimal
+    + refundAmount: Decimal
+    + reason: string
+    + proofUrl: string | null
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+    + status: RefundStatus
+    + managerNote: string | null
+    + rejectionReason: string | null
+    + managerId: string | null
+    + reviewedAt: Date | null
+    + adminId: string | null
+    + bankRef: string | null
+    + processedAt: Date | null
+    + createdAt: Date
+    + updatedAt: Date
+}
+
+enum RefundStatus <<Enum>> {
+    PENDING
+    APPROVED
+    REJECTED
+    PROCESSED
+}
+
+' --- RELATIONSHIPS ---
+PurchasedPackagesTab ..> ViewRefundModal : triggers
+ViewRefundModal ..> PaymentController : GET /api/payments/refund-requests/:id
+PaymentController --> PaymentService : delegates
+PaymentService --> PrismaService : queries
+PaymentService ..> RefundDetailResponseDto : produces
+RefundRequest --> RefundStatus : status
+PrismaService ..> RefundRequest : maps to
+
+@enduml

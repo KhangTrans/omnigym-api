@@ -30,6 +30,7 @@ import {
   SubmitRefundRequestDto,
   SubmitRefundResponseDto,
 } from './dto/submit-refund-request.dto';
+import { RefundDetailResponseDto } from './dto/refund-detail-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -163,6 +164,47 @@ export class PaymentController {
     @Body() dto: SubmitRefundRequestDto,
   ): Promise<SubmitRefundResponseDto> {
     return this.paymentService.submitRefundRequest(userId, dto);
+  }
+
+  /**
+   * UC-38.2 & UC-58.2: Xem chi tiết tiến trình và hồ sơ đơn hoàn tiền (View Refund Request Detail)
+   */
+  @Get('refund-requests/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Xem chi tiết tiến trình và hồ sơ đơn hoàn tiền (UC-38.2 & UC-58.2)',
+    description:
+      'Cho phép khách hàng theo dõi tiến độ xử lý, các khoản khấu trừ tài chính, tài khoản nhận tiền và lý do từ chối (nếu có); đồng thời hỗ trợ Quản lý đối soát thẩm định hồ sơ hoàn tiền.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh đơn hoàn tiền (UUID)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết đơn hoàn tiền thành công.',
+    type: RefundDetailResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập hồ sơ hoàn tiền này',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ đơn hoàn tiền',
+  })
+  async getRefundRequestDetail(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('role') userRole: string,
+  ): Promise<RefundDetailResponseDto> {
+    return await this.paymentService.getRefundRequestDetail(userId, userRole, id);
   }
 
   /**

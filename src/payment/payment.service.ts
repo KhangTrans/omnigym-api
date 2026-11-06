@@ -58,6 +58,8 @@ import {
   SubmitRefundResponseDto,
 } from './dto/submit-refund-request.dto';
 import { RefundStatus } from '@prisma/client';
+import { RefundDetailResponseDto } from './dto/refund-detail-response.dto';
+import { Role } from '../auth/enums/role.enum';
 
 @Injectable()
 export class PaymentService implements OnModuleInit, OnModuleDestroy {
@@ -1102,10 +1104,19 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
               id: cp.refund_requests[0].id,
               refundCode: cp.refund_requests[0].refundCode,
               status: cp.refund_requests[0].status,
+              originalAmount: Number(cp.refund_requests[0].originalAmount),
+              adminFeeAmount: Number(cp.refund_requests[0].adminFeeAmount),
               refundAmount: Number(cp.refund_requests[0].refundAmount),
               reason: cp.refund_requests[0].reason,
               proofUrl: cp.refund_requests[0].proofUrl || null,
+              bankName: cp.refund_requests[0].bankName,
+              bankAccountNumber: cp.refund_requests[0].bankAccountNumber,
+              bankAccountHolder: cp.refund_requests[0].bankAccountHolder,
+              managerNote: cp.refund_requests[0].managerNote,
               rejectionReason: cp.refund_requests[0].rejectionReason,
+              reviewedAt: cp.refund_requests[0].reviewedAt,
+              bankRef: cp.refund_requests[0].bankRef,
+              processedAt: cp.refund_requests[0].processedAt,
               createdAt: cp.refund_requests[0].createdAt,
             }
           : null,
@@ -2618,5 +2629,90 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         'Refund request submitted successfully and forwarded to Gym Management for review.',
     };
   }
-}
+  /**
+   * UC-38.2 & UC-58.2: Xem chi tiết tiến độ và hồ sơ đơn hoàn tiền
+   */
+  async getRefundRequestDetail(
+    userId: string,
+    userRole: string,
+    refundId: string,
+  ): Promise<RefundDetailResponseDto> {
+    const refund = await this.prisma.refundRequest.findUnique({
+      where: { id: refundId },
+      include: {
+        customerPackage: {
+          include: {
+            packages: true,
+            payment_transactions: {
+              orderBy: { payment_time: "desc" },
+              take: 1,
+            },
+            workout_sessions: {
+              select: { sess_id: true },
+            },
+          },
+        },
+      },
+    });
 
+    if (!refund) {
+      throw new NotFoundException("Refund request not found.");
+    }
+
+    // Bảo mật phân quyền: Khách hàng chỉ được xem đơn hoàn tiền của chính mình (chống IDOR)
+    const isManagerOrAdmin =
+      userRole === Role.MANAGER ||
+      userRole === Role.SYSTEM_ADMIN ||
+      userRole === "ADMIN";
+
+    if (!isManagerOrAdmin && refund.customerId !== userId) {
+      throw new ForbiddenException(
+        "You are not authorized to view this refund request.",
+      );
+    }
+
+    // Tính toán cờ isResubmittable (True nếu bị REJECTED, trong hạn 30 ngày từ ngày thanh toán và chưa từng dùng buổi nào)
+    let isResubmittable = false;
+    if (refund.status === RefundStatus.REJECTED && refund.customerPackage) {
+      const cpkg = refund.customerPackage;
+      const latestTx = cpkg.payment_transactions[0];
+      const purchaseDate = new Date(latestTx?.payment_time || cpkg.start_date);
+      const now = new Date();
+      const diffDays =
+        (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24);
+
+      const isUnused =
+        cpkg.packages.type === package_type_enum.PT
+          ? (cpkg.total_sessions || 0) === (cpkg.remaining_sessions || 0)
+          : cpkg.workout_sessions.length === 0;
+
+      if (diffDays <= 30 && isUnused) {
+        isResubmittable = true;
+      }
+    }
+
+    return {
+      id: refund.id,
+      refundCode: refund.refundCode,
+      cpkgId: refund.cpkgId,
+      packageName: refund.customerPackage?.packages?.name || "Package",
+      packageType: refund.customerPackage?.packages?.type || "MEMBERSHIP",
+      originalAmount: Number(refund.originalAmount),
+      adminFeeAmount: Number(refund.adminFeeAmount),
+      refundAmount: Number(refund.refundAmount),
+      reason: refund.reason,
+      proofUrl: refund.proofUrl,
+      bankName: refund.bankName,
+      bankAccountNumber: refund.bankAccountNumber,
+      bankAccountHolder: refund.bankAccountHolder,
+      status: refund.status,
+      managerNote: refund.managerNote,
+      rejectionReason: refund.rejectionReason,
+      reviewedAt: refund.reviewedAt,
+      bankRef: refund.bankRef,
+      processedAt: refund.processedAt,
+      createdAt: refund.createdAt,
+      isResubmittable,
+    };
+  }
+}
