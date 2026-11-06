@@ -12,7 +12,7 @@
   - **Verify Review Existence:** Query `gym_reviews` by `grev_id = :id`. If no matching review record is found, return HTTP 404 `NotFoundException` (EX-03).
   - **Persist Staff Reply (BR-057):** Execute database update on `gym_reviews` setting `reply_comment = :replyComment` and `acc_id = :staffAccountId` (the authenticated account ID extracted from `sub` claim).
   - **Audit Logging:** Log the reply action with timestamp, review identifier, and staff account identifier for administrative accountability.
-  - **Return Response:** Return HTTP 200 OK with the updated review confirmation payload, including updated status ("Đã phản hồi") and staff responder name.
+  - **Return Response:** Return HTTP 200 OK with the updated review confirmation payload, including updated status ("Replied") and staff responder name.
 
 ---
 

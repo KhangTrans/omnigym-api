@@ -21,7 +21,7 @@
       - Retrieve all ratings across the facility to calculate overall average score (`averageRating`).
       - Count reviews awaiting staff response (`unrepliedCount` where `reply_comment IS NULL`).
   - **Format Output DTO:**
-    - Map each item to `StaffGymReviewItemDto` including member identifiers, phone, email, rating, comment text, staff reply text, response status badge ("Đã trả lời" vs "Chưa trả lời"), and formatted date.
+    - Map each item to `StaffGymReviewItemDto` including member identifiers, phone, email, rating, comment text, staff reply text, response status badge ("Replied" vs "Pending Reply"), and formatted date.
   - **Return:** Return HTTP 200 OK with `StaffGymReviewsResponseDto` encapsulating summary statistics, review records, and pagination metadata.
 
 ---
@@ -97,7 +97,7 @@ The interface is accessed via the staff administration menu under "Truyền thô
 | `data.reviews[].rating` | Star rating score (1 to 5). |
 | `data.reviews[].comment` | Full qualitative feedback comment. |
 | `data.reviews[].replyText` | Text of official staff response (null if unreplied). |
-| `data.reviews[].status` | Resolution status label ("Đã trả lời" / "Chưa trả lời"). |
+| `data.reviews[].status` | Resolution status label ("Replied" / "Pending Reply"). |
 | `data.reviews[].createdAt` | ISO date-time string of submission. |
 | `data.reviews[].formattedDate` | Localized submission date (`vi-VN`). |
 | `data.pagination.page` | Current page index. |
