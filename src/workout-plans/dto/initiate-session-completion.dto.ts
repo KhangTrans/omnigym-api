@@ -98,4 +98,10 @@ export class SessionCompletionStatusResponseDto {
     example: true,
   })
   hasFeedback?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Boolean flag indicating if customer has recorded post-session feedback',
+    example: true,
+  })
+  hasCustomerFeedback?: boolean;
 }

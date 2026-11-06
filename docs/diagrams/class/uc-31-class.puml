@@ -1,0 +1,78 @@
+@startuml uc_31_class
+title UC-31: Submit Customer Workout Feedback - Class Diagram
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- BOUNDARY / UI MODAL ---
+class CustomerWorkoutFeedbackModal {
+    -sessionId: string
+    -trainerName: string
+    -satisfactionScore: number
+    -fatigueLevel: number
+    -sorenessLevel: number
+    -completionRate: number
+    -physicalNotes: string
+    -isSubmitting: boolean
+    +handleSubmitFeedback(): Promise<void>
+    +handleStarClick(score: number): void
+}
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    -_workoutPlansService: WorkoutPlansService
+    +submitCustomerWorkoutFeedback(customerUserId: string, sessionId: string, dto: SubmitCustomerWorkoutFeedbackDto): Promise<CustomerWorkoutFeedbackResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    -_workoutPlansRepository: WorkoutPlansRepository
+    -_logger: Logger
+    +submitCustomerWorkoutFeedback(sessionId: string, userId: string, dto: SubmitCustomerWorkoutFeedbackDto): Promise<CustomerWorkoutFeedbackResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlansRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findSessionById(sessionId: string): Promise<any>
+    +updateSessionFeedback(sessionId: string, feedbackPayload: any): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class SubmitCustomerWorkoutFeedbackDto <<DTO>> {
+    +satisfactionScore: number
+    +fatigueLevel: number
+    +sorenessLevel: number
+    +completionRate: number
+    +physicalNotes?: string
+}
+
+class CustomerWorkoutFeedbackResponseDto <<DTO>> {
+    +statusCode: number
+    +message: string
+    +data: CustomerFeedbackDataDto
+}
+
+class CustomerFeedbackDataDto <<DTO>> {
+    +sessionId: string
+    +customerFeedback: object
+}
+
+' --- RELATIONSHIPS ---
+CustomerWorkoutFeedbackModal ..> WorkoutPlansController
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlansRepository
+
+WorkoutPlansController ..> SubmitCustomerWorkoutFeedbackDto
+WorkoutPlansController ..> CustomerWorkoutFeedbackResponseDto
+
+WorkoutPlansService ..> SubmitCustomerWorkoutFeedbackDto
+WorkoutPlansService ..> CustomerWorkoutFeedbackResponseDto
+
+CustomerWorkoutFeedbackResponseDto *-- CustomerFeedbackDataDto
+
+@enduml
