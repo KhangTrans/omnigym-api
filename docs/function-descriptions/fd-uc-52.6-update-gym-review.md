@@ -13,7 +13,7 @@
   - **Verify Review & Prior Reply Existence:** Query `gym_reviews` by `grev_id = :id`. If no matching review record is found, return HTTP 404 `NotFoundException` (EX-04). If the review exists but has no prior response (`reply_comment` is null), return HTTP 400 `BadRequestException` (EX-05).
   - **Persist Updated Response (BR-057, BR-087):** Execute database update on `gym_reviews` setting `reply_comment = :replyComment`, `acc_id = :staffAccountId`, and updating timestamp.
   - **Immutable Audit Logging (BR-072):** Write structured audit log entry recording actor account ID, review ID, client IP address, and updated timestamp.
-  - **Return Response:** Return HTTP 200 OK with the updated review confirmation payload, including updated status ("Đã phản hồi"), responder details, and new timestamp.
+  - **Return Response:** Return HTTP 200 OK with the updated review confirmation payload, including updated status ("Replied"), responder details, and new timestamp.
 
 ---
 

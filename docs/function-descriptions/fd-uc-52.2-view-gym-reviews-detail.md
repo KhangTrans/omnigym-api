@@ -16,7 +16,7 @@
   - **Check Existence (EX-01):**
     - If the review record is not found in the database, return HTTP 404 `NotFoundException` ("Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01)").
   - **Map Detailed DTO:**
-    - Format response payload into `StaffGymReviewDetailResponseDto` containing review rating, full qualitative comment, response text (`reply_comment`), submission timestamps (`ISO` and localized `vi-VN`), status indicator ("Đã phản hồi" / "Chờ phản hồi"), facility target details ("OmniGym Fitness & Yoga Center"), attached media array, and customer profile metadata (full name, code, contact details, active membership package).
+    - Format response payload into `StaffGymReviewDetailResponseDto` containing review rating, full qualitative comment, response text (`reply_comment`), submission timestamps (`ISO` and localized `vi-VN`), status indicator ("Replied" / "Pending Reply"), facility target details ("OmniGym Fitness & Yoga Center"), attached media array, and customer profile metadata (full name, code, contact details, active membership package).
   - **Return:** Return HTTP 200 OK with formatted review detail payload.
   - **Client UI Presentation:** Populate and open the review detail modal window on the staff dashboard, allowing staff to review customer feedback thoroughly and coordinate follow-up responses.
 
@@ -82,7 +82,7 @@ The detail modal appears when clicking the "Xem chi tiết" icon button on any e
 | `data.replyComment` | Official management/staff reply text (null if unreplied). |
 | `data.createdAt` | ISO date-time string of submission. |
 | `data.formattedDate` | Localized Vietnamese submission date and time. |
-| `data.status` | Response status string ("Đã phản hồi" / "Chờ phản hồi"). |
+| `data.status` | Response status string ("Replied" / "Pending Reply"). |
 | `data.targetType` | Target classification label ("Phòng gym"). |
 | `data.targetName` | Facility name ("OmniGym Fitness & Yoga Center"). |
 | `data.images` | URLs of customer attached evidence photos (if any). |

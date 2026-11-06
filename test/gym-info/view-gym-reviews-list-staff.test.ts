@@ -73,7 +73,7 @@ describe('UC-52.1: View Gym Reviews List Staff (GymInfoService)', () => {
     expect(result.statusCode).toBe(200);
     expect(result.data.reviews.length).toBe(1);
     expect(result.data.reviews[0].memberName).toBe('Nguyen Van Customer');
-    expect(result.data.reviews[0].status).toBe('Chưa trả lời');
+    expect(result.data.reviews[0].status).toBe('Pending Reply');
     expect(result.data.summary.totalReviews).toBe(5);
     expect(result.data.summary.unrepliedCount).toBe(2);
     expect(result.data.summary.averageRating).toBe(4.5);
@@ -116,7 +116,7 @@ describe('UC-52.1: View Gym Reviews List Staff (GymInfoService)', () => {
       }),
     );
     expect(result.data.reviews.length).toBe(1);
-    expect(result.data.reviews[0].status).toBe('Đã trả lời');
+    expect(result.data.reviews[0].status).toBe('Replied');
   });
 
   it('[REVIEW_UC52.1_UTCID03] should filter staff gym reviews by date range and star rating', async () => {

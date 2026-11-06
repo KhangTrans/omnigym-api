@@ -332,7 +332,7 @@ export class GymInfoService {
           rating: r.rating,
           comment: r.comment || '(Không có nhận xét chi tiết)',
           replyText: r.reply_comment || null,
-          status: r.reply_comment ? 'Đã trả lời' : 'Chưa trả lời',
+          status: r.reply_comment ? 'Replied' : 'Pending Reply',
           editCount: r.edit_count || 0,
           isEdited: (r.edit_count || 0) > 0,
           createdAt: r.created_at.toISOString(),
@@ -413,7 +413,7 @@ export class GymInfoService {
         formattedDate: new Date(review.updated_at || review.created_at).toLocaleString('vi-VN'),
         editCount: review.edit_count || 0,
         isEdited: (review.edit_count || 0) > 0,
-        status: review.reply_comment ? 'Đã phản hồi' : 'Chờ phản hồi',
+        status: review.reply_comment ? 'Replied' : 'Pending Reply',
         targetType: 'Phòng gym',
         targetName: 'OmniGym Fitness & Yoga Center',
         images: [] as string[], // Hỗ trợ mảng ảnh đính kèm (nếu có)
@@ -514,7 +514,7 @@ export class GymInfoService {
         replyComment: updatedReview.reply_comment,
         repliedByAccountId: updatedReview.acc_id,
         repliedByName: responderName,
-        status: 'Đã phản hồi',
+        status: 'Replied',
         updatedAt: new Date().toISOString(),
       },
     };
@@ -661,7 +661,7 @@ export class GymInfoService {
         replyComment: updatedReview.reply_comment,
         repliedByAccountId: updatedReview.acc_id,
         repliedByName: responderName,
-        status: 'Đã phản hồi',
+        status: 'Replied',
         updatedAt: updatedReview.updated_at?.toISOString() || new Date().toISOString(),
       },
     };
