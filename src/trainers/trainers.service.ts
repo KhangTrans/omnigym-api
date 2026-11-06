@@ -37,6 +37,7 @@ import {
   TrainerReviewQueryDto,
   ReviewReplyStatusFilter,
 } from './dto/trainer-review-query.dto';
+import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
 import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
 import {
@@ -4905,6 +4906,122 @@ export class TrainersService {
         replyComment: updatedReview.reply_comment,
         hasReply: true,
         updatedAt: updatedReview.updated_at,
+      },
+    };
+  }
+
+  /**
+   * UC-46.1: View My Reviews Detail (Trainer)
+   * BR-056: Đánh giá chất lượng HLV theo các tiêu chí chuyên môn, thái độ và hiệu quả luyện tập
+   */
+  async getMyReviewDetail(
+    reviewId: string,
+    trainerAccountId: string,
+  ): Promise<TrainerReviewDetailResponseDto> {
+    this.logger.log(
+      `[UC-46.1] Trainer ${trainerAccountId} fetching review detail for: ${reviewId}`,
+    );
+
+    // 1. Kiểm tra tài khoản HLV tồn tại và trạng thái ACTIVE
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    if (trainer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException(
+        'Tài khoản huấn luyện viên hiện đang bị khóa hoặc không hoạt động.',
+      );
+    }
+
+    // 2. Truy vấn đánh giá kèm thông tin học viên
+    const review = await this.prisma.trainerReview.findUnique({
+      where: { trev_id: reviewId },
+      include: {
+        customer: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+                email: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException(
+        'Không tìm thấy đánh giá của học viên trong hệ thống.',
+      );
+    }
+
+    // 3. Kiểm tra quyền sở hữu (HLV chỉ được xem chi tiết đánh giá của chính mình)
+    if (review.trainerId !== trainer.id) {
+      throw new ForbiddenException(
+        'Bạn không có quyền xem chi tiết đánh giá của Huấn luyện viên khác.',
+      );
+    }
+
+    // 4. Lấy thông tin gói tập PT liên quan (nếu có cpkg_id hoặc pkg_id)
+    let packageName: string | null = null;
+
+    if (review.cpkg_id) {
+      const cpkg = await this.prisma.customer_packages.findUnique({
+        where: { cpkg_id: review.cpkg_id },
+        include: {
+          packages: {
+            select: { name: true },
+          },
+        },
+      });
+      packageName = cpkg?.packages?.name || null;
+    } else if (review.pkg_id) {
+      const pkg = await this.prisma.package.findUnique({
+        where: { id: review.pkg_id },
+        select: { name: true },
+      });
+      if (pkg) {
+        packageName = pkg.name;
+      }
+    }
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất chi tiết đánh giá của huấn luyện viên thành công.',
+      data: {
+        id: review.trev_id,
+        rating: review.rating,
+        comment: review.comment || '(Không có nhận xét chi tiết)',
+        replyComment: review.reply_comment || null,
+        hasReply: Boolean(review.reply_comment && review.reply_comment.trim() !== ''),
+        status: review.reply_comment ? 'Replied' : 'Pending Reply',
+        createdAt: review.createdAt.toISOString(),
+        formattedDate: new Date(review.createdAt).toLocaleDateString('vi-VN'),
+        client: {
+          id: review.customer?.id || review.customerId,
+          fullName: review.customer?.fullName || 'Hội viên OmniGym',
+          customerCode: review.customer?.customerCode || '',
+          avatarUrl: review.customer?.accounts?.avatarUrl || null,
+          phone: review.customer?.accounts?.phone || null,
+          email: review.customer?.accounts?.email || null,
+        },
+        sessionInfo: {
+          packageName,
+        },
       },
     };
   }
