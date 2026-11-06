@@ -26,6 +26,10 @@ import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 import { PaymentStatisticsQueryDto } from './dto/payment-statistics-query.dto';
 import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
 import { TotalRevenueResponseDto } from './dto/total-revenue-response.dto';
+import {
+  SubmitRefundRequestDto,
+  SubmitRefundResponseDto,
+} from './dto/submit-refund-request.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -112,6 +116,53 @@ export class PaymentController {
     @Query() query: PurchasedPackageQueryDto,
   ) {
     return this.paymentService.getMyPurchasedPackages(userId, query);
+  }
+
+  /**
+   * UC-38.1: Nộp đơn đề nghị hoàn tiền cho gói tập chưa sử dụng (Submit Refund Request)
+   */
+  @Post('refund-requests')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Nộp đơn đề nghị hoàn tiền cho gói tập chưa sử dụng (UC-38.1: Submit Refund Request)',
+    description:
+      'Cho phép hội viên điền và nộp đơn đề nghị hoàn tiền đối với các gói tập hoặc dịch vụ chưa sử dụng do lý do bất khả kháng. Hệ thống tự động kiểm tra điều kiện hợp lệ (trong vòng 30 ngày theo quy tắc hoàn tiền), khấu trừ 15% phí quản lý và vận hành hợp đồng, sau đó chuyển tiếp yêu cầu đến Quản lý xét duyệt.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Nộp đơn đề nghị hoàn tiền thành công, đang chờ Quản lý xem xét.',
+    type: SubmitRefundResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Gói tập không đủ điều kiện hoàn tiền (đã sử dụng, đã quá hạn 30 ngày hoặc chưa thanh toán).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc phiên đăng nhập đã hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền sở hữu gói tập hoặc không phải tài khoản Hội viên.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin gói tập hoặc tài khoản hội viên.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Gói tập này đã có một đơn hoàn tiền đang được xem xét xử lý.',
+  })
+  async submitRefundRequest(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: SubmitRefundRequestDto,
+  ): Promise<SubmitRefundResponseDto> {
+    return this.paymentService.submitRefundRequest(userId, dto);
   }
 
   /**

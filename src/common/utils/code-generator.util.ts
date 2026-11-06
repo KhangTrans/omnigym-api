@@ -7,3 +7,13 @@ export function generateCustomerCode(): string {
   const randomSuffix = Math.floor(100 + Math.random() * 900);
   return `CUS-${timestamp}${randomSuffix}`;
 }
+
+export function generateRefundCode(): string {
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+  return `RF-${yy}${mm}${dd}-${randomSuffix}`;
+}
+
