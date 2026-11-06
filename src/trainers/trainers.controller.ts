@@ -54,6 +54,8 @@ import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-respons
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
+import { TrainerReviewQueryDto } from './dto/trainer-review-query.dto';
+import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -385,6 +387,45 @@ export class TrainersController {
     @Query() query: TrainerPersonalScheduleQueryDto,
   ): Promise<TrainerPersonalScheduleResponseDto> {
     return this.trainersService.getMyPersonalSchedules(userId, query);
+  }
+
+  /**
+   * UC-46.2: View My Reviews List
+   * Primary Actor: Trainer
+   * Business Rules: BR-056
+   */
+  @Get('me/reviews')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên xem danh sách đánh giá của bản thân (UC-46.2: View My Reviews List)',
+    description:
+      'Cho phép Huấn luyện viên xem danh sách tổng hợp tất cả các nhận xét đã nhận được từ học viên, hiển thị theo thứ tự mới nhất kèm điểm trung bình sao của HLV trong 12 tháng gần nhất theo BR-056.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách đánh giá của HLV thành công.',
+    type: TrainerReviewsListResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Huấn luyện viên).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin Huấn luyện viên trong hệ thống.',
+  })
+  async getMyReviews(
+    @CurrentUser('sub') userId: string,
+    @Query() query: TrainerReviewQueryDto,
+  ): Promise<TrainerReviewsListResponseDto> {
+    return this.trainersService.getMyReviews(userId, query);
   }
 
   /**

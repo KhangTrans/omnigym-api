@@ -34,6 +34,11 @@ import { PublicTrainerResponseDto } from './dto/public-trainer-response.dto';
 import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
 import { UpdateTrainerReviewDto } from './dto/update-trainer-review.dto';
 import {
+  TrainerReviewQueryDto,
+  ReviewReplyStatusFilter,
+} from './dto/trainer-review-query.dto';
+import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
+import {
   SortOrder,
   TrainerQueryDto,
   TrainerSortBy,
@@ -4620,6 +4625,199 @@ export class TrainersService {
         maxEditsAllowed: 2,
         remainingEdits: Math.max(0, 2 - updatedReview.edit_count),
         updatedAt: updatedReview.updated_at,
+      },
+    };
+  }
+
+  /**
+   * UC-46.2: View My Reviews List (Trainer)
+   * BR-056: Điểm đánh giá sao tính theo trung bình cộng trong 12 tháng gần nhất
+   */
+  async getMyReviews(
+    trainerAccountId: string,
+    query: TrainerReviewQueryDto,
+  ): Promise<TrainerReviewsListResponseDto> {
+    this.logger.log(
+      `[UC-46.2] Fetching personal reviews list for trainer account: ${trainerAccountId}`,
+    );
+
+    // 1. Kiểm tra tài khoản HLV tồn tại và đang hoạt động
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found in the system.');
+    }
+
+    if (trainer.accounts?.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Trainer account is currently suspended or inactive.',
+      );
+    }
+
+    // 2. Tính điểm rating trung bình theo 12 tháng gần nhất (BR-056)
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
+
+    const rollingReviews = await this.prisma.trainerReview.findMany({
+      where: {
+        trainerId: trainer.id,
+        createdAt: { gte: twelveMonthsAgo },
+      },
+      select: { rating: true },
+    });
+
+    let ratingAvg = 5.0;
+    if (rollingReviews.length > 0) {
+      const sum = rollingReviews.reduce((acc, curr) => acc + curr.rating, 0);
+      ratingAvg = Math.round((sum / rollingReviews.length) * 10) / 10;
+    }
+
+    // 3. Tính phân phối sao và số lượng chưa phản hồi cho tất cả đánh giá
+    const allReviewsForStats = await this.prisma.trainerReview.findMany({
+      where: { trainerId: trainer.id },
+      select: { rating: true, reply_comment: true },
+    });
+
+    const totalReviews = allReviewsForStats.length;
+    const starCounts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    let unrepliedCount = 0;
+
+    for (const r of allReviewsForStats) {
+      if (r.rating >= 1 && r.rating <= 5) {
+        starCounts[r.rating as 1 | 2 | 3 | 4 | 5]++;
+      }
+      if (!r.reply_comment || r.reply_comment.trim() === '') {
+        unrepliedCount++;
+      }
+    }
+
+    const starDistribution = [5, 4, 3, 2, 1].map((s) => ({
+      star: s,
+      count: starCounts[s as 1 | 2 | 3 | 4 | 5],
+      percentage:
+        totalReviews > 0
+          ? Math.round(
+              (starCounts[s as 1 | 2 | 3 | 4 | 5] / totalReviews) * 100,
+            )
+          : 0,
+    }));
+
+    // 4. Xây dựng điều kiện lọc cho danh sách đánh giá
+    const where: Prisma.TrainerReviewWhereInput = {
+      trainerId: trainer.id,
+    };
+
+    if (query.rating) {
+      where.rating = query.rating;
+    }
+
+    if (query.replyStatus === ReviewReplyStatusFilter.UNREPLIED) {
+      where.reply_comment = null;
+    } else if (query.replyStatus === ReviewReplyStatusFilter.REPLIED) {
+      where.reply_comment = { not: null };
+    }
+
+    if (query.search && query.search.trim()) {
+      const search = query.search.trim();
+      where.OR = [
+        {
+          customer: {
+            fullName: { contains: search, mode: 'insensitive' },
+          },
+        },
+        {
+          customer: {
+            customerCode: { contains: search, mode: 'insensitive' },
+          },
+        },
+        {
+          comment: { contains: search, mode: 'insensitive' },
+        },
+      ];
+    }
+
+    const page = Math.max(1, query.page || 1);
+    const limit = Math.max(1, Math.min(50, query.limit || 10));
+    const skip = (page - 1) * limit;
+
+    const [matchingCount, reviewsList] = await Promise.all([
+      this.prisma.trainerReview.count({ where }),
+      this.prisma.trainerReview.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          customer: {
+            select: {
+              id: true,
+              fullName: true,
+              customerCode: true,
+              accounts: {
+                select: { avatarUrl: true },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    // 5. Lấy tên gói tập liên quan
+    const pkgIds = reviewsList
+      .map((r) => r.pkg_id)
+      .filter((id): id is string => Boolean(id));
+
+    const packageMap = new Map<string, string>();
+    if (pkgIds.length > 0) {
+      const pkgs = await this.prisma.package.findMany({
+        where: { id: { in: pkgIds } },
+        select: { id: true, name: true },
+      });
+      pkgs.forEach((p) => packageMap.set(p.id, p.name));
+    }
+
+    const reviews = reviewsList.map((rev) => ({
+      id: rev.trev_id,
+      clientName: rev.customer?.fullName || 'Hội viên OmniGym',
+      clientAvatar: rev.customer?.accounts?.avatarUrl || null,
+      clientCode: rev.customer?.customerCode || '',
+      rating: rev.rating,
+      comment: rev.comment || null,
+      replyComment: rev.reply_comment || null,
+      hasReply: Boolean(rev.reply_comment && rev.reply_comment.trim() !== ''),
+      packageName: rev.pkg_id ? packageMap.get(rev.pkg_id) || null : null,
+      createdAt: rev.createdAt.toISOString(),
+      formattedDate: new Date(rev.createdAt).toLocaleDateString('vi-VN'),
+    }));
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất danh sách đánh giá của huấn luyện viên thành công.',
+      data: {
+        summary: {
+          ratingAvg,
+          totalReviews,
+          twelveMonthsReviewCount: rollingReviews.length,
+          unrepliedCount,
+          starDistribution,
+        },
+        reviews,
+        pagination: {
+          page,
+          limit,
+          total: matchingCount,
+          totalPages: Math.ceil(matchingCount / limit) || 1,
+        },
       },
     };
   }
