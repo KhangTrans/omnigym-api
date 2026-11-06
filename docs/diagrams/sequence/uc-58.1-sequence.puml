@@ -1,0 +1,82 @@
+@startuml uc_58_1_sequence
+title UC-58.1: View Refund Request List (Manager)
+
+actor "Manager" as Manager
+participant "RefundsTab" as Boundary
+participant "PaymentController" as Controller
+participant "RefundRequestQueryDto" as DTO
+participant "PaymentService" as Service
+participant "PrismaService" as Prisma
+database "Database" as DB
+
+Manager -> Boundary : 1. Navigate to Refund Requests tab (/admin/payments?tab=refunds)
+activate Manager
+activate Boundary
+
+Boundary -> Boundary : 2. Parse active filter params (search, status, page, limit)
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 3. GET /api/payments/refund-requests (query params)
+activate Controller
+
+Controller -> DTO : 4. new RefundRequestQueryDto(query)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 5.1. Throw Validation Errors
+    Controller --> Boundary : 5.2. Return 400 Bad Request
+    Boundary --> Manager : 5.3. Show parameter validation error
+end
+
+DTO --> Controller : 6. Return Validated Query DTO
+deactivate DTO
+
+Controller -> Service : 7. getRefundRequests(dto)
+activate Service
+
+Service -> Prisma : 8. findMany() with pagination, search, and status filters
+activate Prisma
+Prisma -> DB : 9. SELECT * FROM refund_requests WHERE status = :status ORDER BY created_at DESC LIMIT :limit OFFSET :skip
+activate DB
+DB --> Prisma : 10. Return Result
+deactivate DB
+Prisma --> Service : 11. Return Refund Records with Customer & Package Relations
+deactivate Prisma
+
+Service -> Prisma : 12. count() records matching filters
+activate Prisma
+Prisma -> DB : 13. SELECT COUNT(*) FROM refund_requests WHERE ...
+activate DB
+DB --> Prisma : 14. Return Result
+deactivate DB
+Prisma --> Service : 15. Return Total Count
+deactivate Prisma
+
+Service -> Prisma : 16. findMany() for global status KPI statistics
+activate Prisma
+Prisma -> DB : 17. SELECT status, refund_amount FROM refund_requests
+activate DB
+DB --> Prisma : 18. Return Result
+deactivate DB
+Prisma --> Service : 19. Return All Status Records
+deactivate Prisma
+
+Service -> Service : 20. Calculate summary KPIs (total, pending, approved, processed, rejected, totalRefundAmount)
+activate Service
+deactivate Service
+
+Service --> Controller : 21. Return RefundListResponseDto (items, total, page, limit, stats)
+deactivate Service
+
+Controller --> Boundary : 22. Return 200 OK (RefundListResponseDto)
+deactivate Controller
+
+Boundary --> Manager : 23. Render 5 KPI summary cards, filter bar, and refund requests table
+
+deactivate Boundary
+deactivate Manager
+@enduml

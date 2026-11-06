@@ -1,0 +1,154 @@
+@startuml uc_58_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT COMPONENTS ---
+class RefundsTab <<Boundary>> {
+    + items: RefundListItem[]
+    + stats: RefundStats | null
+    + loading: boolean
+    + error: string | null
+    + pagination: PaginationState
+    + filters: RefundFilters
+    + fetchRefundRequests(page: number, filters: RefundFilters): Promise<void>
+    + handleFilterChange(updated: Partial<RefundFilters>): void
+    + handlePageChange(newPage: number): void
+    + renderStatusBadge(status: RefundStatus): JSX.Element
+}
+
+class RefundSummaryCards <<Boundary>> {
+    + stats: RefundStats | null
+    + loading: boolean
+}
+
+class RefundFilterBar <<Boundary>> {
+    + filters: RefundFilters
+    + loading: boolean
+    + onChange(updated: Partial<RefundFilters>): void
+    + onReset(): void
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    - paymentService: PaymentService
+    + getRefundRequests(query: RefundRequestQueryDto): Promise<RefundListResponseDto>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    - prisma: PrismaService
+    + getRefundRequests(query: RefundRequestQueryDto): Promise<RefundListResponseDto>
+}
+
+' --- DATABASE SERVICE ---
+class PrismaService <<Service>> {
+    + refundRequest: any
+    + customer: any
+    + customer_packages: any
+}
+
+' --- DTOs & INTERFACES ---
+class RefundRequestQueryDto <<DTO>> {
+    + status: RefundStatus | null
+    + search: string | null
+    + page: number
+    + limit: number
+}
+
+class RefundListResponseDto <<DTO>> {
+    + items: RefundListItemDto[]
+    + total: number
+    + page: number
+    + limit: number
+    + totalPages: number
+    + stats: RefundStatsDto
+}
+
+class RefundListItemDto <<DTO>> {
+    + id: string
+    + refundCode: string
+    + cpkgId: string
+    + customerId: string
+    + customerName: string
+    + customerPhone: string | null
+    + customerEmail: string | null
+    + packageName: string
+    + packageType: string
+    + originalAmount: number
+    + adminFeeAmount: number
+    + refundAmount: number
+    + reason: string
+    + proofUrl: string | null
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+    + status: RefundStatus
+    + managerNote: string | null
+    + rejectionReason: string | null
+    + reviewedAt: Date | null
+    + bankRef: string | null
+    + processedAt: Date | null
+    + createdAt: Date
+}
+
+class RefundStatsDto <<DTO>> {
+    + total: number
+    + pending: number
+    + approved: number
+    + processed: number
+    + rejected: number
+    + totalRefundAmount: number
+}
+
+' --- MODELS & ENUMS ---
+class RefundRequest <<Entity>> {
+    + id: string
+    + refundCode: string
+    + cpkgId: string
+    + customerId: string
+    + originalAmount: Decimal
+    + adminFeeAmount: Decimal
+    + refundAmount: Decimal
+    + reason: string
+    + proofUrl: string | null
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+    + status: RefundStatus
+    + managerNote: string | null
+    + rejectionReason: string | null
+    + managerId: string | null
+    + reviewedAt: Date | null
+    + adminId: string | null
+    + bankRef: string | null
+    + processedAt: Date | null
+    + createdAt: Date
+    + updatedAt: Date
+}
+
+enum RefundStatus <<Enum>> {
+    PENDING
+    APPROVED
+    REJECTED
+    PROCESSED
+}
+
+' --- RELATIONSHIPS ---
+RefundsTab *-- RefundSummaryCards : includes
+RefundsTab *-- RefundFilterBar : includes
+RefundsTab ..> PaymentController : GET /api/payments/refund-requests
+PaymentController --> PaymentService : delegates
+PaymentController ..> RefundRequestQueryDto : validates
+PaymentService --> PrismaService : queries
+PaymentService ..> RefundListResponseDto : returns
+RefundListResponseDto *-- RefundListItemDto : items
+RefundListResponseDto *-- RefundStatsDto : stats
+RefundRequest --> RefundStatus : status
+PrismaService ..> RefundRequest : maps to
+
+@enduml

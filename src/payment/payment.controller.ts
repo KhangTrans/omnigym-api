@@ -31,6 +31,10 @@ import {
   SubmitRefundResponseDto,
 } from './dto/submit-refund-request.dto';
 import { RefundDetailResponseDto } from './dto/refund-detail-response.dto';
+import {
+  RefundRequestQueryDto,
+  RefundListResponseDto,
+} from './dto/refund-request-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -164,6 +168,36 @@ export class PaymentController {
     @Body() dto: SubmitRefundRequestDto,
   ): Promise<SubmitRefundResponseDto> {
     return this.paymentService.submitRefundRequest(userId, dto);
+  }
+
+  /**
+   * UC-58.1: Xem danh sách yêu cầu hoàn tiền (View Refund Request List)
+   */
+  @Get('refund-requests')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Xem danh sách yêu cầu hoàn tiền (UC-58.1: View Refund Request List)',
+    description:
+      'Cung cấp danh sách các đơn đề nghị hoàn tiền kèm bộ lọc trạng thái, tìm kiếm và thống kê cho Quản lý phòng gym và Admin.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách yêu cầu hoàn tiền thành công.',
+    type: RefundListResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập danh sách hoàn tiền.',
+  })
+  async getRefundRequests(
+    @Query() query: RefundRequestQueryDto,
+  ): Promise<RefundListResponseDto> {
+    return this.paymentService.getRefundRequests(query);
   }
 
   /**

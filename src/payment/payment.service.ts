@@ -59,6 +59,12 @@ import {
 } from './dto/submit-refund-request.dto';
 import { RefundStatus } from '@prisma/client';
 import { RefundDetailResponseDto } from './dto/refund-detail-response.dto';
+import {
+  RefundRequestQueryDto,
+  RefundListResponseDto,
+  RefundListItemDto,
+  RefundStatsDto,
+} from './dto/refund-request-query.dto';
 import { Role } from '../auth/enums/role.enum';
 
 @Injectable()
@@ -2713,6 +2719,113 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       processedAt: refund.processedAt,
       createdAt: refund.createdAt,
       isResubmittable,
+    };
+  }
+
+  /**
+   * UC-58.1: Lấy danh sách yêu cầu hoàn tiền cho Quản lý / Admin
+   */
+  async getRefundRequests(
+    query: RefundRequestQueryDto,
+  ): Promise<RefundListResponseDto> {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    // Xây dựng điều kiện lọc
+    const where: Prisma.RefundRequestWhereInput = {};
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.search?.trim()) {
+      const keyword = query.search.trim();
+      where.OR = [
+        { refundCode: { contains: keyword, mode: 'insensitive' } },
+        { customer: { fullName: { contains: keyword, mode: 'insensitive' } } },
+        { customer: { accounts: { phone: { contains: keyword } } } },
+        { customer: { accounts: { email: { contains: keyword, mode: 'insensitive' } } } },
+      ];
+    }
+
+    // Truy vấn song song: Danh sách phân trang, Tổng số kết quả, và Thống kê trạng thái
+    const [records, total, allStatsRecords] = await Promise.all([
+      this.prisma.refundRequest.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          customer: {
+            include: {
+              accounts: {
+                select: { email: true, phone: true },
+              },
+            },
+          },
+          customerPackage: {
+            include: {
+              packages: true,
+            },
+          },
+        },
+      }),
+      this.prisma.refundRequest.count({ where }),
+      // Thống kê nhanh toàn bộ trạng thái để hiển thị KPI
+      this.prisma.refundRequest.findMany({
+        select: {
+          status: true,
+          refundAmount: true,
+        },
+      }),
+    ]);
+
+    const stats: RefundStatsDto = {
+      total: allStatsRecords.length,
+      pending: allStatsRecords.filter((r) => r.status === RefundStatus.PENDING).length,
+      approved: allStatsRecords.filter((r) => r.status === RefundStatus.APPROVED).length,
+      processed: allStatsRecords.filter((r) => r.status === RefundStatus.PROCESSED).length,
+      rejected: allStatsRecords.filter((r) => r.status === RefundStatus.REJECTED).length,
+      totalRefundAmount: allStatsRecords
+        .filter((r) => r.status === RefundStatus.PROCESSED)
+        .reduce((sum, r) => sum + Number(r.refundAmount), 0),
+    };
+
+    const items: RefundListItemDto[] = records.map((rf) => ({
+      id: rf.id,
+      refundCode: rf.refundCode,
+      cpkgId: rf.cpkgId,
+      customerId: rf.customerId,
+      customerName: rf.customer?.fullName || 'Hội viên',
+      customerPhone: rf.customer?.accounts?.phone || null,
+      customerEmail: rf.customer?.accounts?.email || null,
+      packageName: rf.customerPackage?.packages?.name || 'Package',
+      packageType: rf.customerPackage?.packages?.type || 'MEMBERSHIP',
+      originalAmount: Number(rf.originalAmount),
+      adminFeeAmount: Number(rf.adminFeeAmount),
+      refundAmount: Number(rf.refundAmount),
+      reason: rf.reason,
+      proofUrl: rf.proofUrl || null,
+      bankName: rf.bankName,
+      bankAccountNumber: rf.bankAccountNumber,
+      bankAccountHolder: rf.bankAccountHolder,
+      status: rf.status,
+      managerNote: rf.managerNote || null,
+      rejectionReason: rf.rejectionReason || null,
+      reviewedAt: rf.reviewedAt || null,
+      bankRef: rf.bankRef || null,
+      processedAt: rf.processedAt || null,
+      createdAt: rf.createdAt,
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+      stats,
     };
   }
 }
