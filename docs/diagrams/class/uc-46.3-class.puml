@@ -1,0 +1,72 @@
+@startuml uc_46_3_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerReviewsPage {
+    - selectedReview: ReviewItem | null
+    - replyText: string
+    - submitting: boolean
+    + handleReplySubmit(): Promise<void>
+    + setSelectedReview(review: ReviewItem | null): void
+    + setReplyText(text: string): void
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    - _trainersService: TrainersService
+    + replyMyReview(id: string, dto: ReplyTrainerReviewDto, userId: string): Promise<ReplyTrainerReviewResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    - _prisma: PrismaService
+    - _logger: Logger
+    + replyMyReview(reviewId: string, dto: ReplyTrainerReviewDto, trainerAccountId: string): Promise<ReplyTrainerReviewResponseDto>
+}
+
+' --- REPOSITORIES ---
+class TrainersRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findUniqueTrainer(id: string): Promise<any>
+    + findUniqueReview(id: string): Promise<any>
+    + updateReviewReply(id: string, replyComment: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class ReplyTrainerReviewDto <<DTO>> {
+    + replyComment: string
+    + validate(): boolean
+}
+
+class ReplyTrainerReviewResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: ReplyTrainerReviewDataDto
+}
+
+class ReplyTrainerReviewDataDto <<DTO>> {
+    + id: string
+    + replyComment: string
+    + hasReply: boolean
+    + updatedAt: Date
+}
+
+' --- RELATIONSHIPS ---
+TrainerReviewsPage ..> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainersRepository
+
+TrainersController ..> ReplyTrainerReviewDto
+TrainersController ..> ReplyTrainerReviewResponseDto
+TrainersService ..> ReplyTrainerReviewDto
+TrainersService ..> ReplyTrainerReviewResponseDto
+
+ReplyTrainerReviewResponseDto *-- ReplyTrainerReviewDataDto
+
+@enduml

@@ -37,6 +37,7 @@ import {
   TrainerReviewQueryDto,
   ReviewReplyStatusFilter,
 } from './dto/trainer-review-query.dto';
+import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
 import {
   SortOrder,
@@ -4818,6 +4819,92 @@ export class TrainersService {
           total: matchingCount,
           totalPages: Math.ceil(matchingCount / limit) || 1,
         },
+      },
+    };
+  }
+
+  /**
+   * UC-46.3: Reply My Reviews (Trainer)
+   * BR-057: Huấn luyện viên chỉ được đăng duy nhất 1 phản hồi cho mỗi đánh giá của học viên
+   */
+  async replyMyReview(
+    reviewId: string,
+    dto: ReplyTrainerReviewDto,
+    trainerAccountId: string,
+  ) {
+    if (!dto?.replyComment || !dto.replyComment.trim()) {
+      throw new BadRequestException('Nội dung phản hồi không được để trống.');
+    }
+
+    // 1. Kiểm tra tài khoản HLV tồn tại và trạng thái ACTIVE
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    if (trainer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException(
+        'Tài khoản huấn luyện viên hiện đang bị khóa hoặc không hoạt động.',
+      );
+    }
+
+    // 2. Kiểm tra đánh giá có tồn tại trong hệ thống
+    const review = await this.prisma.trainerReview.findUnique({
+      where: { trev_id: reviewId },
+    });
+
+    if (!review) {
+      throw new NotFoundException(
+        'Không tìm thấy đánh giá của học viên trong hệ thống.',
+      );
+    }
+
+    // 3. Kiểm tra quyền sở hữu (HLV chỉ được phản hồi đánh giá của chính mình)
+    if (review.trainerId !== trainer.id) {
+      throw new ForbiddenException(
+        'Bạn không có quyền phản hồi đánh giá của Huấn luyện viên khác.',
+      );
+    }
+
+    // 4. Kiểm tra quy tắc BR-057: Mỗi đánh giá chỉ được phản hồi duy nhất 1 lần
+    if (review.reply_comment && review.reply_comment.trim() !== '') {
+      throw new BadRequestException(
+        'Đánh giá này đã có phản hồi. Vui lòng sử dụng tính năng cập nhật phản hồi.',
+      );
+    }
+
+    // 5. Cập nhật câu trả lời của HLV vào CSDL
+    const updatedReview = await this.prisma.trainerReview.update({
+      where: { trev_id: reviewId },
+      data: {
+        reply_comment: dto.replyComment.trim(),
+        updated_at: new Date(),
+      },
+    });
+
+    this.logger.log(
+      `[UC-46.3] Trainer ${trainer.id} replied to review ${reviewId} successfully.`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Phản hồi đánh giá của học viên thành công.',
+      data: {
+        id: updatedReview.trev_id,
+        replyComment: updatedReview.reply_comment,
+        hasReply: true,
+        updatedAt: updatedReview.updated_at,
       },
     };
   }
