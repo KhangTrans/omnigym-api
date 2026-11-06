@@ -23,6 +23,8 @@ model Account {
   system_admins SystemAdmin?
   trainers      Trainer?
   gym_information GymInformation[]
+  authoredBlogs Blog[]              @relation("BlogAuthor")
+  deletedBlogs  Blog[]              @relation("BlogDeleter")
 
   @@index([email], map: "idx_accounts_email")
   @@map("accounts")
@@ -294,6 +296,7 @@ model Exercise {
   videoUrl             String?                @map("video_url") @db.VarChar(255)
   instruction          String?
   isCustom             Boolean                @default(false) @map("is_custom")
+  isDeleted            Boolean                @default(false) @map("is_deleted")
   acc_id               String?                @db.Uuid
   accounts             Account?               @relation(fields: [acc_id], references: [id], onUpdate: NoAction)
   workout_plan_details workout_plan_details[]
@@ -686,6 +689,7 @@ enum trainer_status_enum {
   PENDING
   APPROVED
   REJECTED
+  UNSUBMITTED
 }
 
 model GymInformation {
@@ -741,5 +745,39 @@ model NutritionPlan {
   @@index([status], map: "idx_nutrition_plans_status")
   @@map("nutrition_plans")
 }
+
+enum blog_status_enum {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+model Blog {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @map("blog_id") @db.Uuid
+  title        String           @db.VarChar(200)
+  slug         String           @unique @db.VarChar(255)
+  category     String           @db.VarChar(50) // NUTRITION, WORKOUT, RECOVERY, MINDSET
+  summary      String?          @db.VarChar(500)
+  content      String           @db.Text
+  thumbnailUrl String?          @map("thumbnail_url") @db.VarChar(255)
+  authorId     String           @map("author_id") @db.Uuid
+  status       blog_status_enum @default(DRAFT)
+
+  // Các trường Soft-delete & Audit Trail theo BR-053 & BR-072
+  isDeleted    Boolean          @default(false) @map("is_deleted")
+  deletedAt    DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  deletedBy    String?          @map("deleted_by") @db.Uuid
+
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  author       Account          @relation("BlogAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  deleter      Account?         @relation("BlogDeleter", fields: [deletedBy], references: [id])
+
+  @@index([status, isDeleted], map: "idx_blogs_status")
+  @@map("blogs")
+}
+
 
 
