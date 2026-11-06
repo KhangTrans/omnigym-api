@@ -58,6 +58,7 @@ import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
 import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
 import { TrainerReviewQueryDto } from './dto/trainer-review-query.dto';
+import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
 
 @ApiTags('Trainers')
@@ -430,6 +431,53 @@ export class TrainersController {
   ): Promise<TrainerReviewsListResponseDto> {
     return this.trainersService.getMyReviews(userId, query);
   }
+
+  /**
+   * UC-46.1: View My Reviews Detail
+   * Primary Actor: Trainer
+   * Business Rules: BR-056
+   */
+  @Get('me/reviews/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên xem chi tiết một đánh giá (UC-46.1: View My Reviews Detail)',
+    description:
+      'Huấn luyện viên chọn đọc chi tiết một bài đánh giá từ học viên. Hệ thống hiển thị số điểm chấm cho từng tiêu chí (thái độ, chuyên môn, hiệu quả), bình luận chi tiết và thời gian buổi tập liên quan (BR-056).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của đánh giá (UUID)',
+    example: 'b1a2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết đánh giá thành công.',
+    type: TrainerReviewDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền xem đánh giá của HLV khác hoặc tài khoản bị khóa.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy thông tin đánh giá hoặc thông tin Huấn luyện viên.',
+  })
+  async getMyReviewDetail(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+  ): Promise<TrainerReviewDetailResponseDto> {
+    return this.trainersService.getMyReviewDetail(id, userId);
+  }
+
 
   /**
    * UC-46.3: Reply My Reviews
