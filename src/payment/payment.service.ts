@@ -65,6 +65,10 @@ import {
   RefundListItemDto,
   RefundStatsDto,
 } from './dto/refund-request-query.dto';
+import {
+  ReviewRefundRequestDto,
+  ReviewRefundAction,
+} from './dto/review-refund-request.dto';
 import { Role } from '../auth/enums/role.enum';
 
 @Injectable()
@@ -2857,5 +2861,59 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       totalPages: Math.ceil(total / limit) || 1,
       stats,
     };
+  }
+
+  /**
+   * UC-58.3: Quản lý thẩm định và xét duyệt sơ bộ đơn hoàn tiền (Review Refund Request)
+   */
+  async reviewRefundRequest(
+    managerId: string,
+    refundId: string,
+    dto: ReviewRefundRequestDto,
+  ): Promise<RefundDetailResponseDto> {
+    // 1. Kiểm tra sự tồn tại của đơn hoàn tiền
+    const refund = await this.prisma.refundRequest.findUnique({
+      where: { id: refundId },
+      include: {
+        customerPackage: {
+          include: {
+            packages: true,
+          },
+        },
+      },
+    });
+
+    if (!refund) {
+      throw new NotFoundException('Refund request not found.');
+    }
+
+    // 2. Chỉ cho phép xét duyệt các đơn đang ở trạng thái PENDING
+    if (refund.status !== RefundStatus.PENDING) {
+      throw new BadRequestException(
+        `Refund request has already been reviewed (current status: ${refund.status}).`,
+      );
+    }
+
+    // 3. Xử lý theo quyết định APPROVE hoặc REJECT
+    const isApproved = dto.action === ReviewRefundAction.APPROVE;
+    const nextStatus = isApproved ? RefundStatus.APPROVED : RefundStatus.REJECTED;
+
+    const updated = await this.prisma.refundRequest.update({
+      where: { id: refundId },
+      data: {
+        status: nextStatus,
+        managerId,
+        reviewedAt: new Date(),
+        managerNote: dto.managerNote?.trim() || null,
+        rejectionReason: !isApproved ? dto.rejectionReason?.trim() : null,
+      },
+    });
+
+    this.logger.log(
+      `[UC-58.3] Refund request ${refund.refundCode} reviewed by manager ${managerId} -> ${nextStatus}`,
+    );
+
+    // 4. Trả về chi tiết cập nhật đầy đủ thông qua getRefundRequestDetail
+    return this.getRefundRequestDetail(managerId, Role.MANAGER, refundId);
   }
 }

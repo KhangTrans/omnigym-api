@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Param,
   Query,
@@ -35,6 +36,7 @@ import {
   RefundRequestQueryDto,
   RefundListResponseDto,
 } from './dto/refund-request-query.dto';
+import { ReviewRefundRequestDto } from './dto/review-refund-request.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -239,6 +241,51 @@ export class PaymentController {
     @CurrentUser('role') userRole: string,
   ): Promise<RefundDetailResponseDto> {
     return await this.paymentService.getRefundRequestDetail(userId, userRole, id);
+  }
+
+  /**
+   * UC-58.3: Quản lý xét duyệt sơ bộ hoặc từ chối đơn hoàn tiền (Review Refund Request)
+   */
+  @Patch('refund-requests/:id/review')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Quản lý xét duyệt sơ bộ đơn hoàn tiền (UC-58.3: Review Refund Request)',
+    description:
+      'Cho phép Quản lý hoặc Admin chấp thuận sơ bộ (APPROVE chuyển sang trạng thái APPROVED chờ giải ngân) hoặc từ chối (REJECT chuyển sang trạng thái REJECTED kèm lý do chi tiết) đối với đơn hoàn tiền PENDING.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh đơn hoàn tiền (UUID)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xét duyệt đơn hoàn tiền thành công.',
+    type: RefundDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Đơn không ở trạng thái PENDING hoặc thiếu lý do từ chối khi REJECT.',
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền Quản lý để xét duyệt đơn hoàn tiền.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ đơn hoàn tiền.',
+  })
+  async reviewRefundRequest(
+    @Param('id') id: string,
+    @CurrentUser('sub') managerId: string,
+    @Body() dto: ReviewRefundRequestDto,
+  ): Promise<RefundDetailResponseDto> {
+    return await this.paymentService.reviewRefundRequest(managerId, id, dto);
   }
 
   /**
