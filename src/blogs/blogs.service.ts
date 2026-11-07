@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { blog_status_enum, Blog } from '@prisma/client';
+import { blog_status_enum, Blog, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateBlogDto } from './dto/create-blog.dto';
+import { BlogQueryDto } from './dto/blog-query.dto';
 import { Role } from '../auth/enums/role.enum';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
 
@@ -24,6 +25,117 @@ export class BlogsService {
       'omnigym/blogs',
     );
     return { url };
+  }
+
+  /**
+   * UC-51.1: View Blog List (Staff / Manager / Admin)
+   * Retrieves a paginated list of blog articles with optional keyword search,
+   * category, and status filters. Excludes soft-deleted articles (BR-053).
+   */
+  async getBlogList(query: BlogQueryDto) {
+    const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1;
+    const limit =
+      query.limit && Number(query.limit) > 0
+        ? Math.min(Number(query.limit), 50)
+        : 10;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.BlogWhereInput = {
+      isDeleted: false,
+    };
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.category) {
+      where.category = query.category.toUpperCase();
+    }
+
+    if (query.search && query.search.trim()) {
+      const searchTerm = query.search.trim();
+      where.OR = [
+        { title: { contains: searchTerm, mode: 'insensitive' } },
+        { summary: { contains: searchTerm, mode: 'insensitive' } },
+        {
+          author: {
+            staff: {
+              fullName: { contains: searchTerm, mode: 'insensitive' },
+            },
+          },
+        },
+        {
+          author: {
+            managers: {
+              fullName: { contains: searchTerm, mode: 'insensitive' },
+            },
+          },
+        },
+        {
+          author: {
+            system_admins: {
+              fullName: { contains: searchTerm, mode: 'insensitive' },
+            },
+          },
+        },
+        {
+          author: {
+            email: { contains: searchTerm, mode: 'insensitive' },
+          },
+        },
+      ];
+    }
+
+    const [blogs, total] = await Promise.all([
+      this.prisma.blog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          author: {
+            select: {
+              id: true,
+              email: true,
+              avatarUrl: true,
+              staff: { select: { fullName: true } },
+              managers: { select: { fullName: true } },
+              system_admins: { select: { fullName: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.blog.count({ where }),
+    ]);
+
+    const formattedBlogs = blogs.map((blog) => {
+      const authorFullName =
+        blog.author?.staff?.fullName ||
+        blog.author?.managers?.fullName ||
+        blog.author?.system_admins?.fullName ||
+        blog.author?.email ||
+        'OmniGym Editorial';
+
+      return {
+        ...blog,
+        author: blog.author
+          ? {
+              ...blog.author,
+              fullName: authorFullName,
+            }
+          : null,
+      };
+    });
+
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+    return {
+      data: formattedBlogs,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
   }
 
   /**
