@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum WorkoutGoalEnum {
@@ -48,14 +56,14 @@ export class SuggestPlanAiDto {
   @ApiPropertyOptional({
     description: 'Tần suất buổi tập trong một tuần',
     default: 4,
-    minimum: 2,
+    minimum: 1,
     maximum: 6,
     example: 4,
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'Weekly workout sessions must be an integer.' })
-  @Min(2, { message: 'Minimum 2 sessions/week.' })
+  @Min(1, { message: 'Minimum 1 session/week.' })
   @Max(6, { message: 'Maximum 6 sessions/week.' })
   daysPerWeek?: number;
 
@@ -75,6 +83,34 @@ export class SuggestPlanAiDto {
   @IsOptional()
   @IsString()
   customNotes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Cân nặng của học viên (kg). Nếu truyền, sẽ ưu tiên dùng số này thay vì số đo InBody cũ.',
+    example: 70.5,
+    minimum: 20,
+    maximum: 300,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Cân nặng phải là số (kg).' })
+  @Min(20, { message: 'Cân nặng tối thiểu là 20 kg.' })
+  @Max(300, { message: 'Cân nặng tối đa là 300 kg.' })
+  weightKg?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Chiều cao của học viên (cm). Nếu truyền, sẽ ưu tiên dùng số này thay vì số đo InBody cũ.',
+    example: 175,
+    minimum: 100,
+    maximum: 250,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Chiều cao phải là số (cm).' })
+  @Min(100, { message: 'Chiều cao tối thiểu là 100 cm.' })
+  @Max(250, { message: 'Chiều cao tối đa là 250 cm.' })
+  heightCm?: number;
 }
 
 export class SuggestedSetDto {
@@ -283,6 +319,12 @@ export class CustomerBiometricSummaryDto {
       'Mục tiêu Giảm Mỡ cần tối thiểu 8-12 tuần để kích hoạt chuyển hóa calo sâu và bảo toàn khối cơ.',
   })
   recommendedDurationReason?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tần suất buổi tập khuyến nghị trong tuần dựa theo lịch rảnh và số buổi gói PT',
+    example: 2,
+  })
+  recommendedDaysPerWeek?: number;
 }
 
 export class AiInsightsDto {
