@@ -69,6 +69,10 @@ import {
   ReviewRefundRequestDto,
   ReviewRefundAction,
 } from './dto/review-refund-request.dto';
+import {
+  ProcessRefundPaymentDto,
+  ProcessRefundAction,
+} from './dto/process-refund-payment.dto';
 import { Role } from '../auth/enums/role.enum';
 
 @Injectable()
@@ -2915,5 +2919,123 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
 
     // 4. Trả về chi tiết cập nhật đầy đủ thông qua getRefundRequestDetail
     return this.getRefundRequestDetail(managerId, Role.MANAGER, refundId);
+  }
+
+  /**
+   * UC-58.4: Ban giám đốc / Admin giải ngân chi trả hoặc từ chối hoàn tiền (Process Refund Payment)
+   * Sử dụng atomic multi-table transaction:
+   * - Cập nhật RefundRequest: PROCESSED hoặc REJECTED
+   * - Nếu giải ngân: Hủy hợp đồng gói tập customer_packages (CANCELLED)
+   * - Cập nhật trạng thái hóa đơn payment_transactions (REFUNDED)
+   */
+  async processRefundPayment(
+    adminId: string,
+    refundId: string,
+    dto: ProcessRefundPaymentDto,
+  ): Promise<RefundDetailResponseDto> {
+    // 1. Kiểm tra sự tồn tại của đơn hoàn tiền và lấy thông tin liên quan
+    const refund = await this.prisma.refundRequest.findUnique({
+      where: { id: refundId },
+      include: {
+        customerPackage: {
+          include: {
+            packages: true,
+            payment_transactions: {
+              where: { status: payment_status_enum.PAID },
+              orderBy: { payment_time: 'desc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!refund) {
+      throw new NotFoundException('Refund request not found.');
+    }
+
+    // 2. Cho phép Admin giải ngân khi đơn ở trạng thái APPROVED (do Quản lý duyệt trước) HOẶC PENDING (Admin trực tiếp xử lý duyệt chi luôn)
+    if (
+      refund.status !== RefundStatus.APPROVED &&
+      refund.status !== RefundStatus.PENDING
+    ) {
+      throw new BadRequestException(
+        `Only refund requests with PENDING or APPROVED status can be disbursed (current status: ${refund.status}).`,
+      );
+    }
+
+    const isProcess = dto.action === ProcessRefundAction.PROCESS;
+    const now = new Date();
+
+    if (isProcess) {
+      // 3A. Nhánh giải ngân thành công (PROCESS -> PROCESSED):
+      // Bắt buộc thực hiện trong atomic multi-table transaction
+      const bankRef = dto.bankRef?.trim();
+      const adminNote = dto.adminNote?.trim();
+
+      await this.prisma.$transaction(async (tx) => {
+        // 1. Cập nhật trạng thái đơn hoàn tiền sang PROCESSED
+        await tx.refundRequest.update({
+          where: { id: refundId },
+          data: {
+            status: RefundStatus.PROCESSED,
+            adminId,
+            bankRef,
+            processedAt: now,
+            managerId: refund.managerId || adminId,
+            reviewedAt: refund.reviewedAt || now,
+            managerNote: adminNote
+              ? `${refund.managerNote ? refund.managerNote + '\n' : ''}[Admin Note]: ${adminNote}`
+              : refund.managerNote,
+          },
+        });
+
+        // 2. Hủy hiệu lực hợp đồng gói tập của khách hàng (CANCELLED)
+        if (refund.cpkgId) {
+          await tx.customer_packages.update({
+            where: { cpkg_id: refund.cpkgId },
+            data: {
+              status: customer_package_status_enum.CANCELLED,
+            },
+          });
+        }
+
+        // 3. Đánh dấu hóa đơn giao dịch kế toán sang REFUNDED
+        const targetTx = refund.customerPackage?.payment_transactions?.[0];
+        if (targetTx) {
+          await tx.paymentTransaction.update({
+            where: { pay_id: targetTx.pay_id },
+            data: {
+              status: payment_status_enum.REFUNDED,
+              refund_reason: `Refund disbursed (${refund.refundCode}) - Ref: ${bankRef}`,
+            },
+          });
+        }
+      });
+
+      this.logger.log(
+        `[UC-58.4] Refund request ${refund.refundCode} disbursed successfully by admin ${adminId}. BankRef: ${bankRef}`,
+      );
+    } else {
+      // 3B. Nhánh Admin từ chối giải ngân (REJECT -> REJECTED):
+      const rejectionReason = dto.rejectionReason?.trim();
+      await this.prisma.refundRequest.update({
+        where: { id: refundId },
+        data: {
+          status: RefundStatus.REJECTED,
+          adminId,
+          processedAt: now,
+          managerId: refund.managerId || adminId,
+          reviewedAt: refund.reviewedAt || now,
+          rejectionReason,
+        },
+      });
+
+      this.logger.log(
+        `[UC-58.4] Refund payout for request ${refund.refundCode} rejected by admin ${adminId}. Reason: ${rejectionReason}`,
+      );
+    }
+
+    // 4. Trả về chi tiết cập nhật mới nhất
+    return this.getRefundRequestDetail(adminId, Role.SYSTEM_ADMIN, refundId);
   }
 }
