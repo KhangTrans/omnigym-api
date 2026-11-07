@@ -9,84 +9,92 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class CheckInStatisticsPage {
-    data: CheckInStatisticsResponseDto | null
-    loading: boolean
-    filters: CheckInFilterState
-    fetchStatistics(): Promise<void>
-    handleExportData(): void
+    − data: CheckInStatisticsResponseDto | null
+    − loading: boolean
+    − filters: CheckInFilterState
+    ﹢ fetchStatistics(): Promise<void>
+    ﹢ handleExportData(): void
 }
 
 class AdminDashboardPage {
-    todayCheckIns: TodayCheckInSummary
-    isCheckInLoading: boolean
-    fetchTodayCheckIns(): Promise<void>
+    − todayCheckIns: TodayCheckInSummary
+    − isCheckInLoading: boolean
+    ﹢ fetchTodayCheckIns(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class CheckInController <<Controller>> {
-    _checkInService: CheckInService
-    getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
-    getTodayOverview(): Promise<TodayOverviewResponseDto>
+    − _checkInService: CheckInService
+    ﹢ getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
+    ﹢ getTodayOverview(): Promise<TodayOverviewResponseDto>
 }
 
 ' --- SERVICES ---
 class CheckInService <<Service>> {
-    _prisma: PrismaService
-    getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
-    getTodayOverview(): Promise<TodayOverviewResponseDto>
+    − _prisma: PrismaService
+    ﹢ getCheckInStatistics(query: CheckInStatisticsQueryDto): Promise<CheckInStatisticsResponseDto>
+    ﹢ getTodayOverview(): Promise<TodayOverviewResponseDto>
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class CheckInRepository <<Repository>> {
-    _prisma: PrismaService
-    findCheckInRecordsInRange(start: Date, end: Date, method?: string): Promise<any[]>
-    countTodayUniqueMembers(todayStart: Date, todayEnd: Date): Promise<number>
+    − _prisma: PrismaService
+    ﹢ findCheckInRecordsInRange(start: Date, end: Date, method?: string): Promise<any[]>
+    ﹢ countTodayUniqueMembers(todayStart: Date, todayEnd: Date): Promise<number>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CheckInStatisticsQueryDto <<DTO>> {
-    timeRange?: CheckInTimeRangePreset
-    startDate?: string
-    endDate?: string
-    method?: string
+    ﹢ timeRange?: CheckInTimeRangePreset
+    ﹢ startDate?: string
+    ﹢ endDate?: string
+    ﹢ method?: string
 }
 
 class CheckInStatisticsResponseDto <<DTO>> {
-    timeRangeInfo: CheckInTimeRangeInfoDto
-    summary: CheckInSummaryDto
-    hourlyDistribution: HourlyDistributionItemDto[]
-    dailyTrend: DailyCheckInTrendDto[]
-    peakHour: PeakHourDto
+    ﹢ timeRangeInfo: CheckInTimeRangeInfoDto
+    ﹢ summary: CheckInSummaryDto
+    ﹢ hourlyDistribution: HourlyDistributionItemDto[]
+    ﹢ dailyTrend: DailyCheckInTrendDto[]
+    ﹢ peakHour: PeakHourDto
+}
+
+class CheckInTimeRangeInfoDto <<DTO>> {
+    ﹢ timeRange: string
+    ﹢ startDate: string
+    ﹢ endDate: string
+    ﹢ previousStartDate: string
+    ﹢ previousEndDate: string
 }
 
 class CheckInSummaryDto <<DTO>> {
-    totalCheckIns: number
-    uniqueMembers: number
-    growthRate: number | null
-    averageDailyCheckIns: number
-    peakHourLabel: string
+    ﹢ totalCheckIns: number
+    ﹢ uniqueMembers: number
+    ﹢ growthRate: number | null
+    ﹢ averageDailyCheckIns: number
+    ﹢ peakHourLabel: string
 }
 
 class HourlyDistributionItemDto <<DTO>> {
-    hour: number
-    formattedHour: string
-    checkInCount: number
-    percentage: number
-    densityLevel: string
+    ﹢ hour: number
+    ﹢ formattedHour: string
+    ﹢ checkInCount: number
+    ﹢ percentage: number
+    ﹢ densityLevel: string
 }
 
 class DailyCheckInTrendDto <<DTO>> {
-    date: string
-    label: string
-    checkInCount: number
-    uniqueMembers: number
+    ﹢ date: string
+    ﹢ label: string
+    ﹢ checkInCount: number
+    ﹢ uniqueMembers: number
 }
 
 class PeakHourDto <<DTO>> {
-    hour: number
-    formattedHour: string
-    checkInCount: number
-    recommendation: string
+    ﹢ hour: number
+    ﹢ formattedHour: string
+    ﹢ checkInCount: number
+    ﹢ recommendation: string
 }
 
 ' --- RELATIONSHIPS ---
@@ -98,6 +106,7 @@ CheckInService --> CheckInRepository : queries via Prisma
 CheckInController ..> CheckInStatisticsQueryDto : validates query
 CheckInController ..> CheckInStatisticsResponseDto : returns
 CheckInService ..> CheckInStatisticsResponseDto : builds & maps
+CheckInStatisticsResponseDto *-- CheckInTimeRangeInfoDto
 CheckInStatisticsResponseDto *-- CheckInSummaryDto
 CheckInStatisticsResponseDto *-- HourlyDistributionItemDto
 CheckInStatisticsResponseDto *-- DailyCheckInTrendDto
