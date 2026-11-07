@@ -1,0 +1,96 @@
+@startuml uc_51_2_sequence
+title UC-51.2: Create Blog Post
+
+actor "Staff / Manager" as User
+participant "BlogCreateForm" as Boundary
+participant "BlogsController" as Controller
+participant "CreateBlogDto" as DTO
+participant "BlogsService" as Service
+database "Database" as DB
+
+User -> Boundary : 1. Fill Article Information & Click Action Button
+activate User
+activate Boundary
+
+opt [User Chooses to Upload Image from Device]
+    User -> Boundary : 1.a. Select image file (.jpg, .png, .webp)
+    Boundary -> Controller : 1.b. POST /api/blogs/upload-thumbnail (Base64 file)
+    activate Controller
+    Controller -> Service : 1.c. uploadThumbnail(fileData)
+    activate Service
+    Service -> Service : Upload to Cloudinary CDN
+    Service --> Controller : 1.d. Return { url }
+    deactivate Service
+    Controller --> Boundary : 1.e. Return 200 OK ({ url })
+    deactivate Controller
+    Boundary -> Boundary : 1.f. Update thumbnailUrl & display preview
+end
+
+Boundary -> Boundary : 1.1. validateBlogForm(data)
+activate Boundary
+deactivate Boundary
+
+opt [Client Validation Failed]
+    Boundary --> User : 1.2. Show inline validation errors
+end
+
+Boundary -> Controller : 2. POST /api/blogs (CreateBlogDto)
+activate Controller
+
+Controller -> DTO : 3. new CreateBlogDto(data)
+activate DTO
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.2. Return 400 Bad Request
+    Boundary --> User : 4.3. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. createBlog(CreateBlogDto, user)
+activate Service
+
+Service -> Service : 7. determineBlogStatus(requestedStatus, user)
+activate Service
+opt [Staff Role & Requested Status == PUBLISHED (BR-052)]
+    Service -> Service : Override status to PENDING_REVIEW
+end
+deactivate Service
+
+Service -> Service : 8. generateUniqueSlug(title)
+activate Service
+Service -> DB : 9. Check if candidate slug exists (SELECT)
+activate DB
+DB --> Service : 10. Return Result
+deactivate DB
+
+alt [Slug Collision Detected]
+    Service -> Service : Append numeric suffix (slug-2, slug-3...)
+end
+deactivate Service
+
+Service -> Service : 11. sanitizeContent(content, summary) (XSS Prevention)
+activate Service
+deactivate Service
+
+Service -> DB : 12. Execute INSERT blog record into blogs table
+activate DB
+DB --> Service : 13. Return Created Blog Record
+deactivate DB
+
+Service --> Controller : 14. Return Created Blog Entity
+deactivate Service
+
+Controller --> Boundary : 15. Return 201 Created (Blog Entity)
+deactivate Controller
+
+Boundary --> User : 16. Display Green Toast "Blog created successfully!" & Redirect
+deactivate Boundary
+deactivate User
+
+@enduml

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -121,21 +122,50 @@ export class TrainerAiPlanService {
       age = Math.max(15, new Date().getFullYear() - birthYear);
     }
 
-    const weightKg = latestMetric?.weightKg
-      ? Number(latestMetric.weightKg)
-      : customer.gender === 'MALE'
-        ? 72.0
-        : 55.0;
+    // Trích xuất số đo từ bài khảo sát sức khỏe (nếu có)
+    let assessmentWeight: number | undefined = undefined;
+    let assessmentHeight: number | undefined = undefined;
+    if (customer.health_notes) {
+      try {
+        const parsed = JSON.parse(customer.health_notes);
+        if (parsed?.bodyMetrics?.weightKg) {
+          assessmentWeight = Number(parsed.bodyMetrics.weightKg);
+        }
+        if (parsed?.bodyMetrics?.heightCm) {
+          assessmentHeight = Number(parsed.bodyMetrics.heightCm);
+        }
+      } catch {
+        // Bỏ qua nếu health_notes không phải JSON
+      }
+    }
 
-    const heightCm = latestMetric?.heightCm
-      ? Number(latestMetric.heightCm)
-      : customer.gender === 'MALE'
-        ? 172.0
-        : 160.0;
+    // Xác định cân nặng & chiều cao thực tế:
+    // Ưu tiên 1: Giá trị HLV nhập trực tiếp trên biểu mẫu AI Plan (dto.weightKg / dto.heightCm)
+    // Ưu tiên 2: Số đo từ máy đo InBody mới nhất (latestMetric)
+    // Ưu tiên 3: Số đo tự khai trong bài khảo sát sức khỏe ban đầu
+    const rawWeight =
+      dto.weightKg !== undefined && dto.weightKg !== null
+        ? Number(dto.weightKg)
+        : latestMetric?.weightKg
+          ? Number(latestMetric.weightKg)
+          : assessmentWeight;
 
-    const bmi = latestMetric?.bmi
-      ? Number(latestMetric.bmi)
-      : Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1));
+    const rawHeight =
+      dto.heightCm !== undefined && dto.heightCm !== null
+        ? Number(dto.heightCm)
+        : latestMetric?.heightCm
+          ? Number(latestMetric.heightCm)
+          : assessmentHeight;
+
+    if (!rawWeight || !rawHeight || rawWeight <= 0 || rawHeight <= 0) {
+      throw new BadRequestException(
+        'Học viên chưa có số đo thể trạng (chiều cao, cân nặng). Vui lòng nhập chiều cao và cân nặng trên biểu mẫu hoặc cập nhật chỉ số InBody cho học viên trước khi tạo giáo án.',
+      );
+    }
+
+    const weightKg = Number(rawWeight);
+    const heightCm = Number(rawHeight);
+    const bmi = Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1));
 
     const bodyFatPercentage = latestMetric?.body_fat_percentage
       ? Number(latestMetric.body_fat_percentage)
@@ -162,12 +192,41 @@ export class TrainerAiPlanService {
     });
 
     // Trích xuất mục tiêu rèn luyện và tiền sử từ khảo sát thể trạng học viên
-    const extractedGoalInfo = this.extractCustomerGoal(customer);
+    const extractedGoalInfo = this.extractCustomerGoal(customer, bmi);
     const goal =
       dto.goal || extractedGoalInfo.customerGoal || WorkoutGoalEnum.FAT_LOSS;
 
     // Trích xuất gói tập học viên đã mua và đề xuất thời lượng tối ưu
     const packageInfo = this.extractPackageAndDuration(customer, goal);
+
+    // Thời lượng rèn luyện: Ưu tiên HLV chỉ định -> theo gói khách mua -> theo đề xuất khoa học
+    const durationWeeks =
+      dto.durationWeeks ||
+      (packageInfo.activePackage
+        ? packageInfo.packageDurationWeeks
+        : packageInfo.recommendedDurationWeeks);
+
+    // Tần suất rèn luyện: Ưu tiên HLV chỉ định -> tính toán theo số ngày rảnh và số buổi còn lại của gói PT
+    let calculatedDaysPerWeek = 3;
+    const availableCount = customerAvailableDays.length;
+    const activePkg = packageInfo.activePackage;
+
+    if (activePkg && activePkg.remainingSessions && activePkg.remainingSessions > 0) {
+      // Giới hạn tần suất tuần không vượt quá số buổi trung bình/tuần của gói
+      const maxSessionsPerWeek = Math.max(
+        1,
+        Math.ceil(activePkg.remainingSessions / durationWeeks),
+      );
+      if (availableCount > 0) {
+        calculatedDaysPerWeek = Math.min(availableCount, maxSessionsPerWeek);
+      } else {
+        calculatedDaysPerWeek = Math.min(3, maxSessionsPerWeek);
+      }
+    } else if (availableCount > 0) {
+      calculatedDaysPerWeek = Math.min(Math.max(availableCount, 2), 6);
+    }
+
+    const daysPerWeek = dto.daysPerWeek || calculatedDaysPerWeek;
 
     const biometricSummary: CustomerBiometricSummaryDto = {
       customerId: customer.id,
@@ -188,6 +247,7 @@ export class TrainerAiPlanService {
       activePackage: packageInfo.activePackage,
       recommendedDurationWeeks: packageInfo.recommendedDurationWeeks,
       recommendedDurationReason: packageInfo.recommendedDurationReason,
+      recommendedDaysPerWeek: calculatedDaysPerWeek,
     };
 
     // 3. Phân tích chấn thương và các vùng nguy cơ (Injury & Safety Guard)
@@ -246,20 +306,6 @@ export class TrainerAiPlanService {
     const availableExercises = await this.prisma.exercise.findMany({
       take: 200,
     });
-
-    // Thời lượng rèn luyện: Ưu tiên HLV chỉ định -> theo gói khách mua -> theo đề xuất khoa học
-    const durationWeeks =
-      dto.durationWeeks ||
-      (packageInfo.activePackage
-        ? packageInfo.packageDurationWeeks
-        : packageInfo.recommendedDurationWeeks);
-
-    // Tần suất rèn luyện: Ưu tiên HLV chỉ định -> theo số ngày rảnh của khách hàng (2-6 buổi)
-    const daysPerWeek =
-      dto.daysPerWeek ||
-      (customerAvailableDays.length > 0
-        ? Math.min(Math.max(customerAvailableDays.length, 2), 6)
-        : 3);
 
     const goalNameVi: Record<string, string> = {
       FAT_LOSS: 'Giảm Mỡ & Săn Chắc',
@@ -325,6 +371,11 @@ ${extractedGoalInfo.rawGoalText ? `- Mục tiêu nguyên bản học viên tự 
 ${extractedGoalInfo.targetWeightKg ? `- Cân nặng mục tiêu học viên muốn đạt: ${extractedGoalInfo.targetWeightKg} kg` : ''}
 - Thời lượng lộ trình: ${durationWeeks} tuần
 - Tần suất: ${daysPerWeek} buổi / tuần
+${
+  packageInfo.activePackage && packageInfo.activePackage.remainingSessions > 0
+    ? `- Gói tập PT hiện tại của học viên: "${packageInfo.activePackage.packageName}" (${packageInfo.activePackage.remainingSessions} buổi còn lại / thời hạn ${durationWeeks} tuần). Hãy thiết kế chính xác ${daysPerWeek} buổi tập/tuần tương ứng, để khi áp dụng lộ trình học viên sẽ hoàn thành vừa vặn số buổi trong gói PT!`
+    : ''
+}
 - Vùng ưu tiên: ${dto.focusMuscleGroup || 'Cân đối toàn diện'}
 - Ghi chú riêng từ Huấn luyện viên: "${dto.customNotes || 'Không có'}"
 
@@ -442,7 +493,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         }
         targetDays.sort((a, b) => a - b);
       } else {
-        if (daysPerWeek === 2) targetDays.push(2, 5);
+        if (daysPerWeek === 1) targetDays.push(2);
+        else if (daysPerWeek === 2) targetDays.push(2, 5);
         else if (daysPerWeek === 3) targetDays.push(2, 4, 6);
         else if (daysPerWeek === 4) targetDays.push(2, 3, 5, 6);
         else if (daysPerWeek === 5) targetDays.push(2, 3, 4, 5, 6);
@@ -862,14 +914,35 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       }
       targetDays.sort((a, b) => a - b);
     } else {
-      if (daysPerWeek === 2) targetDays.push(2, 5);
+      if (daysPerWeek === 1) targetDays.push(2);
+      else if (daysPerWeek === 2) targetDays.push(2, 5);
       else if (daysPerWeek === 3) targetDays.push(2, 4, 6);
       else if (daysPerWeek === 4) targetDays.push(2, 3, 5, 6);
       else if (daysPerWeek === 5) targetDays.push(2, 3, 4, 5, 6);
       else targetDays.push(2, 3, 4, 5, 6, 7);
     }
 
-    if (daysPerWeek === 2) {
+    if (daysPerWeek === 1) {
+      const d1 = targetDays[0] || 2;
+      schedule.push({
+        dayOfWeek: d1,
+        dayTitle: `${DAY_LABELS[d1] || 'Monday'} (Session 1): Full Body Comprehensive`,
+        exercises: this.buildDayExercises(
+          [
+            chestExercises[0],
+            backExercises[0],
+            legExercises[0],
+            shoulderExercises[0],
+            coreExercises[0],
+          ],
+          targetSets,
+          targetReps,
+          restSeconds,
+          baseCompoundWeight,
+          restrictedMuscleGroups,
+        ),
+      });
+    } else if (daysPerWeek === 2) {
       const d1 = targetDays[0] || 2;
       const d2 = targetDays[1] || 5;
       schedule.push({
@@ -1111,21 +1184,37 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       age = Math.max(15, new Date().getFullYear() - birthYear);
     }
 
+    // Trích xuất số đo từ bài khảo sát sức khỏe (nếu có)
+    let assessmentWeight: number | undefined = undefined;
+    let assessmentHeight: number | undefined = undefined;
+    if (customer.health_notes) {
+      try {
+        const parsed = JSON.parse(customer.health_notes);
+        if (parsed?.bodyMetrics?.weightKg) {
+          assessmentWeight = Number(parsed.bodyMetrics.weightKg);
+        }
+        if (parsed?.bodyMetrics?.heightCm) {
+          assessmentHeight = Number(parsed.bodyMetrics.heightCm);
+        }
+      } catch {
+        // Bỏ qua nếu health_notes không phải JSON
+      }
+    }
+
     const weightKg = latestMetric?.weightKg
       ? Number(latestMetric.weightKg)
-      : customer.gender === 'MALE'
-        ? 72.0
-        : 55.0;
+      : assessmentWeight;
 
     const heightCm = latestMetric?.heightCm
       ? Number(latestMetric.heightCm)
-      : customer.gender === 'MALE'
-        ? 172.0
-        : 160.0;
+      : assessmentHeight;
 
-    const bmi = latestMetric?.bmi
-      ? Number(latestMetric.bmi)
-      : Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1));
+    const bmi =
+      latestMetric?.bmi
+        ? Number(latestMetric.bmi)
+        : weightKg && heightCm
+          ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1))
+          : undefined;
 
     const activeAvailabilities = customer.customerAvailabilities || [];
     const customerAvailableDays = Array.from(
@@ -1146,11 +1235,31 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       };
     });
 
-    const goalInfo = this.extractCustomerGoal(customer);
+    const goalInfo = this.extractCustomerGoal(customer, bmi);
     const packageInfo = this.extractPackageAndDuration(
       customer,
       goalInfo.customerGoal,
     );
+
+    let recommendedDaysPerWeek = 3;
+    const availableCount = customerAvailableDays.length;
+    const pkg = packageInfo.activePackage;
+    const effectiveDurationWeeks =
+      pkg?.packageWeeks || packageInfo.recommendedDurationWeeks || 4;
+
+    if (pkg && pkg.remainingSessions && pkg.remainingSessions > 0) {
+      const maxSessionsPerWeek = Math.max(
+        1,
+        Math.ceil(pkg.remainingSessions / effectiveDurationWeeks),
+      );
+      if (availableCount > 0) {
+        recommendedDaysPerWeek = Math.min(availableCount, maxSessionsPerWeek);
+      } else {
+        recommendedDaysPerWeek = Math.min(3, maxSessionsPerWeek);
+      }
+    } else if (availableCount > 0) {
+      recommendedDaysPerWeek = Math.min(Math.max(availableCount, 2), 6);
+    }
 
     return {
       customerId: customer.id,
@@ -1173,6 +1282,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       activePackage: packageInfo.activePackage,
       recommendedDurationWeeks: packageInfo.recommendedDurationWeeks,
       recommendedDurationReason: packageInfo.recommendedDurationReason,
+      recommendedDaysPerWeek,
     };
   }
 
@@ -1268,7 +1378,10 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
   /**
    * Helper trích xuất mục tiêu rèn luyện và tiền sử từ khảo sát thể trạng học viên
    */
-  private extractCustomerGoal(customer: any): {
+  private extractCustomerGoal(
+    customer: any,
+    currentBmi?: number,
+  ): {
     customerGoal: WorkoutGoalEnum;
     customerGoalLabel: string;
     rawGoalText?: string;
@@ -1333,14 +1446,22 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       goal = WorkoutGoalEnum.GENERAL_FITNESS;
     } else {
       // Nếu chưa có khảo sát, suy luận thông minh theo BMI
-      const latestMetric = customer.bodyMetrics?.[0];
-      const bmi = latestMetric?.bmi ? Number(latestMetric.bmi) : 24;
-      if (bmi >= 25.0) {
-        goal = WorkoutGoalEnum.FAT_LOSS;
-      } else if (bmi < 19.0) {
-        goal = WorkoutGoalEnum.MUSCLE_GAIN;
+      const calculatedBmi =
+        currentBmi ??
+        (customer.bodyMetrics?.[0]?.bmi
+          ? Number(customer.bodyMetrics[0].bmi)
+          : undefined);
+
+      if (calculatedBmi !== undefined) {
+        if (calculatedBmi >= 25.0) {
+          goal = WorkoutGoalEnum.FAT_LOSS;
+        } else if (calculatedBmi < 19.0) {
+          goal = WorkoutGoalEnum.MUSCLE_GAIN;
+        } else {
+          goal = WorkoutGoalEnum.FAT_LOSS;
+        }
       } else {
-        goal = WorkoutGoalEnum.FAT_LOSS;
+        goal = WorkoutGoalEnum.GENERAL_FITNESS;
       }
     }
 

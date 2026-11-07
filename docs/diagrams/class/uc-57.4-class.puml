@@ -9,69 +9,75 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TopTrainersPodium {
-    topTrainers: TopTrainerItemDto[]
-    isLoading: boolean
-    renderPodiumCard(trainer: TopTrainerItemDto, place: number): ReactNode
+    ﹢ topTrainers: TopTrainerItemDto[]
+    ﹢ isLoading: boolean
+    ﹢ renderPodiumCard(trainer: TopTrainerItemDto, place: number): ReactNode
 }
 
 class AdminDashboardPage {
-    topTrainers: TopTrainerItemDto[]
-    isTopTrainersLoading: boolean
-    fetchTopTrainers(): Promise<void>
+    − topTrainers: TopTrainerItemDto[]
+    − isTopTrainersLoading: boolean
+    ﹢ fetchTopTrainers(): Promise<void>
 }
 
 class AdminTrainersPage {
-    activeTab: string
-    fetchTopTrainersRanking(): Promise<void>
+    − activeTab: string
+    ﹢ fetchTopTrainersRanking(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    _trainersService: TrainersService
-    getTopTrainers(query: TopTrainersQueryDto): Promise<TopTrainersResponseDto>
+    − _trainersService: TrainersService
+    ﹢ getTopTrainers(query: TopTrainersQueryDto): Promise<TopTrainersResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    _prisma: PrismaService
-    getTopTrainers(query: TopTrainersQueryDto): Promise<TopTrainersResponseDto>
+    − _prisma: PrismaService
+    ﹢ getTopTrainers(query: TopTrainersQueryDto): Promise<TopTrainersResponseDto>
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class TrainerRepository <<Repository>> {
-    _prisma: PrismaService
-    findActiveTrainers(): Promise<any[]>
-    findCompletedBookingsByTrainer(trainerId: string, start: Date, end: Date): Promise<any[]>
-    sumPtPackageRevenueByTrainer(trainerId: string, start: Date, end: Date): Promise<number>
-    getTrainerAverageRating(trainerId: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findActiveTrainers(): Promise<any[]>
+    ﹢ findCompletedBookingsByTrainer(trainerId: string, start: Date, end: Date): Promise<any[]>
+    ﹢ sumPtPackageRevenueByTrainer(trainerId: string, start: Date, end: Date): Promise<number>
+    ﹢ getTrainerAverageRating(trainerId: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class TopTrainersQueryDto <<DTO>> {
-    timeRange?: TimeRangePreset
-    limit?: number
-    specialization?: string
+    ﹢ timeRange?: TimeRangePreset
+    ﹢ limit?: number
+    ﹢ specialization?: string
 }
 
 class TopTrainersResponseDto <<DTO>> {
-    rankings: TopTrainerItemDto[]
-    timeRangeInfo: TopTrainersTimeRangeInfoDto
-    totalActiveTrainers: number
+    ﹢ rankings: TopTrainerItemDto[]
+    ﹢ timeRangeInfo: TopTrainersTimeRangeInfoDto
+    ﹢ totalActiveTrainers: number
+}
+
+class TopTrainersTimeRangeInfoDto <<DTO>> {
+    ﹢ timeRange: string
+    ﹢ startDate: string
+    ﹢ endDate: string
 }
 
 class TopTrainerItemDto <<DTO>> {
-    rank: number
-    id: string
-    fullName: string
-    avatarUrl: string | null
-    specialization: string
-    trainerTier: string
-    performanceScore: number
-    completedTeachingHours: number
-    completedSessionsCount: number
-    ptRevenue: number
-    averageRating: number
-    totalReviewsCount: number
+    ﹢ rank: number
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ avatarUrl: string | null
+    ﹢ specialization: string
+    ﹢ trainerTier: string
+    ﹢ performanceScore: number
+    ﹢ completedTeachingHours: number
+    ﹢ completedSessionsCount: number
+    ﹢ ptRevenue: number
+    ﹢ averageRating: number
+    ﹢ totalReviewsCount: number
 }
 
 ' --- RELATIONSHIPS ---
@@ -84,6 +90,7 @@ TrainersService --> TrainerRepository : queries via Prisma
 TrainersController ..> TopTrainersQueryDto : validates query
 TrainersController ..> TopTrainersResponseDto : returns
 TrainersService ..> TopTrainersResponseDto : builds & maps
+TopTrainersResponseDto *-- TopTrainersTimeRangeInfoDto
 TopTrainersResponseDto *-- TopTrainerItemDto
 
 @enduml

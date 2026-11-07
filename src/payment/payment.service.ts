@@ -2646,11 +2646,18 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const refund = await this.prisma.refundRequest.findUnique({
       where: { id: refundId },
       include: {
+        customer: {
+          include: {
+            accounts: {
+              select: { email: true, phone: true },
+            },
+          },
+        },
         customerPackage: {
           include: {
             packages: true,
             payment_transactions: {
-              orderBy: { payment_time: "desc" },
+              orderBy: { payment_time: 'desc' },
               take: 1,
             },
             workout_sessions: {
@@ -2662,47 +2669,62 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (!refund) {
-      throw new NotFoundException("Refund request not found.");
+      throw new NotFoundException('Refund request not found.');
     }
 
     // Bảo mật phân quyền: Khách hàng chỉ được xem đơn hoàn tiền của chính mình (chống IDOR)
     const isManagerOrAdmin =
       userRole === Role.MANAGER ||
       userRole === Role.SYSTEM_ADMIN ||
-      userRole === "ADMIN";
+      userRole === 'ADMIN';
 
     if (!isManagerOrAdmin && refund.customerId !== userId) {
       throw new ForbiddenException(
-        "You are not authorized to view this refund request.",
+        'You are not authorized to view this refund request.',
       );
     }
 
+    // 1. Đối soát điều kiện hoàn tiền (Audit Checklist: BR-063 & BR-064)
+    const cpkg = refund.customerPackage;
+    const latestTx = cpkg?.payment_transactions?.[0];
+    const purchaseDate = latestTx?.payment_time
+      ? new Date(latestTx.payment_time)
+      : cpkg?.start_date
+        ? new Date(cpkg.start_date)
+        : null;
+    const now = new Date();
+    const diffDays = purchaseDate
+      ? Math.max(0, (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24))
+      : 0;
+    const daysSincePurchase = Math.floor(diffDays);
+
+    const isPT = cpkg?.packages?.type === package_type_enum.PT;
+    const totalSessions = cpkg?.total_sessions || 0;
+    const remainingSessions = cpkg?.remaining_sessions || 0;
+    const usedSessions = isPT ? Math.max(0, totalSessions - remainingSessions) : 0;
+    const workoutSessionsCount = cpkg?.workout_sessions?.length || 0;
+
+    const isWithin30Days = diffDays <= 30;
+    const isUnused = isPT ? usedSessions === 0 : workoutSessionsCount === 0;
+    const isAuditPassed = isWithin30Days && isUnused;
+
     // Tính toán cờ isResubmittable (True nếu bị REJECTED, trong hạn 30 ngày từ ngày thanh toán và chưa từng dùng buổi nào)
     let isResubmittable = false;
-    if (refund.status === RefundStatus.REJECTED && refund.customerPackage) {
-      const cpkg = refund.customerPackage;
-      const latestTx = cpkg.payment_transactions[0];
-      const purchaseDate = new Date(latestTx?.payment_time || cpkg.start_date);
-      const now = new Date();
-      const diffDays =
-        (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24);
-
-      const isUnused =
-        cpkg.packages.type === package_type_enum.PT
-          ? (cpkg.total_sessions || 0) === (cpkg.remaining_sessions || 0)
-          : cpkg.workout_sessions.length === 0;
-
-      if (diffDays <= 30 && isUnused) {
-        isResubmittable = true;
-      }
+    if (refund.status === RefundStatus.REJECTED && isAuditPassed) {
+      isResubmittable = true;
     }
 
     return {
       id: refund.id,
       refundCode: refund.refundCode,
       cpkgId: refund.cpkgId,
-      packageName: refund.customerPackage?.packages?.name || "Package",
-      packageType: refund.customerPackage?.packages?.type || "MEMBERSHIP",
+      customerId: refund.customerId,
+      customerName: refund.customer?.fullName || 'Hội viên',
+      customerCode: refund.customer?.customerCode || 'CUS-0000',
+      customerPhone: refund.customer?.accounts?.phone || null,
+      customerEmail: refund.customer?.accounts?.email || null,
+      packageName: refund.customerPackage?.packages?.name || 'Package',
+      packageType: refund.customerPackage?.packages?.type || 'MEMBERSHIP',
       originalAmount: Number(refund.originalAmount),
       adminFeeAmount: Number(refund.adminFeeAmount),
       refundAmount: Number(refund.refundAmount),
@@ -2719,6 +2741,14 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       processedAt: refund.processedAt,
       createdAt: refund.createdAt,
       isResubmittable,
+      purchaseDate,
+      daysSincePurchase,
+      usedSessions,
+      totalSessions,
+      workoutSessionsCount,
+      isWithin30Days,
+      isUnused,
+      isAuditPassed,
     };
   }
 

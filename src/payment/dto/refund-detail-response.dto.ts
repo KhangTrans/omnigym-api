@@ -11,6 +11,21 @@ export class RefundDetailResponseDto {
   @ApiProperty({ description: 'Associated customer package ID' })
   cpkgId: string;
 
+  @ApiProperty({ description: 'Customer ID' })
+  customerId: string;
+
+  @ApiProperty({ description: 'Customer full name', example: 'Nguyen Van A' })
+  customerName: string;
+
+  @ApiProperty({ description: 'Customer member code', example: 'CUS-2401-0001' })
+  customerCode: string;
+
+  @ApiPropertyOptional({ description: 'Customer contact phone number', example: '0912345678' })
+  customerPhone: string | null;
+
+  @ApiPropertyOptional({ description: 'Customer account email', example: 'member@gmail.com' })
+  customerEmail: string | null;
+
   @ApiProperty({ description: 'Package name' })
   packageName: string;
 
@@ -64,4 +79,29 @@ export class RefundDetailResponseDto {
 
   @ApiProperty({ description: 'Flag whether customer is eligible to resubmit (if rejected and within 30 days)' })
   isResubmittable: boolean;
+
+  // --- Audit & Eligibility Verification Fields (BR-063 & BR-064) ---
+  @ApiPropertyOptional({ description: 'Original purchase date of package' })
+  purchaseDate: Date | null;
+
+  @ApiProperty({ description: 'Number of calendar days elapsed since original purchase' })
+  daysSincePurchase: number;
+
+  @ApiProperty({ description: 'Number of used PT sessions' })
+  usedSessions: number;
+
+  @ApiProperty({ description: 'Total PT sessions in package' })
+  totalSessions: number;
+
+  @ApiProperty({ description: 'Number of gym check-in visits' })
+  workoutSessionsCount: number;
+
+  @ApiProperty({ description: 'Flag whether request is within 30 days (BR-063)' })
+  isWithin30Days: boolean;
+
+  @ApiProperty({ description: 'Flag whether package is completely unused' })
+  isUnused: boolean;
+
+  @ApiProperty({ description: 'Flag whether audit checklist passed all conditions' })
+  isAuditPassed: boolean;
 }

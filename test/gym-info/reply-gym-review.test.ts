@@ -93,7 +93,7 @@ describe('UC-52.3: Reply Gym Review (GymInfoService)', () => {
     expect(result.data.id).toBe(mockReviewId);
     expect(result.data.replyComment).toBe(dto.replyComment);
     expect(result.data.repliedByName).toBe('OmniGym Customer Support Staff');
-    expect(result.data.status).toBe('Đã phản hồi');
+    expect(result.data.status).toBe('Replied');
   });
 
   it('[REPLY_GYM_REV_UTCID02] should throw NotFoundException when the gym review does not exist (EX-01)', async () => {
