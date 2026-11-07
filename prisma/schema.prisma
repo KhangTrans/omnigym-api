@@ -297,11 +297,7 @@ model Exercise {
   videoUrl             String?                @map("video_url") @db.VarChar(255)
   instruction          String?
   isCustom             Boolean                @default(false) @map("is_custom")
-<<<<<<< HEAD
   is_deleted           Boolean?               @default(false)
-=======
-  isDeleted            Boolean                @default(false) @map("is_deleted")
->>>>>>> a36f061c6514c21e009be0b78017964c3d7e8be7
   acc_id               String?                @db.Uuid
   accounts             Account?               @relation(fields: [acc_id], references: [id], onUpdate: NoAction)
   workout_plan_details workout_plan_details[]
@@ -791,7 +787,7 @@ model RefundRequest {
   @@index([cpkgId], map: "idx_refund_requests_cpkg_id")
   @@index([status], map: "idx_refund_requests_status")
   @@map("refund_requests")
-
+}
 enum blog_status_enum {
   DRAFT
   PENDING_REVIEW
@@ -824,6 +820,3 @@ model Blog {
   @@index([status, isDeleted], map: "idx_blogs_status")
   @@map("blogs")
 }
-
-
-
