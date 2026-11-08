@@ -1,0 +1,60 @@
+@startuml uc_58_2_sequence
+title UC-58.2: View Refund Request Detail (Manager)
+
+actor "Manager" as Manager
+participant "RefundsTab" as Boundary
+participant "RefundDetailModal" as Modal
+participant "PaymentController" as Controller
+participant "PaymentService" as Service
+participant "PrismaService" as Prisma
+database "Database" as DB
+
+Manager -> Boundary : 1. Click "Review" or "Details" button on refund row
+activate Manager
+activate Boundary
+
+Boundary -> Modal : 2. Open refund detail modal (refundId)
+activate Modal
+
+Modal -> Controller : 3. GET /api/payments/refund-requests/:id
+activate Controller
+
+Controller -> Service : 4. getRefundRequestDetail(userId, userRole, id)
+activate Service
+
+Service -> Prisma : 5. findUnique(id: refundId) with customer, package, transactions, sessions
+activate Prisma
+Prisma -> DB : 6. SELECT * FROM refund_requests WHERE refund_id = :id
+activate DB
+DB --> Prisma : 7. Return Result
+deactivate DB
+Prisma --> Service : 8. Return Refund Dossier with Relations
+deactivate Prisma
+
+alt [Refund Record Not Found]
+    Service --> Controller : 8.1. Throw NotFoundException("Refund request not found.")
+    Controller --> Modal : 8.2. Return 404 Not Found
+    Modal --> Manager : 8.3. Display error alert
+else [Successful Retrieval]
+    Service -> Service : 9. Calculate Audit Checklist (daysSincePurchase <= 30, usedSessions === 0, isAuditPassed)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 10. Return RefundDetailResponseDto
+    deactivate Service
+
+    Controller --> Modal : 11. Return 200 OK (RefundDetailResponseDto)
+    deactivate Controller
+
+    Modal --> Manager : 12. Display complete refund audit dossier\n(Checklist, Member, Package, 15% Settlement, Bank Account, Evidence)
+
+    opt [Manager Clicks Evidence Thumbnail]
+        Manager -> Modal : 13. Click evidence image
+        Modal --> Manager : 14. Open lightbox enlarged preview
+    end
+end
+
+deactivate Modal
+deactivate Boundary
+deactivate Manager
+@enduml

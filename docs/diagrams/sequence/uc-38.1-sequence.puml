@@ -1,0 +1,130 @@
+@startuml uc_38_1_sequence
+title UC-38.1: Submit Refund Request (Customer)
+
+actor "Customer" as Customer
+participant "PurchasedPackagesTab" as Boundary
+participant "SubmitRefundModal" as Modal
+participant "PaymentController" as Controller
+participant "SubmitRefundRequestDto" as DTO
+participant "PaymentService" as Service
+participant "PrismaService" as Prisma
+database "Database" as DB
+
+Customer -> Boundary : 1. Click "Refund" button on eligible package
+activate Customer
+activate Boundary
+
+Boundary -> Modal : 2. Open refund submission modal (package details)
+activate Modal
+
+Modal --> Customer : 3. Display package summary, 15% deductible breakdown, and input form
+
+Customer -> Modal : 4. Fill reason, bank details, and click "Submit Request"
+
+Modal -> Modal : 5. Validate client input (reason >= 10 chars, valid bank fields)
+activate Modal
+deactivate Modal
+
+opt [Client Validation Failed]
+    Modal --> Customer : 5.1. Display field error message
+end
+
+Modal -> Controller : 6. POST /api/payments/refund-requests (SubmitRefundRequestDto)
+activate Controller
+
+Controller -> DTO : 7. new SubmitRefundRequestDto(payload)
+activate DTO
+
+DTO -> DTO : 8. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 8.1. Throw Validation Errors
+    Controller --> Modal : 8.2. Return 400 Bad Request
+    Modal --> Customer : 8.3. Display validation error
+end
+
+DTO --> Controller : 9. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 10. submitRefundRequest(userId, dto)
+activate Service
+
+Service -> Prisma : 11. Find customer record by Account ID
+activate Prisma
+Prisma -> DB : 12. SELECT * FROM customers WHERE cus_id = userId
+activate DB
+DB --> Prisma : 13. Return Result
+deactivate DB
+Prisma --> Service : 14. Return Customer Record
+deactivate Prisma
+
+alt [Customer Not Found]
+    Service --> Controller : 14.1. Throw NotFoundException("Customer information not found.")
+    Controller --> Modal : 14.2. Return 404 Not Found
+    Modal --> Customer : 14.3. Display error message
+end
+
+Service -> Prisma : 15. Query customer package details & history
+activate Prisma
+Prisma -> DB : 16. SELECT * FROM customer_packages WHERE cpkg_id = dto.cpkgId
+activate DB
+DB --> Prisma : 17. Return Result
+deactivate DB
+Prisma --> Service : 18. Return Package Record with Invoices & Sessions
+deactivate Prisma
+
+alt [Package Not Owned or Ineligible]
+    Service --> Controller : 18.1. Throw ForbiddenException / BadRequestException
+    Controller --> Modal : 18.2. Return 400 / 403 Error
+    Modal --> Customer : 18.3. Display specific rejection reason
+end
+
+Service -> Prisma : 19. Check existing refund requests
+activate Prisma
+Prisma -> DB : 20. SELECT * FROM refund_requests WHERE cpkg_id = dto.cpkgId AND status IN ('PENDING', 'APPROVED', 'PROCESSED')
+activate DB
+DB --> Prisma : 21. Return Result
+deactivate DB
+Prisma --> Service : 22. Return Existing Refund Records
+deactivate Prisma
+
+alt [Duplicate Refund Request Exists]
+    Service --> Controller : 22.1. Throw BadRequestException("A refund request is already pending or approved.")
+    Controller --> Modal : 22.2. Return 400 Bad Request
+    Modal --> Customer : 22.3. Display duplication notification
+end
+
+Service -> Service : 23. Compute deductions (adminFeeAmount = actualPrice * 15%, refundAmount)
+activate Service
+deactivate Service
+
+Service -> Prisma : 24. Create refund request in transaction
+activate Prisma
+Prisma -> DB : 25. INSERT INTO refund_requests (refund_code, cpkg_id, cus_id, original_amount, admin_fee_amount, refund_amount, reason, bank_name, bank_account_number, bank_account_holder, status)
+activate DB
+DB --> Prisma : 26. Return Result
+deactivate DB
+Prisma --> Service : 27. Return Created RefundRequest Record
+deactivate Prisma
+
+Service --> Controller : 28. Return SubmitRefundResponseDto
+deactivate Service
+
+Controller --> Modal : 29. Return 201 Created (SubmitRefundResponseDto)
+deactivate Controller
+
+Modal --> Customer : 30. Display success toast notification
+Modal -> Boundary : 31. Trigger refresh & close modal
+deactivate Modal
+
+Boundary -> Boundary : 32. Re-render table with "Refund Pending" badge
+activate Boundary
+deactivate Boundary
+
+Boundary --> Customer : 33. Display updated package status
+deactivate Boundary
+deactivate Customer
+
+@enduml

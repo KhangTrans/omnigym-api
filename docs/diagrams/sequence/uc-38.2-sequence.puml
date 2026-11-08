@@ -1,0 +1,68 @@
+@startuml uc_38_2_sequence
+title UC-38.2: View Refund Status & Detail (Customer)
+
+actor "Customer" as Customer
+participant "PurchasedPackagesTab" as Boundary
+participant "ViewRefundModal" as Modal
+participant "PaymentController" as Controller
+participant "PaymentService" as Service
+participant "PrismaService" as Prisma
+database "Database" as DB
+
+Customer -> Boundary : 1. Click "Refund Pending / Refunded / Refund Rejected" badge or "Refund Info"
+activate Customer
+activate Boundary
+
+Boundary -> Modal : 2. Open view refund details modal (packageItem)
+activate Modal
+
+Modal -> Controller : 3. GET /api/payments/refund-requests/:id
+activate Controller
+
+Controller -> Service : 4. getRefundRequestDetail(userId, userRole, refundId)
+activate Service
+
+Service -> Prisma : 5. findUnique(id: refundId) with package & transactions
+activate Prisma
+Prisma -> DB : 6. SELECT * FROM refund_requests WHERE refund_id = :id
+activate DB
+DB --> Prisma : 7. Return Result
+deactivate DB
+Prisma --> Service : 8. Return Refund Record with Relations
+deactivate Prisma
+
+alt [Refund Record Not Found]
+    Service --> Controller : 8.1. Throw NotFoundException("Refund request not found.")
+    Controller --> Modal : 8.2. Return 404 Not Found
+    Modal --> Customer : 8.3. Display error message
+else [Unauthorized Access (IDOR Protection)]
+    Service --> Controller : 8.4. Throw ForbiddenException("You are not authorized to view this refund request.")
+    Controller --> Modal : 8.5. Return 403 Forbidden
+    Modal --> Customer : 8.6. Display permission denied message
+else [Successful Retrieval]
+    Service -> Service : 9. Calculate isResubmittable flag (REJECTED, <= 30 days, unused)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 10. Return RefundDetailResponseDto
+    deactivate Service
+
+    Controller --> Modal : 11. Return 200 OK (RefundDetailResponseDto)
+    deactivate Controller
+
+    Modal --> Customer : 12. Display refund progress timeline, 15% deduction, bank info, and reason
+
+    alt [Status is REJECTED and isResubmittable is True]
+        Modal --> Customer : 12.1. Show rejection reason and "Resubmit Request" action button
+        Customer -> Modal : 13. Click "Resubmit Request"
+        Modal -> Boundary : 14. Trigger onResubmit(packageItem)
+        Boundary --> Customer : 15. Close details and open SubmitRefundModal
+    else [Status is PROCESSED]
+        Modal --> Customer : 12.2. Show bank transaction reference (bankRef) and disbursement date
+    end
+end
+
+deactivate Modal
+deactivate Boundary
+deactivate Customer
+@enduml
