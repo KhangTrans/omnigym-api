@@ -4,7 +4,10 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { BlogsService } from './blogs.service';
 import { CreateBlogDto } from './dto/create-blog.dto';
+import { UpdateBlogDto } from './dto/update-blog.dto';
 import { UploadBlogThumbnailDto } from './dto/upload-blog-thumbnail.dto';
 import { BlogQueryDto } from './dto/blog-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -179,5 +183,85 @@ export class BlogsController {
     @Body() dto: CreateBlogDto,
   ) {
     return this.blogsService.createBlog(dto, user);
+  }
+
+  /**
+   * UC-51.3: Get Blog Detail by ID (Staff / Manager / Admin)
+   * Retrieves full blog article details for editing and viewing.
+   */
+  @Get(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get blog article details by ID (UC-51.3)',
+    description:
+      'Retrieves complete blog post details by UUID for editing and viewing. Excludes soft-deleted articles (BR-053).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Blog details retrieved successfully.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Invalid UUID format.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Missing or invalid authentication token.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Insufficient permissions.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found - Blog not found or has been deleted (BR-053).',
+  })
+  async getBlogDetailById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.blogsService.getBlogDetailById(id);
+  }
+
+  /**
+   * UC-51.3: Update Blog Post (Staff / Manager / Admin)
+   * Updates existing blog post details with editorial re-review rules (BR-052).
+   */
+  @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Update blog post (UC-51.3)',
+    description:
+      'Updates existing blog article details. Enforces editorial review policies (BR-052): Any edit made by Staff automatically resets status to PENDING_REVIEW. Managers and Admins can update directly while preserving or setting PUBLISHED. Soft-deleted articles cannot be modified (BR-053).',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Blog post updated successfully.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Validation error on input fields or invalid UUID format.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Missing or invalid authentication token.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Insufficient permissions.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found - Blog not found or has been deleted (BR-053).',
+  })
+  async updateBlog(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBlogDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.blogsService.updateBlog(id, dto, user);
   }
 }

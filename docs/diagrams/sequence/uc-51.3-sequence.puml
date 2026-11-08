@@ -1,0 +1,121 @@
+@startuml
+title UC-51.3: Edit Blog Post
+
+skinparam defaultFontColor #000000
+skinparam BoxPadding 10
+skinparam ParticipantPadding 10
+
+actor "Staff / Manager / Admin" as User
+boundary "BlogEditPage (UI)" as UI
+control "BlogsController" as Controller
+entity "UpdateBlogDto" as DTO
+control "BlogsService" as Service
+database "Prisma (PostgreSQL)" as DB
+
+== Phase 1: Retrieve Article Data for Form Pre-filling ==
+User -> UI : 1. Click "Edit" action on article row
+activate User
+activate UI
+
+UI -> Controller : 2. GET /api/blogs/:id
+activate Controller
+
+Controller -> Service : 3. getBlogDetailById(id)
+activate Service
+
+Service -> DB : 4. findFirst({ where: { id, isDeleted: false } })
+activate DB
+
+alt Article Found and Not Deleted
+    DB --> Service : 5. Return blog record with author details
+    Service --> Controller : 6. Return blog detail entity
+    Controller --> UI : 7. HTTP 200 OK (Blog JSON)
+    UI --> User : 8. Pre-fill Title, Category, Summary, Content, Thumbnail
+else Article Missing or isDeleted = true (BR-053)
+    DB --> Service : 5.1. Return null / isDeleted record
+    deactivate DB
+    Service --> Controller : 6.1. Throw NotFoundException('Blog not found or has been deleted.')
+    deactivate Service
+    Controller --> UI : 7.1. HTTP 404 Not Found
+    deactivate Controller
+    UI --> User : 8.1. Display "Article Not Found or Deleted" error card
+end
+
+== Phase 2: Modify Content and Submit Updates ==
+User -> UI : 9. Revise title, content, or category and click "Save Changes" / "Submit for Re-review"
+UI -> UI : 10. Client-side input validation
+
+opt Client Validation Failed
+    UI --> User : 10.1. Highlight erroneous fields in red
+end
+
+UI -> Controller : 11. PUT /api/blogs/:id (UpdateBlogPayload)
+activate Controller
+
+Controller -> Controller : 12. ParseUUIDPipe.transform(id)
+opt Invalid UUID Format
+    Controller --> UI : 12.1. HTTP 400 Bad Request
+    UI --> User : 12.2. Show error notification
+end
+
+Controller -> DTO : 13. Validate payload with class-validator
+activate DTO
+
+opt DTO Validation Error
+    DTO --> Controller : 13.1. Return validation constraint violations
+    Controller --> UI : 13.2. HTTP 400 Bad Request
+    UI --> User : 13.3. Display field error messages
+end
+
+DTO --> Controller : 14. Return validated UpdateBlogDto
+deactivate DTO
+
+Controller -> Service : 15. updateBlog(id, dto, currentUser)
+activate Service
+
+Service -> DB : 16. findFirst({ where: { id } })
+activate DB
+DB --> Service : 17. Return currentBlog record
+deactivate DB
+
+alt Current Blog is Soft-Deleted or Missing (BR-053)
+    Service --> Controller : 17.1. Throw NotFoundException('Blog not found or has been deleted.')
+    Controller --> UI : 17.2. HTTP 404 Not Found
+    UI --> User : 17.3. Display 404 Not Found toast
+end
+
+== Phase 3: Editorial Re-Review Lifecycle (BR-052) & Persistence ==
+alt User Role is STAFF
+    Service -> Service : 18. Force targetStatus = PENDING_REVIEW (BR-052)
+else User Role is MANAGER or ADMIN
+    Service -> Service : 19. Set targetStatus = dto.status || currentBlog.status
+end
+
+alt Title Changed
+    Service -> DB : 20. isSlugTaken(candidateSlug, currentBlog.id)
+    activate DB
+    DB --> Service : 21. Return collision status
+    deactivate DB
+    Service -> Service : 22. Generate unique slug with numeric suffix if needed
+else Title Unchanged
+    Service -> Service : 23. Retain currentBlog.slug (Preserve SEO URLs)
+end
+
+Service -> Service : 24. Sanitize content and summary against XSS
+
+Service -> DB : 25. update({ where: { id }, data: { ...sanitizedData, status, slug, updatedAt: now } })
+activate DB
+DB --> Service : 26. Return updated blog record
+deactivate DB
+
+Service --> Controller : 27. Return updated blog entity with author info
+deactivate Service
+
+Controller --> UI : 28. HTTP 200 OK (Updated Blog JSON)
+deactivate Controller
+
+UI --> User : 29. Display "Blog updated successfully!" toast & redirect to /admin/blogs
+deactivate UI
+deactivate User
+
+@enduml
