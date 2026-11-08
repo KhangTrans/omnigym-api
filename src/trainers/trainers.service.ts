@@ -39,6 +39,7 @@ import {
 } from './dto/trainer-review-query.dto';
 import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
 import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
+import { UpdateTrainerReviewReplyDto } from './dto/update-trainer-review-reply.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
 import {
   SortOrder,
@@ -5022,6 +5023,124 @@ export class TrainersService {
         sessionInfo: {
           packageName,
         },
+      },
+    };
+  }
+
+  /**
+   * UC-46.4: Update My Review (Trainer)
+   * BR-054: Lọc từ ngữ thô tục, công kích trong nội dung phản hồi mới
+   * BR-057: Huấn luyện viên chỉnh sửa phản hồi đã đăng, lưu vết thời gian và tăng edit_count
+   * BR-072: Ghi nhật ký kiểm toán hệ thống bất biến kèm mã HLV và địa chỉ IP
+   */
+  async updateMyReviewReply(
+    reviewId: string,
+    dto: UpdateTrainerReviewReplyDto,
+    trainerAccountId: string,
+    ip?: string,
+  ) {
+    if (!dto?.replyComment || !dto.replyComment.trim()) {
+      throw new BadRequestException('Nội dung phản hồi không được để trống.');
+    }
+
+    // 1. Kiểm tra tài khoản HLV tồn tại và trạng thái ACTIVE
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: {
+            id: true,
+            status: true,
+          },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Không tìm thấy thông tin huấn luyện viên.');
+    }
+
+    if (trainer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException(
+        'Tài khoản huấn luyện viên hiện đang bị khóa hoặc không hoạt động.',
+      );
+    }
+
+    // 2. Kiểm tra đánh giá có tồn tại trong hệ thống
+    const review = await this.prisma.trainerReview.findUnique({
+      where: { trev_id: reviewId },
+    });
+
+    if (!review) {
+      throw new NotFoundException(
+        'Không tìm thấy đánh giá của học viên trong hệ thống.',
+      );
+    }
+
+    // 3. Kiểm tra quyền sở hữu (HLV chỉ được sửa phản hồi đánh giá của chính mình)
+    if (review.trainerId !== trainer.id) {
+      throw new ForbiddenException(
+        'Bạn không có quyền chỉnh sửa phản hồi đánh giá của Huấn luyện viên khác.',
+      );
+    }
+
+    // 4. BR-057: Bài đánh giá bắt buộc phải có phản hồi trước đó mới được phép chỉnh sửa
+    if (!review.reply_comment || !review.reply_comment.trim()) {
+      throw new BadRequestException(
+        'Bài đánh giá này chưa có phản hồi để chỉnh sửa. Vui lòng sử dụng tính năng phản hồi mới.',
+      );
+    }
+
+    // 5. BR-054: Lọc từ ngữ thô tục, công kích trong nội dung phản hồi mới
+    const profanityList = [
+      'đm',
+      'dm',
+      'vcl',
+      'clgt',
+      'đụ',
+      'địt',
+      'lồn',
+      'buồi',
+      'cặc',
+      'chó chết',
+      'fuck',
+      'shit',
+      'bitch',
+      'asshole',
+    ];
+    const lowerComment = dto.replyComment.toLowerCase();
+    const hasProfanity = profanityList.some((word) => lowerComment.includes(word));
+
+    if (hasProfanity) {
+      throw new BadRequestException(
+        'Nội dung phản hồi chứa từ ngữ không phù hợp hoặc vi phạm tiêu chuẩn cộng đồng.',
+      );
+    }
+
+    // 6. Cập nhật câu trả lời mới, cập nhật updated_at và tăng edit_count (BR-057)
+    const updatedReview = await this.prisma.trainerReview.update({
+      where: { trev_id: reviewId },
+      data: {
+        reply_comment: dto.replyComment.trim(),
+        updated_at: new Date(),
+        edit_count: { increment: 1 },
+      },
+    });
+
+    // 7. BR-072: Ghi nhật ký kiểm toán hệ thống bất biến (Audit Trail)
+    this.logger.log(
+      `[UC-46.4] [AUDIT] Trainer ${trainer.id} (Account: ${trainer.accounts?.id || 'N/A'}) updated reply for review ${reviewId} from IP: ${ip || 'unknown'}. Revision count: ${updatedReview.edit_count}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Cập nhật phản hồi đánh giá của học viên thành công.',
+      data: {
+        id: updatedReview.trev_id,
+        replyComment: updatedReview.reply_comment,
+        hasReply: true,
+        editCount: updatedReview.edit_count,
+        updatedAt: updatedReview.updated_at,
       },
     };
   }
