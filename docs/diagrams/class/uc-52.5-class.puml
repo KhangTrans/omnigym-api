@@ -1,0 +1,131 @@
+@startuml
+!theme plain
+skinparam classAttributeIconSize 0
+
+package "Presentation Layer (NestJS Controller)" {
+  class GymInfoController {
+    - gymInfoService: GymInfoService
+    + getStaffTrainerReviewDetail(id: string, staffAccountId: string): Promise<StaffTrainerReviewDetailResponseDto>
+  }
+}
+
+package "Business Logic Layer (NestJS Service)" {
+  class GymInfoService {
+    - prisma: PrismaService
+    - logger: Logger
+    + getStaffTrainerReviewDetail(reviewId: string, staffAccountId: string): Promise<StaffTrainerReviewDetailResponseDto>
+  }
+}
+
+package "Data Transfer Objects (DTO)" {
+  class StaffTrainerReviewDetailResponseDto {
+    + statusCode: number
+    + message: string
+    + data: StaffTrainerReviewDetailDataDto
+  }
+
+  class StaffTrainerReviewDetailDataDto {
+    + id: string
+    + rating: number
+    + comment: string
+    + replyComment: string
+    + replyAt: string
+    + hasReply: boolean
+    + status: string
+    + createdAt: string
+    + formattedDate: string
+    + client: StaffTrainerReviewClientDto
+    + trainer: StaffTrainerReviewTrainerDto
+    + package: StaffTrainerReviewPackageDto
+  }
+
+  class StaffTrainerReviewClientDto {
+    + id: string
+    + name: string
+    + code: string
+    + avatarUrl: string
+    + phone: string
+    + email: string
+  }
+
+  class StaffTrainerReviewTrainerDto {
+    + id: string
+    + name: string
+    + specialization: string
+    + avatarUrl: string
+    + phone: string
+    + email: string
+    + qualityScore: number
+  }
+
+  class StaffTrainerReviewPackageDto {
+    + id: string
+    + name: string
+    + type: string
+  }
+}
+
+package "Data Access Layer (Prisma ORM & PostgreSQL)" {
+  class PrismaService {
+    + account: AccountDelegate
+    + trainerReview: TrainerReviewDelegate
+    + customer_packages: CustomerPackagesDelegate
+    + package: PackageDelegate
+  }
+
+  class TrainerReview {
+    + trev_id: string
+    + customerId: string
+    + trainerId: string
+    + cpkg_id: string
+    + pkg_id: string
+    + rating: number
+    + comment: string
+    + reply_comment: string
+    + createdAt: Date
+    + updated_at: Date
+    + edit_count: number
+  }
+
+  class Trainer {
+    + id: string
+    + fullName: string
+    + specialization: string
+    + acc_id: string
+  }
+
+  class Customer {
+    + id: string
+    + fullName: string
+    + customerCode: string
+    + acc_id: string
+  }
+
+  class Account {
+    + id: string
+    + avatarUrl: string
+    + email: string
+    + phone: string
+    + status: string
+  }
+}
+
+GymInfoController --> GymInfoService : delegates to
+GymInfoService --> PrismaService : queries database
+GymInfoService ..> StaffTrainerReviewDetailResponseDto : produces
+StaffTrainerReviewDetailResponseDto *-- StaffTrainerReviewDetailDataDto
+StaffTrainerReviewDetailDataDto *-- StaffTrainerReviewClientDto
+StaffTrainerReviewDetailDataDto *-- StaffTrainerReviewTrainerDto
+StaffTrainerReviewDetailDataDto *-- StaffTrainerReviewPackageDto
+
+PrismaService ..> TrainerReview : maps
+PrismaService ..> Trainer : maps
+PrismaService ..> Customer : maps
+PrismaService ..> Account : maps
+
+TrainerReview "1" o-- "1" Trainer : targets
+TrainerReview "1" o-- "1" Customer : authored by
+Trainer "1" o-- "1" Account : has account
+Customer "1" o-- "1" Account : has account
+
+@enduml
