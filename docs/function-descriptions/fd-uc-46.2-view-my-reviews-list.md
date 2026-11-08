@@ -9,7 +9,7 @@
   - **Receive:** Accept trainer personal reviews query request (`GET /api/trainers/me/reviews`) accompanied by JWT Bearer Token in `Authorization` header and optional query parameters conforming to `TrainerReviewQueryDto` (`page`, `limit`, `rating`, `replyStatus`, `search`).
   - **Validate Session & Role:** Authenticate active session via `JwtAuthGuard` and enforce role authorization via `RolesGuard(Role.TRAINER)`. If token is missing/expired, return HTTP 401 `UnauthorizedException`; if role is unauthorized or account status is not `ACTIVE`, return HTTP 403 `ForbiddenException` (EX-01, EX-02).
   - **Verify Trainer Existence:** Query `trainers` by `id = :userId`. If no matching trainer profile is found, return HTTP 404 `NotFoundException` (EX-03).
-  - **Calculate 12-Month Rolling Rating (BR-056):** Query `trainer_reviews` where `trainerId = :trainerId` and `createdAt >= now - 12 months`. Compute arithmetic mean of ratings rounded to 1 decimal place. If no reviews exist within 12 months, default to `5.0`.
+  - **Calculate 12-Month Rolling Rating:** Query `trainer_reviews` where `trainerId = :trainerId` and `createdAt >= now - 12 months`. Compute arithmetic mean of ratings rounded to 1 decimal place. If no reviews exist within 12 months, default to `5.0`.
   - **Compute Lifetime Summary & Distribution:** Query all lifetime reviews for the trainer to tally star counts (1 to 5 stars), compute percentage distributions, and count reviews without an official trainer reply (`unrepliedCount`).
   - **Query Paginated Reviews:** Construct dynamic database query filters based on `rating`, `replyStatus`, and `search` (matching customer name, code, or comment text). Execute queries to retrieve total matching count and review rows joined with `customers`, `accounts`, and `packages`.
   - **Return Response:** Return HTTP 200 OK with summary statistics, formatted review list, and pagination metadata.
@@ -70,6 +70,6 @@ The My Reviews console page is displayed when a Trainer navigates to `/trainer/r
 |---|---|
 | `statusCode` | HTTP status code (200). |
 | `message` | Success confirmation message ("Truy xuất danh sách đánh giá của huấn luyện viên thành công."). |
-| `data.summary` | Object containing `ratingAvg` (BR-056 12-month rolling average), `totalReviews`, `twelveMonthsReviewCount`, `unrepliedCount`, and `starDistribution` array. |
+| `data.summary` | Object containing `ratingAvg`, `totalReviews`, `twelveMonthsReviewCount`, `unrepliedCount`, and `starDistribution` array. |
 | `data.reviews` | Array of review objects (`id`, `clientName`, `clientAvatar`, `clientCode`, `rating`, `comment`, `replyComment`, `hasReply`, `packageName`, `createdAt`, `formattedDate`). |
 | `data.pagination` | Object containing pagination metadata (`page`, `limit`, `total`, `totalPages`). |

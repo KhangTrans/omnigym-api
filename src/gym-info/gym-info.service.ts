@@ -14,6 +14,13 @@ import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
 import { UpdateGymReviewReplyDto } from './dto/update-gym-review-reply.dto';
 import { UpdateGymReviewDto } from './dto/update-gym-review.dto';
+import {
+  StaffTrainerReviewQueryDto,
+  StaffReviewReplyStatusFilter,
+} from './dto/staff-trainer-review-query.dto';
+import { StaffTrainerReviewsListResponseDto } from './dto/staff-trainer-reviews-list-response.dto';
+import { StaffTrainerReviewDetailResponseDto } from './dto/staff-trainer-review-detail-response.dto';
+
 
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { parseDateFilterRange } from '../common/utils/date.util';
@@ -1030,6 +1037,423 @@ export class GymInfoService {
       statusCode: 200,
       message: 'Cập nhật thông tin phòng gym thành công.',
       data: existing,
+    };
+  }
+
+  /**
+   * UC-52.4: View Trainer Reviews List (Staff, Manager, Admin)
+   * BR-054: Giám sát nội dung đánh giá và phản hồi của học viên
+   * BR-056: Tính điểm chất lượng dạy của từng HLV theo trung bình cộng 12 tháng gần nhất
+   */
+  async getStaffTrainerReviews(
+    query: StaffTrainerReviewQueryDto,
+    staffAccountId: string,
+  ): Promise<StaffTrainerReviewsListResponseDto> {
+    this.logger.log(
+      `[UC-52.4] Staff ${staffAccountId} fetching trainer reviews list with filters: ${JSON.stringify(query)}`,
+    );
+
+    // 1. Xác thực tài khoản nhân viên / quản lý
+    if (staffAccountId) {
+      const staffAccount = await this.prisma.account.findUnique({
+        where: { id: staffAccountId },
+        select: { id: true, status: true },
+      });
+      if (staffAccount && staffAccount.status !== 'ACTIVE') {
+        throw new ForbiddenException('Tài khoản nhân viên hiện đang bị khóa hoặc không hoạt động.');
+      }
+    }
+
+    const { page = 1, limit = 10 } = query;
+    const skip = (page - 1) * limit;
+
+    // 2. Mốc thời gian 12 tháng trước cho quy tắc BR-056
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
+
+    // 3. Lấy danh sách tất cả Huấn luyện viên
+    const allTrainers = await this.prisma.trainer.findMany({
+      include: {
+        accounts: {
+          select: {
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: {
+        fullName: 'asc',
+      },
+    });
+
+    // 4. Lấy tất cả đánh giá của HLV để thống kê và tính điểm BR-056
+    const allTrainerReviews = await this.prisma.trainerReview.findMany({
+      select: {
+        trev_id: true,
+        trainerId: true,
+        rating: true,
+        reply_comment: true,
+        createdAt: true,
+      },
+    });
+
+    const totalSystemReviews = allTrainerReviews.length;
+    let totalUnreplied = 0;
+    let systemRatingSum = 0;
+
+    const trainersSummary = allTrainers.map((t) => {
+      const reviewsOfTrainer = allTrainerReviews.filter((r) => r.trainerId === t.id);
+      const twelveMonthsReviews = reviewsOfTrainer.filter(
+        (r) => new Date(r.createdAt) >= twelveMonthsAgo,
+      );
+
+      let ratingAvg = 5.0;
+      if (twelveMonthsReviews.length > 0) {
+        const sum = twelveMonthsReviews.reduce((acc, curr) => acc + curr.rating, 0);
+        ratingAvg = Math.round((sum / twelveMonthsReviews.length) * 10) / 10;
+      }
+
+      const unrepliedCount = reviewsOfTrainer.filter(
+        (r) => !r.reply_comment || r.reply_comment.trim() === '',
+      ).length;
+
+      totalUnreplied += unrepliedCount;
+      systemRatingSum += ratingAvg;
+
+      return {
+        trainerId: t.id,
+        trainerName: t.fullName,
+        trainerAvatar: t.accounts?.avatarUrl || null,
+        specialty: t.specialization || null,
+        ratingAvg,
+        totalReviews: reviewsOfTrainer.length,
+        twelveMonthsReviewsCount: twelveMonthsReviews.length,
+        unrepliedCount,
+      };
+    });
+
+    const averageSystemRating =
+      trainersSummary.length > 0
+        ? Math.round((systemRatingSum / trainersSummary.length) * 10) / 10
+        : 5.0;
+
+    // 5. Xây dựng điều kiện lọc cho danh sách đánh giá phân trang
+    const where: any = {};
+
+    if (query.trainerId) {
+      where.trainerId = query.trainerId;
+    }
+
+    if (query.rating) {
+      where.rating = query.rating;
+    }
+
+    if (query.replyStatus === StaffReviewReplyStatusFilter.UNREPLIED) {
+      where.reply_comment = null;
+    } else if (query.replyStatus === StaffReviewReplyStatusFilter.REPLIED) {
+      where.reply_comment = { not: null };
+    }
+
+    if (query.search && query.search.trim() !== '') {
+      const search = query.search.trim();
+      where.OR = [
+        {
+          customer: {
+            fullName: { contains: search, mode: 'insensitive' },
+          },
+        },
+        {
+          customer: {
+            customerCode: { contains: search, mode: 'insensitive' },
+          },
+        },
+        {
+          trainer: {
+            fullName: { contains: search, mode: 'insensitive' },
+          },
+        },
+        {
+          comment: { contains: search, mode: 'insensitive' },
+        },
+      ];
+    }
+
+    const [matchingCount, reviewRows] = await Promise.all([
+      this.prisma.trainerReview.count({ where }),
+      this.prisma.trainerReview.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          trainer: {
+            include: {
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                },
+              },
+            },
+          },
+          customer: {
+            include: {
+              accounts: {
+                select: {
+                  avatarUrl: true,
+                  phone: true,
+                  email: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    // Lấy thông tin gói tập PT cho các review
+    const cpkgIds = reviewRows.map((r) => r.cpkg_id).filter((id): id is string => Boolean(id));
+    const pkgIds = reviewRows.map((r) => r.pkg_id).filter((id): id is string => Boolean(id));
+
+    const [customerPackages, directPackages] = await Promise.all([
+      cpkgIds.length > 0
+        ? this.prisma.customer_packages.findMany({
+            where: { cpkg_id: { in: cpkgIds } },
+            include: { packages: { select: { name: true } } },
+          })
+        : [],
+      pkgIds.length > 0
+        ? this.prisma.package.findMany({
+            where: { id: { in: pkgIds } },
+            select: { id: true, name: true },
+          })
+        : [],
+    ]);
+
+    const cpkgMap = new Map<string, string>();
+    for (const cp of customerPackages) {
+      if (cp.packages?.name) {
+        cpkgMap.set(cp.cpkg_id, cp.packages.name);
+      }
+    }
+
+    const pkgMap = new Map<string, string>();
+    for (const p of directPackages) {
+      if (p.name) {
+        pkgMap.set(p.id, p.name);
+      }
+    }
+
+    const reviews = reviewRows.map((rev) => {
+      let packageName: string | null = null;
+      if (rev.cpkg_id && cpkgMap.has(rev.cpkg_id)) {
+        packageName = cpkgMap.get(rev.cpkg_id) || null;
+      } else if (rev.pkg_id && pkgMap.has(rev.pkg_id)) {
+        packageName = pkgMap.get(rev.pkg_id) || null;
+      }
+
+      // Lấy ratingAvg của HLV từ trainersSummary
+      const trnSummary = trainersSummary.find((s) => s.trainerId === rev.trainerId);
+      const trainerRatingAvg = trnSummary ? trnSummary.ratingAvg : 5.0;
+
+      return {
+        id: rev.trev_id,
+        trainer: {
+          id: rev.trainerId,
+          fullName: rev.trainer.fullName,
+          avatarUrl: rev.trainer.accounts?.avatarUrl || null,
+          ratingAvg: trainerRatingAvg,
+        },
+        client: {
+          id: rev.customer.id,
+          fullName: rev.customer.fullName,
+          customerCode: rev.customer.customerCode,
+          avatarUrl: rev.customer.accounts?.avatarUrl || null,
+          phone: rev.customer.accounts?.phone || null,
+          email: rev.customer.accounts?.email || null,
+        },
+        packageName,
+        rating: rev.rating,
+        comment: rev.comment || '(No written feedback provided)',
+        replyComment: rev.reply_comment || null,
+        hasReply: Boolean(rev.reply_comment && rev.reply_comment.trim() !== ''),
+        status: rev.reply_comment && rev.reply_comment.trim() !== '' ? 'Replied' : 'Pending Reply',
+        createdAt: rev.createdAt.toISOString(),
+        formattedDate: new Date(rev.createdAt).toLocaleDateString('vi-VN'),
+      };
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất danh sách đánh giá huấn luyện viên thành công.',
+      data: {
+        summary: {
+          totalReviews: totalSystemReviews,
+          averageSystemRating,
+          totalTrainers: allTrainers.length,
+          unrepliedCount: totalUnreplied,
+          trainersSummary,
+        },
+        reviews,
+        pagination: {
+          page,
+          limit,
+          total: matchingCount,
+          totalPages: Math.ceil(matchingCount / limit) || 1,
+        },
+      },
+    };
+  }
+
+  /**
+   * UC-52.5: View Trainer Reviews Detail (Staff, Manager, Admin)
+   * BR-054: Giám sát toàn văn phản ánh của hội viên về thái độ/năng lực của PT để báo cáo Quản lý
+   * BR-056: Tính điểm chất lượng dạy trung bình 12 tháng trượt của HLV được đánh giá
+   */
+  async getStaffTrainerReviewDetail(
+    reviewId: string,
+    staffAccountId: string,
+  ): Promise<StaffTrainerReviewDetailResponseDto> {
+    this.logger.log(
+      `[UC-52.5] Staff ${staffAccountId} fetching trainer review detail for reviewId: ${reviewId}`,
+    );
+
+    // 1. Kiểm tra trạng thái tài khoản Staff
+    const staffAccount = await this.prisma.account.findUnique({
+      where: { id: staffAccountId },
+      select: { id: true, status: true },
+    });
+
+    if (!staffAccount || staffAccount.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản của bạn đã bị khóa hoặc không có quyền truy cập thông tin này.',
+      );
+    }
+
+    // 2. Truy vấn chi tiết review từ bảng trainer_reviews
+    const review = await this.prisma.trainerReview.findUnique({
+      where: { trev_id: reviewId },
+      include: {
+        trainer: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        customer: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException(
+        'Không tìm thấy bản ghi đánh giá huấn luyện viên trong hệ thống (EX-01)',
+      );
+    }
+
+    // 3. Tính điểm chất lượng huấn luyện 12 tháng trượt của HLV (BR-056)
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+
+    const rollingReviews = await this.prisma.trainerReview.findMany({
+      where: {
+        trainerId: review.trainerId,
+        createdAt: { gte: twelveMonthsAgo },
+      },
+      select: { rating: true },
+    });
+
+    let qualityScore = 5.0;
+    if (rollingReviews.length > 0) {
+      const sum = rollingReviews.reduce((acc, r) => acc + r.rating, 0);
+      qualityScore = Math.round((sum / rollingReviews.length) * 10) / 10;
+    }
+
+    // 4. Lấy thông tin gói tập liên quan (cpkg_id hoặc pkg_id)
+    let packageInfo: { id?: string | null; name: string; type?: string | null } | null = null;
+    if (review.cpkg_id) {
+      const cpkg = await this.prisma.customer_packages.findUnique({
+        where: { cpkg_id: review.cpkg_id },
+        include: {
+          packages: {
+            select: { id: true, name: true, type: true },
+          },
+        },
+      });
+      if (cpkg?.packages) {
+        packageInfo = {
+          id: cpkg.packages.id,
+          name: cpkg.packages.name,
+          type: cpkg.packages.type || 'PT',
+        };
+      }
+    } else if (review.pkg_id) {
+      const pkg = await this.prisma.package.findUnique({
+        where: { id: review.pkg_id },
+        select: { id: true, name: true, type: true },
+      });
+      if (pkg) {
+        packageInfo = {
+          id: pkg.id,
+          name: pkg.name,
+          type: pkg.type || 'PT',
+        };
+      }
+    }
+
+    const hasReply = Boolean(review.reply_comment && review.reply_comment.trim() !== '');
+    const formattedDate = new Date(review.createdAt).toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất chi tiết đánh giá huấn luyện viên thành công.',
+      data: {
+        id: review.trev_id,
+        rating: review.rating,
+        comment: review.comment || '(No written feedback provided)',
+        replyComment: review.reply_comment || null,
+        replyAt: hasReply && review.updated_at ? review.updated_at.toISOString() : null,
+        hasReply,
+        status: hasReply ? 'Replied' : 'Pending Reply',
+        createdAt: review.createdAt.toISOString(),
+        formattedDate,
+        client: {
+          id: review.customer.id,
+          name: review.customer.fullName,
+          code: review.customer.customerCode,
+          avatarUrl: review.customer.accounts?.avatarUrl || null,
+          phone: review.customer.accounts?.phone || null,
+          email: review.customer.accounts?.email || null,
+        },
+        trainer: {
+          id: review.trainer.id,
+          name: review.trainer.fullName,
+          specialization: review.trainer.specialization || null,
+          avatarUrl: review.trainer.accounts?.avatarUrl || null,
+          phone: review.trainer.accounts?.phone || null,
+          email: review.trainer.accounts?.email || null,
+          qualityScore,
+        },
+        package: packageInfo,
+      },
     };
   }
 }

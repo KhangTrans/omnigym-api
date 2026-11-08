@@ -38,7 +38,7 @@ alt Trainer Profile Exists
     activate DB
     DB --> Repo : 10. Return Result
     deactivate DB
-    Repo --> Service : 11. Return Rolling Reviews (BR-056)
+    Repo --> Service : 11. Return Rolling Reviews
     deactivate Repo
 
     Service -> Service : 12. Calculate 12-Month Rolling Rating\n& Star Distribution

@@ -1,4 +1,8 @@
 ﻿import {
+  SubmitCustomerWorkoutFeedbackDto,
+  CustomerWorkoutFeedbackResponseDto,
+} from './dto/submit-customer-workout-feedback.dto';
+import {
   RecordSessionFeedbackDto,
   SessionFeedbackResponseDto,
 } from './dto/record-session-feedback.dto';
@@ -1052,6 +1056,86 @@ export class WorkoutPlansController {
       sessionId,
       trainerId,
       dto,
+    );
+  }
+
+  /**
+   * UC-31: Submit Customer Workout Feedback
+   * Member submits subjective feedback on fatigue, soreness, workout completion, and bodily sensations.
+   */
+  @Post('sessions/:sessionId/customer-feedback')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Submit post-session customer workout feedback (UC-31 / BR-056 / BR-057)',
+    description:
+      'Allows members to evaluate bodily fatigue, muscle soreness, completion rate, satisfaction, and sensation notes within 48 hours.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workout feedback submitted successfully.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid feedback data, session not completed, or 48-hour feedback window expired.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Not authorized to submit feedback for this session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session not found.',
+  })
+  async submitCustomerWorkoutFeedback(
+    @CurrentUser('sub') customerUserId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: SubmitCustomerWorkoutFeedbackDto,
+  ) {
+    return this.workoutPlansService.submitCustomerWorkoutFeedback(
+      sessionId,
+      customerUserId,
+      dto,
+    );
+  }
+
+  /**
+   * UC-31: Get Customer Workout Feedback
+   * Retrieves member subjective feedback for a completed session.
+   */
+  @Get('sessions/:sessionId/customer-feedback')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER, Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get post-session customer workout feedback (UC-31)',
+    description: 'Retrieves member fatigue, soreness, and physical feedback notes for a session.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer workout feedback retrieved successfully.',
+    type: CustomerWorkoutFeedbackResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Not authorized to view customer feedback for this session.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workout session not found.',
+  })
+  async getCustomerWorkoutFeedback(
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('role') role: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ): Promise<CustomerWorkoutFeedbackResponseDto> {
+    return this.workoutPlansService.getCustomerWorkoutFeedback(
+      sessionId,
+      userId,
+      role,
     );
   }
 

@@ -96,6 +96,7 @@ export class PrismaService
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS verify_method VARCHAR(50) DEFAULT 'QR_CODE';
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS completion_requested_at TIMESTAMPTZ;
         ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS reschedule_count INT DEFAULT 0;
+        ALTER TABLE workout_sessions ADD COLUMN IF NOT EXISTS customer_feedback TEXT;
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS edit_count INT DEFAULT 0;
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ(6);
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS cpkg_id UUID;

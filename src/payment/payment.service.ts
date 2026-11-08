@@ -3,6 +3,8 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ConflictException,
+  ForbiddenException,
   InternalServerErrorException,
   OnModuleInit,
   OnModuleDestroy,
@@ -47,7 +49,31 @@ import {
   parseDateFilterRange,
 } from '../common/utils/date.util';
 import { parsePagination } from '../common/dto/pagination-query.dto';
-import { generateCustomerCode } from '../common/utils/code-generator.util';
+import {
+  generateCustomerCode,
+  generateRefundCode,
+} from '../common/utils/code-generator.util';
+import {
+  SubmitRefundRequestDto,
+  SubmitRefundResponseDto,
+} from './dto/submit-refund-request.dto';
+import { RefundStatus } from '@prisma/client';
+import { RefundDetailResponseDto } from './dto/refund-detail-response.dto';
+import {
+  RefundRequestQueryDto,
+  RefundListResponseDto,
+  RefundListItemDto,
+  RefundStatsDto,
+} from './dto/refund-request-query.dto';
+import {
+  ReviewRefundRequestDto,
+  ReviewRefundAction,
+} from './dto/review-refund-request.dto';
+import {
+  ProcessRefundPaymentDto,
+  ProcessRefundAction,
+} from './dto/process-refund-payment.dto';
+import { Role } from '../auth/enums/role.enum';
 
 @Injectable()
 export class PaymentService implements OnModuleInit, OnModuleDestroy {
@@ -976,6 +1002,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             endTime: true,
           },
         },
+        refund_requests: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
       },
       orderBy: [
         { status: 'asc' }, // ACTIVE trước, sau đó PENDING, EXPIRED, CANCELLED
@@ -1083,6 +1113,27 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           transactionRef: t.transaction_ref,
         })),
         workoutSessionsCount: cp.workout_sessions.length,
+        refundRequest: cp.refund_requests[0]
+          ? {
+              id: cp.refund_requests[0].id,
+              refundCode: cp.refund_requests[0].refundCode,
+              status: cp.refund_requests[0].status,
+              originalAmount: Number(cp.refund_requests[0].originalAmount),
+              adminFeeAmount: Number(cp.refund_requests[0].adminFeeAmount),
+              refundAmount: Number(cp.refund_requests[0].refundAmount),
+              reason: cp.refund_requests[0].reason,
+              proofUrl: cp.refund_requests[0].proofUrl || null,
+              bankName: cp.refund_requests[0].bankName,
+              bankAccountNumber: cp.refund_requests[0].bankAccountNumber,
+              bankAccountHolder: cp.refund_requests[0].bankAccountHolder,
+              managerNote: cp.refund_requests[0].managerNote,
+              rejectionReason: cp.refund_requests[0].rejectionReason,
+              reviewedAt: cp.refund_requests[0].reviewedAt,
+              bankRef: cp.refund_requests[0].bankRef,
+              processedAt: cp.refund_requests[0].processedAt,
+              createdAt: cp.refund_requests[0].createdAt,
+            }
+          : null,
       };
     });
 
@@ -2424,5 +2475,567 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       revenueBySource,
       topRevenuePackages,
     };
+  }
+
+  /**
+   * UC-38.1: Submit Refund Request (Customer)
+   * Tiếp nhận đơn đề nghị hoàn tiền cho gói tập chưa sử dụng vì lý do bất khả kháng.
+   * Áp dụng quy tắc BR-063 (Hạn 30 ngày) và BR-064 (Khấu trừ 15% phí quản lý hợp đồng).
+   */
+  async submitRefundRequest(
+    userId: string,
+    dto: SubmitRefundRequestDto,
+  ): Promise<SubmitRefundResponseDto> {
+    this.logger.log(
+      `[UC-38.1] Customer ${userId} submitting refund request for package contract ${dto.cpkgId}`,
+    );
+
+    // 1. Kiểm tra tài khoản khách hàng
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer profile not found.');
+    }
+
+    // 2. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
+    const cpkg = await this.prisma.customer_packages.findUnique({
+      where: { cpkg_id: dto.cpkgId },
+      include: {
+        packages: true,
+        payment_transactions: {
+          where: { status: payment_status_enum.PAID },
+          orderBy: { payment_time: 'desc' },
+        },
+        refund_requests: {
+          where: {
+            status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+          },
+        },
+      },
+    });
+
+    if (!cpkg) {
+      throw new NotFoundException('Purchased package contract not found.');
+    }
+
+    // Kiểm tra quyền sở hữu gói tập (chống IDOR / BOLA)
+    if (cpkg.cus_id !== customer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to request a refund for this package contract.',
+      );
+    }
+
+    // 3. Kiểm tra trạng thái và hạn sử dụng gói tập
+    const now = new Date();
+    const isExpired =
+      cpkg.status === customer_package_status_enum.EXPIRED ||
+      now > new Date(cpkg.end_date);
+
+    if (cpkg.status !== customer_package_status_enum.ACTIVE || isExpired) {
+      throw new BadRequestException(
+        'Refund request is only available for active and unexpired package contracts.',
+      );
+    }
+
+    // 4. Kiểm tra hóa đơn thanh toán (Bắt buộc phải có hóa đơn PAID)
+    const paidTransaction = cpkg.payment_transactions[0];
+    if (!paidTransaction) {
+      throw new BadRequestException(
+        'No completed payment transaction found for this package contract.',
+      );
+    }
+
+    // 5. Kiểm tra thời hạn 30 ngày theo quy tắc BR-063
+    const purchaseDate = new Date(paidTransaction.payment_time);
+    const diffDays = Math.ceil(
+      (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24),
+    );
+
+    if (diffDays > 30) {
+      throw new BadRequestException(
+        `Refund request has exceeded the 30-day policy limit (Purchased ${diffDays} days ago).`,
+      );
+    }
+
+    // 6. Kiểm tra điều kiện "chưa sử dụng" theo đặc tả UC-38.1
+    const isPT = cpkg.packages.type === package_type_enum.PT;
+    if (isPT) {
+      const totalSessions = cpkg.total_sessions || 0;
+      const remainingSessions = cpkg.remaining_sessions || 0;
+      const usedSessions = Math.max(0, totalSessions - remainingSessions);
+
+      if (usedSessions > 0) {
+        throw new BadRequestException(
+          `Refund request is only eligible for unused packages. You have already completed ${usedSessions} training session(s).`,
+        );
+      }
+    } else {
+      // Đối với Membership: kiểm tra lịch sử check-in
+      const checkInCount = await this.prisma.checkInLog.count({
+        where: {
+          customerId: customer.id,
+          checkInTime: { gte: cpkg.start_date },
+        },
+      });
+
+      if (checkInCount > 0) {
+        throw new BadRequestException(
+          `Refund request is only eligible for unused packages. You have already checked in ${checkInCount} time(s).`,
+        );
+      }
+    }
+
+    // 7. Chống gửi trùng lặp (Anti-Spam)
+    if (cpkg.refund_requests.length > 0) {
+      throw new ConflictException(
+        'A refund request for this package is already being reviewed by Gym Management.',
+      );
+    }
+
+    // 8. Tính toán số tiền hoàn theo quy tắc BR-064
+    // Số tiền hoàn lại = Giá trị gói mua - 15% Phí quản lý và vận hành hợp đồng (vì chưa dùng buổi nào)
+    const originalAmount = Number(cpkg.actual_price);
+    const adminFeeRate = 0.15; // 15% Phí quản lý hợp đồng
+    const adminFeeAmount = Math.round(originalAmount * adminFeeRate);
+    const refundAmount = Math.max(0, originalAmount - adminFeeAmount);
+
+    if (refundAmount <= 0) {
+      throw new BadRequestException(
+        'Calculated refund amount is zero or negative after deducting administrative fees.',
+      );
+    }
+
+    // 9. Sinh mã đơn hoàn tiền duy nhất
+    const refundCode = generateRefundCode();
+
+    // 10. Lưu đơn đề nghị hoàn tiền vào Database (Transaction an toàn)
+    const newRequest = await this.prisma.refundRequest.create({
+      data: {
+        refundCode,
+        cpkgId: cpkg.cpkg_id,
+        customerId: customer.id,
+        originalAmount: new Prisma.Decimal(originalAmount),
+        adminFeeAmount: new Prisma.Decimal(adminFeeAmount),
+        refundAmount: new Prisma.Decimal(refundAmount),
+        reason: dto.reason.trim(),
+        proofUrl: dto.proofUrl?.trim() || null,
+        bankName: dto.bankName.trim(),
+        bankAccountNumber: dto.bankAccountNumber.trim(),
+        bankAccountHolder: dto.bankAccountHolder.trim().toUpperCase(),
+        status: RefundStatus.PENDING,
+      },
+    });
+
+    this.logger.log(
+      `[UC-38.1] Refund request ${refundCode} created successfully with amount ${refundAmount} VND`,
+    );
+
+    return {
+      refundCode: newRequest.refundCode,
+      status: newRequest.status,
+      refundAmount,
+      adminFeeAmount,
+      originalAmount,
+      createdAt: newRequest.createdAt.toISOString(),
+      message:
+        'Refund request submitted successfully and forwarded to Gym Management for review.',
+    };
+  }
+  /**
+   * UC-38.2 & UC-58.2: Xem chi tiết tiến độ và hồ sơ đơn hoàn tiền
+   */
+  async getRefundRequestDetail(
+    userId: string,
+    userRole: string,
+    refundId: string,
+  ): Promise<RefundDetailResponseDto> {
+    const refund = await this.prisma.refundRequest.findUnique({
+      where: { id: refundId },
+      include: {
+        customer: {
+          include: {
+            accounts: {
+              select: { email: true, phone: true },
+            },
+          },
+        },
+        customerPackage: {
+          include: {
+            packages: true,
+            payment_transactions: {
+              orderBy: { payment_time: 'desc' },
+              take: 1,
+            },
+            workout_sessions: {
+              select: { sess_id: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!refund) {
+      throw new NotFoundException('Refund request not found.');
+    }
+
+    // Bảo mật phân quyền: Khách hàng chỉ được xem đơn hoàn tiền của chính mình (chống IDOR)
+    const isManagerOrAdmin =
+      userRole === Role.MANAGER ||
+      userRole === Role.SYSTEM_ADMIN ||
+      userRole === 'ADMIN';
+
+    if (!isManagerOrAdmin && refund.customerId !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to view this refund request.',
+      );
+    }
+
+    // 1. Đối soát điều kiện hoàn tiền (Audit Checklist: BR-063 & BR-064)
+    const cpkg = refund.customerPackage;
+    const latestTx = cpkg?.payment_transactions?.[0];
+    const purchaseDate = latestTx?.payment_time
+      ? new Date(latestTx.payment_time)
+      : cpkg?.start_date
+        ? new Date(cpkg.start_date)
+        : null;
+    const now = new Date();
+    const diffDays = purchaseDate
+      ? Math.max(0, (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24))
+      : 0;
+    const daysSincePurchase = Math.floor(diffDays);
+
+    const isPT = cpkg?.packages?.type === package_type_enum.PT;
+    const totalSessions = cpkg?.total_sessions || 0;
+    const remainingSessions = cpkg?.remaining_sessions || 0;
+    const usedSessions = isPT ? Math.max(0, totalSessions - remainingSessions) : 0;
+    const workoutSessionsCount = cpkg?.workout_sessions?.length || 0;
+
+    const isWithin30Days = diffDays <= 30;
+    const isUnused = isPT ? usedSessions === 0 : workoutSessionsCount === 0;
+    const isAuditPassed = isWithin30Days && isUnused;
+
+    // Tính toán cờ isResubmittable (True nếu bị REJECTED, trong hạn 30 ngày từ ngày thanh toán và chưa từng dùng buổi nào)
+    let isResubmittable = false;
+    if (refund.status === RefundStatus.REJECTED && isAuditPassed) {
+      isResubmittable = true;
+    }
+
+    return {
+      id: refund.id,
+      refundCode: refund.refundCode,
+      cpkgId: refund.cpkgId,
+      customerId: refund.customerId,
+      customerName: refund.customer?.fullName || 'Hội viên',
+      customerCode: refund.customer?.customerCode || 'CUS-0000',
+      customerPhone: refund.customer?.accounts?.phone || null,
+      customerEmail: refund.customer?.accounts?.email || null,
+      packageName: refund.customerPackage?.packages?.name || 'Package',
+      packageType: refund.customerPackage?.packages?.type || 'MEMBERSHIP',
+      originalAmount: Number(refund.originalAmount),
+      adminFeeAmount: Number(refund.adminFeeAmount),
+      refundAmount: Number(refund.refundAmount),
+      reason: refund.reason,
+      proofUrl: refund.proofUrl,
+      bankName: refund.bankName,
+      bankAccountNumber: refund.bankAccountNumber,
+      bankAccountHolder: refund.bankAccountHolder,
+      status: refund.status,
+      managerNote: refund.managerNote,
+      rejectionReason: refund.rejectionReason,
+      reviewedAt: refund.reviewedAt,
+      bankRef: refund.bankRef,
+      processedAt: refund.processedAt,
+      createdAt: refund.createdAt,
+      isResubmittable,
+      purchaseDate,
+      daysSincePurchase,
+      usedSessions,
+      totalSessions,
+      workoutSessionsCount,
+      isWithin30Days,
+      isUnused,
+      isAuditPassed,
+    };
+  }
+
+  /**
+   * UC-58.1: Lấy danh sách yêu cầu hoàn tiền cho Quản lý / Admin
+   */
+  async getRefundRequests(
+    query: RefundRequestQueryDto,
+  ): Promise<RefundListResponseDto> {
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 10));
+    const skip = (page - 1) * limit;
+
+    // Xây dựng điều kiện lọc
+    const where: Prisma.RefundRequestWhereInput = {};
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.search?.trim()) {
+      const keyword = query.search.trim();
+      where.OR = [
+        { refundCode: { contains: keyword, mode: 'insensitive' } },
+        { customer: { fullName: { contains: keyword, mode: 'insensitive' } } },
+        { customer: { accounts: { phone: { contains: keyword } } } },
+        { customer: { accounts: { email: { contains: keyword, mode: 'insensitive' } } } },
+      ];
+    }
+
+    // Truy vấn song song: Danh sách phân trang, Tổng số kết quả, và Thống kê trạng thái
+    const [records, total, allStatsRecords] = await Promise.all([
+      this.prisma.refundRequest.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          customer: {
+            include: {
+              accounts: {
+                select: { email: true, phone: true },
+              },
+            },
+          },
+          customerPackage: {
+            include: {
+              packages: true,
+            },
+          },
+        },
+      }),
+      this.prisma.refundRequest.count({ where }),
+      // Thống kê nhanh toàn bộ trạng thái để hiển thị KPI
+      this.prisma.refundRequest.findMany({
+        select: {
+          status: true,
+          refundAmount: true,
+        },
+      }),
+    ]);
+
+    const stats: RefundStatsDto = {
+      total: allStatsRecords.length,
+      pending: allStatsRecords.filter((r) => r.status === RefundStatus.PENDING).length,
+      approved: allStatsRecords.filter((r) => r.status === RefundStatus.APPROVED).length,
+      processed: allStatsRecords.filter((r) => r.status === RefundStatus.PROCESSED).length,
+      rejected: allStatsRecords.filter((r) => r.status === RefundStatus.REJECTED).length,
+      totalRefundAmount: allStatsRecords
+        .filter((r) => r.status === RefundStatus.PROCESSED)
+        .reduce((sum, r) => sum + Number(r.refundAmount), 0),
+    };
+
+    const items: RefundListItemDto[] = records.map((rf) => ({
+      id: rf.id,
+      refundCode: rf.refundCode,
+      cpkgId: rf.cpkgId,
+      customerId: rf.customerId,
+      customerName: rf.customer?.fullName || 'Hội viên',
+      customerPhone: rf.customer?.accounts?.phone || null,
+      customerEmail: rf.customer?.accounts?.email || null,
+      packageName: rf.customerPackage?.packages?.name || 'Package',
+      packageType: rf.customerPackage?.packages?.type || 'MEMBERSHIP',
+      originalAmount: Number(rf.originalAmount),
+      adminFeeAmount: Number(rf.adminFeeAmount),
+      refundAmount: Number(rf.refundAmount),
+      reason: rf.reason,
+      proofUrl: rf.proofUrl || null,
+      bankName: rf.bankName,
+      bankAccountNumber: rf.bankAccountNumber,
+      bankAccountHolder: rf.bankAccountHolder,
+      status: rf.status,
+      managerNote: rf.managerNote || null,
+      rejectionReason: rf.rejectionReason || null,
+      reviewedAt: rf.reviewedAt || null,
+      bankRef: rf.bankRef || null,
+      processedAt: rf.processedAt || null,
+      createdAt: rf.createdAt,
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+      stats,
+    };
+  }
+
+  /**
+   * UC-58.3: Quản lý thẩm định và xét duyệt sơ bộ đơn hoàn tiền (Review Refund Request)
+   */
+  async reviewRefundRequest(
+    managerId: string,
+    refundId: string,
+    dto: ReviewRefundRequestDto,
+  ): Promise<RefundDetailResponseDto> {
+    // 1. Kiểm tra sự tồn tại của đơn hoàn tiền
+    const refund = await this.prisma.refundRequest.findUnique({
+      where: { id: refundId },
+      include: {
+        customerPackage: {
+          include: {
+            packages: true,
+          },
+        },
+      },
+    });
+
+    if (!refund) {
+      throw new NotFoundException('Refund request not found.');
+    }
+
+    // 2. Chỉ cho phép xét duyệt các đơn đang ở trạng thái PENDING
+    if (refund.status !== RefundStatus.PENDING) {
+      throw new BadRequestException(
+        `Refund request has already been reviewed (current status: ${refund.status}).`,
+      );
+    }
+
+    // 3. Xử lý theo quyết định APPROVE hoặc REJECT
+    const isApproved = dto.action === ReviewRefundAction.APPROVE;
+    const nextStatus = isApproved ? RefundStatus.APPROVED : RefundStatus.REJECTED;
+
+    const updated = await this.prisma.refundRequest.update({
+      where: { id: refundId },
+      data: {
+        status: nextStatus,
+        managerId,
+        reviewedAt: new Date(),
+        managerNote: dto.managerNote?.trim() || null,
+        rejectionReason: !isApproved ? dto.rejectionReason?.trim() : null,
+      },
+    });
+
+    this.logger.log(
+      `[UC-58.3] Refund request ${refund.refundCode} reviewed by manager ${managerId} -> ${nextStatus}`,
+    );
+
+    // 4. Trả về chi tiết cập nhật đầy đủ thông qua getRefundRequestDetail
+    return this.getRefundRequestDetail(managerId, Role.MANAGER, refundId);
+  }
+
+  /**
+   * UC-58.4: Ban giám đốc / Admin giải ngân chi trả hoặc từ chối hoàn tiền (Process Refund Payment)
+   * Sử dụng atomic multi-table transaction:
+   * - Cập nhật RefundRequest: PROCESSED hoặc REJECTED
+   * - Nếu giải ngân: Hủy hợp đồng gói tập customer_packages (CANCELLED)
+   * - Cập nhật trạng thái hóa đơn payment_transactions (REFUNDED)
+   */
+  async processRefundPayment(
+    adminId: string,
+    refundId: string,
+    dto: ProcessRefundPaymentDto,
+  ): Promise<RefundDetailResponseDto> {
+    // 1. Kiểm tra sự tồn tại của đơn hoàn tiền và lấy thông tin liên quan
+    const refund = await this.prisma.refundRequest.findUnique({
+      where: { id: refundId },
+      include: {
+        customerPackage: {
+          include: {
+            packages: true,
+            payment_transactions: {
+              where: { status: payment_status_enum.PAID },
+              orderBy: { payment_time: 'desc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!refund) {
+      throw new NotFoundException('Refund request not found.');
+    }
+
+    // 2. Cho phép Admin giải ngân khi đơn ở trạng thái APPROVED (do Quản lý duyệt trước) HOẶC PENDING (Admin trực tiếp xử lý duyệt chi luôn)
+    if (
+      refund.status !== RefundStatus.APPROVED &&
+      refund.status !== RefundStatus.PENDING
+    ) {
+      throw new BadRequestException(
+        `Only refund requests with PENDING or APPROVED status can be disbursed (current status: ${refund.status}).`,
+      );
+    }
+
+    const isProcess = dto.action === ProcessRefundAction.PROCESS;
+    const now = new Date();
+
+    if (isProcess) {
+      // 3A. Nhánh giải ngân thành công (PROCESS -> PROCESSED):
+      // Bắt buộc thực hiện trong atomic multi-table transaction
+      const bankRef = dto.bankRef?.trim();
+      const adminNote = dto.adminNote?.trim();
+
+      await this.prisma.$transaction(async (tx) => {
+        // 1. Cập nhật trạng thái đơn hoàn tiền sang PROCESSED
+        await tx.refundRequest.update({
+          where: { id: refundId },
+          data: {
+            status: RefundStatus.PROCESSED,
+            adminId,
+            bankRef,
+            processedAt: now,
+            managerId: refund.managerId || adminId,
+            reviewedAt: refund.reviewedAt || now,
+            managerNote: adminNote
+              ? `${refund.managerNote ? refund.managerNote + '\n' : ''}[Admin Note]: ${adminNote}`
+              : refund.managerNote,
+          },
+        });
+
+        // 2. Hủy hiệu lực hợp đồng gói tập của khách hàng (CANCELLED)
+        if (refund.cpkgId) {
+          await tx.customer_packages.update({
+            where: { cpkg_id: refund.cpkgId },
+            data: {
+              status: customer_package_status_enum.CANCELLED,
+            },
+          });
+        }
+
+        // 3. Đánh dấu hóa đơn giao dịch kế toán sang REFUNDED
+        const targetTx = refund.customerPackage?.payment_transactions?.[0];
+        if (targetTx) {
+          await tx.paymentTransaction.update({
+            where: { pay_id: targetTx.pay_id },
+            data: {
+              status: payment_status_enum.REFUNDED,
+              refund_reason: `Refund disbursed (${refund.refundCode}) - Ref: ${bankRef}`,
+            },
+          });
+        }
+      });
+
+      this.logger.log(
+        `[UC-58.4] Refund request ${refund.refundCode} disbursed successfully by admin ${adminId}. BankRef: ${bankRef}`,
+      );
+    } else {
+      // 3B. Nhánh Admin từ chối giải ngân (REJECT -> REJECTED):
+      const rejectionReason = dto.rejectionReason?.trim();
+      await this.prisma.refundRequest.update({
+        where: { id: refundId },
+        data: {
+          status: RefundStatus.REJECTED,
+          adminId,
+          processedAt: now,
+          managerId: refund.managerId || adminId,
+          reviewedAt: refund.reviewedAt || now,
+          rejectionReason,
+        },
+      });
+
+      this.logger.log(
+        `[UC-58.4] Refund payout for request ${refund.refundCode} rejected by admin ${adminId}. Reason: ${rejectionReason}`,
+      );
+    }
+
+    // 4. Trả về chi tiết cập nhật mới nhất
+    return this.getRefundRequestDetail(adminId, Role.SYSTEM_ADMIN, refundId);
   }
 }

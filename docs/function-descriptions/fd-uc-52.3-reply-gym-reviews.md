@@ -10,7 +10,7 @@
   - **Validate Session & Role:** Authenticate active session via `JwtAuthGuard` and enforce role authorization via `RolesGuard` (`STAFF`, `MANAGER`, `SYSTEM_ADMIN`). If token is missing or invalid, return HTTP 401 `UnauthorizedException`; if role is unauthorized, return HTTP 403 `ForbiddenException` (EX-01).
   - **Validate Request Body:** Verify that `replyComment` is a valid string, non-empty, with minimum length of 5 characters and maximum length of 1000 characters. If validation fails, return HTTP 400 `BadRequestException` (EX-02).
   - **Verify Review Existence:** Query `gym_reviews` by `grev_id = :id`. If no matching review record is found, return HTTP 404 `NotFoundException` (EX-03).
-  - **Persist Staff Reply (BR-057):** Execute database update on `gym_reviews` setting `reply_comment = :replyComment` and `acc_id = :staffAccountId` (the authenticated account ID extracted from `sub` claim).
+  - **Persist Staff Reply:** Execute database update on `gym_reviews` setting `reply_comment = :replyComment` and `acc_id = :staffAccountId` (the authenticated account ID extracted from `sub` claim).
   - **Audit Logging:** Log the reply action with timestamp, review identifier, and staff account identifier for administrative accountability.
   - **Return Response:** Return HTTP 200 OK with the updated review confirmation payload, including updated status ("Replied") and staff responder name.
 

@@ -12,7 +12,7 @@
   - **Verify Review Existence:** Query `trainer_reviews` by `trev_id = :id` joining `customers` and `accounts`. If no matching review is found, return HTTP 404 `NotFoundException` (EX-04).
   - **Enforce Review Ownership:** Compare `review.trainerId` with authenticated `trainer.id`. If they do not match, return HTTP 403 `ForbiddenException` (EX-05).
   - **Query Related Package Context:** If `review.cpkg_id` exists, query `customer_packages` to extract associated package title.
-  - **Return Response:** Return HTTP 200 OK with `TrainerReviewDetailResponseDto` containing complete student information, overall rating score (BR-056), package title, feedback comment, and official response status.
+  - **Return Response:** Return HTTP 200 OK with `TrainerReviewDetailResponseDto` containing complete student information, overall rating score, package title, feedback comment, and official response status.
 
 ---
 
@@ -31,7 +31,7 @@ The Review Details pop-up modal is displayed when a Trainer clicks the "Details"
   - Full Name & Code: Student full name and unique customer code badge (`CUS-XXXX`) on the same line.
   - Contact Details: Phone number and email address on the same line (`Phone · Email`).
   - Package Badge: Associated PT package title (e.g., "Gói PT Trải Nghiệm - 3 Buổi (14 Ngày)").
-- **Rating Score Section (BR-056):**
+- **Rating Score Section:**
   - Displays overall star rating score (e.g., "4.0 / 5.0") accompanied by graphical golden stars and submission date.
 - **Student Qualitative Feedback:**
   - Quote card presenting student's detailed written evaluation.

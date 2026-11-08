@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Param,
   Query,
@@ -26,6 +27,17 @@ import { PaymentDetailResponseDto } from './dto/payment-detail-response.dto';
 import { PaymentStatisticsQueryDto } from './dto/payment-statistics-query.dto';
 import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.dto';
 import { TotalRevenueResponseDto } from './dto/total-revenue-response.dto';
+import {
+  SubmitRefundRequestDto,
+  SubmitRefundResponseDto,
+} from './dto/submit-refund-request.dto';
+import { RefundDetailResponseDto } from './dto/refund-detail-response.dto';
+import {
+  RefundRequestQueryDto,
+  RefundListResponseDto,
+} from './dto/refund-request-query.dto';
+import { ReviewRefundRequestDto } from './dto/review-refund-request.dto';
+import { ProcessRefundPaymentDto } from './dto/process-refund-payment.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -112,6 +124,215 @@ export class PaymentController {
     @Query() query: PurchasedPackageQueryDto,
   ) {
     return this.paymentService.getMyPurchasedPackages(userId, query);
+  }
+
+  /**
+   * UC-38.1: Nộp đơn đề nghị hoàn tiền cho gói tập chưa sử dụng (Submit Refund Request)
+   */
+  @Post('refund-requests')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Nộp đơn đề nghị hoàn tiền cho gói tập chưa sử dụng (UC-38.1: Submit Refund Request)',
+    description:
+      'Cho phép hội viên điền và nộp đơn đề nghị hoàn tiền đối với các gói tập hoặc dịch vụ chưa sử dụng do lý do bất khả kháng. Hệ thống tự động kiểm tra điều kiện hợp lệ (trong vòng 30 ngày theo quy tắc hoàn tiền), khấu trừ 15% phí quản lý và vận hành hợp đồng, sau đó chuyển tiếp yêu cầu đến Quản lý xét duyệt.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Nộp đơn đề nghị hoàn tiền thành công, đang chờ Quản lý xem xét.',
+    type: SubmitRefundResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Gói tập không đủ điều kiện hoàn tiền (đã sử dụng, đã quá hạn 30 ngày hoặc chưa thanh toán).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc phiên đăng nhập đã hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền sở hữu gói tập hoặc không phải tài khoản Hội viên.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin gói tập hoặc tài khoản hội viên.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Gói tập này đã có một đơn hoàn tiền đang được xem xét xử lý.',
+  })
+  async submitRefundRequest(
+    @CurrentUser('sub') userId: string,
+    @Body() dto: SubmitRefundRequestDto,
+  ): Promise<SubmitRefundResponseDto> {
+    return this.paymentService.submitRefundRequest(userId, dto);
+  }
+
+  /**
+   * UC-58.1: Xem danh sách yêu cầu hoàn tiền (View Refund Request List)
+   */
+  @Get('refund-requests')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Xem danh sách yêu cầu hoàn tiền (UC-58.1: View Refund Request List)',
+    description:
+      'Cung cấp danh sách các đơn đề nghị hoàn tiền kèm bộ lọc trạng thái, tìm kiếm và thống kê cho Quản lý phòng gym và Admin.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách yêu cầu hoàn tiền thành công.',
+    type: RefundListResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập danh sách hoàn tiền.',
+  })
+  async getRefundRequests(
+    @Query() query: RefundRequestQueryDto,
+  ): Promise<RefundListResponseDto> {
+    return this.paymentService.getRefundRequests(query);
+  }
+
+  /**
+   * UC-38.2 & UC-58.2: Xem chi tiết tiến trình và hồ sơ đơn hoàn tiền (View Refund Request Detail)
+   */
+  @Get('refund-requests/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Xem chi tiết tiến trình và hồ sơ đơn hoàn tiền (UC-38.2 & UC-58.2)',
+    description:
+      'Cho phép khách hàng theo dõi tiến độ xử lý, các khoản khấu trừ tài chính, tài khoản nhận tiền và lý do từ chối (nếu có); đồng thời hỗ trợ Quản lý đối soát thẩm định hồ sơ hoàn tiền.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh đơn hoàn tiền (UUID)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết đơn hoàn tiền thành công.',
+    type: RefundDetailResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập hồ sơ hoàn tiền này',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ đơn hoàn tiền',
+  })
+  async getRefundRequestDetail(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('role') userRole: string,
+  ): Promise<RefundDetailResponseDto> {
+    return await this.paymentService.getRefundRequestDetail(userId, userRole, id);
+  }
+
+  /**
+   * UC-58.3: Quản lý xét duyệt sơ bộ hoặc từ chối đơn hoàn tiền (Review Refund Request)
+   */
+  @Patch('refund-requests/:id/review')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Quản lý xét duyệt sơ bộ đơn hoàn tiền (UC-58.3: Review Refund Request)',
+    description:
+      'Cho phép Quản lý hoặc Admin chấp thuận sơ bộ (APPROVE chuyển sang trạng thái APPROVED chờ giải ngân) hoặc từ chối (REJECT chuyển sang trạng thái REJECTED kèm lý do chi tiết) đối với đơn hoàn tiền PENDING.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh đơn hoàn tiền (UUID)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xét duyệt đơn hoàn tiền thành công.',
+    type: RefundDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Đơn không ở trạng thái PENDING hoặc thiếu lý do từ chối khi REJECT.',
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền Quản lý để xét duyệt đơn hoàn tiền.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ đơn hoàn tiền.',
+  })
+  async reviewRefundRequest(
+    @Param('id') id: string,
+    @CurrentUser('sub') managerId: string,
+    @Body() dto: ReviewRefundRequestDto,
+  ): Promise<RefundDetailResponseDto> {
+    return await this.paymentService.reviewRefundRequest(managerId, id, dto);
+  }
+
+  /**
+   * UC-58.4: Ban giám đốc / Admin giải ngân chi trả hoặc từ chối hoàn tiền (Process Refund Payment)
+   */
+  @Post('refund-requests/:id/process')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SYSTEM_ADMIN, 'ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Ban giám đốc giải ngân chi trả hoàn tiền (UC-58.4: Process Refund Payment)',
+    description:
+      'Dành riêng cho Admin / Ban giám đốc: xác nhận giải ngân chuyển tiền hoàn thành công cho hội viên (cập nhật PROCESSED, bankRef, hủy gói tập CANCELLED và cập nhật hóa đơn REFUNDED) hoặc từ chối giải ngân (chuyển sang REJECTED kèm lý do) đối với các đơn đã được duyệt sơ bộ (APPROVED) hoặc trực tiếp xử lý từ trạng thái chờ duyệt (PENDING).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh đơn hoàn tiền (UUID)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Xử lý giải ngân hoàn tiền thành công.',
+    type: RefundDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Đơn không ở trạng thái PENDING/APPROVED hoặc thiếu bankRef khi PROCESS / thiếu lý do khi REJECT.',
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền Quản trị viên (Admin) để thực hiện giải ngân.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy hồ sơ đơn hoàn tiền.',
+  })
+  async processRefundPayment(
+    @Param('id') id: string,
+    @CurrentUser('sub') adminId: string,
+    @Body() dto: ProcessRefundPaymentDto,
+  ): Promise<RefundDetailResponseDto> {
+    return await this.paymentService.processRefundPayment(adminId, id, dto);
   }
 
   /**

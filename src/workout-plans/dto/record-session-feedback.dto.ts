@@ -179,6 +179,18 @@ export class SessionFeedbackResponseDto {
     submittedAt?: string;
   } | null;
 
+  @ApiPropertyOptional({
+    description: 'Subjective workout feedback recorded by customer (UC-31)',
+  })
+  customerFeedback?: {
+    satisfactionScore: number;
+    fatigueLevel: number;
+    sorenessLevel: number;
+    completionRate: number;
+    physicalNotes?: string;
+    submittedAt?: string;
+  } | null;
+
   @ApiProperty({
     description: 'Whether the current authenticated user has permission to edit this feedback (BR-036 rule)',
     example: true,

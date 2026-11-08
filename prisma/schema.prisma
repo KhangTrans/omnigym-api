@@ -109,6 +109,7 @@ model Customer {
   workout_plans          WorkoutPlan[]
   workout_sessions       WorkoutSession[]
   nutrition_plans        NutritionPlan[]
+  refund_requests        RefundRequest[]
 
   @@index([customerCode], map: "idx_customers_code")
   @@map("customers")
@@ -231,6 +232,7 @@ model WorkoutSession {
   reschedule_count  Int                 @default(0)
   session_notes     String?
   trainer_feedback  String?             @map("trainer_feedback")
+  customer_feedback String?             @map("customer_feedback")
   completed_at      DateTime?           @db.Timestamptz(6)
   verify_method     String?             @db.VarChar(50)
   completion_requested_at DateTime?     @db.Timestamptz(6)
@@ -296,7 +298,7 @@ model Exercise {
   videoUrl             String?                @map("video_url") @db.VarChar(255)
   instruction          String?
   isCustom             Boolean                @default(false) @map("is_custom")
-  isDeleted            Boolean                @default(false) @map("is_deleted")
+  is_deleted           Boolean?               @default(false)
   acc_id               String?                @db.Uuid
   accounts             Account?               @relation(fields: [acc_id], references: [id], onUpdate: NoAction)
   workout_plan_details workout_plan_details[]
@@ -358,6 +360,7 @@ model customer_packages {
   trainers             Trainer?                     @relation(fields: [trn_id], references: [id], onUpdate: NoAction)
   payment_transactions PaymentTransaction[]
   workout_sessions     WorkoutSession[]
+  refund_requests      RefundRequest[]
 
   @@index([cus_id], map: "idx_cpkg_cus")
   @@index([status], map: "idx_cpkg_status")
@@ -746,6 +749,46 @@ model NutritionPlan {
   @@map("nutrition_plans")
 }
 
+model RefundRequest {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @map("refund_id") @db.Uuid
+  refundCode        String       @unique @map("refund_code") @db.VarChar(50)
+  cpkgId            String       @map("cpkg_id") @db.Uuid
+  customerId        String       @map("cus_id") @db.Uuid
+
+  // Tiền theo quy tắc BR-064
+  originalAmount    Decimal      @map("original_amount") @db.Decimal(12, 2)
+  adminFeeAmount    Decimal      @default(0) @map("admin_fee_amount") @db.Decimal(12, 2)
+  refundAmount      Decimal      @map("refund_amount") @db.Decimal(12, 2)
+
+  // Thông tin lý do & tài khoản ngân hàng
+  reason            String       @db.Text
+  proofUrl          String?      @map("proof_url") @db.Text
+  bankName          String       @map("bank_name") @db.VarChar(100)
+  bankAccountNumber String       @map("bank_account_number") @db.VarChar(50)
+  bankAccountHolder String       @map("bank_account_holder") @db.VarChar(100)
+
+  // Trạng thái phê duyệt 2 cấp (BR-065)
+  status            RefundStatus @default(PENDING)
+  managerNote       String?      @map("manager_note") @db.Text
+  rejectionReason   String?      @map("rejection_reason") @db.Text
+  managerId         String?      @map("mgr_id") @db.Uuid
+  reviewedAt        DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+
+  adminId           String?      @map("admin_id") @db.Uuid
+  bankRef           String?      @map("bank_ref") @db.VarChar(100)
+  processedAt       DateTime?    @map("processed_at") @db.Timestamptz(6)
+
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer          Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_refund_requests_cus_id")
+  customerPackage   customer_packages @relation(fields: [cpkgId], references: [cpkg_id], onDelete: Cascade, onUpdate: NoAction, map: "fk_refund_requests_cpkg_id")
+
+  @@index([customerId], map: "idx_refund_requests_cus_id")
+  @@index([cpkgId], map: "idx_refund_requests_cpkg_id")
+  @@index([status], map: "idx_refund_requests_status")
+  @@map("refund_requests")
+}
 enum blog_status_enum {
   DRAFT
   PENDING_REVIEW
@@ -778,6 +821,3 @@ model Blog {
   @@index([status, isDeleted], map: "idx_blogs_status")
   @@map("blogs")
 }
-
-
-

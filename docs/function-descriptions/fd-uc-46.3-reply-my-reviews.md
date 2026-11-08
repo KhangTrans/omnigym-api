@@ -12,7 +12,7 @@
   - **Verify Trainer Existence:** Query `trainers` by `id = :userId`. If no matching trainer profile is found, return HTTP 404 `NotFoundException`.
   - **Verify Review Existence:** Query `trainer_reviews` by `trev_id = :id`. If no matching review is found, return HTTP 404 `NotFoundException` (EX-03).
   - **Enforce Review Ownership:** Compare `review.trainerId` with authenticated `trainer.id`. If they do not match, return HTTP 403 `ForbiddenException` (EX-04).
-  - **Enforce Single Response Rule (BR-057):** Check whether `review.reply_comment` is already populated. If a reply exists, abort with HTTP 400 `BadRequestException` ("Đánh giá này đã có phản hồi. Vui lòng sử dụng tính năng cập nhật phản hồi.") (EX-05).
+  - **Enforce Single Response Rule:** Check whether `review.reply_comment` is already populated. If a reply exists, abort with HTTP 400 `BadRequestException` ("Đánh giá này đã có phản hồi. Vui lòng sử dụng tính năng cập nhật phản hồi.") (EX-05).
   - **Persist Response:** Execute database update on `trainer_reviews` setting `reply_comment = :replyComment` and `updated_at = new Date()`.
   - **Return Response:** Return HTTP 200 OK with the updated review identifier, saved reply comment, and response timestamp.
 
@@ -57,7 +57,7 @@ The Reply modal is displayed when a Trainer clicks the "Reply" button on a pendi
 - `id` must be a valid UUID corresponding to an existing record in `trainer_reviews`; returns HTTP 404 `NotFoundException` if not found.
 - The review must be addressed to the authenticated trainer (`review.trainerId === trainer.id`); returns HTTP 403 `ForbiddenException` if not owned.
 - `replyComment` must be a string between 5 and 1000 characters (after trimming whitespace); empty strings or whitespace-only inputs return HTTP 400 `BadRequestException`.
-- The target review must not have an existing official response (BR-057); if already replied, returns HTTP 400 `BadRequestException`.
+- The target review must not have an existing official response; if already replied, returns HTTP 400 `BadRequestException`.
 
 - **Output Data**
 

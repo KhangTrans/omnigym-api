@@ -40,7 +40,7 @@ deactivate DB
 Repo --> Service : 11. Return Review Entity / Null
 deactivate Repo
 
-alt Review Exists & Owned (BR-056)
+alt Review Exists & Owned
     Service -> Repo : 12. findRelatedPackage(cpkgId)
     activate Repo
     Repo -> DB : 13. Execute SELECT Query
