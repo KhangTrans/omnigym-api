@@ -3,71 +3,105 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 70
-skinparam ranksep 70
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class PackageDetailPage {
-    packageId: string
-    isCheckingOut: boolean
-    checkoutError: string
-    showCheckoutModal: boolean
-    handleProceedToPayment(): Promise<void>
+    ﹢ packageId: string
+    ﹢ isCheckingOut: boolean
+    ﹢ checkoutError: string
+    ﹢ showCheckoutModal: boolean
+    ﹢ handleOpenCheckoutModal(): void
+    ﹢ handleProceedToPayment(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    _paymentService: PaymentService
-    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    − _paymentService: PaymentService
+    ﹢ checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    _paymentRepository: PaymentRepository
-    _payOS: PayOS
-    checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    − _paymentRepository: PaymentRepository
+    − _payOS: PayOS
+    ﹢ checkoutMembership(userId: string, dto: CheckoutMembershipDto): Promise<CheckoutResponseDto>
+    − _generateOrderCode(): number
 }
 
 ' --- REPOSITORIES ---
 class PaymentRepository <<Repository>> {
-    _prisma: PrismaService
-    createCustomerPackageAndTransaction(data: any): Promise<any>
-    cancelCustomerPackageAndTransaction(orderCode: number): Promise<any>
-    updateTransactionRef(payId: string, paymentLinkId: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findMembershipPackageById(packageId: string): Promise<any>
+    ﹢ createCustomerPackageAndTransaction(data: any): Promise<any>
+    ﹢ cancelCustomerPackageAndTransaction(orderCode: number): Promise<any>
+    ﹢ updateTransactionRef(payId: string, paymentLinkId: string): Promise<any>
 }
 
-' --- THIRD PARTY SERVICE ---
+' --- THIRD-PARTY SERVICES ---
 class PayOS <<SDK>> {
-    clientId: string
-    apiKey: string
-    checksumKey: string
-    createPaymentLink(paymentData: object): Promise<any>
+    − _clientId: string
+    − _apiKey: string
+    − _checksumKey: string
+    ﹢ createPaymentLink(paymentData: object): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CheckoutMembershipDto <<DTO>> {
-    packageId: string
-    trainerId?: string
-    returnUrl?: string
-    cancelUrl?: string
+    ﹢ packageId: string
+    ﹢ returnUrl?: string
+    ﹢ cancelUrl?: string
 }
 
 class CheckoutResponseDto <<DTO>> {
-    statusCode: number
-    message: string
-    data: object
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: CheckoutDataDto
+}
+
+class CheckoutDataDto <<DTO>> {
+    ﹢ checkoutUrl: string
+    ﹢ orderCode: number
+    ﹢ transactionId: string
+    ﹢ amount: number
+}
+
+' --- ENUMS ---
+enum PackageTypeEnum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+enum TransactionStatusEnum <<enumeration>> {
+    PENDING
+    PAID
+    CANCELLED
+    FAILED
+}
+
+enum SubscriptionStatusEnum <<enumeration>> {
+    PENDING
+    ACTIVE
+    EXPIRED
+    CANCELLED
 }
 
 ' --- RELATIONSHIPS ---
 PackageDetailPage ..> PaymentController : invokes POST /api/payments/checkout-membership
-PaymentController --> PaymentService : delegates business logic
-PaymentService --> PaymentRepository : persists data
-PaymentService --> PayOS : integrates payment gateway
+PaymentController --> PaymentService : delegates
+PaymentService --> PaymentRepository : queries via Prisma
+PaymentService --> PayOS : integrates VietQR payment
 
 PaymentController ..> CheckoutMembershipDto : validates
 PaymentController ..> CheckoutResponseDto : returns
 PaymentService ..> CheckoutMembershipDto : receives
 PaymentService ..> CheckoutResponseDto : maps & returns
+CheckoutResponseDto *-- CheckoutDataDto
+
+PaymentRepository ..> PackageTypeEnum
+PaymentRepository ..> TransactionStatusEnum
+PaymentRepository ..> SubscriptionStatusEnum
 
 @enduml

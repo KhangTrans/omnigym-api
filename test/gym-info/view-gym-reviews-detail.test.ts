@@ -75,7 +75,7 @@ describe('UC-52.2: View Gym Reviews Detail (GymInfoService)', () => {
     expect(result.statusCode).toBe(200);
     expect(result.data.id).toBe('rev-uuid-001');
     expect(result.data.rating).toBe(5);
-    expect(result.data.status).toBe('Đã phản hồi');
+    expect(result.data.status).toBe('Replied');
     expect(result.data.customer.fullName).toBe('Nguyen Van Customer');
     expect(result.data.customer.packageName).toBe('Gói Hội Viên Toàn Diện 12 Tháng');
   });

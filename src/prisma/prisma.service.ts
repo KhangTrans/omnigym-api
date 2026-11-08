@@ -100,6 +100,32 @@ export class PrismaService
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS edit_count INT DEFAULT 0;
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ(6);
         ALTER TABLE gym_reviews ADD COLUMN IF NOT EXISTS cpkg_id UUID;
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS edit_count INT DEFAULT 0;
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ(6);
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS cpkg_id UUID;
+        ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS pkg_id UUID;
+        DO $$ BEGIN
+          CREATE TYPE blog_status_enum AS ENUM ('DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'ARCHIVED');
+        EXCEPTION
+          WHEN duplicate_object THEN null;
+        END $$;
+        CREATE TABLE IF NOT EXISTS blogs (
+          blog_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          title VARCHAR(200) NOT NULL,
+          slug VARCHAR(255) NOT NULL UNIQUE,
+          category VARCHAR(50) NOT NULL,
+          summary VARCHAR(500),
+          content TEXT NOT NULL,
+          thumbnail_url VARCHAR(255),
+          author_id UUID NOT NULL REFERENCES accounts(acc_id) ON DELETE CASCADE,
+          status blog_status_enum NOT NULL DEFAULT 'DRAFT',
+          is_deleted BOOLEAN NOT NULL DEFAULT false,
+          deleted_at TIMESTAMPTZ(6),
+          deleted_by UUID REFERENCES accounts(acc_id),
+          created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_blogs_status ON blogs(status, is_deleted);
       `);
     } catch (error: any) {
       this.logger.error(`Failed to connect to database: ${error?.message || error}`);

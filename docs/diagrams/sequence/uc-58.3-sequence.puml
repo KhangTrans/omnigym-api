@@ -1,0 +1,102 @@
+@startuml uc_58_3_sequence
+title UC-58.3: Review Refund Request (Manager)
+
+actor "Manager" as Manager
+participant "RefundDetailModal" as Modal
+participant "PaymentController" as Controller
+participant "ReviewRefundRequestDto" as DTO
+participant "PaymentService" as Service
+participant "PrismaService" as Prisma
+database "Database" as DB
+
+Manager -> Modal : 1. Open PENDING refund request & click "Pre-Approve" or "Decline"
+activate Manager
+activate Modal
+
+Modal --> Manager : 2. Show Review Confirmation Panel (Action details & input fields)
+
+Manager -> Modal : 3. Input note / rejection reason and click "Confirm"
+
+Modal -> Modal : 4. Validate client fields (if REJECT: reason >= 10 chars)
+activate Modal
+deactivate Modal
+
+opt [Client Validation Failed]
+    Modal --> Manager : 4.1. Show validation error ("Rejection reason must be at least 10 chars")
+end
+
+Modal -> Controller : 5. PATCH /api/payments/refund-requests/:id/review (ReviewRefundRequestDto)
+activate Controller
+
+Controller -> DTO : 6. new ReviewRefundRequestDto(payload)
+activate DTO
+DTO -> DTO : 7. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid DTO]
+    DTO --> Controller : 7.1. Throw Validation Errors
+    Controller --> Modal : 7.2. Return 400 Bad Request
+    Modal --> Manager : 7.3. Display error toast
+end
+
+DTO --> Controller : 8. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 9. reviewRefundRequest(managerId, id, dto)
+activate Service
+
+Service -> Prisma : 10. findUnique(id: refundId)
+activate Prisma
+Prisma -> DB : 11. SELECT * FROM refund_requests WHERE refund_id = :id
+activate DB
+DB --> Prisma : 12. Return Result
+deactivate DB
+Prisma --> Service : 13. Return Refund Record
+deactivate Prisma
+
+alt [Refund Record Not Found]
+    Service --> Controller : 13.1. Throw NotFoundException("Refund request not found.")
+    Controller --> Modal : 13.2. Return 404 Not Found
+    Modal --> Manager : 13.3. Display error message
+else [Status is not PENDING]
+    Service --> Controller : 13.4. Throw BadRequestException("Refund request has already been reviewed.")
+    Controller --> Modal : 13.5. Return 400 Bad Request
+    Modal --> Manager : 13.6. Display error alert
+else [Review State Valid]
+    alt [action === "APPROVE"]
+        Service -> Prisma : 14a. update status = APPROVED, mgr_id, reviewed_at, manager_note
+        activate Prisma
+        Prisma -> DB : 15a. UPDATE refund_requests SET status = 'APPROVED', ... WHERE refund_id = :id
+        activate DB
+        DB --> Prisma : 16a. Return Result
+        deactivate DB
+        Prisma --> Service : 17a. Return Updated Record
+        deactivate Prisma
+    else [action === "REJECT"]
+        Service -> Prisma : 14b. update status = REJECTED, mgr_id, reviewed_at, rejection_reason, manager_note
+        activate Prisma
+        Prisma -> DB : 15b. UPDATE refund_requests SET status = 'REJECTED', ... WHERE refund_id = :id
+        activate DB
+        DB --> Prisma : 16b. Return Result
+        deactivate DB
+        Prisma --> Service : 17b. Return Updated Record
+        deactivate Prisma
+    end
+
+    Service -> Service : 18. Call getRefundRequestDetail() to refresh full relations
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 19. Return RefundDetailResponseDto
+    deactivate Service
+
+    Controller --> Modal : 20. Return 200 OK (RefundDetailResponseDto)
+    deactivate Controller
+
+    Modal --> Manager : 21. Update status badge, show success toast, and refresh background list
+end
+
+deactivate Modal
+deactivate Manager
+@enduml

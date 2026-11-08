@@ -1,0 +1,73 @@
+@startuml uc_52_6_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class AdminBlogReviewsPage {
+    - selectedReview: ReviewFeedDto
+    - replyInput: string
+    - isSubmittingReply: boolean
+    + submitReviewReply(e: FormEvent): Promise<void>
+    + handleOpenEditReplyModal(review: ReviewFeedDto): void
+    + handleCloseReplyModal(): void
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    - _gymInfoService: GymInfoService
+    + updateGymReviewReply(id: string, dto: UpdateGymReviewReplyDto, staffAccountId: string, clientIp: string): Promise<UpdateGymReviewReplyResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    - _gymInfoRepository: GymInfoRepository
+    - _logger: Logger
+    + updateGymReviewReply(id: string, dto: UpdateGymReviewReplyDto, staffAccountId: string, clientIp: string): Promise<UpdateGymReviewReplyResponseDto>
+}
+
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findUnique(id: string): Promise<any>
+    + update(id: string, replyComment: string, staffAccountId: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class UpdateGymReviewReplyDto <<DTO>> {
+    + replyComment: string
+    + validate(): boolean
+}
+
+class UpdateGymReviewReplyResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: UpdateGymReviewReplyDataDto
+}
+
+class UpdateGymReviewReplyDataDto <<DTO>> {
+    + id: string
+    + replyComment: string
+    + repliedByAccountId: string
+    + repliedByName: string
+    + status: string
+    + updatedAt: string
+}
+
+' --- RELATIONSHIPS ---
+AdminBlogReviewsPage ..> GymInfoController
+GymInfoController --> GymInfoService
+GymInfoService --> GymInfoRepository
+
+GymInfoController ..> UpdateGymReviewReplyDto
+GymInfoController ..> UpdateGymReviewReplyResponseDto
+GymInfoService ..> UpdateGymReviewReplyDto
+GymInfoService ..> UpdateGymReviewReplyResponseDto
+
+UpdateGymReviewReplyResponseDto *-- UpdateGymReviewReplyDataDto
+
+@enduml

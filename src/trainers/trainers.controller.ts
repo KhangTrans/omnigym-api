@@ -1,7 +1,11 @@
 import {
   Controller,
+  HttpCode,
+  HttpStatus,
   Get,
   Post,
+  Put,
+  Ip,
   Patch,
   Delete,
   Body,
@@ -44,6 +48,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { VerifyCertificateDto } from './dto/verify-certificate.dto';
 import { MyCustomerResponseDto } from './dto/my-customer-response.dto';
 import { CreateTrainerReviewDto } from './dto/create-trainer-review.dto';
+import { UpdateTrainerReviewDto } from './dto/update-trainer-review.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
@@ -51,6 +56,10 @@ import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-respons
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
+import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
+import { TrainerReviewQueryDto } from './dto/trainer-review-query.dto';
+import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
+import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -383,6 +392,145 @@ export class TrainersController {
   ): Promise<TrainerPersonalScheduleResponseDto> {
     return this.trainersService.getMyPersonalSchedules(userId, query);
   }
+
+  /**
+   * UC-46.2: View My Reviews List
+   * Primary Actor: Trainer
+   * Business Rules: BR-056
+   */
+  @Get('me/reviews')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên xem danh sách đánh giá của bản thân (UC-46.2: View My Reviews List)',
+    description:
+      'Cho phép Huấn luyện viên xem danh sách tổng hợp tất cả các nhận xét đã nhận được từ học viên, hiển thị theo thứ tự mới nhất kèm điểm trung bình sao của HLV trong 12 tháng gần nhất theo BR-056.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách đánh giá của HLV thành công.',
+    type: TrainerReviewsListResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền truy cập (yêu cầu vai trò Huấn luyện viên).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin Huấn luyện viên trong hệ thống.',
+  })
+  async getMyReviews(
+    @CurrentUser('sub') userId: string,
+    @Query() query: TrainerReviewQueryDto,
+  ): Promise<TrainerReviewsListResponseDto> {
+    return this.trainersService.getMyReviews(userId, query);
+  }
+
+  /**
+   * UC-46.1: View My Reviews Detail
+   * Primary Actor: Trainer
+   * Business Rules: BR-056
+   */
+  @Get('me/reviews/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên xem chi tiết một đánh giá (UC-46.1: View My Reviews Detail)',
+    description:
+      'Huấn luyện viên chọn đọc chi tiết một bài đánh giá từ học viên. Hệ thống hiển thị số điểm chấm cho từng tiêu chí (thái độ, chuyên môn, hiệu quả), bình luận chi tiết và thời gian buổi tập liên quan (BR-056).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của đánh giá (UUID)',
+    example: 'b1a2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất chi tiết đánh giá thành công.',
+    type: TrainerReviewDetailResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền xem đánh giá của HLV khác hoặc tài khoản bị khóa.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy thông tin đánh giá hoặc thông tin Huấn luyện viên.',
+  })
+  async getMyReviewDetail(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+  ): Promise<TrainerReviewDetailResponseDto> {
+    return this.trainersService.getMyReviewDetail(id, userId);
+  }
+
+
+  /**
+   * UC-46.3: Reply My Reviews
+   * Primary Actor: Trainer
+   * Business Rules: BR-057
+   */
+  @Post('me/reviews/:id/reply')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên phản hồi đánh giá của học viên (UC-46.3: Reply My Reviews)',
+    description:
+      'Huấn luyện viên soạn thảo câu trả lời cảm ơn hoặc giải đáp thắc mắc bên dưới bài đánh giá của học viên. Hệ thống lưu nội dung phản hồi và công khai trên hồ sơ của PT (BR-057).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của đánh giá (UUID)',
+    example: 'b1a2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Phản hồi đánh giá của học viên thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu không hợp lệ hoặc đánh giá này đã có phản hồi (BR-057).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền phản hồi đánh giá của HLV khác hoặc tài khoản bị khóa.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy thông tin đánh giá hoặc thông tin Huấn luyện viên.',
+  })
+  async replyMyReview(
+    @Param('id') id: string,
+    @Body() dto: ReplyTrainerReviewDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.replyMyReview(id, dto, userId);
+  }
+
 
   /**
    * UC-48.1: View List My Customer
@@ -766,6 +914,39 @@ export class TrainersController {
   ) {
     return this.trainersService.createTrainerReview(id, dto, userId);
   }
+
+  /**
+   * UC-65: Khách hàng chỉnh sửa bài đánh giá Huấn luyện viên cá nhân (Customer)
+   * Primary Actor: Customer
+   * Business Rules: BR-054, BR-055, BR-056, BR-072, BR-087
+   */
+  @Put(':id/reviews/:reviewId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Chỉnh sửa đánh giá và nhận xét Huấn luyện viên cá nhân (UC-65)',
+    description:
+      'Cho phép hội viên chỉnh sửa lại số sao (1-5 sao) hoặc nội dung nhận xét của bài đánh giá HLV đã gửi trước đó. Yêu cầu gói tập còn hiệu lực, chưa vượt quá 2 lần sửa trong chu kỳ gói (BR-055), kiểm duyệt nội dung (BR-054), ghi nhật ký vết kiểm toán (BR-072) và cập nhật lại điểm trung bình 12 tháng của HLV (BR-056, BR-087).',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh Huấn luyện viên (UUID)',
+  })
+  @ApiParam({
+    name: 'reviewId',
+    description: 'Mã định danh bài đánh giá (UUID)',
+  })
+  async updateTrainerReview(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: UpdateTrainerReviewDto,
+    @CurrentUser('sub') userId: string,
+    @Ip() ip: string,
+  ) {
+    return this.trainersService.updateTrainerReview(id, reviewId, dto, userId, ip);
+  }
+
 
   /**
    * UC-11: Register To Become a Trainer
