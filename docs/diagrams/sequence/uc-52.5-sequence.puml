@@ -1,0 +1,93 @@
+@startuml
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam BoxPadding 10
+skinparam ParticipantPadding 10
+
+actor "Staff / Manager" as Staff
+box "Frontend (Next.js)" #F9F9F9
+    participant "Trainer Reviews Tab\n(BlogReviewManagement)" as UI
+    participant "TrainerReviewDetailModal" as Modal
+    participant "API Proxy Route\n(/api/gym-info/reviews/staff/trainers/:id)" as Proxy
+end box
+
+box "Backend (NestJS)" #F4F6F9
+    participant "GymInfoController" as Controller
+    participant "GymInfoService" as Service
+    participant "PrismaService / Repo" as Repo
+end box
+
+database "PostgreSQL DB" as DB
+
+Staff -> UI : 1. Click "Details" button on review row
+activate UI
+
+UI -> Modal : 2. Open modal (set loading = true)
+activate Modal
+
+UI -> Proxy : 3. GET /api/gym-info/reviews/staff/trainers/:id (Bearer token)
+activate Proxy
+
+Proxy -> Controller : 4. Forward GET /reviews/staff/trainers/:id\n[JwtAuthGuard, RolesGuard(STAFF, MANAGER, ADMIN)]
+activate Controller
+
+Controller -> Service : 5. getStaffTrainerReviewDetail(id, staffAccountId)
+activate Service
+
+Service -> Repo : 6. account.findUnique({ where: { id: staffAccountId } })
+activate Repo
+Repo -> DB : 7. SELECT status FROM accounts WHERE acc_id = staffAccountId
+activate DB
+DB --> Repo : 8. Return staff account status
+deactivate DB
+Repo --> Service : 9. Account record
+
+alt Staff Account Inactive or Not Found [EX-02]
+    Service --> Controller : 10. Throw ForbiddenException (403)
+    Controller --> Proxy : 11. 403 Forbidden
+    Proxy --> UI : 12. 403 Forbidden
+    UI --> Modal : 13. Close modal & show error toast
+end
+
+Service -> Repo : 14. trainerReview.findUnique({ where: { trev_id: id }, include: { trainer, customer, packages } })
+activate Repo
+Repo -> DB : 15. SELECT * FROM trainer_reviews JOIN trainers, customers, accounts WHERE trev_id = id
+activate DB
+DB --> Repo : 16. Return review record or null
+deactivate DB
+Repo --> Service : 17. Review data
+
+alt Review Not Found [EX-03]
+    Service --> Controller : 18. Throw NotFoundException (404)
+    Controller --> Proxy : 19. 404 Not Found
+    Proxy --> UI : 20. 404 Not Found
+    UI --> Modal : 21. Close modal & show error toast
+end
+
+Service -> Repo : 22. trainerReview.findMany({ where: { trainerId, createdAt >= now - 12m } })
+activate Repo
+Repo -> DB : 23. SELECT rating FROM trainer_reviews WHERE trn_id = trainerId AND created_at >= now - 12m
+activate DB
+DB --> Repo : 24. Return rolling 12-month ratings (BR-056)
+deactivate DB
+Repo --> Service : 25. Ratings array
+
+Service -> Service : 26. Calculate rolling 12-month Quality Score (BR-056)
+Service -> Service : 27. Format StaffTrainerReviewDetailResponseDto (BR-054, BR-057)
+
+Service --> Controller : 28. Return StaffTrainerReviewDetailResponseDto
+deactivate Service
+
+Controller --> Proxy : 29. 200 OK (data JSON)
+deactivate Controller
+
+Proxy --> UI : 30. 200 OK (data JSON)
+deactivate Proxy
+
+UI -> Modal : 31. Populate review detail data (set loading = false)
+Modal --> Staff : 32. Display full-text review, member info, trainer quality score & reply status
+deactivate Modal
+deactivate UI
+
+@enduml

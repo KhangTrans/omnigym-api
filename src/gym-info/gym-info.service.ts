@@ -19,6 +19,7 @@ import {
   StaffReviewReplyStatusFilter,
 } from './dto/staff-trainer-review-query.dto';
 import { StaffTrainerReviewsListResponseDto } from './dto/staff-trainer-reviews-list-response.dto';
+import { StaffTrainerReviewDetailResponseDto } from './dto/staff-trainer-review-detail-response.dto';
 
 
 import { parsePagination } from '../common/dto/pagination-query.dto';
@@ -1298,6 +1299,160 @@ export class GymInfoService {
           total: matchingCount,
           totalPages: Math.ceil(matchingCount / limit) || 1,
         },
+      },
+    };
+  }
+
+  /**
+   * UC-52.5: View Trainer Reviews Detail (Staff, Manager, Admin)
+   * BR-054: Giám sát toàn văn phản ánh của hội viên về thái độ/năng lực của PT để báo cáo Quản lý
+   * BR-056: Tính điểm chất lượng dạy trung bình 12 tháng trượt của HLV được đánh giá
+   */
+  async getStaffTrainerReviewDetail(
+    reviewId: string,
+    staffAccountId: string,
+  ): Promise<StaffTrainerReviewDetailResponseDto> {
+    this.logger.log(
+      `[UC-52.5] Staff ${staffAccountId} fetching trainer review detail for reviewId: ${reviewId}`,
+    );
+
+    // 1. Kiểm tra trạng thái tài khoản Staff
+    const staffAccount = await this.prisma.account.findUnique({
+      where: { id: staffAccountId },
+      select: { id: true, status: true },
+    });
+
+    if (!staffAccount || staffAccount.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Tài khoản của bạn đã bị khóa hoặc không có quyền truy cập thông tin này.',
+      );
+    }
+
+    // 2. Truy vấn chi tiết review từ bảng trainer_reviews
+    const review = await this.prisma.trainerReview.findUnique({
+      where: { trev_id: reviewId },
+      include: {
+        trainer: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        customer: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException(
+        'Không tìm thấy bản ghi đánh giá huấn luyện viên trong hệ thống (EX-01)',
+      );
+    }
+
+    // 3. Tính điểm chất lượng huấn luyện 12 tháng trượt của HLV (BR-056)
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
+
+    const rollingReviews = await this.prisma.trainerReview.findMany({
+      where: {
+        trainerId: review.trainerId,
+        createdAt: { gte: twelveMonthsAgo },
+      },
+      select: { rating: true },
+    });
+
+    let qualityScore = 5.0;
+    if (rollingReviews.length > 0) {
+      const sum = rollingReviews.reduce((acc, r) => acc + r.rating, 0);
+      qualityScore = Math.round((sum / rollingReviews.length) * 10) / 10;
+    }
+
+    // 4. Lấy thông tin gói tập liên quan (cpkg_id hoặc pkg_id)
+    let packageInfo: { id?: string | null; name: string; type?: string | null } | null = null;
+    if (review.cpkg_id) {
+      const cpkg = await this.prisma.customer_packages.findUnique({
+        where: { cpkg_id: review.cpkg_id },
+        include: {
+          packages: {
+            select: { id: true, name: true, type: true },
+          },
+        },
+      });
+      if (cpkg?.packages) {
+        packageInfo = {
+          id: cpkg.packages.id,
+          name: cpkg.packages.name,
+          type: cpkg.packages.type || 'PT',
+        };
+      }
+    } else if (review.pkg_id) {
+      const pkg = await this.prisma.package.findUnique({
+        where: { id: review.pkg_id },
+        select: { id: true, name: true, type: true },
+      });
+      if (pkg) {
+        packageInfo = {
+          id: pkg.id,
+          name: pkg.name,
+          type: pkg.type || 'PT',
+        };
+      }
+    }
+
+    const hasReply = Boolean(review.reply_comment && review.reply_comment.trim() !== '');
+    const formattedDate = new Date(review.createdAt).toLocaleString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Truy xuất chi tiết đánh giá huấn luyện viên thành công.',
+      data: {
+        id: review.trev_id,
+        rating: review.rating,
+        comment: review.comment || '(No written feedback provided)',
+        replyComment: review.reply_comment || null,
+        replyAt: hasReply && review.updated_at ? review.updated_at.toISOString() : null,
+        hasReply,
+        status: hasReply ? 'Replied' : 'Pending Reply',
+        createdAt: review.createdAt.toISOString(),
+        formattedDate,
+        client: {
+          id: review.customer.id,
+          name: review.customer.fullName,
+          code: review.customer.customerCode,
+          avatarUrl: review.customer.accounts?.avatarUrl || null,
+          phone: review.customer.accounts?.phone || null,
+          email: review.customer.accounts?.email || null,
+        },
+        trainer: {
+          id: review.trainer.id,
+          name: review.trainer.fullName,
+          specialization: review.trainer.specialization || null,
+          avatarUrl: review.trainer.accounts?.avatarUrl || null,
+          phone: review.trainer.accounts?.phone || null,
+          email: review.trainer.accounts?.email || null,
+          qualityScore,
+        },
+        package: packageInfo,
       },
     };
   }
