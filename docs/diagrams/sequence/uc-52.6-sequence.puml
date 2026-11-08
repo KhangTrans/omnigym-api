@@ -39,7 +39,7 @@ deactivate DTO
 Controller -> Service : 6. updateGymReviewReply(id, dto, staffAccountId, clientIp)
 activate Service
 
-Service -> Service : 7. Screen Profanity Content (BR-054)
+Service -> Service : 7. Screen Profanity Content
 activate Service
 deactivate Service
 
@@ -68,7 +68,7 @@ alt Review Record Exists and Has Prior Reply
     Repo --> Service : 15. Return Updated Entity
     deactivate Repo
 
-    Service -> Service : 16. Record Audit Log (BR-072)
+    Service -> Service : 16. Record Audit Log
     activate Service
     deactivate Service
 
