@@ -9,10 +9,10 @@
   - **Receive:** Accept staff review reply update request (`PUT /api/gym-info/reviews/staff/:id/reply`) accompanied by JWT Bearer Token in `Authorization` header, review identifier `:id` in URL route parameter, and JSON body conforming to `UpdateGymReviewReplyDto` (`replyComment`).
   - **Validate Session & Role:** Authenticate active session via `JwtAuthGuard` and enforce role authorization via `RolesGuard` (`STAFF`, `MANAGER`, `SYSTEM_ADMIN`). If token is missing or invalid, return HTTP 401 `UnauthorizedException`; if role is unauthorized, return HTTP 403 `ForbiddenException` (EX-01).
   - **Validate Request Body:** Verify that `replyComment` is a valid string, non-empty, with minimum length of 5 characters and maximum length of 1000 characters. If validation fails, return HTTP 400 `BadRequestException` (EX-02).
-  - **Automated Profanity Screening (BR-054):** Screen modified response text against profanity dictionary. If offensive or inappropriate language is detected, return HTTP 400 `BadRequestException` (EX-03).
+  - **Automated Profanity Screening:** Screen modified response text against profanity dictionary. If offensive or inappropriate language is detected, return HTTP 400 `BadRequestException` (EX-03).
   - **Verify Review & Prior Reply Existence:** Query `gym_reviews` by `grev_id = :id`. If no matching review record is found, return HTTP 404 `NotFoundException` (EX-04). If the review exists but has no prior response (`reply_comment` is null), return HTTP 400 `BadRequestException` (EX-05).
-  - **Persist Updated Response (BR-057, BR-087):** Execute database update on `gym_reviews` setting `reply_comment = :replyComment`, `acc_id = :staffAccountId`, and updating timestamp.
-  - **Immutable Audit Logging (BR-072):** Write structured audit log entry recording actor account ID, review ID, client IP address, and updated timestamp.
+  - **Persist Updated Response:** Execute database update on `gym_reviews` setting `reply_comment = :replyComment`, `acc_id = :staffAccountId`, and updating timestamp.
+  - **Immutable Audit Logging:** Write structured audit log entry recording actor account ID, review ID, client IP address, and updated timestamp.
   - **Return Response:** Return HTTP 200 OK with the updated review confirmation payload, including updated status ("Replied"), responder details, and new timestamp.
 
 ---

@@ -48,7 +48,7 @@ deactivate DB
 Repo --> Service : 10. Return Session & Trainer Entity / Null
 deactivate Repo
 
-Service -> Service : 11. Validate 4h-12h Window (BR-108/BR-042),\nCustomer Availability & Check Conflicts
+Service -> Service : 11. Validate 4h-12h Window,\nCustomer Availability & Check Conflicts
 activate Service
 deactivate Service
 

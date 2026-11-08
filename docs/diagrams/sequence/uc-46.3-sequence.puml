@@ -57,7 +57,7 @@ deactivate DB
 Repo --> Service : 14. Return Review Entity / Null
 deactivate Repo
 
-alt Review Exists, Owned & Unreplied (BR-057)
+alt Review Exists, Owned & Unreplied
     Service -> Repo : 15. updateReviewReply(id, replyComment)
     activate Repo
     Repo -> DB : 16. Execute UPDATE Query
@@ -76,8 +76,8 @@ alt Review Exists, Owned & Unreplied (BR-057)
     deactivate Boundary
     deactivate User
 
-else Review Already Replied (BR-057)
-    Service --> Controller : 14.1. Throw BadRequestException (BR-057)
+else Review Already Replied
+    Service --> Controller : 14.1. Throw BadRequestException
     activate Service
     deactivate Service
     activate Controller
