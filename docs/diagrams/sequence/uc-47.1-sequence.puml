@@ -1,100 +1,94 @@
-@startuml uc_47_1_sequence
+@startuml
 title UC-47.1: Start Live Workout Session
 
-actor "Trainer" as Trainer
-participant "SessionDetailModal" as Boundary
-participant "WorkoutPlansController" as Controller
-participant "WorkoutPlansService" as Service
-database "Redis Cache" as Redis
-database "PostgreSQL Database" as DB
+skinparam defaultFontColor #000000
 
-Trainer -> Boundary : 1. Click "Start Session" on Modal
+actor "Trainer" as Trainer
+participant "SessionDetailPage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "StartLiveSessionDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutSessionRepository" as Repo
+database "Database" as DB
+
+Trainer -> Boundary : 1. Click "Start Session" Button
 activate Trainer
 activate Boundary
 
-Boundary -> Controller : 2. POST /api/workout-plans/sessions/:sessionId/start-live
+Boundary -> Boundary : 2. Set loading state & initialize tracking
+
+opt Client Validation Failed
+    Boundary --> Trainer : 2.1. Show validation error toast
+end
+
+Boundary -> Controller : 3. POST /api/workout-plans/sessions/:sessionId/start-live
 activate Controller
 
-Controller -> Service : 3. startLiveWorkoutSession(sessionId, trainerId)
+Controller -> DTO : 4. new StartLiveSessionDto(sessionId, trainerId)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> Trainer : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. startLiveWorkoutSession(dto)
 activate Service
 
-Service -> DB : 4. Find Trainer Profile by User ID
+Service -> Repo : 8. findSessionById(sessionId)
+activate Repo
+
+Repo -> DB : 9. Execute SELECT Query (workout_sessions)
 activate DB
-DB --> Service : 5. Return Trainer Record / Null
+
+DB --> Repo : 10. Return Result
 deactivate DB
 
-opt [Trainer Profile Not Found]
-    Service --> Controller : 5.1. Throw NotFoundException (404)
-    Controller --> Boundary : 5.2. Return 404 Not Found
-    Boundary --> Trainer : 5.3. Display Error Notification
-end
+alt Session Not Found or Unauthorized
+    Repo --> Service : 10.1. Return Null
+    deactivate Repo
+    Service --> Controller : 10.1.1. Throw NotFoundException
+    deactivate Service
+    Controller --> Boundary : 10.1.2. Return 404 Not Found
+    deactivate Controller
+    Boundary --> Trainer : 10.1.3. Display Session Error Notification
+    deactivate Boundary
 
-Service -> DB : 6. Query Session, Customer, Plan Details & Customer Package
-activate DB
-DB --> Service : 7. Return Result
-deactivate DB
+else Session Valid and Ready
+    Repo --> Service : 10.2. Return Session Record
+    activate Repo
+    deactivate Repo
 
-opt [Session Not Found]
-    Service --> Controller : 7.1. Throw NotFoundException (404)
-    Controller --> Boundary : 7.2. Return 404 Not Found
-    Boundary --> Trainer : 7.3. Display Session Not Found Error
-end
+    Service -> Repo : 11. updateSessionStatus(sessionId, IN_PROGRESS)
+    activate Repo
 
-opt [Ownership Mismatch (Not Assigned Trainer)]
-    Service --> Controller : 7.4. Throw ForbiddenException (403)
-    Controller --> Boundary : 7.5. Return 403 Forbidden
-    Boundary --> Trainer : 7.6. Display Unauthorized Notice
-end
+    Repo -> DB : 12. Execute UPDATE Query (workout_sessions)
+    activate DB
 
-opt [Invalid Session Status (COMPLETED / CANCELLED / RESCHEDULED) - EX-02]
-    Service --> Controller : 7.7. Throw BadRequestException (400)
-    Controller --> Boundary : 7.8. Return 400 Bad Request
-    Boundary --> Trainer : 7.9. Display Invalid Session State Message
-end
+    DB --> Repo : 13. Return Result
+    deactivate DB
 
-opt [Package Balance Exhausted (remaining_sessions <= 0)]
-    Service --> Controller : 7.10. Throw BadRequestException (400)
-    Controller --> Boundary : 7.11. Return 400 Bad Request
-    Boundary --> Trainer : 7.12. Display Quota Exhausted Warning
-end
+    Repo --> Service : 14. Return Updated Session Record
+    deactivate Repo
 
-Service -> Redis : 8. GET LIVE_SESSION_TRAINER:<trainerId>
-activate Redis
-Redis --> Service : 9. Return Active Session Cache / Null
-deactivate Redis
-
-alt [Trainer Has Another Live Session Open (BR-048 / EX-01)]
-    Service --> Controller : 9.1. Throw BadRequestException (400)
-    Controller --> Boundary : 9.2. Return 400 Bad Request
-    Boundary --> Trainer : 9.3. Show Alert: Already Managing Another Active Live Session
-else [No Concurrent Live Session or Same Session (Normal Flow)]
-    Service -> Redis : 10. SET LIVE_SESSION_TRAINER:<trainerId> (liveData, TTL 4h)
-    activate Redis
-    Redis --> Service : 11. Return OK
-    deactivate Redis
-
-    Service -> Redis : 12. SET LIVE_SESSION_INSTANCE:<sessionId> (liveData, TTL 4h)
-    activate Redis
-    Redis --> Service : 13. Return OK
-    deactivate Redis
-
-    Service -> Service : 14. Format Prescribed Exercises & Calculate Active Timer
+    Service -> Service : 15. Format Prescribed Exercises & Initialize Stopwatch
     activate Service
     deactivate Service
 
-    Service --> Controller : 15. Return StartLiveSessionResponseDto
+    Service --> Controller : 16. Return StartLiveSessionResponseDto
     deactivate Service
-
-    Controller --> Boundary : 16. Return 200 OK (Session Details, Exercises, Stopwatch Initialized)
+    Controller --> Boundary : 16.1. Return 200 OK
     deactivate Controller
-
-    Boundary -> Boundary : 17. Redirect to /trainer/live-sessions/:sessionId
-    activate Boundary
+    Boundary --> Trainer : 16.1.1. Redirect to Live Workout Tracker & Start Stopwatch
     deactivate Boundary
-
-    Boundary --> Trainer : 18. Render Live Tracking Interface & Start Real-time Timer
-    deactivate Boundary
+    deactivate Trainer
 end
-
-deactivate Trainer
 @enduml

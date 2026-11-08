@@ -1,0 +1,78 @@
+@startuml
+title UC-51.1: View Blog List (Staff)
+
+skinparam defaultFontColor #000000
+
+actor "Staff" as User
+participant "BlogManagement" as Boundary
+participant "BlogsController" as Controller
+participant "BlogQueryDto" as DTO
+participant "BlogsService" as Service
+participant ":BlogRepository" as Repo
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Access Blog Management / Apply Search & Filters
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate Query Parameters (Client)
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. GET /api/blogs?page=1&limit=10&search=&status=&category=
+activate Controller
+
+Controller -> DTO : 4. new BlogQueryDto(queryParams)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid Query DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Feedback
+end
+
+DTO --> Controller : 6. Return Validated Query DTO
+deactivate DTO
+
+Controller -> Service : 7. getBlogList(queryDto)
+activate Service
+
+Service -> Service : 8. Build Query Criteria (Enforce isDeleted: false, apply filters & search)
+activate Service
+deactivate Service
+
+Service -> Repo : 9. findMany(where, skip, take, orderBy) & count(where)
+activate Repo
+
+Repo -> DB : 10. Execute SELECT & COUNT Queries (blogs, accounts)
+activate DB
+
+DB --> Repo : 11. Return Result
+deactivate DB
+
+Repo --> Service : 12. Return Blog Records & Total Count
+deactivate Repo
+
+Service -> Service : 13. Map Author Metadata & Calculate Total Pages
+activate Service
+deactivate Service
+
+Service --> Controller : 14. Return Paginated Blog Response
+deactivate Service
+
+Controller --> Boundary : 15. Return 200 OK (BlogListResponse)
+deactivate Controller
+
+Boundary --> User : 16. Render Blog Table With Status Badges & Pagination
+deactivate Boundary
+deactivate User
+
+@enduml

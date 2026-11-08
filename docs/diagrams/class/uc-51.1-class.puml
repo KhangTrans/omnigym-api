@@ -1,0 +1,217 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS COMPONENTS ---
+class AdminBlogsPage {
+    +render(): JSX.Element
+}
+
+class BlogManagement {
+    -_search: string
+    -_status: BlogStatus
+    -_category: BlogCategory
+    -_page: number
+    -_limit: number
+    +handleSearchChange(search: string): void
+    +handleStatusChange(status: BlogStatus): void
+    +handleCategoryChange(category: BlogCategory): void
+    +handlePageChange(page: number): void
+    +handleResetFilters(): void
+}
+
+class BlogTable {
+    +blogs: BlogListItem[]
+    +isLoading: boolean
+    +hasFilters: boolean
+    +onViewBlog(blog: BlogListItem): void
+    +onDeleteBlog(blog: BlogListItem): void
+}
+
+class BlogFilters {
+    +search: string
+    +status: BlogStatus
+    +category: BlogCategory
+    +onSearchChange(val: string): void
+    +onStatusChange(val: BlogStatus): void
+    +onCategoryChange(val: BlogCategory): void
+    +onReset(): void
+}
+
+class BlogPagination {
+    +page: number
+    +totalPages: number
+    +total: number
+    +limit: number
+    +onPageChange(page: number): void
+}
+
+class BlogDetailModal {
+    +blog: BlogListItem
+    +isOpen: boolean
+    +onClose(): void
+}
+
+' --- CONTROLLERS ---
+class BlogsController <<Controller>> {
+    -_blogsService: BlogsService
+    +getBlogList(query: BlogQueryDto): Promise<BlogListResponse>
+    +createBlog(user: object, dto: CreateBlogDto): Promise<Blog>
+    +uploadThumbnail(dto: UploadBlogThumbnailDto): Promise<{url: string}>
+}
+
+' --- SERVICES ---
+class BlogsService <<Service>> {
+    -_prisma: PrismaService
+    -_cloudinaryService: CloudinaryService
+    -_logger: Logger
+    +getBlogList(query: BlogQueryDto): Promise<BlogListResponse>
+    +createBlog(dto: CreateBlogDto, user: object): Promise<Blog>
+    +uploadThumbnail(fileData: string): Promise<{url: string}>
+}
+
+' --- REPOSITORIES ---
+class BlogRepository <<Repository>> {
+    -_prisma: PrismaService
+    +findMany(where: object, skip: number, take: number, orderBy: object): Promise<Blog[]>
+    +count(where: object): Promise<number>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class BlogQueryDto <<DTO>> {
+    +search?: string
+    +status?: blog_status_enum
+    +category?: string
+    +page?: number
+    +limit?: number
+}
+
+class BlogListResponse <<DTO>> {
+    +data: BlogListItem[]
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
+}
+
+class BlogListItem <<DTO>> {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary?: string
+    +thumbnailUrl?: string
+    +status: blog_status_enum
+    +authorId: string
+    +isDeleted: boolean
+    +createdAt: Date
+    +updatedAt: Date
+    +author?: BlogAuthorInfo
+}
+
+class BlogAuthorInfo <<DTO>> {
+    +id: string
+    +email: string
+    +avatarUrl?: string
+    +fullName?: string
+}
+
+' --- MODELS ---
+class Blog {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary: string
+    +content: string
+    +thumbnailUrl: string
+    +authorId: string
+    +status: blog_status_enum
+    +isDeleted: boolean
+    +deletedAt: Date
+    +deletedBy: string
+    +createdAt: Date
+    +updatedAt: Date
+}
+
+class Account {
+    +id: string
+    +email: string
+    +phone: string
+    +passwordHash: string
+    +avatarUrl: string
+    +status: string
+    +createdAt: Date
+}
+
+class Staff {
+    +id: string
+    +fullName: string
+    +staffCode: string
+    +gender: string
+    +dob: Date
+    +hometown: string
+}
+
+class Manager {
+    +mgr_id: string
+    +fullName: string
+    +managerCode: string
+    +gender: string
+    +dob: Date
+    +hometown: string
+}
+
+class SystemAdmin {
+    +id: string
+    +fullName: string
+}
+
+' --- ENUMS ---
+enum blog_status_enum <<enumeration>> {
+    DRAFT
+    PENDING_REVIEW
+    PUBLISHED
+    ARCHIVED
+}
+
+enum BlogCategory <<enumeration>> {
+    NUTRITION
+    WORKOUT
+    RECOVERY
+    MINDSET
+}
+
+' --- RELATIONSHIPS ---
+AdminBlogsPage --> BlogManagement
+BlogManagement --> BlogFilters
+BlogManagement --> BlogTable
+BlogManagement --> BlogPagination
+BlogManagement --> BlogDetailModal
+BlogManagement ..> BlogListResponse
+
+BlogManagement --> BlogsController : HTTP GET /api/blogs
+BlogsController --> BlogsService
+BlogsController ..> BlogQueryDto
+BlogsController ..> BlogListResponse
+BlogsService --> BlogRepository
+BlogRepository --> Blog
+BlogRepository --> Account
+
+Blog --> Account : author
+Account --> Staff
+Account --> Manager
+Account --> SystemAdmin
+
+Blog ..> blog_status_enum
+BlogQueryDto ..> blog_status_enum
+BlogListItem ..> blog_status_enum
+BlogListItem ..> BlogAuthorInfo
+BlogListResponse o-- BlogListItem
+
+@enduml

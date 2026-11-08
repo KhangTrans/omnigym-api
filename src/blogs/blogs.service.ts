@@ -1,8 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { blog_status_enum, Blog } from '@prisma/client';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { blog_status_enum, Blog, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateBlogDto } from './dto/create-blog.dto';
+import { UpdateBlogDto } from './dto/update-blog.dto';
+import { BlogQueryDto } from './dto/blog-query.dto';
 import { Role } from '../auth/enums/role.enum';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
 
@@ -24,6 +26,117 @@ export class BlogsService {
       'omnigym/blogs',
     );
     return { url };
+  }
+
+  /**
+   * UC-51.1: View Blog List (Staff / Manager / Admin)
+   * Retrieves a paginated list of blog articles with optional keyword search,
+   * category, and status filters. Excludes soft-deleted articles (BR-053).
+   */
+  async getBlogList(query: BlogQueryDto) {
+    const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1;
+    const limit =
+      query.limit && Number(query.limit) > 0
+        ? Math.min(Number(query.limit), 50)
+        : 10;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.BlogWhereInput = {
+      isDeleted: false,
+    };
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.category) {
+      where.category = query.category.toUpperCase();
+    }
+
+    if (query.search && query.search.trim()) {
+      const searchTerm = query.search.trim();
+      where.OR = [
+        { title: { contains: searchTerm, mode: 'insensitive' } },
+        { summary: { contains: searchTerm, mode: 'insensitive' } },
+        {
+          author: {
+            staff: {
+              fullName: { contains: searchTerm, mode: 'insensitive' },
+            },
+          },
+        },
+        {
+          author: {
+            managers: {
+              fullName: { contains: searchTerm, mode: 'insensitive' },
+            },
+          },
+        },
+        {
+          author: {
+            system_admins: {
+              fullName: { contains: searchTerm, mode: 'insensitive' },
+            },
+          },
+        },
+        {
+          author: {
+            email: { contains: searchTerm, mode: 'insensitive' },
+          },
+        },
+      ];
+    }
+
+    const [blogs, total] = await Promise.all([
+      this.prisma.blog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          author: {
+            select: {
+              id: true,
+              email: true,
+              avatarUrl: true,
+              staff: { select: { fullName: true } },
+              managers: { select: { fullName: true } },
+              system_admins: { select: { fullName: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.blog.count({ where }),
+    ]);
+
+    const formattedBlogs = blogs.map((blog) => {
+      const authorFullName =
+        blog.author?.staff?.fullName ||
+        blog.author?.managers?.fullName ||
+        blog.author?.system_admins?.fullName ||
+        blog.author?.email ||
+        'OmniGym Editorial';
+
+      return {
+        ...blog,
+        author: blog.author
+          ? {
+              ...blog.author,
+              fullName: authorFullName,
+            }
+          : null,
+      };
+    });
+
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+    return {
+      data: formattedBlogs,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
   }
 
   /**
@@ -117,16 +230,174 @@ export class BlogsService {
   }
 
   /**
+   * UC-51.3: Get Blog Detail by ID (Staff / Manager / Admin)
+   * Retrieves single blog article by UUID, excluding soft-deleted articles (BR-053).
+   */
+  async getBlogDetailById(id: string) {
+    const blog = await this.prisma.blog.findFirst({
+      where: {
+        id,
+        isDeleted: false,
+      },
+      include: {
+        author: {
+          select: {
+            id: true,
+            email: true,
+            avatarUrl: true,
+            staff: { select: { fullName: true } },
+            managers: { select: { fullName: true } },
+            system_admins: { select: { fullName: true } },
+          },
+        },
+      },
+    });
+
+    if (!blog) {
+      throw new NotFoundException('Blog not found or has been deleted.');
+    }
+
+    const authorFullName =
+      blog.author?.staff?.fullName ||
+      blog.author?.managers?.fullName ||
+      blog.author?.system_admins?.fullName ||
+      blog.author?.email ||
+      'OmniGym Editorial';
+
+    return {
+      ...blog,
+      author: blog.author
+        ? {
+            ...blog.author,
+            fullName: authorFullName,
+          }
+        : null,
+    };
+  }
+
+  /**
+   * UC-51.3: Edit / Update Blog Post
+   * Enforces editorial review policies (BR-052):
+   * - If editor is STAFF, article status automatically resets to PENDING_REVIEW.
+   * - If editor is MANAGER or ADMIN, requested status (or current status) is honored.
+   * - Soft-deleted articles cannot be edited (BR-053).
+   * - If title changes, regenerates unique SEO-friendly slug.
+   * - Updates updatedAt timestamp and sanitizes content against XSS.
+   */
+  async updateBlog(
+    id: string,
+    dto: UpdateBlogDto,
+    user: JwtPayload | { id?: string; sub?: string; role?: string; roles?: string[] },
+  ) {
+    // 1. Fetch current blog and verify not soft-deleted (BR-053)
+    const currentBlog = await this.prisma.blog.findFirst({
+      where: { id },
+    });
+
+    if (!currentBlog || currentBlog.isDeleted) {
+      throw new NotFoundException('Blog not found or has been deleted.');
+    }
+
+    // 2. Determine target publication status per BR-052
+    let targetStatus = dto.status || currentBlog.status;
+    const userRole = (user?.role || '').toUpperCase();
+    const userRoles = (user?.roles || []).map((r: string) => r.toUpperCase());
+    const allRoles = Array.from(new Set([userRole, ...userRoles]));
+
+    const isManagerOrAdmin =
+      allRoles.includes(Role.SYSTEM_ADMIN) ||
+      allRoles.includes('ADMIN') ||
+      allRoles.includes(Role.MANAGER);
+
+    const isStaff = allRoles.includes(Role.STAFF) && !isManagerOrAdmin;
+
+    if (isStaff) {
+      // Whenever Staff edits an article, automatically reset to PENDING_REVIEW per BR-052
+      targetStatus = blog_status_enum.PENDING_REVIEW;
+    }
+
+    // 3. Slug Re-generation: if title changed and non-empty, generate new unique slug; else keep old slug
+    let slug = currentBlog.slug;
+    if (dto.title && dto.title.trim() !== currentBlog.title) {
+      slug = await this.generateUniqueSlug(dto.title.trim(), currentBlog.id);
+    }
+
+    // 4. Sanitize content and summary against XSS
+    const dataToUpdate: Prisma.BlogUpdateInput = {
+      status: targetStatus,
+      slug,
+      updatedAt: new Date(),
+    };
+
+    if (dto.title !== undefined) {
+      dataToUpdate.title = dto.title.trim();
+    }
+    if (dto.category !== undefined) {
+      dataToUpdate.category = dto.category.trim().toUpperCase();
+    }
+    if (dto.summary !== undefined) {
+      dataToUpdate.summary = dto.summary
+        ? this.sanitizeContent(dto.summary).trim() || null
+        : null;
+    }
+    if (dto.content !== undefined) {
+      dataToUpdate.content = this.sanitizeContent(dto.content);
+    }
+    if (dto.thumbnailUrl !== undefined) {
+      dataToUpdate.thumbnailUrl = dto.thumbnailUrl?.trim() || null;
+    }
+
+    // 5. Persist updates
+    const updatedBlog = await this.prisma.blog.update({
+      where: { id },
+      data: dataToUpdate,
+      include: {
+        author: {
+          select: {
+            id: true,
+            email: true,
+            avatarUrl: true,
+            staff: { select: { fullName: true } },
+            managers: { select: { fullName: true } },
+            system_admins: { select: { fullName: true } },
+          },
+        },
+      },
+    });
+
+    const authorFullName =
+      updatedBlog.author?.staff?.fullName ||
+      updatedBlog.author?.managers?.fullName ||
+      updatedBlog.author?.system_admins?.fullName ||
+      updatedBlog.author?.email ||
+      'OmniGym Editorial';
+
+    this.logger.log(
+      `Blog article updated successfully [ID: ${updatedBlog.id}, Slug: ${slug}, Status: ${targetStatus}] by User: ${user?.sub || (user as any)?.id}`,
+    );
+
+    return {
+      ...updatedBlog,
+      author: updatedBlog.author
+        ? {
+            ...updatedBlog.author,
+            fullName: authorFullName,
+          }
+        : null,
+    };
+  }
+
+  /**
    * Automatically generate unique SEO slug from title.
    * Converts diacritics, removes non-alphanumerics, and checks for collisions.
    */
-  async generateUniqueSlug(title: string): Promise<string> {
+  async generateUniqueSlug(title: string, excludeBlogId?: string): Promise<string> {
     const baseSlug = this.slugify(title);
     let candidateSlug = baseSlug;
     let counter = 1;
 
     // Collision check against existing blogs
-    while (await this.isSlugTaken(candidateSlug)) {
+    while (await this.isSlugTaken(candidateSlug, excludeBlogId)) {
       counter++;
       candidateSlug = `${baseSlug}-${counter}`;
     }
@@ -137,9 +408,13 @@ export class BlogsService {
   /**
    * Helper to check if slug already exists in database
    */
-  private async isSlugTaken(slug: string): Promise<boolean> {
+  private async isSlugTaken(slug: string, excludeBlogId?: string): Promise<boolean> {
+    const where: Prisma.BlogWhereInput = { slug };
+    if (excludeBlogId) {
+      where.id = { not: excludeBlogId };
+    }
     const existing = await this.prisma.blog.findFirst({
-      where: { slug },
+      where,
       select: { id: true },
     });
     return !!existing;

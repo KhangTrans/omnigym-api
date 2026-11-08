@@ -1,4 +1,4 @@
-@startuml uc_51_2_class
+@startuml
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -7,86 +7,64 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- NEXT.JS CLIENT COMPONENTS ---
-class BlogCreateForm {
-    -title: string
-    -category: BlogCategory
-    -thumbnailUrl: string
-    -summary: string
-    -content: string
-    -isSubmitting: boolean
-    -isManagerOrAdmin: boolean
-    -fieldErrors: BlogFormErrors
-    +handleAction(targetStatus: BlogStatus): Promise<void>
-}
-
-class BlogContentEditor {
-    -activeTab: "write" | "preview"
-    +insertSnippet(prefix: string, suffix: string): void
-    +renderSimpleMarkdown(text: string): ReactNode
-}
-
-class BlogImageUploader {
-    -mode: "upload" | "url"
-    -isUploading: boolean
-    +handleFileChange(e: ChangeEvent): Promise<void>
-}
-
-class BlogImagePreview {
-    -hasError: boolean
-    -isLoading: boolean
-    +render(): ReactNode
-}
-
 ' --- CONTROLLERS ---
 class BlogsController <<Controller>> {
-    -_blogsService: BlogsService
-    +uploadThumbnail(dto: UploadBlogThumbnailDto): Promise<{url: string}>
-    +createBlog(user: JwtPayload, dto: CreateBlogDto): Promise<Blog>
+    −_blogsService: BlogsService
+    ﹢uploadThumbnail(dto: UploadBlogThumbnailDto): Promise<{url: string}>
+    ﹢createBlog(user: object, dto: CreateBlogDto): Promise<BlogResponseDto>
 }
 
 ' --- SERVICES ---
 class BlogsService <<Service>> {
-    -_prisma: PrismaService
-    -_cloudinaryService: CloudinaryService
-    +uploadThumbnail(fileData: string): Promise<{url: string}>
-    +createBlog(dto: CreateBlogDto, user: JwtPayload): Promise<Blog>
-    +determineBlogStatus(requestedStatus: blog_status_enum, user: object): blog_status_enum
-    +generateUniqueSlug(title: string): Promise<string>
-    +slugify(text: string): string
-    +sanitizeContent(raw: string): string
+    −_blogRepository: BlogRepository
+    −_cloudinaryService: CloudinaryService
+    −_logger: Logger
+    ﹢uploadThumbnail(fileData: string): Promise<{url: string}>
+    ﹢createBlog(dto: CreateBlogDto, user: object): Promise<BlogResponseDto>
+    ﹢determineBlogStatus(requestedStatus: blog_status_enum, user: object): blog_status_enum
+    ﹢generateUniqueSlug(title: string): Promise<string>
+    ﹢slugify(text: string): string
+    ﹢sanitizeContent(raw: string): string
+}
+
+class CloudinaryService <<Service>> {
+    ﹢uploadImage(fileData: string, folder: string): Promise<string>
+}
+
+' --- REPOSITORIES ---
+class BlogRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findBySlug(slug: string): Promise<BlogResponseDto | null>
+    ﹢createBlog(data: object): Promise<BlogResponseDto>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CreateBlogDto <<DTO>> {
-    +title: string
-    +category: string
-    +summary?: string
-    +content: string
-    +thumbnailUrl?: string
-    +status?: blog_status_enum
+    ﹢title: string
+    ﹢category: string
+    ﹢summary?: string
+    ﹢content: string
+    ﹢thumbnailUrl?: string
+    ﹢status?: blog_status_enum
 }
 
 class UploadBlogThumbnailDto <<DTO>> {
-    +file: string
+    ﹢file: string
 }
 
-' --- PRISMA ENTITY / MODEL ---
-class Blog <<Entity>> {
-    +id: UUID
-    +title: string
-    +slug: string
-    +category: string
-    +summary: string?
-    +content: string
-    +thumbnailUrl: string?
-    +authorId: UUID
-    +status: blog_status_enum
-    +isDeleted: boolean
-    +deletedAt: DateTime?
-    +deletedBy: UUID?
-    +createdAt: DateTime
-    +updatedAt: DateTime
+class BlogResponseDto <<DTO>> {
+    ﹢id: string
+    ﹢title: string
+    ﹢slug: string
+    ﹢category: string
+    ﹢summary?: string
+    ﹢content: string
+    ﹢thumbnailUrl?: string
+    ﹢status: blog_status_enum
+    ﹢authorId: string
+    ﹢authorName?: string
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
 }
 
 ' --- ENUMS ---
@@ -105,22 +83,19 @@ enum BlogCategory <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-BlogCreateForm *-- BlogContentEditor : contains
-BlogCreateForm *-- BlogImageUploader : contains
-BlogImageUploader *-- BlogImagePreview : contains
-BlogCreateForm ..> BlogsController : invokes POST /api/blogs
-BlogImageUploader ..> BlogsController : invokes POST /api/blogs/upload-thumbnail
-
 BlogsController --> BlogsService : delegates
-BlogsController ..> CreateBlogDto : validates via ValidationPipe
-BlogsController ..> UploadBlogThumbnailDto : validates
-BlogsController ..> Blog : returns HTTP 201 Created
+BlogsService --> BlogRepository : queries data
+BlogsService --> CloudinaryService : uploads media
 
-BlogsService ..> CreateBlogDto : consumes
-BlogsService ..> Blog : creates & persists
-BlogsService ..> blog_status_enum : enforces (BR-052)
-BlogsService ..> BlogCategory : validates
+BlogsController ..> CreateBlogDto
+BlogsController ..> UploadBlogThumbnailDto
+BlogsController ..> BlogResponseDto
+BlogsService ..> CreateBlogDto
+BlogsService ..> BlogResponseDto
+BlogsService ..> blog_status_enum
+BlogRepository ..> BlogResponseDto
 
-Blog --> blog_status_enum : status
+CreateBlogDto --> blog_status_enum : status
+BlogResponseDto --> blog_status_enum : status
 
 @enduml

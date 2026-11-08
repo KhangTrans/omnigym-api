@@ -1,0 +1,99 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- CONTROLLER ---
+class BlogsController <<Controller>> {
+    −_blogsService: BlogsService
+    ﹢getBlogDetailById(id: string): Promise<object>
+    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: JwtPayload): Promise<object>
+    ﹢createBlog(user: JwtPayload, dto: CreateBlogDto): Promise<object>
+    ﹢getBlogList(query: BlogQueryDto): Promise<object>
+    ﹢uploadThumbnail(dto: UploadBlogThumbnailDto): Promise<{url: string}>
+}
+
+' --- SERVICE ---
+class BlogsService <<Service>> {
+    −_prisma: PrismaService
+    −_cloudinaryService: CloudinaryService
+    −_logger: Logger
+    ﹢getBlogDetailById(id: string): Promise<object>
+    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: object): Promise<object>
+    ﹢createBlog(dto: CreateBlogDto, user: object): Promise<object>
+    ﹢getBlogList(query: BlogQueryDto): Promise<object>
+    ﹢determineBlogStatus(requestedStatus: blog_status_enum, user: object): blog_status_enum
+    ﹢generateUniqueSlug(title: string, excludeBlogId?: string): Promise<string>
+    −isSlugTaken(slug: string, excludeBlogId?: string): Promise<boolean>
+    ﹢slugify(text: string): string
+    ﹢sanitizeContent(raw: string): string
+    ﹢uploadThumbnail(fileData: string): Promise<{url: string}>
+}
+
+' --- DTOs ---
+class CreateBlogDto <<DTO>> {
+    ﹢title: string
+    ﹢category: string
+    ﹢summary?: string
+    ﹢content: string
+    ﹢thumbnailUrl?: string
+    ﹢status?: blog_status_enum
+}
+
+class UpdateBlogDto <<DTO>> {
+    ﹢title?: string
+    ﹢category?: string
+    ﹢summary?: string
+    ﹢content?: string
+    ﹢thumbnailUrl?: string
+    ﹢status?: blog_status_enum
+}
+
+' --- PRISMA ENTITY / MODEL ---
+class Blog <<Entity>> {
+    ﹢id: UUID
+    ﹢title: string
+    ﹢slug: string
+    ﹢category: string
+    ﹢summary: string?
+    ﹢content: string
+    ﹢thumbnailUrl: string?
+    ﹢authorId: UUID
+    ﹢status: blog_status_enum
+    ﹢isDeleted: boolean
+    ﹢deletedAt: DateTime?
+    ﹢deletedBy: UUID?
+    ﹢createdAt: DateTime
+    ﹢updatedAt: DateTime
+}
+
+' --- ENUMS ---
+enum blog_status_enum <<enumeration>> {
+    DRAFT
+    PENDING_REVIEW
+    PUBLISHED
+    ARCHIVED
+}
+
+enum BlogCategory <<enumeration>> {
+    NUTRITION
+    WORKOUT
+    RECOVERY
+    MINDSET
+}
+
+' --- RELATIONSHIPS ---
+BlogsController --> BlogsService : delegates
+BlogsController ..> UpdateBlogDto : consumes
+BlogsService ..> UpdateBlogDto : validates and processes
+BlogsService ..> Blog : queries and persists
+UpdateBlogDto --|> CreateBlogDto : PartialType inheritance
+
+UpdateBlogDto --> blog_status_enum : status
+Blog --> blog_status_enum : status
+
+@enduml
