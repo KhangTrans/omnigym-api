@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { blog_status_enum, Blog, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
@@ -460,5 +465,140 @@ export class BlogsService {
       .replace(/\s+on\w+\s*=\s*[^ >]+/gi, '')
       // Strip javascript: pseudo-protocols
       .replace(/javascript\s*:/gi, 'blocked-action:');
+  }
+
+  /**
+   * UC-51.4: Delete Blog Post (Soft Delete / Deletion Request)
+   * Enforces role-based deletion policies (BR-053 & BR-072):
+   * - Staff can only request deletion for their own articles (sets status to ARCHIVED, isDeleted remains false).
+   * - Staff cannot delete another user's article (throws ForbiddenException).
+   * - Manager can soft-delete Staff articles or their own articles (sets isDeleted = true, records deletedAt, deletedBy).
+   * - Manager cannot delete articles authored by another Manager (throws ForbiddenException).
+   * - Admin has full soft-delete privileges on any article.
+   * - Throws NotFoundException if article does not exist or has already been soft-deleted.
+   */
+  async deleteBlog(
+    id: string,
+    currentUser:
+      | JwtPayload
+      | { id?: string; sub?: string; role?: string; roles?: string[] },
+  ): Promise<{ message: string }> {
+    const blog = await this.prisma.blog.findFirst({
+      where: { id },
+      include: {
+        author: {
+          select: {
+            id: true,
+            email: true,
+            staff: { select: { id: true, fullName: true } },
+            managers: { select: { mgr_id: true, fullName: true } },
+            system_admins: { select: { id: true, fullName: true } },
+          },
+        },
+      },
+    });
+
+    if (!blog || blog.isDeleted) {
+      throw new NotFoundException('Blog not found or already deleted.');
+    }
+
+    const currentUserId = currentUser?.sub || (currentUser as any)?.id;
+    const userRole = (currentUser?.role || '').toUpperCase();
+    const userRoles = (((currentUser as any)?.roles as string[]) || []).map((r) =>
+      r.toUpperCase(),
+    );
+    const allRoles = Array.from(new Set([userRole, ...userRoles]));
+
+    const isAdmin =
+      allRoles.includes(Role.SYSTEM_ADMIN) || allRoles.includes('ADMIN');
+    const isManager = allRoles.includes(Role.MANAGER);
+    const isStaff = allRoles.includes(Role.STAFF) && !isManager && !isAdmin;
+
+    // 1. Staff Deletion Request Flow
+    if (isStaff) {
+      if (String(blog.authorId) !== String(currentUserId)) {
+        throw new ForbiddenException(
+          'Staff can only request deletion for their own articles.',
+        );
+      }
+
+      await this.prisma.blog.update({
+        where: { id },
+        data: {
+          status: blog_status_enum.ARCHIVED,
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `Staff [ID: ${currentUserId}] requested deletion for article [ID: ${id}] (status set to ARCHIVED)`,
+      );
+
+      return {
+        message:
+          'Deletion request submitted successfully. Awaiting Manager approval.',
+      };
+    }
+
+    // 2. Manager Deletion Flow (Peer Protection)
+    if (isManager && !isAdmin) {
+      const isAuthorManager = Boolean(blog.author?.managers);
+      const isAuthorAdmin = Boolean(blog.author?.system_admins);
+
+      if (String(blog.authorId) !== String(currentUserId) && isAuthorManager) {
+        throw new ForbiddenException(
+          'You cannot delete a blog post authored by another Manager.',
+        );
+      }
+
+      if (String(blog.authorId) !== String(currentUserId) && isAuthorAdmin) {
+        throw new ForbiddenException(
+          'You cannot delete a blog post authored by an Administrator.',
+        );
+      }
+
+      await this.prisma.blog.update({
+        where: { id },
+        data: {
+          isDeleted: true,
+          deletedAt: new Date(),
+          deletedBy: currentUserId,
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `Manager [ID: ${currentUserId}] soft-deleted blog article [ID: ${id}] (BR-053, BR-072)`,
+      );
+
+      return {
+        message: 'Blog post deleted successfully.',
+      };
+    }
+
+    // 3. Admin Deletion Flow
+    if (isAdmin) {
+      await this.prisma.blog.update({
+        where: { id },
+        data: {
+          isDeleted: true,
+          deletedAt: new Date(),
+          deletedBy: currentUserId,
+          updatedAt: new Date(),
+        },
+      });
+
+      this.logger.log(
+        `Admin [ID: ${currentUserId}] soft-deleted blog article [ID: ${id}] (BR-053, BR-072)`,
+      );
+
+      return {
+        message: 'Blog post deleted successfully.',
+      };
+    }
+
+    throw new ForbiddenException(
+      'You do not have permission to delete this post.',
+    );
   }
 }

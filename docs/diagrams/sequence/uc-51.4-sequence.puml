@@ -1,0 +1,98 @@
+@startuml
+title UC-51.4: Delete Blog Post
+
+skinparam defaultFontColor #000000
+skinparam BoxPadding 10
+skinparam ParticipantPadding 10
+
+actor "Staff / Manager / Admin" as User
+boundary "BlogManagement (UI)" as UI
+control "BlogsController" as Controller
+control "BlogsService" as Service
+database "Prisma (PostgreSQL)" as DB
+
+== Phase 1: Trigger Deletion and Display Confirmation Modal ==
+User -> UI : 1. Click "Delete" action icon on article row
+activate User
+activate UI
+
+UI -> UI : 2. Verify client-side permission (Check ownership and peer role)
+opt Action Disabled
+    UI --> User : 2.1. Show tooltip: "Cannot delete post from another manager" / "You can only request deletion for your own articles"
+end
+
+UI -> UI : 3. Open BlogDeleteModal with role-tailored prompt
+UI --> User : 4. Display confirmation dialog
+User -> UI : 5. Click "Confirm Delete" / "Request Deletion" button
+
+== Phase 2: Dispatch Request and Validate Parameters ==
+UI -> Controller : 6. DELETE /api/blogs/:id (Bearer JWT)
+activate Controller
+
+Controller -> Controller : 7. ParseUUIDPipe.transform(id)
+opt Invalid UUID format
+    Controller --> UI : 7.1. HTTP 400 Bad Request ("Validation failed (uuid is expected)")
+    UI --> User : 7.2. Display invalid ID error notification
+end
+
+Controller -> Service : 8. deleteBlog(id, currentUser)
+activate Service
+
+Service -> DB : 9. findFirst({ where: { id }, include: { author: { staff, managers, system_admins } } })
+activate DB
+DB --> Service : 10. Return blog entity with author profile
+deactivate DB
+
+alt Article Missing or isDeleted = true
+    Service --> Controller : 10.1. Throw NotFoundException('Blog not found or already deleted.')
+    Controller --> UI : 10.2. HTTP 404 Not Found
+    UI --> User : 10.3. Display "Blog not found or already deleted" toast
+end
+
+== Phase 3: Role-Based Deletion & Peer Protection Logic ==
+alt User Role is STAFF
+    alt Actor is NOT Article Author (blog.authorId != currentUser.id)
+        Service --> Controller : 11.1. Throw ForbiddenException('Staff can only request deletion for their own articles.')
+        Controller --> UI : 11.2. HTTP 403 Forbidden
+        UI --> User : 11.3. Display permission denied notification
+    else Actor is Article Author
+        Service -> DB : 12. update({ where: { id }, data: { status: 'ARCHIVED', updatedAt: now } })
+        activate DB
+        DB --> Service : 13. Return updated blog record (status: ARCHIVED, isDeleted: false)
+        deactivate DB
+        Service --> Controller : 14. Return { message: 'Deletion request submitted successfully. Awaiting Manager approval.' }
+    end
+
+else User Role is MANAGER
+    alt Author is Another Manager or Administrator
+        Service --> Controller : 15.1. Throw ForbiddenException('You cannot delete a blog post authored by another Manager.')
+        Controller --> UI : 15.2. HTTP 403 Forbidden
+        UI --> User : 15.3. Display peer protection error toast
+    else Author is Staff or Manager Themselves
+        Service -> DB : 16. update({ where: { id }, data: { isDeleted: true, deletedAt: now, deletedBy: mgrId } })
+        activate DB
+        DB --> Service : 17. Return updated blog record (isDeleted: true)
+        deactivate DB
+        Service --> Controller : 18. Return { message: 'Blog post deleted successfully.' }
+    end
+
+else User Role is ADMIN
+    Service -> DB : 19. update({ where: { id }, data: { isDeleted: true, deletedAt: now, deletedBy: adminId } })
+    activate DB
+    DB --> Service : 20. Return updated blog record (isDeleted: true)
+    deactivate DB
+    Service --> Controller : 21. Return { message: 'Blog post deleted successfully.' }
+end
+
+== Phase 4: Response & UI Table Refresh ==
+Controller --> UI : 22. HTTP 200 OK ({ message })
+deactivate Service
+deactivate Controller
+
+UI --> User : 23. Display success toast notification
+UI -> UI : 24. mutate() / re-fetch active blog list (excluding soft-deleted)
+UI --> User : 25. Close modal and render refreshed table view
+deactivate UI
+deactivate User
+
+@enduml
