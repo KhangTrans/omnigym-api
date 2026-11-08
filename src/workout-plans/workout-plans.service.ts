@@ -1,4 +1,8 @@
 import {
+  SubmitCustomerWorkoutFeedbackDto,
+  CustomerWorkoutFeedbackResponseDto,
+} from './dto/submit-customer-workout-feedback.dto';
+import {
   RecordSessionFeedbackDto,
   SessionFeedbackResponseDto,
 } from './dto/record-session-feedback.dto';
@@ -3740,6 +3744,7 @@ export class WorkoutPlansService {
         trn_id: true,
         cus_id: true,
         trainer_feedback: true,
+        customer_feedback: true,
         customers: {
           select: {
             id: true,
@@ -3793,6 +3798,7 @@ export class WorkoutPlansService {
       customerName: session.customers?.fullName || 'Member',
       planName: session.workout_plans?.plan_name || 'Personal Training Session',
       hasFeedback: Boolean(session.trainer_feedback),
+      hasCustomerFeedback: Boolean(session.customer_feedback),
     };
   }
 
@@ -5936,6 +5942,26 @@ export class WorkoutPlansService {
       }
     }
 
+    let parsedCustomerFeedback: any = null;
+    if (session.customer_feedback) {
+      try {
+        const parsedCus = JSON.parse(session.customer_feedback);
+        if (parsedCus && typeof parsedCus === 'object') {
+          parsedCustomerFeedback = {
+            satisfactionScore: parsedCus.satisfactionScore ?? 5,
+            fatigueLevel: parsedCus.fatigueLevel ?? 5,
+            sorenessLevel: parsedCus.sorenessLevel ?? 5,
+            completionRate: parsedCus.completionRate ?? 10,
+            physicalNotes: parsedCus.physicalNotes || '',
+            submittedAt: parsedCus.submittedAt || null,
+            updatedAt: parsedCus.updatedAt || null,
+          };
+        }
+      } catch {
+        parsedCustomerFeedback = null;
+      }
+    }
+
     return {
       sessionId: session.sess_id,
       status: session.status,
@@ -5956,6 +5982,7 @@ export class WorkoutPlansService {
       planName: session.workout_plans?.plan_name || null,
       packageName: session.customer_packages?.packages?.name || null,
       feedback: parsedFeedback,
+      customerFeedback: parsedCustomerFeedback,
       canEdit: isTrainerOwner && !isLocked,
       remainingEditHours,
       isLocked,
@@ -6134,6 +6161,217 @@ export class WorkoutPlansService {
       isLocked: false,
     };
   }
+
+  /**
+   * UC-31: Gửi phản hồi cảm nhận sau buổi tập của Hội viên (Customer Post-Session Feedback)
+   * Học viên gửi đánh giá mức độ mệt mỏi, đau mỏi cơ, mức độ theo bài, sự hài lòng và ghi chú cho PT.
+   */
+  async submitCustomerWorkoutFeedback(
+    sessionId: string,
+    userId: string,
+    dto: SubmitCustomerWorkoutFeedbackDto,
+  ): Promise<{ statusCode: number; message: string; data: any }> {
+    // 1. Tìm ca tập thuộc quyền sở hữu của chính học viên (1 câu query duy nhất)
+    const session = await this.prisma.workoutSession.findFirst({
+      where: {
+        sess_id: sessionId,
+        OR: [
+          { cus_id: userId },
+          { customers: { accounts: { id: userId } } },
+        ],
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // 3. Kiểm tra trạng thái ca tập (Bắt buộc phải là COMPLETED)
+    if (session.status !== session_status_enum.COMPLETED) {
+      throw new BadRequestException(
+        'You can only submit feedback for a completed workout session.',
+      );
+    }
+
+    // 4. Kiểm tra thời hạn phản hồi (BR-112: Tối đa 48 giờ sau khi hoàn thành)
+    const now = new Date();
+    const referenceTime = session.completed_at || session.endTime;
+    const hoursSinceEnd =
+      (now.getTime() - referenceTime.getTime()) / (1000 * 60 * 60);
+    if (hoursSinceEnd > 48) {
+      throw new BadRequestException(
+        'Feedback window has expired. You can only submit or update feedback within 48 hours of session completion.',
+      );
+    }
+
+    // 4.1. Kiểm tra nếu đã gửi phản hồi trước đó (Chỉ cho phép gửi 1 lần duy nhất)
+    if (session.customer_feedback) {
+      throw new BadRequestException(
+        'Workout feedback has already been submitted for this session.',
+      );
+    }
+
+    // 5. Chuẩn bị payload feedback
+    const feedbackPayload = {
+      satisfactionScore: dto.satisfactionScore,
+      fatigueLevel: dto.fatigueLevel,
+      sorenessLevel: dto.sorenessLevel,
+      completionRate: dto.completionRate,
+      physicalNotes: dto.physicalNotes?.trim() || '',
+      submittedAt: now.toISOString(),
+    };
+
+    // 6. Cập nhật vào cơ sở dữ liệu
+    await this.prisma.workoutSession.update({
+      where: { sess_id: sessionId },
+      data: {
+        customer_feedback: JSON.stringify(feedbackPayload),
+      },
+    });
+
+    this.logger.log(
+      `[UC-31] Customer ${session.cus_id} submitted feedback for session ${sessionId} (Rating: ${dto.satisfactionScore}★, Fatigue: ${dto.fatigueLevel}/10, Soreness: ${dto.sorenessLevel}/10, Completion: ${dto.completionRate}/10)`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Workout feedback submitted successfully.',
+      data: {
+        sessionId: session.sess_id,
+        customerFeedback: feedbackPayload,
+      },
+    };
+  }
+
+  /**
+   * UC-31: Xem phản hồi cảm nhận buổi tập của Hội viên
+   */
+  async getCustomerWorkoutFeedback(
+    sessionId: string,
+    userId: string,
+    userRole: string,
+  ): Promise<CustomerWorkoutFeedbackResponseDto> {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { sess_id: sessionId },
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                id: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                id: true,
+                avatarUrl: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    // Kiểm tra quyền truy cập (Access Control)
+    if (userRole === Role.CUSTOMER) {
+      let isCustomerOwner = session.cus_id === userId;
+      if (!isCustomerOwner) {
+        const cust = await this.prisma.customer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+        if (cust && cust.id === session.cus_id) {
+          isCustomerOwner = true;
+        }
+      }
+      if (!isCustomerOwner) {
+        throw new ForbiddenException(
+          'You are not authorized to view customer feedback for another member session.',
+        );
+      }
+    } else if (userRole === Role.TRAINER) {
+      let isTrainerOwner = session.trn_id === userId;
+      if (!isTrainerOwner) {
+        const trn = await this.prisma.trainer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+        if (trn && trn.id === session.trn_id) {
+          isTrainerOwner = true;
+        }
+      }
+      if (!isTrainerOwner) {
+        throw new ForbiddenException(
+          'You are not authorized to view customer feedback for another trainer session.',
+        );
+      }
+    }
+
+    const now = new Date();
+    const referenceTime = session.completed_at || session.endTime;
+    const hoursSinceEnd =
+      (now.getTime() - referenceTime.getTime()) / (1000 * 60 * 60);
+    const isLocked = hoursSinceEnd > 48;
+    const remainingEditHours = Math.max(
+      0,
+      Math.round((48 - hoursSinceEnd) * 10) / 10,
+    );
+
+    let parsedFeedback: any = null;
+    if (session.customer_feedback) {
+      try {
+        const parsed = JSON.parse(session.customer_feedback);
+        if (parsed && typeof parsed === 'object') {
+          parsedFeedback = {
+            satisfactionScore: parsed.satisfactionScore ?? 5,
+            fatigueLevel: parsed.fatigueLevel ?? 5,
+            sorenessLevel: parsed.sorenessLevel ?? 5,
+            completionRate: parsed.completionRate ?? 10,
+            physicalNotes: parsed.physicalNotes || '',
+            submittedAt: parsed.submittedAt || null,
+            updatedAt: parsed.updatedAt || null,
+          };
+        }
+      } catch {
+        parsedFeedback = null;
+      }
+    }
+
+    return {
+      sessionId: session.sess_id,
+      status: session.status,
+      startTime: session.startTime.toISOString(),
+      endTime: session.endTime.toISOString(),
+      completedAt: session.completed_at?.toISOString() || null,
+      customer: {
+        id: session.cus_id,
+        fullName: session.customers?.fullName || 'Customer',
+        avatarUrl: session.customers?.accounts?.avatarUrl || null,
+      },
+      trainer: {
+        id: session.trn_id,
+        fullName: session.trainers?.fullName || 'Trainer',
+        avatarUrl: session.trainers?.accounts?.avatarUrl || null,
+      },
+      customerFeedback: parsedFeedback,
+      isSubmitted: Boolean(session.customer_feedback),
+      isLocked,
+    };
+  }
+
 
   /**
    * Helper to calculate active elapsed seconds excluding pause durations

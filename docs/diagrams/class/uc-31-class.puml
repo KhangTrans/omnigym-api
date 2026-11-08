@@ -1,11 +1,12 @@
 @startuml uc_31_class
 title UC-31: Submit Customer Workout Feedback - Class Diagram
 
-skinparam linetype ortho
-skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam monochrome false
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
+skinparam defaultFontName Arial
+skinparam roundcorner 8
+
 hide circle
 
 ' --- BOUNDARY / UI MODAL ---
@@ -64,16 +65,11 @@ class CustomerFeedbackDataDto <<DTO>> {
 }
 
 ' --- RELATIONSHIPS ---
-CustomerWorkoutFeedbackModal ..> WorkoutPlansController
-WorkoutPlansController --> WorkoutPlansService
-WorkoutPlansService --> WorkoutPlansRepository
-
-WorkoutPlansController ..> SubmitCustomerWorkoutFeedbackDto
-WorkoutPlansController ..> CustomerWorkoutFeedbackResponseDto
-
-WorkoutPlansService ..> SubmitCustomerWorkoutFeedbackDto
-WorkoutPlansService ..> CustomerWorkoutFeedbackResponseDto
-
+CustomerWorkoutFeedbackModal ..> WorkoutPlansController : <<HTTP POST>>\n/sessions/:sessionId/customer-feedback
+WorkoutPlansController --> WorkoutPlansService : delegates to
+WorkoutPlansService --> WorkoutPlansRepository : queries & updates
+WorkoutPlansController ..> SubmitCustomerWorkoutFeedbackDto : receives
+WorkoutPlansController ..> CustomerWorkoutFeedbackResponseDto : returns
 CustomerWorkoutFeedbackResponseDto *-- CustomerFeedbackDataDto
 
 @enduml
