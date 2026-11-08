@@ -44,15 +44,7 @@ The Trainer Reviews tab is displayed when a Staff member navigates to `/admin/bl
     - `Feedback Content`: Student comment text (clamped to 2 lines), trainer reply preview with green border accent, and training package badge.
     - `Date`: Submission date formatted (`DD/MM/YYYY`).
     - `Status`: Status badge (`Replied` in green or `Pending Reply` in amber).
-    - `Action`: "Details" button opening the pop-up detail modal.
-- **Modal Pop-up - View Trainer Review Details:**
-  - Header: "Trainer Review Details" and status badge.
-  - Trainer Card: Avatar, name, and quality score.
-  - Student Card: Avatar, name, code, phone, email, and package badge.
-  - Rating Score & Submission Date.
-  - Student Feedback Comment card.
-  - Official Trainer Response (if replied).
-  - Close button.
+    - `Action`: Static "Details" button for interface completeness (inspection managed under separate detail use-case).
 
 ---
 
