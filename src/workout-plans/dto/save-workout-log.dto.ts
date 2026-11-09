@@ -13,6 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { LiveSessionExerciseItemDto } from './start-live-session.dto';
 
 export class LogSetDetailDto {
   @ApiProperty({
@@ -137,6 +138,18 @@ export class WorkoutLogItemDto {
     example: true,
   })
   isCompleted: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Target weight prescribed in lesson plan in kg',
+    example: 60,
+  })
+  targetWeightKg?: number;
+
+  @ApiPropertyOptional({
+    description: 'Target repetitions prescribed in lesson plan',
+    example: '10 - 12',
+  })
+  targetReps?: string;
 }
 
 export class WorkoutSessionLogsResponseDto {
@@ -187,4 +200,10 @@ export class WorkoutSessionLogsResponseDto {
     type: [WorkoutLogItemDto],
   })
   logs: WorkoutLogItemDto[];
+
+  @ApiPropertyOptional({
+    description: 'List of prescribed exercises from the lesson plan for this session',
+    type: [LiveSessionExerciseItemDto],
+  })
+  prescribedExercises?: LiveSessionExerciseItemDto[];
 }
