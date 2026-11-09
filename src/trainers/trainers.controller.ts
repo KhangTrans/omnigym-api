@@ -57,6 +57,7 @@ import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.d
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
 import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
+import { RegisterTrainerDayOffDto } from './dto/register-trainer-day-off.dto';
 import { TrainerReviewQueryDto } from './dto/trainer-review-query.dto';
 import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
@@ -529,6 +530,88 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.trainersService.replyMyReview(id, dto, userId);
+  }
+
+  /**
+   * UC-40.1: Register Weekly Day Off (Trainer)
+   * Primary Actor: Trainer
+   * Business Rules: BR-094, BR-106, BR-095
+   */
+  @Get('me/days-off')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Huấn luyện viên xem danh sách ngày nghỉ của mình (UC-40.1: Register Weekly Day Off)',
+    description: 'Lấy thông tin ngày nghỉ cố định trong tuần hiện tại và lịch sử ngày nghỉ của HLV.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách ngày nghỉ thành công.',
+  })
+  async getMyDaysOff(@CurrentUser('sub') userId: string) {
+    return this.trainersService.getMyDaysOff(userId);
+  }
+
+  @Post('me/days-off')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: 'Huấn luyện viên đăng ký ngày nghỉ cụ thể (UC-40.1: Register Day Off)',
+    description: 'Đăng ký ngày nghỉ cụ thể (báo trước ít nhất 7 ngày theo BR-094, không trùng ca tập SCHEDULED theo BR-106).',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Đăng ký ngày nghỉ thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Thời gian đăng ký không thỏa mãn quy tắc báo trước 7 ngày (BR-094) hoặc dữ liệu không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Đã có ca tập của học viên được lên lịch vào ngày xin nghỉ (BR-106, EX-03).',
+  })
+  async registerDayOff(
+    @Body() dto: RegisterTrainerDayOffDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.registerDayOff(dto, userId);
+  }
+
+  @Delete('me/days-off/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Huấn luyện viên hủy ngày nghỉ đã đăng ký (UC-40.1: Register Day Off - BR-043)',
+    description: 'Hủy ngày nghỉ để mở lại lịch làm việc bình thường (yêu cầu báo trước tối thiểu 12 tiếng theo BR-043).',
+  })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'UUID của bản ghi ngày nghỉ (tdo_id)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Hủy ngày nghỉ thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Hủy ngày nghỉ sát giờ (dưới 12 tiếng) hoặc ngày đã qua theo quy định (BR-043).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin ngày nghỉ cần hủy.',
+  })
+  async deleteDayOff(
+    @Param('id') id: string,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.trainersService.deleteDayOff(id, userId);
   }
 
 

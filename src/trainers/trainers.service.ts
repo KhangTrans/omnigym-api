@@ -1,3 +1,4 @@
+import { RegisterTrainerDayOffDto } from "./dto/register-trainer-day-off.dto";
 import {
   Injectable,
   Logger,
@@ -20,6 +21,7 @@ import {
   package_type_enum,
   session_status_enum,
   payment_status_enum,
+  dayoff_status_enum,
 } from '@prisma/client';
 import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
@@ -5023,6 +5025,266 @@ export class TrainersService {
           packageName,
         },
       },
+    };
+  }
+
+  /**
+   * UC-40.1: Register Day Off (Trainer)
+   * BR-094: Huấn luyện viên đăng ký ngày nghỉ cụ thể trước ít nhất 7 ngày
+   * BR-106: Chặn đăng ký ngày nghỉ nếu đã có ca tập SCHEDULED của học viên vào ngày đó
+   * BR-095: Lịch làm việc được tự động cập nhật khóa ngày nghỉ
+   */
+  async getMyDaysOff(trainerAccountId: string) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    if (trainer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException(
+        'Trainer account is locked or inactive.',
+      );
+    }
+
+    const dayOffs = await this.prisma.trainerDayOff.findMany({
+      where: { trainerId: trainer.id },
+      orderBy: { off_date: 'desc' },
+    });
+
+    const DAY_NAMES = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    const formattedList = dayOffs.map((d) => {
+      const offDateStr = d.off_date
+        ? d.off_date.toISOString().split('T')[0]
+        : null;
+      let dayName: string | null = null;
+      if (d.off_date) {
+        dayName = DAY_NAMES[new Date(d.off_date).getDay()];
+      } else if (d.dayOfWeek !== null && d.dayOfWeek !== undefined) {
+        dayName = DAY_NAMES[d.dayOfWeek];
+      }
+      return {
+        id: d.tdo_id,
+        offDate: offDateStr,
+        dayOfWeek: d.dayOfWeek,
+        dayName,
+        reason: d.reason,
+        status: d.status,
+        isUpcoming: offDateStr ? offDateStr >= todayStr : false,
+      };
+    });
+
+    return {
+      statusCode: 200,
+      message: 'Trainer days off retrieved successfully.',
+      data: {
+        upcomingDayOffs: formattedList.filter((d) => d.isUpcoming),
+        daysOffHistory: formattedList,
+      },
+    };
+  }
+
+  async registerDayOff(
+    dto: RegisterTrainerDayOffDto,
+    trainerAccountId: string,
+  ) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    if (trainer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException(
+        'Trainer account is locked or inactive.',
+      );
+    }
+
+    // 1. Kiểm tra quy tắc 7 ngày (BR-094)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const targetDate = new Date(dto.offDate);
+    targetDate.setHours(0, 0, 0, 0);
+
+    const diffTime = targetDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 7) {
+      throw new BadRequestException(
+        'Day off registration must be submitted at least 7 days in advance.',
+      );
+    }
+
+    // 2. Kiểm tra nếu đã có ngày nghỉ trên ngày này rồi
+    const existingDayOff = await this.prisma.trainerDayOff.findFirst({
+      where: {
+        trainerId: trainer.id,
+        off_date: targetDate,
+      },
+    });
+
+    if (existingDayOff) {
+      throw new ConflictException(
+        `You have already registered a day off for ${dto.offDate}.`,
+      );
+    }
+
+    // 3. Kiểm tra xung đột với các ca tập SCHEDULED trong đúng ngày này (BR-106, EX-03)
+    const endOfTargetDate = new Date(targetDate);
+    endOfTargetDate.setHours(23, 59, 59, 999);
+
+    const conflictingSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        trn_id: trainer.id,
+        status: session_status_enum.SCHEDULED,
+        startTime: {
+          gte: targetDate,
+          lte: endOfTargetDate,
+        },
+      },
+      include: {
+        customers: {
+          select: { fullName: true, customerCode: true },
+        },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+
+    if (conflictingSessions.length > 0) {
+      const details = conflictingSessions
+        .slice(0, 3)
+        .map(
+          (s) =>
+            `- ${s.customers?.fullName || 'Customer'} (${new Date(s.startTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })})`,
+        )
+        .join('\n');
+      throw new ConflictException(
+        `Cannot register day off because ${conflictingSessions.length} confirmed session(s) are already scheduled on ${dto.offDate}:\n${details}\nPlease negotiate and reschedule conflicting sessions before registering day off.`,
+      );
+    }
+
+    // 4. Lưu bản ghi ngày nghỉ mới với trạng thái APPROVED (dayOfWeek = null vì nghỉ theo ngày cụ thể)
+    const newDayOff = await this.prisma.trainerDayOff.create({
+      data: {
+        trainerId: trainer.id,
+        off_date: targetDate,
+        dayOfWeek: null,
+        reason: dto.reason?.trim() || 'Day off and recovery',
+        status: dayoff_status_enum.APPROVED,
+      },
+    });
+
+    const DAY_NAMES = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+    const dayName = DAY_NAMES[targetDate.getDay()];
+
+    this.logger.log(
+      `[UC-40.1] Trainer ${trainer.id} registered day off for ${dto.offDate} (${dayName}) (BR-094, BR-106)`,
+    );
+
+    return {
+      statusCode: 201,
+      message: 'Day off registered successfully.',
+      data: {
+        id: newDayOff.tdo_id,
+        offDate: dto.offDate,
+        dayName,
+        reason: newDayOff.reason,
+        status: newDayOff.status,
+      },
+    };
+  }
+
+  async deleteDayOff(dayOffId: string, trainerAccountId: string) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      include: {
+        accounts: {
+          select: { id: true, status: true },
+        },
+      },
+    });
+
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    if (trainer.accounts?.status !== account_status_enum.ACTIVE) {
+      throw new ForbiddenException(
+        'Trainer account is locked or inactive.',
+      );
+    }
+
+    const dayOff = await this.prisma.trainerDayOff.findUnique({
+      where: { tdo_id: dayOffId },
+    });
+
+    if (!dayOff) {
+      throw new NotFoundException('Day off record not found.');
+    }
+
+    if (dayOff.trainerId !== trainer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to modify another trainer\x27s day off.',
+      );
+    }
+
+    // BR-043 (Day-Off Cancellation Policy): Không cho phép hủy ngày nghỉ sát giờ (dưới 12 tiếng) hoặc ngày đã qua
+    if (dayOff.off_date) {
+      const dayOffStart = new Date(dayOff.off_date);
+      dayOffStart.setHours(0, 0, 0, 0);
+      const hoursUntilDayOff = (dayOffStart.getTime() - Date.now()) / (1000 * 60 * 60);
+
+      if (hoursUntilDayOff < 12) {
+        throw new BadRequestException(
+          'Cannot cancel a day off within 12 hours of the scheduled date or after it has started.',
+        );
+      }
+    }
+
+    await this.prisma.trainerDayOff.delete({
+      where: { tdo_id: dayOffId },
+    });
+
+    this.logger.log(
+      `[UC-40.1] Trainer ${trainer.id} cancelled day off ${dayOffId} successfully.`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Day off cancelled successfully. Working schedule has been reopened.',
     };
   }
 }

@@ -1,0 +1,113 @@
+@startuml
+!theme plain
+title UC-40.1: Register Day Off
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam BoxPadding 10
+skinparam ParticipantPadding 10
+
+actor "Trainer" as Trainer
+box "Frontend (Next.js)" #F9F9F9
+    participant "TrainerDaysOff (UI)" as UI
+    participant "API Proxy Route\n(/api/trainers/me/days-off)" as Proxy
+end box
+
+box "Backend (NestJS)" #F4F6F9
+    participant "TrainersController" as Controller
+    participant "TrainersService" as Service
+    participant "PrismaService / Repo" as Repo
+end box
+
+database "PostgreSQL DB" as DB
+
+Trainer -> UI : 1. Select specific day off date (e.g. 2026-11-16 >= 7 days) & enter reason
+activate UI
+
+Trainer -> UI : 2. Click "Register Day Off"
+UI -> Proxy : 3. POST /api/trainers/me/days-off\n{ offDate, reason } (Bearer token)
+activate Proxy
+
+Proxy -> Controller : 4. Forward POST /me/days-off\n[JwtAuthGuard, RolesGuard(TRAINER)]
+activate Controller
+
+Controller -> Service : 5. registerDayOff(dto, trainerAccountId)
+activate Service
+
+Service -> Repo : 6. trainer.findUnique({ where: { id: trainerAccountId }, include: { accounts } })
+activate Repo
+Repo -> DB : 7. SELECT * FROM trainers JOIN accounts WHERE id = trainerAccountId
+activate DB
+DB --> Repo : 8. Return trainer record
+deactivate DB
+Repo --> Service : 9. Trainer entity
+
+alt Trainer Not Found or Account Locked [EX-01]
+    Service --> Controller : 10. Throw ForbiddenException (403)
+    Controller --> Proxy : 11. 403 Forbidden
+    Proxy --> UI : 12. 403 Forbidden
+    UI --> Trainer : 13. Display error toast
+end
+
+Service -> Service : 14. Validate Advance Notice (offDate - today >= 7 days) (BR-094)
+
+alt Less Than 7 Days Notice [EX-04]
+    Service --> Controller : 15. Throw BadRequestException (400)
+    Controller --> Proxy : 16. 400 Bad Request
+    Proxy --> UI : 17. 400 Bad Request
+    UI --> Trainer : 18. Display validation error toast
+end
+
+Service -> Repo : 19. trainerDayOff.findFirst({ where: { trainerId, off_date: targetDate } })
+activate Repo
+Repo -> DB : 20. SELECT * FROM trainer_day_offs WHERE trn_id = trainerId AND off_date = targetDate
+activate DB
+DB --> Repo : 21. Check duplicate registration
+deactivate DB
+Repo --> Service : 22. Duplicate check result
+
+alt Already Registered on Date [EX-02]
+    Service --> Controller : 23. Throw ConflictException (409)
+    Controller --> Proxy : 24. 409 Conflict
+    Proxy --> UI : 25. 409 Conflict
+    UI --> Trainer : 26. Display duplicate date warning toast
+end
+
+Service -> Repo : 27. workoutSession.findMany({ where: { trn_id, status: SCHEDULED, startTime in targetDate } })
+activate Repo
+Repo -> DB : 28. SELECT * FROM workout_sessions WHERE trn_id = trainerId AND status = 'SCHEDULED' AND startTime BETWEEN targetDate AND endOfTargetDate
+activate DB
+DB --> Repo : 29. Return scheduled sessions for target date
+deactivate DB
+Repo --> Service : 30. Sessions list
+
+Service -> Service : 31. Check session conflicts on target date (BR-106)
+
+alt Existing Scheduled Session Conflict [EX-03]
+    Service --> Controller : 32. Throw ConflictException (409) with conflicting session list
+    Controller --> Proxy : 33. 409 Conflict
+    Proxy --> UI : 34. 409 Conflict
+    UI --> Trainer : 35. Display conflict alert: prompt to reschedule sessions first
+end
+
+Service -> Repo : 36. trainerDayOff.create({ data: { trainerId, off_date: targetDate, dayOfWeek: null, reason, status: APPROVED } })
+activate Repo
+Repo -> DB : 37. INSERT INTO trainer_day_offs (trn_id, off_date, day_of_week, reason, status) VALUES (...)
+activate DB
+DB --> Repo : 38. Return created record
+deactivate DB
+Repo --> Service : 39. New day off entity
+deactivate Repo
+
+Service --> Controller : 40. Return 201 Created Response DTO (BR-095)
+deactivate Service
+
+Controller --> Proxy : 41. 201 Created (data JSON)
+deactivate Controller
+
+Proxy --> UI : 42. 201 Created (data JSON)
+deactivate Proxy
+
+UI --> Trainer : 43. Display success toast & update upcoming days off list
+deactivate UI
+
+@enduml

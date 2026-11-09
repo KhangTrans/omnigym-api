@@ -1,0 +1,81 @@
+@startuml
+!theme plain
+title UC-40.1: Register Day Off - Class Diagram
+skinparam classAttributeIconSize 0
+
+package "Presentation Layer (NestJS Controller)" {
+  class TrainersController {
+    - trainersService: TrainersService
+    + getMyDaysOff(userId: string): Promise<any>
+    + registerDayOff(dto: RegisterTrainerDayOffDto, userId: string): Promise<any>
+  }
+}
+
+package "Business Logic Layer (NestJS Service)" {
+  class TrainersService {
+    - prisma: PrismaService
+    - logger: Logger
+    + getMyDaysOff(trainerAccountId: string): Promise<any>
+    + registerDayOff(dto: RegisterTrainerDayOffDto, trainerAccountId: string): Promise<any>
+  }
+}
+
+package "Data Transfer Objects (DTO)" {
+  class RegisterTrainerDayOffDto {
+    + offDate: string
+    + reason?: string
+  }
+}
+
+package "Data Access Layer (Prisma ORM & PostgreSQL)" {
+  class PrismaService {
+    + trainer: TrainerDelegate
+    + trainerDayOff: TrainerDayOffDelegate
+    + workoutSession: WorkoutSessionDelegate
+  }
+
+  class TrainerDayOff {
+    + tdo_id: string
+    + trainerId: string
+    + off_date: Date
+    + dayOfWeek: number
+    + reason: string
+    + status: dayoff_status_enum
+  }
+
+  class Trainer {
+    + id: string
+    + fullName: string
+    + specialization: string
+    + acc_id: string
+  }
+
+  class WorkoutSession {
+    + sess_id: string
+    + trn_id: string
+    + startTime: Date
+    + endTime: Date
+    + status: session_status_enum
+  }
+
+  class Account {
+    + id: string
+    + email: string
+    + status: string
+  }
+}
+
+TrainersController --> TrainersService : delegates to
+TrainersService --> PrismaService : queries & mutates
+TrainersController ..> RegisterTrainerDayOffDto : consumes
+
+PrismaService ..> TrainerDayOff : maps
+PrismaService ..> Trainer : maps
+PrismaService ..> WorkoutSession : maps
+PrismaService ..> Account : maps
+
+TrainerDayOff "*" o-- "1" Trainer : belongs to
+WorkoutSession "*" o-- "1" Trainer : scheduled with
+Trainer "1" o-- "1" Account : has account
+
+@enduml
