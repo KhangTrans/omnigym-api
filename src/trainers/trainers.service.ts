@@ -4147,7 +4147,7 @@ export class TrainersService {
 
     const dayOffs: PersonalTrainerDayOffItemDto[] = rawDayOffs.map((d) => ({
       id: d.tdo_id,
-      offDate: d.off_date,
+      offDate: d.off_date ? d.off_date.toISOString().split('T')[0] : null,
       dayOfWeek: d.dayOfWeek,
       reason: d.reason,
       status: d.status,
@@ -5125,14 +5125,12 @@ export class TrainersService {
       );
     }
 
-    // 1. Kiểm tra quy tắc 7 ngày (BR-094)
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const targetDate = new Date(dto.offDate);
-    targetDate.setHours(0, 0, 0, 0);
+    // 1. Kiểm tra quy tắc 7 ngày (BR-094) neo theo múi giờ phòng gym chuẩn (chống lệch ngày)
+    const today = getTodayGymDate();
+    const targetDate = parseGymDate(dto.offDate);
 
     const diffTime = targetDate.getTime() - today.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
 
     if (diffDays < 7) {
       throw new BadRequestException(
@@ -5154,16 +5152,16 @@ export class TrainersService {
       );
     }
 
-    // 3. Kiểm tra xung đột với các ca tập SCHEDULED trong đúng ngày này (BR-106, EX-03)
-    const endOfTargetDate = new Date(targetDate);
-    endOfTargetDate.setHours(23, 59, 59, 999);
+    // 3. Kiểm tra xung đột với các ca tập SCHEDULED trong đúng ngày này theo giờ VN (BR-106, EX-03)
+    const startOfTargetDate = new Date(targetDate.getTime() - 7 * 60 * 60 * 1000); // 00:00 VN time
+    const endOfTargetDate = new Date(startOfTargetDate.getTime() + 24 * 60 * 60 * 1000 - 1); // 23:59:59.999 VN time
 
     const conflictingSessions = await this.prisma.workoutSession.findMany({
       where: {
         trn_id: trainer.id,
         status: session_status_enum.SCHEDULED,
         startTime: {
-          gte: targetDate,
+          gte: startOfTargetDate,
           lte: endOfTargetDate,
         },
       },
@@ -5208,7 +5206,7 @@ export class TrainersService {
       'Friday',
       'Saturday',
     ];
-    const dayName = DAY_NAMES[targetDate.getDay()];
+    const dayName = DAY_NAMES[targetDate.getUTCDay()];
 
     this.logger.log(
       `[UC-40.1] Trainer ${trainer.id} registered day off for ${dto.offDate} (${dayName}) (BR-094, BR-106)`,
@@ -5263,9 +5261,9 @@ export class TrainersService {
 
     // BR-043 (Day-Off Cancellation Policy): Không cho phép hủy ngày nghỉ sát giờ (dưới 12 tiếng) hoặc ngày đã qua
     if (dayOff.off_date) {
-      const dayOffStart = new Date(dayOff.off_date);
-      dayOffStart.setHours(0, 0, 0, 0);
-      const hoursUntilDayOff = (dayOffStart.getTime() - Date.now()) / (1000 * 60 * 60);
+      const dayOffUtc = parseGymDate(dayOff.off_date);
+      const dayOffStartMs = dayOffUtc.getTime() - 7 * 60 * 60 * 1000; // 00:00:00 VN time
+      const hoursUntilDayOff = (dayOffStartMs - Date.now()) / (1000 * 60 * 60);
 
       if (hoursUntilDayOff < 12) {
         throw new BadRequestException(

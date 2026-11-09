@@ -1,81 +1,78 @@
-@startuml
-!theme plain
-title UC-40.1: Register Day Off - Class Diagram
-skinparam classAttributeIconSize 0
+@startuml uc_40_1_class
 
-package "Presentation Layer (NestJS Controller)" {
-  class TrainersController {
-    - trainersService: TrainersService
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT COMPONENTS ---
+class TrainerDaysOffPage {
+    - offDate: string
+    - reason: string
+    - upcomingDayOffs: DayOffItem[]
+    - history: DayOffItem[]
+    - loading: boolean
+    - submitting: boolean
+    + handleRegisterDayOff(e: FormEvent): Promise<void>
+    + fetchDaysOff(): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    - _trainersService: TrainersService
     + getMyDaysOff(userId: string): Promise<any>
     + registerDayOff(dto: RegisterTrainerDayOffDto, userId: string): Promise<any>
-  }
 }
 
-package "Business Logic Layer (NestJS Service)" {
-  class TrainersService {
-    - prisma: PrismaService
-    - logger: Logger
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    - _trainerRepository: TrainerRepository
+    - _logger: Logger
     + getMyDaysOff(trainerAccountId: string): Promise<any>
     + registerDayOff(dto: RegisterTrainerDayOffDto, trainerAccountId: string): Promise<any>
-  }
 }
 
-package "Data Transfer Objects (DTO)" {
-  class RegisterTrainerDayOffDto {
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findDayOffByDate(trainerId: string, targetDate: Date): Promise<any>
+    + findScheduledSessionsByDate(trainerId: string, targetDate: Date): Promise<any>
+    + createDayOff(trainerId: string, targetDate: Date, reason: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RegisterTrainerDayOffDto <<DTO>> {
     + offDate: string
-    + reason?: string
-  }
-}
-
-package "Data Access Layer (Prisma ORM & PostgreSQL)" {
-  class PrismaService {
-    + trainer: TrainerDelegate
-    + trainerDayOff: TrainerDayOffDelegate
-    + workoutSession: WorkoutSessionDelegate
-  }
-
-  class TrainerDayOff {
-    + tdo_id: string
-    + trainerId: string
-    + off_date: Date
-    + dayOfWeek: number
     + reason: string
-    + status: dayoff_status_enum
-  }
-
-  class Trainer {
-    + id: string
-    + fullName: string
-    + specialization: string
-    + acc_id: string
-  }
-
-  class WorkoutSession {
-    + sess_id: string
-    + trn_id: string
-    + startTime: Date
-    + endTime: Date
-    + status: session_status_enum
-  }
-
-  class Account {
-    + id: string
-    + email: string
-    + status: string
-  }
+    + validate(): boolean
 }
 
-TrainersController --> TrainersService : delegates to
-TrainersService --> PrismaService : queries & mutates
-TrainersController ..> RegisterTrainerDayOffDto : consumes
+class RegisterDayOffResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: RegisterDayOffDataDto
+}
 
-PrismaService ..> TrainerDayOff : maps
-PrismaService ..> Trainer : maps
-PrismaService ..> WorkoutSession : maps
-PrismaService ..> Account : maps
+class RegisterDayOffDataDto <<DTO>> {
+    + id: string
+    + offDate: string
+    + dayName: string
+    + reason: string
+    + status: string
+}
 
-TrainerDayOff "*" o-- "1" Trainer : belongs to
-WorkoutSession "*" o-- "1" Trainer : scheduled with
-Trainer "1" o-- "1" Account : has account
+' --- RELATIONSHIPS ---
+TrainerDaysOffPage ..> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+
+TrainersController ..> RegisterTrainerDayOffDto
+TrainersController ..> RegisterDayOffResponseDto
+TrainersService ..> RegisterTrainerDayOffDto
+TrainersService ..> RegisterDayOffResponseDto
+
+RegisterDayOffResponseDto *-- RegisterDayOffDataDto
 
 @enduml

@@ -1,0 +1,72 @@
+@startuml uc_40_6_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT COMPONENTS ---
+class TrainerDaysOffPage {
+    - deletingId: string
+    - confirmTarget: DayOffItem
+    + handleOpenCancelConfirm(id: string, dateStr: string): void
+    + handleConfirmDelete(): Promise<void>
+}
+
+class CancelConfirmModal {
+    - isOpen: boolean
+    - targetDate: string
+    - isSubmitting: boolean
+    + onConfirm(): Promise<void>
+    + onCancel(): void
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    - _trainersService: TrainersService
+    + deleteDayOff(id: string, userId: string): Promise<DeleteDayOffResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    - _trainerRepository: TrainerRepository
+    - _logger: Logger
+    + deleteDayOff(dayOffId: string, trainerAccountId: string): Promise<DeleteDayOffResponseDto>
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    - _prisma: PrismaService
+    + deleteDayOff(dayOffId: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class DeleteDayOffResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+}
+
+' --- DOMAIN ENTITIES ---
+class TrainerDayOff <<Entity>> {
+    + tdo_id: string
+    + trainerId: string
+    + off_date: Date
+    + dayOfWeek: number
+    + reason: string
+    + status: string
+}
+
+' --- RELATIONSHIPS ---
+TrainerDaysOffPage *-- CancelConfirmModal
+CancelConfirmModal ..> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+
+TrainersController ..> DeleteDayOffResponseDto
+TrainersService ..> DeleteDayOffResponseDto
+
+TrainerRepository ..> TrainerDayOff
+
+@enduml

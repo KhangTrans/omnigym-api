@@ -1,0 +1,66 @@
+@startuml uc_40_6_sequence
+title UC-40.6: Delete Register Weekly Day Off
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "TrainerDaysOffPage" as Boundary
+participant "CancelConfirmModal" as Modal
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Cancel"\n(dayOffId)
+activate User
+activate Boundary
+
+alt Time Remaining Under 12 Hours (BR-043)
+    Boundary --> User : 1.1. Display Action Locked (< 12h)
+else Valid Cancellation Window (>= 12 Hours)
+    Boundary -> Modal : 2. Open Confirmation Modal\n(dayOffId, date)
+    activate Modal
+
+    User -> Modal : 3. Click "Confirm Cancel"
+    Modal -> Controller : 4. DELETE /api/trainers/me/days-off/:id
+    activate Controller
+
+    Controller -> Service : 5. deleteDayOff(dayOffId, userId)
+    activate Service
+
+    Service -> Service : 6. Validate Cancellation Window (>= 12 Hours) (BR-043)
+    activate Service
+    deactivate Service
+
+    alt Late Cancellation Under 12 Hours (BR-043)
+        Service --> Controller : 6.1. Throw BadRequestException (400)
+        Controller --> Modal : 6.2. Return 400 Bad Request
+        Modal --> User : 6.3. Display Cancellation Locked Toast
+    else Valid Cancellation Window
+        Service -> Repo : 7. deleteDayOff(dayOffId)
+        activate Repo
+        Repo -> DB : 8. Execute DELETE Query
+        activate DB
+        DB --> Repo : 9. Return Result
+        deactivate DB
+        Repo --> Service : 10. Confirm Deletion
+        deactivate Repo
+
+        Service --> Controller : 11. Return 200 OK Response DTO
+        deactivate Service
+
+        Controller --> Modal : 12. Return 200 OK (Success Message)
+        deactivate Controller
+
+        Modal --> Boundary : 13. Close Modal & Trigger Refresh
+        deactivate Modal
+
+        Boundary --> User : 14. Display Success Toast & Reopen Schedule
+        deactivate Boundary
+        deactivate User
+    end
+end
+
+@enduml

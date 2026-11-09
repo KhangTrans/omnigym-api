@@ -198,7 +198,7 @@ export class PersonalTrainerDayOffItemDto {
     nullable: true,
     example: '2026-10-25',
   })
-  offDate: Date | null;
+  offDate: Date | string | null;
 
   @ApiProperty({
     description: 'Thứ trong tuần nghỉ cố định (0: CN, 1: T2, ..., 6: T7)',
