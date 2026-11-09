@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -263,5 +264,51 @@ export class BlogsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.blogsService.updateBlog(id, dto, user);
+  }
+
+  /**
+   * UC-51.4: Delete or request deletion of a blog post (Staff / Manager / Admin)
+   * Executes soft-delete (BR-053 & BR-072) or sets status to ARCHIVED for managerial review.
+   */
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Delete or request deletion of a blog post (UC-51.4)',
+    description:
+      'Allows staff to submit deletion requests for their own blog articles (setting status to ARCHIVED awaiting manager review), and allows managers and administrators to soft-delete articles (BR-053, BR-072). Peer-level protection prevents managers from deleting articles authored by other managers.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Blog post soft-deleted or deletion request submitted successfully.',
+    schema: {
+      example: {
+        message: 'Blog post deleted successfully.',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Invalid UUID format.',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized - Missing or invalid authentication token.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Insufficient permissions to delete this blog post.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Not Found - Blog not found or already deleted (BR-053).',
+  })
+  async deleteBlog(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.blogsService.deleteBlog(id, user);
   }
 }
