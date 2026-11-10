@@ -24,6 +24,8 @@ import { UpdateCustomerStatusDto } from './dto/update-customer-status.dto';
 import { CustomerListResponseDto } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
 import { CustomerBodyMetricsResponseDto } from './dto/customer-body-metrics-response.dto';
+import { TrainingProgressQueryDto } from '../trainers/dto/training-progress-query.dto';
+import { TrainingProgressResponseDto } from '../trainers/dto/training-progress-response.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -69,6 +71,44 @@ export class CustomersController {
     @CurrentUser('sub') userId: string,
   ): Promise<CustomerBodyMetricsResponseDto> {
     return this.customersService.getMyBodyMetrics(userId);
+  }
+
+  /**
+   * UC-34: View Training Progress & Metrics (Customer)
+   * Khách hàng theo dõi tiến độ hoàn thành mục tiêu tập luyện qua các số liệu thống kê.
+   * Hệ thống tổng hợp tổng số buổi đã tập, tổng khối lượng tạ tích lũy (BR-037),
+   * calo tiêu hao, sức mạnh 1-Rep Max (1RM) theo BR-039 và phân tích tỷ trọng nhóm cơ.
+   */
+  @Get('me/training-progress')
+  @Roles(Role.CUSTOMER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem tiến độ tập luyện và các chỉ số sức mạnh của hội viên (UC-34)',
+    description:
+      'Tổng hợp số buổi đã tập, tổng khối lượng tạ tích lũy (BR-037), calo tiêu hao, sức mạnh 1RM cực đại (BR-039) và phân bổ khối lượng theo nhóm cơ.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất tiến độ rèn luyện thể lực của học viên thành công.',
+    type: TrainingProgressResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc phiên đăng nhập hết hạn.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Tài khoản không có quyền hội viên (Customer).',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy thông tin hội viên.',
+  })
+  async getMyTrainingProgress(
+    @CurrentUser('sub') userId: string,
+    @Query() query: TrainingProgressQueryDto,
+  ): Promise<TrainingProgressResponseDto> {
+    return this.customersService.getMyTrainingProgress(userId, query);
   }
 
   /**
