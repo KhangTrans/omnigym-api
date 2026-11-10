@@ -1,4 +1,4 @@
-import {
+﻿import {
   Injectable,
   Logger,
   NotFoundException,
@@ -15,6 +15,16 @@ import {
 } from './dto/customer-response.dto';
 import { SubmitAssessmentDto } from './dto/submit-assessment.dto';
 import { CustomerBodyMetricsResponseDto } from './dto/customer-body-metrics-response.dto';
+import { TrainingProgressQueryDto } from '../trainers/dto/training-progress-query.dto';
+import {
+  TrainingProgressResponseDto,
+  OneRepMaxHistoryItemDto,
+  ExerciseProgressionDto,
+  PersonalRecordDto,
+  MuscleGroupDistributionDto,
+  WorkoutFrequencyPointDto,
+  ProgressiveOverloadPointDto,
+} from '../trainers/dto/training-progress-response.dto';
 import { account_status_enum, Prisma, session_status_enum } from '@prisma/client';
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { getTodayGymDate } from '../common/utils/date.util';
@@ -658,6 +668,383 @@ export class CustomersService {
       summary,
       history,
       assignedTrainer,
+    };
+  }
+
+  /**
+   * UC-34: View Training Progress & Metrics (Customer)
+   * Khách hàng theo dõi tiến độ hoàn thành mục tiêu tập luyện qua các số liệu thống kê.
+   * Hệ thống tổng hợp tổng số buổi đã tập, tổng khối lượng tạ tích lũy (BR-037),
+   * calo tiêu hao, sức mạnh 1-Rep Max (1RM) theo BR-039 và phân tích tỷ trọng nhóm cơ.
+   */
+  async getMyTrainingProgress(
+    userId: string,
+    query: TrainingProgressQueryDto,
+  ): Promise<TrainingProgressResponseDto> {
+    this.logger.log(`[UC-34] Fetching training progress for customer account: ${userId}`);
+
+    // 1. Kiểm tra tài khoản hội viên trong hệ thống
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      include: {
+        accounts: {
+          select: { avatarUrl: true, phone: true },
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer information not found.');
+    }
+
+    // 2. Lấy thông tin gói tập đang kích hoạt của khách hàng
+    const assignedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        cus_id: customer.id,
+        status: 'ACTIVE',
+      },
+      include: {
+        packages: {
+          select: { name: true },
+        },
+      },
+      orderBy: { start_date: 'desc' },
+    });
+
+    // 3. Tính toán khoảng thời gian truy vấn
+    const now = new Date();
+    let startDate = new Date(0); // 'all' by default
+    if (query.timeRange === '1month') {
+      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    } else if (query.timeRange === '3months' || !query.timeRange) {
+      startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    } else if (query.timeRange === '6months') {
+      startDate = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
+    } else if (query.timeRange === '1year') {
+      startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+    }
+
+    // 4. Truy vấn các ca tập đã hoàn thành của học viên
+    const sessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: customer.id,
+        status: session_status_enum.COMPLETED,
+        startTime: { gte: startDate },
+      },
+      include: {
+        workout_plans: {
+          select: { plan_name: true },
+        },
+        workout_logs: {
+          include: {
+            workout_plan_details: {
+              include: {
+                exercises: {
+                  select: { id: true, name: true, muscle_group: true },
+                },
+              },
+            },
+          },
+          orderBy: [{ pld_id: 'asc' }, { set_number: 'asc' }],
+        },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+
+    // Lấy danh mục bài tập đã từng ghi nhận nhật ký của học viên
+    const allCustomerLogs = await this.prisma.workout_logs.findMany({
+      where: {
+        workout_sessions: {
+          cus_id: customer.id,
+          status: session_status_enum.COMPLETED,
+        },
+      },
+      include: {
+        workout_plan_details: {
+          include: {
+            exercises: {
+              select: { id: true, name: true, muscle_group: true },
+            },
+          },
+        },
+      },
+    });
+
+    const exerciseMap = new Map<string, { id: string; name: string; muscleGroup: string }>();
+    allCustomerLogs.forEach((l) => {
+      const ex = l.workout_plan_details?.exercises;
+      if (ex && !exerciseMap.has(ex.id)) {
+        exerciseMap.set(ex.id, {
+          id: ex.id,
+          name: ex.name,
+          muscleGroup: ex.muscle_group || 'Chung',
+        });
+      }
+    });
+
+    // 5. Tính toán Progressive Overload & 1RM
+    let cumulativeVolumeKg = 0;
+    let totalCaloriesBurned = 0;
+    const progressiveOverload: ProgressiveOverloadPointDto[] = [];
+    const exerciseHistoryMap = new Map<
+      string,
+      {
+        exerciseId: string;
+        exerciseName: string;
+        muscleGroup: string;
+        history: OneRepMaxHistoryItemDto[];
+        max1Rm: number;
+        bestWeight: number;
+        bestReps: number;
+        bestDate: string;
+      }
+    >();
+
+    const muscleGroupMap = new Map<string, { volumeKg: number; setCount: number }>();
+
+    sessions.forEach((s, idx) => {
+      const sessionDate = new Date(s.startTime);
+      const formattedDate = `${sessionDate.getDate().toString().padStart(2, '0')}/${(sessionDate.getMonth() + 1).toString().padStart(2, '0')}`;
+
+      let sessionVolumeKg = 0;
+      let sessionCompletedSets = 0;
+
+      let rpeScore: number | null = null;
+      if (s.trainer_feedback) {
+        try {
+          const parsedFb = JSON.parse(s.trainer_feedback);
+          if (parsedFb.rpeScore) rpeScore = Number(parsedFb.rpeScore);
+        } catch {
+          // ignore
+        }
+      }
+
+      const completedLogs = s.workout_logs.filter((l) => l.is_completed);
+      const sessionPeakExerciseMap = new Map<
+        string,
+        { weight: number; reps: number; calculated1Rm: number; ex: any; mGroup: string }
+      >();
+
+      completedLogs.forEach((log) => {
+        const weight = Number(log.actual_weight_kg);
+        const reps = log.actual_reps;
+        const setVolume = weight * reps;
+        sessionVolumeKg += setVolume;
+        sessionCompletedSets++;
+
+        // Muscle group tracking
+        const ex = log.workout_plan_details?.exercises;
+        const mGroup = ex?.muscle_group || 'Chung';
+        const currentGroup = muscleGroupMap.get(mGroup) || { volumeKg: 0, setCount: 0 };
+        currentGroup.volumeKg += setVolume;
+        currentGroup.setCount += 1;
+        muscleGroupMap.set(mGroup, currentGroup);
+
+        // 1RM Calculation per BR-039 (Epley Formula)
+        if (ex && weight > 0 && reps > 0) {
+          const calculated1Rm =
+            reps === 1
+              ? weight
+              : Math.round(weight * (1 + reps / 30) * 10) / 10;
+
+          const existingPeak = sessionPeakExerciseMap.get(ex.id);
+          if (!existingPeak || calculated1Rm > existingPeak.calculated1Rm) {
+            sessionPeakExerciseMap.set(ex.id, {
+              weight,
+              reps,
+              calculated1Rm,
+              ex,
+              mGroup,
+            });
+          }
+        }
+      });
+
+      // Record exactly ONE peak 1RM point per exercise for this session
+      sessionPeakExerciseMap.forEach((peak, exId) => {
+        if (!exerciseHistoryMap.has(exId)) {
+          exerciseHistoryMap.set(exId, {
+            exerciseId: exId,
+            exerciseName: peak.ex.name,
+            muscleGroup: peak.mGroup,
+            history: [],
+            max1Rm: 0,
+            bestWeight: 0,
+            bestReps: 0,
+            bestDate: s.startTime.toISOString(),
+          });
+        }
+
+        const exRecord = exerciseHistoryMap.get(exId)!;
+        const isNewPr = peak.calculated1Rm > exRecord.max1Rm;
+        if (isNewPr) {
+          exRecord.max1Rm = peak.calculated1Rm;
+          exRecord.bestWeight = peak.weight;
+          exRecord.bestReps = peak.reps;
+          exRecord.bestDate = s.startTime.toISOString();
+        }
+
+        exRecord.history.push({
+          date: s.startTime.toISOString(),
+          formattedDate,
+          weightKg: peak.weight,
+          reps: peak.reps,
+          calculated1Rm: peak.calculated1Rm,
+          isPr: isNewPr,
+        });
+      });
+
+      // BR-037 Caloric burn formula
+      const sessionCalories = Math.round(
+        sessionVolumeKg > 0
+          ? sessionVolumeKg * 0.045 + sessionCompletedSets * 10
+          : sessionCompletedSets * 15,
+      );
+
+      cumulativeVolumeKg += sessionVolumeKg;
+      totalCaloriesBurned += sessionCalories;
+
+      progressiveOverload.push({
+        date: s.startTime.toISOString(),
+        formattedDate,
+        sessionNumber: idx + 1,
+        sessionId: s.sess_id,
+        sessionTitle: s.workout_plans?.plan_name || `Buổi tập ${idx + 1}`,
+        volumeKg: Math.round(sessionVolumeKg * 10) / 10,
+        estimatedCalories: sessionCalories,
+        completedSets: sessionCompletedSets,
+        rpeScore,
+      });
+    });
+
+    // 6. Workout Frequency (Sessions per week breakdown)
+    const frequencyMap = new Map<string, number>();
+    sessions.forEach((s) => {
+      const d = new Date(s.startTime);
+      const day = d.getDay() || 7;
+      const monday = new Date(d);
+      monday.setDate(d.getDate() - day + 1);
+      const weekKey = `${monday.getDate().toString().padStart(2, '0')}/${(monday.getMonth() + 1).toString().padStart(2, '0')}`;
+      frequencyMap.set(weekKey, (frequencyMap.get(weekKey) || 0) + 1);
+    });
+
+    const workoutFrequency: WorkoutFrequencyPointDto[] = Array.from(frequencyMap.entries()).map(
+      ([weekStr, count], idx) => ({
+        period: `Tuần ${idx + 1} (${weekStr})`,
+        completedCount: count,
+        targetCount: 3,
+        adherenceRate: Math.min(100, Math.round((count / 3) * 100)),
+      }),
+    );
+
+    // 7. 1RM Progression & Personal Records (BR-039)
+    let totalPrsCount = 0;
+    const exerciseProgressions: ExerciseProgressionDto[] = [];
+    const personalRecords: PersonalRecordDto[] = [];
+
+    exerciseHistoryMap.forEach((rec) => {
+      const prCountForEx = rec.history.filter((h) => h.isPr).length;
+      totalPrsCount += prCountForEx;
+
+      const baseline1Rm = rec.history[0]?.calculated1Rm || rec.max1Rm;
+      const current1Rm = rec.max1Rm;
+      const growthPercentage =
+        baseline1Rm > 0
+          ? Math.round(((current1Rm - baseline1Rm) / baseline1Rm) * 1000) / 10
+          : 0;
+
+      if (!query.exerciseId || query.exerciseId === rec.exerciseId) {
+        exerciseProgressions.push({
+          exerciseId: rec.exerciseId,
+          exerciseName: rec.exerciseName,
+          muscleGroup: rec.muscleGroup,
+          current1Rm,
+          baseline1Rm,
+          growthPercentage,
+          history: rec.history,
+        });
+      }
+
+      const achievedDateObj = new Date(rec.bestDate);
+      const formattedAchievedDate = `${achievedDateObj.getDate().toString().padStart(2, '0')}/${(achievedDateObj.getMonth() + 1).toString().padStart(2, '0')}/${achievedDateObj.getFullYear()}`;
+
+      personalRecords.push({
+        exerciseId: rec.exerciseId,
+        exerciseName: rec.exerciseName,
+        muscleGroup: rec.muscleGroup,
+        max1RmKg: rec.max1Rm,
+        actualWeightKg: rec.bestWeight,
+        actualReps: rec.bestReps,
+        achievedDate: rec.bestDate,
+        formattedAchievedDate,
+        verified: true,
+      });
+    });
+
+    personalRecords.sort((a, b) => b.max1RmKg - a.max1RmKg);
+
+    // 8. Muscle Group Volume Distribution
+    const totalMuscleVolume = Array.from(muscleGroupMap.values()).reduce(
+      (sum, g) => sum + g.volumeKg,
+      0,
+    );
+
+    const muscleGroupDistribution: MuscleGroupDistributionDto[] = Array.from(
+      muscleGroupMap.entries(),
+    ).map(([mGroup, data]) => ({
+      muscleGroup: mGroup,
+      volumeKg: Math.round(data.volumeKg * 10) / 10,
+      percentage:
+        totalMuscleVolume > 0
+          ? Math.round((data.volumeKg / totalMuscleVolume) * 1000) / 10
+          : 0,
+      setCount: data.setCount,
+    }));
+
+    muscleGroupDistribution.sort((a, b) => b.volumeKg - a.volumeKg);
+
+    // 9. Overall progression rate
+    const totalSessionsCount = sessions.length;
+    const firstSessionVolume = progressiveOverload[0]?.volumeKg || 0;
+    const lastSessionVolume =
+      progressiveOverload[progressiveOverload.length - 1]?.volumeKg || 0;
+    const overallProgressionRate =
+      firstSessionVolume > 0
+        ? Math.round(((lastSessionVolume - firstSessionVolume) / firstSessionVolume) * 1000) / 10
+        : 0;
+
+    const weeksCount = Math.max(1, workoutFrequency.length);
+    const packageCompletedSessions = assignedPackage
+      ? Math.max(0, assignedPackage.total_sessions - assignedPackage.remaining_sessions)
+      : totalSessionsCount;
+    const completedSessionsCount = packageCompletedSessions;
+    const weeklyFrequency = Math.round((completedSessionsCount / weeksCount) * 10) / 10;
+
+    return {
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+        phone: customer.accounts?.phone || 'Chưa cập nhật',
+        packageName: assignedPackage?.packages?.name || 'Gói Hội Viên OmniGym',
+        completedSessions: assignedPackage ? assignedPackage.total_sessions - assignedPackage.remaining_sessions : totalSessionsCount,
+        totalSessions: assignedPackage ? assignedPackage.total_sessions : totalSessionsCount,
+        remainingSessions: assignedPackage ? assignedPackage.remaining_sessions : 0,
+      },
+      kpis: {
+        cumulativeVolumeKg: Math.round(cumulativeVolumeKg * 10) / 10,
+        totalCaloriesBurned,
+        completedSessionsCount,
+        weeklyFrequency,
+        totalPrsCount,
+        overallProgressionRate,
+      },
+      progressiveOverload,
+      workoutFrequency,
+      exerciseProgressions,
+      personalRecords,
+      muscleGroupDistribution,
+      availableExercises: Array.from(exerciseMap.values()),
     };
   }
 }
