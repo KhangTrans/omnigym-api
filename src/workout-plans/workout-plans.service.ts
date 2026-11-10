@@ -6979,6 +6979,16 @@ export class WorkoutPlansService {
         startTime: true,
         endTime: true,
         trainer_feedback: true,
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+            workout_plan_details: {
+              include: { exercises: true },
+              orderBy: { pld_id: 'asc' },
+            },
+          },
+        },
       },
     });
     if (!session) {
@@ -7072,6 +7082,8 @@ export class WorkoutPlansService {
       select: { session_notes: true, status: true },
     });
 
+    const prescribedExercises = this.extractExercisesFromSession(session);
+
     return {
       sessionId,
       status: refreshedSession?.status || session.status,
@@ -7087,11 +7099,16 @@ export class WorkoutPlansService {
         exerciseId: l.workout_plan_details?.exercises?.id,
         exerciseName: l.workout_plan_details?.exercises?.name,
         muscleGroup: l.workout_plan_details?.exercises?.muscle_group,
+        targetWeightKg: l.workout_plan_details?.target_weight_kg
+          ? Number(l.workout_plan_details.target_weight_kg)
+          : 0,
+        targetReps: l.workout_plan_details?.target_reps || '',
         setNumber: l.set_number,
         actualWeightKg: Number(l.actual_weight_kg),
         actualReps: l.actual_reps,
         isCompleted: l.is_completed,
       })),
+      prescribedExercises,
     };
   }
 
@@ -7124,7 +7141,18 @@ export class WorkoutPlansService {
         sess_id: true,
         trn_id: true,
         status: true,
+        startTime: true,
         session_notes: true,
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+            workout_plan_details: {
+              include: { exercises: true },
+              orderBy: { pld_id: 'asc' },
+            },
+          },
+        },
       },
     });
     if (!session) {
@@ -7137,6 +7165,8 @@ export class WorkoutPlansService {
         "You are not authorized to view workout logs for another trainer's session.",
       );
     }
+
+    const prescribedExercises = this.extractExercisesFromSession(session);
 
     // 4. Retrieve logs
     const logs = await this.prisma.workout_logs.findMany({
@@ -7179,11 +7209,16 @@ export class WorkoutPlansService {
         exerciseId: l.workout_plan_details?.exercises?.id,
         exerciseName: l.workout_plan_details?.exercises?.name,
         muscleGroup: l.workout_plan_details?.exercises?.muscle_group,
+        targetWeightKg: l.workout_plan_details?.target_weight_kg
+          ? Number(l.workout_plan_details.target_weight_kg)
+          : 0,
+        targetReps: l.workout_plan_details?.target_reps || '',
         setNumber: l.set_number,
         actualWeightKg: Number(l.actual_weight_kg),
         actualReps: l.actual_reps,
         isCompleted: l.is_completed,
       })),
+      prescribedExercises,
     };
   }
 }
