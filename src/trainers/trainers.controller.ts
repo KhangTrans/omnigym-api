@@ -52,6 +52,8 @@ import { UpdateTrainerReviewDto } from './dto/update-trainer-review.dto';
 import { MyCustomerQueryDto } from './dto/my-customer-query.dto';
 import { TopTrainersQueryDto } from './dto/top-trainers-query.dto';
 import { TopTrainersResponseDto } from './dto/top-trainers-response.dto';
+import { TrainingProgressQueryDto } from './dto/training-progress-query.dto';
+import { TrainingProgressResponseDto } from './dto/training-progress-response.dto';
 import { TrainerCustomerMetricResponseDto } from './dto/customer-metrics-response.dto';
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
@@ -665,6 +667,57 @@ export class TrainersController {
       userId,
       customerId,
       dto,
+    );
+  }
+
+  /**
+   * UC-47.4: View Training Progress & Metrics (Trainer)
+   * Primary Actor: Trainer
+   * Business Rules: BR-037, BR-039
+   */
+  @Get('me/customers/:id/training-progress')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Xem tiến độ luyện tập và chỉ số thể lực khoa học của học viên (UC-47.4: View Training Progress & Metrics)',
+    description:
+      'Huấn luyện viên phân tích tiến độ luyện tập tổng thể của học viên qua các chỉ số khoa học: đồ thị khối lượng tạ tăng dần (Progressive Overload) theo BR-037, tần suất tập luyện, ước tính calo tiêu hao, và biểu đồ tăng trưởng sức mạnh 1-Rep Max (1RM) cùng bảng kỷ lục cá nhân PRs theo BR-039.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh duy nhất của học viên (UUID)',
+    example: 'f6f6085f-24f7-4dea-8e74-f33cf0d72826',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất tiến độ luyện tập khoa học của học viên thành công.',
+    type: TrainingProgressResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa đăng nhập hoặc token không hợp lệ (Unauthorized).',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền truy cập hoặc học viên không thuộc quyền phụ trách.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy thông tin học viên hoặc huấn luyện viên trong hệ thống.',
+  })
+  async getCustomerTrainingProgress(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+    @Query() query: TrainingProgressQueryDto,
+  ): Promise<TrainingProgressResponseDto> {
+    return this.trainersService.getCustomerTrainingProgress(
+      userId,
+      customerId,
+      query,
     );
   }
 
