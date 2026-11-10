@@ -1,0 +1,69 @@
+@startuml
+!theme plain
+skinparam classAttributeIconSize 0
+
+package "Presentation Layer (NestJS Controller)" {
+  class TrainersController {
+    - trainersService: TrainersService
+    + updateMyReviewReply(id: string, dto: UpdateTrainerReviewReplyDto, userId: string, ip: string): Promise<any>
+  }
+}
+
+package "Business Logic Layer (NestJS Service)" {
+  class TrainersService {
+    - prisma: PrismaService
+    - logger: Logger
+    + updateMyReviewReply(reviewId: string, dto: UpdateTrainerReviewReplyDto, trainerAccountId: string, ip?: string): Promise<any>
+  }
+}
+
+package "Data Transfer Objects (DTO)" {
+  class UpdateTrainerReviewReplyDto {
+    + replyComment: string
+  }
+}
+
+package "Data Access Layer (Prisma ORM & PostgreSQL)" {
+  class PrismaService {
+    + trainer: TrainerDelegate
+    + trainerReview: TrainerReviewDelegate
+  }
+
+  class TrainerReview {
+    + trev_id: string
+    + customerId: string
+    + trainerId: string
+    + rating: number
+    + comment: string
+    + reply_comment: string
+    + createdAt: Date
+    + updated_at: Date
+    + edit_count: number
+  }
+
+  class Trainer {
+    + id: string
+    + fullName: string
+    + specialization: string
+    + acc_id: string
+  }
+
+  class Account {
+    + id: string
+    + email: string
+    + status: string
+  }
+}
+
+TrainersController --> TrainersService : delegates to
+TrainersService --> PrismaService : queries & updates
+TrainersController ..> UpdateTrainerReviewReplyDto : consumes
+
+PrismaService ..> TrainerReview : maps
+PrismaService ..> Trainer : maps
+PrismaService ..> Account : maps
+
+TrainerReview "1" o-- "1" Trainer : targets
+Trainer "1" o-- "1" Account : has account
+
+@enduml

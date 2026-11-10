@@ -57,6 +57,8 @@ import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.d
 import { TrainerPersonalScheduleQueryDto } from './dto/trainer-personal-schedule-query.dto';
 import { TrainerPersonalScheduleResponseDto } from './dto/trainer-personal-schedule-response.dto';
 import { ReplyTrainerReviewDto } from './dto/reply-trainer-review.dto';
+import { UpdateTrainerReviewReplyDto } from './dto/update-trainer-review-reply.dto';
+
 import { TrainerReviewQueryDto } from './dto/trainer-review-query.dto';
 import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
@@ -529,6 +531,59 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
   ) {
     return this.trainersService.replyMyReview(id, dto, userId);
+  }
+
+  /**
+   * UC-46.4: Update My Review
+   * Primary Actor: Trainer
+   * Business Rules: BR-054, BR-057, BR-072
+   */
+  @Put('me/reviews/:id/reply')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Huấn luyện viên chỉnh sửa phản hồi đánh giá của học viên (UC-46.4: Update My Review)',
+    description:
+      'Huấn luyện viên chỉnh sửa lại câu trả lời phản hồi bên dưới bài đánh giá của học viên. Hệ thống lọc từ khóa vi phạm (BR-054), cập nhật hiển thị, tăng số lần sửa (BR-057) và ghi nhật ký kiểm toán (BR-072).',
+  })
+  @ApiParam({
+    name: 'id',
+    type: String,
+    description: 'Mã UUID của bài đánh giá huấn luyện viên (trev_id)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật phản hồi đánh giá thành công.',
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Dữ liệu phản hồi không hợp lệ, chứa từ ngữ vi phạm tiêu chuẩn (BR-054) hoặc bài đánh giá chưa có phản hồi để sửa (BR-057).',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token không hợp lệ.',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Không có quyền chỉnh sửa phản hồi của HLV khác hoặc tài khoản bị khóa.',
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Không tìm thấy thông tin đánh giá hoặc thông tin Huấn luyện viên.',
+  })
+  async updateMyReviewReply(
+    @Param('id') id: string,
+    @Body() dto: UpdateTrainerReviewReplyDto,
+    @CurrentUser('sub') userId: string,
+    @Ip() ip?: string,
+  ) {
+    return this.trainersService.updateMyReviewReply(id, dto, userId, ip);
   }
 
 
