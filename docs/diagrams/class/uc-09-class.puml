@@ -1,0 +1,116 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS PAGES & COMPONENTS ---
+class ArticleDetailPage {
+    -slug: string
+    -article: PublicBlogDetailResponse
+    -isLoading: boolean
+    -error: Error
+    +render(): JSX.Element
+}
+
+class ArticleDetailHeader {
+    +category: string
+    +createdAt: string
+}
+
+class ArticleDetailBody {
+    +title: string
+    +summary?: string
+    +content: string
+    +thumbnailUrl?: string
+    -imageError: boolean
+}
+
+class RelatedArticlesGrid {
+    +articles: RelatedArticle[]
+}
+
+' --- CONTROLLERS ---
+class BlogsController <<Controller>> {
+    -blogsService: BlogsService
+    +getPublicArticleBySlug(slug: string): Promise<PublicBlogDetailResponse>
+}
+
+' --- SERVICES ---
+class BlogsService <<Service>> {
+    -prisma: PrismaService
+    -cloudinaryService: CloudinaryService
+    -logger: Logger
+    +getPublicArticleBySlug(slug: string): Promise<PublicBlogDetailResponse>
+}
+
+' --- MODELS ---
+class Blog {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary: string
+    +content: string
+    +thumbnailUrl: string
+    +authorId: string
+    +status: blog_status_enum
+    +isDeleted: boolean
+    +deletedAt: Date
+    +deletedBy: string
+    +createdAt: Date
+    +updatedAt: Date
+}
+
+' --- DTOs / RESPONSES ---
+class PublicBlogDetailResponse <<DTO>> {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary?: string
+    +content: string
+    +thumbnailUrl?: string
+    +authorId: string
+    +status: blog_status_enum
+    +createdAt: Date
+    +updatedAt: Date
+    +relatedArticles: RelatedArticle[]
+}
+
+class RelatedArticle <<DTO>> {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary?: string
+    +thumbnailUrl?: string
+    +createdAt: Date
+}
+
+' --- ENUMS ---
+enum blog_status_enum <<enumeration>> {
+    DRAFT
+    PENDING_REVIEW
+    PUBLISHED
+    ARCHIVED
+}
+
+' --- RELATIONSHIPS ---
+ArticleDetailPage --> BlogsController : dispatches HTTP GET /api/blogs/public/:slug
+ArticleDetailPage *-- ArticleDetailHeader : renders
+ArticleDetailPage *-- ArticleDetailBody : renders
+ArticleDetailPage *-- RelatedArticlesGrid : renders
+
+BlogsController --> BlogsService : delegates
+BlogsService --> Blog : queries via PrismaClient
+
+BlogsController ..> PublicBlogDetailResponse : returns
+BlogsService ..> PublicBlogDetailResponse : constructs
+PublicBlogDetailResponse *-- RelatedArticle : contains 0..3
+Blog ..> blog_status_enum : status
+
+@enduml

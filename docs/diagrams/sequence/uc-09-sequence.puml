@@ -1,0 +1,51 @@
+@startuml
+title UC-09: View Detail Articles & Fitness
+
+actor "Guest / Customer" as User
+participant "ArticleDetailPage" as Boundary
+participant "BlogsController" as Controller
+participant "BlogsService" as Service
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Select article card or navigate to article URL (/blog/:slug)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/blogs/public/:slug
+activate Controller
+
+Controller -> Service : 3. getPublicArticleBySlug(slug)
+activate Service
+
+Service -> DB : 4. Execute SELECT query on blogs (slug = :slug, status = 'PUBLISHED', is_deleted = false)
+activate DB
+DB --> Service : 5. Return Result
+deactivate DB
+
+alt [Article Not Found or Unpublished (EX-01)]
+    Service --> Controller : 5.1. Throw NotFoundException (Article not found or unavailable)
+    Controller --> Boundary : 5.2. Return 404 Not Found
+    Boundary --> User : 5.3. Display Article Not Found Message & "Back to Fitness Blog" Button
+
+else [Article Found & Published (Normal Flow)]
+    Service -> DB : 6. Execute SELECT query for related articles (category = :category, id != :id, status = 'PUBLISHED', is_deleted = false, limit = 3)
+    activate DB
+    DB --> Service : 7. Return Result
+    deactivate DB
+
+    Service -> Service : 8. Assemble Article Details & Related Articles Array
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 9. Return Article Detail Payload
+    deactivate Service
+
+    Controller --> Boundary : 10. Return 200 OK (Article Details & Related Articles)
+    deactivate Controller
+
+    Boundary --> User : 11. Render Full Article Content, Header Meta, and Related Articles Grid
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

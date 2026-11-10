@@ -230,6 +230,85 @@ export class BlogsService {
   }
 
   /**
+   * UC-09: View Detail Articles & Fitness (Guest, Customer)
+   * Retrieves complete content of a single published article by its slug URL identifier.
+   * Strictly enforces BR-052 (status = PUBLISHED) and BR-053 (isDeleted = false).
+   * Also fetches up to 3 related published articles from the same category (AF-1).
+   */
+  async getPublicArticleBySlug(slug: string) {
+    if (!slug || !slug.trim()) {
+      throw new NotFoundException('Article not found or unavailable.');
+    }
+
+    const cleanSlug = slug.trim();
+
+    const article = await this.prisma.blog.findFirst({
+      where: {
+        slug: cleanSlug,
+        isDeleted: false,
+        status: blog_status_enum.PUBLISHED,
+      },
+      include: {
+        author: {
+          select: {
+            id: true,
+            email: true,
+            avatarUrl: true,
+            staff: { select: { fullName: true } },
+            managers: { select: { fullName: true } },
+            system_admins: { select: { fullName: true } },
+          },
+        },
+      },
+    });
+
+    if (!article) {
+      throw new NotFoundException('Article not found or unavailable.');
+    }
+
+    // Retrieve 2-3 related articles in the same category, excluding current article (AF-1)
+    const relatedArticles = await this.prisma.blog.findMany({
+      where: {
+        category: article.category,
+        id: { not: article.id },
+        isDeleted: false,
+        status: blog_status_enum.PUBLISHED,
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 3,
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        category: true,
+        summary: true,
+        thumbnailUrl: true,
+        createdAt: true,
+      },
+    });
+
+    const authorFullName =
+      article.author?.staff?.fullName ||
+      article.author?.managers?.fullName ||
+      article.author?.system_admins?.fullName ||
+      article.author?.email ||
+      'OmniGym Editorial';
+
+    return {
+      ...article,
+      author: article.author
+        ? {
+            id: article.author.id,
+            email: article.author.email,
+            avatarUrl: article.author.avatarUrl,
+            fullName: authorFullName,
+          }
+        : null,
+      relatedArticles,
+    };
+  }
+
+  /**
    * UC-51.2: Create Blog Post
    * Handles role-based status enforcement (BR-052), SEO-friendly slug generation,
    * XSS data sanitization, and database persistence.
