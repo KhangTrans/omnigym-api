@@ -10,6 +10,7 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateBlogDto } from './dto/create-blog.dto';
 import { UpdateBlogDto } from './dto/update-blog.dto';
 import { BlogQueryDto } from './dto/blog-query.dto';
+import { PublicBlogQueryDto } from './dto/public-blog-query.dto';
 import { Role } from '../auth/enums/role.enum';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
 
@@ -137,6 +138,90 @@ export class BlogsService {
 
     return {
       data: formattedBlogs,
+      total,
+      page,
+      limit,
+      totalPages,
+    };
+  }
+
+  /**
+   * UC-08: View List Articles & Fitness (Guest, Customer)
+   * Public read-only catalog of fitness and wellness articles.
+   * Strictly enforces BR-052 (status = PUBLISHED) and BR-053 (isDeleted = false).
+   */
+  async getPublicArticles(query: PublicBlogQueryDto) {
+    const page = query.page && Number(query.page) > 0 ? Number(query.page) : 1;
+    const limit =
+      query.limit && Number(query.limit) > 0
+        ? Math.min(Number(query.limit), 30)
+        : 9;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.BlogWhereInput = {
+      isDeleted: false,
+      status: blog_status_enum.PUBLISHED,
+    };
+
+    if (query.category && query.category.toUpperCase() !== 'ALL') {
+      where.category = query.category.toUpperCase();
+    }
+
+    if (query.search && query.search.trim()) {
+      const keyword = query.search.trim();
+      where.OR = [
+        { title: { contains: keyword, mode: 'insensitive' } },
+        { summary: { contains: keyword, mode: 'insensitive' } },
+      ];
+    }
+
+    const [articles, total] = await Promise.all([
+      this.prisma.blog.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          author: {
+            select: {
+              id: true,
+              email: true,
+              avatarUrl: true,
+              staff: { select: { fullName: true } },
+              managers: { select: { fullName: true } },
+              system_admins: { select: { fullName: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.blog.count({ where }),
+    ]);
+
+    const formattedArticles = articles.map((blog) => {
+      const authorFullName =
+        blog.author?.staff?.fullName ||
+        blog.author?.managers?.fullName ||
+        blog.author?.system_admins?.fullName ||
+        blog.author?.email ||
+        'OmniGym Editorial';
+
+      return {
+        ...blog,
+        author: blog.author
+          ? {
+              id: blog.author.id,
+              email: blog.author.email,
+              avatarUrl: blog.author.avatarUrl,
+              fullName: authorFullName,
+            }
+          : null,
+      };
+    });
+
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+    return {
+      data: formattedArticles,
       total,
       page,
       limit,

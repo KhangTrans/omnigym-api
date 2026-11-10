@@ -23,6 +23,7 @@ import { CreateBlogDto } from './dto/create-blog.dto';
 import { UpdateBlogDto } from './dto/update-blog.dto';
 import { UploadBlogThumbnailDto } from './dto/upload-blog-thumbnail.dto';
 import { BlogQueryDto } from './dto/blog-query.dto';
+import { PublicBlogQueryDto } from './dto/public-blog-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -184,6 +185,61 @@ export class BlogsController {
     @Body() dto: CreateBlogDto,
   ) {
     return this.blogsService.createBlog(dto, user);
+  }
+
+  /**
+   * UC-08: View List Articles & Fitness (Guest, Customer)
+   * Public read-only endpoint for browsing published fitness articles.
+   * Public access without authentication token (BR-001).
+   * Excludes unapproved/draft articles (BR-052) and soft-deleted articles (BR-053).
+   */
+  @Get('public')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'View published fitness articles for Guest/Customer (UC-08)',
+    description:
+      'Retrieves a paginated list of published fitness articles for public browsing. Strictly enforces BR-052 (status = PUBLISHED) and BR-053 (is_deleted = false). Public endpoint accessible without authentication token.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of published articles retrieved successfully.',
+    schema: {
+      example: {
+        data: [
+          {
+            id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
+            title: 'Top 5 Post-Workout Foods for Muscle Recovery',
+            slug: 'top-5-post-workout-foods-for-muscle-recovery',
+            category: 'NUTRITION',
+            summary:
+              'Discover the optimal balance of macronutrients to accelerate muscle repair.',
+            content: '## Importance of Nutrition\n\nConsuming adequate protein...',
+            thumbnailUrl:
+              'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
+            status: 'PUBLISHED',
+            authorId: 'e2a9b6c0-1234-5678-abcd-ef0123456789',
+            isDeleted: false,
+            deletedAt: null,
+            deletedBy: null,
+            createdAt: '2026-11-06T12:00:00.000Z',
+            updatedAt: '2026-11-06T12:00:00.000Z',
+            author: {
+              id: 'e2a9b6c0-1234-5678-abcd-ef0123456789',
+              email: 'coach@omnigym.com',
+              avatarUrl: null,
+              fullName: 'Alex Nguyen',
+            },
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 9,
+        totalPages: 1,
+      },
+    },
+  })
+  async getPublicArticles(@Query() query: PublicBlogQueryDto) {
+    return this.blogsService.getPublicArticles(query);
   }
 
   /**

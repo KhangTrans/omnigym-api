@@ -1,0 +1,113 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+hide circle
+
+' --- NEXT.JS PAGES ---
+class KnowledgePage {
+    -activeCategory: CategoryTab
+    -searchQuery: string
+    -currentPage: number
+    +handleCategoryChange(category: CategoryTab): void
+    +handleSearch(query: string): void
+    +handlePageChange(page: number): void
+    +handleResetFilters(): void
+}
+
+' --- CONTROLLERS ---
+class BlogsController <<Controller>> {
+    -blogsService: BlogsService
+    +getPublicArticles(query: PublicBlogQueryDto): Promise<PublicBlogListResponse>
+}
+
+' --- SERVICES ---
+class BlogsService <<Service>> {
+    -prisma: PrismaService
+    -cloudinaryService: CloudinaryService
+    -logger: Logger
+    +getPublicArticles(query: PublicBlogQueryDto): Promise<PublicBlogListResponse>
+}
+
+' --- MODELS ---
+class Blog {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary: string
+    +content: string
+    +thumbnailUrl: string
+    +authorId: string
+    +status: blog_status_enum
+    +isDeleted: boolean
+    +deletedAt: Date
+    +deletedBy: string
+    +createdAt: Date
+    +updatedAt: Date
+}
+
+' --- DTOs ---
+class PublicBlogQueryDto <<DTO>> {
+    +search?: string
+    +category?: string
+    +page?: number
+    +limit?: number
+}
+
+class PublicBlogListResponse <<DTO>> {
+    +data: PublicBlogArticle[]
+    +total: number
+    +page: number
+    +limit: number
+    +totalPages: number
+}
+
+class PublicBlogArticle <<DTO>> {
+    +id: string
+    +title: string
+    +slug: string
+    +category: string
+    +summary?: string
+    +content: string
+    +thumbnailUrl?: string
+    +authorId: string
+    +status: blog_status_enum
+    +createdAt: Date
+    +updatedAt: Date
+    +author: BlogAuthor
+}
+
+class BlogAuthor <<DTO>> {
+    +id: string
+    +email: string
+    +avatarUrl?: string
+    +fullName: string
+}
+
+' --- ENUMS ---
+enum blog_status_enum <<enumeration>> {
+    DRAFT
+    PENDING_REVIEW
+    PUBLISHED
+    ARCHIVED
+}
+
+' --- RELATIONSHIPS ---
+KnowledgePage --> BlogsController : dispatches HTTP GET /api/blogs/public
+BlogsController --> BlogsService : delegates
+BlogsService --> Blog : queries via PrismaClient
+
+BlogsController ..> PublicBlogQueryDto : validates query
+BlogsController ..> PublicBlogListResponse : returns
+BlogsService ..> PublicBlogQueryDto : executes filtering
+BlogsService ..> PublicBlogListResponse : constructs
+
+PublicBlogListResponse *-- PublicBlogArticle : contains
+PublicBlogArticle o-- BlogAuthor : associates
+Blog ..> blog_status_enum : status
+
+@enduml
