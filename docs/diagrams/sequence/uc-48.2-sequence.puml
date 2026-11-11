@@ -1,0 +1,83 @@
+@startuml uc_48_2_sequence
+title UC-48.2: View Customer Metrics
+
+actor "Trainer" as Trainer
+participant "TrainerCustomerDetail / Progress" as Boundary
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant "PrismaService" as Prisma
+database "Database" as DB
+
+Trainer -> Boundary : 1. Access Customer Metrics Tab (/trainer/customers/:id)
+activate Trainer
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/trainers/customers/:customerId/metrics (Bearer Token)
+activate Controller
+
+Controller -> Service : 3. getCustomerMetrics(trainerAccountId, customerId)
+activate Service
+
+Service -> Prisma : 4. Verify Trainer-Customer relationship
+activate Prisma
+Prisma -> DB : 5. Query CustomerTrainerPackage & Trainer Profile
+activate DB
+DB --> Prisma : 6. Return Assignment Record
+deactivate DB
+Prisma --> Service : 7. Relationship Verified
+deactivate Prisma
+
+alt [Unauthorized / Not Trainer of Customer]
+    Service --> Controller : 7.1. Throw ForbiddenException("Không có quyền truy cập học viên này")
+    Controller --> Boundary : 7.2. Return 403 Forbidden
+    Boundary --> Trainer : 7.3. Show Error Notification
+end
+
+Service -> Prisma : 8. Fetch Customer Profile & Active Package
+activate Prisma
+Prisma -> DB : 9. Query User, Customer, CustomerTrainerPackage
+activate DB
+DB --> Prisma : 10. Return Profile & Contract Info
+deactivate DB
+Prisma --> Service : 11. Profile & Package Data
+deactivate Prisma
+
+Service -> Prisma : 12. Fetch InBody & Body Metric Records
+activate Prisma
+Prisma -> DB : 13. Query BodyMetric ORDER BY recordedAt ASC
+activate DB
+DB --> Prisma : 14. Return InBody History & Latest Metrics
+deactivate DB
+Prisma --> Service : 15. Metric Records
+deactivate Prisma
+
+opt [No InBody Records Found]
+    Service -> Prisma : 15.1. Fetch Initial UserAssessment for start weight
+    activate Prisma
+    Prisma -> DB : 15.2. Query UserAssessment
+    activate DB
+    DB --> Prisma : 15.3. Return Assessment Info
+    deactivate DB
+    Prisma --> Service : 15.4. Baseline Assessment Data
+    deactivate Prisma
+end
+
+Service -> Service : 16. Calculate Progress Trends (weight trend, BMI, BMR, TDEE)
+activate Service
+deactivate Service
+
+Service --> Controller : 17. Return TrainerCustomerMetricResponseDto
+deactivate Service
+
+Controller --> Boundary : 18. Return 200 OK (TrainerCustomerMetricResponseDto)
+deactivate Controller
+
+Boundary -> Boundary : 19. Render KPI Cards, Weight Trend Line Chart, and InBody Table
+activate Boundary
+deactivate Boundary
+
+Boundary --> Trainer : 20. Display Full Customer Metrics & Progress Dashboard
+deactivate Boundary
+deactivate Trainer
+
+@enduml

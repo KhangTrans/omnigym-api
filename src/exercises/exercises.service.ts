@@ -13,6 +13,7 @@ import { UpdateExerciseDto } from './dto/update-exercise.dto';
 import { ExerciseQueryDto } from './dto/exercise-query.dto';
 import { Role } from '../auth/enums/role.enum';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class ExercisesService {
@@ -47,7 +48,7 @@ export class ExercisesService {
         `[UC-45.6] Tên bài tập "${trimmedName}" đã tồn tại trong kho bài tập chung.`,
       );
       throw new ConflictException(
-        'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống',
+        'Exercise name already exists in the system exercise library.',
       );
     }
 
@@ -98,7 +99,7 @@ export class ExercisesService {
         `[UC-45.3] Trainer ${trainerAccountId} đã có bài tập tùy chỉnh mang tên "${trimmedName}".`,
       );
       throw new ConflictException(
-        'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+        'You already have a custom exercise with this name in your personal catalog.',
       );
     }
 
@@ -132,7 +133,7 @@ export class ExercisesService {
     mimeType?: string,
   ): Promise<{ videoUrl: string }> {
     if (!fileData) {
-      throw new BadRequestException('Dữ liệu video không được để trống.');
+      throw new BadRequestException('Video data cannot be empty.');
     }
 
     this.logger.log(
@@ -158,9 +159,7 @@ export class ExercisesService {
    *   Tuyệt đối không xem được bài tập tùy chỉnh của Trainer khác.
    */
   async getExercises(query: ExerciseQueryDto, currentUser?: JwtPayload) {
-    const page = query.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query.limit && query.limit > 0 ? Number(query.limit) : 20;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 20);
 
     const where: any = {};
 
@@ -195,8 +194,8 @@ export class ExercisesService {
     }
 
     // --- PHÂN QUYỀN TRUY XUẤT PHẠM VI DỮ LIỆU (DATA ACCESS CONTROL) ---
-    const userRole = (currentUser?.role || '').toUpperCase();
-    const isTrainer = userRole === Role.TRAINER;
+    const userRole = String(currentUser?.role || '').toUpperCase();
+    const isTrainer = userRole === String(Role.TRAINER);
     const currentUserId = currentUser?.sub;
 
     if (!isTrainer) {
@@ -204,9 +203,14 @@ export class ExercisesService {
       where.isCustom = false;
     } else {
       // Trainer: Có quyền truy cập kho chung + kho bài tập cá nhân riêng tư của mình
-      if (query.isCustom === 'false') {
+      // Chuẩn hóa param isCustom an toàn cho cả runtime boolean lẫn string query
+      const rawCustom = String(query.isCustom ?? '')
+        .toLowerCase()
+        .trim();
+
+      if (rawCustom === 'false') {
         where.isCustom = false;
-      } else if (query.isCustom === 'true') {
+      } else if (rawCustom === 'true') {
         where.isCustom = true;
         where.acc_id = currentUserId;
       } else {
@@ -263,18 +267,21 @@ export class ExercisesService {
 
     if (!exercise) {
       throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+        'Exercise not found in the system exercise library.',
       );
     }
 
     // Kiểm tra tính riêng tư nếu là bài tập tùy chỉnh của Trainer
     if (exercise.isCustom) {
-      const userRole = (currentUser?.role || '').toUpperCase();
+      const userRole = String(currentUser?.role || '').toUpperCase();
       const currentUserId = currentUser?.sub;
 
-      if (userRole !== Role.TRAINER || exercise.acc_id !== currentUserId) {
+      if (
+        userRole !== String(Role.TRAINER) ||
+        exercise.acc_id !== currentUserId
+      ) {
         throw new NotFoundException(
-          'Không tìm thấy thông tin bài tập trong kho dữ liệu hệ thống.',
+          'Exercise not found in the system exercise library.',
         );
       }
     }
@@ -302,9 +309,7 @@ export class ExercisesService {
       this.logger.warn(
         `[UC-45.7] Không tìm thấy bài tập cần cập nhật với ID: ${id}`,
       );
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
-      );
+      throw new NotFoundException('Exercise to update not found.');
     }
 
     // 2. Kiểm tra trùng tên (EX-03)
@@ -329,7 +334,7 @@ export class ExercisesService {
             `[UC-45.7] Tên bài tập "${trimmedName}" bị trùng lặp với bài tập khác (${duplicateExercise.id}).`,
           );
           throw new ConflictException(
-            'Tên bài tập đã tồn tại trong kho bài tập chung của hệ thống.',
+            'Exercise name already exists in the system exercise library..',
           );
         }
       }
@@ -395,9 +400,7 @@ export class ExercisesService {
     });
 
     if (!existingExercise) {
-      throw new NotFoundException(
-        'Không tìm thấy thông tin bài tập cần cập nhật.',
-      );
+      throw new NotFoundException('Exercise to update not found.');
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
@@ -406,38 +409,70 @@ export class ExercisesService {
       existingExercise.acc_id !== trainerAccountId
     ) {
       throw new ForbiddenException(
-        'Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.',
+        'You can only edit custom exercises that you created.',
       );
     }
 
-    // 3. Kiểm tra trùng tên trong danh mục bài tập tùy chỉnh cá nhân (nếu có đổi tên)
-    if (
-      dto.name &&
-      dto.name.toLowerCase() !== existingExercise.name.toLowerCase()
-    ) {
-      const duplicateExercise = await this.prisma.exercise.findFirst({
-        where: {
-          id: { not: id },
-          name: {
-            equals: dto.name,
-            mode: 'insensitive',
-          },
-          acc_id: trainerAccountId,
-          isCustom: true,
-        },
-      });
+    // 3. Chuẩn bị dữ liệu cập nhật và kiểm tra trùng tên (nếu có đổi tên)
+    const updateData: {
+      name?: string;
+      muscle_group?: string;
+      equipment?: string | null;
+      level?: string | null;
+      videoUrl?: string | null;
+      instruction?: string;
+    } = {};
 
-      if (duplicateExercise) {
-        throw new ConflictException(
-          'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
-        );
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Exercise name cannot be empty.');
       }
+
+      if (
+        trimmedName.toLowerCase() !== existingExercise.name.trim().toLowerCase()
+      ) {
+        const duplicateExercise = await this.prisma.exercise.findFirst({
+          where: {
+            id: { not: id },
+            name: {
+              equals: trimmedName,
+              mode: 'insensitive',
+            },
+            acc_id: trainerAccountId,
+            isCustom: true,
+          },
+        });
+
+        if (duplicateExercise) {
+          throw new ConflictException(
+            'You already have another custom exercise with this name in your personal catalog.',
+          );
+        }
+      }
+      updateData.name = trimmedName;
     }
 
-    // 4. Cập nhật dữ liệu từ DTO vào bảng exercises
+    if (dto.muscle_group !== undefined) {
+      updateData.muscle_group = dto.muscle_group.trim();
+    }
+    if (dto.equipment !== undefined) {
+      updateData.equipment = dto.equipment ? dto.equipment.trim() : null;
+    }
+    if (dto.level !== undefined) {
+      updateData.level = dto.level ? dto.level.trim() : 'Mới bắt đầu';
+    }
+    if (dto.videoUrl !== undefined) {
+      updateData.videoUrl = dto.videoUrl ? dto.videoUrl.trim() : null;
+    }
+    if (dto.instruction !== undefined) {
+      updateData.instruction = dto.instruction.trim();
+    }
+
+    // 4. Cập nhật dữ liệu đã chuẩn hóa vào bảng exercises
     return this.prisma.exercise.update({
       where: { id },
-      data: dto,
+      data: updateData,
     });
   }
 
@@ -455,7 +490,7 @@ export class ExercisesService {
     });
 
     if (!existingExercise) {
-      throw new NotFoundException('Không tìm thấy thông tin bài tập cần xóa.');
+      throw new NotFoundException('Exercise to delete not found.');
     }
 
     // 2. Kiểm tra quyền sở hữu của Huấn luyện viên
@@ -464,7 +499,7 @@ export class ExercisesService {
       existingExercise.acc_id !== trainerAccountId
     ) {
       throw new ForbiddenException(
-        'Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.',
+        'You can only delete custom exercises that you created.',
       );
     }
 
@@ -475,7 +510,7 @@ export class ExercisesService {
 
     if (activeUsageCount > 0) {
       throw new BadRequestException(
-        'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+        'Cannot delete this exercise because it is currently used in active workout plans.',
       );
     }
 
@@ -489,7 +524,7 @@ export class ExercisesService {
     );
 
     return {
-      message: 'Xóa bài tập tùy chỉnh thành công.',
+      message: 'Custom exercise deleted successfully.',
     };
   }
 }

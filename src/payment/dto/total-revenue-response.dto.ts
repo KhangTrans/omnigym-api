@@ -22,13 +22,15 @@ export class TotalRevenueTimeRangeInfoDto {
 
 export class TotalRevenueSummaryDto {
   @ApiProperty({
-    description: 'Tổng doanh thu gộp (Gross Revenue = Tổng tiền các đơn thành công) (VNĐ)',
+    description:
+      'Tổng doanh thu gộp (Gross Revenue = Tổng tiền các đơn thành công) (VNĐ)',
     example: 150000000,
   })
   grossRevenue: number;
 
   @ApiProperty({
-    description: 'Doanh thu thuần / Dòng tiền ròng (Net Revenue = Gross - Refunded) (VNĐ)',
+    description:
+      'Doanh thu thuần / Dòng tiền ròng (Net Revenue = Gross - Refunded) (VNĐ)',
     example: 145000000,
   })
   netRevenue: number;
@@ -82,21 +84,24 @@ export class TotalRevenueSummaryDto {
   totalPaidTransactions: number;
 
   @ApiProperty({
-    description: 'Tỷ lệ tăng trưởng doanh thu thuần so với kỳ trước (%) - null nếu kỳ trước không có dữ liệu',
+    description:
+      'Tỷ lệ tăng trưởng doanh thu thuần so với kỳ trước (%) - null nếu kỳ trước không có dữ liệu',
     example: 12.5,
     nullable: true,
   })
   periodGrowthRate: number | null;
 
   @ApiProperty({
-    description: 'Tỷ lệ tăng trưởng doanh thu gói hội viên so với kỳ trước (%) - null nếu kỳ trước không có dữ liệu',
+    description:
+      'Tỷ lệ tăng trưởng doanh thu gói hội viên so với kỳ trước (%) - null nếu kỳ trước không có dữ liệu',
     example: 8.0,
     nullable: true,
   })
   membershipGrowthRate: number | null;
 
   @ApiProperty({
-    description: 'Tỷ lệ tăng trưởng doanh thu gói PT so với kỳ trước (%) - null nếu kỳ trước không có dữ liệu',
+    description:
+      'Tỷ lệ tăng trưởng doanh thu gói PT so với kỳ trước (%) - null nếu kỳ trước không có dữ liệu',
     example: 18.2,
     nullable: true,
   })

@@ -1,0 +1,101 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- CONTROLLERS ---
+class BlogsController <<Controller>> {
+    −_blogsService: BlogsService
+    ﹢uploadThumbnail(dto: UploadBlogThumbnailDto): Promise<{url: string}>
+    ﹢createBlog(user: object, dto: CreateBlogDto): Promise<BlogResponseDto>
+}
+
+' --- SERVICES ---
+class BlogsService <<Service>> {
+    −_blogRepository: BlogRepository
+    −_cloudinaryService: CloudinaryService
+    −_logger: Logger
+    ﹢uploadThumbnail(fileData: string): Promise<{url: string}>
+    ﹢createBlog(dto: CreateBlogDto, user: object): Promise<BlogResponseDto>
+    ﹢determineBlogStatus(requestedStatus: blog_status_enum, user: object): blog_status_enum
+    ﹢generateUniqueSlug(title: string): Promise<string>
+    ﹢slugify(text: string): string
+    ﹢sanitizeContent(raw: string): string
+}
+
+class CloudinaryService <<Service>> {
+    ﹢uploadImage(fileData: string, folder: string): Promise<string>
+}
+
+' --- REPOSITORIES ---
+class BlogRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findBySlug(slug: string): Promise<BlogResponseDto | null>
+    ﹢createBlog(data: object): Promise<BlogResponseDto>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class CreateBlogDto <<DTO>> {
+    ﹢title: string
+    ﹢category: string
+    ﹢summary?: string
+    ﹢content: string
+    ﹢thumbnailUrl?: string
+    ﹢status?: blog_status_enum
+}
+
+class UploadBlogThumbnailDto <<DTO>> {
+    ﹢file: string
+}
+
+class BlogResponseDto <<DTO>> {
+    ﹢id: string
+    ﹢title: string
+    ﹢slug: string
+    ﹢category: string
+    ﹢summary?: string
+    ﹢content: string
+    ﹢thumbnailUrl?: string
+    ﹢status: blog_status_enum
+    ﹢authorId: string
+    ﹢authorName?: string
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
+}
+
+' --- ENUMS ---
+enum blog_status_enum <<enumeration>> {
+    DRAFT
+    PENDING_REVIEW
+    PUBLISHED
+    ARCHIVED
+}
+
+enum BlogCategory <<enumeration>> {
+    NUTRITION
+    WORKOUT
+    RECOVERY
+    MINDSET
+}
+
+' --- RELATIONSHIPS ---
+BlogsController --> BlogsService : delegates
+BlogsService --> BlogRepository : queries data
+BlogsService --> CloudinaryService : uploads media
+
+BlogsController ..> CreateBlogDto
+BlogsController ..> UploadBlogThumbnailDto
+BlogsController ..> BlogResponseDto
+BlogsService ..> CreateBlogDto
+BlogsService ..> BlogResponseDto
+BlogsService ..> blog_status_enum
+BlogRepository ..> BlogResponseDto
+
+CreateBlogDto --> blog_status_enum : status
+BlogResponseDto --> blog_status_enum : status
+
+@enduml

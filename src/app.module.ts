@@ -21,6 +21,8 @@ import { CheckInModule } from './check-in/check-in.module';
 import { CustomerAvailabilitiesModule } from './customer-availabilities/customer-availabilities.module';
 import { ChatModule } from './chat/chat.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { NutritionPlansModule } from './nutrition-plans/nutrition-plans.module';
+import { BlogsModule } from './blogs/blogs.module';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     CustomerAvailabilitiesModule,
     ChatModule,
     NotificationsModule,
+    NutritionPlansModule,
+    BlogsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -10,7 +10,6 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { trainer_tier_enum } from '@prisma/client';
 
 export enum TopTrainersTimeRangePreset {
   TODAY = 'TODAY',
@@ -40,7 +39,7 @@ export class TopTrainersQueryDto {
   @IsOptional()
   @IsEnum(TopTrainersTimeRangePreset, {
     message:
-      'timeRange phải là một trong các giá trị: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, THIS_YEAR, ALL_TIME, CUSTOM',
+      'timeRange must be one of: TODAY, LAST_7_DAYS, LAST_30_DAYS, THIS_MONTH, LAST_MONTH, THIS_YEAR, ALL_TIME, CUSTOM.',
   })
   timeRange?: TopTrainersTimeRangePreset;
 
@@ -62,7 +61,7 @@ export class TopTrainersQueryDto {
   )
   @IsISO8601(
     { strict: true },
-    { message: 'startDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
+    { message: 'startDate must be a valid ISO date string (YYYY-MM-DD).' },
   )
   @IsOptional()
   startDate?: string;
@@ -77,13 +76,14 @@ export class TopTrainersQueryDto {
   )
   @IsISO8601(
     { strict: true },
-    { message: 'endDate phải là chuỗi ngày hợp lệ chuẩn ISO (YYYY-MM-DD)' },
+    { message: 'endDate must be a valid ISO date string (YYYY-MM-DD).' },
   )
   @IsOptional()
   endDate?: string;
 
   @ApiPropertyOptional({
-    description: 'Lọc theo cấp bậc Huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
+    description:
+      'Lọc theo cấp bậc Huấn luyện viên (ALL, JUNIOR, SENIOR, MASTER)',
     enum: ['ALL', 'JUNIOR', 'SENIOR', 'MASTER'],
     default: 'ALL',
     example: 'ALL',

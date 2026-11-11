@@ -16,7 +16,7 @@ import { Type } from 'class-transformer';
 
 export class SaveExerciseDetailDto {
   @ApiProperty({ description: 'Mã định danh bài tập (UUID)' })
-  @IsNotEmpty({ message: 'Mã bài tập không được để trống.' })
+  @IsNotEmpty({ message: 'Exercise ID cannot be empty..' })
   @IsString()
   exerciseId: string;
 
@@ -45,6 +45,22 @@ export class SaveExerciseDetailDto {
   @Type(() => Number)
   @IsInt()
   restSeconds?: number;
+
+  @ApiPropertyOptional({
+    description: 'Ghi chú kỹ thuật hoặc lưu ý của HLV cho bài tập này',
+    example: 'Giữ lưng thẳng, kiểm soát tạ khi hạ xuống',
+  })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Chi tiết từng hiệp tập (Progressive Overload: hiệp 1, hiệp 2...) đã qua HLV hiệu chỉnh',
+  })
+  @IsOptional()
+  @IsArray()
+  setDetails?: any[];
 }
 
 export class SaveDayScheduleDto {
@@ -59,12 +75,20 @@ export class SaveDayScheduleDto {
   @Max(8)
   dayOfWeek: number;
 
+  @ApiPropertyOptional({
+    description: 'Tiêu đề buổi tập (có thể chỉnh sửa bởi HLV)',
+    example: 'Thứ 2: Thân trên - Ngực & Tay sau',
+  })
+  @IsOptional()
+  @IsString()
+  dayTitle?: string;
+
   @ApiProperty({
     description: 'Danh sách bài tập của ngày',
     type: [SaveExerciseDetailDto],
   })
   @IsArray()
-  @ArrayNotEmpty({ message: 'Ngày tập phải có ít nhất một bài tập.' })
+  @ArrayNotEmpty({ message: 'Workout day must have at least one exercise.' })
   @ValidateNested({ each: true })
   @Type(() => SaveExerciseDetailDto)
   exercises: SaveExerciseDetailDto[];
@@ -75,7 +99,7 @@ export class SaveAiWorkoutPlanDto {
     description: 'Tên giáo án',
     example: 'AI Giáo án Tăng cơ 4 tuần - Học viên Nguyễn Văn A',
   })
-  @IsNotEmpty({ message: 'Tên giáo án không được để trống.' })
+  @IsNotEmpty({ message: 'Plan name cannot be empty..' })
   @IsString()
   planName: string;
 
@@ -108,7 +132,9 @@ export class SaveAiWorkoutPlanDto {
     type: [SaveDayScheduleDto],
   })
   @IsArray()
-  @ArrayNotEmpty({ message: 'Giáo án phải có ít nhất một ngày tập.' })
+  @ArrayNotEmpty({
+    message: 'Workout plan must have at least one workout day.',
+  })
   @ValidateNested({ each: true })
   @Type(() => SaveDayScheduleDto)
   schedule: SaveDayScheduleDto[];

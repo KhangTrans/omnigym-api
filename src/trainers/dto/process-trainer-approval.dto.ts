@@ -8,9 +8,9 @@ export class ProcessTrainerApprovalDto {
     enum: ['APPROVED', 'REJECTED'],
     example: 'APPROVED',
   })
-  @IsNotEmpty({ message: 'Quyết định xét duyệt là bắt buộc.' })
+  @IsNotEmpty({ message: 'Approval decision is required.' })
   @IsEnum(['APPROVED', 'REJECTED'], {
-    message: 'Trạng thái xét duyệt phải là APPROVED hoặc REJECTED.',
+    message: 'Approval status must be APPROVED or REJECTED.',
   })
   status: 'APPROVED' | 'REJECTED';
 
@@ -20,6 +20,6 @@ export class ProcessTrainerApprovalDto {
     example: 'Bằng cấp chuyên môn chưa đạt chuẩn hoặc thiếu chứng chỉ hợp lệ.',
   })
   @IsOptional()
-  @IsString({ message: 'Lý do từ chối phải là chuỗi ký tự.' })
+  @IsString({ message: 'Rejection reason must be a string.' })
   reason?: string;
 }

@@ -1,0 +1,105 @@
+@startuml uc_52_6_sequence
+title UC-52.6: Update Gym Review (Staff)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Staff" as User
+participant "AdminBlogReviewsPage" as Boundary
+participant "GymInfoController" as Controller
+participant "UpdateGymReviewReplyDto" as DTO
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Update Response"\n(UpdateGymReviewReplyDto)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. PUT /api/gym-info/reviews/staff/:id/reply\n(UpdateGymReviewReplyDto)
+activate Controller
+
+Controller -> DTO : 3. new UpdateGymReviewReplyDto(body)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Toast Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. updateGymReviewReply(id, dto, staffAccountId, clientIp)
+activate Service
+
+Service -> Service : 7. Screen Profanity Content
+activate Service
+deactivate Service
+
+opt Inappropriate Content Detected
+    Service --> Controller : 7.1. Throw BadRequestException (Uncaught)
+    Controller --> Boundary : 7.1.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    Boundary --> User : 7.1.2. Display Error Toast Notification
+end
+
+Service -> Repo : 8. findUnique(id)
+activate Repo
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Review Entity / Null
+deactivate Repo
+
+alt Review Record Exists and Has Prior Reply
+    Service -> Repo : 12. update(id, replyComment, staffAccountId)
+    activate Repo
+    Repo -> DB : 13. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 14. Return Result
+    deactivate DB
+    Repo --> Service : 15. Return Updated Entity
+    deactivate Repo
+
+    Service -> Service : 16. Record Audit Log
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 17. Return UpdateGymReviewReplyResponseDto
+    deactivate Service
+    Controller --> Boundary : 18. Return 200 OK (UpdateGymReviewReplyResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 19. Close Modal, Update Table Row\n& Display Success Toast
+    deactivate Boundary
+    deactivate User
+
+else Review Record Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (Uncaught)
+    deactivate Service
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+
+    Boundary --> User : 11.1.2. Display Error Toast Notification
+    deactivate Boundary
+    deactivate User
+
+else Prior Reply Missing
+    Service --> Controller : 11.2. Throw BadRequestException (Uncaught)
+    deactivate Service
+    Controller --> Boundary : 11.2.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    deactivate Controller
+
+    Boundary --> User : 11.2.2. Display Error Toast Notification
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

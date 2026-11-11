@@ -3,15 +3,15 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UploadAttachmentDto {
   @ApiProperty({
-    description: 'Chuỗi Base64 Data URI của hình ảnh hoặc tệp đính kèm',
+    description: 'Base64 Data URI of image or attachment file',
     example: 'data:image/jpeg;base64,...',
   })
-  @IsString({ message: 'fileData phải là chuỗi ký tự base64' })
-  @IsNotEmpty({ message: 'fileData không được để trống' })
+  @IsString({ message: 'fileData must be a base64 string.' })
+  @IsNotEmpty({ message: 'fileData cannot be empty.' })
   fileData: string;
 
   @ApiPropertyOptional({
-    description: 'Tên thư mục lưu trữ trên Cloudinary (mặc định: omnigym/chat)',
+    description: 'Cloudinary storage folder name (default: omnigym/chat)',
     example: 'omnigym/chat',
   })
   @IsString()

@@ -119,7 +119,7 @@ export class ManagerListResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Truy xuất danh sách quản lý thành công.',
+    example: 'Manager list retrieved successfully.',
   })
   message: string;
 
@@ -166,7 +166,7 @@ export class UpdateManagerResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Cập nhật thông tin quản lý thành công.',
+    example: 'Manager updated successfully.',
   })
   message: string;
 
@@ -183,7 +183,7 @@ export class ManagerDetailResponseDto {
 
   @ApiProperty({
     description: 'Thông báo kết quả',
-    example: 'Truy xuất thông tin chi tiết quản lý thành công.',
+    example: 'Manager details retrieved successfully.',
   })
   message: string;
 

@@ -40,22 +40,22 @@ class ManagerRepository <<Repository>> {
 class ManagerDetailResponseDto <<DTO>> {
     ﹢ statusCode: number = 200
     ﹢ message: string
-    ﹢ data: ManagerDetailItemDto
+    ﹢ data: ManagerListItemDto
 }
 
-class ManagerDetailItemDto <<DTO>> {
-    ﹢ mgr_id: string
+class ManagerListItemDto <<DTO>> {
+    ﹢ manager_id: string
     ﹢ managerCode: string
     ﹢ fullName: string
     ﹢ email: string
-    ﹢ phone: string | null
+    ﹢ phone: string
     ﹢ gender: gender_enum
     ﹢ dob: Date
-    ﹢ hometown: string
     ﹢ status: account_status_enum
+    ﹢ createdAt: Date
 }
 
-ManagerDetailResponseDto *-- ManagerDetailItemDto
+ManagerDetailResponseDto *-- ManagerListItemDto
 
 ' --- RELATIONSHIPS ---
 ManagerDetailModal ..> ManagersController : invokes GET /api/managers/:id

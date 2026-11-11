@@ -1,0 +1,105 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    ﹢getMyRoadmap(userId: string): Promise<WorkoutRoadmapResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_workoutPlanRepository: WorkoutPlanRepository
+    −_logger: Logger
+    ﹢getMyRoadmap(userId: string): Promise<WorkoutRoadmapResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findCustomerById(userId: string): Promise<object | null>
+    ﹢findActiveWorkoutPlan(customerId: string): Promise<object | null>
+    ﹢findWorkoutSessions(customerId: string, planId: string): Promise<object[]>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class WorkoutRoadmapResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: WorkoutRoadmapDto
+}
+
+class WorkoutRoadmapDto <<DTO>> {
+    ﹢id: string
+    ﹢planName: string
+    ﹢goal: string
+    ﹢durationWeeks: number
+    ﹢version: string
+    ﹢status: string
+    ﹢isAiGenerated: boolean
+    ﹢daysPerWeek: number
+    ﹢trainer: RoadmapTrainerDto
+    ﹢progress: RoadmapProgressDto
+    ﹢schedule: RoadmapDayScheduleDto[]
+}
+
+class RoadmapTrainerDto <<DTO>> {
+    ﹢id: string
+    ﹢fullName: string
+    ﹢avatarUrl?: string
+    ﹢specialization?: string
+    ﹢trainerTier?: string
+    ﹢phone?: string
+}
+
+class RoadmapProgressDto <<DTO>> {
+    ﹢totalSessions: number
+    ﹢completedSessions: number
+    ﹢remainingSessions: number
+    ﹢completionPercentage: number
+}
+
+class RoadmapDayScheduleDto <<DTO>> {
+    ﹢dayOfWeek: number
+    ﹢dayName: string
+    ﹢sessionDate?: string
+    ﹢sessionTime?: string
+    ﹢sessionStatus?: string
+    ﹢totalExercises: number
+    ﹢exercises: RoadmapExerciseDto[]
+}
+
+class RoadmapExerciseDto <<DTO>> {
+    ﹢id: string
+    ﹢name: string
+    ﹢muscleGroup: string
+    ﹢equipment?: string
+    ﹢level?: string
+    ﹢videoUrl?: string
+    ﹢instruction?: string
+    ﹢targetSets: number
+    ﹢targetReps: string
+    ﹢targetWeightKg?: number
+    ﹢restSeconds?: number
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlanRepository : queries data
+
+WorkoutPlansController ..> WorkoutRoadmapResponseDto
+WorkoutPlansService ..> WorkoutRoadmapResponseDto
+
+WorkoutRoadmapResponseDto *-- WorkoutRoadmapDto
+WorkoutRoadmapDto *-- RoadmapTrainerDto
+WorkoutRoadmapDto *-- RoadmapProgressDto
+WorkoutRoadmapDto *-- RoadmapDayScheduleDto
+RoadmapDayScheduleDto *-- RoadmapExerciseDto
+
+@enduml

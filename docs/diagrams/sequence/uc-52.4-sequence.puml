@@ -1,0 +1,65 @@
+@startuml uc_52_4_sequence
+title UC-52.4: View Trainer Reviews List (Staff, Manager, Admin)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Staff" as User
+participant "AdminBlogReviewsPage" as Boundary
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Trainer Reviews"\n(StaffTrainerReviewQueryDto)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/gym-info/reviews/staff/trainers\n(StaffTrainerReviewQueryDto)
+activate Controller
+
+Controller -> Service : 3. getStaffTrainerReviews(query, staffAccountId)
+activate Service
+
+Service -> Repo : 4. findManyTrainers()
+activate Repo
+Repo -> DB : 5. Execute SELECT Query
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Trainers List
+deactivate Repo
+
+Service -> Repo : 8. findManyTrainerReviews()
+activate Repo
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return All Reviews (BR-056)
+deactivate Repo
+
+Service -> Service : 12. Calculate 12-Month Quality Score\nper Trainer (BR-056)
+activate Service
+deactivate Service
+
+Service -> Repo : 13. findPaginatedTrainerReviews(where, skip, limit)
+activate Repo
+Repo -> DB : 14. Execute SELECT Query
+activate DB
+DB --> Repo : 15. Return Result
+deactivate DB
+Repo --> Service : 16. Return Paginated Records & Packages (BR-054)
+deactivate Repo
+
+Service --> Controller : 17. Return StaffTrainerReviewsListResponseDto
+deactivate Service
+Controller --> Boundary : 18. Return 200 OK (StaffTrainerReviewsListResponseDto)
+deactivate Controller
+
+Boundary --> User : 19. Render Trainer Performance Cards\n& Student Feedback Data Table
+deactivate Boundary
+deactivate User
+
+@enduml

@@ -1,0 +1,64 @@
+@startuml
+title UC-08: View List Articles & Fitness
+
+actor "Guest / Customer" as User
+participant "KnowledgePage" as Boundary
+participant "PublicBlogQueryDto" as DTO
+participant "BlogsController" as Controller
+participant "BlogsService" as Service
+database "PostgreSQL Database" as DB
+
+User -> Boundary : 1. Access Fitness Blog & select filters / page
+activate User
+activate Boundary
+
+Boundary -> Boundary : 1.1. Validate & debounce search query
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 2. GET /api/blogs/public (query: category, search, page, limit)
+activate Controller
+
+Controller -> DTO : 3. new PublicBlogQueryDto(query)
+activate DTO
+DTO -> DTO : 3.1. validate()
+activate DTO
+deactivate DTO
+
+opt [Invalid Query Parameters]
+    DTO --> Controller : 3.2. Return Validation Errors
+    Controller --> Boundary : 3.3. Return 400 Bad Request
+    Boundary --> User : 3.4. Display Input Validation Alert
+end
+
+DTO --> Controller : 4. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 5. getPublicArticles(queryDto)
+activate Service
+
+Service -> DB : 6. Execute SELECT Query on blogs (status = 'PUBLISHED', is_deleted = false)
+activate DB
+DB --> Service : 7. Return Result (Articles List & Total Count)
+deactivate DB
+
+Service -> Service : 8. Map Author Profiles & Calculate Pagination
+activate Service
+deactivate Service
+
+alt [No Articles Available (EX-01)]
+    Service --> Controller : 8.1. Return Empty Payload (total: 0, data: [])
+    Controller --> Boundary : 8.1.1. Return 200 OK (Empty Article Catalog)
+    Boundary --> User : 8.1.2. Display Friendly Empty State & Reset Filters Option
+
+else [Articles Available (Normal Flow)]
+    Service --> Controller : 8.2. Return Paginated Articles Payload
+    deactivate Service
+    Controller --> Boundary : 8.2.1. Return 200 OK (Paginated Articles Payload)
+    deactivate Controller
+    Boundary --> User : 8.2.2. Render Featured Hero Banner, 3-Column Grid & Pagination
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

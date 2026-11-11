@@ -3,6 +3,7 @@ import {
   BadRequestException,
   UnauthorizedException,
   NotFoundException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,16 +23,24 @@ import { UploadAvatarDto } from './dto/upload-avatar.dto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { Role } from './enums/role.enum';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { OAuth2Client } from 'google-auth-library';
 import { OtpData, JwtPayload } from './interfaces/auth.interface';
 import { Prisma } from '@prisma/client';
+import { generateCustomerCode } from '../common/utils/code-generator.util';
+import { getTodayUtc } from '../common/utils/date.util';
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   // Refresh token TTL = 7 ngày (giây)
   private readonly REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60;
+
+  // Tạo mã hash ngắn từ refresh token để quản lý phiên độc lập cho từng thiết bị
+  private getRefreshTokenHash(token: string): string {
+    return crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
+  }
 
   constructor(
     private readonly prisma: PrismaService,
@@ -45,7 +54,7 @@ export class AuthService {
   // ─── Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA ─────────────────────
   private extractAccountInfo(account: any) {
     // Xác định vai trò dựa trên bảng profile ISA tương ứng
-    let primaryRole: string = Role.CUSTOMER;
+    let primaryRole: Role = Role.CUSTOMER;
     if (account.system_admins) {
       primaryRole = Role.SYSTEM_ADMIN;
     } else if (account.managers) {
@@ -58,7 +67,7 @@ export class AuthService {
       primaryRole = Role.CUSTOMER;
     }
 
-    const roles: string[] = [primaryRole];
+    const roles: Role[] = [primaryRole];
     const fullName: string =
       account.customers?.fullName ||
       account.trainers?.fullName ||
@@ -109,30 +118,77 @@ export class AuthService {
 
   // ─── UC-29.1 Login with Credentials ─────────────────────────────────────────
   async login(loginDto: LoginDto) {
-    const { email, password } = loginDto;
+    const { email, password, portal } = loginDto;
+    const identifier = (email || '').trim();
 
-    // 1. Tìm tài khoản trong DB cùng profile kế thừa ISA
-    const account = await this.prisma.account.findUnique({
-      where: { email },
-      include: {
-        customers: true,
-        trainers: true,
-        staff: true,
-        managers: true,
-        system_admins: true,
-      },
-    });
+    // 1. Tìm tài khoản trong DB cùng profile kế thừa ISA (hỗ trợ Email hoặc Mã nhân viên/Quản lý)
+    const accountIncludeClause = {
+      customers: true,
+      trainers: true,
+      staff: true,
+      managers: true,
+      system_admins: true,
+    };
+
+    let account: any = null;
+
+    if (identifier.includes('@')) {
+      // Tìm bằng Email (hỗ trợ cả chữ hoa/thường)
+      account = await this.prisma.account.findFirst({
+        where: {
+          email: { equals: identifier, mode: 'insensitive' },
+        },
+        include: accountIncludeClause,
+      });
+    } else {
+      // Tìm bằng Mã nhân viên (staffCode), Mã quản lý (managerCode) hoặc Mã hội viên (customerCode)
+      const [staffRecord, managerRecord, customerRecord] = await Promise.all([
+        this.prisma.staff.findFirst({
+          where: { staffCode: { equals: identifier, mode: 'insensitive' } },
+          include: { accounts: { include: accountIncludeClause } },
+        }),
+        this.prisma.manager.findFirst({
+          where: { managerCode: { equals: identifier, mode: 'insensitive' } },
+          include: { accounts: { include: accountIncludeClause } },
+        }),
+        this.prisma.customer.findFirst({
+          where: { customerCode: { equals: identifier, mode: 'insensitive' } },
+          include: { accounts: { include: accountIncludeClause } },
+        }),
+      ]);
+
+      if (staffRecord?.accounts) {
+        account = staffRecord.accounts;
+      } else if (managerRecord?.accounts) {
+        account = managerRecord.accounts;
+      } else if (customerRecord?.accounts) {
+        account = customerRecord.accounts;
+      }
+    }
 
     if (!account) {
-      throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
+      throw new BadRequestException(
+        'Invalid credentials. Please check your username/email or password.',
+      );
     }
 
     if (account.status !== 'ACTIVE') {
-      const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+      const reasonSuffix = account.lockReason
+        ? ` Reason: ${account.lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
+      );
+    }
+
+    // BR-005: Kiểm tra tạm khóa tài khoản 30 phút trên Redis do 5 lần nhập sai mật khẩu liên tiếp
+    const lockKey = `auth:account_lock:${account.id}`;
+    const isLocked =
+      (await this.redisService.get<string>(lockKey)) === 'LOCKED' ||
+      (this.redisService.exists ? await this.redisService.exists(lockKey) : false);
+    if (isLocked) {
+      throw new UnauthorizedException(
+        'Your account has been temporarily locked for 30 minutes due to 5 consecutive failed login attempts. Please try again later or reset your password.',
       );
     }
 
@@ -142,14 +198,64 @@ export class AuthService {
       account.passwordHash,
     );
     if (!isPasswordValid) {
-      throw new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.');
+      // BR-005: Ghi nhận số lần thất bại liên tiếp vào Redis
+      const failedAttemptsKey = `auth:failed_attempts:${account.id}`;
+      const currentAttempts =
+        (await this.redisService.get<number>(failedAttemptsKey)) || 0;
+      const newAttempts = Number(currentAttempts) + 1;
+
+      if (newAttempts >= 5) {
+        // Đạt 5 lần sai -> Khóa tài khoản trong 30 phút (1800 giây)
+        await this.redisService.set(lockKey, 'LOCKED', 1800);
+        await this.redisService.del(failedAttemptsKey);
+        this.logger.warn(
+          `[BR-005] Account ${account.email} (${account.id}) locked for 30 minutes due to 5 consecutive failed login attempts.`,
+        );
+        throw new UnauthorizedException(
+          'Your account has been temporarily locked for 30 minutes due to 5 consecutive failed login attempts. Please try again later or reset your password.',
+        );
+      } else {
+        // Lưu số lần sai với thời hạn 30 phút (1800 giây)
+        await this.redisService.set(failedAttemptsKey, newAttempts, 1800);
+        throw new BadRequestException(
+          'Invalid credentials. Please check your username/email or password.',
+        );
+      }
     }
 
-    // Kiểm tra trạng thái phê duyệt hồ sơ Huấn luyện viên (UC-11 & UC-55.1)
-    // Lưu ý: Huấn luyện viên PENDING và REJECTED được phép đăng nhập để xem thông tin hồ sơ, kiểm tra lý do từ chối hoặc cập nhật nộp lại hồ sơ (điều hướng tới /trainer/profile thay vì Dashboard)
+    // Đăng nhập thành công -> Xóa bộ đếm sai mật khẩu trên Redis (BR-005)
+    await this.redisService.del(`auth:failed_attempts:${account.id}`);
+
+    // 3. Trích xuất thông tin hồ sơ theo vai trò kế thừa ISA
     const userInfo = this.extractAccountInfo(account);
 
-    // 3. Tạo cặp token
+    // 4. Kiểm soát phân hệ cổng đăng nhập (Gate Enforcement)
+    const isInternalUser = Boolean(
+      account.system_admins ||
+      account.managers ||
+      account.staff ||
+      account.trainers ||
+      userInfo.role === Role.SYSTEM_ADMIN ||
+      userInfo.role === Role.MANAGER ||
+      userInfo.role === Role.STAFF ||
+      userInfo.role === Role.TRAINER,
+    );
+
+    if (portal === 'INTERNAL') {
+      if (!isInternalUser) {
+        throw new ForbiddenException(
+          'Your account is a Member account and cannot access the internal operations portal. Please sign in via the Member Portal.',
+        );
+      }
+    } else if (portal === 'CLIENT') {
+      if (isInternalUser) {
+        throw new ForbiddenException(
+          'This portal is for Gym Members only. Staff, Trainers, Managers, and Administrators must sign in through the Operations Portal.',
+        );
+      }
+    }
+
+    // 5. Tạo cặp token
     const payload: JwtPayload = {
       sub: userInfo.id,
       email: userInfo.email,
@@ -159,12 +265,17 @@ export class AuthService {
     };
     const { accessToken, refreshToken } = await this.generateTokens(payload);
 
-    // 4. Lưu refresh token vào Redis (TTL = 7 ngày)
+    // 6. Lưu refresh token vào Redis (hỗ trợ nhiều thiết bị và phiên độc lập, TTL = 7 ngày)
+    const tokenHash = this.getRefreshTokenHash(refreshToken);
+    const sessionKey = `auth:refresh_token:${account.id}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${account.id}`;
-    await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
+    await Promise.all([
+      this.redisService.set(sessionKey, '1', this.REFRESH_TOKEN_TTL),
+      this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL),
+    ]);
 
     return {
-      message: 'Đăng nhập thành công!',
+      message: 'Signed in successfully!',
       accessToken,
       refreshToken,
       user: userInfo,
@@ -226,7 +337,7 @@ export class AuthService {
 
     if (!email) {
       throw new UnauthorizedException(
-        'Token xác thực Google không hợp lệ hoặc đã hết hạn.',
+        'Invalid or expired Google authentication token.',
       );
     }
 
@@ -284,7 +395,7 @@ export class AuthService {
     } else {
       if (account.status !== 'ACTIVE') {
         throw new UnauthorizedException(
-          'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+          'Your account has been locked or deactivated.',
         );
       }
       // Cập nhật tên nếu trước đó chưa có trong profile customer
@@ -308,6 +419,24 @@ export class AuthService {
 
     const userInfo = this.extractAccountInfo(account);
 
+    // Google Login trên Cổng Khách hàng: Chặn nhân viên/quản lý/HLV nội bộ
+    const isGoogleInternalUser = Boolean(
+      account?.system_admins ||
+      account?.managers ||
+      account?.staff ||
+      account?.trainers ||
+      userInfo.role === Role.SYSTEM_ADMIN ||
+      userInfo.role === Role.MANAGER ||
+      userInfo.role === Role.STAFF ||
+      userInfo.role === Role.TRAINER,
+    );
+
+    if (isGoogleInternalUser) {
+      throw new ForbiddenException(
+        'This portal is for Gym Members only. Staff, Trainers, Managers, and Administrators must sign in through the Operations Portal.',
+      );
+    }
+
     // 4. Tạo cặp JWT Token (Access Token + Refresh Token)
     const jwtPayload: JwtPayload = {
       sub: userInfo.id,
@@ -318,12 +447,17 @@ export class AuthService {
     };
     const { accessToken, refreshToken } = await this.generateTokens(jwtPayload);
 
-    // 5. Lưu refresh token vào Redis (TTL 7 ngày)
+    // 5. Lưu refresh token vào Redis (hỗ trợ nhiều thiết bị và phiên độc lập, TTL 7 ngày)
+    const tokenHash = this.getRefreshTokenHash(refreshToken);
+    const sessionKey = `auth:refresh_token:${userInfo.id}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${userInfo.id}`;
-    await this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL);
+    await Promise.all([
+      this.redisService.set(sessionKey, '1', this.REFRESH_TOKEN_TTL),
+      this.redisService.set(redisKey, refreshToken, this.REFRESH_TOKEN_TTL),
+    ]);
 
     return {
-      message: 'Đăng nhập Google thành công!',
+      message: 'Signed in with Google successfully!',
       accessToken,
       refreshToken,
       user: userInfo,
@@ -334,63 +468,118 @@ export class AuthService {
   async refreshToken(refreshTokenDto: RefreshTokenDto) {
     const { refreshToken } = refreshTokenDto;
 
-    // 1. Xác minh refresh token hợp lệ
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token cannot be empty.');
+    }
+
+    // 1. Xác minh refresh token hợp lệ (chữ ký hợp lệ và chưa hết hạn 7 ngày)
     let payload: JwtPayload;
     try {
       payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
         secret: this.configService.get<string>('JWT_REFRESH_SECRET'),
       });
-    } catch {
+    } catch (err: any) {
+      this.logger.warn(`Refresh token verify failed: ${err.message}`);
+      throw new UnauthorizedException('Invalid or expired refresh token.');
+    }
+
+    // 2. Xác thực tài khoản trong DB có còn tồn tại và đang ACTIVE không
+    const account = await this.prisma.account.findUnique({
+      where: { id: payload.sub },
+      include: {
+        customers: true,
+        trainers: true,
+        staff: true,
+        managers: true,
+        system_admins: true,
+      },
+    });
+
+    if (!account) {
+      throw new UnauthorizedException('Account not found.');
+    }
+
+    if (account.status !== 'ACTIVE') {
       throw new UnauthorizedException(
-        'Refresh token không hợp lệ hoặc đã hết hạn.',
+        'Your account has been locked or deactivated.',
       );
     }
 
-    // 2. Kiểm tra refresh token có khớp với token đang lưu trong Redis không
+    // 3. Kiểm tra Session Key trong Redis (hỗ trợ nhiều thiết bị và phiên độc lập)
+    const tokenHash = this.getRefreshTokenHash(refreshToken);
+    const sessionKey = `auth:refresh_token:${payload.sub}:${tokenHash}`;
     const redisKey = `auth:refresh_token:${payload.sub}`;
     const prevRedisKey = `auth:prev_refresh_token:${payload.sub}`;
-    const [storedToken, prevStoredToken] = await Promise.all([
-      this.redisService.get<string>(redisKey),
-      this.redisService.get<string>(prevRedisKey),
-    ]);
 
-    // Hỗ trợ Grace Period: Chấp nhận cả refresh token hiện tại hoặc refresh token ngay trước đó (trong vòng 60s)
-    // nhằm giải quyết triệt để race condition khi nhiều API gọi refresh đồng thời lúc tab được mở lại
-    const isCurrentValid = storedToken && storedToken === refreshToken;
-    const isPrevGraceValid =
-      prevStoredToken && prevStoredToken === refreshToken;
+    let isSessionValid = true;
+    try {
+      const [sessionExists, storedToken, prevStoredToken] = await Promise.all([
+        this.redisService.exists(sessionKey),
+        this.redisService.get<string>(redisKey),
+        this.redisService.get<string>(prevRedisKey),
+      ]);
 
-    if (!isCurrentValid && !isPrevGraceValid) {
+      // Nếu Redis có lưu session key riêng hoặc token tổng:
+      // Token hợp lệ nếu: sessionKey riêng tồn tại HOẶC khớp storedToken HOẶC khớp prevStoredToken (grace period 300s)
+      if (sessionExists || storedToken || prevStoredToken) {
+        const matchesSession = Boolean(sessionExists);
+        const matchesCurrent = storedToken === refreshToken;
+        const matchesPrev = prevStoredToken === refreshToken;
+
+        if (!matchesSession && !matchesCurrent && !matchesPrev) {
+          isSessionValid = false;
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(`Redis lookup warning in refreshToken: ${err.message}`);
+    }
+
+    if (!isSessionValid) {
       throw new UnauthorizedException(
-        'Refresh token đã bị thu hồi hoặc không hợp lệ.',
+        'Refresh token has been revoked or is invalid.',
       );
     }
 
-    // 3. Tạo cặp token mới (Refresh Token Rotation)
+    // 4. Lấy thông tin tài khoản mới nhất
+    const userInfo = this.extractAccountInfo(account);
+
+    // 5. Tạo cặp token mới (Access token 10m, Refresh token 7d)
     const newPayload: JwtPayload = {
-      sub: payload.sub,
-      email: payload.email,
-      fullName: payload.fullName,
-      role: payload.role,
-      roles: payload.roles,
+      sub: userInfo.id,
+      email: userInfo.email,
+      fullName: userInfo.fullName,
+      role: userInfo.role,
+      roles: userInfo.roles,
     };
     const { accessToken, refreshToken: newRefreshToken } =
       await this.generateTokens(newPayload);
 
-    // 4. Cập nhật refresh token mới vào Redis và lưu token cũ vào prev key (TTL 60s grace period)
-    if (storedToken) {
-      await this.redisService.set(prevRedisKey, storedToken, 60);
+    // 6. Cập nhật session mới vào Redis và lưu token cũ vào grace period (300s)
+    const newTokenHash = this.getRefreshTokenHash(newRefreshToken);
+    const newSessionKey = `auth:refresh_token:${payload.sub}:${newTokenHash}`;
+
+    try {
+      await Promise.all([
+        // Tạo session key mới TTL 7 ngày
+        this.redisService.set(newSessionKey, '1', this.REFRESH_TOKEN_TTL),
+        // Cho session cũ 300s grace period để không bị lỗi nếu có request song song hoặc đa tab
+        this.redisService.set(sessionKey, '1', 300),
+        this.redisService.set(prevRedisKey, refreshToken, 300),
+        this.redisService.set(
+          redisKey,
+          newRefreshToken,
+          this.REFRESH_TOKEN_TTL,
+        ),
+      ]);
+    } catch (err: any) {
+      this.logger.warn(`Redis save warning in refreshToken: ${err.message}`);
     }
-    await this.redisService.set(
-      redisKey,
-      newRefreshToken,
-      this.REFRESH_TOKEN_TTL,
-    );
 
     return {
-      message: 'Làm mới token thành công!',
+      message: 'Token refreshed successfully!',
       accessToken,
       refreshToken: newRefreshToken,
+      user: userInfo,
     };
   }
 
@@ -402,7 +591,7 @@ export class AuthService {
       this.redisService.del(redisKey),
       this.redisService.del(prevRedisKey),
     ]);
-    return { message: 'Đăng xuất thành công!' };
+    return { message: 'Signed out successfully!' };
   }
 
   // ─── UC-01 Register Account ──────────────────────────────────────────────────
@@ -410,7 +599,7 @@ export class AuthService {
     const { email, password, fullName, phoneNumber } = registerDto;
 
     if (!email || !password) {
-      throw new BadRequestException('Email và mật khẩu không được để trống.');
+      throw new BadRequestException('Email and password cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -419,7 +608,7 @@ export class AuthService {
     // 1. Kiểm tra định dạng email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedEmail)) {
-      throw new BadRequestException('Định dạng email không hợp lệ.');
+      throw new BadRequestException('Invalid email format.');
     }
 
     // 2. Kiểm tra xem email đã tồn tại trong DB chưa
@@ -429,7 +618,7 @@ export class AuthService {
     });
     if (checkAccount) {
       throw new BadRequestException(
-        'Email đã được đăng ký sử dụng trong hệ thống.',
+        'Email is already registered in the system.',
       );
     }
 
@@ -441,7 +630,7 @@ export class AuthService {
       });
       if (checkPhone) {
         throw new BadRequestException(
-          'Số điện thoại này đã được đăng ký cho một tài khoản khác.',
+          'This phone number is already registered to another account.',
         );
       }
     }
@@ -469,7 +658,7 @@ export class AuthService {
     if (!saved) {
       this.logger.error(`Failed to save OTP to Redis for ${normalizedEmail}`);
       throw new BadRequestException(
-        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+        'An error occurred during processing. Please try again later.',
       );
     }
 
@@ -478,13 +667,13 @@ export class AuthService {
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+        'Unable to send OTP code to your email. Please check your email address.',
       );
     }
 
     return {
       message:
-        'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
+        'An OTP verification code has been sent to your email. Please check your inbox (and spam folder).',
       email: normalizedEmail,
     };
   }
@@ -494,7 +683,7 @@ export class AuthService {
     const { email, otp } = verifyOtpDto;
 
     if (!email || !otp) {
-      throw new BadRequestException('Email và mã OTP không được để trống.');
+      throw new BadRequestException('Email and OTP code cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -504,11 +693,11 @@ export class AuthService {
     const cachedData = await this.redisService.get<OtpData>(redisKey);
 
     if (!cachedData) {
-      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException('Invalid or expired OTP code.');
     }
 
     if (String(cachedData.otp).trim() !== cleanOtp) {
-      throw new BadRequestException('Mã OTP không chính xác.');
+      throw new BadRequestException('Incorrect OTP code.');
     }
 
     // Kiểm tra lại email và phone đã được đăng ký trong lúc chờ OTP chưa
@@ -519,7 +708,7 @@ export class AuthService {
     if (checkAccount) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Email đã được đăng ký sử dụng trong hệ thống.',
+        'Email is already registered in the system.',
       );
     }
 
@@ -539,13 +728,13 @@ export class AuthService {
       if (checkPhone) {
         await this.redisService.del(redisKey);
         throw new BadRequestException(
-          'Số điện thoại này đã được đăng ký cho một tài khoản khác.',
+          'This phone number is already registered to another account.',
         );
       }
     }
 
     try {
-      const customerCode = `CUS-${Date.now().toString().slice(-6)}`;
+      const customerCode = generateCustomerCode();
 
       await this.prisma.$transaction(async (tx) => {
         const newAccount = await tx.account.create({
@@ -571,7 +760,7 @@ export class AuthService {
         `Database insertion failed for user ${normalizedEmail}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
-        'Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.',
+        'Account registration failed due to a database error.',
       );
     }
 
@@ -580,7 +769,7 @@ export class AuthService {
 
     return {
       message:
-        'Đăng ký tài khoản thành công! Bạn có thể đăng nhập ngay bây giờ.',
+        'Account registered successfully! You can now sign in.',
       email: normalizedEmail,
     };
   }
@@ -590,7 +779,7 @@ export class AuthService {
     const { email } = forgotPasswordDto;
 
     if (!email) {
-      throw new BadRequestException('Email không được để trống.');
+      throw new BadRequestException('Email cannot be empty.');
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -603,13 +792,13 @@ export class AuthService {
 
     if (!account) {
       throw new BadRequestException(
-        'Không tìm thấy tài khoản liên kết với địa chỉ email này.',
+        'No account found associated with this email address.',
       );
     }
 
     if (account.status !== 'ACTIVE') {
       throw new BadRequestException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa. Vui lòng liên hệ quản trị viên.',
+        'Your account has been locked or deactivated. Please contact support.',
       );
     }
 
@@ -624,7 +813,7 @@ export class AuthService {
         `Failed to save forgot password OTP to Redis for ${normalizedEmail}`,
       );
       throw new BadRequestException(
-        'Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.',
+        'An error occurred during processing. Please try again later.',
       );
     }
 
@@ -636,13 +825,13 @@ export class AuthService {
     if (!emailSent) {
       await this.redisService.del(redisKey);
       throw new BadRequestException(
-        'Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.',
+        'Unable to send OTP code to your email. Please check your email address.',
       );
     }
 
     return {
       message:
-        'Mã xác thực OTP đặt lại mật khẩu đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư (và thư rác).',
+        'A password reset OTP verification code has been sent to your email. Please check your inbox (and spam folder).',
       email: normalizedEmail,
     };
   }
@@ -653,7 +842,7 @@ export class AuthService {
 
     if (!email || !otp || !newPassword) {
       throw new BadRequestException(
-        'Email, mã OTP và mật khẩu mới không được để trống.',
+        'Email, OTP code, and new password cannot be empty.',
       );
     }
 
@@ -665,36 +854,64 @@ export class AuthService {
     const cachedOtp = await this.redisService.get<any>(redisKey);
 
     if (!cachedOtp) {
-      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+      throw new BadRequestException('Invalid or expired OTP code.');
     }
 
     if (String(cachedOtp).trim() !== cleanOtp) {
-      throw new BadRequestException('Mã OTP không chính xác.');
+      throw new BadRequestException('Incorrect OTP code.');
     }
 
     // 2. Tìm tài khoản trong Database
     const account = await this.prisma.account.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true, status: true },
+      select: { id: true, status: true, passwordHash: true },
     });
 
     if (!account) {
       throw new BadRequestException(
-        'Không tìm thấy tài khoản liên kết với email này.',
+        'No account found associated with this email.',
       );
     }
 
     if (account.status !== 'ACTIVE') {
       throw new BadRequestException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        'Your account has been locked or deactivated.',
       );
+    }
+
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với mật khẩu hiện tại
+    const isSameAsCurrent = await bcrypt.compare(
+      newPassword,
+      account.passwordHash,
+    );
+    if (isSameAsCurrent) {
+      throw new BadRequestException(
+        'New password cannot be the same as the current password.',
+      );
+    }
+
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với 3 mật khẩu gần nhất (Lưu trong Redis, không cần bảng DB mới)
+    const historyKey = `auth:password_history:${account.id}`;
+    const previousPasswords: string[] =
+      (await this.redisService.get<string[]>(historyKey)) || [];
+
+    for (const oldHash of previousPasswords) {
+      const isHistoricalMatch = await bcrypt.compare(
+        newPassword,
+        oldHash,
+      );
+      if (isHistoricalMatch) {
+        throw new BadRequestException(
+          'New password cannot match any of your last 3 passwords.',
+        );
+      }
     }
 
     // 3. Mã hóa mật khẩu mới
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // 4. Cập nhật mật khẩu mới vào Database
+    // 4. Cập nhật mật khẩu mới vào Database (chỉ bảng accounts có sẵn)
     try {
       await this.prisma.account.update({
         where: { id: account.id },
@@ -707,17 +924,25 @@ export class AuthService {
         `Failed to update password for account ${email}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
-        'Đặt lại mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+        'Password reset failed due to a system error. Please try again later.',
       );
     }
 
-    // 5. Xóa OTP trong Redis và vô hiệu hóa refresh token cũ (bắt buộc đăng nhập lại)
-    await this.redisService.del(redisKey);
-    await this.redisService.del(`auth:refresh_token:${account.id}`);
+    // 5. Cập nhật lịch sử 3 mật khẩu gần nhất trên Redis (BR-008)
+    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(0, 3);
+    await this.redisService.set(historyKey, updatedHistory);
+
+    // 6. Xóa OTP trong Redis, mở khóa tài khoản (nếu có) và vô hiệu hóa refresh token cũ (bắt buộc đăng nhập lại)
+    await Promise.all([
+      this.redisService.del(redisKey),
+      this.redisService.del(`auth:refresh_token:${account.id}`),
+      this.redisService.del(`auth:account_lock:${account.id}`),
+      this.redisService.del(`auth:failed_attempts:${account.id}`),
+    ]);
 
     return {
       message:
-        'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.',
+        'Password reset successfully! You can now sign in with your new password.',
     };
   }
 
@@ -727,13 +952,13 @@ export class AuthService {
 
     if (!oldPassword || !newPassword) {
       throw new BadRequestException(
-        'Mật khẩu hiện tại và mật khẩu mới không được để trống.',
+        'Current password and new password cannot be empty.',
       );
     }
 
     if (oldPassword === newPassword) {
       throw new BadRequestException(
-        'Mật khẩu mới không được trùng với mật khẩu hiện tại.',
+        'New password cannot be the same as current password.',
       );
     }
 
@@ -744,15 +969,15 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new BadRequestException('Không tìm thấy tài khoản người dùng.');
+      throw new BadRequestException('User account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -762,14 +987,42 @@ export class AuthService {
       account.passwordHash,
     );
     if (!isOldPasswordValid) {
-      throw new BadRequestException('Mật khẩu hiện tại không chính xác.');
+      throw new BadRequestException('Current password is incorrect.');
+    }
+
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với mật khẩu hiện tại
+    const isSameAsCurrent = await bcrypt.compare(
+      newPassword,
+      account.passwordHash,
+    );
+    if (isSameAsCurrent) {
+      throw new BadRequestException(
+        'New password cannot be the same as the current password.',
+      );
+    }
+
+    // BR-008: Kiểm tra mật khẩu mới không được trùng với 3 mật khẩu gần nhất (Lưu trong Redis, không cần bảng DB mới)
+    const historyKey = `auth:password_history:${userId}`;
+    const previousPasswords: string[] =
+      (await this.redisService.get<string[]>(historyKey)) || [];
+
+    for (const oldHash of previousPasswords) {
+      const isHistoricalMatch = await bcrypt.compare(
+        newPassword,
+        oldHash,
+      );
+      if (isHistoricalMatch) {
+        throw new BadRequestException(
+          'New password cannot match any of your last 3 passwords.',
+        );
+      }
     }
 
     // 3. Mã hóa mật khẩu mới
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // 4. Cập nhật vào DB
+    // 4. Cập nhật vào DB (chỉ cập nhật bảng accounts có sẵn)
     try {
       await this.prisma.account.update({
         where: { id: userId },
@@ -782,15 +1035,19 @@ export class AuthService {
         `Failed to update password for user ${userId}: ${(dbError as Error).message}`,
       );
       throw new BadRequestException(
-        'Đổi mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.',
+        'Password change failed due to a system error. Please try again later.',
       );
     }
 
-    // 5. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
+    // 5. Cập nhật lịch sử 3 mật khẩu gần nhất trên Redis (BR-008)
+    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(0, 3);
+    await this.redisService.set(historyKey, updatedHistory);
+
+    // 6. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
     await this.redisService.del(`auth:refresh_token:${userId}`);
 
     return {
-      message: 'Đổi mật khẩu thành công! Vui lòng đăng nhập lại.',
+      message: 'Password changed successfully! Please sign in again.',
     };
   }
 
@@ -808,12 +1065,12 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+      throw new NotFoundException('User account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       throw new UnauthorizedException(
-        'Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.',
+        'Your account has been locked or deactivated.',
       );
     }
 
@@ -995,8 +1252,8 @@ export class AuthService {
           account.trainers.trainerTier === 'MASTER'
             ? 7
             : account.trainers.trainerTier === 'SENIOR'
-            ? 3
-            : 1,
+              ? 3
+              : 1,
         bio: account.trainers.bio || null,
         ratingAvg: account.trainers.ratingAvg
           ? Number(account.trainers.ratingAvg)
@@ -1014,7 +1271,7 @@ export class AuthService {
     }
 
     return {
-      message: 'Lấy thông tin hồ sơ cá nhân thành công.',
+      message: 'Profile retrieved successfully.',
       profile: {
         ...baseInfo,
         ...specificData,
@@ -1036,15 +1293,15 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+      throw new NotFoundException('User account not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -1060,7 +1317,7 @@ export class AuthService {
       });
       if (existingPhone && existingPhone.id !== userId) {
         throw new BadRequestException(
-          'Số điện thoại này đã được sử dụng bởi một tài khoản khác.',
+          'This phone number is already in use by another account.',
         );
       }
     }
@@ -1127,7 +1384,7 @@ export class AuthService {
     }
 
     // 4. Thực thi transaction trong database
-    const updatedAccount = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       if (Object.keys(accountUpdateData).length > 0) {
         await tx.account.update({
           where: { id: userId },
@@ -1180,12 +1437,13 @@ export class AuthService {
         const heightNum = Number(updateProfileDto.height);
         const weightNum = Number(updateProfileDto.weight);
 
-        if (!isNaN(heightNum) && !isNaN(weightNum) && heightNum > 0 && weightNum > 0) {
-          const now = new Date();
-          const year = now.getFullYear();
-          const month = String(now.getMonth() + 1).padStart(2, '0');
-          const day = String(now.getDate()).padStart(2, '0');
-          const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+        if (
+          !isNaN(heightNum) &&
+          !isNaN(weightNum) &&
+          heightNum > 0 &&
+          weightNum > 0
+        ) {
+          const todayDate = getTodayUtc();
 
           const heightM = heightNum / 100;
           const bmiNum =
@@ -1231,7 +1489,7 @@ export class AuthService {
 
     const fullProfile = await this.getProfile(userId);
     return {
-      message: 'Cập nhật thông tin hồ sơ cá nhân thành công.',
+      message: 'Profile updated successfully.',
       profile: fullProfile.profile,
     };
   }
@@ -1244,15 +1502,15 @@ export class AuthService {
     });
 
     if (!account) {
-      throw new NotFoundException('Không tìm thấy thông tin tài khoản.');
+      throw new NotFoundException('Account information not found.');
     }
 
     if (account.status !== 'ACTIVE') {
       const reasonSuffix = (account as any).lockReason
-        ? ` Lý do: ${(account as any).lockReason}`
+        ? ` Reason: ${(account as any).lockReason}`
         : '';
       throw new UnauthorizedException(
-        `Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.${reasonSuffix}`,
+        `Your account has been locked or deactivated.${reasonSuffix}`,
       );
     }
 
@@ -1266,7 +1524,7 @@ export class AuthService {
     });
 
     return {
-      message: 'Cập nhật ảnh đại diện thành công.',
+      message: 'Avatar updated successfully.',
       avatarUrl,
     };
   }

@@ -46,6 +46,8 @@ High
 High (Daily)
 
 **Business Rules:**
+- **BR-011 (Trainer Profile Badges & Stats):** Hồ sơ PT bắt buộc hiển thị huy hiệu xác thực bằng cấp, điểm đánh giá trung bình và tổng số buổi dạy thực tế đã hoàn thành (Trainer profile must display verified badges for verified degrees, average review score, and total completed sessions).
+- **BR-012 (Data Privacy & Contact Masking):** Số điện thoại cá nhân và địa chỉ riêng của Huấn luyện viên phải được che giấu khỏi chế độ xem của khách/hội viên, chỉ hiển thị kênh nhắn tin nội bộ (Phone numbers and private personal contact information of Trainers are masked from public/guest view).
 
 **Other Information:**  
 - Security: Displays only publicly authorized trainer credentials and customer feedback, withholding private contact details.

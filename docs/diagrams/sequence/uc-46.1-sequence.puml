@@ -1,0 +1,85 @@
+@startuml uc_46_1_sequence
+title UC-46.1: View My Reviews Detail (Trainer)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "TrainerReviewsPage" as Boundary
+participant "TrainersController" as Controller
+participant "TrainersService" as Service
+participant ":TrainersRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Details"\n(reviewId)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/trainers/me/reviews/:id
+activate Controller
+
+Controller -> Service : 3. getMyReviewDetail(id, trainerAccountId)
+activate Service
+
+Service -> Repo : 4. findUniqueTrainer(trainerAccountId)
+activate Repo
+Repo -> DB : 5. Execute SELECT Query
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Trainer Entity / Null
+deactivate Repo
+
+Service -> Repo : 8. findUniqueReview(id)
+activate Repo
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Review Entity / Null
+deactivate Repo
+
+alt Review Exists & Owned
+    Service -> Repo : 12. findRelatedPackage(cpkgId)
+    activate Repo
+    Repo -> DB : 13. Execute SELECT Query
+    activate DB
+    DB --> Repo : 14. Return Result
+    deactivate DB
+    Repo --> Service : 15. Return Package Entity / Null
+    deactivate Repo
+
+    Service --> Controller : 16. Return TrainerReviewDetailResponseDto
+    deactivate Service
+    Controller --> Boundary : 17. Return 200 OK (TrainerReviewDetailResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 18. Render Review Details Pop-up Modal
+    deactivate Boundary
+    deactivate User
+
+else Review Not Owned (Different Trainer)
+    Service --> Controller : 11.1. Throw ForbiddenException
+    activate Service
+    deactivate Service
+    activate Controller
+    Controller --> Boundary : 11.1.1. Return 403 Forbidden
+    deactivate Controller
+    activate Boundary
+    Boundary --> User : 11.1.2. Display Error Toast Notification
+    deactivate Boundary
+
+else Review Not Found
+    Service --> Controller : 11.2. Throw NotFoundException
+    activate Service
+    deactivate Service
+    activate Controller
+    Controller --> Boundary : 11.2.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+    activate Boundary
+    Boundary --> User : 11.2.2. Display Error Toast Notification
+    deactivate Boundary
+end
+
+@enduml

@@ -1,0 +1,130 @@
+﻿@startuml uc_47_3_class
+title UC-47.3: Record Post-Session Trainer Feedback - Class Diagram
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' 1. Boundary Layer (React Unified View)
+class TrainerSessionVerify <<Boundary>> {
+  − sessionId: string
+  − loading: boolean
+  − data: VerificationData | null
+  − qrImageUrl: string | null
+  − timeLeft: number
+  − isCompleted: boolean
+  − hasFeedback: boolean | null
+  − techniqueScore: number
+  − focusScore: number
+  − enduranceScore: number
+  − rpeScore: number
+  − strengths: string
+  − improvements: string
+  − recoveryAdvice: string
+  − isFeedbackLocked: boolean
+  ﹢ handleSaveFeedback(e: FormEvent): void
+  ﹢ handleInitiateCompletion(quiet?: boolean): Promise<void>
+  ﹢ formatCountdown(seconds: number): string
+}
+
+' 2. Controller Layer (NestJS)
+class WorkoutPlansController <<Controller>> {
+  ﹢ getSessionCompletionStatus(userId: string, sessionId: string): Promise<SessionCompletionStatusResponseDto>
+  ﹢ getSessionFeedback(userId: string, role: string, sessionId: string): Promise<SessionFeedbackResponseDto>
+  ﹢ recordSessionFeedback(trainerId: string, sessionId: string, dto: RecordSessionFeedbackDto): Promise<SessionFeedbackResponseDto>
+  ﹢ initiateSessionCompletion(trainerId: string, sessionId: string): Promise<InitiateSessionCompletionResponseDto>
+}
+
+' 3. Service Layer (Business Logic)
+class WorkoutPlansService <<Service>> {
+  − prisma: PrismaService
+  − redisService: RedisService
+  ﹢ getSessionCompletionStatus(sessionId: string, userId: string): Promise<SessionCompletionStatusResponseDto>
+  ﹢ getSessionFeedback(sessionId: string, userId: string, userRole: string): Promise<SessionFeedbackResponseDto>
+  ﹢ recordSessionFeedback(sessionId: string, trainerUserId: string, dto: RecordSessionFeedbackDto): Promise<SessionFeedbackResponseDto>
+  ﹢ initiateSessionCompletion(sessionId: string, trainerId: string): Promise<InitiateSessionCompletionResponseDto>
+}
+
+' 4. Repository Layer (Data Access)
+class PrismaService <<Repository>> {
+  ﹢ workoutSession: WorkoutSessionDelegate
+  ﹢ trainer: TrainerDelegate
+  ﹢ customer: CustomerDelegate
+  ﹢ $transaction(actions: any[]): Promise<any>
+}
+
+' 5. DTO Layer
+class RecordSessionFeedbackDto <<DTO>> {
+  ﹢ techniqueScore?: number
+  ﹢ focusScore?: number
+  ﹢ enduranceScore?: number
+  ﹢ rpeScore?: number
+  ﹢ strengths: string
+  ﹢ improvements: string
+  ﹢ recoveryAdvice?: string
+  ﹢ nextSessionAdjustments?: string[]
+}
+
+class SessionFeedbackResponseDto <<DTO>> {
+  ﹢ sessionId: string
+  ﹢ status: string
+  ﹢ startTime: string
+  ﹢ endTime: string
+  ﹢ completedAt?: string | null
+  ﹢ customer: TraineeProfileDto
+  ﹢ trainer: TrainerProfileDto
+  ﹢ planName?: string | null
+  ﹢ packageName?: string | null
+  ﹢ feedback?: SessionFeedbackDetailDto | null
+  ﹢ canEdit: boolean
+  ﹢ remainingEditHours: number
+  ﹢ isLocked: boolean
+}
+
+class InitiateSessionCompletionResponseDto <<DTO>> {
+  ﹢ sessionId: string
+  ﹢ otp: string
+  ﹢ qrPayload: string
+  ﹢ expiresInSeconds: number
+  ﹢ customerName: string
+  ﹢ planName: string
+  ﹢ startTime: string
+  ﹢ endTime: string
+}
+
+class SessionCompletionStatusResponseDto <<DTO>> {
+  ﹢ sessionId: string
+  ﹢ status: string
+  ﹢ isCompleted: boolean
+  ﹢ completedAt?: string | null
+  ﹢ verifyMethod?: string | null
+  ﹢ customerName: string
+  ﹢ planName: string
+  ﹢ hasFeedback?: boolean
+}
+
+' Relationships
+TrainerSessionVerify ..> WorkoutPlansController : "<<HTTP GET/POST>>"
+WorkoutPlansController --> WorkoutPlansService : "delegates to"
+WorkoutPlansService --> PrismaService : "queries / updates"
+WorkoutPlansController ..> RecordSessionFeedbackDto : "receives"
+WorkoutPlansController ..> SessionFeedbackResponseDto : "returns"
+WorkoutPlansController ..> InitiateSessionCompletionResponseDto : "returns"
+WorkoutPlansController ..> SessionCompletionStatusResponseDto : "returns"
+WorkoutPlansService ..> RecordSessionFeedbackDto : "validates & processes"
+WorkoutPlansService ..> SessionFeedbackResponseDto : "constructs"
+WorkoutPlansService ..> InitiateSessionCompletionResponseDto : "constructs"
+WorkoutPlansService ..> SessionCompletionStatusResponseDto : "constructs"
+
+note bottom of RecordSessionFeedbackDto
+  BR-112: Post-Session Trainer Feedback Policy
+  strengths and improvements are mandatory;
+  recoveryAdvice is optional. Feedback is saved
+  into dedicated trainer_feedback column.
+  Prerequisite for initiating attendance verification.
+end note
+
+@enduml

@@ -1,0 +1,124 @@
+@startuml uc_39_class_diagram
+title UC-39: View Diet & Nutrition Plan - Class Diagram V8.0
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' ============================================================
+' 1. BOUNDARY LAYER (FRONTEND VIEW)
+' ============================================================
+package "Boundary Layer (React / Next.js)" {
+  class NutritionPlanPage <<Boundary>> {
+    − activePlan: NutritionPlan | null
+    − history: NutritionPlan[]
+    − hasCompletedAssessment: boolean
+    − isLoading: boolean
+    − isRefreshing: boolean
+    − isHistoryOpen: boolean
+    − selectedHistoryPlan: NutritionPlan | null
+    ﹢ loadAllData(): Promise<void>
+  }
+}
+
+' ============================================================
+' 2. CONTROLLER LAYER
+' ============================================================
+package "Controller Layer (NestJS)" {
+  class NutritionPlansController <<Controller>> {
+    − nutritionPlansService: NutritionPlansService
+    ﹢ getMyActivePlan(customerId: string): Promise<any>
+    ﹢ getMyPlanHistory(customerId: string): Promise<any>
+    ﹢ getPlanDetail(id: string): Promise<any>
+  }
+
+  class CustomersController <<Controller>> {
+    − customersService: CustomersService
+    ﹢ getMyAssessment(userId: string): Promise<any>
+  }
+}
+
+' ============================================================
+' 3. SERVICE LAYER
+' ============================================================
+package "Service Layer (Business Logic)" {
+  class NutritionPlansService <<Service>> {
+    − prisma: PrismaService
+    − logger: Logger
+    ﹢ getActivePlanByCustomer(customerId: string): Promise<any>
+    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<any>
+    ﹢ getPlanById(id: string): Promise<any>
+  }
+
+  class CustomersService <<Service>> {
+    − prisma: PrismaService
+    − redisService: RedisService
+    − logger: Logger
+    ﹢ getInitialAssessment(userId: string): Promise<any>
+  }
+}
+
+' ============================================================
+' 4. REPOSITORY LAYER
+' ============================================================
+package "Repository Layer (Data Access)" {
+  class PrismaService <<Repository>> {
+    ﹢ nutritionPlan: any
+    ﹢ customer: any
+    ﹢ trainer: any
+    ﹢ bodyMetric: any
+    ﹢ $transaction(fn: any): Promise<any>
+  }
+}
+
+' ============================================================
+' 5. DTOs & DOMAIN MODELS
+' ============================================================
+package "DTOs & Domain Models" {
+  class NutritionPlan <<Model>> {
+    ﹢ id: string
+    ﹢ customerId: string
+    ﹢ trainerId: string
+    ﹢ planName: string
+    ﹢ dailyCalories: number
+    ﹢ meals: any
+    ﹢ notes: string
+    ﹢ status: plan_status_enum
+    ﹢ createdAt: Date
+    ﹢ updatedAt: Date
+  }
+
+  class MealItem <<Interface>> {
+    ﹢ mealName: string
+    ﹢ foods: string
+    ﹢ calories?: number
+  }
+
+  class AssessmentStatusResponse <<Interface>> {
+    ﹢ isCompleted: boolean
+    ﹢ primaryGoal?: string
+    ﹢ targetWeightKg?: number
+    ﹢ dietaryHabit?: string
+  }
+}
+
+' ============================================================
+' RELATIONSHIPS & FLOW ARCHITECTURE
+' ============================================================
+NutritionPlanPage ..> NutritionPlansController : "GET /api/nutrition-plans/my-active-plan\nGET /api/nutrition-plans/my-history"
+NutritionPlanPage ..> CustomersController : "GET /api/customers/me/assessment"
+
+NutritionPlansController --> NutritionPlansService : delegates
+CustomersController --> CustomersService : delegates
+
+NutritionPlansService --> PrismaService : queries nutritionPlan
+CustomersService --> PrismaService : queries customer & bodyMetrics
+
+PrismaService ..> NutritionPlan : maps to DB
+NutritionPlan *-- MealItem : aggregates
+NutritionPlanPage ..> AssessmentStatusResponse : checks status
+
+@enduml

@@ -1,0 +1,73 @@
+@startuml uc_52_3_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class AdminBlogReviewsPage {
+    - selectedReview: ReviewFeedDto
+    - replyInput: string
+    - isSubmittingReply: boolean
+    + submitReviewReply(e: FormEvent): Promise<void>
+    + handleOpenReplyModal(review: ReviewFeedDto): void
+    + handleCloseReplyModal(): void
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    - _gymInfoService: GymInfoService
+    + replyGymReview(id: string, dto: ReplyGymReviewDto, staffAccountId: string): Promise<ReplyGymReviewResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    - _gymInfoRepository: GymInfoRepository
+    - _logger: Logger
+    + replyGymReview(id: string, dto: ReplyGymReviewDto, staffAccountId: string): Promise<ReplyGymReviewResponseDto>
+}
+
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findUnique(id: string): Promise<any>
+    + update(id: string, replyComment: string, staffAccountId: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class ReplyGymReviewDto <<DTO>> {
+    + replyComment: string
+    + validate(): boolean
+}
+
+class ReplyGymReviewResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: ReplyGymReviewDataDto
+}
+
+class ReplyGymReviewDataDto <<DTO>> {
+    + id: string
+    + replyComment: string
+    + repliedByAccountId: string
+    + repliedByName: string
+    + status: string
+    + updatedAt: string
+}
+
+' --- RELATIONSHIPS ---
+AdminBlogReviewsPage ..> GymInfoController
+GymInfoController --> GymInfoService
+GymInfoService --> GymInfoRepository
+
+GymInfoController ..> ReplyGymReviewDto
+GymInfoController ..> ReplyGymReviewResponseDto
+GymInfoService ..> ReplyGymReviewDto
+GymInfoService ..> ReplyGymReviewResponseDto
+
+ReplyGymReviewResponseDto *-- ReplyGymReviewDataDto
+
+@enduml

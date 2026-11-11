@@ -9,7 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ChatEncryptionService } from './chat-encryption.service';
 import { CloudinaryService } from '../../cloudinary/cloudinary.service';
 import { SendMessageDto } from '../dto/send-message.dto';
-import { sender_type_enum } from '@prisma/client';
+import { customer_package_status_enum, sender_type_enum } from '@prisma/client';
 
 export interface ConversationSummary {
   partnerId: string;
@@ -21,6 +21,9 @@ export interface ConversationSummary {
   lastMessage: string | null;
   lastMessageTime: Date | null;
   unreadCount: number;
+  canChat: boolean;
+  isReadOnly: boolean;
+  packageStatus?: 'ACTIVE' | 'EXPIRED' | 'NO_PACKAGE' | 'NO_REMAINING_SESSIONS';
 }
 
 export interface FormattedMessage {
@@ -46,6 +49,93 @@ export class ChatService {
   ) {}
 
   /**
+   * Kiểm tra điều kiện gói tập cá nhân giữa Khách hàng và Huấn luyện viên (BR-114, BR-115)
+   */
+  async checkPackageEligibility(
+    customerId: string,
+    trainerId: string,
+  ): Promise<{
+    canChat: boolean;
+    isReadOnly: boolean;
+    reason: 'ACTIVE' | 'EXPIRED' | 'NO_PACKAGE' | 'NO_REMAINING_SESSIONS';
+    packageInfo?: {
+      id: string;
+      endDate: Date;
+      remainingSessions: number;
+      status: customer_package_status_enum;
+    };
+  }> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const packages =
+      (await this.prisma.customer_packages.findMany({
+        where: {
+          cus_id: customerId,
+          trn_id: trainerId,
+        },
+        orderBy: { end_date: 'desc' },
+      })) || [];
+
+    if (packages.length === 0) {
+      return {
+        canChat: false,
+        isReadOnly: true,
+        reason: 'NO_PACKAGE',
+      };
+    }
+
+    // 1. Kiểm tra gói hợp lệ: ACTIVE, end_date >= today, remaining_sessions > 0 (BR-114)
+    const activePackage = packages.find((pkg) => {
+      const pkgEnd = new Date(pkg.end_date);
+      pkgEnd.setHours(23, 59, 59, 999);
+      return (
+        pkg.status === customer_package_status_enum.ACTIVE &&
+        pkgEnd >= today &&
+        pkg.remaining_sessions > 0
+      );
+    });
+
+    if (activePackage) {
+      return {
+        canChat: true,
+        isReadOnly: false,
+        reason: 'ACTIVE',
+        packageInfo: {
+          id: activePackage.cpkg_id,
+          endDate: activePackage.end_date,
+          remainingSessions: activePackage.remaining_sessions,
+          status: activePackage.status,
+        },
+      };
+    }
+
+    // 2. Không có gói hợp lệ -> Xác định lý do đóng băng cuộc trò chuyện theo BR-115
+    const latestPkg = packages[0];
+    const latestEnd = new Date(latestPkg.end_date);
+    latestEnd.setHours(23, 59, 59, 999);
+
+    let reason: 'EXPIRED' | 'NO_REMAINING_SESSIONS' = 'EXPIRED';
+    if (latestPkg.remaining_sessions <= 0) {
+      reason = 'NO_REMAINING_SESSIONS';
+    } else if (latestEnd < today || latestPkg.status !== customer_package_status_enum.ACTIVE) {
+      reason = 'EXPIRED';
+    }
+
+    return {
+      canChat: false,
+      isReadOnly: true,
+      reason,
+      packageInfo: {
+        id: latestPkg.cpkg_id,
+        endDate: latestPkg.end_date,
+        remainingSessions: latestPkg.remaining_sessions,
+        status: latestPkg.status,
+      },
+    };
+  }
+
+  /**
    * Lấy danh sách cuộc trò chuyện của người dùng hiện tại (Customer hoặc Trainer)
    * Tuân thủ BR-073: Chỉ lấy đối tác có liên quan trực tiếp đến người dùng.
    */
@@ -61,7 +151,7 @@ export class ChatService {
       return this.getTrainerConversations(userId);
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ Khách hàng và Huấn luyện viên mới có quyền truy cập cổng chat.',
+        'Privacy restriction: Only Members and Trainers can access the chat portal.',
       );
     }
   }
@@ -138,6 +228,9 @@ export class ChatService {
         },
       });
 
+      // BR-114, BR-115: Kiểm tra điều kiện gói tập
+      const eligibility = await this.checkPackageEligibility(customerId, trnId);
+
       conversations.push({
         partnerId: trainer.id,
         partnerName: trainer.fullName,
@@ -149,13 +242,20 @@ export class ChatService {
           : null,
         lastMessageTime: lastMsg ? lastMsg.sentAt : null,
         unreadCount,
+        canChat: eligibility.canChat,
+        isReadOnly: eligibility.isReadOnly,
+        packageStatus: eligibility.reason,
       });
     }
 
     // Sắp xếp các hội thoại có tin nhắn mới nhất lên đầu
     return conversations.sort((a, b) => {
-      const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-      const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+      const timeA = a.lastMessageTime
+        ? new Date(a.lastMessageTime).getTime()
+        : 0;
+      const timeB = b.lastMessageTime
+        ? new Date(b.lastMessageTime).getTime()
+        : 0;
       return timeB - timeA;
     });
   }
@@ -219,6 +319,9 @@ export class ChatService {
         },
       });
 
+      // BR-114, BR-115: Kiểm tra điều kiện gói tập
+      const eligibility = await this.checkPackageEligibility(cusId, trainerId);
+
       conversations.push({
         partnerId: customer.id,
         partnerName: customer.fullName,
@@ -230,12 +333,19 @@ export class ChatService {
           : null,
         lastMessageTime: lastMsg ? lastMsg.sentAt : null,
         unreadCount,
+        canChat: eligibility.canChat,
+        isReadOnly: eligibility.isReadOnly,
+        packageStatus: eligibility.reason,
       });
     }
 
     return conversations.sort((a, b) => {
-      const timeA = a.lastMessageTime ? new Date(a.lastMessageTime).getTime() : 0;
-      const timeB = b.lastMessageTime ? new Date(b.lastMessageTime).getTime() : 0;
+      const timeA = a.lastMessageTime
+        ? new Date(a.lastMessageTime).getTime()
+        : 0;
+      const timeB = b.lastMessageTime
+        ? new Date(b.lastMessageTime).getTime()
+        : 0;
       return timeB - timeA;
     });
   }
@@ -275,7 +385,7 @@ export class ChatService {
     userId: string,
     role: string,
     partnerId: string,
-    limit = 50,
+    limit = 100,
   ) {
     const normalizedRole = role?.toUpperCase();
     let cusId: string;
@@ -296,7 +406,7 @@ export class ChatService {
         include: { accounts: { select: { avatarUrl: true } } },
       });
       if (!trainer) {
-        throw new NotFoundException('Không tìm thấy huấn luyện viên tương ứng.');
+        throw new NotFoundException('Matching trainer not found.');
       }
       partnerInfo = {
         id: trainer.id,
@@ -312,7 +422,7 @@ export class ChatService {
         include: { accounts: { select: { avatarUrl: true } } },
       });
       if (!customer) {
-        throw new NotFoundException('Không tìm thấy học viên tương ứng.');
+        throw new NotFoundException('Member not found.');
       }
       partnerInfo = {
         id: customer.id,
@@ -323,7 +433,7 @@ export class ChatService {
       };
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ có người tham gia cuộc trò chuyện mới có quyền xem tin nhắn.',
+        'Privacy restriction: Only conversation participants have permission to view messages.',
       );
     }
 
@@ -343,15 +453,18 @@ export class ChatService {
       data: { isRead: true },
     });
 
-    // Truy vấn lịch sử tin nhắn
+    // Truy vấn lịch sử tin nhắn: Lấy các tin nhắn mới nhất (tối đa limit tin)
     const rawMessages = await this.prisma.message.findMany({
       where: {
         cus_id: cusId,
         trn_id: trnId,
       },
-      orderBy: { sentAt: 'asc' },
+      orderBy: { sentAt: 'desc' },
       take: limit,
     });
+
+    // Đảo ngược danh sách để hiển thị theo thứ tự thời gian tăng dần (cũ ở trên, mới nhất ở dưới cùng)
+    rawMessages.reverse();
 
     const messages: FormattedMessage[] = rawMessages.map((msg) => ({
       id: msg.id,
@@ -369,9 +482,20 @@ export class ChatService {
           msg.sender_type === sender_type_enum.TRAINER),
     }));
 
+    // BR-114, BR-115: Kiểm tra quyền gửi và trạng thái Chỉ đọc
+    const eligibility = await this.checkPackageEligibility(cusId, trnId);
+
     return {
       partner: partnerInfo,
       messages,
+      canChat: eligibility.canChat,
+      isReadOnly: eligibility.isReadOnly,
+      packageInfo: {
+        reason: eligibility.reason,
+        endDate: eligibility.packageInfo?.endDate || null,
+        remainingSessions: eligibility.packageInfo?.remainingSessions ?? 0,
+        status: eligibility.packageInfo?.status || null,
+      },
     };
   }
 
@@ -389,8 +513,12 @@ export class ChatService {
 
     if (!content && !attachmentUrl) {
       throw new BadRequestException(
-        'Nội dung tin nhắn hoặc tệp đính kèm không được để trống.',
+        'Message content or attachment cannot be empty.',
       );
+    }
+
+    if (!dto.partnerId) {
+      throw new BadRequestException('Recipient partnerId is required.');
     }
 
     let cusId: string;
@@ -406,7 +534,7 @@ export class ChatService {
         where: { id: trnId },
       });
       if (!trainerExists) {
-        throw new NotFoundException('Huấn luyện viên người nhận không tồn tại.');
+        throw new NotFoundException('Recipient Trainer does not exist.');
       }
     } else if (normalizedRole === 'TRAINER') {
       trnId = userId;
@@ -417,12 +545,37 @@ export class ChatService {
         where: { id: cusId },
       });
       if (!customerExists) {
-        throw new NotFoundException('Học viên người nhận không tồn tại.');
+        throw new NotFoundException('Recipient Member does not exist.');
       }
     } else {
       throw new ForbiddenException(
-        'Quyền riêng tư (BR-073): Chỉ Khách hàng và Huấn luyện viên mới có quyền gửi tin nhắn.',
+        'Privacy restriction: Only Members and Trainers can send messages.',
       );
+    }
+
+    // BR-114 & BR-115: Kiểm tra điều kiện gói tập cá nhân trước khi cho phép gửi tin nhắn
+    const eligibility = await this.checkPackageEligibility(cusId, trnId);
+
+    if (!eligibility.canChat) {
+      if (normalizedRole === 'CUSTOMER') {
+        if (eligibility.reason === 'NO_PACKAGE') {
+          throw new ForbiddenException(
+            'Members are only permitted to send messages if they hold an active personal training package with this trainer (BR-114).',
+          );
+        } else if (eligibility.reason === 'NO_REMAINING_SESSIONS') {
+          throw new ForbiddenException(
+            'Personal training package has exhausted all sessions. Conversation has transitioned to Read-Only mode (BR-114, BR-115).',
+          );
+        } else {
+          throw new ForbiddenException(
+            'Personal training package with this trainer has expired. Conversation has transitioned to Read-Only mode (BR-114, BR-115).',
+          );
+        }
+      } else {
+        throw new ForbiddenException(
+          'Member package has ended or expired. Conversation is currently in Read-Only mode (BR-115).',
+        );
+      }
     }
 
     // Mã hóa nội dung tin nhắn trước khi lưu vào CSDL (BR-058)
@@ -442,7 +595,7 @@ export class ChatService {
     });
 
     this.logger.log(
-      `Tin nhắn đã lưu an toàn: ${savedMsg.id} (${senderType} -> ${dto.partnerId})`,
+      `Message securely saved: ${savedMsg.id} (${senderType} -> ${dto.partnerId})`,
     );
 
     return {
@@ -476,7 +629,7 @@ export class ChatService {
       cusId = partnerId;
       senderToMark = sender_type_enum.CUSTOMER;
     } else {
-      throw new ForbiddenException('Không có quyền thực hiện.');
+      throw new ForbiddenException('Permission denied.');
     }
 
     const result = await this.prisma.message.updateMany({
@@ -497,16 +650,16 @@ export class ChatService {
    */
   async uploadAttachment(fileData: string, folder = 'omnigym/chat') {
     if (!fileData) {
-      throw new BadRequestException('Dữ liệu tệp đính kèm không hợp lệ.');
+      throw new BadRequestException('Invalid file attachment data.');
     }
 
     try {
       const url = await this.cloudinaryService.uploadImage(fileData, folder);
       return { secureUrl: url };
     } catch (err: any) {
-      this.logger.error(`Tải tệp đính kèm thất bại: ${err.message}`);
+      this.logger.error(`Failed to upload file attachment: ${err.message}`);
       throw new BadRequestException(
-        err.message || 'Không thể tải tệp tin lên máy chủ lưu trữ.',
+        err.message || 'Failed to upload file to storage server.',
       );
     }
   }

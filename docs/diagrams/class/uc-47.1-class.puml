@@ -1,0 +1,96 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    ﹢startLiveWorkoutSession(sessionId: string, dto: StartLiveSessionDto): Promise<StartLiveSessionResponseDto>
+    ﹢getLiveSessionStatus(userId: string, sessionId: string): Promise<LiveSessionStatusResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_workoutSessionRepository: WorkoutSessionRepository
+    −_logger: Logger
+    ﹢startLiveWorkoutSession(dto: StartLiveSessionDto): Promise<StartLiveSessionResponseDto>
+    ﹢getLiveSessionStatus(sessionId: string, userId: string): Promise<LiveSessionStatusResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutSessionRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findSessionById(sessionId: string): Promise<object | null>
+    ﹢updateSessionStatus(sessionId: string, status: string): Promise<object>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class StartLiveSessionDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢trainerId: string
+}
+
+class StartLiveSessionResponseDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢trainerId: string
+    ﹢trainerName: string
+    ﹢customerId: string
+    ﹢customerName: string
+    ﹢customerAvatarUrl?: string
+    ﹢planId?: string
+    ﹢planName: string
+    ﹢startedAt: string
+    ﹢status: string
+    ﹢exercises: LiveSessionExerciseItemDto[]
+}
+
+class LiveSessionStatusResponseDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢isLive: boolean
+    ﹢status: string
+    ﹢trainerId: string
+    ﹢trainerName: string
+    ﹢customerId: string
+    ﹢customerName: string
+    ﹢customerAvatarUrl?: string
+    ﹢planId?: string
+    ﹢planName: string
+    ﹢startedAt?: string
+    ﹢exercises: LiveSessionExerciseItemDto[]
+}
+
+class LiveSessionExerciseItemDto <<DTO>> {
+    ﹢pldId: string
+    ﹢exerciseId: string
+    ﹢exerciseName: string
+    ﹢muscleGroup: string
+    ﹢equipment?: string
+    ﹢level?: string
+    ﹢videoUrl?: string
+    ﹢instruction?: string
+    ﹢targetSets: number
+    ﹢targetReps: string
+    ﹢targetWeightKg: number
+    ﹢restSeconds: number
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutSessionRepository : queries data
+
+WorkoutPlansController ..> StartLiveSessionDto
+WorkoutPlansController ..> StartLiveSessionResponseDto
+WorkoutPlansController ..> LiveSessionStatusResponseDto
+WorkoutPlansService ..> StartLiveSessionDto
+WorkoutPlansService ..> StartLiveSessionResponseDto
+WorkoutPlansService ..> LiveSessionStatusResponseDto
+
+StartLiveSessionResponseDto *-- LiveSessionExerciseItemDto
+LiveSessionStatusResponseDto *-- LiveSessionExerciseItemDto
+
+@enduml

@@ -2,28 +2,23 @@
 
 ## 3.55.2.1 Function Description
 
-- **Interface:** Management Dashboard Interface (Web Admin / Manager Portal - Trainer Management Screen: `/admin/trainers`)
+- **Primary Actor:** Manager (Quản lý phòng gym)
+- **Secondary Actor:** Trainer
+- **Interface:** Web Portal — Cổng Quản lý (Manager Portal - Phân hệ Quản lý Huấn luyện viên: `/admin/trainers`).
 - **Data Processing Overview:**
-  - Authenticate active session and enforce role authorization (strictly restricted to accounts with the `MANAGER` role).
-  - **1. Retrieve Queue of Pending Supplementary Certificates (`GET /api/trainers/admin/certificates/pending`):**
-    - System queries records in the `trainer_certificates` table satisfying two strict business constraints:
-      - Certificate review status is `status = PENDING`.
-      - The owning Trainer is an actively onboarded staff member (`trainer.approval_status = APPROVED`).
-    - Joins Trainer profile data (`fullName`, `email`, `avatarUrl`, `specialization`) to render comprehensive candidate information on the verification table.
-  - **2. Adjudicate Credential Decision (`PATCH /api/trainers/admin/certificates/:id/verify`):**
-    - Receive certificate unique identifier (`id`) from URL path parameters and decision payload (`status`: `APPROVED` or `REJECTED`, along with `reason` when rejected).
-    - Validate existence of the certificate record in the database (`EX-01`). If not found, abort processing and throw `NotFoundException`.
-    - Check current review state (`EX-02`). If the credential is no longer in `PENDING` status (already approved or rejected), prevent redundant processing and throw `BadRequestException`.
-    - **Rejection Flow (status = REJECTED - AF-1):**
-      - Enforce mandatory rejection explanation (`EX-03`). If missing or containing only whitespace, throw `BadRequestException`.
-      - Update certificate status to `status = REJECTED` in the `trainer_certificates` table.
-      - Automatically dispatch a formal rejection notice email detailing reasons to the Trainer's registered email via `MailService`.
-    - **Approval Flow (status = APPROVED - Normal Flow):**
-      - Enforce qualification accreditation rules (`BR-013` & `BR-014`).
-      - Update certificate record to `status = APPROVED` and persist the evaluator Manager identifier (`mgr_id = manager.mgr_id`) for audit tracking (`BR-014`).
-      - Automatically dispatch a congratulations and credential activation notification email to the Trainer via `MailService`.
-      - Publicly display verified badge on the Trainer's profile (`BR-011`).
-    - Return operational success payload, dismiss the verification modal dialog, and trigger an automatic refresh of the pending credentials queue.
+  - **Receive:** Accept certificate verification decision (`PATCH /api/trainers/admin/certificates/:id/verify`) along with JWT Bearer Token in `Authorization` header, path parameter `id` (`certId`), and request payload (`status`: `APPROVED` hoặc `REJECTED`, cùng lý do `reason` nếu bị từ chối).
+  - **Validate Session & Role:** Authenticate active session via `JwtAuthGuard` and enforce role authorization via `RolesGuard` (`MANAGER`). If authentication is missing or token is invalid, return HTTP 401; if role is not `MANAGER`, return HTTP 403 `ForbiddenException`.
+  - **Check Existence & State (EX-01, EX-02):** Query `trainer_certificates` table by primary key `id = :certId`. If not found, return HTTP 404 `NotFoundException` (EX-01). If the certificate status is not `PENDING` (already processed), return HTTP 400 `BadRequestException` (EX-02).
+  - **Process Rejection Flow (`status = 'REJECTED'`, AF-1):**
+    - Validate that `reason` is provided and not empty or whitespace (EX-03).
+    - Update certificate record in database: `status = 'REJECTED'`.
+    - Trigger `MailService` to dispatch a notification email detailing the rejection reason to the Trainer's registered email.
+  - **Process Approval Flow (`status = 'APPROVED'`, Normal Flow):**
+    - Enforce qualification accreditation rules (`BR-013` & `BR-014`).
+    - Update certificate record: `status = 'APPROVED'` and assign manager identifier `mgr_id = manager.mgr_id` for audit tracking.
+    - Trigger `MailService` to dispatch an approval confirmation email and activate verified badges on the Trainer's public profile (`BR-011`).
+  - **Return:** Return HTTP 200 OK with operational result `{ success: true, message: '...', certificateId, status }`.
+  - **Client UI Update:** Close the verification modal dialog, display success toast notification, and automatically refresh the pending certificates queue table.
 
 ---
 
@@ -31,7 +26,7 @@
 
 *Figure 55.2: Verify Trainer Certificates Screen (Tab View & Verification Modal)*
 
-The credential verification capabilities are integrated directly into the Trainer Management view (`/admin/trainers`), conditionally visible only to authenticated `MANAGER` users:
+The credential verification capabilities are integrated into the Trainer Management screen (`/admin/trainers`), conditionally visible and accessible exclusively to authenticated `MANAGER` users:
 
 - **Tab Navigation Bar (Manager Only):**
   - **Tab 1 - Trainers List:** Comprehensive roster of all personal trainers, search, filters, and full profile inspection (UC-55.3, UC-55.4, UC-55.1).
@@ -65,37 +60,28 @@ The credential verification capabilities are integrated directly into the Traine
 
 ### Input Data
 
-**1. Query Pending Certificates (`GET /api/trainers/admin/certificates/pending`):**
-- Headers: `Authorization: Bearer <JWT_Token>` (Role: `MANAGER`).
-
-**2. Verify Certificate Decision (`PATCH /api/trainers/admin/certificates/:id/verify`):**
-
 | Data Name | Description |
 | :--- | :--- |
-| `id` | Unique UUID identifier of the target certificate record in `trainer_certificates` |
-| `status` | Evaluation decision: `APPROVED` (Approve) or `REJECTED` (Reject) |
-| `reason` | Explanatory rejection narrative (Mandatory when `status` = `REJECTED` per `EX-03`) |
+| `Authorization` | JWT Bearer Token provided in HTTP Request Header for manager authentication (`Bearer <token>`, Role: `MANAGER`). |
+| `id` | Unique UUID identifier of the target certificate record in `trainer_certificates` (URL path parameter). |
+| `status` | Evaluation decision enum: `APPROVED` (Approve) or `REJECTED` (Reject). |
+| `reason` | Explanatory rejection narrative (Mandatory when `status` = `REJECTED` per `EX-03`). |
 
 ### Validation Rules
 
-- Request must carry a valid, unexpired JWT Bearer Token.
-- Role authorization constraint: User role must strictly be `Role.MANAGER`. Administrative (`ADMIN`) accounts or other roles are prohibited.
-- Decision constraint: The `status` field must strictly match one of the two allowed enum values: `APPROVED` or `REJECTED`.
-- Existence constraint (`EX-01`): Certificate record must exist in the database.
-- State conflict constraint (`EX-02`): Certificate must currently be in `PENDING` status. Redundant updates on already adjudicated certificates are rejected.
-- Rejection reason constraint (`EX-03`): When `status` is `REJECTED`, the `reason` field cannot be null, empty, or composed solely of whitespace.
-- Audit tracking constraint (`BR-014`): System must retrieve and associate the active Manager identifier (`mgr_id`) upon approval.
+- **Active Session:** Must provide a valid, unexpired JWT Bearer Token.
+- **Role Authorization Constraint (BR-014):** User role must strictly be `Role.MANAGER`. Administrative (`ADMIN`) accounts or staff roles are prohibited from adjudicating coaching credentials.
+- **Decision Value Constraint:** The `status` field must strictly match one of the two allowed enum values: `APPROVED` or `REJECTED`.
+- **Existence Constraint (`EX-01`):** Certificate record must exist in the database.
+- **State Conflict Constraint (`EX-02`):** Certificate must currently be in `PENDING` status. Redundant updates on already adjudicated certificates are rejected.
+- **Rejection Reason Constraint (`EX-03`):** When `status` is `REJECTED`, the `reason` field cannot be null, empty, or composed solely of whitespace.
+- **Audit Tracking Constraint (`BR-014`):** System must retrieve and associate the active Manager identifier (`mgr_id`) upon approval.
 
 ### Output Data
 
-**1. Pending Queue Response Payload:**
-- Returns an array of certificate objects containing: `id`, `certificateName`, `issuingOrg`, `certificateUrl`, `issueDate`, `expiryDate`, `status`, and linked Trainer object (`id`, `fullName`, `email`, `phone`, `avatarUrl`, `specialization`).
-
-**2. Verification Outcome Response Payload:**
-
 | Data Name | Description |
 | :--- | :--- |
-| `success` | Operation execution success indicator (`true`) |
-| `message` | Informational result message ("Certificate approved successfully." or "Certificate rejected successfully.") |
-| `certificateId` | Unique identifier of the evaluated certificate |
-| `status` | Updated certificate status (`APPROVED` or `REJECTED`) |
+| `success` | Operation execution success indicator (`true`). |
+| `message` | Informational result message ("Certificate approved successfully." or "Certificate rejected successfully."). |
+| `certificateId` | Unique identifier of the evaluated certificate. |
+| `status` | Updated certificate status (`APPROVED` or `REJECTED`). |

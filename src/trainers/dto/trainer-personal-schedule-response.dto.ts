@@ -127,6 +127,13 @@ export class TrainerPersonalSessionItemDto {
   sessionNotes: string | null;
 
   @ApiProperty({
+    description: 'Đánh giá chuyên môn sau buổi tập của HLV',
+    nullable: true,
+    required: false,
+  })
+  trainerFeedback?: string | null;
+
+  @ApiProperty({
     description: 'Điểm đánh giá nỗ lực RPE (1-10)',
     nullable: true,
     example: 8,
@@ -170,6 +177,13 @@ export class TrainerPersonalSessionItemDto {
     example: false,
   })
   isVerifiedCompleted: boolean;
+
+  @ApiProperty({
+    description: 'Đã có đánh giá chuyên môn sau buổi tập (UC-47.3)',
+    example: true,
+    required: false,
+  })
+  isReviewed?: boolean;
 }
 
 export class PersonalTrainerDayOffItemDto {

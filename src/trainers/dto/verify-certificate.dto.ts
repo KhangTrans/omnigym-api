@@ -8,9 +8,9 @@ export class VerifyCertificateDto {
     enum: ['APPROVED', 'REJECTED'],
     example: 'APPROVED',
   })
-  @IsNotEmpty({ message: 'Quyết định xét duyệt không được để trống.' })
+  @IsNotEmpty({ message: 'Approval decision cannot be empty.' })
   @IsEnum(['APPROVED', 'REJECTED'], {
-    message: 'Trạng thái phải là APPROVED hoặc REJECTED.',
+    message: 'Status must be APPROVED or REJECTED.',
   })
   status: 'APPROVED' | 'REJECTED';
 
@@ -19,6 +19,6 @@ export class VerifyCertificateDto {
     example: 'Ảnh chứng chỉ bị mờ, không rõ số hiệu văn bằng.',
   })
   @IsOptional()
-  @IsString({ message: 'Lý do từ chối phải là chuỗi ký tự.' })
+  @IsString({ message: 'Rejection reason must be a string.' })
   reason?: string;
 }

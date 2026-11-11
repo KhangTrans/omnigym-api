@@ -44,7 +44,7 @@ export class DaySlotScheduleItemDto {
   })
   @IsString()
   @Matches(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, {
-    message: 'startTime phải theo định dạng HH:mm',
+    message: 'startTime must be in HH:mm format.',
   })
   startTime: string;
 
@@ -54,7 +54,7 @@ export class DaySlotScheduleItemDto {
   })
   @IsString()
   @Matches(/^([0-1][0-9]|2[0-3]):[0-5][0-9]$/, {
-    message: 'endTime phải theo định dạng HH:mm',
+    message: 'endTime must be in HH:mm format.',
   })
   endTime: string;
 }
@@ -64,7 +64,7 @@ export class AssignAndSchedulePlanDto {
     description: 'Mã định danh học viên được gán giáo án (UUID)',
     example: 'c4e4708e-ff61-46df-9a25-83fae6ea3656',
   })
-  @IsNotEmpty({ message: 'customerId không được để trống' })
+  @IsNotEmpty({ message: 'customerId cannot be empty.' })
   @IsString()
   customerId: string;
 
@@ -72,8 +72,8 @@ export class AssignAndSchedulePlanDto {
     description: 'Ngày bắt đầu áp dụng giáo án và lên lịch tập (YYYY-MM-DD)',
     example: '2026-10-19',
   })
-  @IsNotEmpty({ message: 'startDate không được để trống' })
-  @IsDateString({}, { message: 'startDate phải có định dạng YYYY-MM-DD' })
+  @IsNotEmpty({ message: 'startDate cannot be empty.' })
+  @IsDateString({}, { message: 'startDate must be in YYYY-MM-DD format.' })
   startDate: string;
 
   @ApiPropertyOptional({
@@ -95,7 +95,8 @@ export class AssignAndSchedulePlanDto {
   sessionSchedules: DaySlotScheduleItemDto[];
 
   @ApiPropertyOptional({
-    description: "Xác nhận thay thế giáo án cũ và hủy các ca tập chưa diễn ra của giáo án cũ",
+    description:
+      'Xác nhận thay thế giáo án cũ và hủy các ca tập chưa diễn ra của giáo án cũ',
     example: true,
   })
   @IsOptional()

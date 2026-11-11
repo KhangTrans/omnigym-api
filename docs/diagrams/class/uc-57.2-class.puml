@@ -9,98 +9,107 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TotalRevenuePage {
-    data: TotalRevenueResponseDto | null
-    loading: boolean
-    filters: TotalRevenueFilterState
-    fetchRevenue(): Promise<void>
-    handleExportCSV(): void
-    handlePrint(): void
+    − data: TotalRevenueResponseDto | null
+    − loading: boolean
+    − filters: TotalRevenueFilterState
+    ﹢ fetchRevenue(): Promise<void>
+    ﹢ handleExportCSV(): void
+    ﹢ handlePrint(): void
 }
 
 class AdminDashboardPage {
-    stats: DashboardPaymentStats | null
-    loading: boolean
-    fetchDashboardStats(preset: string): Promise<void>
+    − stats: DashboardPaymentStats | null
+    − loading: boolean
+    ﹢ fetchDashboardStats(preset: string): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    _paymentService: PaymentService
-    getTotalRevenue(query: PaymentStatisticsQueryDto): Promise<TotalRevenueResponseDto>
+    − _paymentService: PaymentService
+    ﹢ getTotalRevenue(query: PaymentStatisticsQueryDto): Promise<TotalRevenueResponseDto>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    _prisma: PrismaService
-    getTotalRevenue(query: PaymentStatisticsQueryDto): Promise<TotalRevenueResponseDto>
+    − _prisma: PrismaService
+    ﹢ getTotalRevenue(query: PaymentStatisticsQueryDto): Promise<TotalRevenueResponseDto>
 }
 
 ' --- REPOSITORIES / PRISMA ---
 class PaymentRepository <<Repository>> {
-    _prisma: PrismaService
-    findTransactionsInRange(start: Date, end: Date): Promise<any[]>
-    findPackagesRevenue(): Promise<any[]>
+    − _prisma: PrismaService
+    ﹢ findTransactionsInRange(start: Date, end: Date): Promise<any[]>
+    ﹢ findPackagesRevenue(): Promise<any[]>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class PaymentStatisticsQueryDto <<DTO>> {
-    timeRange?: TimeRangePreset
-    startDate?: string
-    endDate?: string
-    groupBy?: string
-    packageType?: string
-    paymentMethod?: string
+    ﹢ timeRange?: TimeRangePreset
+    ﹢ startDate?: string
+    ﹢ endDate?: string
+    ﹢ groupBy?: string
+    ﹢ packageType?: string
+    ﹢ paymentMethod?: string
 }
 
 class TotalRevenueResponseDto <<DTO>> {
-    timeRangeInfo: TotalRevenueTimeRangeInfoDto
-    summary: TotalRevenueSummaryDto
-    trend: TotalRevenueTrendPointDto[]
-    revenueBySource: TotalRevenueSourceDto[]
-    topRevenuePackages: TotalRevenueTopPackageDto[]
+    ﹢ timeRangeInfo: TotalRevenueTimeRangeInfoDto
+    ﹢ summary: TotalRevenueSummaryDto
+    ﹢ trend: TotalRevenueTrendPointDto[]
+    ﹢ revenueBySource: TotalRevenueSourceDto[]
+    ﹢ topRevenuePackages: TotalRevenueTopPackageDto[]
+}
+
+class TotalRevenueTimeRangeInfoDto <<DTO>> {
+    ﹢ timeRange: string
+    ﹢ startDate: string
+    ﹢ endDate: string
+    ﹢ groupBy: string
+    ﹢ previousStartDate: string
+    ﹢ previousEndDate: string
 }
 
 class TotalRevenueSummaryDto <<DTO>> {
-    grossRevenue: number
-    netRevenue: number
-    totalRefunded: number
-    membershipRevenue: number
-    membershipTransactions: number
-    membershipPercentage: number
-    ptRevenue: number
-    ptTransactions: number
-    ptPercentage: number
-    totalPaidTransactions: number
-    periodGrowthRate: number | null
-    averageOrderValue: number
+    ﹢ grossRevenue: number
+    ﹢ netRevenue: number
+    ﹢ totalRefunded: number
+    ﹢ membershipRevenue: number
+    ﹢ membershipTransactions: number
+    ﹢ membershipPercentage: number
+    ﹢ ptRevenue: number
+    ﹢ ptTransactions: number
+    ﹢ ptPercentage: number
+    ﹢ totalPaidTransactions: number
+    ﹢ periodGrowthRate: number | null
+    ﹢ averageOrderValue: number
 }
 
 class TotalRevenueTrendPointDto <<DTO>> {
-    period: string
-    label: string
-    membershipRevenue: number
-    ptRevenue: number
-    grossRevenue: number
-    refunded: number
-    netRevenue: number
-    transactionCount: number
+    ﹢ period: string
+    ﹢ label: string
+    ﹢ membershipRevenue: number
+    ﹢ ptRevenue: number
+    ﹢ grossRevenue: number
+    ﹢ refunded: number
+    ﹢ netRevenue: number
+    ﹢ transactionCount: number
 }
 
 class TotalRevenueSourceDto <<DTO>> {
-    type: string
-    typeName: string
-    revenue: number
-    percentage: number
-    transactionCount: number
+    ﹢ type: string
+    ﹢ typeName: string
+    ﹢ revenue: number
+    ﹢ percentage: number
+    ﹢ transactionCount: number
 }
 
 class TotalRevenueTopPackageDto <<DTO>> {
-    packageId: string
-    packageName: string
-    packageType: string
-    unitsSold: number
-    totalRevenue: number
-    percentage: number
+    ﹢ packageId: string
+    ﹢ packageName: string
+    ﹢ packageType: string
+    ﹢ unitsSold: number
+    ﹢ totalRevenue: number
+    ﹢ percentage: number
 }
 
 ' --- RELATIONSHIPS ---
@@ -112,6 +121,7 @@ PaymentService --> PaymentRepository : queries via Prisma
 PaymentController ..> PaymentStatisticsQueryDto : validates query
 PaymentController ..> TotalRevenueResponseDto : returns
 PaymentService ..> TotalRevenueResponseDto : builds & maps
+TotalRevenueResponseDto *-- TotalRevenueTimeRangeInfoDto
 TotalRevenueResponseDto *-- TotalRevenueSummaryDto
 TotalRevenueResponseDto *-- TotalRevenueTrendPointDto
 TotalRevenueResponseDto *-- TotalRevenueSourceDto

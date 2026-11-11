@@ -7,87 +7,79 @@ skinparam nodesep 80
 skinparam ranksep 80
 hide circle
 
-' --- ROUTERS ---
-class TrainersRouter <<Router>> {
-    -_trainersController: TrainersController
-    +getPublicTrainerDetail(req: Request, res: Response): Promise<void>
-}
-
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    -_trainersService: TrainersService
-    +getPublicTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
+    −_trainersService: TrainersService
+    ﹢getPublicTrainerDetail(id: string): Promise<TrainerProfileResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    -_trainerRepository: TrainerRepository
-    -_logger: Logger
-    +getPublicTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
-    -maskPhone(phone?: string | null): string
+    −_trainerRepository: TrainerRepository
+    −_logger: Logger
+    ﹢getPublicTrainerDetail(trainerId: string): Promise<TrainerProfileResponseDto>
+    −maskPhone(phone?: string | null): string
 }
 
 ' --- REPOSITORIES ---
 class TrainerRepository <<Repository>> {
-    -_prisma: PrismaService
-    +findFirst(whereClause: object, includeRelations: object): Promise<object | null>
-    +countSessionsAndPackages(trainerId: string): Promise<object>
+    −_prisma: PrismaService
+    ﹢findFirst(whereClause: object, includeRelations: object): Promise<object | null>
+    ﹢countSessionsAndPackages(trainerId: string): Promise<object>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class TrainerProfileResponseDto <<DTO>> {
-    +id: string
-    +fullName: string
-    +email: string
-    +phone: string
-    +avatarUrl: string | null
-    +specialization: string | null
-    +experienceYears: number
-    +bio: string | null
-    +approvalStatus: string
-    +ratingAvg: number
-    +completedSessions: number
-    +activeClients: number
-    +joinedDate: Date
-    +certificates: TrainerCertificateDto[]
-    +packages: TrainerPackageDto[]
-    +reviews: TrainerReviewDto[]
+    ﹢id: string
+    ﹢fullName: string
+    ﹢email: string
+    ﹢phone: string
+    ﹢avatarUrl: string | null
+    ﹢specialization: string | null
+    ﹢experienceYears: number
+    ﹢bio: string | null
+    ﹢approvalStatus: string
+    ﹢ratingAvg: number
+    ﹢completedSessions: number
+    ﹢activeClients: number
+    ﹢joinedDate: Date
+    ﹢certificates: TrainerCertificateDto[]
+    ﹢packages: TrainerPackageDto[]
+    ﹢reviews: TrainerReviewDto[]
 }
 
 class TrainerCertificateDto <<DTO>> {
-    +id: string
-    +name: string
-    +issuer: string
-    +certificateUrl: string | null
-    +issueDate: Date
-    +expiryDate: Date | null
-    +status: string
+    ﹢id: string
+    ﹢name: string
+    ﹢issuer: string
+    ﹢certificateUrl: string | null
+    ﹢issueDate: Date
+    ﹢expiryDate: Date | null
+    ﹢status: string
 }
 
 class TrainerPackageDto <<DTO>> {
-    +id: string
-    +name: string
-    +price: number
-    +durationDays: number
-    +totalSessions: number
+    ﹢id: string
+    ﹢name: string
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
 }
 
 class TrainerReviewDto <<DTO>> {
-    id: string
-    customerName: string
-    customerAvatar: string | null
-    rating: number
-    comment: string | null
-    replyComment: string | null
-    createdAt: Date
+    ﹢id: string
+    ﹢customerName: string
+    ﹢customerAvatar: string | null
+    ﹢rating: number
+    ﹢comment: string | null
+    ﹢replyComment: string | null
+    ﹢createdAt: Date
 }
 
 ' --- RELATIONSHIPS ---
-TrainersRouter --> TrainersController : invokes
 TrainersController --> TrainersService : delegates
 TrainersService --> TrainerRepository : queries data
 
-TrainersRouter ..> TrainerProfileResponseDto
 TrainersController ..> TrainerProfileResponseDto
 TrainersService ..> TrainerProfileResponseDto
 

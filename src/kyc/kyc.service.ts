@@ -9,7 +9,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { CreateKycSessionDto } from './dto/create-kyc-session.dto';
-import { trainer_status_enum } from '@prisma/client';
 
 @Injectable()
 export class KycService {
@@ -43,7 +42,7 @@ export class KycService {
         'DIDIT_API_KEY chưa được cấu hình trong biến môi trường.',
       );
       throw new InternalServerErrorException(
-        'Hệ thống chưa cấu hình DIDIT_API_KEY.',
+        'DIDIT_API_KEY is not configured in the system.',
       );
     }
 
@@ -144,7 +143,8 @@ export class KycService {
     }
 
     throw new BadRequestException(
-      lastError?.message || 'Không thể tạo phiên xác minh eKYC với Didit.',
+      lastError?.message ||
+        'Unable to create eKYC verification session with Didit.',
     );
   }
 
@@ -404,7 +404,7 @@ export class KycService {
     );
 
     if (!payload) {
-      return { success: false, message: 'Payload rỗng' };
+      return { success: false, message: 'Empty payload' };
     }
 
     const vendorData =
@@ -423,7 +423,7 @@ export class KycService {
       this.logger.warn(
         '[Didit Webhook] Không tìm thấy vendor_data trong payload.',
       );
-      return { success: false, message: 'Thiếu vendor_data' };
+      return { success: false, message: 'Missing vendor_data' };
     }
 
     // Nếu có session_id, gọi Didit API để lấy đầy đủ quyết định và dữ liệu OCR / ảnh
@@ -560,13 +560,13 @@ export class KycService {
 
     return {
       success: true,
-      message: `Đã xử lý eKYC cho ${vendorData}: ${finalStatus}`,
+      message: `Processed eKYC for ${vendorData}: ${finalStatus}`,
     };
   }
 
   async getKycStatus(vendorData: string) {
     if (!vendorData) {
-      throw new BadRequestException('Vui lòng cung cấp vendorData.');
+      throw new BadRequestException('vendorData must be provided.');
     }
 
     const normalizedKey = vendorData.trim().toLowerCase();

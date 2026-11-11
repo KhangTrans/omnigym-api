@@ -1,0 +1,82 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    ﹢saveWorkoutLogs(sessionId: string, userId: string, dto: SaveWorkoutLogDto): Promise<WorkoutSessionLogsResponseDto>
+    ﹢getWorkoutSessionLogs(sessionId: string, userId: string): Promise<WorkoutSessionLogsResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_workoutSessionRepository: WorkoutSessionRepository
+    −_logger: Logger
+    ﹢saveWorkoutLogs(sessionId: string, userId: string, dto: SaveWorkoutLogDto): Promise<WorkoutSessionLogsResponseDto>
+    ﹢getWorkoutSessionLogs(sessionId: string, userId: string): Promise<WorkoutSessionLogsResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutSessionRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findSessionById(sessionId: string): Promise<object | null>
+    ﹢saveWorkoutLogsTransaction(sessionId: string, sets: object[], notes?: string): Promise<object>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class SaveWorkoutLogDto <<DTO>> {
+    ﹢sets: LogSetDetailDto[]
+    ﹢sessionNotes?: string
+}
+
+class LogSetDetailDto <<DTO>> {
+    ﹢pldId: string
+    ﹢setNumber: number
+    ﹢actualWeightKg: number
+    ﹢actualReps: number
+    ﹢isCompleted: boolean
+}
+
+class WorkoutSessionLogsResponseDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢status: string
+    ﹢totalVolumeKg: number
+    ﹢estimatedCalories: number
+    ﹢sessionNotes?: string
+    ﹢completedSetsCount: number
+    ﹢totalSetsCount: number
+    ﹢logs: WorkoutLogItemDto[]
+}
+
+class WorkoutLogItemDto <<DTO>> {
+    ﹢wlogId: string
+    ﹢sessionId: string
+    ﹢pldId: string
+    ﹢exerciseId?: string
+    ﹢exerciseName?: string
+    ﹢muscleGroup?: string
+    ﹢setNumber: number
+    ﹢actualWeightKg: number
+    ﹢actualReps: number
+    ﹢isCompleted: boolean
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutSessionRepository : queries data
+
+WorkoutPlansController ..> SaveWorkoutLogDto
+WorkoutPlansController ..> WorkoutSessionLogsResponseDto
+WorkoutPlansService ..> SaveWorkoutLogDto
+WorkoutPlansService ..> WorkoutSessionLogsResponseDto
+
+SaveWorkoutLogDto *-- LogSetDetailDto
+WorkoutSessionLogsResponseDto *-- WorkoutLogItemDto
+
+@enduml

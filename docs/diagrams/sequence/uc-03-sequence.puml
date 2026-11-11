@@ -3,10 +3,9 @@ title UC-03: View Package List
 
 actor "Guest / Customer" as User
 participant "GymStorePage" as Boundary
-participant "PackagesRouter" as Router
 participant "PackagesController" as Controller
 participant "PackagesService" as Service
-participant "PackageRepository" as Repo
+participant ":PackageRepository" as Repo
 database "Database" as DB
 
 User -> Boundary : 1. Access Store Page & Select Filter
@@ -14,50 +13,40 @@ activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Set loading state & reset catalog
-activate Boundary
-deactivate Boundary
 
-Boundary -> Router : 3. GET /api/packages
-activate Router
-
-Router -> Controller : 4. getActivePackages(query)
+Boundary -> Controller : 3. GET /api/packages
 activate Controller
 
-Controller -> Service : 5. getActivePackages(query)
+Controller -> Service : 4. getActivePackages(query)
 activate Service
 
-Service -> Repo : 6. findMany(whereClause)
+Service -> Repo : 5. findActivePackages(query)
 activate Repo
 
-Repo -> DB : 7. Execute SELECT Query
+Repo -> DB : 6. Execute SELECT Query
 activate DB
 
-DB --> Repo : 8. Return Result
+DB --> Repo : 7. Return Result
 deactivate DB
 
-alt [[Record Found]]
-    Repo --> Service : 8.1 Return Package List
+alt [Record Not Found]
+    Repo --> Service : 7.1. Return Empty Result
     deactivate Repo
-    Service --> Controller : 8.1.1 Return PackageResponseDto[]
+    Service --> Controller : 7.1.1. Return Empty Array
     deactivate Service
-    Controller --> Router : 8.1.2 Return 200 OK
+    Controller --> Boundary : 7.1.2. Return 200 OK (Empty Array)
     deactivate Controller
-    Router --> Boundary : 8.1.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 8.1.4 Render Pricing Cards Grid
+    Boundary --> User : 7.1.3. Display Empty State Toast
     deactivate Boundary
-    deactivate User
 
-else [[Record Not Found]]
-    Repo --> Service : 8.2 Return Empty Result
+else [Record Exists]
+    Repo --> Service : 7.2. Return Package Records
     deactivate Repo
-    Service --> Controller : 8.2.1 Return Empty Array
+    Service --> Controller : 7.2.1. Return PackageResponseDto[]
     deactivate Service
-    Controller --> Router : 8.2.2 Return 200 OK
+    Controller --> Boundary : 7.2.2. Return 200 OK
     deactivate Controller
-    Router --> Boundary : 8.2.3 Forward JSON Payload
-    deactivate Router
-    Boundary --> User : 8.2.4 Display Empty State Toast
+    Boundary --> User : 7.2.3. Render Pricing Cards Grid
     deactivate Boundary
     deactivate User
 end

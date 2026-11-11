@@ -1,0 +1,69 @@
+@startuml uc_25_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES ---
+class CustomerRescheduleModal {
+    - session: WorkoutSessionResponseDto
+    - rescheduleDate: string
+    - selectedSlot: RescheduleSlotItemDto
+    - rescheduleReason: string
+    - isSubmitting: boolean
+    - errorMsg: string
+    + handleSlotSelect(slot: RescheduleSlotItemDto): void
+    + handleSubmit(e: FormEvent): Promise<void>
+    + onClose(): void
+}
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    - _workoutPlansService: WorkoutPlansService
+    + requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    - _workoutPlanRepository: WorkoutPlanRepository
+    - _logger: Logger
+    + requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findSessionAndCustomer(sessionId: string, userId: string): Promise<any>
+    + updateSessionReschedule(sessionId: string, proposedStart: Date, reason: string): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RequestRescheduleDto <<DTO>> {
+    + rescheduleTime: string
+    + rescheduleReason: string
+    + validate(): boolean
+}
+
+class RequestRescheduleResponseDto <<DTO>> {
+    + id: string
+    + status: string
+    + startTime: string
+    + endTime: string
+    + rescheduleTime: string
+    + rescheduleReason: string
+}
+
+' --- RELATIONSHIPS ---
+CustomerRescheduleModal ..> WorkoutPlansController
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> RequestRescheduleDto
+WorkoutPlansController ..> RequestRescheduleResponseDto
+WorkoutPlansService ..> RequestRescheduleDto
+WorkoutPlansService ..> RequestRescheduleResponseDto
+
+@enduml

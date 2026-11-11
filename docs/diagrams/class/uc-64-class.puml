@@ -1,0 +1,77 @@
+@startuml uc_64_class
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- BOUNDARY / UI MODAL ---
+class ReviewModal {
+    - rating: number
+    - comment: string
+    - isSuccess: boolean
+    - errorMessage: string
+    - isSubmitting: boolean
+    - isEditMode: boolean
+    + handleSubmit(e: FormEvent): Promise<void>
+    + handleClose(): void
+}
+
+' --- CONTROLLERS ---
+class GymInfoController <<Controller>> {
+    - _gymInfoService: GymInfoService
+    + updateGymReview(id: string, dto: UpdateGymReviewDto, customerId: string, ip: string): Promise<UpdateGymReviewResponseDto>
+}
+
+' --- SERVICES ---
+class GymInfoService <<Service>> {
+    - _gymInfoRepository: GymInfoRepository
+    - _logger: Logger
+    + updateGymReview(reviewId: string, dto: UpdateGymReviewDto, customerId: string, ipAddress?: string): Promise<UpdateGymReviewResponseDto>
+}
+
+' --- REPOSITORIES ---
+class GymInfoRepository <<Repository>> {
+    - _prisma: PrismaService
+    + findReviewAndPackage(id: string, customerId: string): Promise<any>
+    + updateGymReview(id: string, data: object, editCount: number): Promise<any>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class UpdateGymReviewDto <<DTO>> {
+    + rating: number
+    + comment?: string
+    + validate(): boolean
+}
+
+class UpdateGymReviewResponseDto <<DTO>> {
+    + statusCode: number
+    + message: string
+    + data: GymReviewUpdatedDataDto
+}
+
+class GymReviewUpdatedDataDto <<DTO>> {
+    + id: string
+    + rating: number
+    + comment: string
+    + editCount: number
+    + maxEditsAllowed: number
+    + remainingEdits: number
+    + updatedAt: string
+}
+
+' --- RELATIONSHIPS ---
+ReviewModal ..> GymInfoController
+GymInfoController --> GymInfoService
+GymInfoService --> GymInfoRepository
+
+GymInfoController ..> UpdateGymReviewDto
+GymInfoController ..> UpdateGymReviewResponseDto
+GymInfoService ..> UpdateGymReviewDto
+GymInfoService ..> UpdateGymReviewResponseDto
+
+UpdateGymReviewResponseDto *-- GymReviewUpdatedDataDto
+
+@enduml

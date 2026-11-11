@@ -16,12 +16,12 @@ export class CreateManagerDto {
     example: 'Nguyễn Văn Quản Lý',
     maxLength: 100,
   })
-  @IsNotEmpty({ message: 'Vui lòng nhập họ và tên quản lý.' })
-  @IsString({ message: 'Họ và tên phải là chuỗi ký tự.' })
-  @MaxLength(100, { message: 'Họ và tên không được vượt quá 100 ký tự.' })
+  @IsNotEmpty({ message: "Please enter manager's full name." })
+  @IsString({ message: 'Full name must be a string.' })
+  @MaxLength(100, { message: 'Full name cannot exceed 100 characters.' })
   @Matches(/^[\p{L}]+( [\p{L}]+)*$/u, {
     message:
-      'Họ và tên chỉ được chứa chữ cái, mỗi từ chỉ cách nhau đúng 1 khoảng trắng, không chứa số hoặc ký tự đặc biệt.',
+      'Full name may only contain letters with single spaces, no numbers or special characters.',
   })
   fullName: string;
 
@@ -30,20 +30,20 @@ export class CreateManagerDto {
     example: 'manager.nguyen@omnigym.com',
     maxLength: 100,
   })
-  @IsNotEmpty({ message: 'Vui lòng nhập địa chỉ email công vụ.' })
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ.' })
-  @MaxLength(100, { message: 'Email không được vượt quá 100 ký tự.' })
+  @IsNotEmpty({ message: 'Please enter official email address.' })
+  @IsEmail({}, { message: 'Invalid email format.' })
+  @MaxLength(100, { message: 'Email cannot exceed 100 characters.' })
   email: string;
 
   @ApiProperty({
     description: 'Số điện thoại liên lạc của Quản lý (định dạng Việt Nam)',
     example: '0901234567',
   })
-  @IsNotEmpty({ message: 'Vui lòng nhập số điện thoại liên lạc.' })
-  @IsString({ message: 'Số điện thoại phải là chuỗi ký tự.' })
+  @IsNotEmpty({ message: 'Contact phone number cannot be empty.' })
+  @IsString({ message: 'Phone number must be a string.' })
   @Matches(/^(0|\+84)[3|5|7|8|9][0-9]{8}$/, {
     message:
-      'Số điện thoại không đúng định dạng số di động Việt Nam (10 số, bắt đầu bằng 03, 05, 07, 08, 09).',
+      'Invalid mobile phone format (10 digits starting with 03, 05, 07, 08, 09).',
   })
   phone: string;
 
@@ -52,9 +52,9 @@ export class CreateManagerDto {
     enum: gender_enum,
     example: gender_enum.MALE,
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn giới tính.' })
+  @IsNotEmpty({ message: 'Please select gender.' })
   @IsEnum(gender_enum, {
-    message: 'Giới tính phải là Nam (MALE) hoặc Nữ (FEMALE).',
+    message: 'Gender must be Male (MALE) or Female (FEMALE).',
   })
   gender: gender_enum;
 
@@ -62,8 +62,8 @@ export class CreateManagerDto {
     description: 'Ngày tháng năm sinh của Quản lý (định dạng YYYY-MM-DD)',
     example: '1990-05-15',
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn ngày tháng năm sinh.' })
-  @IsString({ message: 'Ngày sinh phải là chuỗi ngày hợp lệ.' })
+  @IsNotEmpty({ message: 'Please select date of birth.' })
+  @IsString({ message: 'Date of birth must be a valid date string.' })
   dob: string;
 
   @ApiProperty({
@@ -71,8 +71,8 @@ export class CreateManagerDto {
     example: 'Thành phố Hà Nội',
     maxLength: 255,
   })
-  @IsNotEmpty({ message: 'Vui lòng chọn quê quán.' })
-  @IsString({ message: 'Quê quán phải là chuỗi ký tự.' })
-  @MaxLength(255, { message: 'Quê quán không được vượt quá 255 ký tự.' })
+  @IsNotEmpty({ message: 'Please select hometown/origin.' })
+  @IsString({ message: 'Hometown must be a string.' })
+  @MaxLength(255, { message: 'Hometown cannot exceed 255 characters.' })
   hometown: string;
 }

@@ -7,17 +7,17 @@ import {
 } from 'class-validator';
 
 export class ResetPasswordDto {
-  @IsEmail({}, { message: 'Định dạng email không hợp lệ.' })
-  @IsNotEmpty({ message: 'Email không được để trống.' })
+  @IsEmail({}, { message: 'Invalid email format.' })
+  @IsNotEmpty({ message: 'Email cannot be empty.' })
   email: string;
 
-  @IsString({ message: 'Mã OTP phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Mã OTP không được để trống.' })
-  @Length(6, 6, { message: 'Mã OTP phải gồm đúng 6 chữ số.' })
+  @IsString({ message: 'OTP code must be a string.' })
+  @IsNotEmpty({ message: 'OTP code cannot be empty.' })
+  @Length(6, 6, { message: 'OTP code must contain exactly 6 digits.' })
   otp: string;
 
-  @IsString({ message: 'Mật khẩu phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Mật khẩu mới không được để trống.' })
-  @MinLength(6, { message: 'Mật khẩu mới phải có ít nhất 6 ký tự.' })
+  @IsString({ message: 'Password must be a string.' })
+  @IsNotEmpty({ message: 'New password cannot be empty.' })
+  @MinLength(6, { message: 'New password must be at least 6 characters long.' })
   newPassword: string;
 }

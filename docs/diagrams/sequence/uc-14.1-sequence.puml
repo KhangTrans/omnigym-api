@@ -1,162 +1,97 @@
-@startuml uc_14_1_sequence
-title UC-14.1: Submit Initial Assessment - Sequence Diagram
+@startuml
+title UC-14.1: Submit Initial Assessment
 
-actor "Customer (Hội viên)" as User
-participant "AssessmentWizardPage\n(/khao-sat-suc-khoe)" as Page
-participant "NextApiProxy\n(/api/customers/me/assessment)" as Proxy
-participant "ValidationPipe" as Pipe
+actor "Customer" as User
+participant "AssessmentWizardPage" as Boundary
 participant "CustomersController" as Controller
+participant "SubmitAssessmentDto" as Dto
 participant "CustomersService" as Service
-participant "PrismaService" as Prisma
-database "PostgreSQL Database" as DB
+participant ":CustomerRepository" as CustomerRepo
+participant ":BodyMetricRepository" as MetricRepo
+database "Database" as DB
 
-== 1. Tra cứu thông tin khảo sát hiện có khi vào trang ==
-
-User -> Page : 1. Truy cập trang Khảo sát thể trạng ban đầu
+User -> Boundary : 1. Fill Health Survey Form & Click "Submit"
 activate User
-activate Page
+activate Boundary
 
-Page -> Proxy : 2. GET /api/customers/me/assessment [Bearer JWT]
-activate Proxy
+Boundary -> Boundary : 2. Validate input fields
 
-Proxy -> Controller : 3. getMyAssessment(userId)
+opt [Client Validation Failed]
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. POST /api/customers/me/assessment
 activate Controller
 
-Controller -> Service : 4. getInitialAssessment(userId)
-activate Service
+Controller -> Dto : 4. new SubmitAssessmentDto(data)
+activate Dto
 
-Service -> Prisma : 5. customer.findUnique({ where: { id: userId } })
-activate Prisma
-Prisma -> DB : 6. Execute SELECT Query (customers, body_metrics)
-activate DB
-DB --> Prisma : 7. Return Result
-deactivate DB
-Prisma --> Service : 8. Customer Entity with health_notes & bodyMetrics
-deactivate Prisma
+Dto -> Dto : 5. validate()
+activate Dto
+deactivate Dto
 
-Service --> Controller : 9. Trả về dữ liệu khảo sát và số đo gần nhất
-deactivate Service
-
-Controller --> Proxy : 10. 200 OK (Assessment Data / Completed Status)
-deactivate Controller
-
-Proxy --> Page : 11. 200 OK (Assessment Data)
-deactivate Proxy
-
-Page --> User : 12. Hiển thị form khảo sát và điền sẵn dữ liệu (nếu có)
-deactivate Page
-
-== 2. Hoàn thành và Gửi bản khảo sát thể trạng ban đầu ==
-
-User -> Page : 13. Nhập tiền sử bệnh lý, chọn mục tiêu, thói quen sinh hoạt và bấm "Xác nhận gửi khảo sát"
-activate Page
-
-Page -> Page : 13.1. Validate input fields trên giao diện
-activate Page
-deactivate Page
-
-opt Client Validation Failed
-    Page --> User : 13.2. Hiển thị thông báo yêu cầu điền đầy đủ thông tin
+opt [Invalid DTO]
+    Dto --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
 end
 
-Page -> Proxy : 14. POST /api/customers/me/assessment (SubmitAssessmentDto) [Bearer JWT]
-activate Proxy
+Dto --> Controller : 6. Return Validated DTO
+deactivate Dto
 
-Proxy -> Pipe : 15. Transform & Validate SubmitAssessmentDto
-activate Pipe
-
-opt Invalid DTO (Thiếu trường bắt buộc / Sai kiểu dữ liệu / Ngoài phạm vi)
-    Pipe --> Proxy : 15.1. 400 Bad Request (Validation Errors)
-    Proxy --> Page : 15.2. 400 Bad Request
-    Page --> User : 15.3. Hiển thị thông báo lỗi kiểm tra hợp lệ
-end
-
-Pipe -> Controller : 16. submitMyAssessment(userId, validatedDto)
-deactivate Pipe
-activate Controller
-
-Controller -> Service : 17. submitInitialAssessment(userId, validatedDto)
+Controller -> Service : 7. submitInitialAssessment(userId, dto)
 activate Service
 
-Service -> Prisma : 18. customer.findUnique({ where: { id: userId } })
-activate Prisma
-Prisma -> DB : 19. Execute SELECT Query
+Service -> CustomerRepo : 8. findUnique(userId)
+activate CustomerRepo
+
+CustomerRepo -> DB : 9. Execute SELECT Query
 activate DB
-DB --> Prisma : 20. Return Result
+
+DB --> CustomerRepo : 10. Return Result
 deactivate DB
-Prisma --> Service : 21. Customer Entity
-deactivate Prisma
 
-alt Khách hàng không tồn tại trong hệ thống
-    Service --> Controller : 22. Throw NotFoundException
-    Controller --> Proxy : 23. 404 Not Found (Không tìm thấy thông tin khách hàng)
-    Proxy --> Page : 24. 404 Not Found
-    Page --> User : 25. Hiển thị thông báo lỗi tài khoản
-end
-
-Service -> Service : 26. Đóng gói JSON payload (version: 1, submittedAt, medicalHistory, fitnessGoals, lifestyleHabits)
-activate Service
-deactivate Service
-
-Service -> Prisma : 27. customer.update({ where: { id: userId }, data: { health_notes: jsonPayload } })
-activate Prisma
-Prisma -> DB : 28. Execute UPDATE Query (customers)
-activate DB
-DB --> Prisma : 29. Return Result
-deactivate DB
-Prisma --> Service : 30. Updated Customer Record
-deactivate Prisma
-
-opt Có dữ liệu chiều cao và cân nặng ban đầu (bodyMetrics)
-    Service -> Service : 31. Tính toán chỉ số BMI = weightKg / (heightM ^ 2)
-    activate Service
+alt [Customer Not Found]
+    CustomerRepo --> Service : 10.1. Return Null
+    deactivate CustomerRepo
+    Service --> Controller : 10.1.1. Throw NotFoundException
     deactivate Service
+    Controller --> Boundary : 10.1.2. Return 404 Not Found
+    deactivate Controller
+    Boundary --> User : 10.1.3. Display Error Toast
+    deactivate Boundary
 
-    Service -> Prisma : 32. bodyMetric.findMany({ where: { customerId, recordedDate: todayDate } })
-    activate Prisma
-    Prisma -> DB : 33. Execute SELECT Query (body_metrics)
+else [Customer Exists]
+    CustomerRepo --> Service : 10.2. Return Customer Record
+    activate CustomerRepo
+    deactivate CustomerRepo
+
+    Service -> CustomerRepo : 11. updateHealthNotes(userId, healthNotes)
+    activate CustomerRepo
+    CustomerRepo -> DB : 12. Execute UPDATE Query
     activate DB
-    DB --> Prisma : 34. Return Result
+    DB --> CustomerRepo : 13. Return Result
     deactivate DB
-    Prisma --> Service : 35. Return Existing BodyMetric Records
-    deactivate Prisma
+    CustomerRepo --> Service : 14. Return Updated Customer
+    deactivate CustomerRepo
 
-    alt Hôm nay đã có bản ghi số đo (Update)
-        Service -> Prisma : 36. bodyMetric.update({ where: { id }, data: { heightCm, weightKg, bmi } })
-        activate Prisma
-        Prisma -> DB : 37. Execute UPDATE Query (body_metrics)
+    opt [Has Initial Body Metrics]
+        Service -> MetricRepo : 15. upsert(metricData)
+        activate MetricRepo
+        MetricRepo -> DB : 16. Execute UPSERT Query
         activate DB
-        DB --> Prisma : 38. Return Result
+        DB --> MetricRepo : 17. Return Result
         deactivate DB
-        Prisma --> Service : 39. Updated BodyMetric Record
-        deactivate Prisma
-    else Hôm nay chưa có bản ghi (Create new)
-        Service -> Prisma : 40. bodyMetric.create({ data: { customerId, heightCm, weightKg, bmi, recordedDate: todayDate } })
-        activate Prisma
-        Prisma -> DB : 41. Execute INSERT Query (body_metrics)
-        activate DB
-        DB --> Prisma : 42. Return Result
-        deactivate DB
-        Prisma --> Service : 43. Created BodyMetric Record
-        deactivate Prisma
+        MetricRepo --> Service : 18. Return BodyMetric Record
+        deactivate MetricRepo
     end
+
+    Service --> Controller : 19. Return SubmitAssessmentResponseDto
+    deactivate Service
+    Controller --> Boundary : 19.1. Return 200 OK
+    deactivate Controller
+    Boundary --> User : 19.1.1. Display Success Screen & Toast
+    deactivate Boundary
+    deactivate User
 end
-
-Service --> Controller : 44. Return { success: true, message: 'Đã ghi nhận khảo sát thành công', submittedAt }
-deactivate Service
-
-Controller --> Proxy : 45. 200 OK (Success Response)
-deactivate Controller
-
-Proxy --> Page : 46. 200 OK (Success Response)
-deactivate Proxy
-
-Page -> Page : 47. Xóa bản nháp trên bộ nhớ tạm (localStorage)
-activate Page
-deactivate Page
-
-Page --> User : 48. Hiển thị màn hình chúc mừng hoàn tất và Toast thông báo thành công
-deactivate Page
-deactivate User
-
 @enduml

@@ -32,7 +32,7 @@ export class AdminTrainerScheduleQueryDto {
     example: 'a0b1c2d3-e4f5-6789-abcd-ef0123456789',
   })
   @IsOptional()
-  @IsUUID('all', { message: 'trainerId phải là định dạng UUID hợp lệ' })
+  @IsUUID('all', { message: 'trainerId must be a valid UUID.' })
   trainerId?: string;
 
   @ApiPropertyOptional({

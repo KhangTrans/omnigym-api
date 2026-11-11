@@ -1,129 +1,78 @@
 @startuml uc_24_sequence
-skinparam handwritten false
-skinparam monochrome false
-skinparam shadowing false
-skinparam defaultFontName "Arial"
-skinparam defaultFontSize 12
-skinparam roundcorner 4
-skinparam sequenceMessageAlign center
+title UC-24: View Calendar Schedule
 
-title UC-24: View Calendar Schedule (Khách hàng xem lịch trình tập luyện của mình trên giao diện lịch trực quan)
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-actor "Customer" as Customer #000000
-participant "ClientWorkoutsPage
-:Boundary" as UI #000000
-participant "WorkoutPlansController
-:Boundary" as Controller #000000
-participant "CustomerTrainingCalendarQueryDto
-:DTO" as DTO #000000
-participant "WorkoutPlansService
-:Control" as Service #000000
-participant "PrismaService
-:Repository" as Repo #000000
-database "PostgreSQL Database
-:Database" as DB #000000
+actor "Customer" as User
+participant "ClientWorkoutsPage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "CustomerTrainingCalendarQueryDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
 
-autonumber
+User -> Boundary : 1. Navigate to Training Calendar (/luyen-tap)
+activate User
+activate Boundary
 
-== 1. Yêu Cầu Truy Xuất Lịch Trình Tập Luyện Của Khách Hàng ==
-Customer -> UI : 1. Truy cập mục "Luyện tập" (/luyen-tap)
-activate Customer #000000
-activate UI #000000
+Boundary -> Controller : 2. GET /api/workout-plans/my-calendar (query)
+activate Controller
 
-UI -> UI : 2. Khôi phục viewMode từ localStorage ("omnigym_calendar_view_mode", mặc định: "1week")
-
-UI -> Controller : 3. GET /api/workout-plans/my-calendar (startDate, viewMode, cpkgId)
-activate Controller #000000
-
-Controller -> DTO : 4. new CustomerTrainingCalendarQueryDto(query)
-activate DTO #000000
-DTO -> DTO : 5. validate(query)
-opt Invalid Query Parameters (Invalid Date / ViewMode)
-    DTO --> Controller : 6. Return Validation Errors
-    Controller --> UI : 7. 400 Bad Request: Tham số ngày hoặc chế độ xem không hợp lệ
-    UI --> Customer : 8. Hiển thị thông báo tham số không hợp lệ
-end
+Controller -> DTO : 3. new CustomerTrainingCalendarQueryDto(query)
+activate DTO
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-Controller -> Service : 9. getMyTrainingCalendar(userId, query)
-activate Service #000000
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
+end
+DTO --> Controller : 6. Validation passed
+deactivate DTO
 
-== 2. Xác Thực Danh Tính Khách Hàng Và Tính Toán Khoảng Thời Gian ==
-Service -> Repo : 10. findCustomerById(userId)
-activate Repo #000000
-Repo -> DB : 11. SELECT * FROM customers WHERE cus_id = userId
-activate DB #000000
-DB --> Repo : 12. Return Customer Record / Null
+Controller -> Service : 7. getMyTrainingCalendar(userId, dto)
+activate Service
+
+Service -> Repo : 8. findCustomerById(userId)
+activate Repo
+Repo -> DB : 9. Execute SELECT FROM customers
+activate DB
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 13. Return Customer Entity
+Repo --> Service : 11. Return customer record / null
 deactivate Repo
 
-opt Customer Not Found
-    Service --> Controller : 14. Throw 404 Not Found (Không tìm thấy thông tin hội viên)
-    Controller --> UI : 15. 404 Not Found
-    UI --> Customer : 16. Hiển thị thông báo không tìm thấy hồ sơ hội viên
+alt Customer Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return Error Response (404)
+    Boundary --> User : 11.3. Show Not Found Notification
 end
 
-Service -> Service : 17. Calculate Date Range (startDate, endDate based on viewMode: 1week/2weeks/4weeks)
-
-== 3. Truy Xuất Dữ Liệu Lịch Tập, Khung Giờ Rảnh & Gói Hợp Đồng PT ==
-Service -> Repo : 18. findWorkoutSessions(customerId, startDate, endDate)
-activate Repo #000000
-Repo -> DB : 19. SELECT * FROM workout_sessions WHERE cus_id = customerId AND start_time BETWEEN startDate AND endDate
-activate DB #000000
-DB --> Repo : 20. Return Sessions With Plans, Exercises, Trainers, Packages
+Service -> Repo : 12. findCustomerTrainingSchedule(customerId, startDate, endDate)
+activate Repo
+Repo -> DB : 13. Execute SELECT workout_sessions, packages, availabilities, plans
+activate DB
+DB --> Repo : 14. Return Result
 deactivate DB
-Repo --> Service : 21. Return Sessions List
+Repo --> Service : 15. Return Schedule Records & Plan Details
 deactivate Repo
 
-Service -> Repo : 22. findCustomerAvailabilities(customerId)
-activate Repo #000000
-Repo -> DB : 23. SELECT * FROM customer_availabilities WHERE cus_id = customerId AND is_active = true
-activate DB #000000
-DB --> Repo : 24. Return Recurring Availabilities
-deactivate DB
-Repo --> Service : 25. Return Availabilities List
-deactivate Repo
-
-Service -> Repo : 26. findActiveCustomerPackages(customerId)
-activate Repo #000000
-Repo -> DB : 27. SELECT * FROM customer_packages WHERE cus_id = customerId AND status = 'ACTIVE' AND remaining_sessions > 0
-activate DB #000000
-DB --> Repo : 28. Return Active PT Packages
-deactivate DB
-Repo --> Service : 29. Return Packages List
-deactivate Repo
-
-Service -> Repo : 30. findActiveWorkoutPlan(customerId)
-activate Repo #000000
-Repo -> DB : 31. SELECT * FROM workout_plans WHERE cus_id = customerId AND status = 'ACTIVE'
-activate DB #000000
-DB --> Repo : 32. Return Active Workout Plan & Plan Details
-deactivate DB
-Repo --> Service : 33. Return Plan Entity
-deactivate Repo
-
-== 4. Chuẩn Hóa Dữ Liệu & Đối Soát Quy Tắc Nghiệp Vụ BR-040 ==
-Service -> Service : 34. Format Sessions & Calculate BR-040 Advance Booking Flag (isAdvanceBookingCompliant: diffHours >= 12)
-Service -> Service : 35. Calculate BR-042 Rescheduling Eligibility (canReschedule: diffHours >= 4)
-Service -> Service : 36. Aggregate KPI Summary (Completed Sessions, Scheduled Sessions, Remaining PT Sessions)
-
-Service --> Controller : 37. Return CustomerTrainingCalendarResponseData
+Service -> Service : 16. Calculate Advance Booking Eligibility & Aggregate KPI Metrics
+activate Service
 deactivate Service
 
-Controller --> UI : 38. 200 OK: { customer, viewMode, startDate, endDate, ptPackage, activePlan, sessions, availabilities }
+Service --> Controller : 17. Return Calendar Schedule Data (200)
+deactivate Service
+Controller --> Boundary : 18. Return HTTP 200 OK
 deactivate Controller
 
-UI -> UI : 39. Render Weekly Calendar Grid (Thẻ ca tập: Avatar + Tên HLV trên cùng, Trạng thái, Số bài tập, Khung giờ, Tên buổi tập)
-UI --> Customer : 40. Hiển thị Bàn cờ lịch trình tuần tập trung & 4 thẻ KPI chỉ số
-deactivate UI
-
-== 5. Khách Hàng Bấm Vào Ca Tập Mở Modal Chi Tiết ==
-Customer -> UI : 41. Bấm vào Thẻ ca tập trên lịch (onSelectSession)
-activate UI #000000
-UI -> UI : 42. Mở Modal chi tiết (max-w-4xl, không hiển thị nhãn Slot, Avatar HLV, Lời dặn dò, Lưới bài tập 2 cột, Bảng hiệp tập)
-UI --> Customer : 43. Hiển thị Modal chi tiết ca tập & cho phép xem video kỹ thuật bài tập
-deactivate UI
-deactivate Customer
+Boundary --> User : 19. Render Weekly Calendar Grid & 4 KPI Cards
+deactivate Boundary
+deactivate User
 
 @enduml

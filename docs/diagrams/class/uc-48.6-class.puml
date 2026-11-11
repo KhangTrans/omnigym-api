@@ -1,0 +1,113 @@
+@startuml uc_48_6_class
+title UC-48.6: Conduct Plan Milestone Review - Class Diagram
+
+hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+
+' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
+class TrainerMilestones <<Boundary>> {
+    − planId: string
+    − milestoneTitle: string
+    − milestonePhase: string
+    − achievementScore: number
+    − status: string
+    − trainerNotes: string
+    − selectedBadgeIds: string[]
+    ﹢ toggleBadge(badgeId: string): void
+    ﹢ handleSubmitReview(e: FormEvent): Promise<void>
+    ﹢ render(): JSX.Element
+}
+
+' --- 2. CONTROLLER LAYER (NESTJS) ---
+class WorkoutPlansController <<Controller>> {
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ getPlanMilestoneOverview(trainerId: string, planId: string): Promise<PlanMilestoneOverviewResponseDto>
+    ﹢ conductPlanMilestoneReview(trainerId: string, planId: string, dto: ConductPlanMilestoneReviewDto): Promise<any>
+}
+
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
+class WorkoutPlansService <<Service>> {
+    − _prisma: PrismaService
+    − _logger: Logger
+    ﹢ getPlanMilestoneOverview(trainerId: string, planId: string): Promise<PlanMilestoneOverviewResponseDto>
+    ﹢ conductPlanMilestoneReview(trainerId: string, planId: string, dto: ConductPlanMilestoneReviewDto): Promise<any>
+}
+
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class PrismaService <<Repository>> {
+    ﹢ trainer: TrainerDelegate
+    ﹢ customer: CustomerDelegate
+    ﹢ workoutPlan: WorkoutPlanDelegate
+    ﹢ bodyMetric: BodyMetricDelegate
+    ﹢ workoutSession: WorkoutSessionDelegate
+    ﹢ workout_logs: WorkoutLogsDelegate
+    ﹢ planMilestoneReview: PlanMilestoneReviewDelegate
+}
+
+' --- 5. DTO & MODEL LAYER ---
+class ConductPlanMilestoneReviewDto <<DTO>> {
+    ﹢ milestoneTitle: string
+    ﹢ milestonePhase: string
+    ﹢ achievementScore: number
+    ﹢ status: string
+    ﹢ trainerNotes: string
+    ﹢ nextPhaseGoals?: string
+    ﹢ awardedBadges?: AwardedBadgeDto[]
+}
+
+class AwardedBadgeDto <<DTO>> {
+    ﹢ badgeId: string
+    ﹢ badgeName: string
+    ﹢ description: string
+    ﹢ iconUrl?: string
+    ﹢ awardedAt?: string
+}
+
+class PlanMilestoneOverviewResponseDto <<DTO>> {
+    ﹢ plan: PlanSummaryDto
+    ﹢ customer: CustomerSummaryDto
+    ﹢ baselineMetrics: InBodyMetricSnapshotDto
+    ﹢ currentMetrics: InBodyMetricSnapshotDto
+    ﹢ comparison: MetricComparisonDto
+    ﹢ suggestedAchievementScore: number
+    ﹢ pastReviews: PastMilestoneReviewDto[]
+    ﹢ availableMilestoneBadges: AwardedBadgeDto[]
+}
+
+class PlanMilestoneReview <<Entity>> {
+    ﹢ id: string
+    ﹢ planId: string
+    ﹢ customerId: string
+    ﹢ trainerId: string
+    ﹢ milestoneTitle: string
+    ﹢ milestonePhase: string
+    ﹢ achievementScore: number
+    ﹢ status: string
+    ﹢ baselineMetrics: Json
+    ﹢ currentMetrics: Json
+    ﹢ trainerNotes: string
+    ﹢ nextPhaseGoals: string
+    ﹢ awardedBadges: Json
+    ﹢ createdAt: Date
+    ﹢ updatedAt: Date
+}
+
+' Relationships & Associations
+ConductPlanMilestoneReviewDto *-- AwardedBadgeDto
+PlanMilestoneOverviewResponseDto *-- AwardedBadgeDto
+
+TrainerMilestones ..> WorkoutPlansController : invokes GET & POST /api/workout-plans/:id/milestones
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> PrismaService : queries & creates records
+PrismaService ..> PlanMilestoneReview : persists
+
+WorkoutPlansController ..> ConductPlanMilestoneReviewDto : validates
+WorkoutPlansController ..> PlanMilestoneOverviewResponseDto : returns
+WorkoutPlansService ..> ConductPlanMilestoneReviewDto : processes
+WorkoutPlansService ..> PlanMilestoneOverviewResponseDto : constructs
+
+@enduml

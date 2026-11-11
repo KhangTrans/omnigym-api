@@ -26,9 +26,9 @@ Normal Flow:
 
 1. Actor accesses the gym information page and selects the reviews tab.
 2. System receives the request to retrieve gym reviews with default pagination parameters.
-3. System queries `gym_reviews` to retrieve the total count and ratings of all records.
+3. System queries the gym reviews database to retrieve the total count and ratings of all records.
 4. System computes the aggregate rating average and calculates the distribution percentage for each star level from 1 to 5.
-5. System queries `gym_reviews` joining with `customers` and `accounts` to retrieve the latest review records.
+5. System queries gym reviews along with customer account profiles to retrieve the latest review records.
 6. System formats the review cards including member name, avatar, rating score, qualitative comment, staff response, and submission date.
 7. System displays the review summary metrics and chronological review cards to the Actor.
 
@@ -38,7 +38,7 @@ AF-1. Filter Reviews by Star Rating (Step 2): Actor selects a specific star rati
 
 Exceptions:
 
-EX-01. Database Connection Failure (Step 3): The database service is unreachable or encounters an execution error. System returns status `500 Internal Server Error` and displays a connection failure message on the interface.
+EX-01. Database Connection Failure (Step 3): The database service is unreachable or encounters an execution error. System returns an internal server error response and displays a connection failure message on the interface.
 
 Priority: Medium
 
@@ -48,8 +48,8 @@ Business Rules:
 
 Other Information:
 
-- Security: The review listing endpoint `GET /api/gym-info/reviews` is public and accessible without authentication headers.
-- Data Integrity: Reviews are dynamically fetched from `gym_reviews` and linked with member profiles via `cus_id`.
+- Security: The review listing endpoint is public and accessible without authentication headers.
+- Data Integrity: Reviews are dynamically fetched from gym reviews and linked with member profiles via customer identifier.
 
 Assumptions:
 

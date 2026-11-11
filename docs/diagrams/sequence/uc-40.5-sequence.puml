@@ -1,0 +1,85 @@
+@startuml uc_40_5_sequence
+title UC-40.5: Request Reschedule For Trainer
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "TrainerRescheduleModal" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "RequestRescheduleDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Submit Proposal"\n(RequestRescheduleDto)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/workout-plans/sessions/:id/trainer-reschedule-request\n(RequestRescheduleDto)
+activate Controller
+
+Controller -> DTO : 3. new RequestRescheduleDto(body)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Alert Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. trainerRequestRescheduleSession(sessionId, dto, userId)
+activate Service
+
+Service -> Repo : 7. findSessionAndTrainer(sessionId, userId)
+activate Repo
+Repo -> DB : 8. Execute SELECT Query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Session & Trainer Entity / Null
+deactivate Repo
+
+Service -> Service : 11. Validate 4h-12h Window,\nCustomer Availability & Check Conflicts
+activate Service
+deactivate Service
+
+alt Valid Reschedule Proposal
+    Service -> Repo : 12. updateSessionReschedule(sessionId, proposedStart, reason)
+    activate Repo
+    Repo -> DB : 13. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 14. Return Updated Session
+    deactivate DB
+    Repo --> Service : 15. Return Updated Entity
+    deactivate Repo
+
+    Service --> Controller : 16. Return RequestRescheduleResponseDto
+    deactivate Service
+    Controller --> Boundary : 17. Return 200 OK (RequestRescheduleResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 18. Close Modal, Refresh Calendar\n& Display Success Toast
+    deactivate Boundary
+    deactivate User
+
+else Outside 4h-12h Window, Outside Availability, or Conflict
+    Service --> Controller : 11.1. Throw BadRequestException / ConflictException
+    deactivate Service
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 400/409 Error
+    deactivate Controller
+
+    Boundary --> User : 11.1.2. Display Error Alert Notification
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

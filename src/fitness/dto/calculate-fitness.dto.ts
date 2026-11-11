@@ -25,9 +25,9 @@ export class CalculateFitnessDto {
     enum: ['male', 'female'],
     example: 'male',
   })
-  @IsNotEmpty({ message: 'Giới tính không được để trống.' })
+  @IsNotEmpty({ message: 'Gender cannot be empty.' })
   @IsIn(['male', 'female'], {
-    message: 'Giới tính phải là male hoặc female.',
+    message: 'Gender must be male or female.',
   })
   gender: GenderType;
 
@@ -37,11 +37,11 @@ export class CalculateFitnessDto {
     minimum: 10,
     maximum: 120,
   })
-  @IsNotEmpty({ message: 'Độ tuổi không được để trống.' })
+  @IsNotEmpty({ message: 'Age cannot be empty.' })
   @Type(() => Number)
-  @IsInt({ message: 'Độ tuổi phải là số nguyên.' })
-  @Min(10, { message: 'Độ tuổi tối thiểu là 10 tuổi.' })
-  @Max(120, { message: 'Độ tuổi tối đa là 120 tuổi.' })
+  @IsInt({ message: 'Age must be an integer.' })
+  @Min(10, { message: 'Minimum age is 10.' })
+  @Max(120, { message: 'Maximum age is 120.' })
   age: number;
 
   @ApiProperty({
@@ -50,11 +50,11 @@ export class CalculateFitnessDto {
     minimum: 50,
     maximum: 250,
   })
-  @IsNotEmpty({ message: 'Chiều cao không được để trống.' })
+  @IsNotEmpty({ message: 'Height cannot be empty.' })
   @Type(() => Number)
-  @IsNumber({}, { message: 'Chiều cao phải là số hợp lệ.' })
-  @Min(50, { message: 'Chiều cao tối thiểu là 50 cm.' })
-  @Max(250, { message: 'Chiều cao tối đa là 250 cm.' })
+  @IsNumber({}, { message: 'Height must be a valid number.' })
+  @Min(50, { message: 'Minimum height is 50 cm.' })
+  @Max(250, { message: 'Maximum height is 250 cm.' })
   heightCm: number;
 
   @ApiProperty({
@@ -63,11 +63,11 @@ export class CalculateFitnessDto {
     minimum: 20,
     maximum: 300,
   })
-  @IsNotEmpty({ message: 'Cân nặng không được để trống.' })
+  @IsNotEmpty({ message: 'Weight cannot be empty.' })
   @Type(() => Number)
-  @IsNumber({}, { message: 'Cân nặng phải là số hợp lệ.' })
-  @Min(20, { message: 'Cân nặng tối thiểu là 20 kg.' })
-  @Max(300, { message: 'Cân nặng tối đa là 300 kg.' })
+  @IsNumber({}, { message: 'Weight must be a valid number.' })
+  @Min(20, { message: 'Minimum weight is 20 kg.' })
+  @Max(300, { message: 'Maximum weight is 300 kg.' })
   weightKg: number;
 
   @ApiProperty({
@@ -82,7 +82,7 @@ export class CalculateFitnessDto {
     ],
     example: 'moderately_active',
   })
-  @IsNotEmpty({ message: 'Mức độ vận động không được để trống.' })
+  @IsNotEmpty({ message: 'Activity level cannot be empty.' })
   @IsIn(
     [
       'sedentary',
@@ -92,7 +92,7 @@ export class CalculateFitnessDto {
       'extra_active',
     ],
     {
-      message: 'Mức độ vận động không hợp lệ.',
+      message: 'Invalid activity level.',
     },
   )
   activityLevel: ActivityLevelType;
@@ -105,6 +105,6 @@ export class CalculateFitnessDto {
   })
   @IsOptional()
   @Transform(({ value }) => value === true || value === 'true')
-  @IsBoolean({ message: 'Tùy chọn lưu hồ sơ phải là kiểu boolean.' })
+  @IsBoolean({ message: 'Profile save option must be a boolean.' })
   saveToProfile?: boolean = false;
 }

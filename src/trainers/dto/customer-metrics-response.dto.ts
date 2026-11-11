@@ -34,8 +34,11 @@ export class CustomerProfileDto {
   @ApiPropertyOptional({ example: '2026-09-24T10:30:00.000Z', nullable: true })
   lastSession: string | null;
 
-  @ApiPropertyOptional({ description: 'Dữ liệu khảo sát thể trạng ban đầu nếu có' })
+  @ApiPropertyOptional({
+    description: 'Dữ liệu khảo sát thể trạng ban đầu nếu có',
+  })
   assessment?: any;
+
 }
 
 export class MetricSummaryDto {
@@ -47,6 +50,12 @@ export class MetricSummaryDto {
 
   @ApiProperty({ example: -4.8 })
   trend: number;
+
+  @ApiPropertyOptional({ example: 170.0, nullable: true })
+  height?: number | null;
+
+  @ApiPropertyOptional({ example: 21.5, nullable: true })
+  bmi?: number | null;
 
   @ApiPropertyOptional({ example: 26.1, nullable: true })
   bodyFat: number | null;
@@ -70,6 +79,12 @@ export class MetricHistoryItemDto {
 
   @ApiProperty({ example: 63.2 })
   weight: number;
+
+  @ApiPropertyOptional({ example: 170.0, nullable: true })
+  height?: number | null;
+
+  @ApiPropertyOptional({ example: 21.5, nullable: true })
+  bmi?: number | null;
 
   @ApiPropertyOptional({ example: 29.5, nullable: true })
   bodyFat?: number | null;

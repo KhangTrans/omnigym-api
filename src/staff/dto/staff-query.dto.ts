@@ -1,9 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { account_status_enum } from '@prisma/client';
+import { IsOptional, IsString } from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
-export class StaffQueryDto {
+export class StaffQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({
     description:
       'Từ khóa tìm kiếm theo mã nhân viên, họ tên, email hoặc số điện thoại',
@@ -21,29 +20,6 @@ export class StaffQueryDto {
   @IsOptional()
   @IsString()
   status?: string;
-
-  @ApiPropertyOptional({
-    description: 'Trang hiện tại (phân trang)',
-    default: 1,
-    example: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page?: number = 1;
-
-  @ApiPropertyOptional({
-    description: 'Số lượng nhân viên trên một trang (tối đa 50)',
-    default: 10,
-    example: 10,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit?: number = 10;
 
   @ApiPropertyOptional({
     description: 'Trường sắp xếp (createdAt, fullName, staffCode)',

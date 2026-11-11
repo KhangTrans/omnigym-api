@@ -1,0 +1,78 @@
+@startuml Customer_Screen_Flow
+title Sơ đồ Luồng Màn hình - Hội viên (Customer)
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ranksep 40
+skinparam nodesep 30
+skinparam arrowThickness 1.3
+skinparam arrowColor #334155
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    BorderThickness 1.5
+    FontColor #0F172A
+}
+
+rectangle "Đăng nhập" as Login
+rectangle "Trang chủ" as Home
+rectangle "Bảng giá Gói tập & Dịch vụ" as PackageList
+rectangle "Chi tiết Quyền lợi Gói tập" as PackageDetail
+rectangle "Thanh toán Đơn hàng Online" as Checkout
+rectangle "Xác nhận Thanh toán Thành công" as PaySuccess
+rectangle "Hủy Giao dịch Thanh toán" as PayCancel
+rectangle "Gói đã mua & Lịch sử Giao dịch" as MyPackages
+rectangle "Kế hoạch Luyện tập Cá nhân" as MyWorkout
+rectangle "Danh sách Huấn luyện viên" as TrainerList
+rectangle "Hồ sơ Huấn luyện viên" as TrainerDetail
+rectangle "Trò chuyện Trực tiếp" as ChatPT
+rectangle "Trợ lý Thể hình OmniAI" as AiAssistant
+rectangle "Khảo sát Thể trạng Ban đầu" as HealthSurvey
+rectangle "Theo dõi Số đo & InBody" as InBody
+rectangle "Công cụ Tính Chỉ số Thể lực" as Calculator
+rectangle "Cẩm nang Kiến thức Thể hình" as Blog
+rectangle "Chi tiết Bài viết Kiến thức" as BlogDetail
+rectangle "Thẻ Hội viên & Mã QR Điểm danh" as QRModal
+rectangle "Lịch sử Điểm danh Ra Vào" as CheckInHistory
+rectangle "Quản lý Hồ sơ & Thẻ thành viên" as MyProfile
+rectangle "Đổi mật khẩu" as ChangePassword
+rectangle "Khai báo Khung giờ Rảnh" as FreeTime
+rectangle "Thông tin Phòng tập & Tiện ích" as GymInfo
+rectangle "Đăng ký Ứng tuyển" as TrainerApply
+
+Login --> Home : [Role: Customer] Điều hướng về Trang chủ
+
+Home --> PackageList : Click "Gói tập" menu
+PackageList --> PackageDetail : Click chọn thẻ gói tập
+PackageDetail --> Checkout : Click "Thanh toán ngay" button
+Checkout --> PaySuccess : Quét VietQR PayOS thành công
+Checkout --> PayCancel : Click "Hủy thanh toán" button
+PaySuccess --> MyPackages : Click "Xem gói đã mua" button
+Home --> MyPackages : Click "Gói của tôi" menu
+
+Home --> MyWorkout : Click "Luyện tập" menu
+MyWorkout --> ChatPT : Click "Nhắn tin PT" icon
+Home --> TrainerList : Click "Huấn luyện viên" menu
+TrainerList --> TrainerDetail : Click chọn thẻ HLV
+TrainerDetail --> PackageList : Click chọn gói PT của HLV
+Home --> AiAssistant : Click "Trợ lý AI" button
+
+Home --> QRModal : Click "Mã QR Check-in" button
+QRModal --> CheckInHistory : Click "Lịch sử ra vào" link
+
+Home --> HealthSurvey : Click "Khảo sát thể trạng" banner
+HealthSurvey --> InBody : Click "Theo dõi InBody" widget
+Home --> Calculator : Click "Tính BMI / BMR" button
+
+Home --> Blog : Click "Kiến thức" menu
+Blog --> BlogDetail : Click chọn bài viết
+
+Home --> MyProfile : Click "Hồ sơ cá nhân" menu
+MyProfile --> ChangePassword : Click "Đổi mật khẩu" tab
+MyProfile --> FreeTime : Click "Cài đặt giờ rảnh" tab
+Home --> GymInfo : Click "Phòng tập" menu
+Home --> TrainerApply : Click "Ứng tuyển HLV" button
+
+@enduml

@@ -1,0 +1,93 @@
+@startuml
+title UC-51.2: Create Blog
+
+skinparam defaultFontColor #000000
+
+actor "Staff / Manager" as User
+participant "BlogCreatePage" as Boundary
+participant "BlogsController" as Controller
+participant "CreateBlogDto" as DTO
+participant "BlogsService" as Service
+participant ":BlogRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Fill Article Information & Click "Save"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
+
+Boundary -> Controller : 3. POST /api/blogs
+activate Controller
+
+Controller -> DTO : 4. new CreateBlogDto(data)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. createBlog(CreateBlogDto, user)
+activate Service
+
+Service -> Service : 8. determineBlogStatus & sanitizeContent
+activate Service
+deactivate Service
+
+Service -> Repo : 9. findBySlug(slug)
+activate Repo
+
+Repo -> DB : 10. Execute SELECT Query (blogs)
+activate DB
+
+DB --> Repo : 11. Return Result
+deactivate DB
+
+Repo --> Service : 12. Return Existing Blog / Null
+deactivate Repo
+
+Service -> Repo : 13. createBlog(blogData)
+activate Repo
+
+Repo -> DB : 14. Execute INSERT Query (blogs)
+activate DB
+
+DB --> Repo : 15. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 15.1. Return Created Blog Record
+    deactivate Repo
+    Service --> Controller : 15.1.1. Return BlogResponseDto
+    deactivate Service
+    Controller --> Boundary : 15.1.2. Return 201 Created
+    deactivate Controller
+    Boundary --> User : 15.1.3. Display Success Toast & Redirect
+    deactivate Boundary
+    deactivate User
+
+else Execute Failed
+    Repo --> Service : 15.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 15.2.1. Throw BadRequestException
+    deactivate Service
+    Controller --> Boundary : 15.2.2. Return 400 Bad Request
+    deactivate Controller
+    Boundary --> User : 15.2.3. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
+@enduml

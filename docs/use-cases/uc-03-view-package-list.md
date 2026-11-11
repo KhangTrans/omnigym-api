@@ -45,7 +45,11 @@ High
 **Frequency of Use:**  
 High (Daily)
 
-**Business Rules:**
+**Business Rules:**  
+BR-001, BR-085
+
+- **BR-001 (General Access):** Khách vãng lai có quyền xem công khai thông tin phòng gym, giờ mở cửa, tiện ích, danh mục gói tập và thông tin liên hệ mà không cần đăng nhập (System must allow public read-only access to gym facility information, packages, amenities, and contact details without authentication).
+- **BR-085 (Pricing Standards & Minimum Floor):** Bảng giá gói tập niêm yết công khai phải tuân thủ chuẩn mực giá sàn và quy định của phòng gym (Package pricing displayed to the public must comply with system minimum price floors and gym pricing standards).
 
 **Other Information:**  
 - Security: Publicly accessible pricing catalog requiring no data encryption beyond standard HTTPS transport.

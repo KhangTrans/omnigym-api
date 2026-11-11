@@ -1,0 +1,81 @@
+@startuml uc_52_3_sequence
+title UC-52.3: Reply Gym Reviews (Staff)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Staff" as User
+participant "AdminBlogReviewsPage" as Boundary
+participant "GymInfoController" as Controller
+participant "ReplyGymReviewDto" as DTO
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Send Response"\n(ReplyGymReviewDto)
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/gym-info/reviews/staff/:id/reply\n(ReplyGymReviewDto)
+activate Controller
+
+Controller -> DTO : 3. new ReplyGymReviewDto(body)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Toast Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. replyGymReview(id, dto, staffAccountId)
+activate Service
+
+Service -> Repo : 7. findUnique(id)
+activate Repo
+Repo -> DB : 8. Execute SELECT Query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+Repo --> Service : 10. Return Review Entity / Null
+deactivate Repo
+
+alt Review Record Exists
+    Service -> Repo : 11. update(id, replyComment, staffAccountId)
+    activate Repo
+    Repo -> DB : 12. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 13. Return Updated Record
+    deactivate DB
+    Repo --> Service : 14. Return Updated Entity
+    deactivate Repo
+
+    Service --> Controller : 15. Return ReplyGymReviewResponseDto
+    deactivate Service
+    Controller --> Boundary : 16. Return 200 OK (ReplyGymReviewResponseDto)
+    deactivate Controller
+
+    Boundary --> User : 17. Close Modal, Update Review Status\n& Display Success Toast
+    deactivate Boundary
+    deactivate User
+
+else Review Record Not Found
+    Service --> Controller : 10.1. Throw NotFoundException (Uncaught)
+    deactivate Service
+    Controller --> Boundary : 10.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    deactivate Controller
+
+    Boundary --> User : 10.1.2. Display Error Toast Notification
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

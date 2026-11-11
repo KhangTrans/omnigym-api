@@ -8,7 +8,7 @@ import {
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../auth/enums/role.enum';
-import { CHECK_IN_COOLDOWN_SECONDS, IS_QR_STATIC } from './check-in.constants';
+import { IS_QR_STATIC } from './check-in.constants';
 import {
   CheckInCooldownDto,
   DynamicQrResponseDto,
@@ -17,7 +17,6 @@ import { VerifyCheckInDto } from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
   CheckInHistoryListResponseDto,
-  CheckInLogItemDto,
   CheckInStatusResponseDto,
 } from './dto/check-in-history-response.dto';
 import { CheckInHistoryQueryDto } from './dto/check-in-history-query.dto';
@@ -26,6 +25,12 @@ import {
   CheckInTimeRangePreset,
 } from './dto/check-in-statistics-query.dto';
 import { CheckInStatisticsResponseDto } from './dto/check-in-statistics-response.dto';
+import {
+  getStartOfDay,
+  getMondayOfWeek,
+  calculateRemainingDays,
+} from '../common/utils/date.util';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 
 @Injectable()
 export class CheckInService {
@@ -69,12 +74,14 @@ export class CheckInService {
     });
 
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin hội viên (EX-01)');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
       throw new ForbiddenException(
-        'Tài khoản hội viên đang bị tạm khóa hoặc chưa kích hoạt, không thể lấy mã check-in.',
+        'Member account is locked or inactive, cannot generate check-in pass.',
       );
     }
 
@@ -97,12 +104,7 @@ export class CheckInService {
     };
 
     if (currentPkg) {
-      const today = new Date();
-      const end = new Date(currentPkg.end_date);
-      const remainingDays = Math.max(
-        0,
-        Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
-      );
+      const remainingDays = calculateRemainingDays(currentPkg.end_date);
       packageInfo = {
         hasActivePackage: true,
         packageName:
@@ -162,8 +164,7 @@ export class CheckInService {
    * Tính toán điều kiện check-in trong ngày (mỗi tài khoản chỉ được check-in 1 lần mỗi ngày)
    */
   async calculateCooldown(customerId: string): Promise<CheckInCooldownDto> {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = getStartOfDay();
 
     const todayCheckIn = await this.prisma.checkInLog.findFirst({
       where: {
@@ -189,7 +190,7 @@ export class CheckInService {
         todayCheckedIn: true,
         remainingSeconds: 0,
         lastCheckInTime: todayCheckIn.checkInTime.toISOString(),
-        message: `Hội viên đã điểm danh hôm nay lúc ${timeStr}. Mỗi tài khoản chỉ được phép check-in 1 lần mỗi ngày.`,
+        message: `Member already checked in today at ${timeStr}. Limit: 1 check-in per day.`,
       };
     }
 
@@ -210,7 +211,7 @@ export class CheckInService {
       lastCheckInTime: lastCheckIn
         ? lastCheckIn.checkInTime.toISOString()
         : null,
-      message: 'Sẵn sàng check-in tại cổng hoặc quầy lễ tân (1 lượt/ngày)',
+      message: 'Ready for check-in at gate or front desk (1 check-in per day)',
     };
   }
 
@@ -226,7 +227,7 @@ export class CheckInService {
     const rawCode = (qrPayload || '').trim();
 
     if (!rawCode) {
-      throw new BadRequestException('Mã QR không được để trống.');
+      throw new BadRequestException('QR code payload cannot be empty.');
     }
 
     // Trích xuất mã khách hàng (hỗ trợ cả mã thuần CUS-... hoặc tiền tố OGQR cũ)
@@ -282,14 +283,18 @@ export class CheckInService {
     });
 
     if (!customer) {
+      const displayCode =
+        extractedCode.length > 20
+          ? `${extractedCode.slice(0, 16)}...`
+          : extractedCode;
       throw new NotFoundException(
-        `Không tìm thấy hội viên với mã hoặc SĐT "${extractedCode}" trong hệ thống (EX-01).`,
+        `Member not found with code or phone "${displayCode}" in the system.`,
       );
     }
 
     if (customer.accounts?.status !== 'ACTIVE') {
       throw new ForbiddenException(
-        'Tài khoản hội viên hiện đang bị khóa hoặc ngưng sử dụng dịch vụ.',
+        'Member account is currently suspended or deactivated.',
       );
     }
 
@@ -310,7 +315,7 @@ export class CheckInService {
       if (pendingOrExpiredPkg) {
         if (pendingOrExpiredPkg.status === 'PENDING') {
           throw new BadRequestException(
-            `Cổng không mở: Gói tập (${pendingOrExpiredPkg.packages?.name}) của hội viên đang ở trạng thái CHỜ THANH TOÁN (PENDING). Vui lòng hoàn tất thanh toán trước khi vào tập.`,
+            `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) is currently pending payment. Please complete payment before entering.`,
           );
         }
         if (
@@ -318,20 +323,20 @@ export class CheckInService {
           pendingOrExpiredPkg.status === 'EXPIRED'
         ) {
           throw new BadRequestException(
-            `Cổng không mở: Gói tập (${pendingOrExpiredPkg.packages?.name}) đã hết hạn. Vui lòng gia hạn gói để tiếp tục vào tập.`,
+            `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) has expired. Please renew the package to continue.`,
           );
         }
       }
 
       throw new BadRequestException(
-        'Cổng không mở: Hội viên chưa sở hữu gói tập nào còn hiệu lực. Vui lòng đăng ký gói thành viên hoặc gói PT để vào phòng tập.',
+        'Gate locked: Member has no active gym or training package. Please purchase an active membership or PT package.',
       );
     }
 
     // Khóa tránh quét đúp đồng thời trong cùng tiến trình
     if (this.activeProcessingLocks.has(customer.id)) {
       throw new BadRequestException(
-        'Yêu cầu check-in đang được xử lý, vui lòng không quét liên tục.',
+        'Check-in request is currently being processed. Please do not scan repeatedly.',
       );
     }
     this.activeProcessingLocks.add(customer.id);
@@ -355,15 +360,15 @@ export class CheckInService {
       if (existingTodayCheckIn) {
         const timeStr = new Date(
           existingTodayCheckIn.checkInTime,
-        ).toLocaleTimeString('vi-VN', {
+        ).toLocaleTimeString('en-US', {
           hour: '2-digit',
           minute: '2-digit',
         });
         this.logger.warn(
-          `Khách hàng ${customer.customerCode} đã điểm danh hôm nay lúc ${timeStr}. Từ chối check-in lần 2.`,
+          `Member ${customer.customerCode} already checked in today at ${timeStr}. Denying duplicate check-in.`,
         );
         throw new BadRequestException(
-          `Hội viên đã điểm danh vào phòng tập hôm nay lúc ${timeStr}. Mỗi tài khoản chỉ được phép check-in 1 lần mỗi ngày.`,
+          `Member already checked in today at ${timeStr}. Limit: 1 check-in per day.`,
         );
       }
 
@@ -441,8 +446,7 @@ export class CheckInService {
    * Lấy danh sách điểm danh hôm nay cho nhân viên quầy / quản lý (UC-23)
    */
   async getTodayLogs(limit: number = 50) {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = getStartOfDay();
 
     const [totalToday, logs] = await Promise.all([
       this.prisma.checkInLog.count({
@@ -528,8 +532,7 @@ export class CheckInService {
   ): Promise<CheckInStatusResponseDto> {
     const cooldown = await this.calculateCooldown(customerId);
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const startOfDay = getStartOfDay();
 
     const todayCount = await this.prisma.checkInLog.count({
       where: {
@@ -556,9 +559,7 @@ export class CheckInService {
     userOrId: any,
     query?: CheckInHistoryQueryDto,
   ): Promise<CheckInHistoryListResponseDto> {
-    const page = query?.page && query.page > 0 ? Number(query.page) : 1;
-    const limit = query?.limit && query.limit > 0 ? Number(query.limit) : 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query);
 
     // Xác định khách hàng mục tiêu cần tra cứu
     let targetCustomerId: string | null = null;
@@ -588,7 +589,7 @@ export class CheckInService {
             targetCustomerId = foundCustomer.id;
           } else {
             throw new NotFoundException(
-              `Không tìm thấy hội viên với mã hoặc SĐT "${query.customerCode}".`,
+              `Member not found with code or phone "${query.customerCode}".`,
             );
           }
         }
@@ -605,12 +606,12 @@ export class CheckInService {
       const end = new Date(query.endDate);
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         throw new BadRequestException(
-          'Định dạng ngày không hợp lệ. Vui lòng sử dụng định dạng YYYY-MM-DD.',
+          'Invalid date format. Please use YYYY-MM-DD format.',
         );
       }
       if (start > end) {
         throw new BadRequestException(
-          'Ngày bắt đầu không được lớn hơn ngày kết thúc (startDate must be <= endDate).',
+          'Start date cannot be after end date (startDate must be <= endDate).',
         );
       }
     }
@@ -646,11 +647,7 @@ export class CheckInService {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     // Bắt đầu tuần hiện tại (Thứ 2)
-    const currentDay = now.getDay();
-    const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
-    const startOfWeek = new Date(now);
-    startOfWeek.setDate(now.getDate() + diffToMonday);
-    startOfWeek.setHours(0, 0, 0, 0);
+    const startOfWeek = getMondayOfWeek(now);
 
     const successWhere: any = {
       status: 'SUCCESS',
@@ -781,15 +778,7 @@ export class CheckInService {
         );
       }
       startDateTime = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
-      endDateTime = new Date(
-        parts[0],
-        parts[1] - 1,
-        parts[2],
-        23,
-        59,
-        59,
-        999,
-      );
+      endDateTime = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999);
     } else if (preset === CheckInTimeRangePreset.CUSTOM) {
       if (!query.startDate || !query.endDate) {
         throw new BadRequestException(
@@ -873,7 +862,15 @@ export class CheckInService {
         999,
       );
     } else if (preset === CheckInTimeRangePreset.THIS_MONTH) {
-      startDateTime = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      startDateTime = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        1,
+        0,
+        0,
+        0,
+        0,
+      );
       endDateTime = new Date(
         now.getFullYear(),
         now.getMonth(),
@@ -1141,7 +1138,8 @@ export class CheckInService {
         log.checkOutTime.getTime() > log.checkInTime.getTime()
       ) {
         const diffMinutes = Math.round(
-          (log.checkOutTime.getTime() - log.checkInTime.getTime()) / (1000 * 60),
+          (log.checkOutTime.getTime() - log.checkInTime.getTime()) /
+            (1000 * 60),
         );
         if (diffMinutes > 0 && diffMinutes < 1440) {
           totalDurationMinutes += diffMinutes;
@@ -1206,7 +1204,9 @@ export class CheckInService {
         methodName: 'Mã QR Động',
         count: qrCount,
         percentage:
-          totalCheckIns > 0 ? Math.round((qrCount / totalCheckIns) * 1000) / 10 : 0,
+          totalCheckIns > 0
+            ? Math.round((qrCount / totalCheckIns) * 1000) / 10
+            : 0,
       },
       {
         method: 'MANUAL',
@@ -1243,7 +1243,7 @@ export class CheckInService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất thống kê lưu lượng check-in thành công',
+      message: 'Check-in traffic statistics retrieved successfully',
       data: {
         summary: {
           totalCheckIns,

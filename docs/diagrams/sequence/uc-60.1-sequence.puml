@@ -5,7 +5,7 @@ skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
-actor "Admin / Staff" as User
+actor "Admin" as User
 participant "AdminCustomersPage" as Boundary
 participant "CustomersController" as Controller
 participant "CustomerQueryDto" as DTO
@@ -13,50 +13,60 @@ participant "CustomersService" as Service
 participant ":CustomerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Open Customer Management Page & Apply Filters
+User -> Boundary : 1. Open Customer Management Page & Filter
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/customers (CustomerQueryDto)
+Boundary -> Controller : 2. GET /api/customers (query)
 activate Controller
 
-Controller -> DTO : 3. new CustomerQueryDto(params)
+Controller -> DTO : 3. new CustomerQueryDto(query)
 activate DTO
-DTO -> DTO : 4. validate()
-activate DTO
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-opt Invalid DTO
-    DTO --> Controller : 4.1. Return Validation Errors
-    Controller --> Boundary : 4.2. Return 400 Bad Request
-    Boundary --> User : 4.3. Display Validation Errors
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return Error Response (400)
+    Boundary --> User : 5.3. Show Validation Error Message
 end
-
-DTO --> Controller : 5. Return Validated DTO
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 6. getCustomerList(CustomerQueryDto)
+Controller -> Service : 7. getCustomerList(dto)
 activate Service
 
-Service -> Repo : 7. findManyCustomers(query)
+Service -> Repo : 8. findManyCustomers(where, skip, take)
 activate Repo
-Repo -> DB : 8. Execute SELECT (Customers, Accounts)
+Repo -> DB : 9. Execute SELECT FROM customers
 activate DB
-DB --> Repo : 9. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 10. Return Customers Data & KPI Summary
+Repo --> Service : 11. Return Customers Records
 deactivate Repo
 
-Service -> Service : 11. Mask Sensitive Data & Format DTO
+Service -> Repo : 12. countCustomers(where)
+activate Repo
+Repo -> DB : 13. Execute COUNT(*) FROM customers
+activate DB
+DB --> Repo : 14. Return Total Count
+deactivate DB
+Repo --> Service : 15. Return Total Count
+deactivate Repo
+
+Service -> Service : 16. Aggregate KPI Summary & Map Response
 activate Service
 deactivate Service
 
-Service --> Controller : 12. Return CustomerListResponseDto
+Service --> Controller : 17. Return CustomerListResponseDto
 deactivate Service
-Controller --> Boundary : 13. Return 200 OK
+Controller --> Boundary : 18. Return 200 OK (CustomerListResponseDto)
 deactivate Controller
 
-Boundary --> User : 8. Render Customer Data Table & KPI Stats Cards
+Boundary --> User : 19. Render Customer Table & Summary KPI Cards
 deactivate Boundary
 deactivate User
+
 @enduml

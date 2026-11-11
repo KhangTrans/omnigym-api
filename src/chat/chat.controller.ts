@@ -39,13 +39,13 @@ export class ChatController {
   @Get('conversations')
   @Roles('CUSTOMER', 'TRAINER')
   @ApiOperation({
-    summary: 'Lấy danh sách các cuộc trò chuyện của người dùng hiện tại',
+    summary: 'Get conversation list for current user',
     description:
-      'Trả về danh sách đối tác chat (Khách hàng hoặc Huấn luyện viên), nội dung tin nhắn cuối cùng (đã giải mã theo BR-058), và số tin nhắn chưa đọc.',
+      'Returns list of chat partners (Customer or Trainer), last message content (decrypted per BR-058), unread count, and package eligibility status (BR-114, BR-115).',
   })
   @ApiResponse({
     status: 200,
-    description: 'Danh sách cuộc hội thoại thành công',
+    description: 'Conversation list retrieved successfully',
   })
   async getConversations(@CurrentUser() user: JwtPayload) {
     return this.chatService.getConversations(user.sub, user.role);
@@ -54,13 +54,13 @@ export class ChatController {
   @Get('unread-count')
   @Roles('CUSTOMER', 'TRAINER')
   @ApiOperation({
-    summary: 'Lấy tổng số tin nhắn chưa đọc của người dùng hiện tại',
+    summary: 'Get total unread message count for current user',
     description:
-      'Trả về tổng số tin nhắn chưa đọc mà đối phương gửi tới người dùng hiện tại.',
+      'Returns total number of unread messages sent to the current user.',
   })
   @ApiResponse({
     status: 200,
-    description: 'Tổng số tin nhắn chưa đọc thành công',
+    description: 'Total unread message count retrieved successfully',
   })
   async getUnreadCount(@CurrentUser() user: JwtPayload) {
     return this.chatService.getUnreadCount(user.sub, user.role);
@@ -69,13 +69,13 @@ export class ChatController {
   @Get('messages/:partnerId')
   @Roles('CUSTOMER', 'TRAINER')
   @ApiOperation({
-    summary: 'Lấy lịch sử tin nhắn với một đối tác cụ thể',
+    summary: 'Get message history with a specific partner',
     description:
-      'Lấy tin nhắn giữa người dùng hiện tại và partnerId. Tự động giải mã nội dung (BR-058) và cập nhật trạng thái đã xem (is_read = true).',
+      'Retrieves messages between current user and partnerId. Automatically decrypts content (BR-058) and marks incoming messages as read (isRead = true).',
   })
   @ApiResponse({
     status: 200,
-    description: 'Chi tiết cuộc trò chuyện và danh sách tin nhắn',
+    description: 'Conversation details and message list',
   })
   async getMessages(
     @CurrentUser() user: JwtPayload,
@@ -86,20 +86,20 @@ export class ChatController {
       user.sub,
       user.role,
       partnerId,
-      limit ? Number(limit) : 50,
+      limit ? Number(limit) : 100,
     );
   }
 
   @Post('send')
   @Roles('CUSTOMER', 'TRAINER')
   @ApiOperation({
-    summary: 'Gửi tin nhắn mới',
+    summary: 'Send a new message',
     description:
-      'Gửi tin nhắn văn bản và/hoặc đường dẫn tệp đính kèm. Dữ liệu văn bản được mã hóa tự động bằng AES-256 trước khi lưu trữ vào CSDL (BR-058).',
+      'Send a text message and/or attachment URL. Text data is automatically encrypted with AES-256 before storage (BR-058). Checks PT package eligibility (BR-114, BR-115).',
   })
   @ApiResponse({
     status: 201,
-    description: 'Gửi tin nhắn thành công',
+    description: 'Message sent successfully',
   })
   async sendMessage(
     @CurrentUser() user: JwtPayload,
@@ -116,11 +116,11 @@ export class ChatController {
   @Patch('mark-read/:partnerId')
   @Roles('CUSTOMER', 'TRAINER')
   @ApiOperation({
-    summary: 'Đánh dấu tất cả tin nhắn từ đối tác là đã đọc',
+    summary: 'Mark all messages from partner as read',
   })
   @ApiResponse({
     status: 200,
-    description: 'Đánh dấu thành công',
+    description: 'Marked messages as read successfully',
   })
   async markAsRead(
     @CurrentUser() user: JwtPayload,
@@ -132,11 +132,11 @@ export class ChatController {
   @Post('upload-attachment')
   @Roles('CUSTOMER', 'TRAINER')
   @ApiOperation({
-    summary: 'Tải tệp đính kèm / hình ảnh lên Cloudinary phục vụ gửi chat',
+    summary: 'Upload chat attachment/image to Cloudinary',
   })
   @ApiResponse({
     status: 201,
-    description: 'Tải tệp lên thành công, trả về secure URL',
+    description: 'File uploaded successfully, returns secure URL',
   })
   async uploadAttachment(@Body() dto: UploadAttachmentDto) {
     return this.chatService.uploadAttachment(dto.fileData, dto.folder);

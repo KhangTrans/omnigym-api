@@ -1,7 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainerAiPlanService } from './trainer-ai-plan.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { WorkoutGoalEnum } from './dto/suggest-plan-ai.dto';
 import { plan_status_enum } from '@prisma/client';
@@ -132,7 +136,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       expect(result.suggestedPlan.daysPerWeek).toBe(4);
       expect(result.suggestedPlan.isAiGenerated).toBe(true);
       expect(result.suggestedPlan.schedule.length).toBe(4);
-      expect(result.aiInsights.strategy).toContain('Tối ưu hóa đốt mỡ thâm hụt calo');
+      expect(result.aiInsights.strategy).toMatch(/fat oxidation|calorie deficit|Tối ưu hóa đốt mỡ/i);
       expect(result.suggestedPlan.schedule[0].exercises[0].videoUrl).toBe(
         'https://res.cloudinary.com/omnigym/video/upload/bench_press.mp4',
       );
@@ -153,7 +157,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
 
       // Kiểm tra trong safety cautions có cảnh báo khớp gối
       const hasKneeWarning = result.aiInsights.safetyCautions.some((c) =>
-        c.includes('khớp gối'),
+        c.toLowerCase().includes('knee') || c.includes('khớp gối'),
       );
       expect(hasKneeWarning).toBe(true);
 
@@ -165,7 +169,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       const legExercise = legDay?.exercises.find((ex) =>
         ex.muscleGroup.includes('Chân'),
       );
-      expect(legExercise?.notes).toContain('⚠️ Điều chỉnh: Giảm tạ an toàn do tiền sử khớp gối');
+      expect(legExercise?.notes).toMatch(/Safe load reduction due to knee|Giảm tạ an toàn do tiền sử khớp gối/);
     });
 
     it('Scenario 3: Nên ném ra NotFoundException nếu không tìm thấy học viên', async () => {
@@ -176,6 +180,87 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
           goal: WorkoutGoalEnum.FAT_LOSS,
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('Scenario 3.1: Nên ném ra BadRequestException nếu học viên chưa có số đo và HLV không nhập chiều cao/cân nặng', async () => {
+      const customerWithoutMetrics = {
+        ...mockCustomerData,
+        bodyMetrics: [],
+        health_notes: null,
+      };
+      mockPrismaService.customer.findUnique.mockResolvedValue(customerWithoutMetrics);
+
+      await expect(
+        service.suggestPlanAi(mockTrainerId, mockCustomerId, {
+          goal: WorkoutGoalEnum.FAT_LOSS,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Scenario 3.2: Nên tạo giáo án thành công khi học viên chưa có InBody nhưng HLV tự nhập chiều cao và cân nặng trong DTO', async () => {
+      const customerWithoutMetrics = {
+        ...mockCustomerData,
+        bodyMetrics: [],
+        health_notes: null,
+      };
+      mockPrismaService.customer.findUnique.mockResolvedValue(customerWithoutMetrics);
+      mockPrismaService.exercise.findMany.mockResolvedValue(mockExercises);
+
+      const result = await service.suggestPlanAi(mockTrainerId, mockCustomerId, {
+        goal: WorkoutGoalEnum.FAT_LOSS,
+        durationWeeks: 4,
+        daysPerWeek: 3,
+        weightKg: 85,
+        heightCm: 180,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.customerSummary.weightKg).toBe(85);
+      expect(result.customerSummary.heightCm).toBe(180);
+      expect(result.customerSummary.bmi).toBe(26.2); // 85 / (1.8^2) = 26.23
+    });
+
+    it('Scenario 5: Khi học viên có gói PT với 3 buổi trong 2 tuần và rảnh 4 buổi/tuần, daysPerWeek tự động điều chỉnh về 2 buổi/tuần', async () => {
+      const customerWithPtPackage = {
+        ...mockCustomerData,
+        customerAvailabilities: [
+          { cavail_id: 'a1', dayOfWeek: 2, startTime: new Date('1970-01-01T08:00:00Z'), endTime: new Date('1970-01-01T09:00:00Z') },
+          { cavail_id: 'a2', dayOfWeek: 3, startTime: new Date('1970-01-01T08:00:00Z'), endTime: new Date('1970-01-01T09:00:00Z') },
+          { cavail_id: 'a3', dayOfWeek: 5, startTime: new Date('1970-01-01T08:00:00Z'), endTime: new Date('1970-01-01T09:00:00Z') },
+          { cavail_id: 'a4', dayOfWeek: 6, startTime: new Date('1970-01-01T08:00:00Z'), endTime: new Date('1970-01-01T09:00:00Z') },
+        ],
+        customer_packages: [
+          {
+            cpkg_id: 'cpkg-pt-3',
+            status: 'ACTIVE',
+            total_sessions: 3,
+            remaining_sessions: 3,
+            start_date: new Date('2026-11-01'),
+            end_date: new Date('2026-11-15'),
+            packages: {
+              name: 'Gói PT Thử Nghiệm 3 Buổi (2 Tuần)',
+              type: 'PT',
+              durationDays: 14,
+            },
+          },
+        ],
+      };
+
+      mockPrismaService.customer.findUnique.mockResolvedValue(customerWithPtPackage);
+      mockPrismaService.exercise.findMany.mockResolvedValue(mockExercises);
+
+      // Không truyền daysPerWeek để kiểm tra thuật toán tự tính
+      const result = await service.suggestPlanAi(mockTrainerId, mockCustomerId, {
+        goal: WorkoutGoalEnum.FAT_LOSS,
+        durationWeeks: 2,
+      });
+
+      expect(result.success).toBe(true);
+      // Gói 3 buổi trong 2 tuần -> ceil(3 / 2) = 2 buổi/tuần, mặc dù học viên rảnh 4 buổi
+      expect(result.suggestedPlan.daysPerWeek).toBe(2);
+      expect(result.suggestedPlan.durationWeeks).toBe(2);
+      expect(result.suggestedPlan.schedule.length).toBe(2);
+      expect(result.customerSummary.recommendedDaysPerWeek).toBe(2);
     });
   });
 

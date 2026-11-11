@@ -1,11 +1,6 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  IsArray,
-  IsOptional,
-  IsString,
-  ValidateNested,
-} from 'class-validator';
+import { IsArray, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { CustomSessionExerciseDto } from './schedule-single-session.dto';
 
 export class UpdateScheduledSessionDto {
@@ -36,7 +31,8 @@ export class UpdateScheduledSessionDto {
   customExercises?: CustomSessionExerciseDto[];
 
   @ApiPropertyOptional({
-    description: 'Ghi chú cập nhật bổ sung cho ca tập (Dặn dò, điều chỉnh tạ/bài)',
+    description:
+      'Ghi chú cập nhật bổ sung cho ca tập (Dặn dò, điều chỉnh tạ/bài)',
     example: 'Học viên đau lưng nhẹ, chuyển sang tập máy hỗ trợ lưng.',
   })
   @IsOptional()

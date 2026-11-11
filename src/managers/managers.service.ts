@@ -4,7 +4,6 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
@@ -19,6 +18,7 @@ import {
   UpdateManagerResponseDto,
 } from './dto/manager-response.dto';
 import { account_status_enum } from '@prisma/client';
+import { parsePagination } from '../common/dto/pagination-query.dto';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
@@ -81,22 +81,22 @@ export class ManagersService {
     const hometown = dto.hometown ? dto.hometown.trim() : null;
 
     if (!phone) {
-      throw new BadRequestException('Vui lòng nhập số điện thoại liên lạc.');
+      throw new BadRequestException('Contact phone number cannot be empty.');
     }
     if (!gender) {
-      throw new BadRequestException('Vui lòng chọn giới tính.');
+      throw new BadRequestException('Please select gender.');
     }
     if (!dob) {
-      throw new BadRequestException('Vui lòng chọn ngày tháng năm sinh.');
+      throw new BadRequestException('Please select date of birth.');
     }
     if (!hometown) {
-      throw new BadRequestException('Vui lòng chọn quê quán.');
+      throw new BadRequestException('Please select hometown/origin.');
     }
 
     // 0. Kiểm tra độ tuổi hợp lệ (18 tuổi <= Tuổi < 65 tuổi)
     const birthDate = new Date(dob);
     if (isNaN(birthDate.getTime())) {
-      throw new BadRequestException('Ngày sinh không hợp lệ.');
+      throw new BadRequestException('Date of birth is invalid.');
     }
 
     const today = new Date();
@@ -115,7 +115,7 @@ export class ManagersService {
 
     if (age < 18 || age >= 65) {
       throw new BadRequestException(
-        `Năm sinh của quản lý phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+        `Birth year for manager must be between ${minBirthYear} and ${maxBirthYear} (aged 18 to 65).`,
       );
     }
 
@@ -125,7 +125,7 @@ export class ManagersService {
     });
     if (existingEmail) {
       throw new ConflictException(
-        'Địa chỉ email này đã được sử dụng trong hệ thống.',
+        'This email address is already registered in the system.',
       );
     }
 
@@ -136,7 +136,7 @@ export class ManagersService {
       });
       if (existingPhone) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng trong hệ thống.',
+          'This phone number is already registered in the system.',
         );
       }
     }
@@ -251,9 +251,7 @@ export class ManagersService {
   async getManagerList(
     query: ManagerQueryDto,
   ): Promise<ManagerListResponseDto> {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.max(1, Math.min(50, Number(query.limit) || 10));
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(query, 10);
 
     const where: any = {};
 
@@ -287,8 +285,15 @@ export class ManagersService {
       orderBy = { managerCode: query.sortOrder || 'asc' };
     }
 
-    // 1. Thực thi truy vấn đồng thời dữ liệu danh sách, tổng số lượng, thống kê KPI và chi tiết profile (gender, dob, hometown)
-    const [managers, total, allManagers, managerProfiles] = await Promise.all([
+    // 1. Thực thi truy vấn đồng thời dữ liệu danh sách, tổng số lượng, thống kê KPI (trực tiếp từ DB) và chi tiết profile
+    const [
+      managers,
+      total,
+      totalManagers,
+      activeCount,
+      lockedCount,
+      managerProfiles,
+    ] = await Promise.all([
       this.prisma.manager.findMany({
         where,
         skip,
@@ -307,14 +312,12 @@ export class ManagersService {
         },
       }),
       this.prisma.manager.count({ where }),
-      this.prisma.manager.findMany({
-        select: {
-          accounts: {
-            select: {
-              status: true,
-            },
-          },
-        },
+      this.prisma.manager.count(),
+      this.prisma.manager.count({
+        where: { accounts: { status: account_status_enum.ACTIVE } },
+      }),
+      this.prisma.manager.count({
+        where: { accounts: { status: account_status_enum.LOCKED } },
       }),
       this.prisma
         .$queryRawUnsafe<any[]>(
@@ -336,15 +339,11 @@ export class ManagersService {
       }
     }
 
-    // 2. Thống kê tổng số lượng theo trạng thái (KPI stats) an toàn
+    // 2. Thống kê tổng số lượng theo trạng thái (KPI stats) trực tiếp từ DB
     const summaryStats: ManagerSummaryStatsDto = {
-      total: allManagers.length,
-      active: allManagers.filter(
-        (m) => m.accounts?.status === account_status_enum.ACTIVE,
-      ).length,
-      locked: allManagers.filter(
-        (m) => m.accounts?.status === account_status_enum.LOCKED,
-      ).length,
+      total: totalManagers,
+      active: activeCount,
+      locked: lockedCount,
     };
 
     // 3. Mapping dữ liệu trả về theo chuẩn DTO loại bỏ hoàn toàn passwordHash (BR-083)
@@ -372,7 +371,7 @@ export class ManagersService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất danh sách quản lý thành công.',
+      message: 'Manager list retrieved successfully.',
       data,
       meta: {
         total,
@@ -405,9 +404,7 @@ export class ManagersService {
     });
 
     if (!existing) {
-      throw new NotFoundException(
-        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
-      );
+      throw new NotFoundException(`Manager account not found with ID "${id}".`);
     }
 
     const raw = await this.prisma
@@ -421,7 +418,7 @@ export class ManagersService {
 
     return {
       statusCode: 200,
-      message: 'Truy xuất thông tin chi tiết quản lý thành công.',
+      message: 'Manager details retrieved successfully.',
       data: {
         mgr_id: target.mgr_id,
         managerCode: target.managerCode,
@@ -460,7 +457,7 @@ export class ManagersService {
     if (dto.dob && dto.dob.trim()) {
       const birthDate = new Date(dto.dob.trim());
       if (isNaN(birthDate.getTime())) {
-        throw new BadRequestException('Ngày sinh không hợp lệ.');
+        throw new BadRequestException('Date of birth is invalid.');
       }
 
       const today = new Date();
@@ -479,7 +476,7 @@ export class ManagersService {
 
       if (age < 18 || age >= 65) {
         throw new BadRequestException(
-          `Năm sinh của quản lý phải từ năm ${minBirthYear} đến năm ${maxBirthYear} (từ 18 đến dưới 65 tuổi).`,
+          `Birth year for manager must be between ${minBirthYear} and ${maxBirthYear} (aged 18 to 65).`,
         );
       }
     }
@@ -491,9 +488,7 @@ export class ManagersService {
     });
 
     if (!existingManager) {
-      throw new NotFoundException(
-        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
-      );
+      throw new NotFoundException(`Manager account not found with ID "${id}".`);
     }
 
     const targetManager: any = existingManager;
@@ -510,7 +505,7 @@ export class ManagersService {
       });
       if (duplicateEmail && duplicateEmail.id !== id) {
         throw new ConflictException(
-          'Địa chỉ email này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+          'This email address is already registered to another account.',
         );
       }
     }
@@ -526,7 +521,7 @@ export class ManagersService {
       });
       if (duplicatePhone && duplicatePhone.id !== id) {
         throw new ConflictException(
-          'Số điện thoại này đã được sử dụng bởi tài khoản khác trong hệ thống.',
+          'This phone number is already registered to another account.',
         );
       }
     }
@@ -542,7 +537,7 @@ export class ManagersService {
       });
       if (duplicateCode && duplicateCode.mgr_id !== id) {
         throw new ConflictException(
-          `Mã quản lý "${managerCode}" đã tồn tại trong hệ thống.`,
+          `Manager code "${managerCode}" already exists in the system.`,
         );
       }
     }
@@ -633,7 +628,7 @@ export class ManagersService {
     // 8. Trả về đối tượng phản hồi loại bỏ passwordHash (BR-083)
     return {
       statusCode: 200,
-      message: 'Cập nhật thông tin quản lý thành công.',
+      message: 'Manager updated successfully.',
       data: {
         mgr_id: id,
         managerCode,
@@ -663,9 +658,7 @@ export class ManagersService {
     });
 
     if (!existingManager) {
-      throw new NotFoundException(
-        `Không tìm thấy tài khoản quản lý với mã định danh "${id}".`,
-      );
+      throw new NotFoundException(`Manager account not found with ID "${id}".`);
     }
 
     // Sinh mật khẩu ngẫu nhiên an toàn cao trên máy chủ
@@ -705,7 +698,7 @@ export class ManagersService {
 
     return {
       statusCode: 200,
-      message: `Đã cấp lại mật khẩu ngẫu nhiên thành công và gửi trực tiếp tới email ${existingManager.accounts.email}.`,
+      message: `Password reset successfully and sent to email ${existingManager.accounts.email}.`,
     };
   }
 }

@@ -240,6 +240,20 @@ export class TrainerScheduleItemDto {
   sessionNotes: string | null;
 
   @ApiProperty({
+    description: 'Đánh giá chuyên môn sau buổi tập của HLV',
+    nullable: true,
+    required: false,
+  })
+  trainerFeedback?: string | null;
+
+  @ApiProperty({
+    description: 'Đã có đánh giá chuyên môn sau buổi tập',
+    example: true,
+    required: false,
+  })
+  isReviewed?: boolean;
+
+  @ApiProperty({
     description: 'Điểm đánh giá nỗ lực RPE (1-10)',
     nullable: true,
     example: 8,

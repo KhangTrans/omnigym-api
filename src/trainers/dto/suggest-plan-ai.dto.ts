@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Max,
@@ -33,7 +34,7 @@ export class SuggestPlanAiDto {
     ],
     {
       message:
-        'Mục tiêu phải là FAT_LOSS, MUSCLE_GAIN, STRENGTH hoặc GENERAL_FITNESS.',
+        'Goal must be FAT_LOSS, MUSCLE_GAIN, STRENGTH, or GENERAL_FITNESS.',
     },
   )
   goal?: WorkoutGoalEnum;
@@ -47,23 +48,23 @@ export class SuggestPlanAiDto {
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Thời lượng lộ trình phải là số nguyên (số tuần).' })
-  @Min(1, { message: 'Thời lượng tối thiểu là 1 tuần.' })
-  @Max(12, { message: 'Thời lượng tối đa là 12 tuần.' })
+  @IsInt({ message: 'Plan duration must be an integer (in weeks).' })
+  @Min(1, { message: 'Minimum duration is 1 week.' })
+  @Max(12, { message: 'Maximum duration is 12 weeks.' })
   durationWeeks?: number;
 
   @ApiPropertyOptional({
     description: 'Tần suất buổi tập trong một tuần',
     default: 4,
-    minimum: 2,
+    minimum: 1,
     maximum: 6,
     example: 4,
   })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'Số buổi tập trong tuần phải là số nguyên.' })
-  @Min(2, { message: 'Tối thiểu 2 buổi/tuần.' })
-  @Max(6, { message: 'Tối đa 6 buổi/tuần.' })
+  @IsInt({ message: 'Weekly workout sessions must be an integer.' })
+  @Min(1, { message: 'Minimum 1 session/week.' })
+  @Max(6, { message: 'Maximum 6 sessions/week.' })
   daysPerWeek?: number;
 
   @ApiPropertyOptional({
@@ -82,6 +83,34 @@ export class SuggestPlanAiDto {
   @IsOptional()
   @IsString()
   customNotes?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Cân nặng của học viên (kg). Nếu truyền, sẽ ưu tiên dùng số này thay vì số đo InBody cũ.',
+    example: 70.5,
+    minimum: 20,
+    maximum: 300,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Cân nặng phải là số (kg).' })
+  @Min(20, { message: 'Cân nặng tối thiểu là 20 kg.' })
+  @Max(300, { message: 'Cân nặng tối đa là 300 kg.' })
+  weightKg?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Chiều cao của học viên (cm). Nếu truyền, sẽ ưu tiên dùng số này thay vì số đo InBody cũ.',
+    example: 175,
+    minimum: 100,
+    maximum: 250,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Chiều cao phải là số (cm).' })
+  @Min(100, { message: 'Chiều cao tối thiểu là 100 cm.' })
+  @Max(250, { message: 'Chiều cao tối đa là 250 cm.' })
+  heightCm?: number;
 }
 
 export class SuggestedSetDto {
@@ -248,7 +277,8 @@ export class CustomerBiometricSummaryDto {
   customerGoalLabel?: string;
 
   @ApiPropertyOptional({
-    description: 'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
+    description:
+      'Nội dung mục tiêu nguyên bản học viên đã khai báo trong khảo sát',
   })
   rawGoalText?: string;
 
@@ -258,7 +288,8 @@ export class CustomerBiometricSummaryDto {
   targetWeightKg?: number;
 
   @ApiPropertyOptional({
-    description: 'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
+    description:
+      'Đánh dấu học viên đã hoàn thành khảo sát sức khỏe ban đầu hay chưa',
   })
   hasAssessment?: boolean;
 
@@ -288,6 +319,12 @@ export class CustomerBiometricSummaryDto {
       'Mục tiêu Giảm Mỡ cần tối thiểu 8-12 tuần để kích hoạt chuyển hóa calo sâu và bảo toàn khối cơ.',
   })
   recommendedDurationReason?: string;
+
+  @ApiPropertyOptional({
+    description: 'Tần suất buổi tập khuyến nghị trong tuần dựa theo lịch rảnh và số buổi gói PT',
+    example: 2,
+  })
+  recommendedDaysPerWeek?: number;
 }
 
 export class AiInsightsDto {

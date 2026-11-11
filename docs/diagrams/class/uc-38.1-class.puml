@@ -1,0 +1,118 @@
+@startuml uc_38_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+hide circle
+
+' --- NEXT.JS CLIENT PAGES & MODALS ---
+class PurchasedPackagesTab <<Boundary>> {
+    + packages: PurchasedPackageItem[]
+    + isLoading: boolean
+    + refundPackage: PurchasedPackageItem | null
+    + onRefresh(): void
+    + renderStatusBadge(item: PurchasedPackageItem): JSX.Element
+    + renderActionButton(item: PurchasedPackageItem): JSX.Element
+    + isEligibleForRefund(item: PurchasedPackageItem): boolean
+}
+
+class SubmitRefundModal <<Boundary>> {
+    + isOpen: boolean
+    + packageItem: PurchasedPackageItem | null
+    + selectedReasonCategory: string
+    + detailedReason: string
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+    + isSubmitting: boolean
+    + onClose(): void
+    + onSuccess(): void
+    + handleSubmit(e: FormEvent): Promise<void>
+}
+
+' --- CONTROLLERS ---
+class PaymentController <<Controller>> {
+    - paymentService: PaymentService
+    + submitRefundRequest(userId: string, dto: SubmitRefundRequestDto): Promise<SubmitRefundResponseDto>
+}
+
+' --- SERVICES ---
+class PaymentService <<Service>> {
+    - prisma: PrismaService
+    - payOsService: PayOsService
+    + submitRefundRequest(userId: string, dto: SubmitRefundRequestDto): Promise<SubmitRefundResponseDto>
+    + getMyPurchasedPackages(userId: string): Promise<PurchasedPackageItem[]>
+}
+
+' --- DATABASE SERVICE ---
+class PrismaService <<Service>> {
+    + customer: any
+    + customer_packages: any
+    + refundRequest: any
+    + $transaction(fn: any): Promise<any>
+}
+
+' --- DTOs ---
+class SubmitRefundRequestDto <<DTO>> {
+    + cpkgId: string
+    + reason: string
+    + proofUrl: string | null
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+}
+
+class SubmitRefundResponseDto <<DTO>> {
+    + refundCode: string
+    + message: string
+    + status: RefundStatus
+    + refundAmount: number
+    + createdAt: Date
+}
+
+' --- MODELS & ENUMS ---
+class RefundRequest <<Entity>> {
+    + id: string
+    + refundCode: string
+    + cpkgId: string
+    + customerId: string
+    + originalAmount: Decimal
+    + adminFeeAmount: Decimal
+    + refundAmount: Decimal
+    + reason: string
+    + proofUrl: string | null
+    + bankName: string
+    + bankAccountNumber: string
+    + bankAccountHolder: string
+    + status: RefundStatus
+    + managerNote: string | null
+    + rejectionReason: string | null
+    + managerId: string | null
+    + reviewedAt: Date | null
+    + adminId: string | null
+    + bankRef: string | null
+    + processedAt: Date | null
+    + createdAt: Date
+    + updatedAt: Date
+}
+
+enum RefundStatus <<Enum>> {
+    PENDING
+    APPROVED
+    REJECTED
+    PROCESSED
+}
+
+' --- RELATIONSHIPS ---
+PurchasedPackagesTab ..> SubmitRefundModal : opens
+SubmitRefundModal ..> PaymentController : sends HTTP POST
+PaymentController --> PaymentService : delegates to
+PaymentService --> PrismaService : queries & creates
+PaymentController ..> SubmitRefundRequestDto : receives
+PaymentController ..> SubmitRefundResponseDto : returns
+PaymentService ..> RefundRequest : persists
+RefundRequest --> RefundStatus : has
+
+@enduml

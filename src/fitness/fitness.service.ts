@@ -14,6 +14,7 @@ import {
   MacronutrientsDto,
 } from './dto/fitness-metric-response.dto';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
+import { getTodayGymDate } from '../common/utils/date.util';
 
 @Injectable()
 export class FitnessService {
@@ -251,12 +252,8 @@ export class FitnessService {
         return { success: false };
       }
 
-      // Xác định ngày hôm nay theo ngày lịch chuẩn UTC YYYY-MM-DD
-      const now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0');
-      const day = String(now.getDate()).padStart(2, '0');
-      const todayDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+      // Xác định ngày hôm nay theo chuẩn múi giờ phòng gym (Asia/Ho_Chi_Minh) cho cột PostgreSQL DATE
+      const todayDate = getTodayGymDate();
 
       // Kiểm tra xem hôm nay khách hàng đã có bản ghi nào chưa
       const todayMetrics = await this.prisma.bodyMetric.findMany({
@@ -270,23 +267,26 @@ export class FitnessService {
       let savedMetricId: string;
       if (todayMetrics.length > 0) {
         const [first, ...duplicates] = todayMetrics;
-        // Cập nhật số đo mới nhất của ngày hôm nay (Upsert)
-        const updated = await this.prisma.bodyMetric.update({
-          where: { id: first.id },
-          data: {
-            heightCm: new Prisma.Decimal(heightCm),
-            weightKg: new Prisma.Decimal(weightKg),
-            bmi: new Prisma.Decimal(bmi),
-          },
-        });
-        savedMetricId = updated.id;
-
-        // Dọn dẹp triệt để nếu có bản ghi trùng lặp trong cùng ngày
-        if (duplicates.length > 0) {
-          await this.prisma.bodyMetric.deleteMany({
-            where: { id: { in: duplicates.map((d) => d.id) } },
+        // Bọc trong Database Transaction để đảm bảo Atomicity: cập nhật và dọn dẹp bản ghi trùng lặp
+        savedMetricId = await this.prisma.$transaction(async (tx) => {
+          const updated = await tx.bodyMetric.update({
+            where: { id: first.id },
+            data: {
+              heightCm: new Prisma.Decimal(heightCm),
+              weightKg: new Prisma.Decimal(weightKg),
+              bmi: new Prisma.Decimal(bmi),
+            },
           });
-        }
+
+          // Dọn dẹp triệt để nếu có bản ghi trùng lặp trong cùng ngày
+          if (duplicates.length > 0) {
+            await tx.bodyMetric.deleteMany({
+              where: { id: { in: duplicates.map((d) => d.id) } },
+            });
+          }
+
+          return updated.id;
+        });
       } else {
         // Tạo bản ghi mới cho ngày hôm nay
         const newMetric = await this.prisma.bodyMetric.create({

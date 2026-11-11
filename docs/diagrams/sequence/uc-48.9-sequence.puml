@@ -1,108 +1,97 @@
-@startuml
-skinparam handwritten false
-skinparam monochrome false
-skinparam shadowing false
-skinparam defaultFontName "Arial"
-skinparam roundcorner 4
-skinparam sequenceMessageAlign center
+@startuml uc_48_9_view_customer_training_calendar
+title UC-48.9: View Customer Training Calendar
 
-title UC-48.9: View Customer Training Calendar (Xem Bàn Cờ Lịch Tập Của Học Viên)
+actor "Trainer" as User
+participant "CustomerTrainingCalendarTab" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "CustomerTrainingCalendarQueryDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
 
-actor "Trainer" as Trainer
-participant "TrainerCustomerDetail\n:Boundary" as UI
-participant "WorkoutPlansController\n:Boundary" as Controller
-participant "CustomerTrainingCalendarQueryDto\n:DTO" as DTO
-participant "WorkoutPlansService\n:Control" as Service
-participant "PrismaService\n:Repository" as Repo
-database "PostgreSQL Database\n:Database" as DB
+User -> Boundary : 1. Click Tab "Training" In Customer Detail View (startDate, endDate, viewMode)
+activate User
+activate Boundary
 
-autonumber
+Boundary -> Boundary : 2. Validate input parameters
+activate Boundary
+deactivate Boundary
 
-== 1. Yêu Cầu Truy Xuất Bàn Cờ Lịch Tập Học Viên ==
-Trainer -> UI : 1. Truy cập Chi tiết học viên -> Chọn tab "Training"
-activate UI
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error message
+end
 
-UI -> Controller : 2. GET /api/workout-plans/customers/:customerId/training-calendar (query params)
+Boundary -> Controller : 3. GET /api/workout-plans/customers/:customerId/training-calendar
 activate Controller
 
-Controller -> DTO : 2.1. new CustomerTrainingCalendarQueryDto(query)
+Controller -> DTO : 4. new CustomerTrainingCalendarQueryDto(query)
 activate DTO
-DTO -> DTO : 2.2. validate()
-opt Invalid Query Parameters (Invalid Date / ViewMode)
-    DTO --> Controller : 2.3. Return Validation Errors
-    Controller --> UI : 2.4. 400: Tham số truy vấn không hợp lệ
-    UI --> Trainer : 2.5. Hiển thị thông báo lỗi tham số
-end
+DTO -> DTO : 5. validate()
+activate DTO
 deactivate DTO
 
-Controller -> Service : 3. getCustomerTrainingCalendar(trainerId, customerId, query)
-activate Service
-
-== 2. Kiểm Tra Học Viên Và Xác Định Khoảng Thời Gian ==
-Service -> Repo : 4. findCustomerById(customerId)
-activate Repo
-Repo -> DB : 4.1. Execute SELECT FROM customers WHERE id = customerId
-activate DB
-DB --> Repo : 4.2. Return Result
-deactivate DB
-Repo --> Service : 4.3. Return Customer / Null
-deactivate Repo
-
-opt Customer Not Found
-    Service --> Controller : 5. Throw 404 Not Found (Không tìm thấy học viên)
-    Controller --> UI : 5.1. 404: Không tìm thấy học viên tương ứng
-    UI --> Trainer : 5.2. Hiển thị thông báo không tìm thấy học viên
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
 end
 
-Service -> Service : 6. Calculate Date Range (startDate, endDate based on viewMode: 1w/2w/4w)
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
 
-== 3. Truy Xuất Dữ Liệu Lịch Tập, Lịch Rảnh & Gói Hợp Đồng ==
-Service -> Repo : 7. findWorkoutSessions(customerId, startDate, endDate)
+Controller -> Service : 7. getCustomerTrainingCalendar(trainerId, customerId, CustomerTrainingCalendarQueryDto)
+activate Service
+
+Service -> Repo : 8. findWorkoutSessions(customerId, startDate, endDate)
 activate Repo
-Repo -> DB : 7.1. Execute SELECT FROM workout_sessions WHERE cus_id = customerId AND startTime BETWEEN startDate AND endDate
+Repo -> DB : 9. Execute SELECT Query (workout_sessions)
 activate DB
-DB --> Repo : 7.2. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 7.3. Return Sessions List
+Repo --> Service : 11. Return Sessions List
 deactivate Repo
 
-Service -> Repo : 8. findCustomerAvailabilities(customerId)
+Service -> Repo : 12. findCustomerAvailabilities(customerId)
 activate Repo
-Repo -> DB : 8.1. Execute SELECT FROM customer_availabilities WHERE cus_id = customerId AND is_active = true
+Repo -> DB : 13. Execute SELECT Query (customer_availabilities)
 activate DB
-DB --> Repo : 8.2. Return Result
+DB --> Repo : 14. Return Result
 deactivate DB
-Repo --> Service : 8.3. Return Availabilities List
+Repo --> Service : 15. Return Availabilities List
 deactivate Repo
 
-Service -> Repo : 9. findActivePtPackage(customerId, trainerId)
+Service -> Repo : 16. findActivePtPackages(customerId, trainerId)
 activate Repo
-Repo -> DB : 9.1. Execute SELECT FROM customer_packages WHERE cus_id = customerId AND trn_id = trainerId AND status = 'ACTIVE'
+Repo -> DB : 17. Execute SELECT Query (customer_packages)
 activate DB
-DB --> Repo : 9.2. Return Result
+DB --> Repo : 18. Return Result
 deactivate DB
-Repo --> Service : 9.3. Return PT Package / Null
+Repo --> Service : 19. Return Packages List
 deactivate Repo
 
-Service -> Repo : 10. findActiveWorkoutPlan(customerId)
+Service -> Repo : 20. findActiveWorkoutPlan(customerId)
 activate Repo
-Repo -> DB : 10.1. Execute SELECT FROM workout_plans WHERE cus_id = customerId AND status = 'ACTIVE'
+Repo -> DB : 21. Execute SELECT Query (workout_plans)
 activate DB
-DB --> Repo : 10.2. Return Result
+DB --> Repo : 22. Return Result
 deactivate DB
-Repo --> Service : 10.3. Return Active Plan / Null
-deactivate Repo
 
-== 4. Tổng Hợp Dữ Liệu Bàn Cờ Lịch & Phản Hồi (Happy Path) ==
-Service -> Service : 11. Format Sessions, Exercises, Availabilities & Package Progress
+alt Execute Success
+    Repo --> Service : 23.1. Return Active Plan Record
+    Service --> Controller : 23.1.1. Return CustomerTrainingCalendarResponseDto
+    Controller --> Boundary : 23.1.2. Return 200 OK
+    Boundary --> User : 23.1.3. Render 7-Column Calendar Grid View With Workout Sessions
 
-Service --> Controller : 12. Return Calendar Grid Data
-deactivate Service
-
-Controller --> UI : 13. 200 OK (Customer, PT Package, Sessions, Availabilities)
-deactivate Controller
-
-UI --> Trainer : 14. Render Bàn cờ lịch 7 cột (Calendar Grid) kèm các thẻ buổi tập (Ảnh 7)
-deactivate UI
+else Execute Failed
+    Repo --> Service : 23.2. Throw Exception
+    deactivate Repo
+    Service --> Controller : 23.2.1. Throw InternalServerErrorException
+    deactivate Service
+    Controller --> Boundary : 23.2.2. Return 500 Internal Server Error
+    deactivate Controller
+    Boundary --> User : 23.2.3. Display Error Toast
+    deactivate Boundary
+    deactivate User
+end
 
 @enduml

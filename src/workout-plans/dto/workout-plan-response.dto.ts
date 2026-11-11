@@ -48,6 +48,9 @@ export class WorkoutPlanListItemDto {
     description: 'Thông tin học viên được chỉ định giáo án',
   })
   customer?: CustomerBasicDto | null;
+
+  @ApiPropertyOptional({ description: 'Phiên bản giáo án (v1, v2...)' })
+  version?: number;
 }
 
 export class PaginationMetaDto {
@@ -139,7 +142,9 @@ export class WorkoutPlanDetailItemResponseDto {
   @ApiPropertyOptional({ description: 'Thời gian nghỉ giữa hiệp (giây)' })
   restSeconds?: number | null;
 
-  @ApiPropertyOptional({ description: 'Chi tiết thông số từng hiệp riêng biệt (reps, weight)' })
+  @ApiPropertyOptional({
+    description: 'Chi tiết thông số từng hiệp riêng biệt (reps, weight)',
+  })
   setDetails?: Array<{ set: number; reps: string; weight?: number }> | null;
 
   @ApiProperty({ description: 'Thông tin bài tập' })
@@ -170,6 +175,9 @@ export class WorkoutPlanFullDetailDto {
     enum: ['DRAFT', 'ACTIVE', 'ARCHIVED'],
   })
   status: string;
+
+  @ApiPropertyOptional({ description: 'Phiên bản giáo án (v1, v2...)' })
+  version?: number;
 
   @ApiPropertyOptional({ description: 'Mã giáo án gốc nếu là bản nâng cấp' })
   parentPlanId?: string | null;

@@ -1,0 +1,117 @@
+@startuml
+!theme plain
+autonumber
+skinparam responseMessageBelowArrow true
+skinparam BoxPadding 10
+skinparam ParticipantPadding 10
+
+actor "Trainer" as Trainer
+box "Frontend (Next.js)" #F9F9F9
+    participant "My Reviews Console\n(TrainerReviews)" as UI
+    participant "Edit Reply Modal" as Modal
+    participant "API Proxy Route\n(/api/trainers/me/reviews/:id/reply)" as Proxy
+end box
+
+box "Backend (NestJS)" #F4F6F9
+    participant "TrainersController" as Controller
+    participant "TrainersService" as Service
+    participant "PrismaService / Repo" as Repo
+end box
+
+database "PostgreSQL DB" as DB
+
+Trainer -> UI : 1. Click "Edit Reply" button on review row
+activate UI
+
+UI -> Modal : 2. Open modal & populate existing reply text
+activate Modal
+
+Trainer -> Modal : 3. Enter revised response & click "Update Response"
+Modal -> Proxy : 4. PUT /api/trainers/me/reviews/:id/reply\n{ replyComment } (Bearer token)
+activate Proxy
+
+Proxy -> Controller : 5. Forward PUT /me/reviews/:id/reply\n[JwtAuthGuard, RolesGuard(TRAINER)]
+activate Controller
+
+Controller -> Service : 6. updateMyReviewReply(id, dto, trainerAccountId, ip)
+activate Service
+
+Service -> Repo : 7. trainer.findUnique({ where: { id: trainerAccountId }, include: { accounts } })
+activate Repo
+Repo -> DB : 8. SELECT * FROM trainers JOIN accounts WHERE id = trainerAccountId
+activate DB
+DB --> Repo : 9. Return trainer & account record
+deactivate DB
+Repo --> Service : 10. Trainer entity
+
+alt Trainer Not Found or Account Locked [EX-01, EX-06]
+    Service --> Controller : 11. Throw ForbiddenException (403)
+    Controller --> Proxy : 12. 403 Forbidden
+    Proxy --> Modal : 13. 403 Forbidden
+    Modal --> Trainer : 14. Display error toast
+end
+
+Service -> Repo : 15. trainerReview.findUnique({ where: { trev_id: id } })
+activate Repo
+Repo -> DB : 16. SELECT * FROM trainer_reviews WHERE trev_id = id
+activate DB
+DB --> Repo : 17. Return review record
+deactivate DB
+Repo --> Service : 18. Review entity
+
+alt Review Not Found [EX-03]
+    Service --> Controller : 19. Throw NotFoundException (404)
+    Controller --> Proxy : 20. 404 Not Found
+    Proxy --> Modal : 21. 404 Not Found
+    Modal --> Trainer : 22. Display error toast
+end
+
+alt Ownership Mismatch [EX-04]
+    Service --> Controller : 23. Throw ForbiddenException (403)
+    Controller --> Proxy : 24. 403 Forbidden
+    Proxy --> Modal : 25. 403 Forbidden
+    Modal --> Trainer : 26. Display error toast
+end
+
+alt Review Has No Existing Reply [EX-05]
+    Service --> Controller : 27. Throw BadRequestException (400)
+    Controller --> Proxy : 28. 400 Bad Request
+    Proxy --> Modal : 29. 400 Bad Request
+    Modal --> Trainer : 30. Display error toast
+end
+
+Service -> Service : 31. Profanity Screening Filter (BR-054)
+
+alt Profanity Detected [EX-07]
+    Service --> Controller : 32. Throw BadRequestException (400)
+    Controller --> Proxy : 33. 400 Bad Request
+    Proxy --> Modal : 34. 400 Bad Request
+    Modal --> Trainer : 35. Display error toast
+end
+
+Service -> Repo : 36. trainerReview.update({ where: { trev_id: id }, data: { reply_comment, updated_at, edit_count++ } })
+activate Repo
+Repo -> DB : 37. UPDATE trainer_reviews SET reply_comment = ..., edit_count = edit_count + 1 WHERE trev_id = id
+activate DB
+DB --> Repo : 38. Return updated review
+deactivate DB
+Repo --> Service : 39. Updated review entity
+deactivate Repo
+
+Service -> Service : 40. Write Audit Log Trail (BR-072)
+Service --> Controller : 41. Return 200 OK Response DTO
+deactivate Service
+
+Controller --> Proxy : 42. 200 OK (data JSON)
+deactivate Controller
+
+Proxy --> Modal : 43. 200 OK (data JSON)
+deactivate Proxy
+
+Modal -> UI : 44. Update review row state & close modal
+deactivate Modal
+
+UI --> Trainer : 45. Display success toast & updated response
+deactivate UI
+
+@enduml
