@@ -243,6 +243,72 @@ export class BlogsController {
   }
 
   /**
+   * UC-09: View Detail Articles & Fitness (Guest, Customer)
+   * Public read-only endpoint for viewing the full content of a published article.
+   * Open to unauthenticated Guests and registered Customers without authentication token (BR-001).
+   * Excludes unapproved/draft articles (BR-052) and soft-deleted articles (BR-053).
+   * Returns complete article details along with up to 3 related articles (AF-1).
+   */
+  @Get('public/:slug')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Get published fitness article details by slug (UC-09)',
+    description:
+      'Retrieves the full content of a published fitness article by its URL slug. Strictly enforces BR-001 (public read-only access), BR-052 (status = PUBLISHED), and BR-053 (is_deleted = false). Includes up to 3 related articles from the same category.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Article details and related articles retrieved successfully.',
+    schema: {
+      example: {
+        id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
+        title: 'Top 5 Post-Workout Foods for Muscle Recovery',
+        slug: 'top-5-post-workout-foods-for-muscle-recovery',
+        category: 'NUTRITION',
+        summary:
+          'Discover the optimal balance of macronutrients to accelerate muscle repair.',
+        content: '## Importance of Nutrition\n\nConsuming adequate protein...',
+        thumbnailUrl:
+          'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
+        status: 'PUBLISHED',
+        authorId: 'e2a9b6c0-1234-5678-abcd-ef0123456789',
+        isDeleted: false,
+        deletedAt: null,
+        deletedBy: null,
+        createdAt: '2026-11-06T12:00:00.000Z',
+        updatedAt: '2026-11-06T12:00:00.000Z',
+        author: {
+          id: 'e2a9b6c0-1234-5678-abcd-ef0123456789',
+          email: 'coach@omnigym.com',
+          avatarUrl: null,
+          fullName: 'Alex Nguyen',
+        },
+        relatedArticles: [
+          {
+            id: 'c81e728d-9d4c-2f63-1248-3c9f2b1dcb5a',
+            title: 'Hydration Protocols for High-Intensity Training',
+            slug: 'hydration-protocols-for-high-intensity-training',
+            category: 'NUTRITION',
+            summary:
+              'Electrolyte replenishment strategies to maximize muscular endurance.',
+            thumbnailUrl:
+              'https://images.unsplash.com/photo-1548695607-9c73430ba065',
+            createdAt: '2026-11-05T09:00:00.000Z',
+          },
+        ],
+      },
+    },
+  })
+  @ApiResponse({
+    status: 404,
+    description:
+      'Not Found - Article not found or unavailable (BR-052, BR-053, EX-01).',
+  })
+  async getPublicArticleBySlug(@Param('slug') slug: string) {
+    return this.blogsService.getPublicArticleBySlug(slug);
+  }
+
+  /**
    * UC-51.3: Get Blog Detail by ID (Staff / Manager / Admin)
    * Retrieves full blog article details for editing and viewing.
    */
