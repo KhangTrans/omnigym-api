@@ -87,6 +87,7 @@ model Trainer {
   workout_sessions  WorkoutSession[]
   nutrition_plans   NutritionPlan[]
   milestoneReviews  PlanMilestoneReview[]
+  plateau_alerts    PlateauAlert[]
 
   @@index([approval_status], map: "idx_trainers_status")
   @@map("trainers")
@@ -113,6 +114,7 @@ model Customer {
   nutrition_plans        NutritionPlan[]
   refund_requests        RefundRequest[]
   milestoneReviews       PlanMilestoneReview[]
+  plateau_alerts         PlateauAlert[]
 
   @@index([customerCode], map: "idx_customers_code")
   @@map("customers")
@@ -305,6 +307,7 @@ model Exercise {
   acc_id               String?                @db.Uuid
   accounts             Account?               @relation(fields: [acc_id], references: [id], onUpdate: NoAction)
   workout_plan_details workout_plan_details[]
+  plateau_alerts       PlateauAlert[]
 
   @@map("exercises")
 }
@@ -864,3 +867,37 @@ model PlanMilestoneReview {
   @@index([customerId], map: "idx_plan_milestones_cus")
   @@map("plan_milestone_reviews")
 }
+
+enum plateau_alert_status_enum {
+  ACTIVE
+  ACKNOWLEDGED
+  RESOLVED
+  DISMISSED
+}
+
+model PlateauAlert {
+  id               String                    @id @default(dbgenerated("gen_random_uuid()")) @map("alert_id") @db.Uuid
+  customerId       String                    @map("customer_id") @db.Uuid
+  trainerId        String?                   @map("trainer_id") @db.Uuid
+  exerciseId       String                    @map("exercise_id") @db.Uuid
+  triggeredAt      DateTime                  @default(now()) @map("triggered_at") @db.Timestamptz(6)
+  consecutiveWeeks Int                       @default(3) @map("consecutive_weeks")
+  avgRpe           Decimal?                  @map("avg_rpe") @db.Decimal(4, 2)
+  alertStatus      plateau_alert_status_enum @default(ACTIVE) @map("alert_status")
+  adjustmentNote   String?                   @map("adjustment_note") @db.Text
+  resolvedAt       DateTime?                 @map("resolved_at") @db.Timestamptz(6)
+
+  // Khối lượng tạ và 1RM đối soát thời điểm phát hiện chững
+  stagnantVolume   Decimal?                  @map("stagnant_volume") @db.Decimal(10, 2)
+  estimated1rm     Decimal?                  @map("estimated_1rm") @db.Decimal(6, 2)
+
+  customer         Customer                  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  trainer          Trainer?                  @relation(fields: [trainerId], references: [id], onDelete: SetNull)
+  exercise         Exercise                  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([customerId], map: "idx_plateau_alerts_customer")
+  @@index([trainerId], map: "idx_plateau_alerts_trainer")
+  @@index([alertStatus], map: "idx_plateau_alerts_status")
+  @@map("plateau_alerts")
+}
+

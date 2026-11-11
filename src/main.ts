@@ -1,4 +1,5 @@
-// Watcher triggered at: 2026-10-27T07:31:29.383Z
+// Ép buộc múi giờ toàn ứng dụng sang giờ Việt Nam (UTC+7) ngay từ khi nạp tiến trình Node.js
+process.env.TZ = 'Asia/Ho_Chi_Minh';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
