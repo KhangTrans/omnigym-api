@@ -1,4 +1,10 @@
 ﻿import {
+  PlateauAlertsResponseDto,
+  PlateauAlertItemDto,
+} from './dto/plateau-alert-response.dto';
+import { UpdatePlateauAlertDto } from './dto/update-plateau-alert.dto';
+import { PlateauAlertQueryDto } from './dto/plateau-alert-query.dto';
+import {
   SubmitCustomerWorkoutFeedbackDto,
   CustomerWorkoutFeedbackResponseDto,
 } from './dto/submit-customer-workout-feedback.dto';
@@ -77,6 +83,72 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 @Controller('workout-plans')
 export class WorkoutPlansController {
   constructor(private readonly workoutPlansService: WorkoutPlansService) {}
+
+  // =========================================================================
+  // UC-61: TRAINING PLATEAU ALERT (CUSTOMER & TRAINER)
+  // Quét và phát hiện chững tạ từ 3 tuần liên tiếp, cung cấp giải pháp khắc phục
+  // =========================================================================
+
+  /**
+   * UC-61.1: Quét và truy xuất danh sách cảnh báo chững tạ theo quyền truy cập (Customer / Trainer / Admin)
+   */
+  @Get('plateau-alerts')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.CUSTOMER, Role.TRAINER, Role.MANAGER, Role.SYSTEM_ADMIN)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xem danh sách cảnh báo chững tạ (UC-61: Training Plateau Alert)',
+    description:
+      'Tự động phân tích khối lượng tạ, reps và RPE qua 3 tuần liên tiếp để phát hiện chững tạ. Nếu là Customer: trả về cảnh báo bài tập của bản thân kèm lời dặn của HLV. Nếu là Trainer: trả về danh sách toàn bộ học viên đang chững tạ để can thiệp.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất danh sách cảnh báo chững tạ thành công.',
+    type: PlateauAlertsResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  async getPlateauAlerts(
+    @CurrentUser('sub') userId: string,
+    @CurrentUser('role') userRole: string,
+    @Query() query?: PlateauAlertQueryDto,
+  ): Promise<PlateauAlertsResponseDto> {
+    return this.workoutPlansService.getPlateauAlerts(userId, userRole, query);
+  }
+
+  /**
+   * UC-61.2: HLV xử lý cảnh báo chững tạ (Ghi nhận / Điều chỉnh Deload / Bỏ qua)
+   */
+  @Put('plateau-alerts/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'HLV xử lý cảnh báo chững tạ (UC-61: Resolve / Acknowledge Plateau Alert)',
+    description:
+      'Cho phép Huấn luyện viên phụ trách ghi nhận cảnh báo chững tạ, nhập ghi chú giải pháp (Deload week, đổi bài tập, đổi khoảng rep) và đánh dấu hoàn tất xử lý.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã định danh cảnh báo chững tạ (UUID)',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật cảnh báo chững tạ thành công.',
+    type: PlateauAlertItemDto,
+  })
+  @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ hoặc thiếu ghi chú can thiệp.' })
+  @ApiResponse({ status: 403, description: 'Không có quyền cập nhật cảnh báo của học viên thuộc PT khác.' })
+  @ApiResponse({ status: 404, description: 'Không tìm thấy bản ghi cảnh báo chững tạ.' })
+  async updatePlateauAlert(
+    @Param('id', ParseUUIDPipe) alertId: string,
+    @CurrentUser('sub') trainerId: string,
+    @Body() dto: UpdatePlateauAlertDto,
+  ): Promise<PlateauAlertItemDto> {
+    return this.workoutPlansService.updatePlateauAlert(alertId, trainerId, dto);
+  }
 
   /**
    * UC-41.1: Xem danh sách giáo án của Huấn luyện viên (Trainer Lesson Plans)
