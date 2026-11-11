@@ -62,6 +62,35 @@ export class CustomerMetricHistoryItemDto {
 
   @ApiPropertyOptional({ example: 28.0, nullable: true, description: 'Khối lượng cơ (kg)' })
   muscleMassKg?: number | null;
+
+  @ApiPropertyOptional({ description: 'Nhận xét cột mốc từ HLV phụ trách' })
+  coachFeedback?: CoachMilestoneFeedbackDto | null;
+}
+
+export class CoachMilestoneFeedbackDto {
+  @ApiProperty({ example: '3fa85f64-5717-4562-b3fc-2c963f66afa6' })
+  id: string;
+
+  @ApiProperty({ example: 'Milestone Review: Progress Check-in #4' })
+  title: string;
+
+  @ApiPropertyOptional({ example: 'Progress Check-in #4' })
+  phase?: string | null;
+
+  @ApiProperty({ example: 'Khối lượng cơ tăng rất tốt, kỹ thuật squat chuẩn...' })
+  trainerNotes: string;
+
+  @ApiPropertyOptional({ example: 'Tăng mức tạ thêm 5kg trong 2 tuần tới...' })
+  nextPhaseGoals?: string | null;
+
+  @ApiProperty({ example: '2026-11-09T08:00:00.000Z' })
+  reviewedAt: string;
+
+  @ApiProperty({ example: 'Coach Alex' })
+  trainerName: string;
+
+  @ApiPropertyOptional({ example: null, nullable: true })
+  trainerAvatarUrl?: string | null;
 }
 
 export class AssignedTrainerInfoDto {

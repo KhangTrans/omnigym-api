@@ -64,6 +64,11 @@ import { UpdateTrainerReviewReplyDto } from './dto/update-trainer-review-reply.d
 import { TrainerReviewQueryDto } from './dto/trainer-review-query.dto';
 import { TrainerReviewDetailResponseDto } from './dto/trainer-review-detail-response.dto';
 import { TrainerReviewsListResponseDto } from './dto/trainer-reviews-list-response.dto';
+import {
+  ConductPlanMilestoneReviewDto,
+  UpdatePlanMilestoneReviewDto,
+  PlanMilestoneOverviewResponseDto,
+} from '../workout-plans/dto/plan-milestone-review.dto';
 
 @ApiTags('Trainers')
 @Controller('trainers')
@@ -773,6 +778,117 @@ export class TrainersController {
       userId,
       customerId,
       query,
+    );
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Overview & InBody Comparison
+   * GET /api/trainers/me/customers/:id/milestones
+   * Primary Actor: Trainer
+   */
+  @Get('me/customers/:id/milestones')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Lấy dữ liệu tổng quan và so sánh chỉ số InBody cột mốc của học viên (UC-48.6)',
+    description:
+      'Cho phép Huấn luyện viên lấy dữ liệu so sánh InBody (đầu kỳ vs hiện tại), tỷ lệ chuyên cần, khối lượng tải tạ và lịch sử các đợt đánh giá cột mốc để chuẩn bị đánh giá.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID của học viên (Customer ID - UUID)',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Lấy dữ liệu tổng quan cột mốc thành công.',
+  })
+  async getCustomerMilestoneOverview(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+  ): Promise<PlanMilestoneOverviewResponseDto> {
+    return this.trainersService.getCustomerMilestoneOverview(
+      userId,
+      customerId,
+    );
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Submit Review
+   * POST /api/trainers/me/customers/:id/milestones
+   * Primary Actor: Trainer
+   */
+  @Post('me/customers/:id/milestones')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary:
+      'Tiến hành đánh giá cột mốc và trao huy hiệu thành tích (UC-48.6)',
+    description:
+      'Ghi nhận kết quả đánh giá định kỳ của HLV, chấm điểm hoàn thành mục tiêu (0-100%), ghi chú nhận xét chuyên môn và trao các huy hiệu cột mốc.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID của học viên (Customer ID - UUID)',
+    type: String,
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'Đánh giá cột mốc được lưu thành công và huy hiệu được trao vĩnh viễn.',
+  })
+  async conductCustomerMilestoneReview(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+    @Body() dto: ConductPlanMilestoneReviewDto,
+  ) {
+    return this.trainersService.conductCustomerMilestoneReview(
+      userId,
+      customerId,
+      dto,
+    );
+  }
+
+  /**
+   * UC-48.7: Update Plan Milestone Review (Customer Scope)
+   */
+  @Put('me/customers/:id/milestones/:reviewId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: 'Cập nhật nhận xét & đánh giá cột mốc học viên (UC-48.7)',
+    description:
+      'Cho phép Huấn luyện viên chỉnh sửa tiêu đề, nhận xét chuyên môn, đánh giá mục tiêu hoặc điều chỉnh lộ trình cho giai đoạn tiếp theo.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID của học viên (Customer ID - UUID)',
+    type: String,
+  })
+  @ApiParam({
+    name: 'reviewId',
+    description: 'ID của bản ghi đánh giá cột mốc cần cập nhật (Review ID - UUID)',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Cập nhật nhận xét cột mốc thành công.',
+  })
+  async updateCustomerMilestoneReview(
+    @CurrentUser('sub') userId: string,
+    @Param('id', ParseUUIDPipe) customerId: string,
+    @Param('reviewId', ParseUUIDPipe) reviewId: string,
+    @Body() dto: UpdatePlanMilestoneReviewDto,
+  ) {
+    return this.trainersService.updateCustomerMilestoneReview(
+      userId,
+      customerId,
+      reviewId,
+      dto,
     );
   }
 
