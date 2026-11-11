@@ -85,11 +85,8 @@ model Trainer {
   workoutPlans      WorkoutPlan[]
   workout_sessions  WorkoutSession[]
   nutrition_plans   NutritionPlan[]
-<<<<<<< Updated upstream
   milestoneReviews  PlanMilestoneReview[]
-=======
   plateau_alerts    PlateauAlert[]
->>>>>>> Stashed changes
 
   @@index([approval_status], map: "idx_trainers_status")
   @@map("trainers")
@@ -115,11 +112,8 @@ model Customer {
   workout_sessions       WorkoutSession[]
   nutrition_plans        NutritionPlan[]
   refund_requests        RefundRequest[]
-<<<<<<< Updated upstream
   milestoneReviews       PlanMilestoneReview[]
-=======
   plateau_alerts         PlateauAlert[]
->>>>>>> Stashed changes
 
   @@index([customerCode], map: "idx_customers_code")
   @@map("customers")
@@ -834,7 +828,6 @@ model Blog {
   @@map("blogs")
 }
 
-<<<<<<< Updated upstream
 model PlanMilestoneReview {
   id               String       @id @default(dbgenerated("gen_random_uuid()")) @map("review_id") @db.Uuid
   planId           String       @map("plan_id") @db.Uuid
@@ -856,7 +849,7 @@ model PlanMilestoneReview {
   @@index([customerId], map: "idx_plan_milestones_cus")
   @@map("plan_milestone_reviews")
 }
-=======
+
 enum plateau_alert_status_enum {
   ACTIVE
   ACKNOWLEDGED
@@ -890,4 +883,3 @@ model PlateauAlert {
   @@map("plateau_alerts")
 }
 
->>>>>>> Stashed changes
