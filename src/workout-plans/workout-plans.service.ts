@@ -1,4 +1,17 @@
 import {
+  PlateauAlertsResponseDto,
+  PlateauAlertItemDto,
+  PlateauWeeklyMetricDto,
+} from './dto/plateau-alert-response.dto';
+import {
+  UpdatePlateauAlertDto,
+  PlateauActionType,
+} from './dto/update-plateau-alert.dto';
+import {
+  PlateauAlertQueryDto,
+  PlateauAlertFilterStatus,
+} from './dto/plateau-alert-query.dto';
+import {
   SubmitCustomerWorkoutFeedbackDto,
   CustomerWorkoutFeedbackResponseDto,
 } from './dto/submit-customer-workout-feedback.dto';
@@ -102,6 +115,7 @@ import {
   getStartOfDay,
   formatGymDate,
   formatGymTime,
+  parseGymSessionDateTime,
 } from '../common/utils/date.util';
 
 const DAY_LABELS: Record<number, string> = {
@@ -129,6 +143,10 @@ export class WorkoutPlansService {
       expiresAt: number;
     }
   >();
+
+  // In-memory throttle cache for plateau detection scans (UC-61) to avoid heavy DB scans on every GET request
+  private readonly plateauScanTimestampMap = new Map<string, number>();
+  private readonly PLATEAU_SCAN_THROTTLE_MS = 10 * 60 * 1000; // 10 minutes throttle
 
   constructor(
     private readonly prisma: PrismaService,
@@ -1919,14 +1937,11 @@ export class WorkoutPlansService {
     const finalStartTime = matchedSlot.startTime;
     const finalEndTime = matchedSlot.endTime;
 
-    // 3. Tính toán thời gian bắt đầu và kết thúc chuẩn xác từ ngày (YYYY-MM-DD) và slot
+    // 3. Tính toán thời gian bắt đầu và kết thúc chuẩn xác theo múi giờ Việt Nam (+7)
     const [y, m, d] = date.split('-').map(Number);
-    const [sh, sm] = finalStartTime.split(':').map(Number);
-    const [eh, em] = finalEndTime.split(':').map(Number);
-
-    const startDateTime = new Date(y, m - 1, d, sh, sm, 0, 0);
-    const endDateTime = new Date(y, m - 1, d, eh, em, 0, 0);
-    const targetDate = new Date(y, m - 1, d, 0, 0, 0, 0);
+    const startDateTime = parseGymSessionDateTime(date, finalStartTime);
+    const endDateTime = parseGymSessionDateTime(date, finalEndTime);
+    const targetDate = parseGymSessionDateTime(date, '00:00');
     const utcTargetDate = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
 
     const now = new Date();
@@ -3718,6 +3733,14 @@ export class WorkoutPlansService {
     this.logger.log(
       `[UC-32] Member ${customer.id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
     );
+
+    // Invalidate plateau scan throttle and trigger background plateau detection for this customer (UC-61)
+    this.plateauScanTimestampMap.delete(session.cus_id);
+    this.runPlateauDetectionForCustomer(session.cus_id, session.trn_id, true).catch((err) => {
+      this.logger.warn(
+        `[UC-61 Plateau Detection] Background run failed on session completion: ${err.message}`,
+      );
+    });
 
     return {
       sessionId: session.sess_id,
@@ -6142,6 +6165,14 @@ export class WorkoutPlansService {
       `UC-47.3 Record Post-Session Trainer Feedback - SessionId: ${sessionId} - TrainerId: ${trainerUserId} - RPE: ${dto.rpeScore} - Technique: ${dto.techniqueScore}`,
     );
 
+    // Invalidate plateau scan throttle and trigger background plateau detection for this customer (UC-61)
+    this.plateauScanTimestampMap.delete(session.cus_id);
+    this.runPlateauDetectionForCustomer(session.cus_id, session.trn_id, true).catch((err) => {
+      this.logger.warn(
+        `[UC-61 Plateau Detection] Background run failed on trainer feedback: ${err.message}`,
+      );
+    });
+
     return {
       sessionId: updatedSession.sess_id,
       status: updatedSession.status,
@@ -7611,4 +7642,623 @@ export class WorkoutPlansService {
       },
     };
   }
+
+  // =========================================================================
+  // UC-61: TRAINING PLATEAU ALERT (CUSTOMER & TRAINER)
+  // Quét và phát hiện chững tạ từ 3 tuần liên tiếp, cung cấp giải pháp khắc phục
+  // =========================================================================
+
+  /**
+   * UC-61.1: Quét dữ liệu và lấy danh sách cảnh báo chững tạ theo quyền (Customer / Trainer)
+   */
+  async getPlateauAlerts(
+    userId: string,
+    userRole: string,
+    query?: PlateauAlertQueryDto,
+  ): Promise<PlateauAlertsResponseDto> {
+    const isCustomer = userRole === Role.CUSTOMER;
+    const isTrainer = userRole === Role.TRAINER;
+
+    if (isCustomer) {
+      // 1. Phân giải Customer ID từ User ID (Account ID hoặc Customer ID)
+      let customer = await this.prisma.customer.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      if (!customer) {
+        customer = await this.prisma.customer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+      }
+      const customerId = customer ? customer.id : userId;
+
+      // 2. Quét tự động chững tạ cho chính học viên này
+      await this.runPlateauDetectionForCustomer(customerId);
+
+      // 3. Lấy toàn bộ cảnh báo hợp lệ thuộc về học viên:
+      // - Cảnh báo đang chờ can thiệp (ACTIVE, ACKNOWLEDGED)
+      // - Cảnh báo đã được HLV xử lý (RESOLVED) trong vòng 7 ngày gần nhất (để học viên đọc lời dặn)
+      // - Ẩn hoàn toàn các cảnh báo DISMISSED hoặc RESOLVED quá 7 ngày
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const [activeCount, resolvedCount] = await Promise.all([
+        (this.prisma as any).plateauAlert.count({
+          where: {
+            customerId,
+            alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
+          },
+        }),
+        (this.prisma as any).plateauAlert.count({
+          where: {
+            customerId,
+            alertStatus: 'RESOLVED',
+            resolvedAt: { gte: sevenDaysAgo },
+          },
+        }),
+      ]);
+
+      const alerts = await (this.prisma as any).plateauAlert.findMany({
+        where: {
+          customerId,
+          OR: [
+            { alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] } },
+            {
+              alertStatus: 'RESOLVED',
+              resolvedAt: { gte: sevenDaysAgo },
+            },
+          ],
+        },
+        include: {
+          customer: { select: { fullName: true, customerCode: true } },
+          trainer: { select: { fullName: true } },
+          exercise: { select: { id: true, name: true, muscle_group: true } },
+        },
+        orderBy: [{ alertStatus: 'asc' }, { triggeredAt: 'desc' }],
+      });
+
+      return this.formatPlateauAlertsResponse(alerts, customerId, {
+        activeCount,
+        resolvedCount,
+      });
+    } else if (isTrainer) {
+      // 1. Tìm thông tin Trainer
+      let trainer = await this.prisma.trainer.findUnique({
+        where: { id: userId },
+        select: { id: true },
+      });
+      if (!trainer) {
+        trainer = await this.prisma.trainer.findFirst({
+          where: { accounts: { id: userId } },
+          select: { id: true },
+        });
+      }
+      if (!trainer) {
+        throw new NotFoundException('Trainer profile not found.');
+      }
+
+      // 2. Quét tự động cho toàn bộ học viên đang active của PT (chạy song song và có throttle)
+      const activePackages = await this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainer.id,
+          status: customer_package_status_enum.ACTIVE,
+        },
+        select: { cus_id: true },
+        distinct: ['cus_id'],
+      });
+
+      await Promise.all(
+        activePackages.map((p) =>
+          this.runPlateauDetectionForCustomer(p.cus_id, trainer.id),
+        ),
+      );
+
+      // 3. Xây dựng điều kiện lọc theo query (mặc định hiển thị cảnh báo đang cần xử lý ACTIVE / ACKNOWLEDGED)
+      const filterStatus = query?.status || PlateauAlertFilterStatus.ACTIVE;
+      let statusFilter: any = { in: ['ACTIVE', 'ACKNOWLEDGED'] };
+      if (filterStatus === PlateauAlertFilterStatus.RESOLVED) {
+        statusFilter = 'RESOLVED';
+      } else if (filterStatus === PlateauAlertFilterStatus.ALL) {
+        statusFilter = { in: ['ACTIVE', 'ACKNOWLEDGED', 'RESOLVED'] };
+      }
+
+      const [activeCount, resolvedCount, alerts] = await Promise.all([
+        (this.prisma as any).plateauAlert.count({
+          where: {
+            trainerId: trainer.id,
+            alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
+          },
+        }),
+        (this.prisma as any).plateauAlert.count({
+          where: {
+            trainerId: trainer.id,
+            alertStatus: 'RESOLVED',
+          },
+        }),
+        (this.prisma as any).plateauAlert.findMany({
+          where: {
+            trainerId: trainer.id,
+            alertStatus: statusFilter,
+          },
+          include: {
+            customer: {
+              select: {
+                fullName: true,
+                customerCode: true,
+                accounts: { select: { avatarUrl: true } },
+              },
+            },
+            trainer: { select: { fullName: true } },
+            exercise: { select: { id: true, name: true, muscle_group: true } },
+          },
+          orderBy: [{ alertStatus: 'asc' }, { triggeredAt: 'desc' }],
+        }),
+      ]);
+
+      return this.formatPlateauAlertsResponse(alerts, undefined, {
+        activeCount,
+        resolvedCount,
+      });
+    } else {
+      // Admin / Manager: Trả về tất cả cảnh báo toàn hệ thống (ưu tiên các cảnh báo đang active)
+      const filterStatus = query?.status || PlateauAlertFilterStatus.ACTIVE;
+      let statusFilter: any = { in: ['ACTIVE', 'ACKNOWLEDGED', 'RESOLVED'] };
+      if (filterStatus === PlateauAlertFilterStatus.ACTIVE) {
+        statusFilter = { in: ['ACTIVE', 'ACKNOWLEDGED'] };
+      } else if (filterStatus === PlateauAlertFilterStatus.RESOLVED) {
+        statusFilter = 'RESOLVED';
+      }
+
+      const [activeCount, resolvedCount, alerts] = await Promise.all([
+        (this.prisma as any).plateauAlert.count({
+          where: {
+            alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
+          },
+        }),
+        (this.prisma as any).plateauAlert.count({
+          where: {
+            alertStatus: 'RESOLVED',
+          },
+        }),
+        (this.prisma as any).plateauAlert.findMany({
+          where: {
+            alertStatus: statusFilter,
+          },
+          include: {
+            customer: { select: { fullName: true, customerCode: true } },
+            trainer: { select: { fullName: true } },
+            exercise: { select: { id: true, name: true, muscle_group: true } },
+          },
+          orderBy: [{ alertStatus: 'asc' }, { triggeredAt: 'desc' }],
+        }),
+      ]);
+
+      return this.formatPlateauAlertsResponse(alerts, undefined, {
+        activeCount,
+        resolvedCount,
+      });
+    }
+  }
+
+  /**
+   * UC-61.2: HLV xử lý cảnh báo chững tạ (Ghi nhận / Điều chỉnh Deload / Bỏ qua)
+   */
+  async updatePlateauAlert(
+    alertId: string,
+    trainerUserId: string,
+    dto: UpdatePlateauAlertDto,
+  ): Promise<PlateauAlertItemDto> {
+    // 1. Xác thực hồ sơ HLV
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerUserId },
+      select: { id: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: trainerUserId } },
+        select: { id: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    // 2. Tìm cảnh báo mục tiêu
+    const alert = await (this.prisma as any).plateauAlert.findUnique({
+      where: { id: alertId },
+      include: {
+        customer: { select: { fullName: true, customerCode: true } },
+        trainer: { select: { fullName: true } },
+        exercise: { select: { id: true, name: true, muscle_group: true } },
+      },
+    });
+
+    if (!alert) {
+      throw new NotFoundException('Plateau alert record not found.');
+    }
+
+    if (alert.trainerId && alert.trainerId !== trainer.id) {
+      throw new ForbiddenException(
+        'You are not authorized to update plateau alerts for another trainer client.',
+      );
+    }
+
+    // 3. Cập nhật trạng thái
+    const now = new Date();
+    let newStatus = 'ACTIVE';
+    if (dto.action === PlateauActionType.ACKNOWLEDGE) newStatus = 'ACKNOWLEDGED';
+    if (dto.action === PlateauActionType.RESOLVE) newStatus = 'RESOLVED';
+    if (dto.action === PlateauActionType.DISMISS) newStatus = 'DISMISSED';
+
+    const updated = await (this.prisma as any).plateauAlert.update({
+      where: { id: alertId },
+      data: {
+        alertStatus: newStatus,
+        adjustmentNote: dto.adjustmentNote ? dto.adjustmentNote.trim() : alert.adjustmentNote,
+        resolvedAt:
+          dto.action === PlateauActionType.RESOLVE || dto.action === PlateauActionType.DISMISS
+            ? now
+            : alert.resolvedAt,
+      },
+      include: {
+        customer: { select: { fullName: true, customerCode: true } },
+        trainer: { select: { fullName: true } },
+        exercise: { select: { id: true, name: true, muscle_group: true } },
+      },
+    });
+
+    const metrics = await this.computeExerciseWeeklyMetrics(
+      updated.customerId,
+      updated.exerciseId,
+    );
+
+    return this.mapToPlateauItemDto(updated, metrics);
+  }
+
+  /**
+   * Thuật toán phát hiện Chững tạ 3 tuần liên tiếp (Core Detection Algorithm)
+   * Có cơ chế Throttle in-memory 10 phút để tránh quét CSDL liên tục trên mỗi HTTP request.
+   */
+  private async runPlateauDetectionForCustomer(
+    customerId: string,
+    trainerIdFallback?: string,
+    forceScan = false,
+  ): Promise<void> {
+    const now = Date.now();
+    const lastScan = this.plateauScanTimestampMap.get(customerId) || 0;
+    if (!forceScan && now - lastScan < this.PLATEAU_SCAN_THROTTLE_MS) {
+      return;
+    }
+    this.plateauScanTimestampMap.set(customerId, now);
+
+    const twentyOneDaysAgo = new Date(now - 21 * 24 * 60 * 60 * 1000);
+
+    // 1. Kiểm tra các ca tập đã hoàn thành trong 21 ngày gần nhất (truy vấn tinh gọn bằng select)
+    const completedSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: customerId,
+        status: session_status_enum.COMPLETED,
+        startTime: { gte: twentyOneDaysAgo },
+      },
+      select: {
+        sess_id: true,
+        startTime: true,
+        trn_id: true,
+        trainer_feedback: true,
+        customer_feedback: true,
+        workout_logs: {
+          where: { is_completed: true },
+          select: {
+            actual_weight_kg: true,
+            actual_reps: true,
+            workout_plan_details: {
+              select: {
+                ex_id: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+
+    // Ít nhất phải có 3 buổi hoàn thành trở lên mới đủ cơ sở đánh giá 3 tuần
+    if (completedSessions.length < 3) return;
+
+    // 2. Tìm PT phụ trách gần nhất nếu chưa có
+    let assignedTrainerId = trainerIdFallback || null;
+    if (!assignedTrainerId && completedSessions.length > 0) {
+      assignedTrainerId = completedSessions[completedSessions.length - 1].trn_id;
+    }
+
+    // 3. Gom log theo từng bài tập (exerciseId)
+    const exerciseLogsMap = new Map<string, any[]>();
+    for (const session of completedSessions) {
+      for (const log of session.workout_logs) {
+        const exId = log.workout_plan_details?.ex_id;
+        if (!exId) continue;
+        if (!exerciseLogsMap.has(exId)) {
+          exerciseLogsMap.set(exId, []);
+        }
+        exerciseLogsMap.get(exId)!.push({
+          ...log,
+          sessionDate: session.startTime,
+          trainerFeedback: session.trainer_feedback,
+          customerFeedback: session.customer_feedback,
+        });
+      }
+    }
+
+    // 4. Phân tích từng bài tập xem có thỏa mãn điều kiện chững tạ 3 tuần không
+    for (const [exerciseId, logs] of exerciseLogsMap.entries()) {
+      // Phân bổ log vào 3 tuần: Tuần 1 (-21 đến -14 ngày), Tuần 2 (-14 đến -7 ngày), Tuần 3 (-7 đến nay)
+      const week1Logs = logs.filter(
+        (l) => l.sessionDate < new Date(now - 14 * 24 * 60 * 60 * 1000),
+      );
+      const week2Logs = logs.filter(
+        (l) =>
+          l.sessionDate >= new Date(now - 14 * 24 * 60 * 60 * 1000) &&
+          l.sessionDate < new Date(now - 7 * 24 * 60 * 60 * 1000),
+      );
+      const week3Logs = logs.filter(
+        (l) => l.sessionDate >= new Date(now - 7 * 24 * 60 * 60 * 1000),
+      );
+
+      // Cả 3 tuần đều phải có tập bài này
+      if (week1Logs.length === 0 || week2Logs.length === 0 || week3Logs.length === 0) {
+        continue;
+      }
+
+      const v1 = week1Logs.reduce(
+        (sum, l) => sum + Number(l.actual_weight_kg) * l.actual_reps,
+        0,
+      );
+      const v2 = week2Logs.reduce(
+        (sum, l) => sum + Number(l.actual_weight_kg) * l.actual_reps,
+        0,
+      );
+      const v3 = week3Logs.reduce(
+        (sum, l) => sum + Number(l.actual_weight_kg) * l.actual_reps,
+        0,
+      );
+
+      const max1rm = (setLogs: any[]) =>
+        Math.max(
+          ...setLogs.map((l) =>
+            Math.round(Number(l.actual_weight_kg) * (1 + l.actual_reps / 30)),
+          ),
+          0,
+        );
+
+      const rm1 = max1rm(week1Logs);
+      const rm2 = max1rm(week2Logs);
+      const rm3 = max1rm(week3Logs);
+
+      // Điều kiện chững tạ: Volume hoặc 1RM tuần 3 không tăng hơn tuần 1 (mức tăng <= 1.5%)
+      const isVolumeStagnant = v3 <= v1 * 1.02;
+      const is1rmStagnant = rm3 <= rm1 * 1.02;
+
+      if (isVolumeStagnant || is1rmStagnant) {
+        // Tính RPE trung bình từ trainer_feedback của 3 tuần
+        let rpeSum = 0;
+        let rpeCount = 0;
+        for (const l of logs) {
+          if (l.trainerFeedback) {
+            try {
+              const fb = JSON.parse(l.trainerFeedback);
+              if (fb.rpeScore) {
+                rpeSum += Number(fb.rpeScore);
+                rpeCount++;
+              }
+            } catch (_) {}
+          }
+        }
+        const avgRpe = rpeCount > 0 ? Number((rpeSum / rpeCount).toFixed(1)) : 8.0;
+
+        // Nếu điểm mệt mỏi >= 7.5 -> Kích hoạt Plateau Alert
+        if (avgRpe >= 7.5) {
+          // Khóa chống tạo trùng lặp (Anti-Duplication Guard):
+          // Không tạo cảnh báo mới nếu đã có cảnh báo ACTIVE/ACKNOWLEDGED,
+          // hoặc nếu HLV vừa mới xử lý (RESOLVED/DISMISSED) trong vòng 14 ngày (2 tuần).
+          const fourteenDaysAgo = new Date(now - 14 * 24 * 60 * 60 * 1000);
+          const existingAlert = await (this.prisma as any).plateauAlert.findFirst({
+            where: {
+              customerId,
+              exerciseId,
+              OR: [
+                { alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] } },
+                {
+                  alertStatus: { in: ['RESOLVED', 'DISMISSED'] },
+                  resolvedAt: { gte: fourteenDaysAgo },
+                },
+              ],
+            },
+          });
+
+          if (!existingAlert) {
+            await (this.prisma as any).plateauAlert.create({
+              data: {
+                customerId,
+                trainerId: assignedTrainerId,
+                exerciseId,
+                consecutiveWeeks: 3,
+                avgRpe,
+                alertStatus: 'ACTIVE',
+                stagnantVolume: v3,
+                estimated1rm: rm3,
+              },
+            });
+            this.logger.log(
+              `[UC-61] Detected Plateau for customer ${customerId} on exercise ${exerciseId}. Volume: ${v3}kg, 1RM: ${rm3}kg, avgRPE: ${avgRpe}`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Tính toán biểu đồ 3 tuần cho bài tập (truy vấn tinh gọn bằng select)
+   */
+  private async computeExerciseWeeklyMetrics(
+    customerId: string,
+    exerciseId: string,
+  ): Promise<PlateauWeeklyMetricDto[]> {
+    const now = new Date();
+    const twentyOneDaysAgo = new Date(now.getTime() - 21 * 24 * 60 * 60 * 1000);
+
+    const logs = await this.prisma.workout_logs.findMany({
+      where: {
+        is_completed: true,
+        workout_plan_details: { ex_id: exerciseId },
+        workout_sessions: {
+          cus_id: customerId,
+          status: session_status_enum.COMPLETED,
+          startTime: { gte: twentyOneDaysAgo },
+        },
+      },
+      select: {
+        actual_weight_kg: true,
+        actual_reps: true,
+        workout_sessions: { select: { startTime: true } },
+      },
+      orderBy: { workout_sessions: { startTime: 'asc' } },
+    });
+
+    const w1Start = new Date(now.getTime() - 21 * 24 * 60 * 60 * 1000);
+    const w2Start = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    const w3Start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+    const buildMetric = (
+      label: string,
+      startDate: Date,
+      filterFn: (d: Date) => boolean,
+    ): PlateauWeeklyMetricDto => {
+      const weekLogs = logs.filter((l) => filterFn(l.workout_sessions.startTime));
+      const volumeKg = weekLogs.reduce(
+        (sum, l) => sum + Number(l.actual_weight_kg) * l.actual_reps,
+        0,
+      );
+      let max1rm = 0;
+      let topSetDesc = 'None';
+      for (const l of weekLogs) {
+        const est1rm = Math.round(Number(l.actual_weight_kg) * (1 + l.actual_reps / 30));
+        if (est1rm > max1rm) {
+          max1rm = est1rm;
+          topSetDesc = `${Number(l.actual_weight_kg)}kg x ${l.actual_reps} reps`;
+        }
+      }
+
+      return {
+        weekLabel: label,
+        startDate: startDate.toISOString(),
+        volumeKg: Math.round(volumeKg),
+        estimated1rmKg: max1rm,
+        topSet: topSetDesc,
+      };
+    };
+
+    return [
+      buildMetric('Week 1', w1Start, (d) => d < w2Start),
+      buildMetric('Week 2', w2Start, (d) => d >= w2Start && d < w3Start),
+      buildMetric('Week 3', w3Start, (d) => d >= w3Start),
+    ];
+  }
+
+  /**
+   * Helper format toàn bộ danh sách Plateau Response (Tính toán song song qua Promise.all)
+   */
+  private async formatPlateauAlertsResponse(
+    alerts: any[],
+    customerIdForMetrics?: string,
+    counts?: { activeCount?: number; resolvedCount?: number },
+  ): Promise<PlateauAlertsResponseDto> {
+    const mappedAlerts = await Promise.all(
+      alerts.map(async (a) => {
+        const metrics = await this.computeExerciseWeeklyMetrics(
+          a.customerId,
+          a.exerciseId,
+        );
+        // Sanity Check: Loại bỏ bản ghi lỗi nếu có bất kỳ tuần nào không có log (Volume = 0kg)
+        if (metrics.some((m) => m.volumeKg === 0)) {
+          return null;
+        }
+        return this.mapToPlateauItemDto(a, metrics);
+      }),
+    );
+
+    const validAlerts = mappedAlerts.filter(Boolean) as PlateauAlertItemDto[];
+
+    let activeCount = 0;
+    let resolvedCount = 0;
+    for (const a of validAlerts) {
+      if (a.alertStatus === 'ACTIVE' || a.alertStatus === 'ACKNOWLEDGED') {
+        activeCount++;
+      } else if (a.alertStatus === 'RESOLVED') {
+        resolvedCount++;
+      }
+    }
+
+    return {
+      alerts: validAlerts,
+      activeCount,
+      resolvedCount,
+    };
+  }
+
+  /**
+   * Helper map entity sang PlateauAlertItemDto kèm phân tích nguyên nhân khoa học
+   */
+  private mapToPlateauItemDto(
+    a: any,
+    metrics: PlateauWeeklyMetricDto[],
+  ): PlateauAlertItemDto {
+    const avgRpe = a.avgRpe ? Number(a.avgRpe) : 8.0;
+
+    // Phân tích nguyên nhân chững tạ dựa trên điểm gắng sức RPE
+    let detectedCause: 'OVERTRAINING' | 'ADAPTIVE_RESISTANCE' | 'UNDER_STIMULATION' =
+      'OVERTRAINING';
+    let systemRecommendation =
+      'Deload Week: Reduce weight by 40-50% next week to allow central nervous system and muscular recovery.';
+
+    if (avgRpe >= 8.5) {
+      detectedCause = 'OVERTRAINING';
+      systemRecommendation =
+        'Deload Week: Body is in an overreaching state. Reduce weight by 40-50% next week, prioritize 8 hours of sleep, and ensure adequate protein intake.';
+    } else if (avgRpe >= 7.0) {
+      detectedCause = 'ADAPTIVE_RESISTANCE';
+      systemRecommendation =
+        'Exercise Variation: Muscle adaptation has plateaued for this movement plane. Switch to an equivalent variation or adjust rep range (4-6 reps for strength).';
+    } else {
+      detectedCause = 'UNDER_STIMULATION';
+      systemRecommendation =
+        'Progressive Overload: Training stimulus is below adaptation threshold. Consider progressively increasing resistance by 2.5kg - 5kg.';
+    }
+
+    return {
+      id: a.id,
+      customerId: a.customerId,
+      customerName: a.customer?.fullName || 'Học viên',
+      customerCode: a.customer?.customerCode,
+      customerAvatar: a.customer?.accounts?.avatarUrl || null,
+      trainerId: a.trainerId,
+      trainerName: a.trainer?.fullName || 'Huấn luyện viên',
+      exerciseId: a.exerciseId,
+      exerciseName: a.exercise?.name || 'Bài tập thể lực',
+      muscleGroup: a.exercise?.muscle_group || 'Toàn thân',
+      triggeredAt: a.triggeredAt ? a.triggeredAt.toISOString() : new Date().toISOString(),
+      consecutiveWeeks: a.consecutiveWeeks || 3,
+      avgRpe,
+      customerFatigueLevel: null,
+      customerSorenessLevel: null,
+      alertStatus: a.alertStatus,
+      adjustmentNote: a.adjustmentNote,
+      resolvedAt: a.resolvedAt ? a.resolvedAt.toISOString() : null,
+      stagnantVolume: Number(a.stagnantVolume || 0),
+      estimated1rm: Number(a.estimated1rm || 0),
+      weeklyMetrics: metrics,
+      detectedCause,
+      systemRecommendation,
+    };
+  }
 }
+

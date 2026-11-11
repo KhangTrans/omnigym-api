@@ -4,21 +4,42 @@
  */
 
 /**
- * Lấy mốc thời gian bắt đầu ngày (00:00:00.000) theo giờ địa phương của hệ thống.
+ * Múi giờ chính thức của phòng gym tại Việt Nam.
+ */
+export const GYM_TIMEZONE = 'Asia/Ho_Chi_Minh';
+export const VIETNAM_TZ_OFFSET_HOURS = 7;
+export const VIETNAM_TZ_OFFSET_MS = VIETNAM_TZ_OFFSET_HOURS * 60 * 60 * 1000;
+
+/**
+ * Lấy mốc thời gian bắt đầu ngày (00:00:00.000) theo múi giờ chuẩn Việt Nam (Asia/Ho_Chi_Minh).
+ * Tuyệt đối không phụ thuộc vào múi giờ của máy chủ hay hệ điều hành host.
  */
 export function getStartOfDay(date: Date = new Date()): Date {
-  const result = new Date(date);
-  result.setHours(0, 0, 0, 0);
-  return result;
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: GYM_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const [year, month, day] = formatter.format(date).split('-').map(Number);
+  // 00:00:00 tại Việt Nam (UTC+7) tương ứng với 17:00:00 ngày hôm trước theo UTC
+  return new Date(Date.UTC(year, month - 1, day, 0 - VIETNAM_TZ_OFFSET_HOURS, 0, 0, 0));
 }
 
 /**
- * Lấy mốc thời gian kết thúc ngày (23:59:59.999) theo giờ địa phương của hệ thống.
+ * Lấy mốc thời gian kết thúc ngày (23:59:59.999) theo múi giờ chuẩn Việt Nam (Asia/Ho_Chi_Minh).
+ * Tuyệt đối không phụ thuộc vào múi giờ của máy chủ hay hệ điều hành host.
  */
 export function getEndOfDay(date: Date = new Date()): Date {
-  const result = new Date(date);
-  result.setHours(23, 59, 59, 999);
-  return result;
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: GYM_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const [year, month, day] = formatter.format(date).split('-').map(Number);
+  // 23:59:59.999 tại Việt Nam (UTC+7)
+  return new Date(Date.UTC(year, month - 1, day, 23 - VIETNAM_TZ_OFFSET_HOURS, 59, 59, 999));
 }
 
 /**
@@ -49,32 +70,43 @@ export function addDaysUtc(baseDate: Date, days: number): Date {
 }
 
 /**
- * Lấy ngày Thứ Hai đầu tuần (00:00:00.000) của một ngày chỉ định.
- * Trong Javascript: getDay() trả về 0 (Chủ nhật), 1 (Thứ 2), ..., 6 (Thứ 7).
+ * Lấy ngày Thứ Hai đầu tuần (00:00:00.000) theo múi giờ chuẩn Việt Nam (Asia/Ho_Chi_Minh).
  */
 export function getMondayOfWeek(baseDate: Date = new Date()): Date {
-  const date = new Date(baseDate);
-  const day = date.getDay();
+  const startDay = getStartOfDay(baseDate);
+  // Lấy thứ trong tuần theo giờ Việt Nam
+  const dayStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: GYM_TIMEZONE,
+    weekday: 'short',
+  }).format(baseDate);
+
+  const dayMap: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  const day = dayMap[dayStr] ?? 1;
   const diffToMonday = day === 0 ? -6 : 1 - day;
-  date.setDate(date.getDate() + diffToMonday);
-  date.setHours(0, 0, 0, 0);
-  return date;
+  return new Date(startDay.getTime() + diffToMonday * 24 * 60 * 60 * 1000);
 }
 
 /**
- * Lấy ngày Chủ Nhật cuối tuần (23:59:59.999) của một ngày chỉ định.
+ * Lấy ngày Chủ Nhật cuối tuần (23:59:59.999) theo múi giờ chuẩn Việt Nam (Asia/Ho_Chi_Minh).
  */
 export function getSundayOfWeek(baseDate: Date = new Date()): Date {
   const monday = getMondayOfWeek(baseDate);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  sunday.setHours(23, 59, 59, 999);
-  return sunday;
+  // Chủ nhật cuối tuần = Monday + 6 ngày + 23h59m59s999
+  const sundayStart = new Date(monday.getTime() + 6 * 24 * 60 * 60 * 1000);
+  return getEndOfDay(sundayStart);
 }
 
 /**
- * Chuẩn hóa khoảng thời gian lọc (Filter Date Range) an toàn cho Prisma where clause.
- * Tự động đặt startDate về 00:00:00 và endDate về 23:59:59.999.
+ * Chuẩn hóa khoảng thời gian lọc (Filter Date Range) an toàn cho Prisma where clause
+ * theo chuẩn múi giờ Việt Nam.
  */
 export function parseDateFilterRange(
   startDateStr?: string | Date,
@@ -85,16 +117,14 @@ export function parseDateFilterRange(
   if (startDateStr) {
     const start = new Date(startDateStr);
     if (!isNaN(start.getTime())) {
-      start.setHours(0, 0, 0, 0);
-      result.gte = start;
+      result.gte = getStartOfDay(start);
     }
   }
 
   if (endDateStr) {
     const end = new Date(endDateStr);
     if (!isNaN(end.getTime())) {
-      end.setHours(23, 59, 59, 999);
-      result.lte = end;
+      result.lte = getEndOfDay(end);
     }
   }
 
@@ -195,4 +225,16 @@ export function formatGymTime(date: Date | string): string {
  */
 export function formatGymDateTime(date: Date | string): string {
   return `${formatGymDate(date)} ${formatGymTime(date)}`;
+}
+
+/**
+ * Phân tích ngày giờ slot tập (YYYY-MM-DD và HH:mm) thành Date chuẩn UTC
+ * neo chính xác tại múi giờ Việt Nam (+7).
+ * Giải quyết dứt điểm vấn đề lệch giờ khi xếp ca trên server khác timezone.
+ */
+export function parseGymSessionDateTime(dateStr: string, timeStr: string): Date {
+  const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
+  const [h, min] = timeStr.slice(0, 5).split(':').map(Number);
+  // UTC = Giờ Việt Nam - 7
+  return new Date(Date.UTC(y, m - 1, d, h - VIETNAM_TZ_OFFSET_HOURS, min, 0, 0));
 }
