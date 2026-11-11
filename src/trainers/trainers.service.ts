@@ -17,6 +17,13 @@ import {
   MuscleGroupDistributionDto,
 } from "./dto/training-progress-response.dto";
 
+import {
+  ConductPlanMilestoneReviewDto,
+  UpdatePlanMilestoneReviewDto,
+  PlanMilestoneOverviewResponseDto,
+  InBodyMetricSnapshot,
+  AwardedBadgeDto,
+} from '../workout-plans/dto/plan-milestone-review.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
@@ -31,6 +38,7 @@ import {
   package_type_enum,
   session_status_enum,
   payment_status_enum,
+  plan_status_enum,
 } from '@prisma/client';
 import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
@@ -5439,6 +5447,593 @@ export class TrainersService {
       personalRecords,
       muscleGroupDistribution,
       availableExercises: Array.from(exerciseMap.values()),
+    };
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Overview & InBody Comparison (Customer Scope)
+   * Primary Actor: Trainer
+   */
+  async getCustomerMilestoneOverview(
+    trainerAccountId: string,
+    customerId: string,
+  ): Promise<PlanMilestoneOverviewResponseDto> {
+    this.logger.log(
+      `[UC-48.6] Trainer account: ${trainerAccountId} fetching milestone overview for customer: ${customerId}`,
+    );
+
+    // 1. Resolve trainer profile
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      select: { id: true, fullName: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: trainerAccountId } },
+        select: { id: true, fullName: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found.');
+    }
+
+    // 2. Resolve customer
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        accounts: {
+          select: { phone: true, avatarUrl: true },
+        },
+        bodyMetrics: {
+          orderBy: { recordedDate: 'asc' },
+        },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(`Customer not found with ID '${customerId}'.`);
+    }
+
+    // 3. Verify trainer-customer assignment boundary
+    const assignedPackage = await this.prisma.customer_packages.findFirst({
+      where: {
+        trn_id: trainer.id,
+        cus_id: customer.id,
+      },
+      include: {
+        packages: { select: { name: true } },
+      },
+      orderBy: { start_date: 'desc' },
+    });
+
+    if (!assignedPackage) {
+      throw new ForbiddenException(
+        'You are not authorized to conduct milestone reviews for a member not assigned to you.',
+      );
+    }
+
+    // 4. Find customer's active plan or latest plan
+    const activePlan = (await this.prisma.workoutPlan.findFirst({
+      where: {
+        cus_id: customer.id,
+        trainerId: trainer.id,
+        status: plan_status_enum.ACTIVE,
+      },
+      orderBy: { durationWeeks: 'desc' },
+    })) || (await this.prisma.workoutPlan.findFirst({
+      where: {
+        cus_id: customer.id,
+        trainerId: trainer.id,
+      },
+      orderBy: { durationWeeks: 'desc' },
+    }));
+
+    const planSummary = activePlan
+      ? {
+          id: activePlan.id,
+          planName: activePlan.plan_name,
+          goal: activePlan.goal,
+          durationWeeks: activePlan.durationWeeks,
+          version: activePlan.version || 1,
+          status: activePlan.status,
+        }
+      : {
+          id: customer.id,
+          planName: assignedPackage.packages?.name ? `Chương trình ${assignedPackage.packages.name}` : 'Lộ trình rèn luyện cá nhân',
+          goal: 'Tăng cơ & Giảm mỡ',
+          durationWeeks: 4,
+          version: 1,
+          status: 'ACTIVE',
+        };
+
+    const allCustomerPlans = await this.prisma.workoutPlan.findMany({
+      where: {
+        cus_id: customer.id,
+        trainerId: trainer.id,
+      },
+      orderBy: { version: 'desc' },
+    });
+
+    const availablePlans = allCustomerPlans.map((p) => ({
+      id: p.id,
+      planName: p.plan_name,
+      goal: p.goal,
+      durationWeeks: p.durationWeeks,
+      version: p.version || 1,
+      status: p.status,
+    }));
+
+    const allMetrics = customer.bodyMetrics || [];
+    const allMetricSnapshots = allMetrics.map((m) => ({
+      id: m.id,
+      recordedDate: m.recordedDate.toISOString(),
+      weightKg: Number(m.weightKg),
+      heightCm: m.heightCm ? Number(m.heightCm) : null,
+      bmi: m.bmi ? Number(m.bmi) : null,
+      bodyFatPercentage: m.body_fat_percentage ? Number(m.body_fat_percentage) : null,
+      muscleMassKg: m.muscleMassKg ? Number(m.muscleMassKg) : null,
+    }));
+
+    let baselineMetrics: InBodyMetricSnapshot | null = null;
+    let currentMetrics: InBodyMetricSnapshot | null = null;
+
+    if (allMetrics.length > 0) {
+      const first = allMetrics[0];
+      const latest = allMetrics[allMetrics.length - 1];
+
+      baselineMetrics = {
+        recordedDate: first.recordedDate.toISOString(),
+        weightKg: Number(first.weightKg),
+        heightCm: first.heightCm ? Number(first.heightCm) : null,
+        bmi: first.bmi ? Number(first.bmi) : null,
+        bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+        muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
+      };
+
+      currentMetrics = {
+        recordedDate: latest.recordedDate.toISOString(),
+        weightKg: Number(latest.weightKg),
+        heightCm: latest.heightCm ? Number(latest.heightCm) : null,
+        bmi: latest.bmi ? Number(latest.bmi) : null,
+        bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+        muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
+      };
+    }
+
+    const calcDiff = (curr: number | null, base: number | null, unit: string, isInverseGood: boolean = false) => {
+      if (curr === null || base === null) {
+        return { baseline: base, current: curr, diff: null, unit, isPositiveChange: false };
+      }
+      const rawDiff = Math.round((curr - base) * 10) / 10;
+      const isPositiveChange = isInverseGood ? rawDiff <= 0 : rawDiff >= 0;
+      return {
+        baseline: base,
+        current: curr,
+        diff: rawDiff,
+        unit,
+        isPositiveChange,
+      };
+    };
+
+    const isFatLossGoal = planSummary.goal.toLowerCase().includes('fat') || planSummary.goal.toLowerCase().includes('mỡ');
+
+    const weightDiff = calcDiff(
+      currentMetrics?.weightKg ?? null,
+      baselineMetrics?.weightKg ?? null,
+      'kg',
+      isFatLossGoal,
+    );
+
+    const bodyFatDiff = calcDiff(
+      currentMetrics?.bodyFatPercentage ?? null,
+      baselineMetrics?.bodyFatPercentage ?? null,
+      '%',
+      true,
+    );
+
+    const muscleMassDiff = calcDiff(
+      currentMetrics?.muscleMassKg ?? null,
+      baselineMetrics?.muscleMassKg ?? null,
+      'kg',
+      false,
+    );
+
+    const bmiDiff = calcDiff(
+      currentMetrics?.bmi ?? null,
+      baselineMetrics?.bmi ?? null,
+      '',
+      isFatLossGoal,
+    );
+
+    // 5. Query completed sessions
+    const sessions = await this.prisma.workoutSession.findMany({
+      where: {
+        cus_id: customer.id,
+        trn_id: trainer.id,
+      },
+      include: {
+        workout_logs: { where: { is_completed: true } },
+      },
+    });
+
+    const totalScheduledSessions = sessions.length;
+    const completedSessionRecords = sessions.filter(
+      (s) => s.status === session_status_enum.COMPLETED,
+    );
+    const completedSessions = completedSessionRecords.length;
+
+    // Build completed slots list matching actual completed workout sessions
+    const completedSlots = completedSessionRecords.map((s, idx) => {
+      let slotVolumeKg = 0;
+      s.workout_logs.forEach((log) => {
+        slotVolumeKg += Number(log.actual_weight_kg) * log.actual_reps;
+      });
+
+      const sDate = s.startTime;
+      let matchedMetric = allMetricSnapshots.length > 0 ? allMetricSnapshots[0] : null;
+      for (const m of allMetricSnapshots) {
+        if (new Date(m.recordedDate) <= sDate) {
+          matchedMetric = m;
+        }
+      }
+      if (!matchedMetric && allMetricSnapshots.length > 0) {
+        matchedMetric = allMetricSnapshots[allMetricSnapshots.length - 1];
+      }
+
+      return {
+        id: s.sess_id,
+        slotNumber: idx + 1,
+        title: `Slot ${idx + 1} (Session ${idx + 1})`,
+        sessionDate: s.startTime.toISOString(),
+        dateFormatted: s.startTime.toISOString().slice(0, 10),
+        planName: (s as any).workout_plans?.plan_name || planSummary?.planName || 'Workout Plan',
+        completedExercisesCount: s.workout_logs.length,
+        slotVolumeKg: Math.round(slotVolumeKg * 10) / 10,
+        metrics: matchedMetric,
+        isLatest: idx === completedSessionRecords.length - 1,
+      };
+    });
+
+    const attendanceRate =
+      totalScheduledSessions > 0
+        ? Math.min(100, Math.round((completedSessions / totalScheduledSessions) * 100))
+        : 100;
+
+    let cumulativeVolumeKg = 0;
+    sessions.forEach((s) => {
+      s.workout_logs.forEach((log) => {
+        cumulativeVolumeKg += Number(log.actual_weight_kg) * log.actual_reps;
+      });
+    });
+
+    let suggestedScore = 80;
+    if (attendanceRate >= 90) suggestedScore += 10;
+    else if (attendanceRate < 60) suggestedScore -= 15;
+    if (bodyFatDiff.diff !== null && bodyFatDiff.diff < 0) suggestedScore += 5;
+    if (muscleMassDiff.diff !== null && muscleMassDiff.diff > 0) suggestedScore += 5;
+    suggestedScore = Math.max(50, Math.min(100, suggestedScore));
+
+    // 6. Past reviews for this customer
+    const pastReviewRecords = await this.prisma.planMilestoneReview.findMany({
+      where: { customerId: customer.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const nowTimestamp = Date.now();
+    const pastReviews = pastReviewRecords.map((r) => {
+      const createdTime = r.createdAt.getTime();
+      const diffHours = (nowTimestamp - createdTime) / (1000 * 60 * 60);
+      const isEditable = diffHours <= 24;
+      const hoursRemaining = isEditable ? Math.max(0, Math.ceil(24 - diffHours)) : 0;
+
+      return {
+        id: r.id,
+        milestoneTitle: r.milestoneTitle,
+        milestonePhase: r.milestonePhase,
+        trainerNotes: r.trainerNotes || '',
+        nextPhaseGoals: r.nextPhaseGoals,
+        baselineMetrics: r.baselineMetrics as any,
+        currentMetrics: r.currentMetrics as any,
+        createdAt: r.createdAt.toISOString(),
+        isEditable,
+        hoursRemaining,
+      };
+    });
+
+    const availableMilestoneBadges: AwardedBadgeDto[] = [
+      {
+        badgeId: 'badge-first-milestone',
+        badgeName: 'First Milestone Crushed',
+        description: 'Hoàn thành xuất sắc cột mốc giai đoạn đầu tiên của lộ trình huấn luyện.',
+        iconUrl: '/badges/milestone-1.png',
+      },
+      {
+        badgeId: 'badge-overload-master',
+        badgeName: 'Overload Master',
+        description: 'Đạt tiến độ tăng tải tạ lũy tiến khoa học và kiểm soát kỹ thuật hoàn hảo.',
+        iconUrl: '/badges/overload-master.png',
+      },
+      {
+        badgeId: 'badge-tenacity',
+        badgeName: 'Tenacity & Discipline',
+        description: 'Duy trì tỷ lệ chuyên cần và tuân thủ giáo án tập luyện trên 85%.',
+        iconUrl: '/badges/tenacity.png',
+      },
+      {
+        badgeId: 'badge-body-recomp',
+        badgeName: 'Body Recomposition Pro',
+        description: 'Chỉ số InBody chuyển biến tích cực: Tăng cơ và giảm mỡ vượt kỳ vọng.',
+        iconUrl: '/badges/body-recomp.png',
+      },
+    ];
+
+    return {
+      plan: planSummary,
+      availablePlans,
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        customerCode: customer.customerCode,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+        phone: customer.accounts?.phone || null,
+      },
+      baselineMetrics,
+      currentMetrics,
+      allMetricSnapshots,
+      comparison: {
+        weight: weightDiff,
+        bodyFat: bodyFatDiff,
+        muscleMass: muscleMassDiff,
+        bmi: bmiDiff,
+        completedSessions,
+        totalScheduledSessions,
+        attendanceRate,
+        cumulativeVolumeKg: Math.round(cumulativeVolumeKg * 10) / 10,
+      },
+      suggestedAchievementScore: suggestedScore,
+      pastReviews,
+      availableMilestoneBadges,
+    };
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Submit Review (Customer Scope)
+   */
+  async conductCustomerMilestoneReview(
+    trainerAccountId: string,
+    customerId: string,
+    dto: ConductPlanMilestoneReviewDto,
+  ) {
+    let trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      select: { id: true, fullName: true },
+    });
+    if (!trainer) {
+      trainer = await this.prisma.trainer.findFirst({
+        where: { accounts: { id: trainerAccountId } },
+        select: { id: true, fullName: true },
+      });
+    }
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found.');
+    }
+
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      include: {
+        bodyMetrics: { orderBy: { recordedDate: 'asc' } },
+      },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(`Customer not found with ID '${customerId}'.`);
+    }
+
+    // Rule: Each milestone check-in can only be reviewed once
+    const existingReviewForMilestone = await this.prisma.planMilestoneReview.findFirst({
+      where: {
+        customerId: customer.id,
+        milestonePhase: dto.milestonePhase,
+      },
+    });
+    if (existingReviewForMilestone) {
+      throw new BadRequestException(
+        `Milestone "${dto.milestonePhase}" has already been reviewed. Each milestone check-in can only be reviewed once. Please edit the existing review within 24 hours instead.`,
+      );
+    }
+
+    // Resolve plan or create placeholder plan
+    let activePlan: any = null;
+    if (dto.planId) {
+      activePlan = await this.prisma.workoutPlan.findFirst({
+        where: { id: dto.planId, cus_id: customer.id, trainerId: trainer.id },
+      });
+    }
+
+    if (!activePlan) {
+      activePlan = (await this.prisma.workoutPlan.findFirst({
+        where: {
+          cus_id: customer.id,
+          trainerId: trainer.id,
+          status: plan_status_enum.ACTIVE,
+        },
+      })) || (await this.prisma.workoutPlan.findFirst({
+        where: { cus_id: customer.id, trainerId: trainer.id },
+      }));
+    }
+
+    if (!activePlan) {
+      activePlan = await this.prisma.workoutPlan.create({
+        data: {
+          trainerId: trainer.id,
+          cus_id: customer.id,
+          plan_name: `Lộ trình Huấn luyện ${customer.fullName}`,
+          goal: 'Tăng cơ & Giảm mỡ',
+          durationWeeks: 4,
+          status: plan_status_enum.ACTIVE,
+        },
+      });
+    }
+
+    const allMetrics = customer.bodyMetrics || [];
+    let baselineSnapshot: InBodyMetricSnapshot | null = dto.baselineMetrics || null;
+    let currentSnapshot: InBodyMetricSnapshot | null = dto.currentMetrics || null;
+
+    if (!baselineSnapshot || !currentSnapshot) {
+      if (allMetrics.length > 0) {
+        const first = allMetrics[0];
+        const latest = allMetrics[allMetrics.length - 1];
+
+        if (!baselineSnapshot) {
+          baselineSnapshot = {
+            recordedDate: first.recordedDate.toISOString(),
+            weightKg: Number(first.weightKg),
+            heightCm: first.heightCm ? Number(first.heightCm) : null,
+            bmi: first.bmi ? Number(first.bmi) : null,
+            bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+            muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
+          };
+        }
+
+        if (!currentSnapshot) {
+          currentSnapshot = {
+            recordedDate: latest.recordedDate.toISOString(),
+            weightKg: Number(latest.weightKg),
+            heightCm: latest.heightCm ? Number(latest.heightCm) : null,
+            bmi: latest.bmi ? Number(latest.bmi) : null,
+            bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+            muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
+          };
+        }
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const immutableBadges = (dto.awardedBadges || []).map((badge) => ({
+      ...badge,
+      awardedAt: badge.awardedAt || nowIso,
+      awardedByTrainerId: trainer.id,
+      isPermanent: true,
+    }));
+
+    const createdReview = await this.prisma.planMilestoneReview.create({
+      data: {
+        planId: activePlan.id,
+        customerId: customer.id,
+        trainerId: trainer.id,
+        milestoneTitle: dto.milestoneTitle.trim(),
+        milestonePhase: dto.milestonePhase,
+        baselineMetrics: baselineSnapshot as any,
+        currentMetrics: currentSnapshot as any,
+        trainerNotes: dto.trainerNotes.trim(),
+        nextPhaseGoals: dto.nextPhaseGoals?.trim() || null,
+      },
+    });
+
+    this.logger.log(
+      `[UC-48.6] Conducted Milestone Review ID: ${createdReview.id} for Customer: ${customer.id}`,
+    );
+
+    return {
+      statusCode: 201,
+      message: 'Plan milestone review conducted and recorded successfully.',
+      data: {
+        reviewId: createdReview.id,
+        planId: activePlan.id,
+        planName: activePlan.plan_name,
+        customerId: customer.id,
+        customerName: customer.fullName,
+        milestoneTitle: createdReview.milestoneTitle,
+        milestonePhase: createdReview.milestonePhase,
+        trainerNotes: createdReview.trainerNotes,
+        nextPhaseGoals: createdReview.nextPhaseGoals,
+        baselineMetrics: createdReview.baselineMetrics,
+        currentMetrics: createdReview.currentMetrics,
+        createdAt: createdReview.createdAt.toISOString(),
+      },
+    };
+  }
+
+  /**
+   * UC-48.7: Update Plan Milestone Review (Trainer)
+   * Huấn luyện viên cập nhật lại kết quả đánh giá cột mốc hoặc điều chỉnh mục tiêu cho giai đoạn tiếp theo.
+   */
+  async updateCustomerMilestoneReview(
+    trainerAccountId: string,
+    customerId: string,
+    reviewId: string,
+    dto: UpdatePlanMilestoneReviewDto,
+  ) {
+    const trainer = await this.prisma.trainer.findUnique({
+      where: { id: trainerAccountId },
+      select: { id: true, fullName: true },
+    });
+    if (!trainer) {
+      throw new NotFoundException('Trainer profile not found.');
+    }
+
+    const review = await this.prisma.planMilestoneReview.findUnique({
+      where: { id: reviewId },
+      include: {
+        customer: { select: { id: true, fullName: true } },
+        workoutPlan: { select: { id: true, plan_name: true } },
+      },
+    });
+
+    if (!review) {
+      throw new NotFoundException(`Milestone review with ID "${reviewId}" not found.`);
+    }
+
+    if (review.customerId !== customerId) {
+      throw new BadRequestException('Milestone review does not belong to the specified customer.');
+    }
+
+    if (review.trainerId !== trainer.id) {
+      throw new ForbiddenException('You do not have permission to update milestone reviews conducted by other trainers.');
+    }
+
+    // Business Rule: Milestone reviews can only be edited within 24 hours of creation
+    const now = new Date();
+    const reviewCreatedAt = new Date(review.createdAt);
+    const diffHours = (now.getTime() - reviewCreatedAt.getTime()) / (1000 * 60 * 60);
+    if (diffHours > 24) {
+      throw new BadRequestException(
+        'Milestone review can only be edited within 24 hours of creation. This review is now locked.',
+      );
+    }
+
+    const updatedReview = await this.prisma.planMilestoneReview.update({
+      where: { id: reviewId },
+      data: {
+        milestoneTitle: dto.milestoneTitle !== undefined ? dto.milestoneTitle.trim() : review.milestoneTitle,
+        milestonePhase: dto.milestonePhase !== undefined ? dto.milestonePhase : review.milestonePhase,
+        trainerNotes: dto.trainerNotes !== undefined ? dto.trainerNotes.trim() : review.trainerNotes,
+        nextPhaseGoals: dto.nextPhaseGoals !== undefined ? dto.nextPhaseGoals.trim() : review.nextPhaseGoals,
+        updatedAt: new Date(),
+      },
+    });
+
+    this.logger.log(
+      `[UC-48.7] Updated Milestone Review ID: ${updatedReview.id} for Customer: ${customerId} by Trainer: ${trainer.id}`,
+    );
+
+    return {
+      statusCode: 200,
+      message: 'Plan milestone review updated successfully.',
+      data: {
+        reviewId: updatedReview.id,
+        planId: review.planId,
+        planName: review.workoutPlan?.plan_name || 'Workout Plan',
+        customerId: review.customerId,
+        customerName: review.customer.fullName,
+        milestoneTitle: updatedReview.milestoneTitle,
+        milestonePhase: updatedReview.milestonePhase,
+        trainerNotes: updatedReview.trainerNotes,
+        nextPhaseGoals: updatedReview.nextPhaseGoals,
+        baselineMetrics: updatedReview.baselineMetrics,
+        currentMetrics: updatedReview.currentMetrics,
+        updatedAt: updatedReview.updatedAt.toISOString(),
+      },
     };
   }
 

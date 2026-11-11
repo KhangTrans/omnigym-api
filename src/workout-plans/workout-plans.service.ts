@@ -37,6 +37,12 @@ import {
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
 import { TrainerRescheduleResponseDto } from './dto/trainer-reschedule-response.dto';
+import {
+  ConductPlanMilestoneReviewDto,
+  PlanMilestoneOverviewResponseDto,
+  InBodyMetricSnapshot,
+  AwardedBadgeDto,
+} from './dto/plan-milestone-review.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import {
@@ -7219,6 +7225,390 @@ export class WorkoutPlansService {
         isCompleted: l.is_completed,
       })),
       prescribedExercises,
+    };
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Overview & Metric Comparison (Trainer)
+   * Primary Actor: Trainer
+   * Truy xuất thông tin đối chiếu chỉ số cơ thể đầu kỳ vs cuối kỳ, tổng hợp tiến độ buổi tập,
+   * khối lượng vận động lũy tiến và danh sách huy hiệu thành tích để HLV tiến hành đánh giá.
+   */
+  async getPlanMilestoneOverview(
+    trainerId: string,
+    planId: string,
+  ): Promise<PlanMilestoneOverviewResponseDto> {
+    // 1. Xác thực hồ sơ HLV
+    let actualTrainerId = trainerId;
+    const trainerRecord = await this.prisma.trainer.findFirst({
+      where: { OR: [{ id: trainerId }, { accounts: { id: trainerId } }] },
+      select: { id: true },
+    });
+    if (trainerRecord) {
+      actualTrainerId = trainerRecord.id;
+    }
+
+    // 2. Tra cứu giáo án cùng thông tin học viên
+    const plan = await this.prisma.workoutPlan.findUnique({
+      where: { id: planId },
+      include: {
+        customers: {
+          include: {
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+              },
+            },
+            bodyMetrics: {
+              orderBy: { recordedDate: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!plan) {
+      throw new NotFoundException(`Workout plan not found with ID ${planId}.`);
+    }
+
+    if (plan.trainerId !== actualTrainerId) {
+      throw new ForbiddenException(
+        "You do not have permission to access another trainer's workout plan.",
+      );
+    }
+
+    if (!plan.customers) {
+      throw new BadRequestException(
+        'This workout plan is a template and has not been assigned to a client yet. Milestone reviews can only be conducted on client-assigned plans.',
+      );
+    }
+
+    const customer = plan.customers;
+    const allMetrics = customer.bodyMetrics || [];
+
+    // 3. Xác định InBody đầu kỳ (Baseline) và InBody hiện tại (Current)
+    let baselineMetrics: InBodyMetricSnapshot | null = null;
+    let currentMetrics: InBodyMetricSnapshot | null = null;
+
+    if (allMetrics.length > 0) {
+      const first = allMetrics[0];
+      const latest = allMetrics[allMetrics.length - 1];
+
+      baselineMetrics = {
+        recordedDate: first.recordedDate.toISOString(),
+        weightKg: Number(first.weightKg),
+        heightCm: first.heightCm ? Number(first.heightCm) : null,
+        bmi: first.bmi ? Number(first.bmi) : null,
+        bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+        muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
+      };
+
+      currentMetrics = {
+        recordedDate: latest.recordedDate.toISOString(),
+        weightKg: Number(latest.weightKg),
+        heightCm: latest.heightCm ? Number(latest.heightCm) : null,
+        bmi: latest.bmi ? Number(latest.bmi) : null,
+        bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+        muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
+      };
+    }
+
+    // 4. Tính toán độ chênh lệch chỉ số (Metric Comparison)
+    const calcDiff = (curr: number | null, base: number | null, unit: string, isInverseGood: boolean = false) => {
+      if (curr === null || base === null) {
+        return { baseline: base, current: curr, diff: null, unit, isPositiveChange: false };
+      }
+      const rawDiff = Math.round((curr - base) * 10) / 10;
+      const isPositiveChange = isInverseGood ? rawDiff <= 0 : rawDiff >= 0;
+      return {
+        baseline: base,
+        current: curr,
+        diff: rawDiff,
+        unit,
+        isPositiveChange,
+      };
+    };
+
+    const isFatLossGoal =
+      plan.goal.toLowerCase().includes('fat') ||
+      plan.goal.toLowerCase().includes('mỡ') ||
+      plan.goal.toLowerCase().includes('giảm');
+
+    const weightDiff = calcDiff(
+      currentMetrics?.weightKg ?? null,
+      baselineMetrics?.weightKg ?? null,
+      'kg',
+      isFatLossGoal,
+    );
+
+    const bodyFatDiff = calcDiff(
+      currentMetrics?.bodyFatPercentage ?? null,
+      baselineMetrics?.bodyFatPercentage ?? null,
+      '%',
+      true, // body fat decrease is positive
+    );
+
+    const muscleMassDiff = calcDiff(
+      currentMetrics?.muscleMassKg ?? null,
+      baselineMetrics?.muscleMassKg ?? null,
+      'kg',
+      false, // muscle mass increase is positive
+    );
+
+    const bmiDiff = calcDiff(
+      currentMetrics?.bmi ?? null,
+      baselineMetrics?.bmi ?? null,
+      '',
+      isFatLossGoal,
+    );
+
+    // 5. Thống kê ca tập và khối lượng tạ tích lũy của giáo án
+    const planSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        plan_id: plan.id,
+        cus_id: customer.id,
+        trn_id: actualTrainerId,
+      },
+      include: {
+        workout_logs: {
+          where: { is_completed: true },
+        },
+      },
+    });
+
+    const totalScheduledSessions = planSessions.length;
+    const completedSessions = planSessions.filter(
+      (s) => s.status === session_status_enum.COMPLETED,
+    ).length;
+
+    const attendanceRate =
+      totalScheduledSessions > 0
+        ? Math.min(100, Math.round((completedSessions / totalScheduledSessions) * 100))
+        : 100;
+
+    let cumulativeVolumeKg = 0;
+    planSessions.forEach((s) => {
+      s.workout_logs.forEach((log) => {
+        cumulativeVolumeKg += Number(log.actual_weight_kg) * log.actual_reps;
+      });
+    });
+
+    // 6. Tính toán điểm đạt mục tiêu đề xuất (Suggested Achievement Score)
+    let suggestedScore = 75;
+    if (attendanceRate >= 90) suggestedScore += 15;
+    else if (attendanceRate >= 75) suggestedScore += 10;
+    else if (attendanceRate < 50) suggestedScore -= 20;
+
+    if (bodyFatDiff.diff !== null && bodyFatDiff.diff < 0) suggestedScore += 5;
+    if (muscleMassDiff.diff !== null && muscleMassDiff.diff > 0) suggestedScore += 5;
+
+    suggestedScore = Math.max(50, Math.min(100, suggestedScore));
+
+    // 7. Lấy lịch sử các lần đánh giá cột mốc trước đó
+    const pastReviewRecords = await this.prisma.planMilestoneReview.findMany({
+      where: { planId: plan.id },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const pastReviews = pastReviewRecords.map((r) => ({
+      id: r.id,
+      milestoneTitle: r.milestoneTitle,
+      milestonePhase: r.milestonePhase,
+      trainerNotes: r.trainerNotes || '',
+      nextPhaseGoals: r.nextPhaseGoals,
+      baselineMetrics: r.baselineMetrics as any,
+      currentMetrics: r.currentMetrics as any,
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    // 8. Danh mục các huy hiệu cột mốc thành tích
+    const availableMilestoneBadges: AwardedBadgeDto[] = [
+      {
+        badgeId: 'badge-first-milestone',
+        badgeName: 'First Milestone Crushed',
+        description: 'Hoàn thành xuất sắc cột mốc giai đoạn đầu tiên của lộ trình huấn luyện.',
+        iconUrl: '/badges/milestone-1.png',
+      },
+      {
+        badgeId: 'badge-overload-master',
+        badgeName: 'Overload Master',
+        description: 'Đạt tiến độ tăng tải tạ lũy tiến khoa học và kiểm soát kỹ thuật hoàn hảo.',
+        iconUrl: '/badges/overload-master.png',
+      },
+      {
+        badgeId: 'badge-tenacity',
+        badgeName: 'Tenacity & Discipline',
+        description: 'Duy trì tỷ lệ chuyên cần và tuân thủ giáo án tập luyện trên 85%.',
+        iconUrl: '/badges/tenacity.png',
+      },
+      {
+        badgeId: 'badge-body-recomp',
+        badgeName: 'Body Recomposition Pro',
+        description: 'Chỉ số InBody chuyển biến tích cực: Tăng cơ và giảm mỡ vượt kỳ vọng.',
+        iconUrl: '/badges/body-recomp.png',
+      },
+    ];
+
+    return {
+      plan: {
+        id: plan.id,
+        planName: plan.plan_name,
+        goal: plan.goal,
+        durationWeeks: plan.durationWeeks,
+        version: plan.version || 1,
+        status: plan.status,
+      },
+      customer: {
+        id: customer.id,
+        fullName: customer.fullName,
+        customerCode: customer.customerCode,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+        phone: customer.accounts?.phone || null,
+      },
+      baselineMetrics,
+      currentMetrics,
+      comparison: {
+        weight: weightDiff,
+        bodyFat: bodyFatDiff,
+        muscleMass: muscleMassDiff,
+        bmi: bmiDiff,
+        completedSessions,
+        totalScheduledSessions,
+        attendanceRate,
+        cumulativeVolumeKg: Math.round(cumulativeVolumeKg * 10) / 10,
+      },
+      suggestedAchievementScore: suggestedScore,
+      pastReviews,
+      availableMilestoneBadges,
+    };
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Submit Review (Trainer)
+   * Primary Actor: Trainer
+   * Huấn luyện viên lưu bản đánh giá cột mốc giai đoạn, chấm điểm mục tiêu và trao huy hiệu thành tích.
+   */
+  async conductPlanMilestoneReview(
+    trainerId: string,
+    planId: string,
+    dto: ConductPlanMilestoneReviewDto,
+  ) {
+    // 1. Xác thực hồ sơ HLV
+    let actualTrainerId = trainerId;
+    const trainerRecord = await this.prisma.trainer.findFirst({
+      where: { OR: [{ id: trainerId }, { accounts: { id: trainerId } }] },
+      select: { id: true },
+    });
+    if (trainerRecord) {
+      actualTrainerId = trainerRecord.id;
+    }
+
+    // 2. Tra cứu giáo án
+    const plan = await this.prisma.workoutPlan.findUnique({
+      where: { id: planId },
+      include: {
+        customers: {
+          include: {
+            bodyMetrics: {
+              orderBy: { recordedDate: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!plan) {
+      throw new NotFoundException(`Workout plan not found with ID ${planId}.`);
+    }
+
+    if (plan.trainerId !== actualTrainerId) {
+      throw new ForbiddenException(
+        "You do not have permission to conduct milestone reviews for another trainer's workout plan.",
+      );
+    }
+
+    if (!plan.customers || !plan.cus_id) {
+      throw new BadRequestException(
+        'Cannot conduct milestone review on a plan without an assigned customer.',
+      );
+    }
+
+    const customer = plan.customers;
+    const allMetrics = customer.bodyMetrics || [];
+
+    // 3. Chụp snapshot chỉ số sinh trắc học tại thời điểm đánh giá
+    let baselineSnapshot: InBodyMetricSnapshot | null = null;
+    let currentSnapshot: InBodyMetricSnapshot | null = null;
+
+    if (allMetrics.length > 0) {
+      const first = allMetrics[0];
+      const latest = allMetrics[allMetrics.length - 1];
+
+      baselineSnapshot = {
+        recordedDate: first.recordedDate.toISOString(),
+        weightKg: Number(first.weightKg),
+        heightCm: first.heightCm ? Number(first.heightCm) : null,
+        bmi: first.bmi ? Number(first.bmi) : null,
+        bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+        muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
+      };
+
+      currentSnapshot = {
+        recordedDate: latest.recordedDate.toISOString(),
+        weightKg: Number(latest.weightKg),
+        heightCm: latest.heightCm ? Number(latest.heightCm) : null,
+        bmi: latest.bmi ? Number(latest.bmi) : null,
+        bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+        muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
+      };
+    }
+
+    // 4. Đóng gói huy hiệu thành tích kèm dấu thời gian và người trao
+    const nowIso = new Date().toISOString();
+    const immutableBadges = (dto.awardedBadges || []).map((badge) => ({
+      ...badge,
+      awardedAt: badge.awardedAt || nowIso,
+      awardedByTrainerId: actualTrainerId,
+      isPermanent: true,
+    }));
+
+    // 5. Lưu bản ghi đánh giá vào CSDL
+    const createdReview = await this.prisma.planMilestoneReview.create({
+      data: {
+        planId: plan.id,
+        customerId: customer.id,
+        trainerId: actualTrainerId,
+        milestoneTitle: dto.milestoneTitle.trim(),
+        milestonePhase: dto.milestonePhase,
+        baselineMetrics: baselineSnapshot as any,
+        currentMetrics: currentSnapshot as any,
+        trainerNotes: dto.trainerNotes.trim(),
+        nextPhaseGoals: dto.nextPhaseGoals?.trim() || null,
+      },
+    });
+
+    this.logger.log(
+      `[UC-48.6] Conducted Milestone Review ID: ${createdReview.id} for Plan: ${plan.id} - Customer: ${customer.id} - Score: ${dto.achievementScore}% - Badges: ${immutableBadges.length}`,
+    );
+
+    return {
+      statusCode: 201,
+      message: 'Plan milestone review conducted and recorded successfully.',
+      data: {
+        reviewId: createdReview.id,
+        planId: plan.id,
+        planName: plan.plan_name,
+        customerId: customer.id,
+        customerName: customer.fullName,
+        milestoneTitle: createdReview.milestoneTitle,
+        milestonePhase: createdReview.milestonePhase,
+        trainerNotes: createdReview.trainerNotes,
+        nextPhaseGoals: createdReview.nextPhaseGoals,
+        baselineMetrics: createdReview.baselineMetrics,
+        currentMetrics: createdReview.currentMetrics,
+        createdAt: createdReview.createdAt.toISOString(),
+      },
     };
   }
 }

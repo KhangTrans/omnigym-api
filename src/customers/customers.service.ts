@@ -551,11 +551,50 @@ export class CustomersService {
       },
     });
 
+    // 3b. Lấy các nhận xét cột mốc của HLV dành cho học viên
+    const milestoneReviews = await this.prisma.planMilestoneReview.findMany({
+      where: { customerId: customer.id },
+      include: {
+        trainer: {
+          select: {
+            fullName: true,
+            accounts: { select: { avatarUrl: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
     // 4. Chuẩn hóa danh sách lịch sử đo InBody
     const history = bodyMetrics.map((m) => {
       const recDate = new Date(m.recordedDate);
       const day = String(recDate.getDate()).padStart(2, '0');
       const month = String(recDate.getMonth() + 1).padStart(2, '0');
+      const isoDateOnly = m.recordedDate.toISOString().slice(0, 10);
+
+      // Tìm nhận xét của HLV khớp với đợt đo này
+      const matchedReview = milestoneReviews.find((r) => {
+        const curMetrics = r.currentMetrics as any;
+        if (curMetrics?.id && curMetrics.id === m.id) return true;
+        if (curMetrics?.recordedDate && curMetrics.recordedDate.slice(0, 10) === isoDateOnly) {
+          return true;
+        }
+        return false;
+      });
+
+      const coachFeedback = matchedReview
+        ? {
+            id: matchedReview.id,
+            title: matchedReview.milestoneTitle,
+            phase: matchedReview.milestonePhase,
+            trainerNotes: matchedReview.trainerNotes || '',
+            nextPhaseGoals: matchedReview.nextPhaseGoals || null,
+            reviewedAt: matchedReview.createdAt.toISOString(),
+            trainerName: matchedReview.trainer?.fullName || 'Personal Trainer',
+            trainerAvatarUrl: matchedReview.trainer?.accounts?.avatarUrl || null,
+          }
+        : null;
+
       return {
         id: m.id,
         date: `${day}/${month}`,
@@ -571,6 +610,7 @@ export class CustomersService {
           m.muscleMassKg && Number(m.muscleMassKg) > 0
             ? Number(m.muscleMassKg)
             : null,
+        coachFeedback,
       };
     });
 

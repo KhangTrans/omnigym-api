@@ -126,6 +126,25 @@ export class PrismaService
           updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
         );
         CREATE INDEX IF NOT EXISTS idx_blogs_status ON blogs(status, is_deleted);
+        CREATE TABLE IF NOT EXISTS plan_milestone_reviews (
+          review_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          plan_id UUID NOT NULL REFERENCES workout_plans(plan_id) ON DELETE CASCADE,
+          cus_id UUID NOT NULL REFERENCES customers(cus_id) ON DELETE CASCADE,
+          trn_id UUID NOT NULL REFERENCES trainers(trn_id) ON DELETE CASCADE,
+          milestone_title VARCHAR(150) NOT NULL,
+          milestone_phase VARCHAR(50) NOT NULL DEFAULT 'MID_TERM',
+          achievement_score INT NOT NULL DEFAULT 100,
+          status VARCHAR(50) NOT NULL DEFAULT 'ACHIEVED',
+          baseline_metrics JSONB,
+          current_metrics JSONB,
+          trainer_notes TEXT,
+          next_phase_goals TEXT,
+          awarded_badges JSONB,
+          created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_plan_milestones_plan ON plan_milestone_reviews(plan_id);
+        CREATE INDEX IF NOT EXISTS idx_plan_milestones_cus ON plan_milestone_reviews(cus_id);
       `);
     } catch (error: any) {
       this.logger.error(`Failed to connect to database: ${error?.message || error}`);

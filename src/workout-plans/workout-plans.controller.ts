@@ -39,6 +39,10 @@ import { WorkoutRoadmapResponseDto } from './dto/workout-roadmap-response.dto';
 import { RequestRescheduleDto } from './dto/request-reschedule.dto';
 import { CustomerRescheduleResponseDto } from './dto/customer-reschedule-response.dto';
 import { TrainerRescheduleResponseDto } from './dto/trainer-reschedule-response.dto';
+import {
+  ConductPlanMilestoneReviewDto,
+  PlanMilestoneOverviewResponseDto,
+} from './dto/plan-milestone-review.dto';
 import { CreateWorkoutPlanDto } from './dto/create-workout-plan.dto';
 import { UpdateWorkoutPlanDto } from './dto/update-workout-plan.dto';
 import { ScheduleSingleSessionDto } from './dto/schedule-single-session.dto';
@@ -626,6 +630,73 @@ export class WorkoutPlansController {
     @Param('id', ParseUUIDPipe) planId: string,
   ): Promise<WorkoutPlanVersionResponseDto> {
     return this.workoutPlansService.getPlanVersionHistory(trainerId, planId);
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Overview & InBody Comparison (Trainer)
+   * Primary Actor: Trainer
+   */
+  @Get(':id/milestones')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Lấy dữ liệu đối chiếu InBody và tiến độ buổi tập phục vụ đánh giá cột mốc (UC-48.6)',
+    description:
+      'Huấn luyện viên xem bảng đối chiếu chỉ số cơ thể đầu kỳ vs cuối kỳ, tổng số ca tập hoàn thành và khối lượng tạ tích lũy để làm căn cứ đánh giá cột mốc.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID của giáo án cần đánh giá cột mốc',
+    example: 'a0b1c2d3-e4f5-6789-0123-456789abcdef',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Truy xuất thông tin đối chiếu cột mốc thành công.',
+  })
+  async getPlanMilestoneOverview(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+  ): Promise<PlanMilestoneOverviewResponseDto> {
+    return this.workoutPlansService.getPlanMilestoneOverview(trainerId, planId);
+  }
+
+  /**
+   * UC-48.6: Conduct Plan Milestone Review - Submit Review (Trainer)
+   * Primary Actor: Trainer
+   */
+  @Post(':id/milestones')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Lưu kết quả đánh giá cột mốc định kỳ & trao huy hiệu thành tích (UC-48.6)',
+    description:
+      'Huấn luyện viên ghi nhận đánh giá cột mốc hoàn thành giai đoạn, chấm điểm mức độ đạt mục tiêu (% Goal Achievement) và trao huy hiệu thành tích.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'Mã UUID của giáo án được đánh giá cột mốc',
+    example: 'a0b1c2d3-e4f5-6789-0123-456789abcdef',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Lưu đánh giá cột mốc thành công và trao huy hiệu.',
+  })
+  async conductPlanMilestoneReview(
+    @CurrentUser('sub') trainerId: string,
+    @Param('id', ParseUUIDPipe) planId: string,
+    @Body() dto: ConductPlanMilestoneReviewDto,
+  ) {
+    return this.workoutPlansService.conductPlanMilestoneReview(
+      trainerId,
+      planId,
+      dto,
+    );
   }
 
   /**
