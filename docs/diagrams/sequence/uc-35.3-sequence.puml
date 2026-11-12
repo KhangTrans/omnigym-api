@@ -1,0 +1,97 @@
+@startuml uc_35_3_sequence
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam defaultFontColor #000000
+
+title Sequence Diagram - UC-35.3: Delete Notification (Chuẩn V8.0)
+
+actor "User\n(Customer/Trainer/Staff)" as Actor
+participant "NotificationUI\n(Boundary)" as Boundary
+participant "NotificationsController\n(Controller)" as Controller
+participant "NotificationsService\n(Service)" as Service
+participant "PrismaService\n(Repository)" as Repo
+database "PostgreSQL\n(Database)" as DB
+
+activate Actor
+
+alt Delete Single Notification
+    Actor -> Boundary : 1. Click delete trash icon on notification item
+    activate Boundary
+
+    Boundary -> Controller : 2. DELETE /api/notifications/:id
+    activate Controller
+
+    Controller -> Service : 3. deleteNotification(userId, id)
+    activate Service
+
+    Service -> Repo : 4. findFirst(notifications, where: {notif_id = id, acc_id = userId})
+    activate Repo
+
+    Repo -> DB : 5. SELECT * FROM notifications WHERE notif_id = $id AND acc_id = $userId
+    activate DB
+    DB --> Repo : 6. Return record or null
+    deactivate DB
+
+    alt Notification not found or unauthorized
+        Repo --> Service : 6.1. Return null
+        Service --> Controller : 6.2. Throw NotFoundException (404 Not Found)
+        Controller --> Boundary : 6.3. 404 Not Found ("Thông báo không tồn tại")
+        Boundary --> Actor : 6.4. Display error toast
+    else Notification exists & owned by user
+        Repo --> Service : 6.5. Return notification entity
+
+        Service -> Repo : 7. delete(notifications, where: {notif_id = id})
+        Repo -> DB : 8. DELETE FROM notifications WHERE notif_id = $id
+        activate DB
+        DB --> Repo : 9. Delete successful
+        deactivate DB
+
+        Repo --> Service : 10. Return deleted record
+        deactivate Repo
+
+        Service --> Controller : 11. Return {success: true, message: "Đã xóa thông báo"}
+        deactivate Service
+
+        Controller --> Boundary : 12. 200 OK (Deleted successfully)
+        deactivate Controller
+
+        Boundary -> Boundary : 13. Remove item from list state
+        Boundary --> Actor : 14. Display success toast ("Đã xóa thông báo.")
+    end
+
+else Delete All Read Notifications
+    Actor -> Boundary : 15. Click "Xóa đã đọc" & confirm in dialog
+
+    Boundary -> Controller : 16. DELETE /api/notifications?onlyRead=true
+    activate Controller
+
+    Controller -> Service : 17. deleteAllNotifications(userId, onlyRead: true)
+    activate Service
+
+    Service -> Repo : 18. deleteMany(notifications, where: {acc_id = userId, is_read = true})
+    activate Repo
+
+    Repo -> DB : 19. DELETE FROM notifications WHERE acc_id = $userId AND is_read = true
+    activate DB
+    DB --> Repo : 20. Return batch delete count (count: N)
+    deactivate DB
+
+    Repo --> Service : 21. Return {count: N}
+    deactivate Repo
+
+    Service --> Controller : 22. Return {success: true, deletedCount: N}
+    deactivate Service
+
+    Controller --> Boundary : 23. 200 OK ({success: true, deletedCount: N})
+    deactivate Controller
+
+    Boundary -> Boundary : 24. Filter list state to keep only unread notifications
+    Boundary --> Actor : 25. Display success toast ("Đã xóa tất cả thông báo đã đọc.")
+    deactivate Boundary
+    deactivate Actor
+end
+
+@enduml
