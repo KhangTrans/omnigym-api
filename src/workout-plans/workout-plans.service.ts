@@ -8266,6 +8266,21 @@ export class WorkoutPlansService {
             this.logger.log(
               `[UC-61] Detected Plateau for customer ${customerId} on exercise ${exerciseId}. Volume: ${v3}kg, 1RM: ${rm3}kg, avgRPE: ${avgRpe}`,
             );
+
+            try {
+              const cust = await this.prisma.customer.findUnique({
+                where: { id: customerId },
+                select: { fullName: true },
+              });
+              await this.notificationsService.notifyPlateauAlert(
+                customerId,
+                assignedTrainerId,
+                cust?.fullName || 'Học viên',
+                3,
+              );
+            } catch (pNotifErr: any) {
+              this.logger.warn(`Could not dispatch plateau notification: ${pNotifErr?.message}`);
+            }
           }
         }
       }

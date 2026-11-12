@@ -140,26 +140,21 @@ export class FcmService implements OnModuleInit {
       const tokens = records.map((r) => r.token);
       const linkUrl = payload.linkUrl || '/notifications';
 
+      // Gửi dạng Data-Only Message để trình duyệt KHÔNG tự động hiển thị popup mặc định (loại không có nút)
+      // Mà ủy quyền 100% cho Service Worker hiển thị DUY NHẤT một thông báo có nút "View Now"
       const message: MulticastMessage = {
         tokens,
-        notification: {
-          title: payload.title,
-          body: payload.body,
-        },
         data: {
-          id: payload.id || "",
-          title: payload.title,
-          body: payload.body,
-          linkUrl,
-          type: payload.type || 'SYSTEM',
+          id: String(payload.id || `notif_${Date.now()}`),
+          title: String(payload.title || 'OmniGym Fitness'),
+          body: String(payload.body || ''),
+          linkUrl: String(linkUrl),
+          type: String(payload.type || 'SYSTEM'),
+          tag: String(payload.id || payload.type || 'omnigym_notification'),
         },
         webpush: {
-          notification: {
-            title: payload.title,
-            body: payload.body,
-            icon: '/logo.png',
-            badge: '/logo.png',
-            tag: payload.id || payload.type || 'omnigym-notification',
+          headers: {
+            Urgency: 'high',
           },
         },
       };

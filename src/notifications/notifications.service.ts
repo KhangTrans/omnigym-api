@@ -256,6 +256,7 @@ export class NotificationsService implements OnModuleInit {
     // Bắn thông báo đẩy ngoại tuyến (Firebase Cloud Messaging - Web Push)
     try {
       this.fcmService.sendPushNotification(accId, {
+        id: created.id,
         title: created.title,
         body: created.content,
         linkUrl: created.linkUrl,
@@ -363,6 +364,105 @@ export class NotificationsService implements OnModuleInit {
    * UC-36: Tự động quét và phát thông báo gói tập sắp hết hạn theo chuẩn BR-060
    * Các mốc thông báo: 14 ngày, 7 ngày, 3 ngày và 24 giờ trước khi hết hạn, hoặc còn ít buổi (<= 2 buổi).
    */
+    /**
+   * Tự động quét và phát thông báo nhắc nhở ca tập sắp tới (60 - 90 phút trước giờ bắt đầu)
+   */
+  async scanAndNotifyUpcomingSessions() {
+    const now = new Date();
+    const in60Min = new Date(now.getTime() + 60 * 60 * 1000);
+    const in90Min = new Date(now.getTime() + 90 * 60 * 1000);
+
+    const upcomingSessions = await this.prisma.workoutSession.findMany({
+      where: {
+        status: "SCHEDULED",
+        startTime: {
+          gte: in60Min,
+          lte: in90Min,
+        },
+      },
+      include: {
+        customers: {
+          include: {
+            accounts: true,
+          },
+        },
+        trainers: {
+          include: {
+            accounts: true,
+          },
+        },
+      },
+    });
+
+    let sentCount = 0;
+    const details: any[] = [];
+
+    for (const session of upcomingSessions) {
+      const timeStr = new Date(session.startTime).toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const customerName = session.customers?.fullName || "Học viên";
+      const trainerName = session.trainers?.fullName || "Huấn luyện viên";
+
+      // 1. Nhắc nhở Học viên
+      if (session.customers?.accounts?.id) {
+        const existingCustomerNotif = await this.prisma.notification.findFirst({
+          where: {
+            acc_id: session.customers.accounts.id,
+            type: NotificationType.SCHEDULE_REMINDER,
+            content: { contains: session.sess_id },
+          },
+        });
+
+        if (!existingCustomerNotif) {
+          await this.createNotification(session.customers.accounts.id, {
+            title: `⏰ Nhắc nhở: Ca tập cùng HLV ${trainerName} sắp bắt đầu!`,
+            content: `Ca tập của bạn sẽ bắt đầu lúc ${timeStr} hôm nay. Hãy chuẩn bị trang phục thể thao và đến trước 10 phút nhé! [Ca: ${session.sess_id}]`,
+            type: NotificationType.SCHEDULE_REMINDER,
+            linkUrl: "/notifications",
+          });
+          sentCount++;
+        }
+      }
+
+      // 2. Nhắc nhở Huấn luyện viên
+      if (session.trainers?.accounts?.id) {
+        const existingTrainerNotif = await this.prisma.notification.findFirst({
+          where: {
+            acc_id: session.trainers.accounts.id,
+            type: NotificationType.SCHEDULE_REMINDER,
+            content: { contains: session.sess_id },
+          },
+        });
+
+        if (!existingTrainerNotif) {
+          await this.createNotification(session.trainers.accounts.id, {
+            title: `📋 Ca tập sắp diễn ra với học viên ${customerName}`,
+            content: `Bạn có lịch hướng dẫn lúc ${timeStr} hôm nay. Kiểm tra lại giáo án và sẵn sàng đón học viên. [Ca: ${session.sess_id}]`,
+            type: NotificationType.SCHEDULE_REMINDER,
+            linkUrl: "/trainer/notifications",
+          });
+          sentCount++;
+        }
+      }
+
+      details.push({
+        sessionId: session.sess_id,
+        startTime: session.startTime,
+        customer: customerName,
+        trainer: trainerName,
+      });
+    }
+
+    this.logger.log(`[Upcoming Sessions] Scanned ${upcomingSessions.length} sessions, sent ${sentCount} reminders.`);
+    return {
+      scannedCount: upcomingSessions.length,
+      notificationsSent: sentCount,
+      details,
+    };
+  }
+
   async scanAndNotifyExpiringPackages(): Promise<{ scannedCount: number; notificationsSent: number; details: any[] }> {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());

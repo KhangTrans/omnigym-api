@@ -54,9 +54,22 @@ export class NutritionPlansService {
     const targetStatus = dto.status || plan_status_enum.ACTIVE;
 
     // 5. Thực thi Transaction đảm bảo tính toàn vẹn và tuân thủ BR-047
+    let isUpdate = false;
     const result = await this.prisma.$transaction(async (tx) => {
       // BR-047: Khi kích hoạt kế hoạch dinh dưỡng mới, lưu trữ toàn bộ bản ACTIVE cũ của học viên
       if (targetStatus === plan_status_enum.ACTIVE) {
+        const activePlans = await tx.nutritionPlan.findMany({
+          where: {
+            customerId: dto.customerId,
+            status: plan_status_enum.ACTIVE,
+          },
+          select: { id: true },
+        });
+
+        if (activePlans.length > 0) {
+          isUpdate = true;
+        }
+
         const archivedCount = await tx.nutritionPlan.updateMany({
           where: {
             customerId: dto.customerId,
@@ -104,6 +117,29 @@ export class NutritionPlansService {
 
       return newPlan;
     });
+
+    // Bắn thông báo và thông báo đẩy (Web Push) tới Học viên khi kích hoạt kế hoạch
+    if (targetStatus === plan_status_enum.ACTIVE) {
+      try {
+        const trainerName = trainer.fullName || 'Huấn luyện viên';
+        const notifTitle = isUpdate
+          ? '🥗 Cập nhật kế hoạch dinh dưỡng!'
+          : '🥗 Kế hoạch dinh dưỡng mới!';
+        const notifContent = isUpdate
+          ? `HLV ${trainerName} vừa cập nhật thực đơn dinh dưỡng "${dto.planName}" (${dto.dailyCalories} kcal/ngày). Hãy kiểm tra ngay!`
+          : `HLV ${trainerName} vừa thiết lập kế hoạch dinh dưỡng "${dto.planName}" (${dto.dailyCalories} kcal/ngày) dành cho bạn. Hãy kiểm tra ngay!`;
+
+        await this.notificationsService.createNotification(customer.id, {
+          title: notifTitle,
+          content: notifContent,
+          linkUrl: '/nutrition-plan',
+          type: NotificationType.SYSTEM,
+        });
+        this.logger.log(`[Notification] Dispatched nutrition plan notification to customer ${customer.id}`);
+      } catch (notifErr: any) {
+        this.logger.warn(`Could not dispatch nutrition plan notification: ${notifErr?.message}`);
+      }
+    }
 
     return {
       message:
@@ -223,6 +259,69 @@ export class NutritionPlansService {
 
     return {
       data: plan,
+    };
+  }
+
+  /**
+   * Cập nhật kế hoạch dinh dưỡng hiện có và bắn thông báo tới Học viên
+   */
+  async updateNutritionPlan(
+    id: string,
+    trainerId: string,
+    dto: Partial<CreateNutritionPlanDto>,
+  ) {
+    this.logger.log(`[UC-48.5] Cập nhật kế hoạch dinh dưỡng ${id}`);
+
+    const existing = await this.prisma.nutritionPlan.findUnique({
+      where: { id },
+      include: {
+        customer: { select: { id: true, fullName: true, customerCode: true } },
+        trainer: { select: { id: true, fullName: true } },
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Không tìm thấy kế hoạch dinh dưỡng.');
+    }
+
+    const updated = await this.prisma.nutritionPlan.update({
+      where: { id },
+      data: {
+        planName: dto.planName !== undefined ? dto.planName : existing.planName,
+        dailyCalories:
+          dto.dailyCalories !== undefined
+            ? dto.dailyCalories
+            : existing.dailyCalories,
+        meals: dto.meals !== undefined ? (dto.meals as any) : existing.meals,
+        notes: dto.notes !== undefined ? dto.notes : existing.notes,
+        status: dto.status !== undefined ? dto.status : existing.status,
+        updatedAt: new Date(),
+      },
+      include: {
+        customer: { select: { id: true, fullName: true, customerCode: true } },
+        trainer: { select: { id: true, fullName: true } },
+      },
+    });
+
+    // Bắn thông báo và thông báo đẩy cho học viên nếu kế hoạch đang ACTIVE
+    if (updated.status === plan_status_enum.ACTIVE) {
+      try {
+        const trainerName = updated.trainer?.fullName || 'Huấn luyện viên';
+        await this.notificationsService.createNotification(updated.customerId, {
+          title: '🥗 Cập nhật kế hoạch dinh dưỡng!',
+          content: `HLV ${trainerName} vừa cập nhật thực đơn dinh dưỡng "${updated.planName}" (${updated.dailyCalories} kcal/ngày). Hãy kiểm tra ngay!`,
+          linkUrl: '/nutrition-plan',
+          type: NotificationType.SYSTEM,
+        });
+        this.logger.log(`[Notification] Dispatched nutrition plan update notification to customer ${updated.customerId}`);
+      } catch (notifErr: any) {
+        this.logger.warn(`Could not dispatch nutrition plan update notification: ${notifErr?.message}`);
+      }
+    }
+
+    return {
+      message: 'Cập nhật kế hoạch dinh dưỡng thành công.',
+      data: updated,
     };
   }
 }

@@ -2,6 +2,8 @@
   Controller,
   Get,
   Post,
+  Put,
+  Patch,
   Body,
   Param,
   UseGuards,
@@ -131,5 +133,43 @@ export class NutritionPlansController {
   })
   async getPlanDetail(@Param('id', ParseUUIDPipe) id: string) {
     return this.nutritionPlansService.getPlanById(id);
+  }
+
+  /**
+   * Cập nhật toàn bộ kế hoạch dinh dưỡng theo ID
+   */
+  @Put(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cập nhật toàn bộ kế hoạch dinh dưỡng theo ID',
+  })
+  async updateNutritionPlan(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') trainerId: string,
+    @Body() dto: CreateNutritionPlanDto,
+  ) {
+    return this.nutritionPlansService.updateNutritionPlan(id, trainerId, dto);
+  }
+
+  /**
+   * Cập nhật một phần kế hoạch dinh dưỡng theo ID
+   */
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
+  @ApiBearerAuth('JWT-auth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Cập nhật một phần kế hoạch dinh dưỡng theo ID',
+  })
+  async patchNutritionPlan(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') trainerId: string,
+    @Body() dto: Partial<CreateNutritionPlanDto>,
+  ) {
+    return this.nutritionPlansService.updateNutritionPlan(id, trainerId, dto);
   }
 }
