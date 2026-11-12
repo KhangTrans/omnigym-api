@@ -1,0 +1,76 @@
+@startuml uc_35_2_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+skinparam defaultFontColor #000000
+hide circle
+
+' --- BOUNDARY / UI VIEW ---
+class NotificationDetailModal <<Boundary>> {
+    −open: boolean
+    −notification: NotificationDetailItem
+    ﹢onOpenChange(open: boolean): void
+    ﹢handleNavigate(linkUrl: string): void
+    ﹢handleDelete(): Promise<void>
+}
+
+' --- CONTROLLER ---
+class NotificationsController <<Controller>> {
+    −notificationsService: NotificationsService
+    ﹢getNotificationDetail(userId: string, id: string): Promise<NotificationItemDto>
+    ﹢markAsRead(userId: string, id: string): Promise<object>
+}
+
+' --- SERVICE ---
+class NotificationsService <<Service>> {
+    −prisma: PrismaService
+    −logger: Logger
+    ﹢getNotificationDetail(userId: string, id: string): Promise<NotificationItemDto>
+    ﹢markAsRead(userId: string, id: string): Promise<object>
+    −formatTimeAgo(date: Date): string
+}
+
+' --- REPOSITORY ---
+class PrismaService <<Repository>> {
+    ﹢notification: NotificationDelegate
+}
+
+' --- DTOs ---
+class NotificationItemDto <<DTO>> {
+    ﹢id: string
+    ﹢title: string
+    ﹢content: string
+    ﹢type: string
+    ﹢linkUrl?: string
+    ﹢isRead: boolean
+    ﹢readAt?: Date
+    ﹢createdAt: Date
+    ﹢timeAgo: string
+}
+
+' --- ENTITIES ---
+class Notification <<Model>> {
+    ﹢id: string
+    ﹢accountId: string
+    ﹢title: string
+    ﹢content: string
+    ﹢type: string
+    ﹢linkUrl?: string
+    ﹢isRead: boolean
+    ﹢readAt?: Date
+    ﹢createdAt: Date
+}
+
+' --- RELATIONSHIPS ---
+NotificationDetailModal ..> NotificationsController : invokes API
+NotificationsController --> NotificationsService : delegates
+NotificationsService --> PrismaService : queries
+
+NotificationsController ..> NotificationItemDto
+NotificationsService ..> NotificationItemDto
+PrismaService ..> Notification : manages
+
+@enduml
