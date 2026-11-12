@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PayOS } from '@payos/node';
 import {
   package_type_enum,
@@ -18,6 +19,7 @@ import {
   payment_method_enum,
   payment_status_enum,
   trainer_tier_enum,
+  NotificationType,
   Prisma,
 } from '@prisma/client';
 import { CheckoutMembershipDto } from './dto/checkout-membership.dto';
@@ -84,6 +86,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
   ) {
     const clientId = this.configService.get<string>('PAYOS_CLIENT_ID');
     const apiKey = this.configService.get<string>('PAYOS_API_KEY');
@@ -704,6 +707,39 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(
       `[Activated] Đã kích hoạt gói tập cho đơn hàng ${invoiceCode}, Hạn dùng: ${endDate.toISOString()}`,
     );
+
+    // Bắn thông báo thanh toán thành công (BR-059 / UC-18 / UC-19)
+    try {
+      const customer = await this.prisma.customer.findUnique({
+        where: { id: transaction.customer_packages.cus_id },
+        select: { id: true, fullName: true, customerCode: true },
+      });
+      const pkg = await this.prisma.package.findUnique({
+        where: { id: transaction.customer_packages.pkg_id },
+        select: { name: true },
+      });
+      if (customer && pkg) {
+        await this.notificationsService.notifyPaymentSuccess(
+          customer.id,
+          pkg.name,
+          Number(transaction.amount),
+        );
+
+        if (transaction.customer_packages.trn_id) {
+          await this.notificationsService.createNotification(
+            transaction.customer_packages.trn_id,
+            {
+              title: "Học viên mới đăng ký gói tập",
+              content: `Học viên ${customer.fullName} (${customer.customerCode}) vừa đăng ký gói tập "${pkg.name}" và được phân công cho bạn phụ trách.`,
+              type: NotificationType.SCHEDULE_NEW,
+              linkUrl: `/trainer/customers?highlight=${customer.customerCode || customer.id}`,
+            },
+          );
+        }
+      }
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch payment success notification: ${e?.message}`);
+    }
 
     return updated;
   }

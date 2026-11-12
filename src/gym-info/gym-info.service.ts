@@ -13,6 +13,8 @@ import { GymReviewQueryDto } from './dto/gym-review-query.dto';
 import { StaffGymReviewQueryDto } from './dto/staff-gym-review-query.dto';
 import { ReplyGymReviewDto } from './dto/reply-gym-review.dto';
 import { UpdateGymReviewReplyDto } from './dto/update-gym-review-reply.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 import { UpdateGymReviewDto } from './dto/update-gym-review.dto';
 import {
   StaffTrainerReviewQueryDto,
@@ -29,7 +31,10 @@ import { parseDateFilterRange } from '../common/utils/date.util';
 export class GymInfoService {
   private readonly logger = new Logger(GymInfoService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   /**
    * UC-42.3 & UC-12: View Gym Information (Public read-only / Admin inspection)
@@ -506,6 +511,18 @@ export class GymInfoService {
     });
 
     this.logger.log(`[BR-057] UC-52.3 Reply Gym Review - ReviewId: ${id} - StaffAccountId: ${staffAccountId}`);
+
+    // Bắn thông báo và Web Push đến học viên khi nhân viên phản hồi đánh giá
+    try {
+      await this.notificationsService.createNotification(review.cus_id, {
+        title: "Phòng gym đã phản hồi đánh giá của bạn!",
+        content: `Ban quản trị OmniGym đã phản hồi đánh giá phòng gym của bạn: "${dto.replyComment.trim().slice(0, 80)}${dto.replyComment.trim().length > 80 ? "..." : ""}"`,
+        type: NotificationType.SYSTEM,
+        linkUrl: "/gym-info",
+      });
+    } catch (e) {
+      this.logger.error(`Failed to dispatch gym review reply notification: ${e?.message}`);
+    }
 
     const responderName =
       updatedReview.accounts?.staff?.fullName ||

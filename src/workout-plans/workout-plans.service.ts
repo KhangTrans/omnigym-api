@@ -24,6 +24,7 @@ import {
   WorkoutSessionLogsResponseDto,
 } from './dto/save-workout-log.dto';
 import { Role } from '../auth/enums/role.enum';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   Injectable,
   Logger,
@@ -150,6 +151,7 @@ export class WorkoutPlansService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
     @Optional() private redisService: RedisService,
   ) {
     if (!this.redisService) {
@@ -3482,6 +3484,18 @@ export class WorkoutPlansService {
       `[UC-40.3] Trainer ${trainer.id} initiated completion for session ${session.sess_id} with OTP ${otp}`,
     );
 
+    // Bắn thông báo và Web Push đến Học viên yêu cầu xác nhận ca tập (UC-40.3)
+    try {
+      await this.notificationsService.notifySessionCompletionRequested(
+        session.cus_id,
+        trainer.fullName,
+        `${sessionDateFormatted} lúc ${sessionTimeFormatted}`,
+        otp,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch completion request notification: ${e?.message}`);
+    }
+
     return {
       sessionId: session.sess_id,
       otp,
@@ -3733,6 +3747,37 @@ export class WorkoutPlansService {
     this.logger.log(
       `[UC-32] Member ${customer.id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
     );
+
+    // Bắn thông báo hoàn thành ca tập đến học viên (BR-059 / UC-32)
+    const sessionTimeFormatted = session.startTime.toLocaleTimeString("vi-VN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      day: "2-digit",
+      month: "2-digit",
+    });
+
+    try {
+      await this.notificationsService.notifySessionCompleted(
+        session.cus_id,
+        session.trainers?.fullName || "Huấn luyện viên",
+        sessionTimeFormatted,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch session completed notification to customer: ${e?.message}`);
+    }
+
+    // Bắn thông báo và Web Push đến Huấn luyện viên khi học viên xác nhận hoàn tất ca tập (BR-059 / UC-32)
+    try {
+      await this.notificationsService.notifyTrainerSessionVerified(
+        session.trn_id,
+        customer.fullName,
+        sessionTimeFormatted,
+        updatedPackage.remaining_sessions,
+        updatedPackage.total_sessions,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch session verified notification to trainer: ${e?.message}`);
+    }
 
     // Invalidate plateau scan throttle and trigger background plateau detection for this customer (UC-61)
     this.plateauScanTimestampMap.delete(session.cus_id);
@@ -4446,6 +4491,22 @@ export class WorkoutPlansService {
       `[BR-042] UC-25 Request Reschedule - SessionId: ${sessionId} - CustomerId: ${customer.id} - Proposed: ${proposedStart.toISOString()} - Reason: ${dto.reason}`,
     );
 
+    // Bắn thông báo realtime đến Huấn luyện viên (BR-059 / UC-25)
+    try {
+      const currentFormatted = updatedSession.startTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const proposedFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      await this.notificationsService.notifyRescheduleRequest(
+        updatedSession.trn_id,
+        customer.fullName,
+        currentFormatted,
+        proposedFormatted,
+        dto.reason,
+        true,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch reschedule notification: ${e?.message}`);
+    }
+
     return {
       statusCode: 200,
       message: 'Reschedule request submitted to trainer successfully.',
@@ -4533,6 +4594,19 @@ export class WorkoutPlansService {
       this.logger.log(
         `[BR-042] UC-26 Customer DECLINE Reschedule - SessionId: ${sessionId} - CustomerId: ${customer.id}`,
       );
+
+      // Bắn thông báo realtime đến HLV (BR-059 / UC-26)
+      try {
+        await this.notificationsService.notifyRescheduleResult(
+          session.trn_id,
+          customer.fullName,
+          false,
+          null,
+          true,
+        );
+      } catch (e: any) {
+        this.logger.error(`Failed to dispatch decline notification: ${e?.message}`);
+      }
 
       return {
         statusCode: 200,
@@ -4653,6 +4727,20 @@ export class WorkoutPlansService {
     this.logger.log(
       `[BR-042] UC-26 Customer ACCEPT Reschedule - SessionId: ${sessionId} - New Start: ${proposedStart.toISOString()}`,
     );
+
+    // Bắn thông báo realtime đến HLV (BR-059 / UC-26)
+    try {
+      const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      await this.notificationsService.notifyRescheduleResult(
+        session.trn_id,
+        customer.fullName,
+        true,
+        newTimeFormatted,
+        true,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch accept notification: ${e?.message}`);
+    }
 
     return {
       statusCode: 200,
@@ -4906,6 +4994,22 @@ export class WorkoutPlansService {
       `[BR-042] UC-40.5 Trainer Request Reschedule - SessionId: ${sessionId} - TrainerId: ${trainer.id} - Proposed: ${proposedStart.toISOString()} - Reason: ${dto.reason}`,
     );
 
+    // Bắn thông báo realtime đến Học viên (BR-059 / UC-40.5)
+    try {
+      const currentFormatted = updatedSession.startTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const proposedFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      await this.notificationsService.notifyRescheduleRequest(
+        updatedSession.cus_id,
+        trainer.fullName,
+        currentFormatted,
+        proposedFormatted,
+        dto.reason,
+        false,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch trainer reschedule notification: ${e?.message}`);
+    }
+
     return {
       statusCode: 200,
       message: 'Reschedule proposal submitted to customer successfully.',
@@ -5101,6 +5205,19 @@ export class WorkoutPlansService {
         },
       });
 
+      // Bắn thông báo realtime đến Học viên (BR-059 / UC-40.4)
+      try {
+        await this.notificationsService.notifyRescheduleResult(
+          session.cus_id,
+          trainer.fullName,
+          false,
+          null,
+          false,
+        );
+      } catch (e: any) {
+        this.logger.error(`Failed to dispatch trainer decline notification: ${e?.message}`);
+      }
+
       this.logger.log(
         `[BR-042] UC-40.4 Trainer DECLINE Reschedule - SessionId: ${sessionId} - TrainerId: ${trainer.id}`,
       );
@@ -5233,6 +5350,20 @@ export class WorkoutPlansService {
         isRead: false,
       },
     });
+
+    // Bắn thông báo realtime đến Học viên (BR-059 / UC-40.4)
+    try {
+      const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      await this.notificationsService.notifyRescheduleResult(
+        session.cus_id,
+        trainer.fullName,
+        true,
+        newTimeFormatted,
+        false,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch trainer accept notification: ${e?.message}`);
+    }
 
     this.logger.log(
       `[BR-042] UC-40.4 Trainer ACCEPT Reschedule - SessionId: ${sessionId} - New Start: ${proposedStart.toISOString()}`,
@@ -6164,6 +6295,23 @@ export class WorkoutPlansService {
     this.logger.log(
       `UC-47.3 Record Post-Session Trainer Feedback - SessionId: ${sessionId} - TrainerId: ${trainerUserId} - RPE: ${dto.rpeScore} - Technique: ${dto.techniqueScore}`,
     );
+
+    // Bắn thông báo và Web Push đến Học viên khi HLV gửi nhận xét buổi tập (UC-47.3)
+    try {
+      const sessTimeFormatted = updatedSession.startTime.toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+      });
+      await this.notificationsService.notifyTrainerFeedbackSubmitted(
+        session.cus_id,
+        updatedSession.trainers?.fullName || "Huấn luyện viên",
+        sessTimeFormatted,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch trainer feedback notification: ${e?.message}`);
+    }
 
     // Invalidate plateau scan throttle and trigger background plateau detection for this customer (UC-61)
     this.plateauScanTimestampMap.delete(session.cus_id);
@@ -7623,6 +7771,21 @@ export class WorkoutPlansService {
       `[UC-48.6] Conducted Milestone Review ID: ${createdReview.id} for Plan: ${plan.id} - Customer: ${customer.id} - Score: ${dto.achievementScore}% - Badges: ${immutableBadges.length}`,
     );
 
+    // Bắn thông báo realtime và Web Push đến Học viên (BR-059 / UC-48.6)
+    try {
+      const trainerRecordObj = await this.prisma.trainer.findUnique({
+        where: { id: actualTrainerId },
+        select: { fullName: true },
+      });
+      await this.notificationsService.notifyMilestoneReviewCompleted(
+        customer.id,
+        trainerRecordObj?.fullName || "Huấn luyện viên",
+        createdReview.milestoneTitle,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch plan milestone review notification: ${e?.message}`);
+    }
+
     return {
       statusCode: 201,
       message: 'Plan milestone review conducted and recorded successfully.',
@@ -7656,6 +7819,16 @@ export class WorkoutPlansService {
     userRole: string,
     query?: PlateauAlertQueryDto,
   ): Promise<PlateauAlertsResponseDto> {
+    const plateauModel = (this.prisma as any).plateauAlert;
+    if (!plateauModel) {
+      this.logger.warn('[UC-61 Plateau Detection] plateauAlert delegate is not available on PrismaClient.');
+      return {
+        activeCount: 0,
+        resolvedCount: 0,
+        alerts: [],
+      };
+    }
+
     const isCustomer = userRole === Role.CUSTOMER;
     const isTrainer = userRole === Role.TRAINER;
 
@@ -7923,6 +8096,9 @@ export class WorkoutPlansService {
     trainerIdFallback?: string,
     forceScan = false,
   ): Promise<void> {
+    if (!(this.prisma as any).plateauAlert) {
+      return;
+    }
     const now = Date.now();
     const lastScan = this.plateauScanTimestampMap.get(customerId) || 0;
     if (!forceScan && now - lastScan < this.PLATEAU_SCAN_THROTTLE_MS) {
