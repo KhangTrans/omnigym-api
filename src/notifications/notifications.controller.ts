@@ -166,6 +166,20 @@ export class NotificationsController {
     return this.notificationsService.deleteAllNotifications(userId, isOnlyRead);
   }
 
+  @Post('cron/upcoming-sessions')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Tự động quét và phát thông báo nhắc nhở ca tập sắp tới trong 60 - 90 phút',
+    description: 'Bắn thông báo đẩy cho cả Học viên và Huấn luyện viên trước giờ tập.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Đã quét và phát thông báo nhắc ca tập thành công.',
+  })
+  async triggerUpcomingSessionsScan() {
+    return this.notificationsService.scanAndNotifyUpcomingSessions();
+  }
+
   @Post('cron/expiring-packages')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

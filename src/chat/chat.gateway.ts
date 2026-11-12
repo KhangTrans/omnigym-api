@@ -13,6 +13,9 @@ import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { ChatService } from './services/chat.service';
+import { FcmService } from '../notifications/fcm.service';
+import { NotificationsGateway } from '../notifications/notifications.gateway';
+import { PrismaService } from '../prisma/prisma.service';
 import { JwtPayload } from '../auth/interfaces/auth.interface';
 
 interface SendWsMessagePayload {
@@ -49,6 +52,9 @@ export class ChatGateway
     private readonly chatService: ChatService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly fcmService: FcmService,
+    private readonly notificationsGateway: NotificationsGateway,
+    private readonly prisma: PrismaService,
   ) {}
 
   afterInit() {
@@ -213,7 +219,7 @@ export class ChatGateway
   /**
    * Phát tin nhắn mới tức thời tới cả phòng 1-1 và các phòng cá nhân của 2 người
    */
-  broadcastNewMessage(
+  async broadcastNewMessage(
     savedMsg: any,
     partnerId: string,
     sender: { id: string; fullName: string },
@@ -234,6 +240,7 @@ export class ChatGateway
     // 2. Phát tới phòng cá nhân người nhận (đảm bảo người nhận luôn nhận được dù đang ở bất kỳ trang nào)
     this.server.to(`user_${partnerId}`).emit('new_message', savedMsg);
     this.server.to(`user_${partnerId}`).emit('message_notification', {
+      id: savedMsg.id,
       senderId: sender.id,
       senderName: sender.fullName,
       content: savedMsg.content,
@@ -243,6 +250,48 @@ export class ChatGateway
 
     // 3. Phát tới phòng cá nhân của người gửi (đồng bộ các tab khác)
     this.server.to(`user_${sender.id}`).emit('new_message', savedMsg);
+
+    // 4. [UC-29] Bắn Web Push Notification (FCM) tới người nhận
+    try {
+      // Trong OmniGym, Trainer.id và Customer.id đều là 1-1 với Account.id
+      const receiverAccId = partnerId;
+      const trainer = await this.prisma.trainer.findUnique({
+        where: { id: partnerId },
+        select: { id: true },
+      });
+      const isReceiverTrainer = Boolean(trainer);
+
+      if (receiverAccId) {
+        const bodyText = savedMsg.content || (savedMsg.attachmentUrl ? '[Hình ảnh đính kèm]' : 'Bạn có tin nhắn mới');
+        await this.fcmService.sendPushNotification(receiverAccId, {
+          id: savedMsg.id,
+          title: `💬 Tin nhắn từ ${sender.fullName || 'OmniGym'}`,
+          body: bodyText.slice(0, 100),
+          linkUrl: isReceiverTrainer
+            ? `/trainer/chat?partnerId=${sender.id}`
+            : `/messages?partnerId=${sender.id}`,
+          type: 'CHAT_MESSAGE',
+        });
+        this.logger.log(`[Chat Web Push] Dispatched push notification to acc ${receiverAccId}`);
+
+        // Đồng thời phát qua NotificationsGateway để client đang mở bất kỳ trang nào cũng nhận được Desktop Push
+        try {
+          if (this.notificationsGateway?.server) {
+            this.notificationsGateway.server.to(`user_${receiverAccId}`).emit('message_notification', {
+              id: savedMsg.id,
+              senderId: sender.id,
+              senderName: sender.fullName,
+              content: savedMsg.content,
+              attachmentUrl: savedMsg.attachmentUrl,
+              sentAt: savedMsg.sentAt,
+            });
+            this.notificationsGateway.server.to(`user_${receiverAccId}`).emit('new_message', savedMsg);
+          }
+        } catch (gwErr) {}
+      }
+    } catch (pushErr: any) {
+      this.logger.warn(`[Chat Web Push Error] Failed to send push: ${pushErr?.message}`);
+    }
   }
 
   /**
