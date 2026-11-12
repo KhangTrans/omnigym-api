@@ -1,0 +1,71 @@
+@startuml uc_35_3_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+skinparam defaultFontColor #000000
+hide circle
+
+' --- BOUNDARY / UI VIEW ---
+class NotificationActionControls <<Boundary>> {
+    ﹢handleDeleteSingle(e: MouseEvent, notifId: string): Promise<void>
+    ﹢handleDeleteAllRead(): Promise<void>
+}
+
+' --- CONTROLLER ---
+class NotificationsController <<Controller>> {
+    −notificationsService: NotificationsService
+    ﹢deleteNotification(userId: string, id: string): Promise<DeleteResponseDto>
+    ﹢deleteAllNotifications(userId: string, onlyRead?: string): Promise<BulkDeleteResponseDto>
+}
+
+' --- SERVICE ---
+class NotificationsService <<Service>> {
+    −prisma: PrismaService
+    −logger: Logger
+    ﹢deleteNotification(userId: string, id: string): Promise<DeleteResponseDto>
+    ﹢deleteAllNotifications(userId: string, onlyRead: boolean): Promise<BulkDeleteResponseDto>
+}
+
+' --- REPOSITORY ---
+class PrismaService <<Repository>> {
+    ﹢notification: NotificationDelegate
+}
+
+' --- DTOs ---
+class DeleteResponseDto <<DTO>> {
+    ﹢success: boolean
+    ﹢message: string
+}
+
+class BulkDeleteResponseDto <<DTO>> {
+    ﹢success: boolean
+    ﹢message: string
+    ﹢deletedCount: number
+}
+
+' --- ENTITIES ---
+class Notification <<Model>> {
+    ﹢id: string
+    ﹢accountId: string
+    ﹢title: string
+    ﹢content: string
+    ﹢type: string
+    ﹢linkUrl?: string
+    ﹢isRead: boolean
+}
+
+' --- RELATIONSHIPS ---
+NotificationActionControls ..> NotificationsController : invokes API
+NotificationsController --> NotificationsService : delegates
+NotificationsService --> PrismaService : queries
+
+NotificationsController ..> DeleteResponseDto
+NotificationsController ..> BulkDeleteResponseDto
+NotificationsService ..> DeleteResponseDto
+NotificationsService ..> BulkDeleteResponseDto
+PrismaService ..> Notification : deletes
+
+@enduml

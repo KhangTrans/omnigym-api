@@ -20,6 +20,7 @@ import { WorkoutPlansModule } from './workout-plans/workout-plans.module';
 import { CheckInModule } from './check-in/check-in.module';
 import { CustomerAvailabilitiesModule } from './customer-availabilities/customer-availabilities.module';
 import { ChatModule } from './chat/chat.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { NutritionPlansModule } from './nutrition-plans/nutrition-plans.module';
 import { BlogsModule } from './blogs/blogs.module';
 
@@ -47,6 +48,7 @@ import { BlogsModule } from './blogs/blogs.module';
     CheckInModule,
     CustomerAvailabilitiesModule,
     ChatModule,
+    NotificationsModule,
     NutritionPlansModule,
     BlogsModule,
   ],

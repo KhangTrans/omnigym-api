@@ -1,0 +1,84 @@
+@startuml uc_36_sequence
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam defaultFontColor #000000
+
+title Sequence Diagram - UC-36: Trigger Package Expiration Reminder Notification (Chuẩn V8.0)
+
+actor "SystemScheduler\n(Cron Job / Admin)" as Actor
+participant "AdminOpsDashboard\n(Boundary)" as Boundary
+participant "NotificationsController\n(Controller)" as Controller
+participant "NotificationsService\n(Service)" as Service
+participant "PrismaService\n(Repository)" as Repo
+database "PostgreSQL\n(Database)" as DB
+participant "PushNotificationGateway\n(FCM/APNs)" as Gateway
+
+activate Actor
+
+Actor -> Controller : 1. Trigger Scheduled Scan (or POST /api/notifications/cron/expiring-packages)
+activate Controller
+
+Controller -> Service : 2. scanAndNotifyExpiringPackages()
+activate Service
+
+Service -> Repo : 3. findMany(customer_packages, where: {status: 'ACTIVE'}, include: {customer, package, account})
+activate Repo
+
+Repo -> DB : 4. SELECT * FROM customer_packages WHERE status = 'ACTIVE'
+activate DB
+DB --> Repo : 5. Return active customer package records
+deactivate DB
+
+Repo --> Service : 6. Return active packages list
+deactivate Repo
+
+loop For each active customer package
+    Service -> Service : 7. Calculate days remaining (deltaDays) & hours remaining (deltaHours)
+
+    alt deltaDays in (14, 7, 3) or (deltaHours <= 24 and deltaHours > 0) or (remainingSessions <= 2 and remainingSessions > 0) [BR-060]
+        Service -> Repo : 8. findFirst(notifications, where: {acc_id = accountId, type = 'PAYMENT_SUCCESS', createdAt >= todayStart})
+        activate Repo
+
+        Repo -> DB : 9. Check if expiration reminder already sent today
+        activate DB
+        DB --> Repo : 10. Return existing reminder count
+        deactivate DB
+
+        Repo --> Service : 11. Return existing reminder entity or null
+        deactivate Repo
+
+        alt No reminder sent today (Anti-spam check passed)
+            Service -> Repo : 12. create(notifications, data: {acc_id, title, content, type: 'PAYMENT_SUCCESS', linkUrl})
+            activate Repo
+
+            Repo -> DB : 13. INSERT INTO notifications (acc_id, title, content, type, link_url) VALUES (...)
+            activate DB
+            DB --> Repo : 14. Insert successful
+            deactivate DB
+
+            Repo --> Service : 15. Return newly created notification
+            deactivate Repo
+
+            Service -> Gateway : 16. dispatchPushNotification(fcmToken, title, content) [BR-059 < 3s]
+            activate Gateway
+            Gateway --> Service : 17. 200 OK (Push delivered)
+            deactivate Gateway
+        else Reminder already sent today
+            Service -> Service : 18. Skip package to prevent spam
+        end
+    else Package not in expiration threshold
+        Service -> Service : 19. Skip package
+    end
+end
+
+Service --> Controller : 20. Return {scannedCount, notificationsSent, timestamp}
+deactivate Service
+
+Controller --> Actor : 21. 200 OK ({scannedCount, notificationsSent, timestamp})
+deactivate Controller
+deactivate Actor
+
+@enduml

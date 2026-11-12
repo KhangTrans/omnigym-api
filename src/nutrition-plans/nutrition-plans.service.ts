@@ -6,13 +6,18 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateNutritionPlanDto } from './dto/create-nutrition-plan.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 import { plan_status_enum } from '@prisma/client';
 
 @Injectable()
 export class NutritionPlansService {
   private readonly logger = new Logger(NutritionPlansService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   /**
    * UC-48.5: Huấn luyện viên thiết lập thực đơn ăn uống chi tiết và phân bổ tỷ lệ các chất đa lượng (Carb, Protein, Fat)

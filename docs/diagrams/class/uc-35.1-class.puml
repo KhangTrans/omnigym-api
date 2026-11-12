@@ -1,0 +1,113 @@
+@startuml uc_35_1_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+skinparam defaultFontColor #000000
+hide circle
+
+' --- BOUNDARY / UI VIEW ---
+class ClientNotificationsPage <<Boundary>> {
+    −loading: boolean
+    −notifications: NotificationItem[]
+    −pagination: PaginationMeta
+    −tabFilter: string
+    −searchKeyword: string
+    ﹢fetchNotifications(page: number): Promise<void>
+    ﹢handleMarkAsRead(item: NotificationItem): Promise<void>
+    ﹢handleMarkAllAsRead(): Promise<void>
+}
+
+class NotificationPopover <<Boundary>> {
+    −isOpen: boolean
+    −unreadCount: number
+    −notifications: NotificationItem[]
+    ﹢fetchUnreadCount(): Promise<void>
+    ﹢fetchNotifications(): Promise<void>
+    ﹢handleOpenDetail(item: NotificationItem): void
+}
+
+' --- CONTROLLER ---
+class NotificationsController <<Controller>> {
+    −notificationsService: NotificationsService
+    ﹢getMyNotifications(userId: string, query: QueryNotificationsDto): Promise<NotificationListResponseDto>
+    ﹢getUnreadCount(userId: string): Promise<UnreadCountResponseDto>
+    ﹢markAllAsRead(userId: string): Promise<object>
+}
+
+' --- SERVICE ---
+class NotificationsService <<Service>> {
+    −prisma: PrismaService
+    −logger: Logger
+    ﹢getMyNotifications(userId: string, query: QueryNotificationsDto): Promise<NotificationListResponseDto>
+    ﹢getUnreadCount(userId: string): Promise<UnreadCountResponseDto>
+    ﹢markAllAsRead(userId: string): Promise<object>
+    −formatTimeAgo(date: Date): string
+}
+
+' --- REPOSITORY ---
+class PrismaService <<Repository>> {
+    ﹢notification: NotificationDelegate
+    ﹢account: AccountDelegate
+}
+
+' --- DTOs ---
+class QueryNotificationsDto <<DTO>> {
+    ﹢page?: number
+    ﹢limit?: number
+    ﹢isRead?: boolean
+    ﹢type?: string
+}
+
+class NotificationListResponseDto <<DTO>> {
+    ﹢data: NotificationItemDto[]
+    ﹢pagination: PaginationMetaDto
+    ﹢unreadCount: number
+}
+
+class NotificationItemDto <<DTO>> {
+    ﹢id: string
+    ﹢title: string
+    ﹢content: string
+    ﹢type: string
+    ﹢linkUrl?: string
+    ﹢isRead: boolean
+    ﹢readAt?: Date
+    ﹢createdAt: Date
+    ﹢timeAgo: string
+}
+
+class UnreadCountResponseDto <<DTO>> {
+    ﹢unreadCount: number
+}
+
+' --- ENTITIES ---
+class Notification <<Model>> {
+    ﹢id: string
+    ﹢accountId: string
+    ﹢title: string
+    ﹢content: string
+    ﹢type: string
+    ﹢linkUrl?: string
+    ﹢isRead: boolean
+    ﹢readAt?: Date
+    ﹢createdAt: Date
+}
+
+' --- RELATIONSHIPS ---
+ClientNotificationsPage ..> NotificationsController : invokes API
+NotificationPopover ..> NotificationsController : invokes API
+NotificationsController --> NotificationsService : delegates
+NotificationsService --> PrismaService : queries
+
+NotificationsController ..> QueryNotificationsDto
+NotificationsController ..> NotificationListResponseDto
+NotificationsController ..> UnreadCountResponseDto
+NotificationsService ..> QueryNotificationsDto
+NotificationsService ..> NotificationListResponseDto
+NotificationListResponseDto *-- NotificationItemDto
+PrismaService ..> Notification : manages
+
+@enduml

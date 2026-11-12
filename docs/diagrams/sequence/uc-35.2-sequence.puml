@@ -1,0 +1,72 @@
+@startuml uc_35_2_sequence
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam defaultFontColor #000000
+
+title Sequence Diagram - UC-35.2: View Notification Detail (Chuẩn V8.0)
+
+actor "User\n(Customer/Trainer/Staff)" as Actor
+participant "NotificationDetailModal\n(Boundary)" as Boundary
+participant "NotificationsController\n(Controller)" as Controller
+participant "NotificationsService\n(Service)" as Service
+participant "PrismaService\n(Repository)" as Repo
+database "PostgreSQL\n(Database)" as DB
+
+activate Actor
+Actor -> Boundary : 1. Click on notification item to open detail
+activate Boundary
+
+Boundary -> Boundary : 2. Render Modal dialog with notification info
+
+alt Notification is unread (isRead == false)
+    Boundary -> Controller : 3. PATCH /api/notifications/:id/read
+    activate Controller
+
+    Controller -> Service : 4. markAsRead(userId, id)
+    activate Service
+
+    Service -> Repo : 5. findFirst(notifications, where: {notif_id = id, acc_id = userId})
+    activate Repo
+
+    Repo -> DB : 6. SELECT * FROM notifications WHERE notif_id = $id AND acc_id = $userId
+    activate DB
+    DB --> Repo : 7. Return notification record
+    deactivate DB
+
+    alt Notification not found
+        Repo --> Service : 7.1. Return null
+        Service --> Controller : 7.2. Throw NotFoundException (404 Not Found)
+        Controller --> Boundary : 7.3. 404 Not Found ("Thông báo không tồn tại")
+        Boundary --> Actor : 7.4. Display error toast
+    else Notification exists
+        Repo --> Service : 7.5. Return notification entity
+
+        Service -> Repo : 8. update(notifications, where: {notif_id = id}, data: {is_read = true, read_at = now()})
+        Repo -> DB : 9. UPDATE notifications SET is_read = true, read_at = NOW() WHERE notif_id = $id
+        activate DB
+        DB --> Repo : 10. Update successful
+        deactivate DB
+
+        Repo --> Service : 11. Return updated notification
+        deactivate Repo
+
+        Service --> Controller : 12. Return {success: true, id, isRead: true}
+        deactivate Service
+
+        Controller --> Boundary : 13. 200 OK (Notification updated)
+        deactivate Controller
+
+        Boundary -> Boundary : 14. Decrement unread badge count & set read status
+    end
+else Notification already read (isRead == true)
+    Boundary -> Boundary : 15. Keep read status unchanged without sending patch request
+end
+
+Boundary --> Actor : 16. Display full notification content, category badge & action buttons
+deactivate Boundary
+deactivate Actor
+
+@enduml

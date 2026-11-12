@@ -1,0 +1,86 @@
+@startuml uc_36_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 80
+skinparam ranksep 80
+skinparam defaultFontColor #000000
+hide circle
+
+' --- SCHEDULER & ACTOR ---
+class SystemScheduler <<Scheduler>> {
+    ﹢runDailyCron(): void
+}
+
+class AdminOpsDashboard <<Boundary>> {
+    ﹢handleManualTriggerScan(): Promise<void>
+}
+
+' --- CONTROLLER ---
+class NotificationsController <<Controller>> {
+    −notificationsService: NotificationsService
+    ﹢triggerExpiringPackageScan(): Promise<ScanResultResponseDto>
+}
+
+' --- SERVICE ---
+class NotificationsService <<Service>> {
+    −prisma: PrismaService
+    −logger: Logger
+    ﹢scanAndNotifyExpiringPackages(): Promise<ScanResultResponseDto>
+    −checkPackageExpirationRules(endDate: Date, remainingSessions?: number): boolean
+}
+
+' --- GATEWAY ---
+class PushNotificationGateway <<Gateway>> {
+    ﹢sendPushToUser(fcmToken: string, payload: object): Promise<boolean>
+}
+
+' --- REPOSITORY ---
+class PrismaService <<Repository>> {
+    ﹢customerPackage: CustomerPackageDelegate
+    ﹢notification: NotificationDelegate
+}
+
+' --- DTOs ---
+class ScanResultResponseDto <<DTO>> {
+    ﹢scannedCount: number
+    ﹢notificationsSent: number
+    ﹢timestamp: Date
+}
+
+' --- ENTITIES ---
+class CustomerPackage <<Model>> {
+    ﹢id: string
+    ﹢customerId: string
+    ﹢packageId: string
+    ﹢remainingSessions?: number
+    ﹢totalSessions?: number
+    ﹢startDate: Date
+    ﹢endDate: Date
+    ﹢status: string
+}
+
+class Notification <<Model>> {
+    ﹢id: string
+    ﹢accountId: string
+    ﹢title: string
+    ﹢content: string
+    ﹢type: string
+    ﹢linkUrl?: string
+    ﹢isRead: boolean
+}
+
+' --- RELATIONSHIPS ---
+SystemScheduler ..> NotificationsController : triggers
+AdminOpsDashboard ..> NotificationsController : invokes
+NotificationsController --> NotificationsService : delegates
+NotificationsService --> PrismaService : queries & creates
+NotificationsService --> PushNotificationGateway : sends push (BR-059)
+
+NotificationsController ..> ScanResultResponseDto
+NotificationsService ..> ScanResultResponseDto
+PrismaService ..> CustomerPackage : reads
+PrismaService ..> Notification : writes
+
+@enduml

@@ -1,0 +1,55 @@
+@startuml uc_35_1_sequence
+skinparam handwritten false
+skinparam monochrome false
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam defaultFontColor #000000
+
+title Sequence Diagram - UC-35.1: View Notifications List (Chuẩn V8.0)
+
+actor "User\n(Customer/Trainer/Staff)" as Actor
+participant "ClientNotificationsPage\n(Boundary)" as Boundary
+participant "NotificationsController\n(Controller)" as Controller
+participant "NotificationsService\n(Service)" as Service
+participant "PrismaService\n(Repository)" as Repo
+database "PostgreSQL\n(Database)" as DB
+
+activate Actor
+Actor -> Boundary : 1. Access Notification Center & select filter (tab, page)
+activate Boundary
+
+Boundary -> Controller : 2. GET /api/notifications?page=1&limit=15&isRead=&type=
+activate Controller
+
+Controller -> Service : 3. getMyNotifications(userId, query)
+activate Service
+
+Service -> Repo : 4. findMany(notifications, where: {acc_id = userId}, orderBy: {createdAt: desc})
+activate Repo
+
+Repo -> DB : 5. SELECT * FROM notifications WHERE acc_id = $userId ORDER BY created_at DESC
+activate DB
+DB --> Repo : 6. Return notification records & total count
+deactivate DB
+
+Repo --> Service : 7. Return Raw Notification Entities & Count
+deactivate Repo
+
+Service -> Service : 8. Calculate relative time (timeAgo) & unreadCount (BR-059)
+
+alt Record Not Found (Empty State)
+    Service --> Controller : 8.1. Return Empty NotificationListResponseDto
+    Controller --> Boundary : 8.2. 200 OK (Empty list, total = 0)
+    Boundary --> Actor : 8.3. Display Empty State ("Hòm thư thông báo hiện đang trống")
+else Records Exist
+    Service --> Controller : 8.4. Return NotificationListResponseDto (items, pagination, unreadCount)
+    deactivate Service
+    Controller --> Boundary : 8.5. 200 OK (Notification items, pagination meta, unreadCount)
+    deactivate Controller
+    Boundary --> Actor : 8.6. Render notification cards list with category icons & unread badge
+    deactivate Boundary
+    deactivate Actor
+end
+
+@enduml

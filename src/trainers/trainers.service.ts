@@ -25,6 +25,7 @@ import {
   AwardedBadgeDto,
 } from '../workout-plans/dto/plan-milestone-review.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { RedisService } from '../redis/redis.service';
@@ -123,6 +124,7 @@ export class TrainersService {
     private readonly mailService: MailService,
     private readonly cloudinaryService: CloudinaryService,
     private readonly redisService: RedisService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -5934,6 +5936,17 @@ export class TrainersService {
       `[UC-48.6] Conducted Milestone Review ID: ${createdReview.id} for Customer: ${customer.id}`,
     );
 
+    // Bắn thông báo realtime đến Học viên (BR-059 / UC-48.6)
+    try {
+      await this.notificationsService.notifyMilestoneReviewCompleted(
+        customer.id,
+        trainer.fullName,
+        createdReview.milestoneTitle,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch milestone review notification: ${e?.message}`);
+    }
+
     return {
       statusCode: 201,
       message: 'Plan milestone review conducted and recorded successfully.',
@@ -6016,6 +6029,17 @@ export class TrainersService {
     this.logger.log(
       `[UC-48.7] Updated Milestone Review ID: ${updatedReview.id} for Customer: ${customerId} by Trainer: ${trainer.id}`,
     );
+
+    // Bắn thông báo realtime và Web Push đến Học viên khi HLV cập nhật cột mốc (BR-059 / UC-48.7)
+    try {
+      await this.notificationsService.notifyMilestoneReviewCompleted(
+        customerId,
+        trainer.fullName,
+        updatedReview.milestoneTitle,
+      );
+    } catch (e: any) {
+      this.logger.error(`Failed to dispatch milestone review update notification: ${e?.message}`);
+    }
 
     return {
       statusCode: 200,

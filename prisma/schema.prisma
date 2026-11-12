@@ -23,6 +23,8 @@ model Account {
   system_admins SystemAdmin?
   trainers      Trainer?
   gym_information GymInformation[]
+  notifications   Notification[]
+  fcm_tokens      FcmToken[]
   authoredBlogs Blog[]              @relation("BlogAuthor")
   deletedBlogs  Blog[]              @relation("BlogDeleter")
 
@@ -734,6 +736,23 @@ model GymInformation {
 }
 
 
+model Notification {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @map("notif_id") @db.Uuid
+  acc_id    String           @db.Uuid
+  title     String           @db.VarChar(150)
+  content   String           @db.Text
+  type      NotificationType @default(SYSTEM)
+  linkUrl   String?          @map("link_url") @db.VarChar(255)
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  accounts  Account          @relation(fields: [acc_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([acc_id], map: "idx_notifications_acc_id")
+  @@index([isRead], map: "idx_notifications_is_read")
+  @@map("notifications")
+}
+
 model NutritionPlan {
   id             String           @id @default(dbgenerated("gen_random_uuid()")) @map("nplan_id") @db.Uuid
   customerId     String           @map("cus_id") @db.Uuid
@@ -883,3 +902,16 @@ model PlateauAlert {
   @@map("plateau_alerts")
 }
 
+
+model FcmToken {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @map("token_id") @db.Uuid
+  accId      String   @map("acc_id") @db.Uuid
+  token      String   @unique @db.Text
+  deviceInfo String?  @map("device_info") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  account    Account  @relation(fields: [accId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([accId], map: "idx_fcm_tokens_acc_id")
+  @@map("fcm_tokens")
+}
