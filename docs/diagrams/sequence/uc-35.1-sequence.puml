@@ -2,126 +2,54 @@
 skinparam handwritten false
 skinparam monochrome false
 skinparam shadowing false
-skinparam defaultFontName "Arial"
+skinparam defaultFontName Arial
 skinparam defaultFontSize 12
-skinparam roundcorner 4
-skinparam sequenceMessageAlign center
+skinparam defaultFontColor #000000
 
-title UC-35.1: View Notification List (Xem Danh Sách Thông Báo)
+title Sequence Diagram - UC-35.1: View Notifications List (Chuẩn V8.0)
 
-actor "User" as User #000000
-participant "NotificationPopover
-:Boundary" as UI #000000
-participant "NotificationsController
-:Boundary" as Controller #000000
-participant "QueryNotificationsDto
-:DTO" as DTO #000000
-participant "NotificationsService
-:Control" as Service #000000
-participant "PrismaService
-:Repository" as Repo #000000
-database "PostgreSQL Database
-:Database" as DB #000000
+actor "User\n(Customer/Trainer/Staff)" as Actor
+participant "ClientNotificationsPage\n(Boundary)" as Boundary
+participant "NotificationsController\n(Controller)" as Controller
+participant "NotificationsService\n(Service)" as Service
+participant "PrismaService\n(Repository)" as Repo
+database "PostgreSQL\n(Database)" as DB
 
-autonumber
+activate Actor
+Actor -> Boundary : 1. Access Notification Center & select filter (tab, page)
+activate Boundary
 
-== 1. Yêu Cầu Truy Xuất Danh Sách Thông Báo ==
-User -> UI : 1. Bấm vào biểu tượng chuông thông báo (Notification Bell)
-activate User #000000
-activate UI #000000
+Boundary -> Controller : 2. GET /api/notifications?page=1&limit=15&isRead=&type=
+activate Controller
 
-UI -> Controller : 2. GET /api/notifications (page, limit, isRead, type)
-activate Controller #000000
+Controller -> Service : 3. getMyNotifications(userId, query)
+activate Service
 
-Controller -> DTO : 3. new QueryNotificationsDto(query)
-activate DTO #000000
-DTO -> DTO : 4. validate(query)
-opt Invalid Query Parameters
-    DTO --> Controller : 5. Return Validation Errors
-    Controller --> UI : 6. 400 Bad Request: Tham số phân trang hoặc bộ lọc không hợp lệ
-    UI --> User : 7. Hiển thị thông báo tham số không hợp lệ
+Service -> Repo : 4. findMany(notifications, where: {acc_id = userId}, orderBy: {createdAt: desc})
+activate Repo
+
+Repo -> DB : 5. SELECT * FROM notifications WHERE acc_id = $userId ORDER BY created_at DESC
+activate DB
+DB --> Repo : 6. Return notification records & total count
+deactivate DB
+
+Repo --> Service : 7. Return Raw Notification Entities & Count
+deactivate Repo
+
+Service -> Service : 8. Calculate relative time (timeAgo) & unreadCount (BR-059)
+
+alt Record Not Found (Empty State)
+    Service --> Controller : 8.1. Return Empty NotificationListResponseDto
+    Controller --> Boundary : 8.2. 200 OK (Empty list, total = 0)
+    Boundary --> Actor : 8.3. Display Empty State ("Hòm thư thông báo hiện đang trống")
+else Records Exist
+    Service --> Controller : 8.4. Return NotificationListResponseDto (items, pagination, unreadCount)
+    deactivate Service
+    Controller --> Boundary : 8.5. 200 OK (Notification items, pagination meta, unreadCount)
+    deactivate Controller
+    Boundary --> Actor : 8.6. Render notification cards list with category icons & unread badge
+    deactivate Boundary
+    deactivate Actor
 end
-deactivate DTO
-
-Controller -> Service : 8. getMyNotifications(userId, query)
-activate Service #000000
-
-== 2. Kiểm Tra Dữ Liệu Thông Báo Mẫu Và Đếm Số Lượng Chưa Đọc ==
-Service -> Repo : 9. countNotificationsByAccount(userId)
-activate Repo #000000
-Repo -> DB : 10. SELECT COUNT(*) FROM notifications WHERE acc_id = userId
-activate DB #000000
-DB --> Repo : 11. Return Count Value
-deactivate DB
-Repo --> Service : 12. Return Existing Count
-deactivate Repo
-
-opt Count == 0 (Tài khoản mới chưa có thông báo)
-    Service -> Repo : 13. seedDefaultNotifications(userId)
-    activate Repo #000000
-    Repo -> DB : 14. INSERT INTO notifications (acc_id, title, content, type, ...) VALUES (...)
-    activate DB #000000
-    DB --> Repo : 15. Return Seeded Records
-    deactivate DB
-    Repo --> Service : 16. Return Success
-    deactivate Repo
-end
-
-== 3. Truy Vấn Danh Sách Thông Báo Kèm Phân Trang & Đếm Chưa Đọc ==
-Service -> Repo : 17. findNotifications(userId, filter, skip, limit)
-activate Repo #000000
-Repo -> DB : 18. SELECT * FROM notifications WHERE acc_id = userId ORDER BY created_at DESC LIMIT limit OFFSET skip
-activate DB #000000
-DB --> Repo : 19. Return Raw Notifications List
-deactivate DB
-Repo --> Service : 20. Return Entity List
-deactivate Repo
-
-Service -> Repo : 21. countUnreadNotifications(userId)
-activate Repo #000000
-Repo -> DB : 22. SELECT COUNT(*) FROM notifications WHERE acc_id = userId AND is_read = false
-activate DB #000000
-DB --> Repo : 23. Return Unread Count
-deactivate DB
-Repo --> Service : 24. Return Unread Count Value
-deactivate Repo
-
-== 4. Chuẩn Hóa Dữ Liệu Thời Gian Tương Đối & Phản Hồi Kết Quả ==
-Service -> Service : 25. Calculate TimeAgo (Vừa xong, X phút trước, Hôm qua) & Build Meta Pagination
-Service --> Controller : 26. Return NotificationListResponseDto
-deactivate Service
-
-Controller --> UI : 27. 200 OK: { data, pagination, unreadCount }
-deactivate Controller
-
-UI -> UI : 28. Render Dropdown Popover List With Category Icons & Unread Indicators
-UI --> User : 29. Hiển thị danh sách thông báo và số lượng chưa đọc
-
-== 5. Người Dùng Bấm Vào Thông Báo Để Xem Chi Tiết & Đánh Dấu Đã Đọc ==
-User -> UI : 30. Bấm vào một thông báo chưa đọc
-UI -> Controller : 31. PATCH /api/notifications/:id/read
-activate Controller #000000
-
-Controller -> Service : 32. markAsRead(userId, notifId)
-activate Service #000000
-
-Service -> Repo : 33. updateNotificationReadStatus(notifId, userId)
-activate Repo #000000
-Repo -> DB : 34. UPDATE notifications SET is_read = true, read_at = now() WHERE notif_id = notifId AND acc_id = userId
-activate DB #000000
-DB --> Repo : 35. Return Updated Entity
-deactivate DB
-Repo --> Service : 36. Return Success
-deactivate Repo
-
-Service --> Controller : 37. Return 200 OK
-deactivate Service
-Controller --> UI : 38. 200 OK: Đã đánh dấu thông báo là đã đọc
-deactivate Controller
-
-UI -> UI : 39. Update UI State (Gỡ bỏ chấm xanh, giảm unreadCount) & Điều hướng tới linkUrl nếu có
-UI --> User : 40. Mở trang màn hình chức năng liên quan (ví dụ: Luyện tập / Lịch sử giao dịch)
-deactivate UI
-deactivate User
 
 @enduml

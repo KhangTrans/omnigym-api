@@ -64,25 +64,27 @@ export class ConductPlanMilestoneReviewDto {
   @IsNotEmpty({ message: 'Milestone phase cannot be empty.' })
   milestonePhase: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Điểm số đánh giá mức độ đạt mục tiêu (0 - 100%)',
     example: 95,
   })
+  @IsOptional()
   @IsNumber({}, { message: 'Achievement score must be a number.' })
   @Min(0, { message: 'Achievement score must be at least 0.' })
   @Max(100, { message: 'Achievement score cannot exceed 100.' })
-  achievementScore: number;
+  achievementScore?: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Trạng thái cột mốc',
     example: 'ACHIEVED',
     enum: ['ACHIEVED', 'IN_PROGRESS', 'NEEDS_ADJUSTMENT'],
   })
+  @IsOptional()
   @IsString()
   @IsIn(['ACHIEVED', 'IN_PROGRESS', 'NEEDS_ADJUSTMENT'], {
     message: 'Status must be ACHIEVED, IN_PROGRESS or NEEDS_ADJUSTMENT.',
   })
-  status: string;
+  status?: string;
 
   @ApiProperty({
     description: 'Nhận xét chuyên môn của Huấn luyện viên về thể lực, kỹ thuật và tiến độ',

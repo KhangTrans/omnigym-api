@@ -73,7 +73,7 @@ export class PrismaService
         ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS plan_type VARCHAR(50) DEFAULT 'TEMPLATE';
         ALTER TABLE workout_plan_details ADD COLUMN IF NOT EXISTS set_details JSONB;
 
-        DO $ BEGIN
+        DO $$ BEGIN
           CREATE TYPE "NotificationType" AS ENUM (
             'SCHEDULE_NEW',
             'SCHEDULE_REMINDER',
@@ -84,7 +84,7 @@ export class PrismaService
           );
         EXCEPTION
           WHEN duplicate_object THEN null;
-        END $;
+        END $$;
 
         CREATE TABLE IF NOT EXISTS notifications (
           notif_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -133,11 +133,11 @@ export class PrismaService
         ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ(6);
         ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS cpkg_id UUID;
         ALTER TABLE trainer_reviews ADD COLUMN IF NOT EXISTS pkg_id UUID;
-        DO $ BEGIN
+        DO $$ BEGIN
           CREATE TYPE blog_status_enum AS ENUM ('DRAFT', 'PENDING_REVIEW', 'PUBLISHED', 'ARCHIVED');
         EXCEPTION
           WHEN duplicate_object THEN null;
-        END $;
+        END $$;
         CREATE TABLE IF NOT EXISTS blogs (
           blog_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           title VARCHAR(200) NOT NULL,
@@ -162,18 +162,52 @@ export class PrismaService
           trn_id UUID NOT NULL REFERENCES trainers(trn_id) ON DELETE CASCADE,
           milestone_title VARCHAR(150) NOT NULL,
           milestone_phase VARCHAR(50) NOT NULL DEFAULT 'MID_TERM',
-          achievement_score INT NOT NULL DEFAULT 100,
-          status VARCHAR(50) NOT NULL DEFAULT 'ACHIEVED',
           baseline_metrics JSONB,
           current_metrics JSONB,
           trainer_notes TEXT,
           next_phase_goals TEXT,
-          awarded_badges JSONB,
           created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
         );
+        ALTER TABLE plan_milestone_reviews DROP COLUMN IF EXISTS achievement_score;
+        ALTER TABLE plan_milestone_reviews DROP COLUMN IF EXISTS status;
+        ALTER TABLE plan_milestone_reviews DROP COLUMN IF EXISTS awarded_badges;
         CREATE INDEX IF NOT EXISTS idx_plan_milestones_plan ON plan_milestone_reviews(plan_id);
         CREATE INDEX IF NOT EXISTS idx_plan_milestones_cus ON plan_milestone_reviews(cus_id);
+
+        DO $$ BEGIN
+          CREATE TYPE plateau_alert_status_enum AS ENUM ('ACTIVE', 'ACKNOWLEDGED', 'RESOLVED', 'DISMISSED');
+        EXCEPTION
+          WHEN duplicate_object THEN null;
+        END $$;
+
+        CREATE TABLE IF NOT EXISTS plateau_alerts (
+          alert_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          customer_id UUID NOT NULL REFERENCES customers(cus_id) ON DELETE CASCADE,
+          trainer_id UUID REFERENCES trainers(trn_id) ON DELETE SET NULL,
+          exercise_id UUID NOT NULL REFERENCES exercises(exercise_id) ON DELETE CASCADE,
+          triggered_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+          consecutive_weeks INT NOT NULL DEFAULT 3,
+          avg_rpe DECIMAL(4, 2),
+          alert_status plateau_alert_status_enum NOT NULL DEFAULT 'ACTIVE',
+          adjustment_note TEXT,
+          resolved_at TIMESTAMPTZ(6),
+          stagnant_volume DECIMAL(10, 2),
+          estimated_1rm DECIMAL(6, 2)
+        );
+        CREATE INDEX IF NOT EXISTS idx_plateau_alerts_customer ON plateau_alerts(customer_id);
+        CREATE INDEX IF NOT EXISTS idx_plateau_alerts_trainer ON plateau_alerts(trainer_id);
+        CREATE INDEX IF NOT EXISTS idx_plateau_alerts_status ON plateau_alerts(alert_status);
+        CREATE TABLE IF NOT EXISTS fcm_tokens (
+          token_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          acc_id UUID NOT NULL REFERENCES accounts(acc_id) ON DELETE CASCADE,
+          token TEXT NOT NULL UNIQUE,
+          device_info VARCHAR(255),
+          created_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ(6) NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_fcm_tokens_acc_id ON fcm_tokens(acc_id);
+
 
       `);
     } catch (error: any) {
