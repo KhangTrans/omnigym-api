@@ -1,71 +1,73 @@
 @startuml uc_46_3_class
+title UC-46.3: Reply My Reviews - Class Diagram
+hide circle
 
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-hide circle
+skinparam nodesep 60
+skinparam ranksep 60
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TrainerReviewsPage {
-    - selectedReview: ReviewItem | null
-    - replyText: string
-    - submitting: boolean
-    + handleReplySubmit(): Promise<void>
-    + setSelectedReview(review: ReviewItem | null): void
-    + setReplyText(text: string): void
+    − selectedReview: ReviewItem | null
+    − replyText: string
+    − submitting: boolean
+    ﹢ handleReplySubmit(): Promise<void>
+    ﹢ setSelectedReview(review: ReviewItem | null): void
+    ﹢ setReplyText(text: string): void
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    - _trainersService: TrainersService
-    + replyMyReview(id: string, dto: ReplyTrainerReviewDto, userId: string): Promise<ReplyTrainerReviewResponseDto>
+    − _trainersService: TrainersService
+    ﹢ replyMyReview(id: string, dto: ReplyTrainerReviewDto, userId: string): Promise<ReplyTrainerReviewResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    - _prisma: PrismaService
-    - _logger: Logger
-    + replyMyReview(reviewId: string, dto: ReplyTrainerReviewDto, trainerAccountId: string): Promise<ReplyTrainerReviewResponseDto>
+    − _trainersRepository: TrainersRepository
+    − _logger: Logger
+    ﹢ replyMyReview(reviewId: string, dto: ReplyTrainerReviewDto, trainerAccountId: string): Promise<ReplyTrainerReviewResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainersRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findUniqueTrainer(id: string): Promise<any>
-    + findUniqueReview(id: string): Promise<any>
-    + updateReviewReply(id: string, replyComment: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findUniqueTrainer(id: string): Promise<any>
+    ﹢ findUniqueReview(id: string): Promise<any>
+    ﹢ updateReviewReply(id: string, replyComment: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class ReplyTrainerReviewDto <<DTO>> {
-    + replyComment: string
-    + validate(): boolean
+    ﹢ replyComment: string
+    ﹢ validate(): boolean
 }
 
 class ReplyTrainerReviewResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: ReplyTrainerReviewDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: ReplyTrainerReviewDataDto
 }
 
 class ReplyTrainerReviewDataDto <<DTO>> {
-    + id: string
-    + replyComment: string
-    + hasReply: boolean
-    + updatedAt: Date
+    ﹢ id: string
+    ﹢ replyComment: string
+    ﹢ hasReply: boolean
+    ﹢ updatedAt: Date
 }
 
 ' --- RELATIONSHIPS ---
-TrainerReviewsPage ..> TrainersController
-TrainersController --> TrainersService
-TrainersService --> TrainersRepository
+TrainerReviewsPage ..> TrainersController : invokes POST /api/trainers/me/reviews/:id/reply
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainersRepository : updates data
 
-TrainersController ..> ReplyTrainerReviewDto
-TrainersController ..> ReplyTrainerReviewResponseDto
-TrainersService ..> ReplyTrainerReviewDto
-TrainersService ..> ReplyTrainerReviewResponseDto
+TrainersController ..> ReplyTrainerReviewDto : validates
+TrainersController ..> ReplyTrainerReviewResponseDto : returns
+TrainersService ..> ReplyTrainerReviewDto : receives
+TrainersService ..> ReplyTrainerReviewResponseDto : returns
 
 ReplyTrainerReviewResponseDto *-- ReplyTrainerReviewDataDto
 

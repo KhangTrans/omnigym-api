@@ -1,95 +1,97 @@
 @startuml uc_46_2_class
+title UC-46.2: View My Reviews List - Class Diagram
+hide circle
 
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-hide circle
+skinparam nodesep 60
+skinparam ranksep 60
 
 ' --- NEXT.JS CLIENT PAGES ---
 class TrainerReviewsPage {
-    - loading: boolean
-    - summary: SummaryData
-    - reviews: ReviewItem[]
-    + fetchReviews(): Promise<void>
+    − loading: boolean
+    − summary: SummaryData
+    − reviews: ReviewItem[]
+    ﹢ fetchReviews(): Promise<void>
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    - _trainersService: TrainersService
-    + getMyReviews(userId: string, query: TrainerReviewQueryDto): Promise<TrainerReviewsListResponseDto>
+    − _trainersService: TrainersService
+    ﹢ getMyReviews(userId: string, query: TrainerReviewQueryDto): Promise<TrainerReviewsListResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    - _trainersRepository: TrainersRepository
-    - _logger: Logger
-    + getMyReviews(trainerAccountId: string, query: TrainerReviewQueryDto): Promise<TrainerReviewsListResponseDto>
+    − _trainersRepository: TrainersRepository
+    − _logger: Logger
+    ﹢ getMyReviews(trainerAccountId: string, query: TrainerReviewQueryDto): Promise<TrainerReviewsListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainersRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findUniqueTrainer(trainerAccountId: string): Promise<any>
-    + findRollingReviews(trainerId: string, twelveMonthsAgo: Date): Promise<any>
-    + findPaginatedReviews(trainerId: string, where: any, skip: number, limit: number): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findUniqueTrainer(trainerAccountId: string): Promise<any>
+    ﹢ findRollingReviews(trainerId: string, twelveMonthsAgo: Date): Promise<any>
+    ﹢ findPaginatedReviews(trainerId: string, where: any, skip: number, limit: number): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class TrainerReviewQueryDto <<DTO>> {
-    + page: number
-    + limit: number
-    + rating: number
-    + replyStatus: ReviewReplyStatusFilter
-    + search: string
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ rating: number
+    ﹢ replyStatus: ReviewReplyStatusFilter
+    ﹢ search: string
 }
 
 class TrainerReviewsListResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: TrainerReviewsListDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: TrainerReviewsListDataDto
 }
 
 class TrainerReviewsListDataDto <<DTO>> {
-    + summary: TrainerReviewsSummaryDto
-    + reviews: TrainerReviewItemDto[]
-    + pagination: TrainerReviewsPaginationDto
+    ﹢ summary: TrainerReviewsSummaryDto
+    ﹢ reviews: TrainerReviewItemDto[]
+    ﹢ pagination: TrainerReviewsPaginationDto
 }
 
 class TrainerReviewsSummaryDto <<DTO>> {
-    + ratingAvg: number
-    + totalReviews: number
-    + twelveMonthsReviewCount: number
-    + unrepliedCount: number
-    + starDistribution: StarDistributionItemDto[]
+    ﹢ ratingAvg: number
+    ﹢ totalReviews: number
+    ﹢ twelveMonthsReviewCount: number
+    ﹢ unrepliedCount: number
+    ﹢ starDistribution: StarDistributionItemDto[]
 }
 
 class StarDistributionItemDto <<DTO>> {
-    + star: number
-    + count: number
-    + percentage: number
+    ﹢ star: number
+    ﹢ count: number
+    ﹢ percentage: number
 }
 
 class TrainerReviewItemDto <<DTO>> {
-    + id: string
-    + clientName: string
-    + clientAvatar: string
-    + clientCode: string
-    + rating: number
-    + comment: string
-    + replyComment: string
-    + hasReply: boolean
-    + packageName: string
-    + createdAt: string
-    + formattedDate: string
+    ﹢ id: string
+    ﹢ clientName: string
+    ﹢ clientAvatar: string
+    ﹢ clientCode: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ replyComment: string
+    ﹢ hasReply: boolean
+    ﹢ packageName: string
+    ﹢ createdAt: string
+    ﹢ formattedDate: string
 }
 
 class TrainerReviewsPaginationDto <<DTO>> {
-    + page: number
-    + limit: number
-    + total: number
-    + totalPages: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ total: number
+    ﹢ totalPages: number
 }
 
 enum ReviewReplyStatusFilter <<Enum>> {
@@ -99,14 +101,14 @@ enum ReviewReplyStatusFilter <<Enum>> {
 }
 
 ' --- RELATIONSHIPS ---
-TrainerReviewsPage ..> TrainersController
-TrainersController --> TrainersService
-TrainersService --> TrainersRepository
+TrainerReviewsPage ..> TrainersController : invokes GET /api/trainers/me/reviews
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainersRepository : queries data
 
-TrainersController ..> TrainerReviewQueryDto
-TrainersController ..> TrainerReviewsListResponseDto
-TrainersService ..> TrainerReviewQueryDto
-TrainersService ..> TrainerReviewsListResponseDto
+TrainersController ..> TrainerReviewQueryDto : validates
+TrainersController ..> TrainerReviewsListResponseDto : returns
+TrainersService ..> TrainerReviewQueryDto : receives
+TrainersService ..> TrainerReviewsListResponseDto : returns
 
 TrainerReviewQueryDto ..> ReviewReplyStatusFilter
 

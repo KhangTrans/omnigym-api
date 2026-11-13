@@ -1,5 +1,5 @@
 @startuml uc_52_6_sequence
-title UC-52.6: Update Gym Review (Staff)
+title UC-52.6: Update Gym Review (Staff, Manager, Admin)
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000

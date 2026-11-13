@@ -45,34 +45,32 @@ Repo -> DB : 8. Execute SELECT Query
 activate DB
 DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 10. Return Session & Customer Entity / Null
+Repo --> Service : 10. Return Session & Customer Entity
 deactivate Repo
 
-alt Action is ACCEPT
+alt Valid Reschedule Acceptance (Action is ACCEPT)
     Service -> Service : 11. Validate Package Expiry,\nTrainer Day Off & Check Slot Conflicts
     activate Service
     deactivate Service
 
-    alt Valid Accept & No Conflicts
-        Service -> Repo : 12. updateSessionSchedule(sessionId, proposedStart, proposedEnd)
-        activate Repo
-        Repo -> DB : 13. Execute UPDATE Query
-        activate DB
-        DB --> Repo : 14. Return Updated Session
-        deactivate DB
-        Repo --> Service : 15. Return Updated Entity
-        deactivate Repo
+    Service -> Repo : 12. updateSessionSchedule(sessionId, proposedStart, proposedEnd)
+    activate Repo
+    Repo -> DB : 13. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 14. Return Updated Session
+    deactivate DB
+    Repo --> Service : 15. Return Updated Entity
+    deactivate Repo
 
-        Service --> Controller : 16. Return CustomerRescheduleResponseResultDto
-        Controller --> Boundary : 17. Return 200 OK (Schedule Updated)
-        Boundary --> User : 18. Close Modal, Refresh Calendar\n& Display Success Toast
-    else Slot Conflict or Expired Package
-        Service --> Controller : 11.1. Throw ConflictException / BadRequestException
-        Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 409/400 Error
-        Boundary --> User : 11.1.2. Display Error Alert Notification
-    end
+    Service --> Controller : 16. Return CustomerRescheduleResponseResultDto
+    deactivate Service
+    Controller --> Boundary : 17. Return 200 OK (Schedule Updated)
+    deactivate Controller
+    Boundary --> User : 18. Close Modal, Refresh Calendar\n& Display Success Toast
+    deactivate Boundary
+    deactivate User
 
-else Action is DECLINE
+else Proposal Declined (Action is DECLINE)
     Service -> Repo : 19. clearSessionReschedule(sessionId)
     activate Repo
     Repo -> DB : 20. Execute UPDATE Query
@@ -87,6 +85,15 @@ else Action is DECLINE
     Controller --> Boundary : 24. Return 200 OK (Proposal Declined)
     deactivate Controller
     Boundary --> User : 25. Close Modal, Keep Original Schedule\n& Display Success Toast
+    deactivate Boundary
+    deactivate User
+
+else Slot Conflict or Expired Package
+    Service --> Controller : 11.1. Throw ConflictException / BadRequestException
+    deactivate Service
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 409/400 Error
+    deactivate Controller
+    Boundary --> User : 11.1.2. Display Error Alert Notification
     deactivate Boundary
     deactivate User
 end

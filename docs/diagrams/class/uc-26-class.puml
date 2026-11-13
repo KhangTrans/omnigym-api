@@ -1,75 +1,77 @@
 @startuml uc_26_class
+title UC-26: Process Reschedule Request For Customer - Class Diagram
+hide circle
 
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-hide circle
+skinparam nodesep 60
+skinparam ranksep 60
 
 ' --- NEXT.JS CLIENT COMPONENTS ---
 class CustomerScheduleModal {
-    - modalSession: CustomerScheduleSession
-    - isProcessingRescheduleAction: string
-    - rescheduleActionError: string
-    + handleCustomerProcessReschedule(action: string): Promise<void>
-    + onClose(): void
+    − modalSession: CustomerScheduleSession
+    − isProcessingRescheduleAction: string
+    − rescheduleActionError: string
+    ﹢ handleCustomerProcessReschedule(action: string): Promise<void>
+    ﹢ onClose(): void
 }
 
 ' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
-    - _workoutPlansService: WorkoutPlansService
-    + customerProcessReschedule(sessionId: string, dto: CustomerRescheduleResponseDto, userId: string): Promise<CustomerRescheduleResponseResultDto>
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ customerProcessReschedule(sessionId: string, dto: CustomerRescheduleResponseDto, userId: string): Promise<CustomerRescheduleResponseResultDto>
 }
 
 ' --- SERVICES ---
 class WorkoutPlansService <<Service>> {
-    - _workoutPlanRepository: WorkoutPlanRepository
-    - _logger: Logger
-    + customerProcessReschedule(sessionId: string, dto: CustomerRescheduleResponseDto, userId: string): Promise<CustomerRescheduleResponseResultDto>
+    − _workoutPlanRepository: WorkoutPlanRepository
+    − _logger: Logger
+    ﹢ customerProcessReschedule(sessionId: string, dto: CustomerRescheduleResponseDto, userId: string): Promise<CustomerRescheduleResponseResultDto>
 }
 
 ' --- REPOSITORIES ---
 class WorkoutPlanRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findSessionAndCustomer(sessionId: string, userId: string): Promise<any>
-    + updateSessionSchedule(sessionId: string, proposedStart: Date, proposedEnd: Date): Promise<any>
-    + clearSessionReschedule(sessionId: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findSessionAndCustomer(sessionId: string, userId: string): Promise<any>
+    ﹢ updateSessionSchedule(sessionId: string, proposedStart: Date, proposedEnd: Date): Promise<any>
+    ﹢ clearSessionReschedule(sessionId: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class CustomerRescheduleResponseDto <<DTO>> {
-    + action: string
-    + declineReason: string
-    + validate(): boolean
+    ﹢ action: string
+    ﹢ declineReason?: string
+    ﹢ validate(): boolean
 }
 
 class CustomerRescheduleResponseResultDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: CustomerRescheduleResultDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: CustomerRescheduleResultDataDto
 }
 
 class CustomerRescheduleResultDataDto <<DTO>> {
-    + sessionId: string
-    + status: string
-    + action: string
-    + startTime: string
-    + endTime: string
-    + trainerName: string
-    + customerName: string
-    + updatedAt: string
+    ﹢ sessionId: string
+    ﹢ status: string
+    ﹢ action: string
+    ﹢ startTime: string
+    ﹢ endTime: string
+    ﹢ trainerName: string
+    ﹢ customerName: string
+    ﹢ updatedAt: string
 }
 
 ' --- RELATIONSHIPS ---
-CustomerScheduleModal ..> WorkoutPlansController
-WorkoutPlansController --> WorkoutPlansService
-WorkoutPlansService --> WorkoutPlanRepository
+CustomerScheduleModal ..> WorkoutPlansController : invokes POST /api/workout-plans/sessions/:id/customer-reschedule-response
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlanRepository : updates data
 
-WorkoutPlansController ..> CustomerRescheduleResponseDto
-WorkoutPlansController ..> CustomerRescheduleResponseResultDto
-WorkoutPlansService ..> CustomerRescheduleResponseDto
-WorkoutPlansService ..> CustomerRescheduleResponseResultDto
+WorkoutPlansController ..> CustomerRescheduleResponseDto : validates
+WorkoutPlansController ..> CustomerRescheduleResponseResultDto : returns
+WorkoutPlansService ..> CustomerRescheduleResponseDto : receives
+WorkoutPlansService ..> CustomerRescheduleResponseResultDto : returns
 
 CustomerRescheduleResponseResultDto *-- CustomerRescheduleResultDataDto
 
