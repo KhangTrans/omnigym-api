@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PaymentService } from '../../src/payment/payment.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException, BadRequestException, Logger } from '@nestjs/common';
@@ -31,6 +32,7 @@ describe('UC-19: Book Personal Trainer Package (PaymentService)', () => {
         findUnique: jest.fn(),
       },
       customer_packages: {
+        findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(0),
         findFirst: jest.fn(),
         create: jest.fn().mockResolvedValue({ cpkg_id: 'cpkg-new-001' }),
@@ -60,6 +62,7 @@ describe('UC-19: Book Personal Trainer Package (PaymentService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyPaymentSuccess: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: mockConfigService },
       ],
@@ -148,7 +151,7 @@ describe('UC-19: Book Personal Trainer Package (PaymentService)', () => {
     };
 
     await expect(service.checkoutMembership(mockCustomerId, dto)).rejects.toThrow(
-      new NotFoundException('Huấn luyện viên chỉ định không khả dụng hoặc đã ngừng hoạt động.'),
+      new NotFoundException('Designated trainer is unavailable or inactive.'),
     );
   });
 

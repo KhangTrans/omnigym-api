@@ -80,7 +80,7 @@ describe('UC-45.4: Update Custom Exercises (ExercisesService)', () => {
     await expect(
       service.updateCustomExercise('non-existent-id', dto, mockTrainerAccountId),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy thông tin bài tập cần cập nhật.'),
+      new NotFoundException('Exercise to update not found.'),
     );
   });
 
@@ -97,7 +97,7 @@ describe('UC-45.4: Update Custom Exercises (ExercisesService)', () => {
     await expect(
       service.updateCustomExercise('ex-system-001', dto, mockTrainerAccountId),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn chỉ có quyền chỉnh sửa bài tập tùy chỉnh do chính mình tạo.'),
+      new ForbiddenException('You can only edit custom exercises that you created.'),
     );
   });
 
@@ -123,7 +123,7 @@ describe('UC-45.4: Update Custom Exercises (ExercisesService)', () => {
       service.updateCustomExercise(mockExerciseId, dto, mockTrainerAccountId),
     ).rejects.toThrow(
       new ConflictException(
-        'Bạn đã có một bài tập tùy chỉnh khác với tên này trong danh mục cá nhân.',
+        'You already have another custom exercise with this name in your personal catalog.',
       ),
     );
   });

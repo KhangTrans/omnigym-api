@@ -118,7 +118,7 @@ describe('UC-16.1: Update Profile (AuthService)', () => {
     expect(prisma.account.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'user-uuid-1' } }),
     );
-    expect(result.message).toContain('Cập nhật thông tin hồ sơ cá nhân thành công');
+    expect(result.message).toContain('Profile updated successfully');
     expect(result.profile).toBeDefined();
   });
 
@@ -132,7 +132,7 @@ describe('UC-16.1: Update Profile (AuthService)', () => {
     };
 
     await expect(service.updateProfile('user-uuid-1', updateDto as any)).rejects.toThrow(
-      new BadRequestException('Số điện thoại này đã được sử dụng bởi một tài khoản khác.'),
+      new BadRequestException('This phone number is already in use by another account.'),
     );
   });
 
@@ -148,14 +148,14 @@ describe('UC-16.1: Update Profile (AuthService)', () => {
     expect(cloudinaryService.uploadImage).toHaveBeenCalledWith(
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA...',
     );
-    expect(result.message).toContain('Cập nhật thông tin hồ sơ cá nhân thành công');
+    expect(result.message).toContain('Profile updated successfully');
   });
 
   it('[PROFILE_UC16.1_UTCID04] should throw NotFoundException when user account is not found', async () => {
     prisma.account.findUnique.mockResolvedValue(null);
 
     await expect(service.updateProfile('non-existent-user', {})).rejects.toThrow(
-      new NotFoundException('Không tìm thấy tài khoản người dùng.'),
+      new NotFoundException('User account not found.'),
     );
   });
 
@@ -182,6 +182,6 @@ describe('UC-16.1: Update Profile (AuthService)', () => {
     const result = await service.updateProfile('user-uuid-1', updateDto as any);
 
     expect(prisma.bodyMetric.create).toHaveBeenCalled();
-    expect(result.message).toContain('Cập nhật thông tin hồ sơ cá nhân thành công');
+    expect(result.message).toContain('Profile updated successfully');
   });
 });

@@ -60,10 +60,11 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
   });
 
   beforeEach(async () => {
+    const findAccountMock = jest.fn();
     prisma = {
       account: {
-        findUnique: jest.fn(),
-        findFirst: jest.fn(),
+        findUnique: findAccountMock,
+        findFirst: findAccountMock,
         create: jest.fn(),
         update: jest.fn(),
       },
@@ -158,7 +159,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
         expect.stringMatching(/^\d{6}$/),
       );
       expect(result.email).toBe('newuser@omnigym.com');
-      expect(result.message).toContain('Mã xác thực OTP đã được gửi');
+      expect(result.message).toContain('An OTP verification code has been sent to your email. Please check your inbox (and spam folder).');
     });
 
     it('[AUTH_UC01_UTCID02] should throw BadRequestException when email already exists (BR-002)', async () => {
@@ -172,7 +173,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       };
 
       await expect(service.register(registerDto)).rejects.toThrow(
-        new BadRequestException('Email đã được đăng ký sử dụng trong hệ thống.'),
+        new BadRequestException('Email is already registered in the system.'),
       );
       expect(redisService.set).not.toHaveBeenCalled();
       expect(mailService.sendOtpMail).not.toHaveBeenCalled();
@@ -193,7 +194,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       };
 
       await expect(service.register(registerDto)).rejects.toThrow(
-        new BadRequestException('Số điện thoại này đã được đăng ký cho một tài khoản khác.'),
+        new BadRequestException('This phone number is already registered to another account.'),
       );
       expect(redisService.set).not.toHaveBeenCalled();
       expect(mailService.sendOtpMail).not.toHaveBeenCalled();
@@ -207,7 +208,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       };
 
       await expect(service.register(registerDto)).rejects.toThrow(
-        new BadRequestException('Định dạng email không hợp lệ.'),
+        new BadRequestException('Invalid email format.'),
       );
     });
 
@@ -234,7 +235,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       expect(prisma.$transaction).toHaveBeenCalled();
       expect(redisService.del).toHaveBeenCalledWith('auth:register:otp:verified@omnigym.com');
-      expect(result.message).toContain('Đăng ký tài khoản thành công!');
+      expect(result.message).toContain('Account registered successfully! You can now sign in.');
     });
 
     it('[AUTH_UC01_UTCID06] should throw BadRequestException when OTP is expired or not in Redis (BR-004)', async () => {
@@ -242,7 +243,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.verifyOtp({ email: 'expired@omnigym.com', otp: '123456' }),
-      ).rejects.toThrow(new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.'));
+      ).rejects.toThrow(new BadRequestException('Invalid or expired OTP code.'));
     });
 
     it('[AUTH_UC01_UTCID07] should throw BadRequestException when OTP is incorrect (BR-004)', async () => {
@@ -253,7 +254,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.verifyOtp({ email: 'user@omnigym.com', otp: '999999' }),
-      ).rejects.toThrow(new BadRequestException('Mã OTP không chính xác.'));
+      ).rejects.toThrow(new BadRequestException('Incorrect OTP code.'));
     });
   });
 
@@ -262,7 +263,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
   // ═══════════════════════════════════════════════════════════════════════════
   describe('UC-02: Forgot/Reset Password', () => {
     it('[AUTH_UC02_UTCID01] should generate OTP and send forgot password email for active user (BR-007)', async () => {
-      prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'ACTIVE' });
+      prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'ACTIVE', passwordHash: mockAccount.passwordHash });
 
       const result = await service.forgotPassword({ email: 'member@omnigym.com' });
 
@@ -275,14 +276,14 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
         'member@omnigym.com',
         expect.stringMatching(/^\d{6}$/),
       );
-      expect(result.message).toContain('Mã xác thực OTP đặt lại mật khẩu đã được gửi');
+      expect(result.message).toContain('A password reset OTP verification code has been sent to your email. Please check your inbox (and spam folder).');
     });
 
     it('[AUTH_UC02_UTCID02] should throw BadRequestException when email does not exist (BR-002)', async () => {
       prisma.account.findUnique.mockResolvedValue(null);
 
       await expect(service.forgotPassword({ email: 'notfound@omnigym.com' })).rejects.toThrow(
-        new BadRequestException('Không tìm thấy tài khoản liên kết với địa chỉ email này.'),
+        new BadRequestException('No account found associated with this email address.'),
       );
     });
 
@@ -290,13 +291,13 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'LOCKED' });
 
       await expect(service.forgotPassword({ email: 'locked@omnigym.com' })).rejects.toThrow(
-        new BadRequestException('Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa. Vui lòng liên hệ quản trị viên.'),
+        new BadRequestException('Your account has been locked or deactivated. Please contact support.'),
       );
     });
 
     it('[AUTH_UC02_UTCID04] should reset password successfully with valid OTP, updating DB and clearing sessions (BR-007)', async () => {
       redisService.get.mockResolvedValue('654321');
-      prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'ACTIVE' });
+      prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'ACTIVE', passwordHash: mockAccount.passwordHash });
       prisma.account.update.mockResolvedValue({ id: 'acc-1' });
 
       const result = await service.resetPassword({
@@ -313,7 +314,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       );
       expect(redisService.del).toHaveBeenCalledWith('auth:forgot_password:otp:member@omnigym.com');
       expect(redisService.del).toHaveBeenCalledWith('auth:refresh_token:acc-1');
-      expect(result.message).toContain('Đặt lại mật khẩu thành công!');
+      expect(result.message).toContain('Password reset successfully! You can now sign in with your new password.');
     });
 
     it('[AUTH_UC02_UTCID05] should throw BadRequestException when reset OTP is expired (BR-007)', async () => {
@@ -325,7 +326,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
           otp: '654321',
           newPassword: 'BrandNewPass@123',
         }),
-      ).rejects.toThrow(new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.'));
+      ).rejects.toThrow(new BadRequestException('Invalid or expired OTP code.'));
     });
 
     it('[AUTH_UC02_UTCID06] should throw BadRequestException when reset OTP is incorrect (BR-007)', async () => {
@@ -337,7 +338,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
           otp: '222222',
           newPassword: 'BrandNewPass@123',
         }),
-      ).rejects.toThrow(new BadRequestException('Mã OTP không chính xác.'));
+      ).rejects.toThrow(new BadRequestException('Incorrect OTP code.'));
     });
   });
 
@@ -355,7 +356,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       const result = await service.login(loginDto);
 
-      expect(result.message).toBe('Đăng nhập thành công!');
+      expect(result.message).toBe('Signed in successfully!');
       expect(result.accessToken).toBe('mocked_jwt_token');
       expect(result.refreshToken).toBe('mocked_jwt_token');
       expect(result.user).toBeDefined();
@@ -376,7 +377,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       };
 
       await expect(service.login(loginDto)).rejects.toThrow(
-        new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.'),
+        new BadRequestException('Invalid credentials. Please check your username/email or password.'),
       );
     });
 
@@ -404,7 +405,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       };
 
       await expect(service.login(loginDto)).rejects.toThrow(
-        new BadRequestException('Tài khoản hoặc mật khẩu không chính xác.'),
+        new BadRequestException('Invalid credentials. Please check your username/email or password.'),
       );
     });
 
@@ -436,7 +437,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       const result = await service.googleLogin({ idToken: 'valid-google-id-token' });
 
-      expect(result.message).toBe('Đăng nhập Google thành công!');
+      expect(result.message).toBe('Signed in with Google successfully!');
       expect(result.accessToken).toBe('mocked_jwt_token');
       expect(result.user.email).toBe('member@omnigym.com');
       expect(redisService.set).toHaveBeenCalledWith(
@@ -466,7 +467,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       const result = await service.googleLogin({ idToken: 'new-valid-google-token' });
 
       expect(prisma.$transaction).toHaveBeenCalled();
-      expect(result.message).toBe('Đăng nhập Google thành công!');
+      expect(result.message).toBe('Signed in with Google successfully!');
       expect(result.accessToken).toBe('mocked_jwt_token');
     });
 
@@ -478,7 +479,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       await expect(
         service.googleLogin({ idToken: 'invalid-or-tampered-token' }),
       ).rejects.toThrow(
-        new UnauthorizedException('Token xác thực Google không hợp lệ hoặc đã hết hạn.'),
+        new UnauthorizedException('Invalid or expired Google authentication token.'),
       );
     });
 
@@ -496,7 +497,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       await expect(
         service.googleLogin({ idToken: 'banned-user-google-token' }),
       ).rejects.toThrow(
-        new UnauthorizedException('Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.'),
+        new UnauthorizedException('Your account has been locked or deactivated.'),
       );
     });
   });
@@ -524,7 +525,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
           data: expect.objectContaining({ passwordHash: expect.any(String) }),
         }),
       );
-      expect(result.message).toContain('Đổi mật khẩu thành công!');
+      expect(result.message).toContain('Password changed successfully! Please sign in again.');
     });
 
     it('[AUTH_UC15_UTCID02] should throw BadRequestException when new password is identical to old password (BR-008)', async () => {
@@ -534,7 +535,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
           newPassword: 'StrongPass@123',
         }),
       ).rejects.toThrow(
-        new BadRequestException('Mật khẩu mới không được trùng với mật khẩu hiện tại.'),
+        new BadRequestException('New password cannot be the same as current password.'),
       );
     });
 
@@ -551,7 +552,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
           newPassword: 'BrandNewSecurePass@456',
         }),
       ).rejects.toThrow(
-        new BadRequestException('Mật khẩu hiện tại không chính xác.'),
+        new BadRequestException('Current password is incorrect.'),
       );
     });
 
@@ -581,7 +582,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       expect(redisService.del).toHaveBeenCalledWith('auth:refresh_token:acc-uuid-1');
       expect(redisService.del).toHaveBeenCalledWith('auth:prev_refresh_token:acc-uuid-1');
-      expect(result.message).toBe('Đăng xuất thành công!');
+      expect(result.message).toBe('Signed out successfully!');
     });
 
     it('[AUTH_UC37_UTCID02] should succeed idempotently even if session was already removed from Redis (BR-076)', async () => {
@@ -590,7 +591,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       const result = await service.logout('expired-or-nonexistent-user');
 
       expect(redisService.del).toHaveBeenCalledWith('auth:refresh_token:expired-or-nonexistent-user');
-      expect(result.message).toBe('Đăng xuất thành công!');
+      expect(result.message).toBe('Signed out successfully!');
     });
   });
 
@@ -657,6 +658,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
         roles: [Role.CUSTOMER],
       });
 
+      prisma.account.findUnique.mockResolvedValue({ ...mockAccount, id: 'acc-uuid-1' });
       redisService.get.mockImplementation(async (key: string) => {
         if (key === 'auth:refresh_token:acc-uuid-1') return 'current-valid-refresh-token';
         return null;
@@ -664,13 +666,13 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       const result = await service.refreshToken({ refreshToken: 'current-valid-refresh-token' });
 
-      expect(result.message).toBe('Làm mới token thành công!');
+      expect(result.message).toBe('Token refreshed successfully!');
       expect(result.accessToken).toBe('mocked_jwt_token');
       expect(result.refreshToken).toBe('mocked_jwt_token');
       expect(redisService.set).toHaveBeenCalledWith(
         'auth:prev_refresh_token:acc-uuid-1',
         'current-valid-refresh-token',
-        60,
+        300,
       );
     });
 
@@ -683,6 +685,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
         roles: [Role.CUSTOMER],
       });
 
+      prisma.account.findUnique.mockResolvedValue({ ...mockAccount, id: 'acc-uuid-1' });
       redisService.get.mockImplementation(async (key: string) => {
         if (key === 'auth:refresh_token:acc-uuid-1') return 'newly-rotated-token';
         if (key === 'auth:prev_refresh_token:acc-uuid-1') return 'grace-period-token';
@@ -690,7 +693,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       });
 
       const result = await service.refreshToken({ refreshToken: 'grace-period-token' });
-      expect(result.message).toBe('Làm mới token thành công!');
+      expect(result.message).toBe('Token refreshed successfully!');
     });
 
     it('should throw UnauthorizedException when refresh token verification fails', async () => {
@@ -698,7 +701,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.refreshToken({ refreshToken: 'expired-jwt-token' }),
-      ).rejects.toThrow(new UnauthorizedException('Refresh token không hợp lệ hoặc đã hết hạn.'));
+      ).rejects.toThrow(new UnauthorizedException('Invalid or expired refresh token.'));
     });
 
     it('should throw UnauthorizedException when refresh token is not in Redis (revoked)', async () => {
@@ -706,11 +709,12 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
         sub: 'acc-uuid-1',
         email: 'member@omnigym.com',
       });
-      redisService.get.mockResolvedValue(null);
+      prisma.account.findUnique.mockResolvedValue({ ...mockAccount, id: 'acc-uuid-1' });
+      redisService.get.mockResolvedValue('some-other-token');
 
       await expect(
         service.refreshToken({ refreshToken: 'revoked-token' }),
-      ).rejects.toThrow(new UnauthorizedException('Refresh token đã bị thu hồi hoặc không hợp lệ.'));
+      ).rejects.toThrow(new UnauthorizedException('Refresh token has been revoked or is invalid.'));
     });
   });
 
@@ -720,7 +724,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
   describe('UC-01 & UC-02 Edge Cases', () => {
     it('[register] should throw BadRequestException when email or password is empty', async () => {
       await expect(service.register({ email: '', password: '' } as any)).rejects.toThrow(
-        new BadRequestException('Email và mật khẩu không được để trống.'),
+        new BadRequestException('Email and password cannot be empty.'),
       );
     });
 
@@ -730,7 +734,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.register({ email: 'test@omnigym.com', password: 'Password@123' }),
-      ).rejects.toThrow(new BadRequestException('Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.'));
+      ).rejects.toThrow(new BadRequestException('An error occurred during processing. Please try again later.'));
     });
 
     it('[register] should throw BadRequestException if mailService.sendOtpMail fails', async () => {
@@ -740,13 +744,13 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.register({ email: 'test@omnigym.com', password: 'Password@123' }),
-      ).rejects.toThrow(new BadRequestException('Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.'));
+      ).rejects.toThrow(new BadRequestException('Unable to send OTP code to your email. Please check your email address.'));
       expect(redisService.del).toHaveBeenCalled();
     });
 
     it('[verifyOtp] should throw BadRequestException if email or otp is missing', async () => {
       await expect(service.verifyOtp({ email: '', otp: '' })).rejects.toThrow(
-        new BadRequestException('Email và mã OTP không được để trống.'),
+        new BadRequestException('Email and OTP code cannot be empty.'),
       );
     });
 
@@ -759,7 +763,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.verifyOtp({ email: 'race@omnigym.com', otp: '123456' }),
-      ).rejects.toThrow(new BadRequestException('Email đã được đăng ký sử dụng trong hệ thống.'));
+      ).rejects.toThrow(new BadRequestException('Email is already registered in the system.'));
     });
 
     it('[verifyOtp] should throw BadRequestException if phone was taken while waiting for OTP', async () => {
@@ -775,7 +779,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.verifyOtp({ email: 'race@omnigym.com', otp: '123456' }),
-      ).rejects.toThrow(new BadRequestException('Số điện thoại này đã được đăng ký cho một tài khoản khác.'));
+      ).rejects.toThrow(new BadRequestException('This phone number is already registered to another account.'));
     });
 
     it('[verifyOtp] should throw BadRequestException if database transaction fails', async () => {
@@ -788,12 +792,12 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.verifyOtp({ email: 'dbfail@omnigym.com', otp: '123456' }),
-      ).rejects.toThrow(new BadRequestException('Đăng ký tài khoản thất bại do lỗi cơ sở dữ liệu.'));
+      ).rejects.toThrow(new BadRequestException('Account registration failed due to a database error.'));
     });
 
     it('[forgotPassword] should throw BadRequestException when email is empty', async () => {
       await expect(service.forgotPassword({ email: '' })).rejects.toThrow(
-        new BadRequestException('Email không được để trống.'),
+        new BadRequestException('Email cannot be empty.'),
       );
     });
 
@@ -802,7 +806,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       redisService.set.mockResolvedValue(false);
 
       await expect(service.forgotPassword({ email: 'member@omnigym.com' })).rejects.toThrow(
-        new BadRequestException('Đã có lỗi xảy ra trong quá trình xử lý. Vui lòng thử lại sau.'),
+        new BadRequestException('An error occurred during processing. Please try again later.'),
       );
     });
 
@@ -812,7 +816,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       mailService.sendForgotPasswordMail.mockResolvedValue(false);
 
       await expect(service.forgotPassword({ email: 'member@omnigym.com' })).rejects.toThrow(
-        new BadRequestException('Không thể gửi mã OTP tới email của bạn. Vui lòng kiểm tra lại địa chỉ email.'),
+        new BadRequestException('Unable to send OTP code to your email. Please check your email address.'),
       );
       expect(redisService.del).toHaveBeenCalled();
     });
@@ -820,7 +824,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
     it('[resetPassword] should throw BadRequestException when fields are missing', async () => {
       await expect(
         service.resetPassword({ email: '', otp: '', newPassword: '' }),
-      ).rejects.toThrow(new BadRequestException('Email, mã OTP và mật khẩu mới không được để trống.'));
+      ).rejects.toThrow(new BadRequestException('Email, OTP code, and new password cannot be empty.'));
     });
 
     it('[resetPassword] should throw BadRequestException when account not found or inactive', async () => {
@@ -829,33 +833,33 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.resetPassword({ email: 'notfound@omnigym.com', otp: '123456', newPassword: 'NewPassword@123' }),
-      ).rejects.toThrow(new BadRequestException('Không tìm thấy tài khoản liên kết với email này.'));
+      ).rejects.toThrow(new BadRequestException('No account found associated with this email.'));
 
       prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'DEACTIVATED' });
       await expect(
         service.resetPassword({ email: 'deactivated@omnigym.com', otp: '123456', newPassword: 'NewPassword@123' }),
-      ).rejects.toThrow(new BadRequestException('Tài khoản của bạn đã bị khóa hoặc vô hiệu hóa.'));
+      ).rejects.toThrow(new BadRequestException('Your account has been locked or deactivated.'));
     });
 
     it('[resetPassword] should throw BadRequestException when db update throws', async () => {
       redisService.get.mockResolvedValue('123456');
-      prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'ACTIVE' });
+      prisma.account.findUnique.mockResolvedValue({ id: 'acc-1', status: 'ACTIVE', passwordHash: mockAccount.passwordHash });
       prisma.account.update.mockRejectedValue(new Error('DB failure'));
 
       await expect(
         service.resetPassword({ email: 'member@omnigym.com', otp: '123456', newPassword: 'NewPassword@123' }),
-      ).rejects.toThrow(new BadRequestException('Đặt lại mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.'));
+      ).rejects.toThrow(new BadRequestException('Password reset failed due to a system error. Please try again later.'));
     });
 
     it('[changePassword] should throw BadRequestException when fields are missing or not found', async () => {
       await expect(
         service.changePassword('acc-1', { oldPassword: '', newPassword: '' }),
-      ).rejects.toThrow(new BadRequestException('Mật khẩu hiện tại và mật khẩu mới không được để trống.'));
+      ).rejects.toThrow(new BadRequestException('Current password and new password cannot be empty.'));
 
       prisma.account.findUnique.mockResolvedValue(null);
       await expect(
         service.changePassword('acc-1', { oldPassword: 'old', newPassword: 'new' }),
-      ).rejects.toThrow(new BadRequestException('Không tìm thấy tài khoản người dùng.'));
+      ).rejects.toThrow(new BadRequestException('User account not found.'));
     });
 
     it('[googleLogin] should fallback to userinfo API successfully when verifyIdToken fails', async () => {
@@ -868,7 +872,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       prisma.account.findUnique.mockResolvedValue(mockAccount);
 
       const result = await service.googleLogin({ idToken: 'access-token-tokeninfo' });
-      expect(result.message).toBe('Đăng nhập Google thành công!');
+      expect(result.message).toBe('Signed in with Google successfully!');
     });
 
     it('[googleLogin] should update customer name if previously empty', async () => {
@@ -957,7 +961,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       const result = await service.getProfile('cust-1');
 
-      expect(result.message).toContain('Lấy thông tin hồ sơ cá nhân thành công');
+      expect(result.message).toContain('Profile retrieved successfully');
       expect(result.profile.customerCode).toBe('CUS-123456');
       expect((result.profile as any).latestBodyMetric.bmiCategoryKey).toBe('normal');
       expect((result.profile as any).activePackage.hasActivePackage).toBe(true);
@@ -1071,7 +1075,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
 
       await expect(
         service.updateProfile('acc-uuid-1', { phone: '0999999999' }),
-      ).rejects.toThrow(new BadRequestException('Số điện thoại này đã được sử dụng bởi một tài khoản khác.'));
+      ).rejects.toThrow(new BadRequestException('This phone number is already in use by another account.'));
     });
 
     it('should update customer profile, upload data:image/ avatar, and insert today body metrics', async () => {
@@ -1106,7 +1110,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
       };
 
       const result = await service.updateProfile('acc-uuid-1', updateDto as any);
-      expect(result.message).toContain('Cập nhật thông tin hồ sơ cá nhân thành công');
+      expect(result.message).toContain('Profile updated successfully');
       expect(cloudinary.uploadImage).toHaveBeenCalled();
     });
 
@@ -1219,7 +1223,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
           oldPassword: 'StrongPass@123',
           newPassword: 'BrandNewSecurePass@456',
         }),
-      ).rejects.toThrow(new BadRequestException('Đổi mật khẩu thất bại do lỗi hệ thống. Vui lòng thử lại sau.'));
+      ).rejects.toThrow(new BadRequestException('Password change failed due to a system error. Please try again later.'));
     });
 
     it('[updateProfile] should use normal avatarUrl without cloudinary when not data:image', async () => {
@@ -1236,7 +1240,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
         avatarUrl: 'https://storage.googleapis.com/avatar.jpg',
       } as any);
 
-      expect(result.message).toContain('Cập nhật thông tin hồ sơ cá nhân thành công');
+      expect(result.message).toContain('Profile updated successfully');
       expect(prisma.account.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({

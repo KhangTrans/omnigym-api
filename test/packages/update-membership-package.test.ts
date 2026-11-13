@@ -102,7 +102,7 @@ describe('UC-53.4: Update Membership Package (Admin)', () => {
       service.updateMembershipPackage('pkg-mem-update-1', dto, 'admin-uuid-1'),
     ).rejects.toThrow(
       new BadRequestException(
-        "Tên gói tập 'Tên Gói Đã Có' đã tồn tại trong hệ thống. Vui lòng chọn tên khác.",
+        "Package name 'Tên Gói Đã Có' already exists in the system. Please choose another name.",
       ),
     );
   });
@@ -116,7 +116,7 @@ describe('UC-53.4: Update Membership Package (Admin)', () => {
     await expect(
       service.updateMembershipPackage('pkg-mem-update-1', dto, 'admin-uuid-1'),
     ).rejects.toThrow(
-      new BadRequestException('Giá gói tập phải lớn hơn 0 VNĐ.'),
+      new BadRequestException('Package price must be greater than 0 VND.'),
     );
   });
 
@@ -129,7 +129,7 @@ describe('UC-53.4: Update Membership Package (Admin)', () => {
     await expect(
       service.updateMembershipPackage('pkg-mem-update-1', dto, 'admin-uuid-1'),
     ).rejects.toThrow(
-      new BadRequestException('Thời hạn sử dụng tối thiểu là 1 ngày.'),
+      new BadRequestException('Package validity must be at least 1 day.'),
     );
   });
 
@@ -139,7 +139,7 @@ describe('UC-53.4: Update Membership Package (Admin)', () => {
       service.updateMembershipPackage('non-existent-id', { name: 'Any' }, 'admin-uuid-1'),
     ).rejects.toThrow(
       new NotFoundException(
-        'Không tìm thấy gói thẻ hội viên với mã ID: non-existent-id.',
+        'Membership package not found with ID: non-existent-id.',
       ),
     );
   });

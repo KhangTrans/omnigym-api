@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -35,6 +36,7 @@ describe('UC-48.1: View List My Customer (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: { uploadImage: jest.fn() } },
         { provide: MailService, useValue: { sendTrainerApprovalMail: jest.fn() } },
@@ -119,7 +121,7 @@ describe('UC-48.1: View List My Customer (TrainersService)', () => {
     prisma.trainer.findUnique.mockResolvedValue(null);
 
     await expect(service.getMyCustomers('non-existent-trainer')).rejects.toThrow(
-      new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.'),
+      new NotFoundException('Trainer information not found.'),
     );
   });
 });

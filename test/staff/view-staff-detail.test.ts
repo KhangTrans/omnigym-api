@@ -97,7 +97,7 @@ describe('UC-54.4: View Staff Detail (StaffService)', () => {
     });
     expect(prisma.account.update).toHaveBeenCalled();
     expect(result.statusCode).toBe(200);
-    expect(result.message).toContain('Đã cấp lại mật khẩu ngẫu nhiên thành công');
+    expect(result.message).toContain('Password reset successfully');
   });
 
   it('[STAFF_UC54.4_UTCID04] should throw NotFoundException when resetting password for non-existent staff', async () => {

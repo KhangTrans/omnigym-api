@@ -47,7 +47,11 @@ describe('UC-59.3: View Manager List (ManagersService)', () => {
     prisma = {
       manager: {
         findMany: jest.fn().mockResolvedValue(mockManagerList),
-        count: jest.fn().mockResolvedValue(2),
+        count: jest.fn().mockImplementation((args) => {
+          if (args?.where?.accounts?.status === account_status_enum.ACTIVE) return Promise.resolve(1);
+          if (args?.where?.accounts?.status === account_status_enum.LOCKED) return Promise.resolve(1);
+          return Promise.resolve(2);
+        }),
       },
       account: {
         findMany: jest.fn().mockResolvedValue([
@@ -135,7 +139,7 @@ describe('UC-59.3: View Manager List (ManagersService)', () => {
     expect(prisma.manager.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         skip: 0,
-        take: 50,
+        take: 100,
       }),
     );
   });

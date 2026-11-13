@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { Logger, NotFoundException } from '@nestjs/common';
 import { CalendarViewModeEnum, CustomerTrainingCalendarQueryDto } from '../../src/workout-plans/dto/customer-training-calendar.dto';
@@ -56,6 +57,7 @@ describe('UC-24: View Calendar Schedule (WorkoutPlansService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();

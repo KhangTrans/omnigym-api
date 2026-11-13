@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GymInfoService } from '../../src/gym-info/gym-info.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { Logger } from '@nestjs/common';
 
 describe('UC-12: View Gym Information (GymInfoService)', () => {
@@ -44,6 +45,7 @@ describe('UC-12: View Gym Information (GymInfoService)', () => {
       providers: [
         GymInfoService,
         { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: { createNotification: jest.fn() } },
       ],
     }).compile();
 

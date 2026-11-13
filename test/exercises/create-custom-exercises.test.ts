@@ -129,7 +129,7 @@ describe('UC-45.3: Create Custom Exercises (ExercisesService)', () => {
       service.createCustomExercise(dto, mockTrainerAccountId),
     ).rejects.toThrow(
       new ConflictException(
-        'Bạn đã có một bài tập tùy chỉnh với tên này trong danh mục cá nhân.',
+        'You already have a custom exercise with this name in your personal catalog.',
       ),
     );
     expect(prisma.exercise.create).not.toHaveBeenCalled();

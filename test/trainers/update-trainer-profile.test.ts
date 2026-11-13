@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -78,6 +79,7 @@ describe('UC-43.1: Update Trainer Profile (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: cloudinaryService },
         { provide: MailService, useValue: { sendTrainerApprovalMail: jest.fn() } },
@@ -147,7 +149,7 @@ describe('UC-43.1: Update Trainer Profile (TrainersService)', () => {
     };
 
     await expect(service.updateTrainerProfile('trainer-uuid-1', updateDto)).rejects.toThrow(
-      new ConflictException('Số điện thoại này đã được sử dụng bởi một tài khoản khác.'),
+      new ConflictException('This phone number is already in use by another account.'),
     );
   });
 
@@ -179,6 +181,6 @@ describe('UC-43.1: Update Trainer Profile (TrainersService)', () => {
 
     await expect(
       service.updateTrainerProfile('non-existent-trainer', { bio: 'New bio' }),
-    ).rejects.toThrow(new NotFoundException('Không tìm thấy thông tin huấn luyện viên trong hệ thống.'));
+    ).rejects.toThrow(new NotFoundException('Trainer information not found in the system.'));
   });
 });

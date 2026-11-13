@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { UpdateWorkoutPlanDto } from '../../src/workout-plans/dto/update-workout-plan.dto';
@@ -37,6 +38,7 @@ describe('UC-41.4: Update Lesson Plans (WorkoutPlansService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -122,7 +124,7 @@ describe('UC-41.4: Update Lesson Plans (WorkoutPlansService)', () => {
     await expect(
       service.updateLessonPlan(mockTrainerId, 'non-existent-plan', dto),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy giáo án với mã non-existent-plan.'),
+      new NotFoundException('Workout plan not found with ID non-existent-plan.'),
     );
   });
 
@@ -138,7 +140,7 @@ describe('UC-41.4: Update Lesson Plans (WorkoutPlansService)', () => {
     await expect(
       service.updateLessonPlan(mockTrainerId, mockPlanId, dto),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn không có quyền chỉnh sửa giáo án của Huấn luyện viên khác.'),
+      new ForbiddenException('You do not have permission to edit another trainer\x27s workout plan.'),
     );
   });
 
@@ -157,7 +159,7 @@ describe('UC-41.4: Update Lesson Plans (WorkoutPlansService)', () => {
     await expect(
       service.updateLessonPlan(mockTrainerId, mockPlanId, dto),
     ).rejects.toThrow(
-      new BadRequestException('Một hoặc nhiều bài tập trong danh sách không tồn tại trong hệ thống.'),
+      new BadRequestException('One or more exercises in the list do not exist in the system.'),
     );
   });
 });

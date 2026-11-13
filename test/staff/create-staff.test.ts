@@ -130,7 +130,7 @@ describe('UC-54.1: Create Staff (StaffService)', () => {
     };
 
     await expect(service.createStaff(dto)).rejects.toThrow(
-      new ConflictException('Địa chỉ email này đã được sử dụng trong hệ thống.'),
+      new ConflictException('This email address is already registered in the system.'),
     );
   });
 
@@ -149,7 +149,7 @@ describe('UC-54.1: Create Staff (StaffService)', () => {
     };
 
     await expect(service.createStaff(dto)).rejects.toThrow(
-      new ConflictException('Số điện thoại này đã được sử dụng trong hệ thống.'),
+      new ConflictException('This phone number is already registered in the system.'),
     );
   });
 
@@ -168,7 +168,7 @@ describe('UC-54.1: Create Staff (StaffService)', () => {
     };
 
     await expect(service.createStaff(dto)).rejects.toThrow(
-      new ConflictException('Mã nhân viên "STF-EXISTING-001" đã tồn tại trong hệ thống.'),
+      new ConflictException('Staff code "STF-EXISTING-001" already exists in the system.'),
     );
   });
 

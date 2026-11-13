@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PaymentService } from '../../src/payment/payment.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { NotFoundException, BadRequestException, Logger } from '@nestjs/common';
@@ -56,6 +57,7 @@ describe('UC-18: Purchase Membership Package (PaymentService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyPaymentSuccess: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: mockConfigService },
       ],
@@ -123,7 +125,7 @@ describe('UC-18: Purchase Membership Package (PaymentService)', () => {
     const dto: CheckoutMembershipDto = { packageId: mockPackageId };
 
     await expect(service.checkoutMembership(mockCustomerId, dto)).rejects.toThrow(
-      new BadRequestException('Gói tập này hiện đang ngừng mở bán'),
+      new BadRequestException('This package is currently not available for purchase.'),
     );
   });
 
@@ -142,7 +144,7 @@ describe('UC-18: Purchase Membership Package (PaymentService)', () => {
     const dto: CheckoutMembershipDto = { packageId: 'pkg-pt-001' };
 
     await expect(service.checkoutMembership(mockCustomerId, dto)).rejects.toThrow(
-      new BadRequestException('Vui lòng chọn huấn luyện viên cho gói tập PT.'),
+      new BadRequestException('Please select a trainer for the PT package.'),
     );
   });
 });
