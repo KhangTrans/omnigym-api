@@ -37,10 +37,10 @@ Repo -> DB : 9. Execute SELECT Query
 activate DB
 DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 11. Return All Reviews (BR-056)
+Repo --> Service : 11. Return All Reviews
 deactivate Repo
 
-Service -> Service : 12. Calculate 12-Month Quality Score\nper Trainer (BR-056)
+Service -> Service : 12. Calculate 12-Month Quality Score\nper Trainer
 activate Service
 deactivate Service
 
@@ -50,7 +50,7 @@ Repo -> DB : 14. Execute SELECT Query
 activate DB
 DB --> Repo : 15. Return Result
 deactivate DB
-Repo --> Service : 16. Return Paginated Records & Packages (BR-054)
+Repo --> Service : 16. Return Paginated Records & Packages
 deactivate Repo
 
 Service --> Controller : 17. Return StaffTrainerReviewsListResponseDto

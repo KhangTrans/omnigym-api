@@ -1,132 +1,134 @@
 @startuml uc_52_4_class
+title UC-52.4: View Trainer Reviews List - Class Diagram
+hide circle
 
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-hide circle
+skinparam nodesep 60
+skinparam ranksep 60
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminBlogReviewsPage {
-    - trainerReviews: StaffTrainerReviewItem[]
-    - trainersSummary: TrainerSummaryItem[]
-    - selectedTrainerId: string
-    - selectedTrainerReviewDetail: StaffTrainerReviewItem | null
-    - isLoadingTrainerReviews: boolean
-    + fetchTrainerReviews(): Promise<void>
-    + setSelectedTrainerId(id: string): void
-    + setSelectedTrainerReviewDetail(review: StaffTrainerReviewItem | null): void
+    − trainerReviews: StaffTrainerReviewItem[]
+    − trainersSummary: TrainerSummaryItem[]
+    − selectedTrainerId: string
+    − selectedTrainerReviewDetail: StaffTrainerReviewItem | null
+    − isLoadingTrainerReviews: boolean
+    ﹢ fetchTrainerReviews(): Promise<void>
+    ﹢ setSelectedTrainerId(id: string): void
+    ﹢ setSelectedTrainerReviewDetail(review: StaffTrainerReviewItem | null): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    - _gymInfoService: GymInfoService
-    + getStaffTrainerReviews(query: StaffTrainerReviewQueryDto, staffAccountId: string): Promise<StaffTrainerReviewsListResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ getStaffTrainerReviews(query: StaffTrainerReviewQueryDto, staffAccountId: string): Promise<StaffTrainerReviewsListResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    - _prisma: PrismaService
-    - _logger: Logger
-    + getStaffTrainerReviews(query: StaffTrainerReviewQueryDto, staffAccountId: string): Promise<StaffTrainerReviewsListResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    − _logger: Logger
+    ﹢ getStaffTrainerReviews(query: StaffTrainerReviewQueryDto, staffAccountId: string): Promise<StaffTrainerReviewsListResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findManyTrainers(): Promise<any[]>
-    + findManyTrainerReviews(): Promise<any[]>
-    + findPaginatedTrainerReviews(where: any, skip: number, limit: number): Promise<any[]>
+    − _prisma: PrismaService
+    ﹢ findManyTrainers(): Promise<any[]>
+    ﹢ findManyTrainerReviews(): Promise<any[]>
+    ﹢ findPaginatedTrainerReviews(where: any, skip: number, limit: number): Promise<any[]>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class StaffTrainerReviewQueryDto <<DTO>> {
-    + page: number
-    + limit: number
-    + trainerId: string
-    + rating: number
-    + replyStatus: StaffReviewReplyStatusFilter
-    + search: string
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ trainerId: string
+    ﹢ rating: number
+    ﹢ replyStatus: StaffReviewReplyStatusFilter
+    ﹢ search: string
 }
 
 class StaffTrainerReviewsListResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: StaffTrainerReviewsDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: StaffTrainerReviewsDataDto
 }
 
 class StaffTrainerReviewsDataDto <<DTO>> {
-    + summary: StaffTrainerReviewsSummaryDto
-    + reviews: StaffTrainerReviewItemDto[]
-    + pagination: StaffTrainerReviewsPaginationDto
+    ﹢ summary: StaffTrainerReviewsSummaryDto
+    ﹢ reviews: StaffTrainerReviewItemDto[]
+    ﹢ pagination: StaffTrainerReviewsPaginationDto
 }
 
 class StaffTrainerReviewsSummaryDto <<DTO>> {
-    + totalReviews: number
-    + averageSystemRating: number
-    + totalTrainers: number
-    + unrepliedCount: number
-    + trainersSummary: TrainerSummaryItemDto[]
+    ﹢ totalReviews: number
+    ﹢ averageSystemRating: number
+    ﹢ totalTrainers: number
+    ﹢ unrepliedCount: number
+    ﹢ trainersSummary: TrainerSummaryItemDto[]
 }
 
 class TrainerSummaryItemDto <<DTO>> {
-    + trainerId: string
-    + trainerName: string
-    + trainerAvatar: string
-    + specialty: string
-    + ratingAvg: number
-    + totalReviews: number
-    + twelveMonthsReviewsCount: number
-    + unrepliedCount: number
+    ﹢ trainerId: string
+    ﹢ trainerName: string
+    ﹢ trainerAvatar: string
+    ﹢ specialty: string
+    ﹢ ratingAvg: number
+    ﹢ totalReviews: number
+    ﹢ twelveMonthsReviewsCount: number
+    ﹢ unrepliedCount: number
 }
 
 class StaffTrainerReviewItemDto <<DTO>> {
-    + id: string
-    + trainer: StaffTrainerItemDto
-    + client: StaffReviewClientDto
-    + packageName: string
-    + rating: number
-    + comment: string
-    + replyComment: string
-    + hasReply: boolean
-    + status: string
-    + createdAt: string
-    + formattedDate: string
+    ﹢ id: string
+    ﹢ trainer: StaffTrainerItemDto
+    ﹢ client: StaffReviewClientDto
+    ﹢ packageName: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ replyComment: string
+    ﹢ hasReply: boolean
+    ﹢ status: string
+    ﹢ createdAt: string
+    ﹢ formattedDate: string
 }
 
 class StaffTrainerItemDto <<DTO>> {
-    + id: string
-    + fullName: string
-    + avatarUrl: string
-    + ratingAvg: number
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ avatarUrl: string
+    ﹢ ratingAvg: number
 }
 
 class StaffReviewClientDto <<DTO>> {
-    + id: string
-    + fullName: string
-    + customerCode: string
-    + avatarUrl: string
-    + phone: string
-    + email: string
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ customerCode: string
+    ﹢ avatarUrl: string
+    ﹢ phone: string
+    ﹢ email: string
 }
 
 class StaffTrainerReviewsPaginationDto <<DTO>> {
-    + page: number
-    + limit: number
-    + total: number
-    + totalPages: number
+    ﹢ page: number
+    ﹢ limit: number
+    ﹢ total: number
+    ﹢ totalPages: number
 }
 
 ' --- RELATIONSHIPS ---
-AdminBlogReviewsPage ..> GymInfoController
-GymInfoController --> GymInfoService
-GymInfoService --> GymInfoRepository
+AdminBlogReviewsPage ..> GymInfoController : invokes GET /api/gym-info/reviews/staff/trainers
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : queries data
 
-GymInfoController ..> StaffTrainerReviewQueryDto
-GymInfoController ..> StaffTrainerReviewsListResponseDto
-GymInfoService ..> StaffTrainerReviewQueryDto
-GymInfoService ..> StaffTrainerReviewsListResponseDto
+GymInfoController ..> StaffTrainerReviewQueryDto : validates
+GymInfoController ..> StaffTrainerReviewsListResponseDto : returns
+GymInfoService ..> StaffTrainerReviewQueryDto : receives
+GymInfoService ..> StaffTrainerReviewsListResponseDto : returns
 
 StaffTrainerReviewsListResponseDto *-- StaffTrainerReviewsDataDto
 StaffTrainerReviewsDataDto *-- StaffTrainerReviewsSummaryDto

@@ -1,69 +1,71 @@
 @startuml uc_25_class
+title UC-25: Request Reschedule For Customer - Class Diagram
+hide circle
 
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-hide circle
+skinparam nodesep 60
+skinparam ranksep 60
 
 ' --- NEXT.JS CLIENT PAGES ---
 class CustomerRescheduleModal {
-    - session: WorkoutSessionResponseDto
-    - rescheduleDate: string
-    - selectedSlot: RescheduleSlotItemDto
-    - rescheduleReason: string
-    - isSubmitting: boolean
-    - errorMsg: string
-    + handleSlotSelect(slot: RescheduleSlotItemDto): void
-    + handleSubmit(e: FormEvent): Promise<void>
-    + onClose(): void
+    − session: WorkoutSessionResponseDto
+    − rescheduleDate: string
+    − selectedSlot: RescheduleSlotItemDto
+    − rescheduleReason: string
+    − isSubmitting: boolean
+    − errorMsg: string
+    ﹢ handleSlotSelect(slot: RescheduleSlotItemDto): void
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
+    ﹢ onClose(): void
 }
 
 ' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
-    - _workoutPlansService: WorkoutPlansService
-    + requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
 }
 
 ' --- SERVICES ---
 class WorkoutPlansService <<Service>> {
-    - _workoutPlanRepository: WorkoutPlanRepository
-    - _logger: Logger
-    + requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
+    − _workoutPlanRepository: WorkoutPlanRepository
+    − _logger: Logger
+    ﹢ requestRescheduleSession(sessionId: string, dto: RequestRescheduleDto, userId: string): Promise<RequestRescheduleResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class WorkoutPlanRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findSessionAndCustomer(sessionId: string, userId: string): Promise<any>
-    + updateSessionReschedule(sessionId: string, proposedStart: Date, reason: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findSessionAndCustomer(sessionId: string, userId: string): Promise<any>
+    ﹢ updateSessionReschedule(sessionId: string, proposedStart: Date, reason: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class RequestRescheduleDto <<DTO>> {
-    + rescheduleTime: string
-    + rescheduleReason: string
-    + validate(): boolean
+    ﹢ rescheduleTime: string
+    ﹢ rescheduleReason: string
+    ﹢ validate(): boolean
 }
 
 class RequestRescheduleResponseDto <<DTO>> {
-    + id: string
-    + status: string
-    + startTime: string
-    + endTime: string
-    + rescheduleTime: string
-    + rescheduleReason: string
+    ﹢ id: string
+    ﹢ status: string
+    ﹢ startTime: string
+    ﹢ endTime: string
+    ﹢ rescheduleTime: string
+    ﹢ rescheduleReason: string
 }
 
 ' --- RELATIONSHIPS ---
-CustomerRescheduleModal ..> WorkoutPlansController
-WorkoutPlansController --> WorkoutPlansService
-WorkoutPlansService --> WorkoutPlanRepository
+CustomerRescheduleModal ..> WorkoutPlansController : invokes POST /api/workout-plans/sessions/:id/reschedule-request
+WorkoutPlansController --> WorkoutPlansService : delegates
+WorkoutPlansService --> WorkoutPlanRepository : updates data
 
-WorkoutPlansController ..> RequestRescheduleDto
-WorkoutPlansController ..> RequestRescheduleResponseDto
-WorkoutPlansService ..> RequestRescheduleDto
-WorkoutPlansService ..> RequestRescheduleResponseDto
+WorkoutPlansController ..> RequestRescheduleDto : validates
+WorkoutPlansController ..> RequestRescheduleResponseDto : returns
+WorkoutPlansService ..> RequestRescheduleDto : receives
+WorkoutPlansService ..> RequestRescheduleResponseDto : returns
 
 @enduml

@@ -48,7 +48,7 @@ activate DB
 DB --> Repo : 9. Return Result
 deactivate DB
 
-Repo --> Service : 10. Return Session Entity / Null
+Repo --> Service : 10. Return Session Entity
 deactivate Repo
 
 Service -> Service : 11. Validate Session Eligibility\n(Single Submission & 48h Window)

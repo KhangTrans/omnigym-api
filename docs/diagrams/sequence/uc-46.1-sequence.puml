@@ -28,7 +28,7 @@ Repo -> DB : 5. Execute SELECT Query
 activate DB
 DB --> Repo : 6. Return Result
 deactivate DB
-Repo --> Service : 7. Return Trainer Entity / Null
+Repo --> Service : 7. Return Trainer Entity
 deactivate Repo
 
 Service -> Repo : 8. findUniqueReview(id)
@@ -37,7 +37,7 @@ Repo -> DB : 9. Execute SELECT Query
 activate DB
 DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 11. Return Review Entity / Null
+Repo --> Service : 11. Return Review Entity
 deactivate Repo
 
 alt Review Exists & Owned
@@ -47,39 +47,27 @@ alt Review Exists & Owned
     activate DB
     DB --> Repo : 14. Return Result
     deactivate DB
-    Repo --> Service : 15. Return Package Entity / Null
+    Repo --> Service : 15. Return Package Entity
     deactivate Repo
 
     Service --> Controller : 16. Return TrainerReviewDetailResponseDto
-    deactivate Service
     Controller --> Boundary : 17. Return 200 OK (TrainerReviewDetailResponseDto)
-    deactivate Controller
-
     Boundary --> User : 18. Render Review Details Pop-up Modal
-    deactivate Boundary
-    deactivate User
 
 else Review Not Owned (Different Trainer)
     Service --> Controller : 11.1. Throw ForbiddenException
-    activate Service
-    deactivate Service
-    activate Controller
-    Controller --> Boundary : 11.1.1. Return 403 Forbidden
-    deactivate Controller
-    activate Boundary
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 403 Forbidden
     Boundary --> User : 11.1.2. Display Error Toast Notification
-    deactivate Boundary
 
 else Review Not Found
     Service --> Controller : 11.2. Throw NotFoundException
-    activate Service
-    deactivate Service
-    activate Controller
     Controller --> Boundary : 11.2.1. Propagate to NestJS Filter -> Return 404 Not Found
-    deactivate Controller
-    activate Boundary
     Boundary --> User : 11.2.2. Display Error Toast Notification
-    deactivate Boundary
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml
