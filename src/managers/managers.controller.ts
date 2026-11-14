@@ -194,34 +194,4 @@ export class ManagersController {
   ): Promise<UpdateManagerResponseDto> {
     return this.managersService.updateManager(id, updateManagerDto);
   }
-
-  /**
-   * Cấp lại mật khẩu ngẫu nhiên cho Quản lý qua Email
-   */
-  @Post(':id/reset-password')
-  @Roles(Role.SYSTEM_ADMIN, 'ADMIN')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Cấp lại mật khẩu quản lý qua Email',
-    description:
-      'Hệ thống tự động sinh mật khẩu ngẫu nhiên mới an toàn, cập nhật vào tài khoản quản lý và gửi trực tiếp qua email.',
-  })
-  @ApiParam({
-    name: 'id',
-    description: 'Mã định danh duy nhất của quản lý (UUID)',
-    type: 'string',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Cấp lại mật khẩu ngẫu nhiên thành công.',
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Không tìm thấy tài khoản quản lý.',
-  })
-  async resetManagerPassword(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<{ statusCode: number; message: string }> {
-    return this.managersService.resetManagerPassword(id);
-  }
 }
