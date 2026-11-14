@@ -1351,6 +1351,12 @@ export class AuthService {
 
     if (updateProfileDto.fullName !== undefined) {
       const trimmedName = updateProfileDto.fullName.trim();
+      if (!trimmedName) {
+        throw new BadRequestException("Full name cannot be empty.");
+      }
+      if (trimmedName.length > 100) {
+        throw new BadRequestException("Full name cannot exceed 100 characters.");
+      }
       if (account.customers) customerUpdateData.fullName = trimmedName;
       if (account.staff) staffUpdateData.fullName = trimmedName;
       if (account.trainers) trainerUpdateData.fullName = trimmedName;
