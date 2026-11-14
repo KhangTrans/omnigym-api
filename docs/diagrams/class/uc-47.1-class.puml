@@ -10,7 +10,7 @@ hide circle
 ' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
     −_workoutPlansService: WorkoutPlansService
-    ﹢startLiveWorkoutSession(sessionId: string, dto: StartLiveSessionDto): Promise<StartLiveSessionResponseDto>
+    ﹢startLiveWorkoutSession(trainerId: string, sessionId: string): Promise<StartLiveSessionResponseDto>
     ﹢getLiveSessionStatus(userId: string, sessionId: string): Promise<LiveSessionStatusResponseDto>
 }
 
@@ -18,7 +18,7 @@ class WorkoutPlansController <<Controller>> {
 class WorkoutPlansService <<Service>> {
     −_workoutSessionRepository: WorkoutSessionRepository
     −_logger: Logger
-    ﹢startLiveWorkoutSession(dto: StartLiveSessionDto): Promise<StartLiveSessionResponseDto>
+    ﹢startLiveWorkoutSession(sessionId: string, userId: string): Promise<StartLiveSessionResponseDto>
     ﹢getLiveSessionStatus(sessionId: string, userId: string): Promise<LiveSessionStatusResponseDto>
 }
 
@@ -30,11 +30,6 @@ class WorkoutSessionRepository <<Repository>> {
 }
 
 ' --- DTOs (Data Transfer Objects) ---
-class StartLiveSessionDto <<DTO>> {
-    ﹢sessionId: string
-    ﹢trainerId: string
-}
-
 class StartLiveSessionResponseDto <<DTO>> {
     ﹢sessionId: string
     ﹢trainerId: string
@@ -83,10 +78,8 @@ class LiveSessionExerciseItemDto <<DTO>> {
 WorkoutPlansController --> WorkoutPlansService : delegates
 WorkoutPlansService --> WorkoutSessionRepository : queries data
 
-WorkoutPlansController ..> StartLiveSessionDto
 WorkoutPlansController ..> StartLiveSessionResponseDto
 WorkoutPlansController ..> LiveSessionStatusResponseDto
-WorkoutPlansService ..> StartLiveSessionDto
 WorkoutPlansService ..> StartLiveSessionResponseDto
 WorkoutPlansService ..> LiveSessionStatusResponseDto
 

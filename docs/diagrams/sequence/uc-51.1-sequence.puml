@@ -9,21 +9,19 @@ participant "BlogsController" as Controller
 participant "BlogQueryDto" as DTO
 participant "BlogsService" as Service
 participant ":BlogRepository" as Repo
-database "PostgreSQL Database" as DB
+database "Database" as DB
 
-User -> Boundary : 1. Access Blog Management / Apply Search & Filters
+User -> Boundary : 1. Access Blog Management / Apply Filters
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Validate Query Parameters (Client)
-activate Boundary
-deactivate Boundary
+Boundary -> Boundary : 2. Validate query params
 
 opt Client Validation Failed
     Boundary --> User : 2.1. Show validation error message
 end
 
-Boundary -> Controller : 3. GET /api/blogs?page=1&limit=10&search=&status=&category=
+Boundary -> Controller : 3. GET /api/blogs (queryParams)
 activate Controller
 
 Controller -> DTO : 4. new BlogQueryDto(queryParams)
@@ -36,7 +34,7 @@ deactivate DTO
 opt Invalid Query DTO
     DTO --> Controller : 5.1. Return Validation Errors
     Controller --> Boundary : 5.1.1. Return 400 Bad Request
-    Boundary --> User : 5.1.2. Display Input Validation Feedback
+    Boundary --> User : 5.1.2. Show input validation feedback
 end
 
 DTO --> Controller : 6. Return Validated Query DTO
@@ -45,14 +43,14 @@ deactivate DTO
 Controller -> Service : 7. getBlogList(queryDto)
 activate Service
 
-Service -> Service : 8. Build Query Criteria (Enforce isDeleted: false, apply filters & search)
+Service -> Service : 8. Build Query Criteria (isDeleted: false)
 activate Service
 deactivate Service
 
-Service -> Repo : 9. findMany(where, skip, take, orderBy) & count(where)
+Service -> Repo : 9. findMany(where, skip, take) & count(where)
 activate Repo
 
-Repo -> DB : 10. Execute SELECT & COUNT Queries (blogs, accounts)
+Repo -> DB : 10. Execute SELECT & COUNT Queries (blogs)
 activate DB
 
 DB --> Repo : 11. Return Result
@@ -61,17 +59,17 @@ deactivate DB
 Repo --> Service : 12. Return Blog Records & Total Count
 deactivate Repo
 
-Service -> Service : 13. Map Author Metadata & Calculate Total Pages
+Service -> Service : 13. Map Author Metadata & Total Pages
 activate Service
 deactivate Service
 
-Service --> Controller : 14. Return Paginated Blog Response
+Service --> Controller : 14. Return BlogListResponseDto
 deactivate Service
 
-Controller --> Boundary : 15. Return 200 OK (BlogListResponse)
+Controller --> Boundary : 15. Return 200 OK
 deactivate Controller
 
-Boundary --> User : 16. Render Blog Table With Status Badges & Pagination
+Boundary --> User : 16. Render Blog Table & Pagination
 deactivate Boundary
 deactivate User
 

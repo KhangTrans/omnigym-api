@@ -11,14 +11,14 @@ participant "BlogsService" as Service
 participant ":BlogRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Fill Article Information & Click "Save"
+User -> Boundary : 1. Fill Article Info & Click "Save"
 activate User
 activate Boundary
 
 Boundary -> Boundary : 2. Validate input fields
 
 opt Client Validation Failed
-    Boundary --> User : 2.1. Show validation error message
+    Boundary --> User : 2.1. Show validation error toast
 end
 
 Boundary -> Controller : 3. POST /api/blogs
@@ -34,7 +34,7 @@ deactivate DTO
 opt Invalid DTO
     DTO --> Controller : 5.1. Return Validation Errors
     Controller --> Boundary : 5.1.1. Return 400 Bad Request
-    Boundary --> User : 5.1.2. Display Input Validation Errors
+    Boundary --> User : 5.1.2. Show input validation errors
 end
 
 DTO --> Controller : 6. Return Validated DTO
@@ -75,18 +75,18 @@ alt Execute Success
     deactivate Service
     Controller --> Boundary : 15.1.2. Return 201 Created
     deactivate Controller
-    Boundary --> User : 15.1.3. Display Success Toast & Redirect
+    Boundary --> User : 15.1.3. Show Success Toast & Redirect
     deactivate Boundary
     deactivate User
 
 else Execute Failed
     Repo --> Service : 15.2. Throw Exception
     deactivate Repo
-    Service --> Controller : 15.2.1. Throw BadRequestException
+    Service --> Controller : 15.2.1. Throw BadRequestException (400)
     deactivate Service
     Controller --> Boundary : 15.2.2. Return 400 Bad Request
     deactivate Controller
-    Boundary --> User : 15.2.3. Display Error Toast
+    Boundary --> User : 15.2.3. Show Error Toast
     deactivate Boundary
     deactivate User
 end
