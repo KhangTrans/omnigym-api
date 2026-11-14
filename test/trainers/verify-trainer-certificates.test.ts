@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -39,6 +40,7 @@ describe('UC-55.2: Verify Trainer Certificates (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: { uploadImage: jest.fn() } },
         { provide: MailService, useValue: mailService },
@@ -146,7 +148,7 @@ describe('UC-55.2: Verify Trainer Certificates (TrainersService)', () => {
     await expect(
       service.verifyCertificate('non-existent-cert', dto, mockManagerUserId),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy chứng chỉ chuyên môn này.'),
+      new NotFoundException('Professional certificate not found.'),
     );
   });
 
@@ -162,7 +164,7 @@ describe('UC-55.2: Verify Trainer Certificates (TrainersService)', () => {
       service.verifyCertificate(mockCertId, dto, mockManagerUserId),
     ).rejects.toThrow(
       new BadRequestException(
-        `Chứng chỉ này đã được xử lý trước đó với trạng thái: ${cert_status_enum.APPROVED}.`,
+        `This certificate has already been processed with status: ${cert_status_enum.APPROVED}.`,
       ),
     );
   });
@@ -181,7 +183,7 @@ describe('UC-55.2: Verify Trainer Certificates (TrainersService)', () => {
     await expect(
       service.verifyCertificate(mockCertId, dto, mockManagerUserId),
     ).rejects.toThrow(
-      new BadRequestException('Vui lòng cung cấp lý do từ chối chứng chỉ.'),
+      new BadRequestException('Please provide a reason for rejecting the certificate.'),
     );
   });
 });

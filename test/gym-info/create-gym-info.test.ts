@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GymInfoService } from '../../src/gym-info/gym-info.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { Logger } from '@nestjs/common';
 import { CreateGymInfoDto } from '../../src/gym-info/dto/create-gym-info.dto';
@@ -63,6 +64,7 @@ describe('UC-42.1: Add Gym Information (GymInfoService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GymInfoService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();

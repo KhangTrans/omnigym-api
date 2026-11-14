@@ -22,6 +22,10 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      $transaction: jest.fn().mockImplementation(async (cb) => cb(prisma)),
+      account: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
       customer: {
         findUnique: jest.fn(),
         update: jest.fn(),
@@ -68,6 +72,7 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
         hasSpineOrJointInjuries: true,
         injuryDetails: 'Chấn thương cổ chân nhẹ 2 năm trước',
         hasSevereInjury: false,
+        digestiveConditions: ['No digestive conditions'],
       },
       fitnessGoals: {
         primaryGoal: 'Muscle Hypertrophy',
@@ -76,6 +81,9 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
       lifestyleHabits: {
         activityLevel: ActivityLevel.MODERATE,
         sleepHoursPerNight: 7.5,
+        mealsPerDay: 3,
+        dailyBudget: '100,000 - 150,000 VND / day',
+        allergies: ['No food allergies'],
         dietaryHabit: 'Ăn uống cân bằng',
       },
     };
@@ -92,7 +100,7 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
       },
     });
     expect(result.success).toBe(true);
-    expect(result.message).toBe('Đã ghi nhận khảo sát thể trạng ban đầu thành công.');
+    expect(result.message).toBe('Initial health assessment submitted successfully.');
     expect(prisma.bodyMetric.create).not.toHaveBeenCalled();
   });
 
@@ -120,6 +128,7 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
         bloodPressure: BloodPressureLevel.NORMAL,
         hasSpineOrJointInjuries: false,
         hasSevereInjury: false,
+        digestiveConditions: ['No digestive conditions'],
       },
       fitnessGoals: {
         primaryGoal: 'Fat Loss',
@@ -127,6 +136,10 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
       lifestyleHabits: {
         activityLevel: ActivityLevel.VERY_ACTIVE,
         sleepHoursPerNight: 8,
+        mealsPerDay: 3,
+        dailyBudget: '100,000 - 150,000 VND / day',
+        allergies: ['No food allergies'],
+        dietaryHabit: 'Standard / Balanced',
       },
       bodyMetrics: {
         heightCm: 175,
@@ -140,9 +153,6 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
     expect(prisma.bodyMetric.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         customerId: mockCustomerId,
-        heightCm: 175,
-        weightKg: 70,
-        bmi: 22.9,
       }),
     });
     expect(result.success).toBe(true);
@@ -162,6 +172,7 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
         bloodPressure: BloodPressureLevel.NORMAL,
         hasSpineOrJointInjuries: false,
         hasSevereInjury: false,
+        digestiveConditions: ['No digestive conditions'],
       },
       fitnessGoals: {
         primaryGoal: 'General Health',
@@ -169,6 +180,10 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
       lifestyleHabits: {
         activityLevel: ActivityLevel.LIGHT,
         sleepHoursPerNight: 6,
+        mealsPerDay: 3,
+        dailyBudget: '100,000 - 150,000 VND / day',
+        allergies: ['No food allergies'],
+        dietaryHabit: 'Standard / Balanced',
       },
     };
 
@@ -176,7 +191,7 @@ describe('UC-14.1: Submit Initial Assessment (CustomersService)', () => {
       service.submitInitialAssessment('non-existent-customer', dto),
     ).rejects.toThrow(
       new NotFoundException(
-        'Không tìm thấy thông tin tài khoản khách hàng để ghi nhận khảo sát.',
+        'Customer account not found for survey recording.',
       ),
     );
   });

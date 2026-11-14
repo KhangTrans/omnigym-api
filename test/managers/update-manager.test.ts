@@ -80,7 +80,7 @@ describe('UC-59.2: Update Manager (ManagersService)', () => {
       include: { accounts: true },
     });
     expect(result.statusCode).toBe(200);
-    expect(result.message).toBe('Cập nhật thông tin quản lý thành công.');
+    expect(result.message).toBe('Manager updated successfully.');
   });
 
   it('[MGR_UC59.2_UTCID02] should throw NotFoundException when manager ID does not exist in database (EX-01)', async () => {

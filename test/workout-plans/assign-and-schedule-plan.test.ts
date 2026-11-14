@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { AssignAndSchedulePlanDto } from '../../src/workout-plans/dto/assign-and-schedule-plan.dto';
@@ -88,6 +89,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -126,7 +128,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
 
     const dto: AssignAndSchedulePlanDto = {
       customerId: mockCustomerId,
-      startDate: '2026-11-01',
+      startDate: new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0],
       sessionSchedules: [
         {
           dayOfWeek: 2,
@@ -160,7 +162,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
 
     await expect(
       service.assignAndSchedulePlan(mockTrainerId, 'non-existent-plan', dto),
-    ).rejects.toThrow(new NotFoundException('Không tìm thấy giáo án rèn luyện.'));
+    ).rejects.toThrow(new NotFoundException('Workout plan not found.'));
   });
 
   it('[PLAN_UC48.4_UTCID03] should throw ForbiddenException when trainer tries to publish another trainer lesson plan', async () => {
@@ -179,7 +181,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
     await expect(
       service.assignAndSchedulePlan(mockTrainerId, mockPlanId, dto),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn không có quyền xuất bản giáo án của Huấn luyện viên khác.'),
+      new ForbiddenException('You do not have permission to publish another trainer\x27s plan.'),
     );
   });
 
@@ -201,7 +203,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
       service.assignAndSchedulePlan(mockTrainerId, mockPlanId, dto),
     ).rejects.toThrow(
       new BadRequestException(
-        'Học viên không có gói tập PT nào khả dụng với bạn hoặc đã hết số buổi tập.',
+        'Member has no available PT sessions remaining with you.',
       ),
     );
   });

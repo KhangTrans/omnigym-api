@@ -63,7 +63,7 @@ describe('UC-45.5: Delete Custom Exercises (ExercisesService)', () => {
     expect(prisma.exercise.delete).toHaveBeenCalledWith({
       where: { id: mockExerciseId },
     });
-    expect(result.message).toBe('Xóa bài tập tùy chỉnh thành công.');
+    expect(result.message).toBe('Custom exercise deleted successfully.');
   });
 
   it('[EXERCISE_UC45.5_UTCID02] should throw NotFoundException when exercise does not exist (EX-01)', async () => {
@@ -72,7 +72,7 @@ describe('UC-45.5: Delete Custom Exercises (ExercisesService)', () => {
     await expect(
       service.deleteCustomExercise('non-existent-id', mockTrainerAccountId),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy thông tin bài tập cần xóa.'),
+      new NotFoundException('Exercise to delete not found.'),
     );
   });
 
@@ -87,7 +87,7 @@ describe('UC-45.5: Delete Custom Exercises (ExercisesService)', () => {
     await expect(
       service.deleteCustomExercise('ex-other-001', mockTrainerAccountId),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn chỉ có quyền xóa bài tập tùy chỉnh do chính mình tạo.'),
+      new ForbiddenException('You can only delete custom exercises that you created.'),
     );
   });
 
@@ -104,7 +104,7 @@ describe('UC-45.5: Delete Custom Exercises (ExercisesService)', () => {
       service.deleteCustomExercise(mockExerciseId, mockTrainerAccountId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Không thể xóa bài tập này do đang được sử dụng trong giáo án tập luyện.',
+        'Cannot delete this exercise because it is currently used in active workout plans.',
       ),
     );
     expect(prisma.exercise.delete).not.toHaveBeenCalled();

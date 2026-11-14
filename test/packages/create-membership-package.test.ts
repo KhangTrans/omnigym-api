@@ -75,7 +75,7 @@ describe('UC-53.3: Create Membership Package (Admin)', () => {
       }),
     });
     expect(result.statusCode).toBe(201);
-    expect(result.message).toBe('Tạo gói thẻ hội viên thành công');
+    expect(result.message).toBe('Membership package created successfully');
     expect(result.data.id).toBe('new-pkg-uuid-1');
   });
 
@@ -100,7 +100,7 @@ describe('UC-53.3: Create Membership Package (Admin)', () => {
       service.createMembershipPackage(validDto, 'admin-uuid-1'),
     ).rejects.toThrow(
       new BadRequestException(
-        `Tên gói tập '${validDto.name}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác`,
+        `Package name '${validDto.name}' already exists in the system. Please choose another name.`,
       ),
     );
   });

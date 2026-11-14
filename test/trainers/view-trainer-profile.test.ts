@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -119,6 +120,7 @@ describe('UC-43.2: View Trainer Profile (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: {} },
         { provide: MailService, useValue: {} },
@@ -227,7 +229,7 @@ describe('UC-43.2: View Trainer Profile (TrainersService)', () => {
     prisma.trainer.findFirst.mockResolvedValueOnce(null);
 
     await expect(service.getTrainerProfile('non-existent-trainer-id')).rejects.toThrow(
-      new NotFoundException('Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).'),
+      new NotFoundException('Trainer profile information not found in the system.'),
     );
   });
 });

@@ -95,7 +95,7 @@ describe('UC-53.2: View Membership Package Detail (Staff, Manager, Admin)', () =
       service.getMembershipPackageDetail('non-existent-id'),
     ).rejects.toThrow(
       new NotFoundException(
-        'Không tìm thấy gói thẻ hội viên với mã định danh ID: non-existent-id',
+        'Membership package not found with ID: non-existent-id',
       ),
     );
   });

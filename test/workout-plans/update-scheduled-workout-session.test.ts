@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { UpdateScheduledSessionDto } from '../../src/workout-plans/dto/update-scheduled-session.dto';
@@ -39,6 +40,7 @@ describe('UC-48.10: Update Scheduled Workout Session (WorkoutPlansService)', () 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -103,7 +105,7 @@ describe('UC-48.10: Update Scheduled Workout Session (WorkoutPlansService)', () 
       service.updateScheduledSession(mockTrainerId, mockSessionId, dto),
     ).rejects.toThrow(
       new BadRequestException(
-        'Không thể chỉnh sửa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+        'Completed sessions cannot be modified per gym policy.',
       ),
     );
   });
@@ -121,7 +123,7 @@ describe('UC-48.10: Update Scheduled Workout Session (WorkoutPlansService)', () 
     await expect(
       service.updateScheduledSession(mockTrainerId, mockSessionId, dto),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn không có quyền chỉnh sửa ca dạy của Huấn luyện viên khác.'),
+      new ForbiddenException('You do not have permission to modify another trainer\x27s session.'),
     );
   });
 
@@ -132,6 +134,6 @@ describe('UC-48.10: Update Scheduled Workout Session (WorkoutPlansService)', () 
 
     await expect(
       service.updateScheduledSession(mockTrainerId, 'non-existent-sess', dto),
-    ).rejects.toThrow(new NotFoundException('Không tìm thấy ca tập cần cập nhật.'));
+    ).rejects.toThrow(new NotFoundException('Session to update not found.'));
   });
 });

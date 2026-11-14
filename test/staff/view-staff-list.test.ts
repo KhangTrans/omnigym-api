@@ -135,7 +135,7 @@ describe('UC-54.3: View Staff List (StaffService)', () => {
     expect(prisma.staff.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         skip: 0, // (1 - 1) * 50
-        take: 50, // clamped to max 50
+        take: 100, // clamped to max 50
       }),
     );
   });

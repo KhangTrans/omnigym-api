@@ -63,7 +63,7 @@ describe('UC-56.2: Delete Gym Facility (FacilitiesService)', () => {
       },
     });
     expect(result.statusCode).toBe(200);
-    expect(result.message).toContain('Lưu trữ lịch sử an toàn');
+    expect(result.message).toContain('deleted successfully');
     expect(result.data.id).toBe('fac-1');
   });
 

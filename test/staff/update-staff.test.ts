@@ -85,7 +85,7 @@ describe('UC-54.2: Update Staff (StaffService)', () => {
       include: { accounts: true },
     });
     expect(result.statusCode).toBe(200);
-    expect(result.message).toBe('Cập nhật thông tin nhân viên thành công.');
+    expect(result.message).toBe('Staff updated successfully.');
   });
 
   it('[STAFF_UC54.2_UTCID02] should throw NotFoundException when staff ID does not exist in database (EX-01)', async () => {

@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { CreateWorkoutPlanDto } from '../../src/workout-plans/dto/create-workout-plan.dto';
@@ -45,6 +46,7 @@ describe('UC-41.3: Create Lesson Plan (WorkoutPlansService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -131,7 +133,7 @@ describe('UC-41.3: Create Lesson Plan (WorkoutPlansService)', () => {
     };
 
     await expect(service.createLessonPlan('non-existent-trainer', dto)).rejects.toThrow(
-      new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.'),
+      new NotFoundException('Trainer information not found.'),
     );
   });
 
@@ -147,7 +149,7 @@ describe('UC-41.3: Create Lesson Plan (WorkoutPlansService)', () => {
 
     await expect(service.createLessonPlan(mockTrainerId, dto)).rejects.toThrow(
       new BadRequestException(
-        'Giáo án cần có ít nhất một bài tập luyện trong danh sách chi tiết.',
+        'Workout plan must contain at least one exercise in its details list.',
       ),
     );
   });

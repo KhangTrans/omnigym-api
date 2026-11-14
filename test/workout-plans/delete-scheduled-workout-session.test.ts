@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { NotFoundException, ForbiddenException, BadRequestException, Logger } from '@nestjs/common';
 import { session_status_enum } from '@prisma/client';
@@ -35,6 +36,7 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -69,7 +71,7 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
       where: { sess_id: mockSessionId },
     });
     expect(result.statusCode).toBe(200);
-    expect(result.message).toBe('Đã xóa buổi tập khỏi lịch học viên thành công.');
+    expect(result.message).toBe('Workout session deleted from member schedule successfully.');
   });
 
   it('[PLAN_UC48.11_UTCID02] should throw BadRequestException when canceling completed session (COMPLETED - BR-107)', async () => {
@@ -84,7 +86,7 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
       service.cancelScheduledSession(mockTrainerId, mockSessionId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Chỉ được hủy ca tập chưa hoàn thành (SCHEDULED/RESCHEDULED), không được xóa ca tập đã hoàn thành (COMPLETED) theo quy định BR-107.',
+        'Only scheduled or rescheduled sessions may be cancelled; completed sessions cannot be removed.',
       ),
     );
   });
@@ -104,7 +106,7 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
       service.cancelScheduledSession(mockTrainerId, mockSessionId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Chỉ được hủy ca tập trước giờ bắt đầu tối thiểu 12 tiếng theo quy định của phòng gym.',
+        'Sessions may only be cancelled at least 12 hours prior to scheduled start time.',
       ),
     );
   });
@@ -120,7 +122,7 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
     await expect(
       service.cancelScheduledSession(mockTrainerId, mockSessionId),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn không có quyền xóa ca dạy của Huấn luyện viên khác.'),
+      new ForbiddenException('You do not have permission to delete another trainer\x27s session.'),
     );
   });
 
@@ -129,6 +131,6 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
 
     await expect(
       service.cancelScheduledSession(mockTrainerId, 'non-existent-sess'),
-    ).rejects.toThrow(new NotFoundException('Không tìm thấy ca tập cần xóa.'));
+    ).rejects.toThrow(new NotFoundException('Session to delete not found.'));
   });
 });

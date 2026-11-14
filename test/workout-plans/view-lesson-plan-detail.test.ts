@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { plan_status_enum } from '@prisma/client';
@@ -26,6 +27,7 @@ describe('UC-41.2: View Lesson Plan Detail (WorkoutPlansService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WorkoutPlansService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifySessionCompletionRequested: jest.fn().mockResolvedValue({}), notifySessionCompleted: jest.fn().mockResolvedValue({}), notifyTrainerSessionVerified: jest.fn().mockResolvedValue({}), notifyRescheduleRequest: jest.fn().mockResolvedValue({}), notifyRescheduleResult: jest.fn().mockResolvedValue({}), notifyTrainerFeedbackSubmitted: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}), notifyPlateauAlert: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
@@ -93,7 +95,7 @@ describe('UC-41.2: View Lesson Plan Detail (WorkoutPlansService)', () => {
     await expect(
       service.getLessonPlanDetail(mockTrainerId, 'non-existent-plan'),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy giáo án tập luyện với mã non-existent-plan.'),
+      new NotFoundException('Workout plan not found with ID non-existent-plan.'),
     );
   });
 
@@ -109,7 +111,7 @@ describe('UC-41.2: View Lesson Plan Detail (WorkoutPlansService)', () => {
       service.getLessonPlanDetail(mockTrainerId, mockPlanId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Bạn không có quyền truy cập vào giáo án của Huấn luyện viên khác.',
+        'You do not have permission to access another trainer\x27s workout plan.',
       ),
     );
   });
