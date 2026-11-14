@@ -592,7 +592,7 @@ export class NotificationsService implements OnModuleInit {
     isTargetTrainer = true,
   ) {
     const roleTitle = isTargetTrainer ? 'Học viên' : 'HLV';
-    const linkUrl = isTargetTrainer ? '/trainer/reschedule/requests' : '/luyen-tap';
+    const linkUrl = isTargetTrainer ? '/trainer/reschedule/requests' : '/workout';
     return this.createNotification(targetAccountId, {
       title: `Yêu cầu đổi lịch ca tập từ ${roleTitle} ${senderName}`,
       content: `${roleTitle} ${senderName} đã đề xuất dời ca tập từ ${sessionTimeStr} sang thời gian mới: ${proposedTimeStr}.${reason ? ` Lý do: "${reason}".` : ''}`,
@@ -611,7 +611,7 @@ export class NotificationsService implements OnModuleInit {
     newTimeStr?: string | null,
     isTargetTrainer = false,
   ) {
-    const linkUrl = isTargetTrainer ? '/trainer/reschedule/requests' : '/luyen-tap';
+    const linkUrl = isTargetTrainer ? '/trainer/reschedule/requests' : '/workout';
     const statusText = isAccepted ? 'ĐỒNG Ý' : 'TỪ CHỐI';
     const title = isAccepted
       ? `Ca tập đã được dời lịch thành công!`
