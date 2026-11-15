@@ -1,5 +1,9 @@
 @startuml uc_55_2_sequence
-title UC-55.2: Verify Trainer Certificates
+title UC-55.2: Verify Trainer Certificates (Manager)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Manager" as User
 participant "VerifyCertificateModal" as Boundary
@@ -10,25 +14,14 @@ participant "MailService" as Mail
 participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Phê Duyệt" hoặc "Từ Chối"\n(formData)
+User -> Boundary : 1. Click "Approve"\n(VerifyCertificateDto)
 activate User
 activate Boundary
 
-alt Nhấp "Phê Duyệt" (Normal Flow)
-    Boundary -> Boundary : 1.1. Chuẩn bị payload duyệt\n{status: "APPROVED"}
-    activate Boundary
-    deactivate Boundary
-else Nhấp "Từ Chối" (AF-1)
-    Boundary -> Boundary : 1.2. Mở khung nhập lý do từ chối
-    activate Boundary
-    deactivate Boundary
-    User -> Boundary : 1.3. Nhập lý do từ chối &\nclick "Xác Nhận Từ Chối"
-end
-
-Boundary -> Controller : 2. PATCH /api/trainers/admin/certificates/:id/verify\n(formData)
+Boundary -> Controller : 2. PATCH /api/trainers/admin/certificates/:id/verify\n(VerifyCertificateDto)
 activate Controller
 
-Controller -> DTO : 3. new VerifyCertificateDto(data)
+Controller -> DTO : 3. new VerifyCertificateDto(body)
 activate DTO
 
 DTO -> DTO : 4. validate()
@@ -56,8 +49,8 @@ deactivate DB
 Repo --> Service : 10. Return Certificate Record / Null
 deactivate Repo
 
-alt Decision: Approve (status == 'APPROVED')
-    Service -> Repo : 11.1. updateCertificateStatus(certId, 'APPROVED', verifiedMgrId)
+alt Decision: Approve (status == APPROVED)
+    Service -> Repo : 11.1. updateCertificateStatus(certId, APPROVED, verifiedMgrId)
     activate Repo
     Repo -> DB : 11.1.1. Execute UPDATE Query
     activate DB
@@ -84,8 +77,8 @@ alt Decision: Approve (status == 'APPROVED')
     deactivate Boundary
     deactivate User
 
-else Decision: Reject (status == 'REJECTED')
-    Service -> Repo : 11.2. updateCertificateStatus(certId, 'REJECTED', null)
+else Decision: Reject (status == REJECTED)
+    Service -> Repo : 11.2. updateCertificateStatus(certId, REJECTED, null)
     activate Repo
     Repo -> DB : 11.2.1. Execute UPDATE Query
     activate DB
@@ -112,10 +105,10 @@ else Decision: Reject (status == 'REJECTED')
     deactivate Boundary
     deactivate User
 
-else Certificate Record Not Found / Already Processed
+else Certificate Record Not Found or Already Processed
     Service --> Controller : 11.3. Throw HttpException (NotFound / BadRequest)
     deactivate Service
-    Controller --> Boundary : 11.3.1. Propagate to NestJS Filter -> Return 400 / 404
+    Controller --> Boundary : 11.3.1. Propagate to NestJS Filter -> Return 400/404
     deactivate Controller
     Boundary --> User : 11.3.2. Display Error Alert
     deactivate Boundary

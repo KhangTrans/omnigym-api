@@ -1,6 +1,10 @@
 @startuml uc_17_sequence
 title UC-17: Review Gym
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Customer" as User
 participant "ReviewModal" as Boundary
 participant "GymInfoController" as Controller
@@ -9,7 +13,7 @@ participant "GymInfoService" as Service
 participant ":GymInfoRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Select Rating, Enter Comment &\nClick "Gửi đánh giá" (CreateGymReviewDto)
+User -> Boundary : 1. Click "Submit Review"\n(CreateGymReviewDto)
 activate User
 activate Boundary
 
