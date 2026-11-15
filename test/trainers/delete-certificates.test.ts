@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -31,6 +32,7 @@ describe('UC-44.3: Delete Certificates (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: { uploadImage: jest.fn() } },
         { provide: MailService, useValue: { sendTrainerApprovalMail: jest.fn() } },
@@ -63,7 +65,7 @@ describe('UC-44.3: Delete Certificates (TrainersService)', () => {
       where: { id: mockCertId },
     });
     expect(result.success).toBe(true);
-    expect(result.message).toBe('Đã xóa chứng chỉ thành công.');
+    expect(result.message).toBe('Certificate deleted successfully.');
   });
 
   it('[TRAINER_UC44.3_UTCID02] should throw NotFoundException when certificate does not exist (EX-01)', async () => {
@@ -72,7 +74,7 @@ describe('UC-44.3: Delete Certificates (TrainersService)', () => {
     await expect(
       service.deleteCertificate(mockTrainerId, 'non-existent-cert'),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.'),
+      new NotFoundException('Certificate not found or you do not have permission to delete it.'),
     );
   });
 
@@ -87,7 +89,7 @@ describe('UC-44.3: Delete Certificates (TrainersService)', () => {
     await expect(
       service.deleteCertificate(mockTrainerId, mockCertId),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy chứng chỉ hoặc bạn không có quyền xóa chứng chỉ này.'),
+      new NotFoundException('Certificate not found or you do not have permission to delete it.'),
     );
   });
 
@@ -128,7 +130,7 @@ describe('UC-44.3: Delete Certificates (TrainersService)', () => {
       service.deleteCertificate(mockTrainerId, mockCertId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Không thể xóa chứng chỉ này. Huấn luyện viên bắt buộc phải duy trì ít nhất 1 chứng chỉ chuyên môn đã được xác thực trên hồ sơ.',
+        'Cannot delete this certificate. Trainers must maintain at least 1 verified professional certificate on their profile.',
       ),
     );
     expect(prisma.trainerCertificate.delete).not.toHaveBeenCalled();

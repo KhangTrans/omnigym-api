@@ -92,7 +92,7 @@ describe('UC-49.2: View Trainer Package Detail (Staff, Manager, Admin)', () => {
       service.getTrainerPackageDetail('non-existent-id'),
     ).rejects.toThrow(
       new NotFoundException(
-        'Không tìm thấy gói tập huấn luyện viên với mã định danh ID: non-existent-id',
+        'Trainer package not found with ID: non-existent-id',
       ),
     );
   });

@@ -21,7 +21,11 @@ describe('UC-14.2: Set Member Availability (CustomerAvailabilitiesService)', () 
       workoutSession: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      customer_packages: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       customerAvailability: {
+        count: jest.fn().mockResolvedValue(0),
         deleteMany: jest.fn().mockResolvedValue({ count: 2 }),
         createMany: jest.fn().mockResolvedValue({ count: 2 }),
         findMany: jest.fn().mockResolvedValue([

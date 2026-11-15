@@ -1,22 +1,58 @@
-# USE CASE SPECIFICATION: UC-65 UPDATE TRAINER REVIEW
-
-| Field | Content |
-|---|---|
-| **ID and Name:** | UC-65: Update Trainer Review |
-| **Created By:** | Trần Nhật Khang |
-| **Date Created:** | 2026-11-06 |
-| **Primary Actor:** | Customer |
-| **Secondary Actors:** | None |
-| **Description:** | Allows authenticated Customers to modify the star rating (1 to 5 stars) and qualitative feedback of their previously submitted trainer review regarding personal trainer professional expertise, punctuality, and training effectiveness. The system enforces business rules including edit frequency limits (max 2 times while training package is actively valid), automated profanity screening, audit trail logging with client IP, and rolling 12-month recalculation of the trainer's overall rating average. |
-| **Trigger:** | Customer clicks the "Edit Your Review" button on the trainer profile page or clicks "Edit" on their own review card. |
-| **Preconditions:** | 1. Customer is authenticated with an active session in the system (`CUSTOMER` role).<br>2. Customer has previously submitted a trainer review for this trainer and package.<br>3. Customer possesses an active training package with this trainer with status `ACTIVE` and `end_date >= current_date`.<br>4. The review has not exceeded the maximum 2 edits limit for the current package cycle (`edit_count < 2`). |
-| **Postconditions:** | 1. The existing record in `trainer_reviews` is updated with the new star rating, sanitized comment, incremented `edit_count`, associated `cpkg_id`, and `updated_at` timestamp.<br>2. The trainer's rolling 12-month average rating score (`trainers.rating_avg`) is recalculated and persisted.<br>3. An immutable audit trail entry is logged with actor identifier, trainer identifier, and client IP address.<br>4. The updated review is displayed publicly on the trainer's profile with an `(Edited)` badge. |
-| **Normal Flow:** | 1. **Customer** navigates to the trainer profile page (`/trainers/[id]`), scrolls to the Member Reviews section, and clicks "Edit" on their review card (EX-01, EX-02).<br>2. **System** displays the review edit modal (`TrainerReviewModal`) pre-populated with current star rating and feedback comment.<br>3. **Customer** adjusts star rating (1 to 5 stars), updates qualitative feedback (up to 500 characters), and clicks "Save Changes" (AF-1).<br>4. **System** validates incoming payload against `UpdateTrainerReviewDto` constraints (EX-03).<br>5. **System** verifies that the review belongs to the authenticated customer and designated trainer (EX-04).<br>6. **System** verifies customer account status is `ACTIVE` (EX-05).<br>7. **System** verifies customer has an active training package with this trainer (`status = 'ACTIVE'` and `end_date >= today`) and completed at least 1 session (EX-06).<br>8. **System** verifies edit limit: confirms `edit_count < 2` for current package cycle or resets counter for renewed package cycle (EX-07).<br>9. **System** screens comment content through an automated profanity and hate speech filter (EX-08).<br>10. **System** persists updated review into `trainer_reviews` table with `edit_count` and `updated_at`.<br>11. **System** queries reviews for this trainer within the past 12 months, recalculates rolling weighted average, and updates `trainers.rating_avg`.<br>12. **System** logs mutation in Audit Trail with actor ID and client IP.<br>13. **System** returns HTTP 200 OK with updated review payload, closes modal, and refreshes trainer reviews list and rating score. |
-| **Alternative Flows:** | - **AF-1. Cancel Review Edit:**<br>Customer clicks "Cancel" or the close button on the review modal. System discards all unsaved modifications, retains original review data, and closes the modal without persisting any changes. |
-| **Exceptions:** | - **EX-01. Review Record Not Found:**<br>The requested review identifier does not exist or has been deleted. System terminates processing and returns HTTP 404 Not Found.<br>- **EX-02. Edit Limit Already Reached:**<br>The review has already been edited 2 times in the active package cycle (`edit_count >= 2`). System disables the edit button or returns HTTP 400 Bad Request with message indicating maximum edits reached.<br>- **EX-03. Validation Failed:**<br>The rating value is missing or outside the 1 to 5 stars range, or comment exceeds 500 characters. System aborts processing and returns HTTP 400 Bad Request.<br>- **EX-04. Unauthorized Ownership Access:**<br>Customer attempts to edit a review belonging to another member (`customerId != currentUserId`). System terminates request and returns HTTP 403 Forbidden.<br>- **EX-05. Customer Account Suspended:**<br>Customer account is locked or deactivated (`status != 'ACTIVE'`). System denies request and returns HTTP 403 Forbidden.<br>- **EX-06. No Active Package or Ineligible History:**<br>The training package owned by customer has expired (`status = 'EXPIRED'` or `end_date < today`) or customer has zero completed sessions with this trainer. System rejects request and returns HTTP 400 Bad Request.<br>- **EX-07. Edit Limit Reached:**<br>The review has reached the maximum 2 edits threshold in the current package cycle. System rejects request and returns HTTP 400 Bad Request.<br>- **EX-08. Inappropriate Content Detected:**<br>The modified feedback comment contains vulgarity, restricted keywords, or offensive language. System rejects submission and returns HTTP 400 Bad Request. |
-| **Priority:** | High |
-| **Frequency of Use:** | Medium |
-| **Business Rules:** | | **Business Rules:** | BR-054, BR-055, BR-056, BR-072, BR-087 |
-| |
-| **Other Information:** | - Security: The review update endpoint `PUT /api/trainers/:id/reviews/:reviewId` is protected by `JwtAuthGuard` and `RolesGuard` restricting access to authorized role `CUSTOMER`.<br>- Authorization: Primary operational access is assigned exclusively to Customer, with ownership verified against `cus_id`.<br>- Audit Trail: System mutation logs immutable record with actor ID and client IP.<br>- Data Integrity: Each trainer review maps directly to `cus_id` referencing `customers` and `trn_id` referencing `trainers` with cascade delete handling.<br>- Notification: None. |
-| **Assumptions:** | 1. Customer accesses the trainer profile via an authenticated web browser session.<br>2. Trainer rating average is computed dynamically based on verified customer reviews submitted within the past 12 months. |
+ID and Name:
+UC-65 Update Trainer Review
+Created By:
+Trần Nhật Khang
+Date Created:
+2026-11-04
+Primary Actor:
+Customer
+Secondary Actors:
+Trainer
+Description:
+Allows an authenticated Customer to update their existing review for an assigned Personal Trainer. The customer can adjust their 1–5 star rating and comment text. The system verifies that the customer's personal training package is active, enforces a maximum edit limit of 2 revisions per package cycle, screens for profanity, recalculates the trainer's rolling 12-month average rating, and updates the review with an "(Edited)" indicator.
+Trigger:
+Customer clicks the "Edit Your Review" button on the trainer profile screen (/trainers/[id]).
+Preconditions:
+1. Customer has an active authenticated session in the system with the Customer role.
+2. Customer has an existing review record for this Trainer in the database.
+3. Customer has an active personal training package with this Trainer and completed at least 1 session.
+4. The review has been edited fewer than 2 times in the current package cycle (edit_count < 2).
+Postconditions:
+1. Updated star rating, comment, incremented edit_count, and updated_at timestamp are saved to the review record.
+2. Trainer's rolling 12-month average rating is recalculated and updated in the database.
+3. The review appears with an "(Edited)" indicator on the trainer profile.
+4. An audit log entry is recorded with previous and new ratings.
+Normal Flow:
+1. Customer navigates to the trainer profile screen (/trainers/[id]).
+2. System displays trainer information and the "Member Reviews" section showing the customer's previously submitted review card.
+3. Customer clicks the "Edit Your Review" button on their review card.
+4. System opens the "Edit Trainer Review" modal pre-populated with current star rating and comment, displaying remaining edit quota and character counter.(AF-01)
+5. Customer adjusts the star rating (1–5 stars) and edits the review comment in the textarea.
+6. Customer clicks the "Update Review" button.
+7. System validates star rating (1–5), checks comment length (max 500 characters), screens for profanity, verifies ownership, confirms active package, and checks that edit count is under 2.
+8. System updates the review record, increments edit_count, recalculates the trainer's rolling 12-month rating, closes the modal, displays a success toast notification, and refreshes the review display with an "(Edited)" badge.
+Alternative Flows:
+- AF-01. Cancel Trainer Review Edit:
+Customer decides not to save changes and clicks the "Cancel" button or the "X" close icon. System closes the modal without saving data.
+Exceptions:
+- EX-01. Review Not Found (Step 3):
+The review record does not exist or does not belong to the authenticated Customer. System terminates the request and displays an error message.
+- EX-02. Edit Limit Exceeded (Step 3):
+The review has already been edited 2 times in the current package cycle. System disables the edit trigger and displays an error notification stating the maximum edit limit has been reached.
+- EX-03. Package Expired (Step 7):
+The customer's training package with this trainer has expired. System rejects the update and displays an error notification.
+- EX-04. Profanity Detected (Step 7):
+The modified comment contains vulgar or blacklisted keywords. System rejects submission with a content policy violation error.
+- EX-05. Invalid Star Rating (Step 7):
+The star rating is missing or invalid. System displays a validation error message.
+Priority:
+Medium
+Frequency of Use:
+Low (Occasional revisions)
+Business Rules:
+BR-054, BR-056, BR-057
+Other Information:
+- Audit Trail: Immutable logging of trainer review modifications.
+- Real-time: Recalculates trainer rolling rating average upon save.
+Assumptions:
+Customer has an active training contract with the trainer.

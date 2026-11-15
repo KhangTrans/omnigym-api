@@ -102,7 +102,7 @@ describe('UC-49.4: Update Trainer Package (Admin)', () => {
       service.updateTrainerPackage('pkg-pt-update-1', dto, 'admin-uuid-1'),
     ).rejects.toThrow(
       new BadRequestException(
-        "Tên gói tập huấn luyện viên 'Tên Gói PT Trùng' đã tồn tại trong hệ thống. Vui lòng chọn tên khác",
+        "Trainer package name 'Tên Gói PT Trùng' already exists in the system. Please choose another name.",
       ),
     );
   });
@@ -116,7 +116,7 @@ describe('UC-49.4: Update Trainer Package (Admin)', () => {
     await expect(
       service.updateTrainerPackage('pkg-pt-update-1', dto, 'admin-uuid-1'),
     ).rejects.toThrow(
-      new BadRequestException('Số buổi tập của gói PT tối thiểu phải là 1 buổi'),
+      new BadRequestException('PT package must have at least 1 session.'),
     );
   });
 
@@ -129,7 +129,7 @@ describe('UC-49.4: Update Trainer Package (Admin)', () => {
     await expect(
       service.updateTrainerPackage('pkg-pt-update-1', dto, 'admin-uuid-1'),
     ).rejects.toThrow(
-      new BadRequestException('Giá gói tập huấn luyện viên phải lớn hơn 0 VNĐ'),
+      new BadRequestException('Trainer package price must be greater than 0 VND.'),
     );
   });
 
@@ -139,7 +139,7 @@ describe('UC-49.4: Update Trainer Package (Admin)', () => {
       service.updateTrainerPackage('non-existent-id', { name: 'Any' }, 'admin-uuid-1'),
     ).rejects.toThrow(
       new NotFoundException(
-        'Không tìm thấy gói tập huấn luyện viên với mã ID: non-existent-id',
+        'Trainer package not found with ID: non-existent-id',
       ),
     );
   });

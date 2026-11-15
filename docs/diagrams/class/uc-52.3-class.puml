@@ -1,72 +1,74 @@
 @startuml uc_52_3_class
+title UC-52.3: Reply Gym Reviews - Class Diagram
+hide circle
 
+skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-hide circle
+skinparam nodesep 60
+skinparam ranksep 60
 
 ' --- NEXT.JS CLIENT PAGES ---
 class AdminBlogReviewsPage {
-    - selectedReview: ReviewFeedDto
-    - replyInput: string
-    - isSubmittingReply: boolean
-    + submitReviewReply(e: FormEvent): Promise<void>
-    + handleOpenReplyModal(review: ReviewFeedDto): void
-    + handleCloseReplyModal(): void
+    − selectedReview: ReviewFeedDto
+    − replyInput: string
+    − isSubmittingReply: boolean
+    ﹢ submitReviewReply(e: FormEvent): Promise<void>
+    ﹢ handleOpenReplyModal(review: ReviewFeedDto): void
+    ﹢ handleCloseReplyModal(): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    - _gymInfoService: GymInfoService
-    + replyGymReview(id: string, dto: ReplyGymReviewDto, staffAccountId: string): Promise<ReplyGymReviewResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ replyGymReview(id: string, dto: ReplyGymReviewDto, staffAccountId: string): Promise<ReplyGymReviewResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    - _gymInfoRepository: GymInfoRepository
-    - _logger: Logger
-    + replyGymReview(id: string, dto: ReplyGymReviewDto, staffAccountId: string): Promise<ReplyGymReviewResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    − _logger: Logger
+    ﹢ replyGymReview(id: string, dto: ReplyGymReviewDto, staffAccountId: string): Promise<ReplyGymReviewResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findUnique(id: string): Promise<any>
-    + update(id: string, replyComment: string, staffAccountId: string): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findUnique(id: string): Promise<any>
+    ﹢ update(id: string, replyComment: string, staffAccountId: string): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class ReplyGymReviewDto <<DTO>> {
-    + replyComment: string
-    + validate(): boolean
+    ﹢ replyComment: string
+    ﹢ validate(): boolean
 }
 
 class ReplyGymReviewResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: ReplyGymReviewDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: ReplyGymReviewDataDto
 }
 
 class ReplyGymReviewDataDto <<DTO>> {
-    + id: string
-    + replyComment: string
-    + repliedByAccountId: string
-    + repliedByName: string
-    + status: string
-    + updatedAt: string
+    ﹢ id: string
+    ﹢ replyComment: string
+    ﹢ repliedByAccountId: string
+    ﹢ repliedByName: string
+    ﹢ status: string
+    ﹢ updatedAt: string
 }
 
 ' --- RELATIONSHIPS ---
-AdminBlogReviewsPage ..> GymInfoController
-GymInfoController --> GymInfoService
-GymInfoService --> GymInfoRepository
+AdminBlogReviewsPage ..> GymInfoController : invokes POST /api/gym-info/reviews/staff/:id/reply
+GymInfoController --> GymInfoService : delegates
+GymInfoService --> GymInfoRepository : updates data
 
-GymInfoController ..> ReplyGymReviewDto
-GymInfoController ..> ReplyGymReviewResponseDto
-GymInfoService ..> ReplyGymReviewDto
-GymInfoService ..> ReplyGymReviewResponseDto
+GymInfoController ..> ReplyGymReviewDto : validates
+GymInfoController ..> ReplyGymReviewResponseDto : returns
+GymInfoService ..> ReplyGymReviewDto : receives
+GymInfoService ..> ReplyGymReviewResponseDto : returns
 
 ReplyGymReviewResponseDto *-- ReplyGymReviewDataDto
 

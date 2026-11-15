@@ -3,66 +3,39 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 70
-skinparam ranksep 70
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
-' --- CONTROLLER ---
+' --- CONTROLLERS ---
 class BlogsController <<Controller>> {
     −_blogsService: BlogsService
-    ﹢deleteBlog(id: string, user: JwtPayload): Promise<{message: string}>
-    ﹢getBlogDetailById(id: string): Promise<object>
-    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: JwtPayload): Promise<object>
-    ﹢createBlog(user: JwtPayload, dto: CreateBlogDto): Promise<object>
-    ﹢getBlogList(query: BlogQueryDto): Promise<object>
+    ﹢deleteBlog(id: string, user: object): Promise<DeleteBlogResponseDto>
 }
 
-' --- SERVICE ---
+' --- SERVICES ---
 class BlogsService <<Service>> {
-    −_prisma: PrismaService
+    −_blogRepository: BlogRepository
     −_cloudinaryService: CloudinaryService
     −_logger: Logger
-    ﹢deleteBlog(id: string, currentUser: object): Promise<{message: string}>
-    ﹢getBlogDetailById(id: string): Promise<object>
-    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: object): Promise<object>
-    ﹢createBlog(dto: CreateBlogDto, user: object): Promise<object>
-    ﹢getBlogList(query: BlogQueryDto): Promise<object>
+    ﹢deleteBlog(id: string, currentUser: object): Promise<DeleteBlogResponseDto>
 }
 
-' --- PRISMA ENTITY / MODEL ---
-class Blog <<Entity>> {
-    ﹢id: UUID
-    ﹢title: string
-    ﹢slug: string
-    ﹢category: string
-    ﹢summary: string?
-    ﹢content: string
-    ﹢thumbnailUrl: string?
-    ﹢authorId: UUID
-    ﹢status: blog_status_enum
-    ﹢isDeleted: boolean
-    ﹢deletedAt: DateTime?
-    ﹢deletedBy: UUID?
-    ﹢createdAt: DateTime
-    ﹢updatedAt: DateTime
+' --- REPOSITORIES ---
+class BlogRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findById(id: string): Promise<object | null>
+    ﹢update(id: string, data: object): Promise<object>
+    ﹢softDelete(id: string, deletedBy: string): Promise<object>
 }
 
-class Account <<Entity>> {
-    ﹢id: UUID
-    ﹢email: string
-    ﹢phone: string?
-    ﹢avatarUrl: string?
-    ﹢status: account_status_enum
+' --- DTOs (Data Transfer Objects) ---
+class DeleteBlogResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
 }
 
 ' --- ENUMS ---
-enum blog_status_enum <<enumeration>> {
-    DRAFT
-    PENDING_REVIEW
-    PUBLISHED
-    ARCHIVED
-}
-
 enum Role <<enumeration>> {
     STAFF
     MANAGER
@@ -72,11 +45,11 @@ enum Role <<enumeration>> {
 }
 
 ' --- RELATIONSHIPS ---
-BlogsController --> BlogsService : delegates deleteBlog()
-BlogsService ..> Blog : queries and mutates soft-delete / ARCHIVED
+BlogsController --> BlogsService : delegates
+BlogsService --> BlogRepository : queries data
+
+BlogsController ..> DeleteBlogResponseDto
+BlogsService ..> DeleteBlogResponseDto
 BlogsService ..> Role : verifies caller authorization
-Blog --> blog_status_enum : status
-Blog --> Account : author (authorId)
-Blog --> Account : deleter (deletedBy)
 
 @enduml

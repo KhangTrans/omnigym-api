@@ -1,93 +1,63 @@
-@startuml
-!theme plain
-autonumber
-skinparam responseMessageBelowArrow true
-skinparam BoxPadding 10
-skinparam ParticipantPadding 10
+@startuml uc_52_5_sequence
+title UC-52.5: View Trainer Reviews Detail (Staff, Manager, Admin)
 
-actor "Staff / Manager" as Staff
-box "Frontend (Next.js)" #F9F9F9
-    participant "Trainer Reviews Tab\n(BlogReviewManagement)" as UI
-    participant "TrainerReviewDetailModal" as Modal
-    participant "API Proxy Route\n(/api/gym-info/reviews/staff/trainers/:id)" as Proxy
-end box
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-box "Backend (NestJS)" #F4F6F9
-    participant "GymInfoController" as Controller
-    participant "GymInfoService" as Service
-    participant "PrismaService / Repo" as Repo
-end box
+actor "Staff" as User
+participant "AdminBlogReviewsPage" as Boundary
+participant "GymInfoController" as Controller
+participant "GymInfoService" as Service
+participant ":GymInfoRepository" as Repo
+database "Database" as DB
 
-database "PostgreSQL DB" as DB
+User -> Boundary : 1. Click "View Details"\n(reviewId)
+activate User
+activate Boundary
 
-Staff -> UI : 1. Click "Details" button on review row
-activate UI
-
-UI -> Modal : 2. Open modal (set loading = true)
-activate Modal
-
-UI -> Proxy : 3. GET /api/gym-info/reviews/staff/trainers/:id (Bearer token)
-activate Proxy
-
-Proxy -> Controller : 4. Forward GET /reviews/staff/trainers/:id\n[JwtAuthGuard, RolesGuard(STAFF, MANAGER, ADMIN)]
+Boundary -> Controller : 2. GET /api/gym-info/reviews/staff/trainers/:id\n(reviewId)
 activate Controller
 
-Controller -> Service : 5. getStaffTrainerReviewDetail(id, staffAccountId)
+Controller -> Service : 3. getStaffTrainerReviewDetail(id, staffAccountId)
 activate Service
 
-Service -> Repo : 6. account.findUnique({ where: { id: staffAccountId } })
+Service -> Repo : 4. findTrainerReviewDetail(id)
 activate Repo
-Repo -> DB : 7. SELECT status FROM accounts WHERE acc_id = staffAccountId
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo : 8. Return staff account status
+DB --> Repo : 6. Return Result
 deactivate DB
-Repo --> Service : 9. Account record
+Repo --> Service : 7. Return Review Detail Entity
+deactivate Repo
 
-alt Staff Account Inactive or Not Found [EX-02]
-    Service --> Controller : 10. Throw ForbiddenException (403)
-    Controller --> Proxy : 11. 403 Forbidden
-    Proxy --> UI : 12. 403 Forbidden
-    UI --> Modal : 13. Close modal & show error toast
+alt Valid Review Record
+    Service -> Repo : 8. findRollingReviews(trainerId, oneYearAgo)
+    activate Repo
+    Repo -> DB : 9. Execute SELECT Query
+    activate DB
+    DB --> Repo : 10. Return Result
+    deactivate DB
+    Repo --> Service : 11. Return Rolling Reviews
+    deactivate Repo
+
+    Service -> Service : 12. computeRollingQualityScore(trainerId)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 13. Return StaffTrainerReviewDetailResponseDto
+    Controller --> Boundary : 14. Return 200 OK (StaffTrainerReviewDetailResponseDto)
+    Boundary --> User : 15. Open Modal & Display Review Details
+
+else Review Not Found
+    Service --> Controller : 7.1. Throw NotFoundException
+    Controller --> Boundary : 7.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    Boundary --> User : 7.1.2. Display Error Toast Notification
 end
 
-Service -> Repo : 14. trainerReview.findUnique({ where: { trev_id: id }, include: { trainer, customer, packages } })
-activate Repo
-Repo -> DB : 15. SELECT * FROM trainer_reviews JOIN trainers, customers, accounts WHERE trev_id = id
-activate DB
-DB --> Repo : 16. Return review record or null
-deactivate DB
-Repo --> Service : 17. Review data
-
-alt Review Not Found [EX-03]
-    Service --> Controller : 18. Throw NotFoundException (404)
-    Controller --> Proxy : 19. 404 Not Found
-    Proxy --> UI : 20. 404 Not Found
-    UI --> Modal : 21. Close modal & show error toast
-end
-
-Service -> Repo : 22. trainerReview.findMany({ where: { trainerId, createdAt >= now - 12m } })
-activate Repo
-Repo -> DB : 23. SELECT rating FROM trainer_reviews WHERE trn_id = trainerId AND created_at >= now - 12m
-activate DB
-DB --> Repo : 24. Return rolling 12-month ratings (BR-056)
-deactivate DB
-Repo --> Service : 25. Ratings array
-
-Service -> Service : 26. Calculate rolling 12-month Quality Score (BR-056)
-Service -> Service : 27. Format StaffTrainerReviewDetailResponseDto (BR-054, BR-057)
-
-Service --> Controller : 28. Return StaffTrainerReviewDetailResponseDto
 deactivate Service
-
-Controller --> Proxy : 29. 200 OK (data JSON)
 deactivate Controller
-
-Proxy --> UI : 30. 200 OK (data JSON)
-deactivate Proxy
-
-UI -> Modal : 31. Populate review detail data (set loading = false)
-Modal --> Staff : 32. Display full-text review, member info, trainer quality score & reply status
-deactivate Modal
-deactivate UI
+deactivate Boundary
+deactivate User
 
 @enduml

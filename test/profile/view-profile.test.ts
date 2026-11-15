@@ -129,7 +129,7 @@ describe('UC-16.2: View Profile (AuthService)', () => {
 
     const result = await service.getProfile('user-uuid-1');
 
-    expect(result.message).toBe('Lấy thông tin hồ sơ cá nhân thành công.');
+    expect(result.message).toBe('Profile retrieved successfully.');
     expect(result.profile.email).toBe('khang@omnigym.com');
     expect(result.profile.role).toBe(Role.CUSTOMER);
     expect((result.profile as any).customerCode).toBe('CUS-000001');
@@ -189,7 +189,7 @@ describe('UC-16.2: View Profile (AuthService)', () => {
     prisma.account.findUnique.mockResolvedValue(null);
 
     await expect(service.getProfile('non-existent-uuid')).rejects.toThrow(
-      new NotFoundException('Không tìm thấy tài khoản người dùng.'),
+      new NotFoundException('User account not found.'),
     );
   });
 

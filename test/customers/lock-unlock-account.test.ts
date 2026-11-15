@@ -84,7 +84,7 @@ describe('UC-60.2: Lock/Unlock Account (CustomersService)', () => {
     expect(redisService.del).toHaveBeenCalledWith('auth:refresh_token:cus-uuid-001');
     expect(result.statusCode).toBe(200);
     expect(result.data.status).toBe(account_status_enum.LOCKED);
-    expect(result.message).toContain('Khóa tài khoản khách hàng thành công');
+    expect(result.message).toContain('Customer account Khóa successfully.');
   });
 
   it('[CUS_UC60.2_UTCID02] should unlock locked customer account and clear lock reason (BR-76, BR-82)', async () => {
@@ -114,7 +114,7 @@ describe('UC-60.2: Lock/Unlock Account (CustomersService)', () => {
     );
     expect(result.statusCode).toBe(200);
     expect(result.data.status).toBe(account_status_enum.ACTIVE);
-    expect(result.message).toContain('Mở khóa tài khoản khách hàng thành công');
+    expect(result.message).toContain('Customer account Mở khóa successfully.');
   });
 
   it('[CUS_UC60.2_UTCID03] should throw BadRequestException when admin attempts to lock their own account (EX-02 Self-Lock)', async () => {

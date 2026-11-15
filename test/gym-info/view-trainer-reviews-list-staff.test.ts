@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { GymInfoService } from '../../src/gym-info/gym-info.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import {
@@ -131,6 +132,7 @@ describe('UC-52.4: View Trainer Reviews List (GymInfoService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GymInfoService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();

@@ -3,38 +3,38 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 70
-skinparam ranksep 70
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
 
-' --- CONTROLLER ---
+' --- CONTROLLERS ---
 class BlogsController <<Controller>> {
     −_blogsService: BlogsService
-    ﹢getBlogDetailById(id: string): Promise<object>
-    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: JwtPayload): Promise<object>
-    ﹢createBlog(user: JwtPayload, dto: CreateBlogDto): Promise<object>
-    ﹢getBlogList(query: BlogQueryDto): Promise<object>
-    ﹢uploadThumbnail(dto: UploadBlogThumbnailDto): Promise<{url: string}>
+    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: object): Promise<BlogResponseDto>
 }
 
-' --- SERVICE ---
+' --- SERVICES ---
 class BlogsService <<Service>> {
-    −_prisma: PrismaService
+    −_blogRepository: BlogRepository
     −_cloudinaryService: CloudinaryService
     −_logger: Logger
-    ﹢getBlogDetailById(id: string): Promise<object>
-    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: object): Promise<object>
-    ﹢createBlog(dto: CreateBlogDto, user: object): Promise<object>
-    ﹢getBlogList(query: BlogQueryDto): Promise<object>
+    ﹢updateBlog(id: string, dto: UpdateBlogDto, user: object): Promise<BlogResponseDto>
     ﹢determineBlogStatus(requestedStatus: blog_status_enum, user: object): blog_status_enum
     ﹢generateUniqueSlug(title: string, excludeBlogId?: string): Promise<string>
     −isSlugTaken(slug: string, excludeBlogId?: string): Promise<boolean>
     ﹢slugify(text: string): string
     ﹢sanitizeContent(raw: string): string
-    ﹢uploadThumbnail(fileData: string): Promise<{url: string}>
 }
 
-' --- DTOs ---
+' --- REPOSITORIES ---
+class BlogRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findById(id: string): Promise<BlogResponseDto | null>
+    ﹢findBySlug(slug: string): Promise<BlogResponseDto | null>
+    ﹢update(id: string, data: object): Promise<BlogResponseDto>
+}
+
+' --- DTOs (Data Transfer Objects) ---
 class CreateBlogDto <<DTO>> {
     ﹢title: string
     ﹢category: string
@@ -53,22 +53,19 @@ class UpdateBlogDto <<DTO>> {
     ﹢status?: blog_status_enum
 }
 
-' --- PRISMA ENTITY / MODEL ---
-class Blog <<Entity>> {
-    ﹢id: UUID
+class BlogResponseDto <<DTO>> {
+    ﹢id: string
     ﹢title: string
     ﹢slug: string
     ﹢category: string
-    ﹢summary: string?
+    ﹢summary?: string
     ﹢content: string
-    ﹢thumbnailUrl: string?
-    ﹢authorId: UUID
+    ﹢thumbnailUrl?: string
     ﹢status: blog_status_enum
-    ﹢isDeleted: boolean
-    ﹢deletedAt: DateTime?
-    ﹢deletedBy: UUID?
-    ﹢createdAt: DateTime
-    ﹢updatedAt: DateTime
+    ﹢authorId: string
+    ﹢authorName?: string
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
 }
 
 ' --- ENUMS ---
@@ -88,12 +85,16 @@ enum BlogCategory <<enumeration>> {
 
 ' --- RELATIONSHIPS ---
 BlogsController --> BlogsService : delegates
-BlogsController ..> UpdateBlogDto : consumes
-BlogsService ..> UpdateBlogDto : validates and processes
-BlogsService ..> Blog : queries and persists
-UpdateBlogDto --|> CreateBlogDto : PartialType inheritance
+BlogsService --> BlogRepository : queries data
 
+BlogsController ..> UpdateBlogDto
+BlogsController ..> BlogResponseDto
+BlogsService ..> UpdateBlogDto
+BlogsService ..> BlogResponseDto
+BlogRepository ..> BlogResponseDto
+
+UpdateBlogDto --|> CreateBlogDto : inherits
 UpdateBlogDto --> blog_status_enum : status
-Blog --> blog_status_enum : status
+BlogResponseDto --> blog_status_enum : status
 
 @enduml

@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -95,6 +96,7 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: cloudinaryService },
         { provide: MailService, useValue: mailService },
@@ -130,7 +132,7 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     });
 
     await expect(service.registerTrainer(validDto)).rejects.toThrow(
-      new ConflictException('Địa chỉ email này đã được đăng ký trong hệ thống. Vui lòng sử dụng email khác.'),
+      new ConflictException('This email address is already registered in the system. Please use a different email.'),
     );
   });
 
@@ -141,7 +143,7 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
       .mockResolvedValueOnce({ id: 'other-id', phone: validDto.phone }); // phone taken
 
     await expect(service.registerTrainer(validDto)).rejects.toThrow(
-      new ConflictException('Số điện thoại này đã được sử dụng trong hệ thống. Vui lòng sử dụng số điện thoại khác.'),
+      new ConflictException('This phone number is already registered in the system. Please use a different phone number.'),
     );
   });
 
@@ -154,7 +156,7 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
 
     await expect(service.registerTrainer(invalidDto)).rejects.toThrow(
       new BadRequestException(
-        'BR-013: Ứng viên Huấn luyện viên bắt buộc phải tải lên ít nhất một chứng chỉ thể hình hợp lệ.',
+        'Trainer candidates must upload at least one valid fitness certificate.',
       ),
     );
   });
@@ -167,7 +169,7 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     });
 
     await expect(service.registerTrainer(validDto)).rejects.toThrow(
-      new BadRequestException('Mã OTP xác thực email không hợp lệ hoặc đã hết hạn.'),
+      new BadRequestException('Email verification OTP is invalid or has expired.'),
     );
   });
 });

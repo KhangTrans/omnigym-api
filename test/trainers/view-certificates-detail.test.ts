@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -54,6 +55,7 @@ describe('UC-44.2: View Certificates Detail (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: {} },
         { provide: MailService, useValue: {} },
@@ -109,7 +111,7 @@ describe('UC-44.2: View Certificates Detail (TrainersService)', () => {
     await expect(
       service.getCertificateDetail('unauthorized-trainer-uuid', 'cert-uuid-1'),
     ).rejects.toThrow(
-      new ForbiddenException('Bạn không có quyền truy cập thông tin chứng chỉ này (EX-02).'),
+      new ForbiddenException('You do not have permission to access this certificate.'),
     );
   });
 
@@ -120,7 +122,7 @@ describe('UC-44.2: View Certificates Detail (TrainersService)', () => {
     await expect(
       service.getCertificateDetail('trainer-uuid-1', 'non-existent-cert-uuid'),
     ).rejects.toThrow(
-      new NotFoundException('Không tìm thấy chứng chỉ yêu cầu (EX-01).'),
+      new NotFoundException('Requested certificate not found.'),
     );
   });
 });

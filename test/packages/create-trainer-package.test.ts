@@ -102,7 +102,7 @@ describe('UC-49.3: Create Trainer Package (Admin)', () => {
       service.createTrainerPackage(validPtDto, 'admin-uuid-1'),
     ).rejects.toThrow(
       new BadRequestException(
-        `Tên gói tập huấn luyện viên '${validPtDto.name}' đã tồn tại trong hệ thống. Vui lòng chọn tên khác (EX-01: Duplicate Package Name).`,
+        `Trainer package name '${validPtDto.name}' already exists in the system. Please choose another name.`,
       ),
     );
   });
@@ -113,7 +113,7 @@ describe('UC-49.3: Create Trainer Package (Admin)', () => {
       service.createTrainerPackage({ ...validPtDto, totalSessions: 0 }),
     ).rejects.toThrow(
       new BadRequestException(
-        'Gói tập Huấn luyện viên cá nhân bắt buộc phải có số lượng buổi tập lớn hơn hoặc bằng 1 (EX-02: Invalid Session Count).',
+        'Personal training packages must have at least 1 training session.',
       ),
     );
   });

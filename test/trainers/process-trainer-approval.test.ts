@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -68,6 +69,7 @@ describe('UC-55.1: Process Trainer Profile (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: {} },
         { provide: MailService, useValue: mailService },
@@ -122,7 +124,7 @@ describe('UC-55.1: Process Trainer Profile (TrainersService)', () => {
     await expect(
       service.processTrainerApproval('trainer-uuid-1', { status: 'REJECTED', reason: '   ' }),
     ).rejects.toThrow(
-      new BadRequestException('Vui lòng cung cấp lý do từ chối hồ sơ huấn luyện viên (EX-03).'),
+      new BadRequestException('Please provide a rejection reason for the trainer profile.'),
     );
   });
 
@@ -137,7 +139,7 @@ describe('UC-55.1: Process Trainer Profile (TrainersService)', () => {
       service.processTrainerApproval('trainer-uuid-1', { status: 'APPROVED' }),
     ).rejects.toThrow(
       new BadRequestException(
-        'Hồ sơ huấn luyện viên bắt buộc phải có ít nhất một chứng chỉ thể hình hợp lệ để được phê duyệt (BR-013).',
+        'Trainer profile must include at least one valid fitness certificate for approval.',
       ),
     );
   });
@@ -153,7 +155,7 @@ describe('UC-55.1: Process Trainer Profile (TrainersService)', () => {
       service.processTrainerApproval('trainer-uuid-1', { status: 'APPROVED' }),
     ).rejects.toThrow(
       new BadRequestException(
-        'Hồ sơ huấn luyện viên đã được xử lý trước đó với trạng thái: APPROVED (EX-02).',
+        'Trainer profile has already been processed with status: APPROVED.',
       ),
     );
   });
@@ -166,7 +168,7 @@ describe('UC-55.1: Process Trainer Profile (TrainersService)', () => {
       service.processTrainerApproval('non-existent-trainer', { status: 'APPROVED' }),
     ).rejects.toThrow(
       new NotFoundException(
-        'Không tìm thấy thông tin hồ sơ huấn luyện viên trong hệ thống (EX-01).',
+        'Trainer profile information not found in the system.',
       ),
     );
   });

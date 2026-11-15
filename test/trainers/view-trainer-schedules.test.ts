@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from '../../src/trainers/trainers.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { CloudinaryService } from '../../src/cloudinary/cloudinary.service';
 import { MailService } from '../../src/mail/mail.service';
@@ -76,6 +77,7 @@ describe('UC-55.5: View Trainer Schedules (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: { uploadImage: jest.fn() } },
         { provide: MailService, useValue: { sendTrainerApprovalMail: jest.fn() } },
@@ -137,7 +139,7 @@ describe('UC-55.5: View Trainer Schedules (TrainersService)', () => {
     };
 
     await expect(service.getTrainerSchedules(query)).rejects.toThrow(
-      new BadRequestException('Ngày bắt đầu không được lớn hơn ngày kết thúc.'),
+      new BadRequestException('Start date cannot be after end date..'),
     );
   });
 
@@ -148,7 +150,7 @@ describe('UC-55.5: View Trainer Schedules (TrainersService)', () => {
     };
 
     await expect(service.getTrainerSchedules(query)).rejects.toThrow(
-      new BadRequestException('Khoảng thời gian tra cứu không được vượt quá 90 ngày.'),
+      new BadRequestException('Lookup time range cannot exceed 90 days.'),
     );
   });
 
@@ -162,7 +164,7 @@ describe('UC-55.5: View Trainer Schedules (TrainersService)', () => {
     };
 
     await expect(service.getTrainerSchedules(query)).rejects.toThrow(
-      new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.'),
+      new NotFoundException('Trainer information not found.'),
     );
   });
 });

@@ -45,7 +45,7 @@ Repo -> DB : 8. Execute SELECT Query
 activate DB
 DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 10. Return Trainer Entity / Null
+Repo --> Service : 10. Return Trainer Entity
 deactivate Repo
 
 Service -> Repo : 11. findUniqueReview(id)
@@ -54,7 +54,7 @@ Repo -> DB : 12. Execute SELECT Query
 activate DB
 DB --> Repo : 13. Return Result
 deactivate DB
-Repo --> Service : 14. Return Review Entity / Null
+Repo --> Service : 14. Return Review Entity
 deactivate Repo
 
 alt Review Exists, Owned & Unreplied
@@ -68,46 +68,28 @@ alt Review Exists, Owned & Unreplied
     deactivate Repo
 
     Service --> Controller : 19. Return ReplyTrainerReviewResponseDto
-    deactivate Service
     Controller --> Boundary : 20. Return 200 OK (ReplyTrainerReviewResponseDto)
-    deactivate Controller
-
     Boundary --> User : 21. Close Modal, Update Row Status\n& Display Success Toast
-    deactivate Boundary
-    deactivate User
 
 else Review Already Replied
     Service --> Controller : 14.1. Throw BadRequestException
-    activate Service
-    deactivate Service
-    activate Controller
     Controller --> Boundary : 14.1.1. Return 400 Bad Request
-    deactivate Controller
-    activate Boundary
     Boundary --> User : 14.1.2. Display Error Toast Notification
-    deactivate Boundary
 
 else Review Not Owned (Different Trainer)
     Service --> Controller : 14.2. Throw ForbiddenException
-    activate Service
-    deactivate Service
-    activate Controller
     Controller --> Boundary : 14.2.1. Return 403 Forbidden
-    deactivate Controller
-    activate Boundary
     Boundary --> User : 14.2.2. Display Error Toast Notification
-    deactivate Boundary
 
 else Review Not Found
     Service --> Controller : 14.3. Throw NotFoundException
-    activate Service
-    deactivate Service
-    activate Controller
     Controller --> Boundary : 14.3.1. Propagate to NestJS Filter -> Return 404 Not Found
-    deactivate Controller
-    activate Boundary
     Boundary --> User : 14.3.2. Display Error Toast Notification
-    deactivate Boundary
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml

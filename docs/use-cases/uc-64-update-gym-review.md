@@ -1,22 +1,58 @@
-# USE CASE SPECIFICATION: UC-64 UPDATE GYM REVIEW
-
-| Field | Content |
-|---|---|
-| **ID and Name:** | UC-64: Update Gym Review |
-| **Created By:** | Trần Nhật Khang |
-| **Date Created:** | 2026-11-05 |
-| **Primary Actor:** | Customer |
-| **Secondary Actors:** | None |
-| **Description:** | Allows authenticated Customers to modify the star rating and qualitative feedback of their previously submitted gym review regarding gym facilities, hygiene, cleanliness, and services. The system enforces business rules including edit frequency limit (max 2 times while service package is active), active package validity, automated profanity screening, audit trail logging with IP address, and dynamic recalculation of the gym's overall average rating. |
-| **Trigger:** | Customer clicks the "Edit Your Review" button on the gym information page or their own review card. |
-| **Preconditions:** | 1. Customer is authenticated with an active session in the system (`CUSTOMER` role).<br>2. Customer has previously submitted a gym review recorded in `gym_reviews`.<br>3. Customer possesses at least one gym package with status `ACTIVE` and `end_date >= current_date`.<br>4. The review has not exceeded the maximum 2 edits limit for the current package cycle (`edit_count < 2`). |
-| **Postconditions:** | 1. The existing record in `gym_reviews` is updated with the new star rating, sanitized comment, incremented `edit_count`, associated `cpkg_id`, and `updated_at` timestamp.<br>2. The overall average rating score and star distribution for the gym facility are recalculated automatically.<br>3. An immutable audit trail entry is logged with actor identifier and client IP address.<br>4. The updated review is displayed publicly with an `(Edited)` badge. |
-| **Normal Flow:** | 1. **Customer** navigates to the gym information reviews tab (`/gym-info`) and clicks "Edit Your Review" on their review card (EX-01, EX-02).<br>2. **System** displays the review edit modal (`ReviewModal`) pre-populated with current star rating and feedback comment.<br>3. **Customer** adjusts star rating (1 to 5 stars), updates qualitative feedback, and clicks "Save Changes" (AF-1).<br>4. **System** validates incoming payload against `UpdateGymReviewDto` constraints (EX-03).<br>5. **System** verifies that the review belongs to the authenticated customer (EX-04).<br>6. **System** verifies customer account status is `ACTIVE` (EX-05).<br>7. **System** verifies customer has at least one active gym package remaining (`status = 'ACTIVE'` and `end_date >= today`) (EX-06).<br>8. **System** verifies edit limit: confirms `edit_count < 2` for current package cycle or resets counter for renewed package cycle (EX-07).<br>9. **System** screens comment content through an automated profanity and hate speech filter (EX-08).<br>10. **System** persists updated review into `gym_reviews` table with `edit_count` and `updated_at`.<br>11. **System** logs mutation in Audit Trail with actor ID and client IP.<br>12. **System** recalculates gym average rating score and star distribution.<br>13. **System** returns HTTP 200 OK with updated review payload, closes modal, and refreshes public review list. |
-| **Alternative Flows:** | - **AF-1. Cancel Review Edit:**<br>Customer clicks "Cancel" or the close button on the review modal. System discards all unsaved modifications, retains original review data, and closes the modal without persisting any changes. |
-| **Exceptions:** | - **EX-01. Review Record Not Found:**<br>The requested review identifier does not exist or has been deleted. System terminates processing and returns HTTP 404 Not Found.<br>- **EX-02. Edit Limit Already Reached:**<br>The review has already been edited 2 times in the active package cycle (`edit_count >= 2`). System disables the edit button or returns HTTP 400 Bad Request with message indicating maximum edits reached.<br>- **EX-03. Validation Failed:**<br>The rating value is missing or outside the 1 to 5 stars range, or comment exceeds 1000 characters. System aborts processing and returns HTTP 400 Bad Request.<br>- **EX-04. Unauthorized Ownership Access:**<br>Customer attempts to edit a review belonging to another member (`cus_id != customerId`). System terminates request and returns HTTP 403 Forbidden.<br>- **EX-05. Customer Account Suspended:**<br>Customer account is locked or deactivated (`status != 'ACTIVE'`). System denies request and returns HTTP 403 Forbidden.<br>- **EX-06. No Active Package:**<br>All packages owned by customer have expired (`status = 'EXPIRED'` or `end_date < today`). System rejects request and returns HTTP 400 Bad Request informing customer that reviews can only be edited while a package is actively valid.<br>- **EX-07. Edit Limit Reached:**<br>The review has reached the maximum 2 edits threshold in the current package cycle. System rejects request and returns HTTP 400 Bad Request.<br>- **EX-08. Inappropriate Content Detected:**<br>The modified feedback comment contains vulgarity, restricted keywords, or offensive language. System rejects submission and returns HTTP 400 Bad Request. |
-| **Priority:** | High |
-| **Frequency of Use:** | Medium |
-| **Business Rules:** | | **Business Rules:** | BR-054, BR-055, BR-072, BR-087 |
-| |
-| **Other Information:** | - Security: The review update endpoint `PUT /api/gym-info/reviews/:id` is protected by `JwtAuthGuard` and `RolesGuard` restricting access to authorized role `CUSTOMER`.<br>- Authorization: Primary operational access is assigned exclusively to Customer, with ownership verified against `cus_id`.<br>- Audit Trail: System mutation logs immutable record with actor ID and client IP.<br>- Data Integrity: Each customer review maps directly to `cus_id` referencing the `customers` table with cascade delete handling.<br>- Notification: None. |
-| **Assumptions:** | 1. Customer accesses the gym review interface via an authenticated web browser session.<br>2. The gym operates under a single standalone facility model without branch partitioning. |
+ID and Name:
+UC-64 Update Gym Review
+Created By:
+Trần Nhật Khang
+Date Created:
+2026-11-04
+Primary Actor:
+Customer
+Secondary Actors:
+None
+Description:
+Allows an authenticated Customer to modify their existing facility review for OmniGym. The customer can update their 1–5 star rating and comment text. The system enforces an edit quota of maximum 2 revisions per active membership package cycle, screens for profanity, increments the revision counter, recalculates facility rating metrics, and logs the change in the audit trail.
+Trigger:
+Customer clicks the "Edit Your Review" button on the gym information and reviews screen (/gym-info).
+Preconditions:
+1. Customer has an active authenticated session in the system with the Customer role.
+2. Customer has an existing gym review record in the database.
+3. Customer has an active membership package cycle.
+4. The review has been edited fewer than 2 times in the current package cycle (edit_count < 2).
+Postconditions:
+1. Updated rating, comment, incremented edit_count, and updated_at timestamp are saved to the review record.
+2. Facility overall rating score and star distribution are recalculated.
+3. The review displays an "(Edited)" badge on the public gym review feed.
+4. An audit log entry is written for administrative accountability.
+Normal Flow:
+1. Customer navigates to the gym information and reviews screen (/gym-info).
+2. System displays gym facility overview, photos, overall score, and the customer's published review card with action buttons.
+3. Customer clicks the "Edit Your Review" button on their review card.
+4. System opens the "Edit Gym Review" modal pre-populated with current star rating and comment text, displaying remaining edit attempts and character counter.(AF-01)
+5. Customer modifies the star rating (1–5 stars) and edits the feedback comment in the textarea.
+6. Customer clicks the "Update Review" button.
+7. System validates star rating (1–5), verifies comment length (max 500 characters), screens for profanity, verifies ownership, confirms active membership package, and ensures edit count is under 2.
+8. System updates the review record with new values, increments edit_count, recalculates gym overall metrics, closes the modal, displays a success toast notification, and refreshes the review display with an "(Edited)" badge.
+Alternative Flows:
+- AF-01. Cancel Review Update:
+Customer decides not to save changes and clicks the "Cancel" button or the "X" close icon. System closes the modal and discards modifications.
+Exceptions:
+- EX-01. Review Not Found (Step 3):
+The gym review record does not exist or does not belong to the Customer. System terminates the request and displays an error message.
+- EX-02. Edit Limit Exceeded (Step 3):
+The review has already been edited 2 times in the current package cycle. System disables the edit button and displays an error notification stating the edit quota has been reached.
+- EX-03. Package Expired (Step 7):
+The customer's membership package has expired. System rejects the modification and displays an error notification.
+- EX-04. Profanity Detected (Step 7):
+The revised comment text contains prohibited language. System rejects the submission and displays a moderation error alert.
+- EX-05. Invalid Rating Value (Step 7):
+The star rating is missing or out of bounds (not 1–5). System displays a validation error message.
+Priority:
+Medium
+Frequency of Use:
+Low (Occasional revisions)
+Business Rules:
+BR-054, BR-057
+Other Information:
+- Audit Trail: Immutable logging of previous rating and revision count.
+- Quota: Counter resets to 1 upon membership package renewal.
+Assumptions:
+Customer has an active membership package and an existing gym review.

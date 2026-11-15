@@ -1,5 +1,5 @@
 @startuml uc_52_3_sequence
-title UC-52.3: Reply Gym Reviews (Staff)
+title UC-52.3: Reply Gym Reviews (Staff, Manager, Admin)
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
@@ -45,7 +45,7 @@ Repo -> DB : 8. Execute SELECT Query
 activate DB
 DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 10. Return Review Entity / Null
+Repo --> Service : 10. Return Review Entity
 deactivate Repo
 
 alt Review Record Exists
@@ -59,23 +59,18 @@ alt Review Record Exists
     deactivate Repo
 
     Service --> Controller : 15. Return ReplyGymReviewResponseDto
-    deactivate Service
     Controller --> Boundary : 16. Return 200 OK (ReplyGymReviewResponseDto)
-    deactivate Controller
-
     Boundary --> User : 17. Close Modal, Update Review Status\n& Display Success Toast
-    deactivate Boundary
-    deactivate User
 
 else Review Record Not Found
     Service --> Controller : 10.1. Throw NotFoundException (Uncaught)
-    deactivate Service
     Controller --> Boundary : 10.1.1. Propagate to NestJS Filter -> Return 404 Not Found
-    deactivate Controller
-
     Boundary --> User : 10.1.2. Display Error Toast Notification
-    deactivate Boundary
-    deactivate User
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml

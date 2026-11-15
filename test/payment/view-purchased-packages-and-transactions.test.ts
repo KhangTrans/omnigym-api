@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PaymentService } from '../../src/payment/payment.service';
+import { NotificationsService } from '../../src/notifications/notifications.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
@@ -47,6 +48,7 @@ describe('UC-20: View Purchased Packages & Transactions (PaymentService)', () =>
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyPaymentSuccess: jest.fn().mockResolvedValue({}) } },
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: mockConfigService },
       ],
@@ -80,7 +82,7 @@ describe('UC-20: View Purchased Packages & Transactions (PaymentService)', () =>
           totalSessions: null,
         },
         trainers: null,
-        workout_sessions: [],
+        workout_sessions: [], refund_requests: [],
         payment_transactions: [
           {
             pay_id: 'pay-1',
@@ -125,7 +127,7 @@ describe('UC-20: View Purchased Packages & Transactions (PaymentService)', () =>
           totalSessions: 20,
         },
         trainers: null,
-        workout_sessions: [],
+        workout_sessions: [], refund_requests: [],
         payment_transactions: [
           {
             amount: 6000000,

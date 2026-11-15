@@ -55,7 +55,11 @@ describe('UC-60.1: View Customer List (CustomersService)', () => {
     prisma = {
       customer: {
         findMany: jest.fn().mockResolvedValue(mockCustomerList),
-        count: jest.fn().mockResolvedValue(2),
+        count: jest.fn().mockImplementation((args) => {
+          if (args?.where?.accounts?.status === account_status_enum.ACTIVE) return Promise.resolve(1);
+          if (args?.where?.accounts?.status === account_status_enum.LOCKED) return Promise.resolve(1);
+          return Promise.resolve(2);
+        }),
       },
       $queryRawUnsafe: jest.fn().mockResolvedValue([
         { acc_id: 'cus-uuid-002', lock_reason: 'Vi phạm quy định check-in' },
@@ -139,7 +143,7 @@ describe('UC-60.1: View Customer List (CustomersService)', () => {
     expect(prisma.customer.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         skip: 0,
-        take: 50,
+        take: 100,
       }),
     );
   });
