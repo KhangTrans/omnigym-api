@@ -3329,28 +3329,14 @@ export class WorkoutPlansService {
     sessionId: string,
     trainerId: string,
   ): Promise<InitiateSessionCompletionResponseDto> {
-    // 1. Resolve trainer profile
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: trainerId },
-      select: { id: true, fullName: true },
-    });
-
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { id: trainerId },
-        select: { id: true, fullName: true },
-      });
-    }
-
-    if (!trainer) {
-      throw new NotFoundException('Trainer profile not found.');
-    }
-
-    // 2. Fetch target workout session
+    // 1. Fetch target workout session
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
         customers: {
+          select: { id: true, fullName: true },
+        },
+        trainers: {
           select: { id: true, fullName: true },
         },
         workout_plans: {
@@ -3366,8 +3352,8 @@ export class WorkoutPlansService {
       throw new NotFoundException('Workout session not found.');
     }
 
-    // 3. Ownership boundary verification
-    if (session.trn_id !== trainer.id) {
+    // 2. Ownership boundary verification
+    if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
         'You are not authorized to verify a workout session assigned to another trainer.',
       );
@@ -3396,7 +3382,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 5. Time window validation: cannot verify before start time, and cannot verify after 48-hour deadline (BR-111)
+    // 5. Time window validation: cannot verify before start time, and cannot verify after 24-hour deadline (BR-111)
     const now = new Date();
     if (now < session.startTime) {
       throw new BadRequestException(
@@ -3410,7 +3396,7 @@ export class WorkoutPlansService {
 
     if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
       throw new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym management for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym management for manual audit.',
       );
     }
 
@@ -3432,7 +3418,7 @@ export class WorkoutPlansService {
     const cachePayload = {
       otp,
       sessionId: session.sess_id,
-      trainerId: trainer.id,
+      trainerId,
       customerId: session.cus_id,
       createdAt: now.getTime(),
     };
@@ -3468,7 +3454,7 @@ export class WorkoutPlansService {
       .create({
         data: {
           cus_id: session.cus_id,
-          trn_id: trainer.id,
+          trn_id: trainerId,
           sender_type: sender_type_enum.TRAINER,
           content: notifMessage,
           isRead: false,
@@ -3481,14 +3467,14 @@ export class WorkoutPlansService {
       });
 
     this.logger.log(
-      `[UC-40.3] Trainer ${trainer.id} initiated completion for session ${session.sess_id} with OTP ${otp}`,
+      `[UC-40.3] Trainer ${trainerId} initiated completion for session ${session.sess_id} with OTP ${otp}`,
     );
 
     // Bắn thông báo và Web Push đến Học viên yêu cầu xác nhận ca tập (UC-40.3)
     try {
       await this.notificationsService.notifySessionCompletionRequested(
         session.cus_id,
-        trainer.fullName,
+        session.trainers?.fullName || 'Huấn luyện viên',
         `${sessionDateFormatted} lúc ${sessionTimeFormatted}`,
         otp,
       );
@@ -3636,7 +3622,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 6. Time window validation: cannot verify before session start time, and cannot exceed 48h limit (BR-111)
+    // 6. Time window validation: cannot verify before session start time, and cannot exceed 24h limit (BR-111)
     const now = new Date();
     if (now < session.startTime) {
       throw new BadRequestException(
@@ -3650,7 +3636,7 @@ export class WorkoutPlansService {
 
     if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
       throw new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym support for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym support for manual audit.',
       );
     }
 

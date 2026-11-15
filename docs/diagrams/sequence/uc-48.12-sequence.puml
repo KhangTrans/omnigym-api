@@ -1,0 +1,108 @@
+@startuml uc_48_12_sequence
+title UC-48.12: Update Customer Body Metrics
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "RecordBodyMetricModal" as Boundary
+participant "TrainersController" as Controller
+participant "RecordCustomerBodyMetricDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Fill InBody Metrics & Click "Lưu chỉ số"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields (height, weight)
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error toast
+end
+
+Boundary -> Controller : 3. POST /api/trainers/me/customers/:customerId/metrics (dto)
+activate Controller
+
+Controller -> DTO : 4. new RecordCustomerBodyMetricDto(data)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. recordCustomerBodyMetric(trainerAccountId, customerId, dto)
+activate Service
+
+Service -> Repo : 8. findAssignedPtPackage(trainerAccountId, customerId)
+activate Repo
+
+Repo -> DB : 9. Execute SELECT Query (customer_packages)
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+
+Repo --> Service : 11. Return Result
+deactivate Repo
+
+alt Trainer Not Assigned to Customer (BR-113 Violation)
+    Service --> Controller : 11.1. Throw ForbiddenException ("You are not assigned to coach this member.")
+    Controller --> Boundary : 11.1.1. Return 403 Forbidden
+    Boundary --> User : 11.1.2. Display Not Assigned Alert
+
+else Authorized Coaching Relationship
+    Service -> Service : 11.2. Validate Measurement Date (targetDate <= today)
+    activate Service
+    deactivate Service
+
+    opt Measurement Date In Future
+        Service --> Controller : 11.2.1. Throw BadRequestException ("Measurement date cannot be in the future.")
+        Controller --> Boundary : 11.2.2. Return 400 Bad Request
+        Boundary --> User : 11.2.3. Display Future Date Error Alert
+    end
+
+    Service -> Service : 11.3. Calculate BMI = weight / (height / 100)^2
+    activate Service
+    deactivate Service
+
+    Service -> Repo : 11.4. upsertBodyMetricTransaction(customerId, targetDate, metricData)
+    activate Repo
+
+    Repo -> DB : 11.5. Execute UPSERT Query (body_metrics)
+    activate DB
+    DB --> Repo : 11.6. Return Result
+    deactivate DB
+
+    alt Execute Success
+        Repo --> Service : 11.7.1. Return Result
+        Service --> Controller : 11.7.2. Return RecordBodyMetricResponseDto
+        Controller --> Boundary : 11.7.3. Return 200 OK (RecordBodyMetricResponseDto)
+        Boundary --> User : 11.7.4. Close Modal, Display Success Toast & Refresh Progress Charts
+
+    else Execute Failed
+        Repo --> Service : 11.8.1. Throw Exception
+        deactivate Repo
+        Service --> Controller : 11.8.2. Throw InternalServerErrorException
+        deactivate Service
+        Controller --> Boundary : 11.8.3. Return 500 Internal Server Error
+        deactivate Controller
+        Boundary --> User : 11.8.4. Display Error Toast Notification
+        deactivate Boundary
+        deactivate User
+    end
+end
+
+@enduml

@@ -3,90 +3,95 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
 hide circle
-
-' --- NEXT.JS CLIENT PAGES ---
-class ClientBodyTrackerPage <<Boundary>> {
-    + metricsData: CustomerBodyMetricsResponse
-    + isLoading: boolean
-    + error: any
-    + mutate(): Promise<void>
-}
 
 ' --- CONTROLLERS ---
 class CustomersController <<Controller>> {
-    - customersService: CustomersService
-    + getMyBodyMetrics(userId: string): Promise<CustomerBodyMetricsResponseDto>
+    −_customersService: CustomersService
+    --
+    ﹢getMyBodyMetrics(userId: string): Promise<CustomerBodyMetricsResponseDto>
 }
 
 ' --- SERVICES ---
 class CustomersService <<Service>> {
-    - prisma: PrismaService
-    - redisService: RedisService
-    + getMyBodyMetrics(userId: string): Promise<CustomerBodyMetricsResponseDto>
+    −_customerRepository: CustomerRepository
+    −_logger: Logger
+    --
+    ﹢getMyBodyMetrics(userId: string): Promise<CustomerBodyMetricsResponseDto>
 }
 
-' --- DATABASE SERVICE ---
-class PrismaService <<Service>> {
-    + customer: any
-    + bodyMetric: any
-    + customer_packages: any
-    + workoutSession: any
+' --- REPOSITORIES ---
+class CustomerRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findBodyMetricsByCustomerId(customerId: string, order: string): Promise<any[]>
+    ﹢findAssignedPtPackage(customerId: string): Promise<any>
+    ﹢findMilestoneReviewsByCustomerId(customerId: string): Promise<any[]>
 }
 
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class CustomerBodyMetricsResponseDto <<DTO>> {
-    + summary: CustomerMetricSummaryDto
-    + history: CustomerMetricHistoryItemDto[]
-    + assignedTrainer: AssignedTrainerInfoDto
+    ﹢summary: CustomerMetricSummaryDto | null
+    ﹢history: CustomerMetricHistoryItemDto[]
+    ﹢assignedTrainer: AssignedTrainerInfoDto | null
 }
 
 class CustomerMetricSummaryDto <<DTO>> {
-    + weight: number
-    + startWeight: number
-    + weightTrend: number
-    + height: number
-    + bmi: number
-    + bmiCategory: string
-    + bodyFat: number
-    + bodyFatTrend: number
-    + muscleMass: number
-    + muscleMassTrend: number
-    + completedSessions: number
-    + totalSessions: number
+    ﹢weight: number
+    ﹢startWeight: number
+    ﹢weightTrend: number
+    ﹢height?: number | null
+    ﹢bmi?: number | null
+    ﹢bmiCategory: string
+    ﹢bodyFat?: number | null
+    ﹢bodyFatTrend?: number | null
+    ﹢muscleMass?: number | null
+    ﹢muscleMassTrend?: number | null
+    ﹢completedSessions: number
+    ﹢totalSessions: number
 }
 
 class CustomerMetricHistoryItemDto <<DTO>> {
-    + id: string
-    + date: string
-    + recordedDate: string
-    + weightKg: number
-    + heightCm: number
-    + bmi: number
-    + bodyFatPercentage: number
-    + muscleMassKg: number
+    ﹢id: string
+    ﹢date: string
+    ﹢recordedDate: string
+    ﹢weightKg: number
+    ﹢heightCm?: number | null
+    ﹢bmi?: number | null
+    ﹢bodyFatPercentage?: number | null
+    ﹢muscleMassKg?: number | null
+    ﹢coachFeedback?: CoachMilestoneFeedbackDto | null
+}
+
+class CoachMilestoneFeedbackDto <<DTO>> {
+    ﹢id: string
+    ﹢title: string
+    ﹢phase?: string | null
+    ﹢trainerNotes: string
+    ﹢nextPhaseGoals?: string | null
+    ﹢reviewedAt: string
+    ﹢trainerName: string
+    ﹢trainerAvatarUrl?: string | null
 }
 
 class AssignedTrainerInfoDto <<DTO>> {
-    + id: string
-    + fullName: string
-    + avatarUrl: string
-    + phone: string
-    + packageName: string
+    ﹢id: string
+    ﹢fullName: string
+    ﹢avatarUrl?: string | null
+    ﹢phone?: string | null
+    ﹢packageName?: string | null
 }
 
 ' --- RELATIONSHIPS ---
-ClientBodyTrackerPage ..> CustomersController : invokes GET /api/customers/me/metrics
-CustomersController --> CustomersService : delegates
-CustomersService --> PrismaService : queries DB entities
+CustomersController --> CustomersService
+CustomersService --> CustomerRepository
 
-CustomersController ..> CustomerBodyMetricsResponseDto : returns
-CustomersService ..> CustomerBodyMetricsResponseDto : constructs
+CustomersController ..> CustomerBodyMetricsResponseDto
+CustomersService ..> CustomerBodyMetricsResponseDto
 
-CustomerBodyMetricsResponseDto *-- CustomerMetricSummaryDto : contains
-CustomerBodyMetricsResponseDto *-- CustomerMetricHistoryItemDto : contains
-CustomerBodyMetricsResponseDto *-- AssignedTrainerInfoDto : contains
+CustomerBodyMetricsResponseDto *-- CustomerMetricSummaryDto
+CustomerBodyMetricsResponseDto *-- CustomerMetricHistoryItemDto
+CustomerBodyMetricsResponseDto *-- AssignedTrainerInfoDto
+CustomerMetricHistoryItemDto *-- CoachMilestoneFeedbackDto
 
 @enduml

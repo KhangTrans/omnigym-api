@@ -1,0 +1,129 @@
+@startuml uc_40_3_sequence
+title UC-40.3: Verify Completed Session (Trainer)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "TrainerSessionVerifyPage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Ký xác nhận buổi tập" (Generate Verification Code)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Set isLoading = true
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 3. POST /api/workout-plans/sessions/:sessionId/initiate-completion (Bearer Token)
+activate Controller
+
+Controller -> Service : 4. initiateSessionCompletion(sessionId, trainerId)
+activate Service
+
+Service -> Repo : 5. findSessionById(sessionId)
+activate Repo
+
+Repo -> DB : 6. Execute SELECT Query (workout_sessions, customers, trainers, workout_plans, customer_packages)
+activate DB
+DB --> Repo : 7. Return Result
+deactivate DB
+
+Repo --> Service : 8. Return Result
+deactivate Repo
+
+alt Session Not Found
+    Service --> Controller : 8.1. Throw NotFoundException ("Workout session not found.")
+    Controller --> Boundary : 8.1.1. Return 404 Not Found
+    Boundary --> User : 8.1.2. Display Session Not Found Alert
+
+else Unauthorized Trainer (Ownership Violation - BR-113)
+    Service --> Controller : 8.2. Throw ForbiddenException ("You are not authorized to verify a workout session assigned to another trainer.")
+    Controller --> Boundary : 8.2.1. Return 403 Forbidden
+    Boundary --> User : 8.2.2. Display Unauthorized Ownership Alert
+
+else Session Already Completed (BR-107)
+    Service --> Controller : 8.3. Throw BadRequestException ("This workout session has already been completed.")
+    Controller --> Boundary : 8.3.1. Return 400 Bad Request
+    Boundary --> User : 8.3.2. Display Session Completed Alert
+
+else Session Cancelled or Rescheduled
+    Service --> Controller : 8.4. Throw BadRequestException ("Cannot verify a workout session that has been cancelled or rescheduled.")
+    Controller --> Boundary : 8.4.1. Return 400 Bad Request
+    Boundary --> User : 8.4.2. Display Invalid Session Status Alert
+
+else Trainer Feedback Missing (BR-112)
+    Service --> Controller : 8.5. Throw BadRequestException ("Trainer must complete post-session evaluation and feedback before initiating session completion verification.")
+    Controller --> Boundary : 8.5.1. Return 400 Bad Request
+    Boundary --> User : 8.5.2. Prompt Trainer to Submit Post-Session Feedback First
+
+else Invalid Time Window (BR-111 Violation - Exceeded 24h Deadline)
+    Service --> Controller : 8.6. Throw BadRequestException ("Cannot verify before start time or verification deadline expired (max 24h).")
+    Controller --> Boundary : 8.6.1. Return 400 Bad Request
+    Boundary --> User : 8.6.2. Display Time Window Error (Exceeded 24h Deadline)
+
+else Insufficient Remaining Sessions
+    Service --> Controller : 8.7. Throw BadRequestException ("The member personal training package has no remaining sessions available.")
+    Controller --> Boundary : 8.7.1. Return 400 Bad Request
+    Boundary --> User : 8.7.2. Display Package Quota Depleted Alert
+
+else Authorized & Valid Session (Happy Path)
+    Service -> Service : 8.8. Generate Cryptographic 6-Digit OTP & Dynamic QR Payload
+    activate Service
+    deactivate Service
+
+    Service -> Service : 8.9. Cache Verification Data in Redis/Memory (TTL = 600s)
+    activate Service
+    deactivate Service
+
+    Service -> Repo : 8.10. updateCompletionRequested(sessionId, now)
+    activate Repo
+
+    Repo -> DB : 8.11. Execute UPDATE Query (workout_sessions)
+    activate DB
+    DB --> Repo : 8.12. Return Result
+    deactivate DB
+
+    alt Execute Success
+        Repo --> Service : 8.13.1. Return Result
+        deactivate Repo
+        Service -> Repo : 8.13.2. createNotificationMessage(customerId, trainerId, notifMessage)
+        activate Repo
+        Repo -> DB : 8.13.3. Execute INSERT Query (messages)
+        activate DB
+        DB --> Repo : 8.13.4. Return Result
+        deactivate DB
+        Repo --> Service : 8.13.5. Return Result
+        deactivate Repo
+
+        Service -> Service : 8.13.6. Dispatch Web Push Notification to Customer
+        activate Service
+        deactivate Service
+
+        Service --> Controller : 8.13.7. Return InitiateSessionCompletionResponseDto
+        deactivate Service
+        Controller --> Boundary : 8.13.8. Return 200 OK (InitiateSessionCompletionResponseDto)
+        deactivate Controller
+        Boundary --> User : 8.13.9. Render Dynamic QR Code, 6-Digit OTP, Start 10-Minute Countdown & Show Success Toast
+        deactivate Boundary
+        deactivate User
+
+    else Execute Failed
+        Repo --> Service : 8.14.1. Throw Exception
+        deactivate Repo
+        Service --> Controller : 8.14.2. Throw InternalServerErrorException
+        deactivate Service
+        Controller --> Boundary : 8.14.3. Return 500 Internal Server Error
+        deactivate Controller
+        Boundary --> User : 8.14.4. Display Error Toast Notification & Keep Current Interface
+        deactivate Boundary
+        deactivate User
+    end
+end
+
+@enduml
