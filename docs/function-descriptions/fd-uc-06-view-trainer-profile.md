@@ -27,7 +27,7 @@
     - Khối Danh sách Chứng chỉ chuyên môn quốc tế đã kiểm duyệt (NASM, ACE, CSCS, STOTT Pilates...) kèm tên tổ chức cấp bằng.
     - Khối Các gói tập PT 1:1 mở bán kèm giá niêm yết, thời hạn, số buổi và nút chọn gói.
     - Khối Đánh giá & Nhận xét chân thực từ học viên kèm phản hồi từ chính Huấn luyện viên.
-    - Khung hành động dính bên phải (Sticky Action Panel) kèm nút *"Đặt lịch tập kèm 1:1"* (`/luyen-tap?trainerId=[id]`) và nút *"Nhắn tin tư vấn trực tiếp"* (`/tin-nhan?coach=[id]`).
+    - Khung hành động dính bên phải (Sticky Action Panel) kèm nút *"Đặt lịch tập kèm 1:1"* (`/workout?trainerId=[id]`) và nút *"Nhắn tin tư vấn trực tiếp"* (`/tin-nhan?coach=[id]`).
   - Tự động cuộn mượt mà lên đỉnh trang khi chuyển đến (`scrollToTop`), loại bỏ hoàn toàn hiện tượng cuộn nền cũ.
   - Xử lý các trạng thái ngoại lệ: HLV không tồn tại hiển thị màn hình Not Found thân thiện (EX-01); Lỗi mạng máy chủ hiển thị cảnh báo và nút thử lại (EX-02).
 
