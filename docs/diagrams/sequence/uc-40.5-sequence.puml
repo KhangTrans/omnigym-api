@@ -45,7 +45,7 @@ Repo -> DB : 8. Execute SELECT Query
 activate DB
 DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 10. Return Session & Trainer Entity / Null
+Repo --> Service : 10. Return Session & Trainer Entity
 deactivate Repo
 
 Service -> Service : 11. Validate 4h-12h Window,\nCustomer Availability & Check Conflicts

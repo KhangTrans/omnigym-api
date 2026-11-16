@@ -14,16 +14,16 @@ User -> Boundary : 1. Select "Training Roadmap" Tab
 activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Set loading state & reset roadmap view
+Boundary -> Boundary : 2. Set loading state
 
 Boundary -> Controller : 3. GET /api/workout-plans/my-roadmap (Bearer JWT)
 activate Controller
 
 Controller -> Controller : 4. Extract userId from JWT Token (@CurrentUser('sub'))
 
-opt Unauthorized or Forbidden
+opt Unauthorized / Forbidden
     Controller --> Boundary : 4.1. 401 Unauthorized / 403 Forbidden
-    Boundary --> User : 4.2. Display Auth Error Notification
+    Boundary --> User : 4.1.1. Show Auth Error Toast
 end
 
 Controller -> Service : 5. getMyRoadmap(userId)
@@ -45,7 +45,7 @@ alt Customer Not Found
     deactivate Service
     Controller --> Boundary : 8.1.2. Return 404 Not Found
     deactivate Controller
-    Boundary --> User : 8.1.3. Display Customer Not Found Alert
+    Boundary --> User : 8.1.3. Show Customer Not Found Alert
     deactivate Boundary
 
 else Customer Exists
@@ -67,11 +67,11 @@ else Customer Exists
         deactivate Service
         Controller --> Boundary : 11.1.2. Return 200 OK (data: null)
         deactivate Controller
-        Boundary --> User : 11.1.3. Display Empty State & Health Survey Suggestion
+        Boundary --> User : 11.1.3. Show Empty State View
         deactivate Boundary
 
     else Active Plan Exists
-        Repo --> Service : 11.2. Return Active Plan & Plan Details
+        Repo --> Service : 11.2. Return Active Plan Record
         activate Repo
         deactivate Repo
 
@@ -84,7 +84,7 @@ else Customer Exists
         Repo --> Service : 15. Return Session Records
         deactivate Repo
 
-        Service -> Service : 16. Calculate Progress & Group Exercises by Day
+        Service -> Service : 16. Calculate Progress & Group by Day
         activate Service
         deactivate Service
 
@@ -92,7 +92,7 @@ else Customer Exists
         deactivate Service
         Controller --> Boundary : 17.1. Return 200 OK
         deactivate Controller
-        Boundary --> User : 17.1.1. Render Roadmap Overview, Progress Bar & Exercise Schedule
+        Boundary --> User : 17.1.1. Render Roadmap Overview & Exercise Schedule
         deactivate Boundary
         deactivate User
     end

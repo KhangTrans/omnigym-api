@@ -509,52 +509,6 @@ export class StaffService {
   }
 
   /**
-   * Reset mật khẩu nhân viên và gửi mật khẩu ngẫu nhiên mới qua Email
-   */
-  async resetStaffPassword(
-    id: string,
-  ): Promise<{ statusCode: number; message: string }> {
-    const existingStaff = await this.prisma.staff.findUnique({
-      where: { id },
-      include: { accounts: true },
-    });
-
-    if (!existingStaff) {
-      throw new NotFoundException(`Staff member not found with ID "${id}".`);
-    }
-
-    const rawPassword = this.generateSecureRandomPassword();
-    const saltRounds = 10;
-    const passwordHash = await bcrypt.hash(rawPassword, saltRounds);
-
-    await this.prisma.account.update({
-      where: { id },
-      data: { passwordHash },
-    });
-
-    try {
-      await this.mailService.sendStaffPasswordResetMail(
-        existingStaff.accounts.email,
-        existingStaff.fullName,
-        existingStaff.staffCode,
-        rawPassword,
-      );
-      this.logger.log(
-        `Đã cấp lại mật khẩu ngẫu nhiên thành công cho nhân viên ${existingStaff.fullName} (${existingStaff.accounts.email})`,
-      );
-    } catch (mailError) {
-      this.logger.error(
-        `Lỗi gửi email cấp lại mật khẩu tới ${existingStaff.accounts.email}: ${mailError.message}`,
-      );
-    }
-
-    return {
-      statusCode: 200,
-      message: `Password reset successfully and sent to email ${existingStaff.accounts.email}.`,
-    };
-  }
-
-  /**
    * UC-54.3: View Staff List (Manager, Admin)
    * BR-074: Quản lý và Admin phòng gym có quyền tạo, cập nhật, khóa/mở khóa và quản lý các tài khoản nhân viên lễ tân trong hệ thống.
    * Supplementary Rules:

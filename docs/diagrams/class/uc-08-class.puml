@@ -3,89 +3,69 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 70
-skinparam ranksep 70
+skinparam nodesep 80
+skinparam ranksep 80
 hide circle
-
-' --- NEXT.JS PAGES ---
-class KnowledgePage {
-    -activeCategory: CategoryTab
-    -searchQuery: string
-    -currentPage: number
-    +handleCategoryChange(category: CategoryTab): void
-    +handleSearch(query: string): void
-    +handlePageChange(page: number): void
-    +handleResetFilters(): void
-}
 
 ' --- CONTROLLERS ---
 class BlogsController <<Controller>> {
-    -blogsService: BlogsService
-    +getPublicArticles(query: PublicBlogQueryDto): Promise<PublicBlogListResponse>
+    −_blogsService: BlogsService
+    ﹢getPublicArticles(query: PublicBlogQueryDto): Promise<PublicBlogListResponseDto>
 }
 
 ' --- SERVICES ---
 class BlogsService <<Service>> {
-    -prisma: PrismaService
-    -cloudinaryService: CloudinaryService
-    -logger: Logger
-    +getPublicArticles(query: PublicBlogQueryDto): Promise<PublicBlogListResponse>
+    −_blogRepository: BlogRepository
+    −_cloudinaryService: CloudinaryService
+    −_logger: Logger
+    ﹢getPublicArticles(query: PublicBlogQueryDto): Promise<PublicBlogListResponseDto>
 }
 
-' --- MODELS ---
-class Blog {
-    +id: string
-    +title: string
-    +slug: string
-    +category: string
-    +summary: string
-    +content: string
-    +thumbnailUrl: string
-    +authorId: string
-    +status: blog_status_enum
-    +isDeleted: boolean
-    +deletedAt: Date
-    +deletedBy: string
-    +createdAt: Date
-    +updatedAt: Date
+' --- REPOSITORIES ---
+class BlogRepository <<Repository>> {
+    −_prisma: PrismaService
+    ﹢findManyPublic(where: object, skip: number, take: number): Promise<object[]>
+    ﹢countPublic(where: object): Promise<number>
 }
 
-' --- DTOs ---
+' --- DTOs (Data Transfer Objects) ---
 class PublicBlogQueryDto <<DTO>> {
-    +search?: string
-    +category?: string
-    +page?: number
-    +limit?: number
+    ﹢search?: string
+    ﹢category?: string
+    ﹢page?: number
+    ﹢limit?: number
 }
 
-class PublicBlogListResponse <<DTO>> {
-    +data: PublicBlogArticle[]
-    +total: number
-    +page: number
-    +limit: number
-    +totalPages: number
+class PublicBlogListResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: PublicBlogArticleDto[]
+    ﹢total: number
+    ﹢page: number
+    ﹢limit: number
+    ﹢totalPages: number
 }
 
-class PublicBlogArticle <<DTO>> {
-    +id: string
-    +title: string
-    +slug: string
-    +category: string
-    +summary?: string
-    +content: string
-    +thumbnailUrl?: string
-    +authorId: string
-    +status: blog_status_enum
-    +createdAt: Date
-    +updatedAt: Date
-    +author: BlogAuthor
+class PublicBlogArticleDto <<DTO>> {
+    ﹢id: string
+    ﹢title: string
+    ﹢slug: string
+    ﹢category: string
+    ﹢summary?: string
+    ﹢content: string
+    ﹢thumbnailUrl?: string
+    ﹢authorId: string
+    ﹢status: blog_status_enum
+    ﹢createdAt: Date
+    ﹢updatedAt: Date
+    ﹢author: BlogAuthorDto
 }
 
-class BlogAuthor <<DTO>> {
-    +id: string
-    +email: string
-    +avatarUrl?: string
-    +fullName: string
+class BlogAuthorDto <<DTO>> {
+    ﹢id: string
+    ﹢email: string
+    ﹢fullName: string
+    ﹢avatarUrl?: string
 }
 
 ' --- ENUMS ---
@@ -96,18 +76,24 @@ enum blog_status_enum <<enumeration>> {
     ARCHIVED
 }
 
+enum BlogCategory <<enumeration>> {
+    NUTRITION
+    WORKOUT
+    RECOVERY
+    MINDSET
+}
+
 ' --- RELATIONSHIPS ---
-KnowledgePage --> BlogsController : dispatches HTTP GET /api/blogs/public
 BlogsController --> BlogsService : delegates
-BlogsService --> Blog : queries via PrismaClient
+BlogsService --> BlogRepository : queries data
 
-BlogsController ..> PublicBlogQueryDto : validates query
-BlogsController ..> PublicBlogListResponse : returns
-BlogsService ..> PublicBlogQueryDto : executes filtering
-BlogsService ..> PublicBlogListResponse : constructs
+BlogsController ..> PublicBlogQueryDto
+BlogsController ..> PublicBlogListResponseDto
+BlogsService ..> PublicBlogQueryDto
+BlogsService ..> PublicBlogListResponseDto
 
-PublicBlogListResponse *-- PublicBlogArticle : contains
-PublicBlogArticle o-- BlogAuthor : associates
-Blog ..> blog_status_enum : status
+PublicBlogListResponseDto *-- PublicBlogArticleDto
+PublicBlogArticleDto *-- BlogAuthorDto
+PublicBlogArticleDto --> blog_status_enum : status
 
 @enduml

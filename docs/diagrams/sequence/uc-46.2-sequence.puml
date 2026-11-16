@@ -28,7 +28,7 @@ Repo -> DB : 5. Execute SELECT Query
 activate DB
 DB --> Repo : 6. Return Result
 deactivate DB
-Repo --> Service : 7. Return Trainer Entity / Null
+Repo --> Service : 7. Return Trainer Entity
 deactivate Repo
 
 alt Trainer Profile Exists
@@ -55,23 +55,18 @@ alt Trainer Profile Exists
     deactivate Repo
 
     Service --> Controller : 17. Return TrainerReviewsListResponseDto
-    deactivate Service
     Controller --> Boundary : 18. Return 200 OK (TrainerReviewsListResponseDto)
-    deactivate Controller
-
     Boundary --> User : 19. Render Rating Summary Panel\n& Reviews Data Table
-    deactivate Boundary
-    deactivate User
 
 else Trainer Profile Not Found
     Service --> Controller : 7.1. Throw NotFoundException (Uncaught)
-    deactivate Service
     Controller --> Boundary : 7.1.1. Propagate to NestJS Filter -> Return 404 Not Found
-    deactivate Controller
-
     Boundary --> User : 7.1.2. Display Error Alert Notification
-    deactivate Boundary
-    deactivate User
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml

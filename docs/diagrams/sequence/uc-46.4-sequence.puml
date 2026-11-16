@@ -1,117 +1,94 @@
-@startuml
-!theme plain
-autonumber
-skinparam responseMessageBelowArrow true
-skinparam BoxPadding 10
-skinparam ParticipantPadding 10
+@startuml uc_46_4_sequence
+title UC-46.4: Update My Review (Trainer)
 
-actor "Trainer" as Trainer
-box "Frontend (Next.js)" #F9F9F9
-    participant "My Reviews Console\n(TrainerReviews)" as UI
-    participant "Edit Reply Modal" as Modal
-    participant "API Proxy Route\n(/api/trainers/me/reviews/:id/reply)" as Proxy
-end box
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-box "Backend (NestJS)" #F4F6F9
-    participant "TrainersController" as Controller
-    participant "TrainersService" as Service
-    participant "PrismaService / Repo" as Repo
-end box
+actor "Trainer" as User
+participant "TrainerReviewsPage" as Boundary
+participant "TrainersController" as Controller
+participant "UpdateTrainerReviewReplyDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainersRepository" as Repo
+database "Database" as DB
 
-database "PostgreSQL DB" as DB
+User -> Boundary : 1. Click "Save Changes"\n(UpdateTrainerReviewReplyDto)
+activate User
+activate Boundary
 
-Trainer -> UI : 1. Click "Edit Reply" button on review row
-activate UI
-
-UI -> Modal : 2. Open modal & populate existing reply text
-activate Modal
-
-Trainer -> Modal : 3. Enter revised response & click "Update Response"
-Modal -> Proxy : 4. PUT /api/trainers/me/reviews/:id/reply\n{ replyComment } (Bearer token)
-activate Proxy
-
-Proxy -> Controller : 5. Forward PUT /me/reviews/:id/reply\n[JwtAuthGuard, RolesGuard(TRAINER)]
+Boundary -> Controller : 2. PUT /api/trainers/me/reviews/:id/reply\n(UpdateTrainerReviewReplyDto)
 activate Controller
 
-Controller -> Service : 6. updateMyReviewReply(id, dto, trainerAccountId, ip)
+Controller -> DTO : 3. new UpdateTrainerReviewReplyDto(body)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Error Toast Notification
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. updateMyReviewReply(id, dto, userId)
 activate Service
 
-Service -> Repo : 7. trainer.findUnique({ where: { id: trainerAccountId }, include: { accounts } })
+Service -> Repo : 7. findReviewByIdAndTrainer(id, userId)
 activate Repo
-Repo -> DB : 8. SELECT * FROM trainers JOIN accounts WHERE id = trainerAccountId
+Repo -> DB : 8. Execute SELECT Query
 activate DB
-DB --> Repo : 9. Return trainer & account record
+DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 10. Trainer entity
-
-alt Trainer Not Found or Account Locked [EX-01, EX-06]
-    Service --> Controller : 11. Throw ForbiddenException (403)
-    Controller --> Proxy : 12. 403 Forbidden
-    Proxy --> Modal : 13. 403 Forbidden
-    Modal --> Trainer : 14. Display error toast
-end
-
-Service -> Repo : 15. trainerReview.findUnique({ where: { trev_id: id } })
-activate Repo
-Repo -> DB : 16. SELECT * FROM trainer_reviews WHERE trev_id = id
-activate DB
-DB --> Repo : 17. Return review record
-deactivate DB
-Repo --> Service : 18. Review entity
-
-alt Review Not Found [EX-03]
-    Service --> Controller : 19. Throw NotFoundException (404)
-    Controller --> Proxy : 20. 404 Not Found
-    Proxy --> Modal : 21. 404 Not Found
-    Modal --> Trainer : 22. Display error toast
-end
-
-alt Ownership Mismatch [EX-04]
-    Service --> Controller : 23. Throw ForbiddenException (403)
-    Controller --> Proxy : 24. 403 Forbidden
-    Proxy --> Modal : 25. 403 Forbidden
-    Modal --> Trainer : 26. Display error toast
-end
-
-alt Review Has No Existing Reply [EX-05]
-    Service --> Controller : 27. Throw BadRequestException (400)
-    Controller --> Proxy : 28. 400 Bad Request
-    Proxy --> Modal : 29. 400 Bad Request
-    Modal --> Trainer : 30. Display error toast
-end
-
-Service -> Service : 31. Profanity Screening Filter (BR-054)
-
-alt Profanity Detected [EX-07]
-    Service --> Controller : 32. Throw BadRequestException (400)
-    Controller --> Proxy : 33. 400 Bad Request
-    Proxy --> Modal : 34. 400 Bad Request
-    Modal --> Trainer : 35. Display error toast
-end
-
-Service -> Repo : 36. trainerReview.update({ where: { trev_id: id }, data: { reply_comment, updated_at, edit_count++ } })
-activate Repo
-Repo -> DB : 37. UPDATE trainer_reviews SET reply_comment = ..., edit_count = edit_count + 1 WHERE trev_id = id
-activate DB
-DB --> Repo : 38. Return updated review
-deactivate DB
-Repo --> Service : 39. Updated review entity
+Repo --> Service : 10. Return Review Entity
 deactivate Repo
 
-Service -> Service : 40. Write Audit Log Trail (BR-072)
-Service --> Controller : 41. Return 200 OK Response DTO
+Service -> Service : 11. checkProfanity(dto.replyComment)
+activate Service
 deactivate Service
 
-Controller --> Proxy : 42. 200 OK (data JSON)
+alt Valid Review Reply Update
+    Service -> Repo : 12. updateReviewReply(id, replyComment)
+    activate Repo
+    Repo -> DB : 13. Execute UPDATE Query
+    activate DB
+    DB --> Repo : 14. Return Result
+    deactivate DB
+    Repo --> Service : 15. Return Updated Review Entity
+    deactivate Repo
+
+    Service -> Service : 16. writeAuditLog(userId, id, editCount)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 17. Return TrainerReviewReplyResponseDto
+    Controller --> Boundary : 18. Return 200 OK (TrainerReviewReplyResponseDto)
+    Boundary --> User : 19. Close Modal, Refresh Reviews\n& Display Success Toast
+
+else Review Not Found or Unauthorized Access
+    Service --> Controller : 10.1. Throw NotFoundException / ForbiddenException
+    Controller --> Boundary : 10.1.1. Propagate to NestJS Filter -> Return 404/403
+    Boundary --> User : 10.1.2. Display Error Toast Notification
+
+else Review Has No Existing Reply
+    Service --> Controller : 10.2. Throw BadRequestException
+    Controller --> Boundary : 10.2.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    Boundary --> User : 10.2.2. Display Error Toast Notification
+
+else Inappropriate Content Detected
+    Service --> Controller : 11.1. Throw BadRequestException
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    Boundary --> User : 11.1.2. Display Error Toast Notification
+end
+
+deactivate Service
 deactivate Controller
-
-Proxy --> Modal : 43. 200 OK (data JSON)
-deactivate Proxy
-
-Modal -> UI : 44. Update review row state & close modal
-deactivate Modal
-
-UI --> Trainer : 45. Display success toast & updated response
-deactivate UI
+deactivate Boundary
+deactivate User
 
 @enduml
