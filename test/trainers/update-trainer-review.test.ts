@@ -192,6 +192,21 @@ describe('UC-65: Update Trainer Review (TrainersService)', () => {
     expect(result.data.remainingEdits).toBe(0);
   });
 
+  it('uses only the customer edit count when the trainer has edited replies repeatedly', async () => {
+    prisma.trainer.findUnique.mockResolvedValue(mockTrainer);
+    prisma.customer.findUnique.mockResolvedValue(mockCustomer);
+    prisma.trainerReview.findUnique.mockResolvedValue({ ...mockExistingReview, edit_count: 0, reply_edit_count: 5 });
+    prisma.customer_packages.findFirst.mockResolvedValue(mockActivePackage);
+    prisma.workoutSession.count.mockResolvedValue(1);
+    prisma.trainerReview.update.mockResolvedValue({ ...mockExistingReview, edit_count: 1, reply_edit_count: 5 });
+    prisma.trainerReview.findMany.mockResolvedValue([{ rating: 5 }]);
+    prisma.trainer.update.mockResolvedValue(mockTrainer);
+    const result = await service.updateTrainerReview(mockTrainerId, mockReviewId, { rating: 5 }, mockAccountId);
+    expect(result.data.editCount).toBe(1);
+    expect(result.data.remainingEdits).toBe(1);
+    expect(prisma.trainerReview.update.mock.calls[0][0].data).not.toHaveProperty('reply_edit_count');
+  });
+
   it('[UPDATE_TRN_UTC03] should throw BadRequestException when review already edited 2 times in same package cycle (BR-055 Limit)', async () => {
     prisma.trainer.findUnique.mockResolvedValue(mockTrainer);
     prisma.customer.findUnique.mockResolvedValue(mockCustomer);

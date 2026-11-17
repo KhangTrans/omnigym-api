@@ -1,121 +1,138 @@
 @startuml uc_58_4_sequence
+skinparam dpi 300
 title UC-58.4: Process Refund Payment (Admin)
 
-actor "Admin" as Admin
-participant "RefundDetailModal" as Modal
-participant "VietQrModal" as QRModal
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Admin" as User
+participant "RefundDetailModal" as Boundary
 participant "PaymentController" as Controller
 participant "ProcessRefundPaymentDto" as DTO
 participant "PaymentService" as Service
-participant "PrismaService" as Prisma
+participant ":PaymentRepository" as Repo
 database "Database" as DB
 
-== Optional: View VietQR Quick Payout Code ==
-Admin -> Modal : 1. Open PENDING/APPROVED refund request & click "VietQR Payout"
-activate Admin
-activate Modal
+User -> Boundary : 1. After manual bank transfer, input reference / rejection reason
+activate User
+activate Boundary
 
-Modal -> QRModal : 2. Open VietQrModal(detail)
-activate QRModal
-QRModal --> Admin : 3. Render VietQR NAPAS 24/7 (Bank, Account, Amount, Memo)
-deactivate QRModal
+Boundary -> Boundary : 2. Validate input fields (bankRef or rejectionReason)
+activate Boundary
+deactivate Boundary
 
-== Payout Disbursement Flow (Happy Path) ==
-Admin -> Modal : 4. Input bank reference code and click "Disburse Payout"
-
-Modal -> Modal : 5. Validate client input (bankRef >= 3 chars)
-activate Modal
-deactivate Modal
-
-opt [Client Validation Failed]
-    Modal --> Admin : 5.1. Show validation error ("Bank reference code must be at least 3 chars")
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error toast
 end
 
-Modal -> Controller : 6. POST /api/payments/refund-requests/:id/process (ProcessRefundPaymentDto)
+Boundary -> Controller : 3. POST /api/payments/refund-requests/:id/process (dto)
 activate Controller
 
-Controller -> DTO : 7. new ProcessRefundPaymentDto(payload)
+Controller -> DTO : 4. new ProcessRefundPaymentDto(data)
 activate DTO
-DTO -> DTO : 8. validate()
+
+DTO -> DTO : 5. validate()
 activate DTO
 deactivate DTO
 
-opt [Invalid DTO]
-    DTO --> Controller : 8.1. Throw Validation Errors
-    Controller --> Modal : 8.2. Return 400 Bad Request
-    Modal --> Admin : 8.3. Display error toast
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
 end
 
-DTO --> Controller : 9. Return Validated DTO
+DTO --> Controller : 6. Return Validated DTO
 deactivate DTO
 
-Controller -> Service : 10. processRefundPayment(adminId, id, dto)
+Controller -> Service : 7. processRefundPayment(adminId, id, dto)
 activate Service
 
-Service -> Prisma : 11. findUnique(id: refundId)
-activate Prisma
-Prisma -> DB : 12. SELECT * FROM refund_requests WHERE refund_id = :id
+Service -> Repo : 8. findRefundById(id)
+activate Repo
+
+Repo -> DB : 9. Execute SELECT query
 activate DB
-DB --> Prisma : 13. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Prisma --> Service : 14. Return Refund Record
-deactivate Prisma
 
-alt [Refund Record Not Found]
-    Service --> Controller : 14.1. Throw NotFoundException("Refund request not found.")
-    Controller --> Modal : 14.2. Return 404 Not Found
-    Modal --> Admin : 14.3. Display error message
-else [Status is not PENDING or APPROVED]
-    Service --> Controller : 14.4. Throw BadRequestException("Only refund requests with PENDING or APPROVED status can be disbursed.")
-    Controller --> Modal : 14.5. Return 400 Bad Request
-    Modal --> Admin : 14.6. Display error alert
-else [Disbursement Valid]
-    alt [action === "PROCESS" (Happy Path - Disburse Payout)]
-        Service -> Prisma : 15a. $transaction(async tx => { ... })
-        activate Prisma
+Repo --> Service : 11. Return Result
+deactivate Repo
 
-        Prisma -> DB : 16a. UPDATE refund_requests SET status = 'PROCESSED', admin_id = :adminId, bank_ref = :bankRef, processed_at = NOW() WHERE refund_id = :id
+alt Refund Request Not Found
+    Service --> Controller : 11.1. Throw NotFoundException ("Refund request not found.")
+    Controller --> Boundary : 11.1.1. Return 404 Not Found
+    Boundary --> User : 11.1.2. Display Refund Request Not Found Alert
+
+else Status Not Approved
+    Service --> Controller : 11.2. Throw ConflictException ("Only APPROVED refund requests can be processed.")
+    Controller --> Boundary : 11.2.1. Return 409 Conflict
+    Boundary --> User : 11.2.2. Display Invalid Status For Disbursement Alert
+
+else Action = PROCESS (Record Manual Transfer)
+    Service -> Repo : 11.3. $transaction(callback)
+    activate Repo
+
+    Repo -> DB : 11.4. Execute transaction [conditional refund update, cancel package, refund payment transaction]
+    activate DB
+    DB --> Repo : 11.5. Return Result
+    deactivate DB
+
+    alt Execute Success
+        Repo --> Service : 11.5.1.1. Return Result
+        Service -> Repo : 11.5.1.2. findRefundDetail(id)
+        activate Repo
+        Repo -> DB : 11.5.1.3. Execute SELECT query
         activate DB
-        DB --> Prisma : 17a. Return Result
+        DB --> Repo : 11.5.1.4. Return Result
         deactivate DB
+        Repo --> Service : 11.5.1.5. Return Result
+        deactivate Repo
 
-        Prisma -> DB : 18a. UPDATE customer_packages SET status = 'CANCELLED' WHERE cpkg_id = :cpkgId
-        activate DB
-        DB --> Prisma : 19a. Return Result
-        deactivate DB
-
-        Prisma -> DB : 20a. UPDATE payment_transactions SET status = 'REFUNDED', refund_reason = :reason WHERE pay_id = :payId
-        activate DB
-        DB --> Prisma : 21a. Return Result
-        deactivate DB
-
-        Prisma --> Service : 22a. Commit Transaction & Return Success
-        deactivate Prisma
-
-    else [action === "REJECT" (Admin Rejects Payout)]
-        Service -> Prisma : 15b. update status = REJECTED, admin_id, processed_at, rejection_reason
-        activate Prisma
-        Prisma -> DB : 16b. UPDATE refund_requests SET status = 'REJECTED', admin_id = :adminId, processed_at = NOW(), rejection_reason = :reason WHERE refund_id = :id
-        activate DB
-        DB --> Prisma : 17b. Return Result
-        deactivate DB
-        Prisma --> Service : 18b. Return Updated Record
-        deactivate Prisma
+        Service --> Controller : 11.5.1.6. Return RefundDetailResponseDto
+        Controller --> Boundary : 11.5.1.7. Return 200 OK (RefundDetailResponseDto)
+        Boundary --> User : 11.5.1.8. Update status, show recorded-reference toast & refresh list
+    else Execute Failed
+        Repo --> Service : 11.5.2.1. Throw Exception
+        Service --> Controller : 11.5.2.2. Throw InternalServerErrorException
+        Controller --> Boundary : 11.5.2.3. Return 500 Internal Server Error
+        Boundary --> User : 11.5.2.4. Display Error Toast Notification & Keep Modal Open
     end
 
-    Service -> Service : 23. Call getRefundRequestDetail() to refresh full relations
-    activate Service
-    deactivate Service
+else Action = REJECT (Admin Rejection)
+    Service -> Repo : 11.6. updateRefundRejectStatus(id, adminId, rejectionReason)
+    activate Repo
 
-    Service --> Controller : 24. Return RefundDetailResponseDto
-    deactivate Service
+    Repo -> DB : 11.7. Execute UPDATE query
+    activate DB
+    DB --> Repo : 11.8. Return Result
+    deactivate DB
 
-    Controller --> Modal : 25. Return 200 OK (RefundDetailResponseDto)
+    alt Execute Success
+        Repo --> Service : 11.8.1.1. Return Result
+        Service -> Repo : 11.8.1.2. findRefundDetail(id)
+        activate Repo
+        Repo -> DB : 11.8.1.3. Execute SELECT query
+        activate DB
+        DB --> Repo : 11.8.1.4. Return Result
+        deactivate DB
+        Repo --> Service : 11.8.1.5. Return Result
+        deactivate Repo
+
+        Service --> Controller : 11.8.1.6. Return RefundDetailResponseDto
+        Controller --> Boundary : 11.8.1.7. Return 200 OK (RefundDetailResponseDto)
+        Boundary --> User : 11.8.1.8. Update Status Badge (REJECTED), Show Rejection Toast & Refresh Background List
+    else Execute Failed
+        Repo --> Service : 11.8.2.1. Throw Exception
+        Service --> Controller : 11.8.2.2. Throw InternalServerErrorException
+        Controller --> Boundary : 11.8.2.3. Return 500 Internal Server Error
+        Boundary --> User : 11.8.2.4. Display Error Toast Notification & Keep Modal Open
+    end
+    deactivate Repo
+    deactivate Service
     deactivate Controller
-
-    Modal --> Admin : 26. Update status badge to PROCESSED, show success toast, and refresh background list
+    deactivate Boundary
+    deactivate User
 end
 
-deactivate Modal
-deactivate Admin
 @enduml

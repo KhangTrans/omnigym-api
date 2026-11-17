@@ -56,7 +56,7 @@ describe('UC-46.4: Update My Review (Trainer)', () => {
     service = module.get<TrainersService>(TrainersService);
   });
 
-  it('1. Happy Path: Should update trainer review reply, increment edit_count and record updated_at (BR-057, BR-072)', async () => {
+  it('1. Happy Path: Should update trainer review reply, increment reply_edit_count and record reply_updated_at (BR-057, BR-072)', async () => {
     prisma.trainer.findUnique.mockResolvedValueOnce({
       id: mockTrainerAccountId,
       accounts: {
@@ -70,13 +70,15 @@ describe('UC-46.4: Update My Review (Trainer)', () => {
       trainerId: mockTrainerAccountId,
       reply_comment: 'Cảm ơn bạn nhé!',
       edit_count: 0,
+      reply_edit_count: 0,
     });
 
     prisma.trainerReview.update.mockResolvedValueOnce({
       trev_id: mockReviewId,
       reply_comment: 'Cảm ơn bạn Lan rất nhiều, tôi đã cập nhật giáo án buổi sau!',
-      edit_count: 1,
-      updated_at: new Date('2026-11-08T16:00:00.000Z'),
+      edit_count: 0,
+      reply_edit_count: 1,
+      reply_updated_at: new Date('2026-11-08T16:00:00.000Z'),
     });
 
     const result = await service.updateMyReviewReply(
@@ -95,10 +97,33 @@ describe('UC-46.4: Update My Review (Trainer)', () => {
         where: { trev_id: mockReviewId },
         data: expect.objectContaining({
           reply_comment: 'Cảm ơn bạn Lan rất nhiều, tôi đã cập nhật giáo án buổi sau!',
-          edit_count: { increment: 1 },
+          reply_edit_count: { increment: 1 },
+          reply_updated_at: expect.any(Date),
         }),
       }),
     );
+  });
+
+  it('allows repeated reply edits without changing the customer edit counter', async () => {
+    const review = {
+      trev_id: mockReviewId, trainerId: mockTrainerAccountId,
+      reply_comment: 'Thank you', edit_count: 0, reply_edit_count: 0,
+    };
+    prisma.trainer.findUnique.mockResolvedValue({ id: mockTrainerAccountId, accounts: { status: account_status_enum.ACTIVE } });
+    prisma.trainerReview.findUnique.mockImplementation(async () => ({ ...review }));
+    prisma.trainerReview.update.mockImplementation(async ({ data }) => {
+      expect(data).not.toHaveProperty('edit_count');
+      review.reply_edit_count += data.reply_edit_count.increment;
+      review.reply_comment = data.reply_comment;
+      return { ...review, reply_updated_at: data.reply_updated_at };
+    });
+    for (let i = 0; i < 3; i++) {
+      const result = await service.updateMyReviewReply(mockReviewId, { replyComment: `Thank you ${i}` }, mockTrainerAccountId);
+      expect(result.data.editCount).toBe(i + 1);
+      expect(result.data.updatedAt).toBeInstanceOf(Date);
+    }
+    expect(review.edit_count).toBe(0);
+    expect(review.reply_edit_count).toBe(3);
   });
 
   it('2. EX-01: Should throw NotFoundException if review is not found in database', async () => {

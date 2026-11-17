@@ -42,6 +42,7 @@ import {
   plan_status_enum,
 } from '@prisma/client';
 import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
+import { calculateWeightedTrainerRating, loadTrainerRatings } from '../common/utils/trainer-rating.util';
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import * as bcrypt from 'bcryptjs';
 import {
@@ -139,6 +140,13 @@ export class TrainersService {
     return `${start}****${end}`;
   }
 
+  /** BR-056: Calculate a time-weighted rolling rating for the last 12 months. */
+  private calculateWeightedTrainerRating(
+    reviews: Array<{ rating: number; createdAt?: Date | string | null }>,
+  ): number {
+    return calculateWeightedTrainerRating(reviews);
+  }
+
   /**
    * UC-06: View Trainer Profile (Public - Guest & Customer)
    * Tra cứu chi tiết hồ sơ HLV theo ID công khai
@@ -150,8 +158,11 @@ export class TrainersService {
       `[UC-06] Tra cứu chi tiết hồ sơ HLV công khai ID: ${trainerId}`,
     );
 
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
+
     // TỐI ƯU HIỆU NĂNG: Chạy song song tất cả các câu truy vấn độc lập
-    const [trainer, completedSessions, activePackages, totalReviews] =
+    const [trainer, completedSessions, activePackages, totalReviews, rollingReviews] =
       await Promise.all([
         this.prisma.trainer.findFirst({
           where: {
@@ -216,6 +227,10 @@ export class TrainersService {
         }),
         this.prisma.trainerReview.count({
           where: { trainerId },
+        }),
+        this.prisma.trainerReview.findMany({
+          where: { trainerId, createdAt: { gte: twelveMonthsAgo } },
+          select: { rating: true, createdAt: true },
         }),
       ]);
 
@@ -298,7 +313,7 @@ export class TrainersService {
       createdAt: rev.createdAt,
     }));
 
-    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
+    const ratingAvg = calculateWeightedTrainerRating(rollingReviews);
 
     return {
       id: trainer.id,
@@ -588,7 +603,7 @@ export class TrainersService {
       createdAt: rev.createdAt,
     }));
 
-    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
+    const ratingAvg = (await loadTrainerRatings(this.prisma, [trainer.id])).get(trainer.id)!;
 
     return {
       id: trainer.id,
@@ -1052,7 +1067,7 @@ export class TrainersService {
       }),
     );
 
-    const ratingAvg = trainer.ratingAvg ? Number(trainer.ratingAvg) : 5.0;
+    const ratingAvg = (await loadTrainerRatings(this.prisma, [trainer.id])).get(trainer.id)!;
 
     return {
       id: trainer.id,
@@ -1146,6 +1161,9 @@ export class TrainersService {
       orderByClause = { ratingAvg: direction };
     }
 
+    const twelveMonthsAgo = new Date();
+    twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
+
     const rawTrainers = await this.prisma.trainer.findMany({
       where: whereClause,
       orderBy: orderByClause,
@@ -1181,11 +1199,15 @@ export class TrainersService {
             reviews: true,
           },
         },
+        reviews: {
+          where: { createdAt: { gte: twelveMonthsAgo } },
+          select: { rating: true, createdAt: true },
+        },
       },
     });
 
-    return rawTrainers.map((t) => {
-      const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+    const result = rawTrainers.map((t) => {
+      const rating = calculateWeightedTrainerRating(t.reviews);
       const uniqueClients = new Set(
         t.customer_packages?.map((p) => p.cus_id) || [],
       );
@@ -1218,6 +1240,13 @@ export class TrainersService {
         })),
       };
     });
+
+    if (!query.sortBy || query.sortBy === TrainerSortBy.RATING) {
+      result.sort((a, b) => direction === 'asc'
+        ? a.ratingAvg - b.ratingAvg
+        : b.ratingAvg - a.ratingAvg);
+    }
+    return result;
   }
 
   /**
@@ -1305,8 +1334,7 @@ export class TrainersService {
       this.prisma.trainer.findMany({
         where,
         orderBy,
-        skip,
-        take: limit,
+        ...(query.sortBy === AdminTrainerSortBy.RATING ? {} : { skip, take: limit }),
         include: {
           accounts: {
             select: {
@@ -1340,6 +1368,13 @@ export class TrainersService {
       ]),
     ]);
 
+    const ratings = await loadTrainerRatings(this.prisma, trainers.map((t) => t.id));
+    if (query.sortBy === AdminTrainerSortBy.RATING) {
+      trainers.sort((a, b) => direction === 'asc'
+        ? ratings.get(a.id)! - ratings.get(b.id)!
+        : ratings.get(b.id)! - ratings.get(a.id)!);
+      trainers.splice(0, trainers.length, ...trainers.slice(skip, skip + limit));
+    }
     const trainerIds = trainers.map((t) => t.id);
 
     // 4. Tính toán số học viên đang kèm và số ca dạy đã hoàn thành song song
@@ -1389,7 +1424,7 @@ export class TrainersService {
     const trainerList: AdminTrainerItemDto[] = (trainers as any[]).map((t) => {
       const activeClients = clientsMap.get(t.id)?.size || 0;
       const completedSessions = sessionsMap.get(t.id) || 0;
-      const rating = t.ratingAvg ? Number(t.ratingAvg) : 5.0;
+      const rating = ratings.get(t.id)!;
 
       return {
         id: t.id,
@@ -2331,6 +2366,8 @@ export class TrainersService {
       });
     }
 
+    const ratings = await loadTrainerRatings(this.prisma, sessions.map((session) => session.trainers.id));
+
     // 6. Định dạng danh sách ca dạy
     const mappedSessions: TrainerScheduleItemDto[] = sessions.map((sess) => {
       let isReviewed = false;
@@ -2370,7 +2407,7 @@ export class TrainersService {
         avatarUrl: sess.trainers.accounts?.avatarUrl || null,
         specialization: sess.trainers.specialization || null,
         phone: sess.trainers.accounts?.phone || null,
-        ratingAvg: Number(sess.trainers.ratingAvg) || 5.0,
+        ratingAvg: ratings.get(sess.trainers.id)!,
       },
       customer: {
         id: sess.customers.id,
@@ -3263,28 +3300,22 @@ export class TrainersService {
       `[UC-48.12] Trainer account: ${trainerAccountId} recording body metrics for customer: ${customerId}`,
     );
 
-    // 1. Kiểm tra tài khoản Huấn luyện viên
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: trainerAccountId },
+    // 1. Xác thực Trainer và Customer trước khi kiểm tra quyền phụ trách.
+    const trainer = await this.prisma.trainer.findFirst({
+      where: { accounts: { id: trainerAccountId } },
     });
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { accounts: { id: trainerAccountId } },
-      });
-    }
     if (!trainer) {
       throw new NotFoundException('Trainer information not found.');
     }
 
-    // 2. Kiểm tra học viên tồn tại
     const customer = await this.prisma.customer.findUnique({
       where: { id: customerId },
     });
     if (!customer) {
-      throw new NotFoundException(`Member not found with ID '${customerId}'.`);
+      throw new NotFoundException('Member information not found.');
     }
 
-    // 3. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
+    // 2. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
         trn_id: trainer.id,
@@ -3298,7 +3329,7 @@ export class TrainersService {
       );
     }
 
-    // 4. Chuẩn hóa ngày đo theo múi giờ phòng gym (PostgreSQL DATE) qua date.util dùng chung
+    // 2. Chuẩn hóa ngày đo theo múi giờ phòng gym (PostgreSQL DATE) qua date.util dùng chung
     const targetDate = parseGymDate(dto.recordedDate);
     const todayDate = getTodayGymDate();
     if (targetDate > todayDate) {
@@ -3307,16 +3338,16 @@ export class TrainersService {
       );
     }
 
-    // 5. Tự động tính toán chỉ số BMI: BMI = weight / (height/100)^2
+    // 3. Tự động tính toán chỉ số BMI: BMI = weight / (height/100)^2
     const heightM = dto.heightCm / 100;
     const rawBmi = dto.weightKg / (heightM * heightM);
     const calculatedBmi = Math.round(rawBmi * 10) / 10;
 
-    // 6. Thực thi cập nhật hoặc tạo mới trong Transaction (Safe Upsert)
+    // 4. Thực thi cập nhật hoặc tạo mới trong Transaction (Safe Upsert)
     const savedMetric = await this.prisma.$transaction(async (tx) => {
       const existingMetrics = await tx.bodyMetric.findMany({
         where: {
-          customerId: customer.id,
+          customerId: customerId,
           recordedDate: targetDate,
         },
         orderBy: { id: 'desc' },
@@ -3355,7 +3386,7 @@ export class TrainersService {
       } else {
         return tx.bodyMetric.create({
           data: {
-            customerId: customer.id,
+            customerId: customerId,
             recordedDate: targetDate,
             ...metricData,
           },
@@ -3368,7 +3399,7 @@ export class TrainersService {
       message: 'Customer body metrics recorded successfully.',
       data: {
         id: savedMetric.id,
-        customerId: customer.id,
+        customerId: customerId,
         recordedDate: savedMetric.recordedDate.toISOString(),
         heightCm: Number(savedMetric.heightCm),
         weightKg: Number(savedMetric.weightKg),
@@ -3620,6 +3651,8 @@ export class TrainersService {
       },
     });
 
+    const ratings = await loadTrainerRatings(this.prisma, trainers.map((trainer) => trainer.id));
+
     // Compute raw metrics for each trainer
     const trainerMetrics = trainers.map((t) => {
       // 1. Completed teaching hours & sessions
@@ -3661,17 +3694,8 @@ export class TrainersService {
       }
 
       // 3. Rating & reviews
-      let ratingAvg = 5.0;
+      const ratingAvg = ratings.get(t.id)!;
       const reviewCount = t.reviews.length;
-      if (reviewCount > 0) {
-        const sumRating = t.reviews.reduce(
-          (acc, r) => acc + (r.rating || 0),
-          0,
-        );
-        ratingAvg = Number((sumRating / reviewCount).toFixed(2));
-      } else if (t.ratingAvg) {
-        ratingAvg = Number(Number(t.ratingAvg).toFixed(2));
-      }
 
       return {
         id: t.id,
@@ -4232,6 +4256,18 @@ export class TrainersService {
       },
     });
 
+    // Áp dụng cùng điều kiện gói với API tạo đánh giá.
+    const activePackages = await this.prisma.customer_packages.findMany({
+      where: {
+        cus_id: customer.id,
+        trn_id: trainer.id,
+        status: customer_package_status_enum.ACTIVE,
+        end_date: { gte: new Date() },
+      },
+      include: { packages: true },
+      orderBy: { end_date: 'desc' },
+    });
+
     // Kiểm tra xem học viên đã từng đánh giá HLV này chưa
     const existingReview = await this.prisma.trainerReview.findFirst({
       where: {
@@ -4249,7 +4285,7 @@ export class TrainersService {
     return {
       statusCode: 200,
       data: {
-        isEligible: completedSessionsCount >= 1,
+        isEligible: completedSessionsCount >= 1 && activePackages.length > 0,
         completedSessionsCount,
         hasReviewed: Boolean(existingReview),
         existingReview: existingReview
@@ -4419,14 +4455,10 @@ export class TrainersService {
         trainerId: trainer.id,
         createdAt: { gte: twelveMonthsAgo },
       },
-      select: { rating: true },
+      select: { rating: true, createdAt: true },
     });
 
-    let newRatingAvg = 5.0;
-    if (rollingReviews.length > 0) {
-      const sum = rollingReviews.reduce((acc, curr) => acc + curr.rating, 0);
-      newRatingAvg = Math.round((sum / rollingReviews.length) * 10) / 10;
-    }
+    const newRatingAvg = this.calculateWeightedTrainerRating(rollingReviews);
 
     await this.prisma.trainer.update({
       where: { id: trainer.id },
@@ -4615,14 +4647,10 @@ export class TrainersService {
         trainerId: trainer.id,
         createdAt: { gte: twelveMonthsAgo },
       },
-      select: { rating: true },
+      select: { rating: true, createdAt: true },
     });
 
-    let newRatingAvg = 5.0;
-    if (rollingReviews.length > 0) {
-      const sum = rollingReviews.reduce((acc, curr) => acc + curr.rating, 0);
-      newRatingAvg = Math.round((sum / rollingReviews.length) * 10) / 10;
-    }
+    const newRatingAvg = this.calculateWeightedTrainerRating(rollingReviews);
 
     await this.prisma.trainer.update({
       where: { id: trainer.id },
@@ -4697,14 +4725,10 @@ export class TrainersService {
         trainerId: trainer.id,
         createdAt: { gte: twelveMonthsAgo },
       },
-      select: { rating: true },
+      select: { rating: true, createdAt: true },
     });
 
-    let ratingAvg = 5.0;
-    if (rollingReviews.length > 0) {
-      const sum = rollingReviews.reduce((acc, curr) => acc + curr.rating, 0);
-      ratingAvg = Math.round((sum / rollingReviews.length) * 10) / 10;
-    }
+    const ratingAvg = this.calculateWeightedTrainerRating(rollingReviews);
 
     // 3. Tính phân phối sao và số lượng chưa phản hồi cho tất cả đánh giá
     const allReviewsForStats = await this.prisma.trainerReview.findMany({
@@ -6151,19 +6175,19 @@ export class TrainersService {
       );
     }
 
-    // 6. Cập nhật câu trả lời mới, cập nhật updated_at và tăng edit_count (BR-057)
+    // 6. Lưu số lần sửa và thời điểm sửa phản hồi riêng với review của Customer (BR-057)
     const updatedReview = await this.prisma.trainerReview.update({
       where: { trev_id: reviewId },
       data: {
         reply_comment: dto.replyComment.trim(),
-        updated_at: new Date(),
-        edit_count: { increment: 1 },
+        reply_updated_at: new Date(),
+        reply_edit_count: { increment: 1 },
       },
     });
 
     // 7. BR-072: Ghi nhật ký kiểm toán hệ thống bất biến (Audit Trail)
     this.logger.log(
-      `[UC-46.4] [AUDIT] Trainer ${trainer.id} (Account: ${trainer.accounts?.id || 'N/A'}) updated reply for review ${reviewId} from IP: ${ip || 'unknown'}. Revision count: ${updatedReview.edit_count}`,
+      `[UC-46.4] [AUDIT] Trainer ${trainer.id} (Account: ${trainer.accounts?.id || 'N/A'}) updated reply for review ${reviewId} from IP: ${ip || 'unknown'}. Revision count: ${updatedReview.reply_edit_count}`,
     );
 
     return {
@@ -6173,8 +6197,8 @@ export class TrainersService {
         id: updatedReview.trev_id,
         replyComment: updatedReview.reply_comment,
         hasReply: true,
-        editCount: updatedReview.edit_count,
-        updatedAt: updatedReview.updated_at,
+        editCount: updatedReview.reply_edit_count,
+        updatedAt: updatedReview.reply_updated_at,
       },
     };
   }

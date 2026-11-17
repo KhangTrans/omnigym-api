@@ -1,5 +1,9 @@
 @startuml uc_55_1_sequence
-title UC-55.1: Process Trainer Profile
+title UC-55.1: Process Trainer Profile (Manager)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Manager" as User
 participant "TrainerDetailModal" as Boundary
@@ -10,7 +14,7 @@ participant "MailService" as Mail
 participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Xác nhận duyệt" hoặc "Từ chối"\n(formData)
+User -> Boundary : 1. Click "Confirm Approval"\n(ProcessTrainerApprovalDto)
 activate User
 activate Boundary
 
@@ -22,10 +26,10 @@ opt Client Validation Failed
     Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Controller : 2. PATCH /api/trainers/admin/:id/approval\n(formData)
+Boundary -> Controller : 2. PATCH /api/trainers/admin/:id/approval\n(ProcessTrainerApprovalDto)
 activate Controller
 
-Controller -> DTO : 3. new ProcessTrainerApprovalDto(formData)
+Controller -> DTO : 3. new ProcessTrainerApprovalDto(body)
 activate DTO
 
 DTO -> DTO : 4. validate()
@@ -44,7 +48,7 @@ deactivate DTO
 Controller -> Service : 6. processTrainerApproval(trainerId, dto, userId)
 activate Service
 
-alt Decision: Approve Profile (Happy Path First)
+alt Decision: Approve Profile
     Service -> Repo : 7.1. approveTrainerTransaction(trainerId, verifiedMgrId)
     activate Repo
     Repo -> DB : 7.1.1. Execute UPDATE Transaction Query
@@ -97,12 +101,12 @@ else Decision: Reject Profile
     deactivate Boundary
     deactivate User
 
-else Profile Already Processed (Conflict)
-    Service --> Controller : 7.3. Throw BadRequestException\n("Hồ sơ đã được xử lý trước đó")
+else Profile Already Processed
+    Service --> Controller : 7.3. Throw BadRequestException
     deactivate Service
     Controller --> Boundary : 7.3.1. Return 400 Bad Request
     deactivate Controller
-    Boundary --> User : 7.3.2. Display Alert\n("Hồ sơ đã được xử lý trước đó")
+    Boundary --> User : 7.3.2. Display Error Alert
     deactivate Boundary
     deactivate User
 end

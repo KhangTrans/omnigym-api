@@ -1,0 +1,81 @@
+@startuml uc_40_3_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    --
+    ﹢initiateSessionCompletion(trainerId: string, sessionId: string): Promise<InitiateSessionCompletionResponseDto>
+    ﹢getSessionCompletionStatus(userId: string, sessionId: string): Promise<SessionCompletionStatusResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_workoutPlanRepository: WorkoutPlanRepository
+    −_redisService: RedisService
+    −_notificationsService: NotificationsService
+    −_logger: Logger
+    --
+    ﹢initiateSessionCompletion(sessionId: string, trainerId: string): Promise<InitiateSessionCompletionResponseDto>
+    ﹢getSessionCompletionStatus(sessionId: string, userId: string): Promise<SessionCompletionStatusResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findSessionById(sessionId: string): Promise<object | null>
+    ﹢updateCompletionRequested(sessionId: string, requestedAt: Date): Promise<object>
+    ﹢createNotificationMessage(messageData: object): Promise<object>
+    ﹢findSessionStatus(sessionId: string): Promise<object | null>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class InitiateSessionCompletionResponseDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢otp: string
+    ﹢qrPayload: string
+    ﹢expiresInSeconds: number
+    ﹢customerName: string
+    ﹢planName: string
+    ﹢startTime: string
+    ﹢endTime: string
+}
+
+class SessionCompletionStatusResponseDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢status: string
+    ﹢isCompleted: boolean
+    ﹢completedAt?: string | null
+    ﹢verifyMethod?: string | null
+    ﹢customerName: string
+    ﹢planName: string
+    ﹢hasFeedback?: boolean
+    ﹢hasCustomerFeedback?: boolean
+}
+
+' --- ENUMS ---
+enum session_status_enum <<enumeration>> {
+    SCHEDULED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+    RESCHEDULED
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> InitiateSessionCompletionResponseDto
+WorkoutPlansController ..> SessionCompletionStatusResponseDto
+WorkoutPlansService ..> InitiateSessionCompletionResponseDto
+WorkoutPlansService ..> SessionCompletionStatusResponseDto
+
+SessionCompletionStatusResponseDto ..> session_status_enum
+
+@enduml

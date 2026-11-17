@@ -1,5 +1,9 @@
 @startuml uc_16_1_sequence
-title UC-16.1: Update Profile
+title UC-16.1: Update Profile (Customer, Staff, Manager, Admin)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Customer / Staff / Manager / Admin" as User
 participant "ProfilePage" as Boundary
@@ -10,7 +14,7 @@ participant "CloudinaryService" as Cloudinary
 participant ":UserRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Lưu thay đổi"\n(formData)
+User -> Boundary : 1. Click "Save Changes"\n(UpdateProfileDto)
 activate User
 activate Boundary
 
@@ -22,10 +26,10 @@ opt Client Validation Failed
     Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Controller : 2. PUT /api/auth/profile\n(formData)
+Boundary -> Controller : 2. PUT /api/auth/profile\n(UpdateProfileDto)
 activate Controller
 
-Controller -> DTO : 3. new UpdateProfileDto(formData)
+Controller -> DTO : 3. new UpdateProfileDto(body)
 activate DTO
 
 DTO -> DTO : 4. validate()
@@ -55,7 +59,7 @@ opt Phone Changed
     deactivate Repo
 
     opt Phone Duplicate Detected
-        Service --> Controller : 7.4. Throw BadRequestException\n("Số điện thoại này đã được sử dụng")
+        Service --> Controller : 7.4. Throw BadRequestException
         Controller --> Boundary : 7.4.1. Return 400 Bad Request
         Boundary --> User : 7.4.2. Display Duplicate Phone Error Toast
     end

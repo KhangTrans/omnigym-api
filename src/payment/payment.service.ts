@@ -1,3 +1,4 @@
+import { loadTrainerRatings } from '../common/utils/trainer-rating.util';
 import {
   Injectable,
   Logger,
@@ -11,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockCustomerPackages } from '../common/utils/refund-package-lock.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PayOS } from '@payos/node';
 import {
@@ -18,6 +20,7 @@ import {
   customer_package_status_enum,
   payment_method_enum,
   payment_status_enum,
+  session_status_enum,
   trainer_tier_enum,
   NotificationType,
   Prisma,
@@ -1049,6 +1052,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       ],
     });
 
+    const ratings = await loadTrainerRatings(this.prisma, records.flatMap((cp) => cp.trainers ? [cp.trainers.id] : []));
+
     // 4. Biến đổi dữ liệu và tính toán chỉ số nghiệp vụ
     const items = records.map((cp) => {
       const isPT = cp.packages.type === package_type_enum.PT;
@@ -1109,9 +1114,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
               id: cp.trainers.id,
               fullName: cp.trainers.fullName,
               specialization: cp.trainers.specialization,
-              ratingAvg: cp.trainers.ratingAvg
-                ? Number(cp.trainers.ratingAvg)
-                : 5.0,
+              ratingAvg: ratings.get(cp.trainers.id)!,
               experienceYears:
                 cp.trainers.trainerTier === 'MASTER'
                   ? 7
@@ -2526,16 +2529,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       `[UC-38.1] Customer ${userId} submitting refund request for package contract ${dto.cpkgId}`,
     );
 
-    // 1. Kiểm tra tài khoản khách hàng
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: userId },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer profile not found.');
-    }
-
-    // 2. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
+    // 1. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
     const cpkg = await this.prisma.customer_packages.findUnique({
       where: { cpkg_id: dto.cpkgId },
       include: {
@@ -2549,6 +2543,14 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
           },
         },
+        workout_sessions: {
+          where: {
+            status: {
+              in: [session_status_enum.SCHEDULED, session_status_enum.COMPLETED],
+            },
+          },
+          select: { startTime: true, status: true },
+        },
       },
     });
 
@@ -2557,7 +2559,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Kiểm tra quyền sở hữu gói tập (chống IDOR / BOLA)
-    if (cpkg.cus_id !== customer.id) {
+    if (cpkg.cus_id !== userId) {
       throw new ForbiddenException(
         'You are not authorized to request a refund for this package contract.',
       );
@@ -2601,18 +2603,22 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       const totalSessions = cpkg.total_sessions || 0;
       const remainingSessions = cpkg.remaining_sessions || 0;
       const usedSessions = Math.max(0, totalSessions - remainingSessions);
+      const startedOrCompletedSessions = cpkg.workout_sessions.filter(
+        (session) => session.status === session_status_enum.COMPLETED || session.startTime <= now,
+      );
 
-      if (usedSessions > 0) {
+      if (usedSessions > 0 || startedOrCompletedSessions.length > 0) {
         throw new BadRequestException(
-          `Refund request is only eligible for unused packages. You have already completed ${usedSessions} training session(s).`,
+          'Refund request is only eligible before any PT session starts. Cancel or complete the scheduled session first.',
         );
       }
     } else {
       // Đối với Membership: kiểm tra lịch sử check-in
       const checkInCount = await this.prisma.checkInLog.count({
         where: {
-          customerId: customer.id,
-          checkInTime: { gte: cpkg.start_date },
+          customerId: userId,
+          customerPackageId: cpkg.cpkg_id,
+          status: 'SUCCESS',
         },
       });
 
@@ -2646,22 +2652,72 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     // 9. Sinh mã đơn hoàn tiền duy nhất
     const refundCode = generateRefundCode();
 
-    // 10. Lưu đơn đề nghị hoàn tiền vào Database (Transaction an toàn)
-    const newRequest = await this.prisma.refundRequest.create({
-      data: {
-        refundCode,
-        cpkgId: cpkg.cpkg_id,
-        customerId: customer.id,
-        originalAmount: new Prisma.Decimal(originalAmount),
-        adminFeeAmount: new Prisma.Decimal(adminFeeAmount),
-        refundAmount: new Prisma.Decimal(refundAmount),
-        reason: dto.reason.trim(),
-        proofUrl: dto.proofUrl?.trim() || null,
-        bankName: dto.bankName.trim(),
-        bankAccountNumber: dto.bankAccountNumber.trim(),
-        bankAccountHolder: dto.bankAccountHolder.trim().toUpperCase(),
-        status: RefundStatus.PENDING,
-      },
+    // 10. Tạo đơn và hủy lịch PT tương lai trong cùng transaction.
+    const newRequest = await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [cpkg.cpkg_id]);
+      const existingReview = await tx.refundRequest.findFirst({
+        where: {
+          cpkgId: cpkg.cpkg_id,
+          status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+        },
+        select: { id: true },
+      });
+      if (existingReview) {
+        throw new ConflictException('A refund request for this package is already being reviewed by Gym Management.');
+      }
+
+      if (isPT) {
+        const startedSession = await tx.workoutSession.findFirst({
+          where: {
+            cpkg_id: cpkg.cpkg_id,
+            startTime: { lte: new Date() },
+            status: {
+              in: [session_status_enum.SCHEDULED, session_status_enum.COMPLETED],
+            },
+          },
+          select: { sess_id: true },
+        });
+        if (startedSession) {
+          throw new BadRequestException(
+            'Refund request is unavailable because a PT session has already started.',
+          );
+        }
+      }
+
+      const request = await tx.refundRequest.create({
+        data: {
+          refundCode,
+          cpkgId: cpkg.cpkg_id,
+          customerId: userId,
+          originalAmount: new Prisma.Decimal(originalAmount),
+          adminFeeAmount: new Prisma.Decimal(adminFeeAmount),
+          refundAmount: new Prisma.Decimal(refundAmount),
+          reason: dto.reason.trim(),
+          proofUrl: dto.proofUrl?.trim() || null,
+          bankName: dto.bankName.trim(),
+          bankAccountNumber: dto.bankAccountNumber.trim(),
+          bankAccountHolder: dto.bankAccountHolder.trim().toUpperCase(),
+          status: RefundStatus.PENDING,
+        },
+      });
+
+      if (isPT) {
+        await tx.workoutSession.updateMany({
+          where: {
+            cpkg_id: cpkg.cpkg_id,
+            startTime: { gt: now },
+            status: {
+              in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+            },
+          },
+          data: {
+            status: session_status_enum.CANCELLED,
+            reschedule_reason: `Cancelled because refund request ${refundCode} is under review.`,
+          },
+        });
+      }
+
+      return request;
     });
 
     this.logger.log(
@@ -2701,11 +2757,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           include: {
             packages: true,
             payment_transactions: {
+              where: { status: { in: [payment_status_enum.PAID, payment_status_enum.REFUNDED] } },
               orderBy: { payment_time: 'desc' },
-              take: 1,
-            },
-            workout_sessions: {
-              select: { sess_id: true },
             },
           },
         },
@@ -2746,7 +2799,15 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const totalSessions = cpkg?.total_sessions || 0;
     const remainingSessions = cpkg?.remaining_sessions || 0;
     const usedSessions = isPT ? Math.max(0, totalSessions - remainingSessions) : 0;
-    const workoutSessionsCount = cpkg?.workout_sessions?.length || 0;
+    const workoutSessionsCount = !isPT && cpkg
+      ? await this.prisma.checkInLog.count({
+          where: {
+            customerId: refund.customerId,
+            customerPackageId: cpkg.cpkg_id,
+            status: 'SUCCESS',
+          },
+        })
+      : 0;
 
     const isWithin30Days = diffDays <= 30;
     const isUnused = isPT ? usedSessions === 0 : workoutSessionsCount === 0;
@@ -2785,6 +2846,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       processedAt: refund.processedAt,
       createdAt: refund.createdAt,
       isResubmittable,
+      paymentRecordReady: cpkg.payment_transactions.filter((payment) => payment.status === payment_status_enum.PAID).length === 1 &&
+        cpkg.payment_transactions.filter((payment) => payment.status === payment_status_enum.PAID)[0].amount.equals(refund.originalAmount),
       purchaseDate,
       daysSincePurchase,
       usedSessions,
@@ -2829,7 +2892,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: query.status === RefundStatus.APPROVED
+          ? [{ reviewedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }]
+          : [{ createdAt: 'desc' }, { id: 'desc' }],
         include: {
           customer: {
             include: {
@@ -2938,8 +3003,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const isApproved = dto.action === ReviewRefundAction.APPROVE;
     const nextStatus = isApproved ? RefundStatus.APPROVED : RefundStatus.REJECTED;
 
-    const updated = await this.prisma.refundRequest.update({
-      where: { id: refundId },
+    const updated = await this.prisma.refundRequest.updateMany({
+      where: { id: refundId, status: RefundStatus.PENDING },
       data: {
         status: nextStatus,
         managerId,
@@ -2948,6 +3013,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         rejectionReason: !isApproved ? dto.rejectionReason?.trim() : null,
       },
     });
+
+    if (updated.count !== 1) {
+      throw new ConflictException('Refund request status changed. Refresh and review again.');
+    }
 
     this.logger.log(
       `[UC-58.3] Refund request ${refund.refundCode} reviewed by manager ${managerId} -> ${nextStatus}`,
@@ -2989,14 +3058,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('Refund request not found.');
     }
 
-    // 2. Cho phép Admin giải ngân khi đơn ở trạng thái APPROVED (do Quản lý duyệt trước) HOẶC PENDING (Admin trực tiếp xử lý duyệt chi luôn)
-    if (
-      refund.status !== RefundStatus.APPROVED &&
-      refund.status !== RefundStatus.PENDING
-    ) {
-      throw new BadRequestException(
-        `Only refund requests with PENDING or APPROVED status can be disbursed (current status: ${refund.status}).`,
-      );
+    if (refund.status !== RefundStatus.APPROVED) {
+      throw new ConflictException('Refund request is not approved or its status has changed. Refresh before proceeding.');
     }
 
     const isProcess = dto.action === ProcessRefundAction.PROCESS;
@@ -3010,41 +3073,44 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
 
       await this.prisma.$transaction(async (tx) => {
         // 1. Cập nhật trạng thái đơn hoàn tiền sang PROCESSED
-        await tx.refundRequest.update({
-          where: { id: refundId },
+        const claimed = await tx.refundRequest.updateMany({
+          where: { id: refundId, status: RefundStatus.APPROVED },
           data: {
             status: RefundStatus.PROCESSED,
             adminId,
             bankRef,
             processedAt: now,
-            managerId: refund.managerId || adminId,
-            reviewedAt: refund.reviewedAt || now,
             managerNote: adminNote
               ? `${refund.managerNote ? refund.managerNote + '\n' : ''}[Admin Note]: ${adminNote}`
               : refund.managerNote,
           },
         });
 
-        // 2. Hủy hiệu lực hợp đồng gói tập của khách hàng (CANCELLED)
-        if (refund.cpkgId) {
-          await tx.customer_packages.update({
-            where: { cpkg_id: refund.cpkgId },
-            data: {
-              status: customer_package_status_enum.CANCELLED,
-            },
-          });
+        if (claimed.count !== 1) {
+          throw new ConflictException('Refund request status changed. Refresh before proceeding.');
         }
 
-        // 3. Đánh dấu hóa đơn giao dịch kế toán sang REFUNDED
-        const targetTx = refund.customerPackage?.payment_transactions?.[0];
-        if (targetTx) {
-          await tx.paymentTransaction.update({
-            where: { pay_id: targetTx.pay_id },
-            data: {
-              status: payment_status_enum.REFUNDED,
-              refund_reason: `Refund disbursed (${refund.refundCode}) - Ref: ${bankRef}`,
-            },
-          });
+        // The request does not record a payment ID. Refuse ambiguous accounting rather than select an arbitrary payment.
+        const payments = await tx.paymentTransaction.findMany({
+          where: { cpkg_id: refund.cpkgId, status: payment_status_enum.PAID },
+          select: { pay_id: true, amount: true },
+        });
+        if (payments.length !== 1 || !payments[0].amount.equals(refund.originalAmount)) {
+          throw new ConflictException('Payment records require reconciliation before recording the refund.');
+        }
+        await tx.customer_packages.update({
+          where: { cpkg_id: refund.cpkgId },
+          data: { status: customer_package_status_enum.CANCELLED },
+        });
+        const paymentUpdated = await tx.paymentTransaction.updateMany({
+          where: { pay_id: payments[0].pay_id, status: payment_status_enum.PAID },
+          data: {
+            status: payment_status_enum.REFUNDED,
+            refund_reason: `Refund recorded (${refund.refundCode}) - Ref: ${bankRef}`,
+          },
+        });
+        if (paymentUpdated.count !== 1) {
+          throw new ConflictException('Payment status changed; reconcile the transaction.');
         }
       });
 
@@ -3054,18 +3120,19 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     } else {
       // 3B. Nhánh Admin từ chối giải ngân (REJECT -> REJECTED):
       const rejectionReason = dto.rejectionReason?.trim();
-      await this.prisma.refundRequest.update({
-        where: { id: refundId },
+      const rejected = await this.prisma.refundRequest.updateMany({
+        where: { id: refundId, status: RefundStatus.APPROVED },
         data: {
           status: RefundStatus.REJECTED,
           adminId,
           processedAt: now,
-          managerId: refund.managerId || adminId,
-          reviewedAt: refund.reviewedAt || now,
           rejectionReason,
         },
       });
 
+      if (rejected.count !== 1) {
+        throw new ConflictException('Refund request status changed. Refresh before proceeding.');
+      }
       this.logger.log(
         `[UC-58.4] Refund payout for request ${refund.refundCode} rejected by admin ${adminId}. Reason: ${rejectionReason}`,
       );

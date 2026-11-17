@@ -69,6 +69,7 @@ describe('UC-16.2: View Profile (AuthService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       account: {
         findUnique: jest.fn(),
       },
@@ -160,7 +161,7 @@ describe('UC-16.2: View Profile (AuthService)', () => {
     expect(result.profile.role).toBe(Role.TRAINER);
     expect((result.profile as any).specialization).toBe('Bodybuilding & Fitness');
     expect((result.profile as any).experience_years).toBe(3); // SENIOR tier -> 3 years
-    expect((result.profile as any).ratingAvg).toBe(4.8);
+    expect((result.profile as any).ratingAvg).toBe(5.0); // No reviews in the rolling window.
   });
 
   it('[PROFILE_UC16.2_UTCID04] should view staff and manager profile with respective employee code', async () => {

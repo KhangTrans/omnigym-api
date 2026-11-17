@@ -1,40 +1,22 @@
-# 3.44.2 Function: View Certificates Detail (UC-44.2)
+# 3.44.2 Function: View Certificates Detail
 
 ## 3.44.2.1 Function Description
-
-- **Interface:** Web Page (`/trainer/profile`) — Certificate Detail Modal.
-- **Data Processing Overview:**
-  - Receive: Accept request to view details of a professional certificate (`GET /api/trainers/certificates/:id`) along with JWT Bearer Token in `Authorization` header and path parameter `id` (`certId`).
-  - Validate: Authenticate active session via `JwtAuthGuard`, check role permissions via `RolesGuard` (`TRAINER`, `MANAGER`, `SYSTEM_ADMIN`), and extract user identifier `userId` (`sub`) from token payload.
-  - Check Existence: Query `trainer_certificates` table by primary key `id = :certId` including linked `managers` relation. If not found, return HTTP 404 `NotFoundException` (EX-01).
-  - Check Ownership: Verify credential ownership `cert.trainerId === userId` (or verify requester holds Manager privileges). If the certificate belongs to another trainer, return HTTP 403 `ForbiddenException` (EX-02).
-  - Map & Format: Package certificate data including credential title (`name`), issuing organization (`issuer`), scan image URL (`certificateUrl`), issue date (`issueDate`), expiration date (`expiryDate`), review status (`status`), and evaluator details (`reviewedBy`) conforming to `BR-013` and `BR-014`.
-  - Return: Return `TrainerCertificateDto` object with HTTP 200 OK response.
-
----
+Interface: Web Trainer Portal - Certificate Detail Modal (/trainer/profile) (UC-44.2)
 
 ## 3.44.2.2 Screen Layout
 
-*Figure 44.2: Certificate Detail Modal*
+Figure 3.44.2.1: Trainer Certificate & Credential Detail Modal
 
-The modal window provides a comprehensive view of the credential metadata and full-resolution document scan:
-
-- **Modal Header:** Title "Certificate & Credential Details" with close icon button (X).
-- **Certificate Document Preview Panel (Left Column):**
-  - High-resolution preview frame displaying the document scan while preserving original aspect ratio.
-  - Hover actions: "Enlarge" button (opens full-screen Lightbox) and "Open Original" button (opens original file in new Cloudinary tab).
-  - Empty state: Displays document placeholder if no file is attached.
-- **Certificate Metadata & Verification Panel (Right Column):**
-  - **Certificate Title (`name`):** Prominently displays credential title (e.g., NASM Certified Personal Trainer).
-  - **Issuing Body (`issuer`):** Accredited organization granting the certificate (e.g., National Academy of Sports Medicine).
-  - **Issue Date (`issueDate`) & Validity (`expiryDate`):** Clear display of issue date and expiration date (or "No Expiration").
-  - **Verification Status Box:**
-    - `APPROVED` Status: Emerald green panel with "Verified & Accredited" badge (BR-011) along with reviewer information.
-    - `PENDING` Status: Amber panel with "Awaiting Evaluation" badge (BR-014) — advising that the credential is under review by gym management.
-    - `REJECTED` Status: Red panel with "Does Not Meet Standards" badge (BR-013) — advising that scan clarity was insufficient or credential did not meet accreditation criteria.
-- **Modal Footer:** "Close" button to dismiss dialog and return to trainer profile view.
-
----
+Header & Dismiss Button: Modal title 'Certificate & Credential Details' with shield icon and close button ('X').
+Document Preview Panel (Left): High-resolution document viewer displaying full scan with aspect ratio preservation, 'Enlarge' Lightbox button, and 'Open Original' external link.
+Certificate Metadata Panel (Right):
+- Certificate Title: Prominently displayed qualification name.
+- Issuing Organization: Accredited governing body name.
+- Issue Date & Validity: Clear display of issuance date and expiration date (or 'Permanent').
+- Verification Status Card: Detailed colored status panel ('Approved' with verified badge and reviewer name, 'Pending' awaiting manager adjudication, or 'Rejected' with feedback).
+Modal Footer: Secondary 'Close' button to dismiss dialog.
+Loading State: Displays skeleton preview container and text placeholders while fetching certificate details.
+Empty / Error State: Displays error alert modal if certificate record is not found or does not belong to the trainer.
 
 ## 3.44.2.3 Function Details
 
@@ -42,26 +24,20 @@ The modal window provides a comprehensive view of the credential metadata and fu
 
 | Data Name | Description |
 | :--- | :--- |
-| `Authorization` | JWT Bearer Token provided in HTTP Request Header for trainer session authentication. |
-| `id` | Unique UUID of the certificate requested for inspection. |
-
-### Validation Rules
-
-- **Active Session:** Must provide a valid, unexpired JWT Bearer Token belonging to `TRAINER` (or `MANAGER`, `SYSTEM_ADMIN`).
-- **Certificate Existence (EX-01):** The certificate record corresponding to `certId` must exist in `trainer_certificates`.
-- **Ownership Constraint (EX-02):** Trainers can only inspect detailed certificate records belonging to their own account.
-- **Accreditation Criteria (BR-013):** Certificates must originate from recognized professional bodies to be approved.
-- **Management Verification Policy (BR-014):** Newly added certificates remain `PENDING` until evaluated directly by gym management.
+| Authorization | Bearer JWT token in HTTP request header authenticating Trainer session (Required). |
+| id | Unique UUID of the certificate in URL path (Required, UUIDv4 format). |
 
 ### Output Data
 
 | Data Name | Description |
 | :--- | :--- |
-| `id` | Unique UUID of the certificate. |
-| `name` | Title of the professional credential (`certificate_name`). |
-| `issuer` | Name of issuing accredited organization (`issuing_org`). |
-| `certificateUrl` | Cloud storage URL of the uploaded image/scan file. |
-| `issueDate` | Official issuance date. |
-| `expiryDate` | Expiration date of the certificate (null if perpetual). |
-| `status` | Review status (`PENDING`, `APPROVED`, `REJECTED`). |
-| `reviewedBy` | Full name of the Manager who evaluated and approved the certificate (if available). |
+| statusCode | HTTP response status code (200 OK). |
+| message | Human-readable confirmation message. |
+| id | Unique UUID of the certificate record. |
+| name | Title of the professional credential. |
+| issuer | Name of issuing accredited organization. |
+| certificateUrl | Secure cloud storage HTTPS URL of the certificate scan. |
+| issueDate | Official issuance date in YYYY-MM-DD format. |
+| expiryDate | Expiration date of the certificate (or null if permanent). |
+| status | Review status ('PENDING', 'APPROVED', 'REJECTED'). |
+| reviewedBy | Full name of the Manager who evaluated the certificate (if adjudicated). |

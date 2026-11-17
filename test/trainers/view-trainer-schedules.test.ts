@@ -22,6 +22,7 @@ describe('UC-55.5: View Trainer Schedules (TrainersService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       trainer: {
         findUnique: jest.fn(),
         findMany: jest.fn().mockResolvedValue([

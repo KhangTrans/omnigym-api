@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsNotEmpty,
@@ -42,6 +43,7 @@ export class ReviewRefundRequestDto {
     minLength: 10,
     maxLength: 1000,
   })
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @ValidateIf((o) => o.action === ReviewRefundAction.REJECT)
   @IsNotEmpty({
     message: 'Rejection reason is required when rejecting a refund request',

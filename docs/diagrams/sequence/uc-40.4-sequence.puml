@@ -1,0 +1,163 @@
+@startuml uc_40_4_sequence
+skinparam dpi 300
+title UC-40.4: Process Reschedule Request For Trainer
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as User
+participant "TrainerSchedulePage" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "TrainerRescheduleResponseDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Select Reschedule Action (ACCEPT/DECLINE) & Click "Xác nhận"
+activate User
+activate Boundary
+
+Boundary -> Controller : 2. POST /api/workout-plans/sessions/:sessionId/trainer-reschedule-response (dto)
+activate Controller
+
+Controller -> DTO : 3. new TrainerRescheduleResponseDto(data)
+activate DTO
+
+DTO -> DTO : 4. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 4.1. Return Validation Errors
+    Controller --> Boundary : 4.1.1. Return 400 Bad Request
+    Boundary --> User : 4.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 5. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 6. trainerProcessReschedule(sessionId, dto, userId)
+activate Service
+
+Service -> Repo : 7. findSessionById(sessionId)
+activate Repo
+
+Repo -> DB : 8. Execute SELECT query
+activate DB
+DB --> Repo : 9. Return Result
+deactivate DB
+
+Repo --> Service : 10. Return Result
+deactivate Repo
+
+alt Session Not Found
+    Service --> Controller : 10.1. Throw NotFoundException ("Workout session not found.")
+    Controller --> Boundary : 10.1.1. Return 404 Not Found
+    Boundary --> User : 10.1.2. Display Session Not Found Alert
+
+else Unauthorized Trainer (Ownership Violation)
+    Service --> Controller : 10.2. Throw ForbiddenException ("You are not authorized to manage reschedule requests for this session.")
+    Controller --> Boundary : 10.2.1. Return 403 Forbidden
+    Boundary --> User : 10.2.2. Display Unauthorized Ownership Alert
+
+else Session Not In Scheduled Status
+    Service --> Controller : 10.3. Throw BadRequestException ("Only scheduled sessions can be processed for reschedule.")
+    Controller --> Boundary : 10.3.1. Return 400 Bad Request
+    Boundary --> User : 10.3.2. Display Invalid Session Status Alert
+
+else No Pending Reschedule Request
+    Service --> Controller : 10.4. Throw BadRequestException ("No pending reschedule request found for this session.")
+    Controller --> Boundary : 10.4.1. Return 400 Bad Request
+    Boundary --> User : 10.4.2. Display No Pending Request Alert
+
+else Action = DECLINE
+    Service -> Repo : 10.5. updateSessionResetReschedule(sessionId)
+    activate Repo
+    Repo -> DB : 10.6. Execute UPDATE query
+    activate DB
+    DB --> Repo : 10.7. Return Result
+    deactivate DB
+
+    alt Execute Success
+        Repo --> Service : 10.7.1.1. Return Result
+        Service -> Repo : 10.7.1.2. createNotificationMessage(customerId, trainerId, message)
+        Repo -> DB : 10.7.1.3. Execute INSERT query
+        activate DB
+        DB --> Repo : 10.7.1.4. Return Result
+        deactivate DB
+        Repo --> Service : 10.7.1.5. Return Result
+        Service -> Service : 10.7.1.6. Dispatch Realtime Notification to Customer
+        activate Service
+        deactivate Service
+        Service --> Controller : 10.7.1.7. Return RescheduleResponseDto
+        Controller --> Boundary : 10.7.1.8. Return 200 OK (RescheduleResponseDto)
+        Boundary --> User : 10.7.1.9. Close Modal, Display Decline Toast & Retain Original Schedule
+    else Execute Failed
+        Repo --> Service : 10.7.2.1. Throw Exception
+        Service --> Controller : 10.7.2.2. Throw InternalServerErrorException
+        Controller --> Boundary : 10.7.2.3. Return 500 Internal Server Error
+        Boundary --> User : 10.7.2.4. Display Error Toast Notification & Keep Modal Open
+    end
+
+else Action = ACCEPT
+    Service -> Service : 10.8. Validate Proposed Time (In Future, Package Expiration)
+    activate Service
+    deactivate Service
+
+    Service -> Repo : 10.9. checkDayOffAndSessionConflicts(trainerId, customerId, proposedStart, proposedEnd)
+    activate Repo
+    Repo -> DB : 10.10. Execute SELECT query
+    activate DB
+    DB --> Repo : 10.11. Return Result
+    deactivate DB
+    Repo --> Service : 10.12. Return Result
+    deactivate Repo
+
+    alt Schedule Conflict or Approved Day Off
+        Service --> Controller : 10.12.1. Throw ConflictException ("Schedule conflict detected.")
+        Controller --> Boundary : 10.12.1.1. Return 409 Conflict
+        Boundary --> User : 10.12.1.2. Display Schedule Conflict Alert
+
+    else Exceeded Max Reschedule Limit (BR-042: Max 2 Times)
+        Service --> Controller : 10.12.2. Throw BadRequestException ("Maximum reschedule limit of 2 times reached.")
+        Controller --> Boundary : 10.12.2.1. Return 400 Bad Request
+        Boundary --> User : 10.12.2.2. Display Max Reschedule Limit Alert
+
+    else Valid Acceptance (Happy Path)
+        Service -> Repo : 10.12.3. updateSessionNewTime(sessionId, proposedStart, proposedEnd)
+        activate Repo
+        Repo -> DB : 10.12.3.1. Execute UPDATE query
+        activate DB
+        DB --> Repo : 10.12.3.2. Return Result
+        deactivate DB
+
+        alt Execute Success
+            Repo --> Service : 10.12.3.2.1.1. Return Result
+            Service -> Repo : 10.12.3.2.1.2. createNotificationMessage(customerId, trainerId, message)
+            Repo -> DB : 10.12.3.2.1.3. Execute INSERT query
+            activate DB
+            DB --> Repo : 10.12.3.2.1.4. Return Result
+            deactivate DB
+            Repo --> Service : 10.12.3.2.1.5. Return Result
+            Service -> Service : 10.12.3.2.1.6. Dispatch Realtime Notification to Customer
+            activate Service
+            deactivate Service
+            Service --> Controller : 10.12.3.2.1.7. Return RescheduleResponseDto
+            Controller --> Boundary : 10.12.3.2.1.8. Return 200 OK (RescheduleResponseDto)
+            Boundary --> User : 10.12.3.2.1.9. Close Modal, Display Success Toast & Update Schedule Calendar
+        else Execute Failed
+            Repo --> Service : 10.12.3.2.2.1. Throw Exception
+            Service --> Controller : 10.12.3.2.2.2. Throw InternalServerErrorException
+            Controller --> Boundary : 10.12.3.2.2.3. Return 500 Internal Server Error
+            Boundary --> User : 10.12.3.2.2.4. Display Error Toast Notification & Keep Modal Open
+        end
+    end
+    deactivate Repo
+    deactivate Service
+    deactivate Controller
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

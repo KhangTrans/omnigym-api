@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PaymentService } from './payment.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,6 +19,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
   let service: PaymentService;
 
   const mockPrismaService = {
+    trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
     customer_packages: {
       updateMany: jest.fn(),
       findMany: jest.fn(),
@@ -49,6 +51,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PaymentService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn() } },
         {
           provide: PrismaService,
           useValue: mockPrismaService,
@@ -111,6 +114,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
             },
           ],
           workout_sessions: [],
+          refund_requests: [],
         },
       ];
 
@@ -168,6 +172,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
           trainers: null,
           payment_transactions: [],
           workout_sessions: [],
+          refund_requests: [],
         },
       ];
 

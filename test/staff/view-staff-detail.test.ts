@@ -85,24 +85,19 @@ describe('UC-54.4: View Staff Detail (StaffService)', () => {
     await expect(service.getStaffDetail('non-existent-id')).rejects.toThrow(NotFoundException);
   });
 
-  it('[STAFF_UC54.4_UTCID03] should reset staff password and dispatch email notification successfully', async () => {
+  it('[STAFF_UC54.4_UTCID03] should retrieve staff profile including standard shift and check-in count processed', async () => {
     prisma.staff.findUnique.mockResolvedValue(mockStaffDetail);
-    prisma.account.update.mockResolvedValue({});
 
-    const result = await service.resetStaffPassword('stf-uuid-001');
+    const result = await service.getStaffDetail('stf-uuid-001');
 
-    expect(prisma.staff.findUnique).toHaveBeenCalledWith({
-      where: { id: 'stf-uuid-001' },
-      include: { accounts: true },
-    });
-    expect(prisma.account.update).toHaveBeenCalled();
     expect(result.statusCode).toBe(200);
-    expect(result.message).toContain('Password reset successfully');
+    expect(result.data.currentShift).toBe('Ca sáng 05:30–13:30');
+    expect(result.data.checkInCount).toBe(3);
   });
 
-  it('[STAFF_UC54.4_UTCID04] should throw NotFoundException when resetting password for non-existent staff', async () => {
+  it('[STAFF_UC54.4_UTCID04] should throw NotFoundException when account is not a Staff member (EX-01)', async () => {
     prisma.staff.findUnique.mockResolvedValue(null);
 
-    await expect(service.resetStaffPassword('invalid-id')).rejects.toThrow(NotFoundException);
+    await expect(service.getStaffDetail('non-staff-account-id')).rejects.toThrow(NotFoundException);
   });
 });
