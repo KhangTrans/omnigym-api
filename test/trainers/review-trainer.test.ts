@@ -356,4 +356,29 @@ describe('UC-63: Review Trainer (TrainersService)', () => {
     expect(result.data.completedSessionsCount).toBe(0);
     expect(result.data.hasReviewed).toBe(false);
   });
+  it('[REVIEW_TRN_WEIGHTED] should weight recent reviews more heavily within the rolling 12-month window', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
+    try {
+      prisma.trainer.findUnique.mockResolvedValue(mockTrainer);
+      prisma.customer.findUnique.mockResolvedValue(mockCustomer);
+      prisma.workoutSession.count.mockResolvedValue(1);
+      prisma.customer_packages.findMany.mockResolvedValue([{ cpkg_id: 'cpkg-001', pkg_id: 'pkg-001', status: 'ACTIVE', end_date: new Date('2026-12-31'), packages: {} }]);
+      prisma.trainerReview.findFirst.mockResolvedValue(null);
+      prisma.trainerReview.create.mockResolvedValue({ trev_id: 'weighted-review', rating: 5, createdAt: new Date() });
+      prisma.trainerReview.findMany.mockResolvedValue([
+        { rating: 5, createdAt: new Date('2026-10-18T00:00:00.000Z') },
+        { rating: 3, createdAt: new Date('2026-05-01T00:00:00.000Z') },
+      ]);
+      prisma.trainer.update.mockResolvedValue({});
+      await service.createTrainerReview(mockTrainerId, { rating: 5, comment: 'Recent review' }, mockAccountId);
+      // 5*1.0 and 3*0.6 => 4.25, rounded to one decimal.
+      expect(prisma.trainer.update).toHaveBeenCalledWith(expect.objectContaining({ data: { ratingAvg: expect.any(Object) } }));
+      const decimal = prisma.trainer.update.mock.calls.at(-1)[0].data.ratingAvg;
+      expect(Number(decimal.toString())).toBe(4.3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
 });

@@ -1,3 +1,4 @@
+import { loadTrainerRatings } from '../common/utils/trainer-rating.util';
 import {
   Injectable,
   Logger,
@@ -1049,6 +1050,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       ],
     });
 
+    const ratings = await loadTrainerRatings(this.prisma, records.flatMap((cp) => cp.trainers ? [cp.trainers.id] : []));
+
     // 4. Biến đổi dữ liệu và tính toán chỉ số nghiệp vụ
     const items = records.map((cp) => {
       const isPT = cp.packages.type === package_type_enum.PT;
@@ -1109,9 +1112,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
               id: cp.trainers.id,
               fullName: cp.trainers.fullName,
               specialization: cp.trainers.specialization,
-              ratingAvg: cp.trainers.ratingAvg
-                ? Number(cp.trainers.ratingAvg)
-                : 5.0,
+              ratingAvg: ratings.get(cp.trainers.id)!,
               experienceYears:
                 cp.trainers.trainerTier === 'MASTER'
                   ? 7

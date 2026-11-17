@@ -102,6 +102,7 @@ describe('UC-43.2: View Trainer Profile (TrainersService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       trainer: {
         findUnique: jest.fn().mockResolvedValue(mockTrainer),
         findFirst: jest.fn().mockResolvedValue(mockTrainer),
@@ -153,7 +154,7 @@ describe('UC-43.2: View Trainer Profile (TrainersService)', () => {
     expect(result.experienceYears).toBe(3); // SENIOR => 3 years
     expect(result.completedSessions).toBe(2);
     expect(result.activeClients).toBe(2); // unique count from [cus-1, cus-2, cus-1]
-    expect(result.ratingAvg).toBe(4.9); // Math.round(4.85 * 10) / 10 = 4.9
+    expect(result.ratingAvg).toBe(5.0); // No reviews in the rolling window.
   });
 
   // UTCID02: Normal Flow - BR-011 Verified Certificate Badges

@@ -51,6 +51,7 @@ describe('UC-42.3: View Gym Information (GymInfoService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       gymInformation: {
         findFirst: jest.fn(),
       },

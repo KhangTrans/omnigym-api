@@ -40,6 +40,7 @@ describe('UC-05: View Trainers List (TrainersService)', () => {
         { cus_id: 'cus-2' },
       ],
       _count: { reviews: 15 },
+      reviews: [{ rating: 5, createdAt: new Date() }],
     },
     {
       id: 'trainer-2',
@@ -59,6 +60,7 @@ describe('UC-05: View Trainers List (TrainersService)', () => {
         cus_id: `cus-master-${i}`,
       })),
       _count: { reviews: 30 },
+      reviews: [{ rating: 4, createdAt: new Date() }],
     },
   ];
 
@@ -118,6 +120,27 @@ describe('UC-05: View Trainers List (TrainersService)', () => {
     expect(result[0].verifiedCertificates).toEqual([
       { name: 'NASM-CPT', issuingOrg: 'NASM' },
     ]);
+  });
+
+  it('recalculates and sorts by current weighted scores rather than stored ratings', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
+      prisma.trainer.findMany.mockResolvedValue([
+        { ...mockApprovedTrainers[0], ratingAvg: 5, reviews: [
+          { rating: 5, createdAt: new Date('2026-10-18T00:00:00.000Z') },
+          { rating: 3, createdAt: new Date('2026-05-01T00:00:00.000Z') },
+        ] },
+        { ...mockApprovedTrainers[1], ratingAvg: 1, reviews: [
+          { rating: 5, createdAt: new Date('2026-11-01T00:00:00.000Z') },
+        ] },
+      ]);
+      const result = await service.getPublicTrainers({ sortBy: TrainerSortBy.RATING, sortOrder: SortOrder.DESC });
+      expect(result.map((t) => [t.id, t.ratingAvg])).toEqual([['trainer-2', 5], ['trainer-1', 4.3]]);
+      expect(prisma.trainer.findMany.mock.calls[0][0].include.reviews.where.createdAt.gte).toEqual(new Date('2025-11-17T00:00:00.000Z'));
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   // UTCID02: Normal Flow - Search trainers by keyword across fullName and specialization (BR-010)

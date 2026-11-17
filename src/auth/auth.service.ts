@@ -1,3 +1,4 @@
+import { loadTrainerRatings } from '../common/utils/trainer-rating.util';
 import {
   Injectable,
   BadRequestException,
@@ -1245,6 +1246,7 @@ export class AuthService {
         activePackage,
       };
     } else if (account.trainers) {
+      const ratings = await loadTrainerRatings(this.prisma, [account.trainers.id]);
       specificData = {
         specialization: account.trainers.specialization || null,
         trainer_tier: account.trainers.trainerTier,
@@ -1255,9 +1257,7 @@ export class AuthService {
               ? 3
               : 1,
         bio: account.trainers.bio || null,
-        ratingAvg: account.trainers.ratingAvg
-          ? Number(account.trainers.ratingAvg)
-          : 5.0,
+        ratingAvg: ratings.get(account.trainers.id)!,
         approval_status: account.trainers.approval_status,
       };
     } else if (account.staff) {

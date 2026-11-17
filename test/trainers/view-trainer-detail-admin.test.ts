@@ -101,6 +101,7 @@ describe('UC-55.4: View Trainers Detail (Manager, Admin)', () => {
         findMany: jest.fn().mockResolvedValue(mockPtPackages),
       },
       trainerReview: {
+        findMany: jest.fn().mockResolvedValue([]),
         count: jest.fn().mockResolvedValue(1),
       },
     };
@@ -137,7 +138,7 @@ describe('UC-55.4: View Trainers Detail (Manager, Admin)', () => {
     expect(result.identityNumber).toBe('079201001234');
     expect(result.completedSessions).toBe(96);
     expect(result.activeClients).toBe(2);
-    expect(result.ratingAvg).toBe(4.9);
+    expect(result.ratingAvg).toBe(5.0); // No reviews in the rolling window.
     expect(result.certificates).toHaveLength(1);
     expect(result.reviews).toHaveLength(1);
   });

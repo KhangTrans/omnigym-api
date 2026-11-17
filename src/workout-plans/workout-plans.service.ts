@@ -6346,7 +6346,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 4. Kiểm tra thời hạn phản hồi (BR-112: Tối đa 48 giờ sau khi hoàn thành)
+    // 4. Kiểm tra thời hạn phản hồi của Customer (BR-043: tối đa 48 giờ sau khi ghi nhận hoàn thành)
     const now = new Date();
     const referenceTime = session.completed_at || session.endTime;
     const hoursSinceEnd =
@@ -6374,13 +6374,18 @@ export class WorkoutPlansService {
       submittedAt: now.toISOString(),
     };
 
-    // 6. Cập nhật vào cơ sở dữ liệu
-    await this.prisma.workoutSession.update({
-      where: { sess_id: sessionId },
+    // Chỉ ghi nếu feedback vẫn còn trống để ngăn các request đồng thời ghi đè.
+    const result = await this.prisma.workoutSession.updateMany({
+      where: { sess_id: sessionId, customer_feedback: null },
       data: {
         customer_feedback: JSON.stringify(feedbackPayload),
       },
     });
+    if (result.count === 0) {
+      throw new BadRequestException(
+        'Workout feedback has already been submitted for this session.',
+      );
+    }
 
     this.logger.log(
       `[UC-31] Customer ${session.cus_id} submitted feedback for session ${sessionId} (Rating: ${dto.satisfactionScore}★, Fatigue: ${dto.fatigueLevel}/10, Soreness: ${dto.sorenessLevel}/10, Completion: ${dto.completionRate}/10)`,
