@@ -356,6 +356,26 @@ describe('UC-63: Review Trainer (TrainersService)', () => {
     expect(result.data.completedSessionsCount).toBe(0);
     expect(result.data.hasReviewed).toBe(false);
   });
+  it('reports ineligible when a completed session has no valid package with the trainer', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
+    try {
+      prisma.trainer.findUnique.mockResolvedValue(mockTrainer);
+      prisma.customer.findUnique.mockResolvedValue(mockCustomer);
+      prisma.workoutSession.count.mockResolvedValue(1);
+      prisma.customer_packages.findMany.mockResolvedValue([]);
+      prisma.trainerReview.findFirst.mockResolvedValue(null);
+      const result = await service.checkTrainerReviewEligibility(mockTrainerId, mockAccountId);
+      expect(result.data.isEligible).toBe(false);
+      expect(result.data.completedSessionsCount).toBe(1);
+      expect(prisma.customer_packages.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { cus_id: mockCustomerId, trn_id: mockTrainerId, status: 'ACTIVE', end_date: { gte: new Date() } },
+      }));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('[REVIEW_TRN_WEIGHTED] should weight recent reviews more heavily within the rolling 12-month window', async () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));

@@ -508,13 +508,22 @@ export class CustomersService {
   ): Promise<CustomerBodyMetricsResponseDto> {
     this.logger.log(`Fetching body metrics for customer account: ${userId}`);
 
-    // 1. Lấy toàn bộ lịch sử đo InBody sắp xếp theo thời gian tăng dần
+    // 1. Xác thực Customer trước khi truy xuất dữ liệu liên quan.
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (!customer) {
+      throw new NotFoundException('Customer information not found.');
+    }
+
+    // 2. Lấy toàn bộ lịch sử đo InBody sắp xếp theo thời gian tăng dần
     const bodyMetrics = await this.prisma.bodyMetric.findMany({
       where: { customerId: userId },
       orderBy: { recordedDate: 'asc' },
     });
 
-    // 2. Lấy thông tin gói tập PT kèm riêng gần nhất (nếu có)
+    // 3. Lấy thông tin gói tập PT kèm riêng gần nhất (nếu có)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
         cus_id: userId,
@@ -542,7 +551,7 @@ export class CustomersService {
       },
     });
 
-    // 3. Lấy các nhận xét cột mốc của HLV dành cho học viên
+    // 4. Lấy các nhận xét cột mốc của HLV dành cho học viên
     const milestoneReviews = await this.prisma.planMilestoneReview.findMany({
       where: { customerId: userId },
       include: {
@@ -556,7 +565,7 @@ export class CustomersService {
       orderBy: { createdAt: 'desc' },
     });
 
-    // 4. Chuẩn hóa danh sách lịch sử đo InBody
+    // 5. Chuẩn hóa danh sách lịch sử đo InBody
     const history = bodyMetrics.map((m) => {
       const recDate = new Date(m.recordedDate);
       const day = String(recDate.getDate()).padStart(2, '0');

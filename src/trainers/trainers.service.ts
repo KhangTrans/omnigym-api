@@ -3300,11 +3300,26 @@ export class TrainersService {
       `[UC-48.12] Trainer account: ${trainerAccountId} recording body metrics for customer: ${customerId}`,
     );
 
-    // 1. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
+    // 1. Xác thực Trainer và Customer trước khi kiểm tra quyền phụ trách.
+    const trainer = await this.prisma.trainer.findFirst({
+      where: { accounts: { id: trainerAccountId } },
+    });
+    if (!trainer) {
+      throw new NotFoundException('Trainer information not found.');
+    }
+
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Member information not found.');
+    }
+
+    // 2. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
-        trn_id: trainerAccountId,
-        cus_id: customerId,
+        trn_id: trainer.id,
+        cus_id: customer.id,
       },
     });
 
@@ -4241,6 +4256,18 @@ export class TrainersService {
       },
     });
 
+    // Áp dụng cùng điều kiện gói với API tạo đánh giá.
+    const activePackages = await this.prisma.customer_packages.findMany({
+      where: {
+        cus_id: customer.id,
+        trn_id: trainer.id,
+        status: customer_package_status_enum.ACTIVE,
+        end_date: { gte: new Date() },
+      },
+      include: { packages: true },
+      orderBy: { end_date: 'desc' },
+    });
+
     // Kiểm tra xem học viên đã từng đánh giá HLV này chưa
     const existingReview = await this.prisma.trainerReview.findFirst({
       where: {
@@ -4258,7 +4285,7 @@ export class TrainersService {
     return {
       statusCode: 200,
       data: {
-        isEligible: completedSessionsCount >= 1,
+        isEligible: completedSessionsCount >= 1 && activePackages.length > 0,
         completedSessionsCount,
         hasReviewed: Boolean(existingReview),
         existingReview: existingReview

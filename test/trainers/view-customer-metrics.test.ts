@@ -119,6 +119,7 @@ describe('UC-48.2: View Customer Metrics (TrainersService)', () => {
       $transaction: jest.fn().mockImplementation(async (cb) => cb(prisma)),
       trainer: {
         findUnique: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(mockTrainer),
       },
       customer: {
         findUnique: jest.fn(),

@@ -793,29 +793,22 @@ export class GymInfoService {
       orderBy: { created_at: 'desc' },
     });
 
-    let review;
     if (existingReview) {
-      review = await this.prisma.gym_reviews.update({
-        where: { grev_id: existingReview.grev_id },
-        data: {
-          rating: dto.rating,
-          comment: dto.comment?.trim() || null,
-          cpkg_id: purchasedPackage.cpkg_id,
-          updated_at: new Date(),
-        },
-      });
-    } else {
-      review = await this.prisma.gym_reviews.create({
-        data: {
-          cus_id: customerId,
-          acc_id: customerId,
-          rating: dto.rating,
-          comment: dto.comment?.trim() || null,
-          cpkg_id: purchasedPackage.cpkg_id,
-          edit_count: 0,
-        },
-      });
+      throw new BadRequestException(
+        'Bạn đã đánh giá phòng gym. Vui lòng sử dụng chức năng chỉnh sửa đánh giá.',
+      );
     }
+
+    const review = await this.prisma.gym_reviews.create({
+      data: {
+        cus_id: customerId,
+        acc_id: customerId,
+        rating: dto.rating,
+        comment: dto.comment?.trim() || null,
+        cpkg_id: purchasedPackage.cpkg_id,
+        edit_count: 0,
+      },
+    });
 
     this.logger.log(
       `[UC-17] Hội viên ${customer.fullName} (${customer.customerCode}) đã gửi đánh giá phòng gym thành công - Rating: ${review.rating} sao`,
