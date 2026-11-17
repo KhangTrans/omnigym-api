@@ -1,12 +1,12 @@
 @startuml uc_58_1_sequence
 skinparam dpi 300
-title UC-58.1: View Refund Request List (Manager)
+title UC-58.1: View Refund Request List (Manager / Admin)
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
-actor "Manager" as User
+actor "Manager / Admin" as User
 participant "RefundsTab" as Boundary
 participant "PaymentController" as Controller
 participant "RefundRequestQueryDto" as DTO
@@ -14,7 +14,7 @@ participant "PaymentService" as Service
 participant ":PaymentRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Open Refund Management & Select Filters (status, search, page)
+User -> Boundary : 1. Open Refund Management (Admin defaults to APPROVED) & Select Filters
 activate User
 activate Boundary
 

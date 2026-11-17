@@ -35,6 +35,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockCustomerPackages, assertPackageNotUnderRefund } from '../common/utils/refund-package-lock.util';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
 import {
   WorkoutPlanListResponseDto,
@@ -66,6 +67,7 @@ import {
   package_type_enum,
   sender_type_enum,
   dayoff_status_enum,
+  RefundStatus,
 } from '@prisma/client';
 import {
   PlanSchedulePreviewQueryDto,
@@ -99,6 +101,7 @@ import { RedisService } from '../redis/redis.service';
 import {
   SESSION_VERIFY_TTL_SECONDS,
   SESSION_MAX_VERIFY_HOURS,
+  TRAINER_FEEDBACK_MAX_HOURS,
   SESSION_VERIFY_KEY_PREFIX,
   LIVE_SESSION_TTL_SECONDS,
   LIVE_SESSION_TRAINER_PREFIX,
@@ -1972,7 +1975,11 @@ export class WorkoutPlansService {
         status: customer_package_status_enum.ACTIVE,
         packages: { type: package_type_enum.PT },
         remaining_sessions: { gt: 0 },
+        start_date: { lte: utcTargetDate },
         end_date: { gte: utcTargetDate },
+        refund_requests: {
+          none: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+        },
       },
       include: {
         customers: {
@@ -2098,6 +2105,8 @@ export class WorkoutPlansService {
 
     // 6. Thực thi Transaction tạo ca tập
     const createdSession = await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [targetCpkgId]);
+      await assertPackageNotUnderRefund(tx, [targetCpkgId]);
       let finalPlanId: string | null = existingPlan?.id || null;
       let exercisesCount = existingPlan?.workout_plan_details?.length || 0;
 
@@ -3261,6 +3270,9 @@ export class WorkoutPlansService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      const packageIds = sessionsToCreate.map((session) => session.cpkg_id);
+      await lockCustomerPackages(tx, packageIds);
+      await assertPackageNotUnderRefund(tx, packageIds);
       // 1. Tự động xóa các ca tập SCHEDULED trong tương lai của giáo án cũ trước
       if (futureOldSessionIds.size > 0 && shouldReplaceOld) {
         await tx.workoutSession.deleteMany({
@@ -3343,7 +3355,15 @@ export class WorkoutPlansService {
           select: { id: true, plan_name: true },
         },
         customer_packages: {
-          select: { cpkg_id: true, remaining_sessions: true, status: true },
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            status: true,
+            refund_requests: {
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              select: { refundCode: true },
+            },
+          },
         },
       },
     });
@@ -3400,7 +3420,14 @@ export class WorkoutPlansService {
       );
     }
 
-    // 6. Quota validation: package must have remaining sessions
+    // 6. A package under refund review cannot be used for a new PT session.
+    if (session.customer_packages?.refund_requests.length) {
+      throw new BadRequestException(
+        'This PT package is reserved for refund review and cannot be used for a new session.',
+      );
+    }
+
+    // 7. Quota validation: package must have remaining sessions
     if (
       session.customer_packages &&
       session.customer_packages.remaining_sessions <= 0
@@ -3560,6 +3587,10 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             total_sessions: true,
             status: true,
+            refund_requests: {
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              select: { refundCode: true },
+            },
           },
         },
         trainers: {
@@ -3629,7 +3660,14 @@ export class WorkoutPlansService {
       );
     }
 
-    // 7. Quota verification: package must have remaining sessions
+    // 7. A package under refund review cannot complete a PT session.
+    if (session.customer_packages?.refund_requests.length) {
+      throw new BadRequestException(
+        'This PT package is reserved for refund review and cannot complete a session.',
+      );
+    }
+
+    // 8. Quota verification: package must have remaining sessions
     if (
       !session.customer_packages ||
       session.customer_packages.remaining_sessions <= 0
@@ -6039,10 +6077,10 @@ export class WorkoutPlansService {
     }
 
     const now = new Date();
-    // BR-112: Tính toán thời hạn 48 giờ kể từ khi ca tập kết thúc
+    // BR-112: Tính thời hạn nhận xét kể từ khi ca tập kết thúc
     const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
-    const isLocked = hoursSinceEnd > 48;
-    const remainingEditHours = Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10);
+    const isLocked = hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS;
+    const remainingEditHours = Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10);
 
     // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
@@ -6191,11 +6229,11 @@ export class WorkoutPlansService {
 
     const now = new Date();
 
-    // BR-112: Kiểm tra thời hạn 48 giờ kể từ khi ca tập kết thúc
+    // BR-112: Kiểm tra thời hạn kể từ khi ca tập kết thúc
     const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
-    if (hoursSinceEnd > 48) {
+    if (hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS) {
       throw new BadRequestException(
-        "The evaluation window for this workout session has expired (maximum 48 hours following session completion per BR-112).",
+        `The evaluation window for this workout session has expired (maximum ${TRAINER_FEEDBACK_MAX_HOURS} hours after the scheduled end time).`,
       );
     }
 
@@ -6310,7 +6348,7 @@ export class WorkoutPlansService {
       packageName: updatedSession.customer_packages?.packages?.name || null,
       feedback: feedbackData,
       canEdit: true,
-      remainingEditHours: Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10),
+      remainingEditHours: Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10),
       isLocked: false,
     };
   }
@@ -6643,7 +6681,15 @@ export class WorkoutPlansService {
           },
         },
         customer_packages: {
-          select: { cpkg_id: true, remaining_sessions: true, status: true },
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            status: true,
+            refund_requests: {
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              select: { refundCode: true },
+            },
+          },
         },
       },
     });
@@ -6681,13 +6727,30 @@ export class WorkoutPlansService {
       );
     }
 
-    // 5. Time window validation: cannot start session that has already passed its scheduled end time
+    // 5. Time window validation: a session starts only within its scheduled window.
     const now = new Date();
+    if (now < new Date(session.startTime)) {
+      throw new BadRequestException(
+        'Cannot start a workout session before its scheduled start time.',
+      );
+    }
     if (now > new Date(session.endTime)) {
       throw new BadRequestException(
         'Cannot start a workout session that has already passed its scheduled end time.',
       );
     }
+
+    await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [session.cpkg_id]);
+      await assertPackageNotUnderRefund(tx, [session.cpkg_id]);
+      const current = await tx.workoutSession.findUnique({
+        where: { sess_id: session.sess_id },
+        select: { status: true },
+      });
+      if (!current || current.status !== session_status_enum.SCHEDULED) {
+        throw new BadRequestException('This session is no longer available to start.');
+      }
+    });
 
     // 6. Quota verification: package must have remaining sessions
     if (

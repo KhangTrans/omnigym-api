@@ -54,6 +54,7 @@ class RefundDetailResponseDto <<DTO>> {
     ﹢processedAt?: Date | null
     ﹢createdAt: Date
     ﹢isResubmittable: boolean
+    ﹢paymentRecordReady: boolean
     ﹢daysSincePurchase: number
     ﹢usedSessions: number
     ﹢totalSessions: number
@@ -61,6 +62,7 @@ class RefundDetailResponseDto <<DTO>> {
     ﹢isWithin30Days: boolean
     ﹢isUnused: boolean
     ﹢isAuditPassed: boolean
+    ﹢paymentRecordReady: boolean
 }
 
 ' --- ENUMS ---

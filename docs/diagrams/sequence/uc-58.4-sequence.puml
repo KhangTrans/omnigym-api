@@ -14,7 +14,7 @@ participant "PaymentService" as Service
 participant ":PaymentRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Input Bank Reference / Rejection Reason & Click "Xác nhận xử lý"
+User -> Boundary : 1. After manual bank transfer, input reference / rejection reason
 activate User
 activate Boundary
 
@@ -64,16 +64,16 @@ alt Refund Request Not Found
     Controller --> Boundary : 11.1.1. Return 404 Not Found
     Boundary --> User : 11.1.2. Display Refund Request Not Found Alert
 
-else Status Not Pending Or Approved
-    Service --> Controller : 11.2. Throw BadRequestException ("Only refund requests with PENDING or APPROVED status can be disbursed.")
-    Controller --> Boundary : 11.2.1. Return 400 Bad Request
+else Status Not Approved
+    Service --> Controller : 11.2. Throw ConflictException ("Only APPROVED refund requests can be processed.")
+    Controller --> Boundary : 11.2.1. Return 409 Conflict
     Boundary --> User : 11.2.2. Display Invalid Status For Disbursement Alert
 
-else Action = PROCESS (Disburse Payout)
-    Service -> Repo : 11.3. executeDisbursementTransaction(id, cpkgId, payId, adminId, bankRef)
+else Action = PROCESS (Record Manual Transfer)
+    Service -> Repo : 11.3. $transaction(callback)
     activate Repo
 
-    Repo -> DB : 11.4. Execute Transaction [UPDATE refund_requests, UPDATE customer_packages, UPDATE payment_transactions]
+    Repo -> DB : 11.4. Execute transaction [conditional refund update, cancel package, refund payment transaction]
     activate DB
     DB --> Repo : 11.5. Return Result
     deactivate DB
@@ -91,7 +91,7 @@ else Action = PROCESS (Disburse Payout)
 
         Service --> Controller : 11.5.1.6. Return RefundDetailResponseDto
         Controller --> Boundary : 11.5.1.7. Return 200 OK (RefundDetailResponseDto)
-        Boundary --> User : 11.5.1.8. Update Status Badge (PROCESSED), Show Success Toast & Refresh Background List
+        Boundary --> User : 11.5.1.8. Update status, show recorded-reference toast & refresh list
     else Execute Failed
         Repo --> Service : 11.5.2.1. Throw Exception
         Service --> Controller : 11.5.2.2. Throw InternalServerErrorException

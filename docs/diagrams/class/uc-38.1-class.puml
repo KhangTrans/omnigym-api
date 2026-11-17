@@ -29,6 +29,25 @@ class PaymentRepository <<Repository>> {
     ﹢createRefundRequest(data: object): Promise<object>
 }
 
+' --- MODELS ---
+class CheckInLog {
+    ﹢customerId: string
+    ﹢customerPackageId: string | null
+    ﹢checkInTime: Date
+    ﹢status: checkin_status_enum
+}
+
+class customer_packages {
+    ﹢cpkg_id: string
+    ﹢cus_id: string
+}
+
+class WorkoutSession {
+    ﹢cpkg_id: string
+    ﹢startTime: Date
+    ﹢status: session_status_enum
+}
+
 ' --- DTOs (Data Transfer Objects) ---
 class SubmitRefundRequestDto <<DTO>> {
     ﹢cpkgId: string
@@ -67,5 +86,13 @@ PaymentService ..> SubmitRefundRequestDto
 PaymentService ..> SubmitRefundResponseDto
 
 SubmitRefundResponseDto ..> RefundStatus
+customer_packages "1" -- "0..*" CheckInLog
+customer_packages "1" -- "0..*" WorkoutSession
+customer_packages "1" -- "0..*" RefundRequest
+
+class RefundRequest {
+    ﹢cpkgId: string
+    ﹢status: RefundStatus
+}
 
 @enduml
