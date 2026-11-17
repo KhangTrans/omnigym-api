@@ -90,40 +90,33 @@ else Authorized & Valid Session (Happy Path)
     deactivate DB
 
     alt Execute Success
-        Repo --> Service : 8.13.1. Return Result
-        deactivate Repo
-        Service -> Repo : 8.13.2. createNotificationMessage(customerId, trainerId, notifMessage)
-        activate Repo
-        Repo -> DB : 8.13.3. Execute INSERT Query (messages)
+        Repo --> Service : 8.12.1.1. Return Result
+        Service -> Repo : 8.12.1.2. createNotificationMessage(customerId, trainerId, notifMessage)
+        Repo -> DB : 8.12.1.3. Execute INSERT Query (messages)
         activate DB
-        DB --> Repo : 8.13.4. Return Result
+        DB --> Repo : 8.12.1.4. Return Result
         deactivate DB
-        Repo --> Service : 8.13.5. Return Result
-        deactivate Repo
+        Repo --> Service : 8.12.1.5. Return Result
 
-        Service -> Service : 8.13.6. Dispatch Web Push Notification to Customer
+        Service -> Service : 8.12.1.6. Dispatch Web Push Notification to Customer
         activate Service
         deactivate Service
 
-        Service --> Controller : 8.13.7. Return InitiateSessionCompletionResponseDto
-        deactivate Service
-        Controller --> Boundary : 8.13.8. Return 200 OK (InitiateSessionCompletionResponseDto)
-        deactivate Controller
-        Boundary --> User : 8.13.9. Render Dynamic QR Code, 6-Digit OTP, Start 10-Minute Countdown & Show Success Toast
-        deactivate Boundary
-        deactivate User
+        Service --> Controller : 8.12.1.7. Return InitiateSessionCompletionResponseDto
+        Controller --> Boundary : 8.12.1.8. Return 200 OK (InitiateSessionCompletionResponseDto)
+        Boundary --> User : 8.12.1.9. Render Dynamic QR Code, 6-Digit OTP, Start 10-Minute Countdown & Show Success Toast
 
     else Execute Failed
-        Repo --> Service : 8.14.1. Throw Exception
-        deactivate Repo
-        Service --> Controller : 8.14.2. Throw InternalServerErrorException
-        deactivate Service
-        Controller --> Boundary : 8.14.3. Return 500 Internal Server Error
-        deactivate Controller
-        Boundary --> User : 8.14.4. Display Error Toast Notification & Keep Current Interface
-        deactivate Boundary
-        deactivate User
+        Repo --> Service : 8.12.2.1. Throw Exception
+        Service --> Controller : 8.12.2.2. Throw InternalServerErrorException
+        Controller --> Boundary : 8.12.2.3. Return 500 Internal Server Error
+        Boundary --> User : 8.12.2.4. Display Error Toast Notification & Keep Current Interface
     end
+    deactivate Repo
+    deactivate Service
+    deactivate Controller
+    deactivate Boundary
+    deactivate User
 end
 
 @enduml

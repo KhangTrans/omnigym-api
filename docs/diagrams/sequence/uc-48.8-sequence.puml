@@ -60,23 +60,29 @@ else Plan Exists & Authorized (Happy Path)
     DB --> Repo : 8.3.3. Return Result
     deactivate DB
 
-    Repo --> Service : 8.3.4. Return Result
+    alt Execute Success
+        Repo --> Service : 8.3.4.1. Return Result
+        Service -> Service : 8.3.4.2. Aggregate Muscle Groups, Days/Week & Assign Versions
+        activate Service
+        deactivate Service
+
+        Service -> Service : 8.3.4.3. Sort Versions Descending (Newest First)
+        activate Service
+        deactivate Service
+
+        Service --> Controller : 8.3.4.4. Return WorkoutPlanVersionResponseDto
+        Controller --> Boundary : 8.3.4.5. Return 200 OK (WorkoutPlanVersionResponseDto)
+        Boundary --> User : 8.3.4.6. Display Plan Version History Timeline
+
+    else Execute Failed
+        Repo --> Service : 8.3.5.1. Throw Exception
+        Service --> Controller : 8.3.5.2. Throw InternalServerErrorException
+        Controller --> Boundary : 8.3.5.3. Return 500 Internal Server Error
+        Boundary --> User : 8.3.5.4. Display Error Toast Notification
+    end
     deactivate Repo
-
-    Service -> Service : 8.3.5. Aggregate Muscle Groups, Days/Week & Assign Versions
-    activate Service
     deactivate Service
-
-    Service -> Service : 8.3.6. Sort Versions Descending (Newest First)
-    activate Service
-    deactivate Service
-
-    Service --> Controller : 8.3.7. Return WorkoutPlanVersionResponseDto
-    deactivate Service
-    Controller --> Boundary : 8.3.8. Return 200 OK (WorkoutPlanVersionResponseDto)
     deactivate Controller
-
-    Boundary --> User : 8.3.9. Display Plan Version History Timeline
     deactivate Boundary
     deactivate User
 end

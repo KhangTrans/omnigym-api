@@ -1,0 +1,80 @@
+@startuml uc_40_4_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    --
+    ﹢getTrainerRescheduleRequests(userId: string): Promise<object>
+    ﹢trainerProcessReschedule(sessionId: string, dto: TrainerRescheduleResponseDto, userId: string): Promise<TrainerProcessRescheduleResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_workoutPlanRepository: WorkoutPlanRepository
+    −_notificationsService: NotificationsService
+    −_logger: Logger
+    --
+    ﹢getTrainerRescheduleRequests(userId: string): Promise<object>
+    ﹢trainerProcessReschedule(sessionId: string, dto: TrainerRescheduleResponseDto, userId: string): Promise<TrainerProcessRescheduleResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findSessionById(sessionId: string): Promise<object | null>
+    ﹢checkDayOffAndSessionConflicts(trainerId: string, customerId: string, start: Date, end: Date): Promise<object | null>
+    ﹢updateSessionResetReschedule(sessionId: string): Promise<object>
+    ﹢updateSessionNewTime(sessionId: string, start: Date, end: Date): Promise<object>
+    ﹢createNotificationMessage(messageData: object): Promise<object>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class TrainerRescheduleResponseDto <<DTO>> {
+    ﹢action: RescheduleAction
+    ﹢declineReason?: string
+}
+
+class TrainerProcessRescheduleResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: TrainerProcessRescheduleDataDto
+}
+
+class TrainerProcessRescheduleDataDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢status: string
+    ﹢action: string
+    ﹢startTime: string
+    ﹢endTime: string
+    ﹢trainerName: string
+    ﹢customerName: string
+    ﹢declineReason?: string | null
+    ﹢rescheduleCount?: number
+    ﹢updatedAt: string
+}
+
+' --- ENUMS ---
+enum RescheduleAction <<enumeration>> {
+    ACCEPT
+    DECLINE
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> TrainerRescheduleResponseDto
+WorkoutPlansController ..> TrainerProcessRescheduleResponseDto
+WorkoutPlansService ..> TrainerRescheduleResponseDto
+WorkoutPlansService ..> TrainerProcessRescheduleResponseDto
+
+TrainerRescheduleResponseDto ..> RescheduleAction
+TrainerProcessRescheduleResponseDto *-- TrainerProcessRescheduleDataDto
+
+@enduml

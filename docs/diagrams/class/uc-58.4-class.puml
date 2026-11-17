@@ -3,150 +3,75 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
 hide circle
-
-' --- NEXT.JS CLIENT COMPONENTS ---
-class RefundDetailModal <<Boundary>> {
-    + isOpen: boolean
-    + refundId: string | null
-    + detail: RefundDetail | null
-    + bankRef: string
-    + disbursementNote: string
-    + submittingDisbursement: "PROCESS" | "REJECT" | null
-    + showVietQrModal: boolean
-    + handleDisburse(action: "PROCESS" | "REJECT"): Promise<void>
-    + onClose(): void
-}
-
-class VietQrModal <<Boundary>> {
-    + isOpen: boolean
-    + detail: RefundDetail | null
-    + handleCopy(text: string, label: string): void
-    + onClose(): void
-}
-
-class RefundsTab <<Boundary>> {
-    + activeDetailRefundId: string | null
-    + fetchRefundRequests(): Promise<void>
-}
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    - paymentService: PaymentService
-    + processRefundPayment(id: string, adminId: string, dto: ProcessRefundPaymentDto): Promise<RefundDetailResponseDto>
+    −_paymentService: PaymentService
+    --
+    ﹢processRefundPayment(id: string, adminId: string, dto: ProcessRefundPaymentDto): Promise<RefundDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    - prisma: PrismaService
-    - logger: Logger
-    + processRefundPayment(adminId: string, refundId: string, dto: ProcessRefundPaymentDto): Promise<RefundDetailResponseDto>
-    + getRefundRequestDetail(userId: string, userRole: string, refundId: string): Promise<RefundDetailResponseDto>
+    −_paymentRepository: PaymentRepository
+    −_logger: Logger
+    --
+    ﹢processRefundPayment(adminId: string, refundId: string, dto: ProcessRefundPaymentDto): Promise<RefundDetailResponseDto>
 }
 
-' --- DATABASE SERVICE ---
-class PrismaService <<Service>> {
-    + refundRequest: any
-    + customer_packages: any
-    + paymentTransaction: any
-    + $transaction(fn: Function): Promise<any>
+' --- REPOSITORIES ---
+class PaymentRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findRefundById(refundId: string): Promise<object | null>
+    ﹢executeDisbursementTransaction(refundId: string, cpkgId: string, payId: string, adminId: string, bankRef: string): Promise<object>
+    ﹢updateRefundRejectStatus(refundId: string, adminId: string, rejectionReason: string): Promise<object>
+    ﹢findRefundDetail(refundId: string): Promise<object | null>
 }
 
-' --- DTOs & ENUMS ---
+' --- DTOs (Data Transfer Objects) ---
 class ProcessRefundPaymentDto <<DTO>> {
-    + action: ProcessRefundAction
-    + bankRef: string | null
-    + rejectionReason: string | null
-    + adminNote: string | null
+    ﹢action: ProcessRefundAction
+    ﹢bankRef?: string | null
+    ﹢rejectionReason?: string | null
+    ﹢adminNote?: string | null
 }
 
-enum ProcessRefundAction <<Enum>> {
+class RefundDetailResponseDto <<DTO>> {
+    ﹢id: string
+    ﹢refundCode: string
+    ﹢status: RefundStatus
+    ﹢bankRef?: string | null
+    ﹢managerNote?: string | null
+    ﹢rejectionReason?: string | null
+    ﹢processedAt?: Date | null
+    ﹢isResubmittable: boolean
+}
+
+' --- ENUMS ---
+enum ProcessRefundAction <<enumeration>> {
     PROCESS
     REJECT
 }
 
-class RefundDetailResponseDto <<DTO>> {
-    + id: string
-    + refundCode: string
-    + status: RefundStatus
-    + bankRef: string | null
-    + managerNote: string | null
-    + rejectionReason: string | null
-    + processedAt: Date | null
-    + isResubmittable: boolean
-}
-
-enum RefundStatus <<Enum>> {
+enum RefundStatus <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
     PROCESSED
 }
 
-enum customer_package_status_enum <<Enum>> {
-    ACTIVE
-    EXPIRED
-    CANCELLED
-}
-
-enum payment_status_enum <<Enum>> {
-    PENDING
-    PAID
-    FAILED
-    REFUNDED
-}
-
-' --- MODELS / ENTITIES ---
-class RefundRequest <<Entity>> {
-    + id: string
-    + refundCode: string
-    + cpkgId: string
-    + customerId: string
-    + originalAmount: Decimal
-    + adminFeeAmount: Decimal
-    + refundAmount: Decimal
-    + bankName: string
-    + bankAccountNumber: string
-    + bankAccountHolder: string
-    + status: RefundStatus
-    + adminId: string | null
-    + bankRef: string | null
-    + processedAt: Date | null
-    + rejectionReason: string | null
-}
-
-class customer_packages <<Entity>> {
-    + cpkg_id: string
-    + cus_id: string
-    + pkg_id: string
-    + status: customer_package_status_enum
-}
-
-class PaymentTransaction <<Entity>> {
-    + pay_id: string
-    + cpkg_id: string
-    + invoice_code: string
-    + amount: Decimal
-    + status: payment_status_enum
-    + refund_reason: string | null
-}
-
 ' --- RELATIONSHIPS ---
-RefundsTab ..> RefundDetailModal : opens
-RefundDetailModal ..> VietQrModal : opens
-RefundDetailModal ..> PaymentController : POST /api/payments/refund-requests/:id/process
-PaymentController --> PaymentService : delegates
-PaymentController ..> ProcessRefundPaymentDto : validates
-ProcessRefundPaymentDto --> ProcessRefundAction : action
-PaymentService --> PrismaService : executes transaction
-PaymentService ..> RefundDetailResponseDto : returns
-RefundRequest --> RefundStatus : status
-customer_packages --> customer_package_status_enum : status
-PaymentTransaction --> payment_status_enum : status
-PrismaService ..> RefundRequest : updates
-PrismaService ..> customer_packages : cancels
-PrismaService ..> PaymentTransaction : marks refunded
+PaymentController --> PaymentService
+PaymentService --> PaymentRepository
+
+PaymentController ..> ProcessRefundPaymentDto
+PaymentController ..> RefundDetailResponseDto
+PaymentService ..> ProcessRefundPaymentDto
+PaymentService ..> RefundDetailResponseDto
+
+ProcessRefundPaymentDto ..> ProcessRefundAction
+RefundDetailResponseDto ..> RefundStatus
 
 @enduml

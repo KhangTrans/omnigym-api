@@ -56,37 +56,44 @@ activate DB
 DB --> Repo : 15. Return Result
 deactivate DB
 
-Repo --> Service : 16. Return Result
-deactivate Repo
-
-Service -> Service : 17. Map Metrics History & Match Coach Feedback
-activate Service
-deactivate Service
-
-alt Body Metric History Is Empty (No InBody Records - AF-2)
-    Service -> Service : 17.1. Set summary = null, history = []
+alt Execute Success
+    Repo --> Service : 15.1.1. Return Result
+    Service -> Service : 15.1.2. Map Metrics History & Match Coach Feedback
     activate Service
     deactivate Service
-else Body Metric History Exists
-    Service -> Service : 17.2. Calculate BMI, Trends, Body Fat, Muscle Mass & Coaching Progress
+
+    opt Body Metric History Is Empty (No InBody Records - AF-2)
+        Service -> Service : 15.1.3. Set summary = null, history = []
+        activate Service
+        deactivate Service
+    else Body Metric History Exists
+        Service -> Service : 15.1.4. Calculate BMI, Trends, Body Fat, Muscle Mass & Coaching Progress
+        activate Service
+        deactivate Service
+    end
+
+    Service -> Service : 15.1.5. Build Assigned Trainer Information
     activate Service
     deactivate Service
+
+    Service --> Controller : 15.1.6. Return CustomerBodyMetricsResponseDto
+    Controller --> Boundary : 15.1.7. Return 200 OK (CustomerBodyMetricsResponseDto)
+
+    Boundary -> Boundary : 15.1.8. Render Trainer Card, KPI StatCards, Progress Bar, Trend Charts & History Table
+    activate Boundary
+    deactivate Boundary
+
+    Boundary --> User : 15.1.9. Display Body Metrics & Progress Dashboard
+
+else Execute Failed
+    Repo --> Service : 15.2.1. Throw Exception
+    Service --> Controller : 15.2.2. Throw InternalServerErrorException
+    Controller --> Boundary : 15.2.3. Return 500 Internal Server Error
+    Boundary --> User : 15.2.4. Display Error Toast Notification & Retry Button
 end
-
-Service -> Service : 17.3. Build Assigned Trainer Information
-activate Service
+deactivate Repo
 deactivate Service
-
-Service --> Controller : 18. Return CustomerBodyMetricsResponseDto
-deactivate Service
-Controller --> Boundary : 19. Return 200 OK (CustomerBodyMetricsResponseDto)
 deactivate Controller
-
-Boundary -> Boundary : 20. Render Trainer Card, KPI StatCards, Progress Bar, Trend Charts & History Table
-activate Boundary
-deactivate Boundary
-
-Boundary --> User : 21. Display Body Metrics & Progress Dashboard
 deactivate Boundary
 deactivate User
 

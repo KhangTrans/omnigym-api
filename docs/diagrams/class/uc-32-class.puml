@@ -1,0 +1,71 @@
+@startuml uc_32_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class WorkoutPlansController <<Controller>> {
+    −_workoutPlansService: WorkoutPlansService
+    --
+    ﹢verifySessionCompletion(customerId: string, sessionId: string, dto: VerifySessionCompletionDto): Promise<VerifySessionCompletionResponseDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −_workoutPlanRepository: WorkoutPlanRepository
+    −_redisService: RedisService
+    −_notificationsService: NotificationsService
+    −_logger: Logger
+    --
+    ﹢verifySessionCompletion(sessionId: string, customerId: string, dto: VerifySessionCompletionDto): Promise<VerifySessionCompletionResponseDto>
+}
+
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findSessionById(sessionId: string): Promise<object | null>
+    ﹢executeSessionCompletionTransaction(sessionId: string, cpkgId: string, trainerId: string, customerId: string, verifyMethod: string, now: Date): Promise<object[]>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class VerifySessionCompletionDto <<DTO>> {
+    ﹢otp?: string
+    ﹢qrPayload?: string
+}
+
+class VerifySessionCompletionResponseDto <<DTO>> {
+    ﹢sessionId: string
+    ﹢status: string
+    ﹢completedAt: string
+    ﹢verifyMethod: string
+    ﹢remainingSessions: number
+    ﹢totalSessions: number
+    ﹢trainerName: string
+    ﹢planName: string
+    ﹢message: string
+}
+
+' --- ENUMS ---
+enum session_status_enum <<enumeration>> {
+    SCHEDULED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+    RESCHEDULED
+}
+
+' --- RELATIONSHIPS ---
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> VerifySessionCompletionDto
+WorkoutPlansController ..> VerifySessionCompletionResponseDto
+WorkoutPlansService ..> VerifySessionCompletionDto
+WorkoutPlansService ..> VerifySessionCompletionResponseDto
+
+VerifySessionCompletionResponseDto ..> session_status_enum
+
+@enduml
