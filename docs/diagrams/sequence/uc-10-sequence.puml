@@ -1,5 +1,9 @@
 @startuml uc_10_sequence
-title UC-10: View Gym Reviews List
+title UC-10: View Gym Reviews List (Guest, Customer)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Customer / Guest" as User
 participant "GymReviewsTab" as Boundary
@@ -9,7 +13,7 @@ participant "GymInfoService" as Service
 participant ":GymInfoRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Đánh giá" Tab & Filter/Search\n(GymReviewQueryDto)
+User -> Boundary : 1. Click "Reviews" Tab\n(GymReviewQueryDto)
 activate User
 activate Boundary
 

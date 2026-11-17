@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from './trainers.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -98,6 +99,7 @@ describe('TrainersService - UC-48.2 View Customer Metrics', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn() } },
         {
           provide: PrismaService,
           useValue: {

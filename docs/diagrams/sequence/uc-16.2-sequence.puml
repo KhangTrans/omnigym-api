@@ -1,5 +1,5 @@
 @startuml uc_16_2_sequence
-title UC-16.2: View Profile
+title UC-16.2: View Profile (Customer, Staff, Manager, Admin)
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
@@ -12,17 +12,10 @@ participant "AuthService" as Service
 participant ":UserRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Hồ sơ của tôi"
+User -> Boundary : 1. Click "Profile"
 activate User
 activate Boundary
 
-<<<<<<< Updated upstream
-Boundary -> Boundary : 1.1. Retrieve Stored Auth Session
-activate Boundary
-deactivate Boundary
-
-=======
->>>>>>> Stashed changes
 Boundary -> Controller : 2. GET /api/auth/profile
 activate Controller
 
@@ -31,18 +24,10 @@ activate Service
 
 Service -> Repo : 4. findUserProfile(userId)
 activate Repo
-<<<<<<< Updated upstream
-
-=======
->>>>>>> Stashed changes
 Repo -> DB : 5. Execute SELECT Query
 activate DB
 DB --> Repo : 6. Return Result
 deactivate DB
-<<<<<<< Updated upstream
-
-=======
->>>>>>> Stashed changes
 Repo --> Service : 7. Return Account Details
 deactivate Repo
 
@@ -52,18 +37,10 @@ deactivate Service
 
 Service --> Controller : 9. Return ProfileResponseDto
 deactivate Service
-<<<<<<< Updated upstream
-
-Controller --> Boundary : 10. Return 200 OK (ProfileResponseDto)
-deactivate Controller
-
-opt User Has No Avatar (avatarUrl is Null)
-=======
 Controller --> Boundary : 10. Return 200 OK (ProfileResponseDto)
 deactivate Controller
 
 opt User Has No Avatar
->>>>>>> Stashed changes
     Boundary -> Boundary : 11. Set Fallback Placeholder Avatar
     activate Boundary
     deactivate Boundary

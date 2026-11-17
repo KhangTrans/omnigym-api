@@ -210,4 +210,27 @@ describe('UC-07: Calculate Fitness Metrics (FitnessService)', () => {
     expect(result.metricId).toBeUndefined();
     expect(result.message).toContain('Không thể lưu vào hồ sơ cá nhân');
   });
+  it('updates today’s metric and removes duplicate records inside the transaction', async () => {
+    jwtService.verifyAsync.mockResolvedValue({ sub: 'customer-1' });
+    prisma.customer.findUnique.mockResolvedValue({ id: 'customer-1' });
+    prisma.bodyMetric.findMany.mockResolvedValue([{ id: 'newest' }, { id: 'duplicate' }]);
+    prisma.bodyMetric.update.mockResolvedValue({ id: 'newest' });
+    prisma.$transaction = jest.fn(async (callback) => callback(prisma));
+    const result = await service.calculateFitness({ gender: 'male', age: 28, heightCm: 180, weightKg: 75, activityLevel: 'very_active', saveToProfile: true }, 'Bearer token');
+    expect(result.savedToProfile).toBe(true);
+    expect(result.metricId).toBe('newest');
+    expect(prisma.bodyMetric.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'newest' } }));
+    expect(prisma.bodyMetric.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['duplicate'] } } });
+    expect(prisma.bodyMetric.create).not.toHaveBeenCalled();
+  });
+
+  it('does not save when the token lacks a subject or no customer exists', async () => {
+    const dto: CalculateFitnessDto = { gender: 'male', age: 28, heightCm: 180, weightKg: 75, activityLevel: 'sedentary', saveToProfile: true };
+    jwtService.verifyAsync.mockResolvedValueOnce({}).mockResolvedValueOnce({ sub: 'missing' });
+    prisma.customer.findUnique.mockResolvedValue(null);
+    expect((await service.calculateFitness(dto, 'Bearer token')).savedToProfile).toBe(false);
+    expect((await service.calculateFitness(dto, 'Bearer token')).savedToProfile).toBe(false);
+    expect(prisma.bodyMetric.create).not.toHaveBeenCalled();
+  });
+
 });

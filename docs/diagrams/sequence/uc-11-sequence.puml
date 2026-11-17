@@ -1,6 +1,10 @@
 @startuml uc_11_sequence
 title UC-11: Register To Become A Trainer
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Guest" as User
 participant "RegisterTrainerPage" as Boundary
 participant "TrainersController" as Controller
@@ -12,7 +16,7 @@ participant "MailService" as Mailer
 participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Nộp hồ sơ ứng tuyển"\n(formData)
+User -> Boundary : 1. Click "Submit Application"\n(RegisterTrainerDto)
 activate User
 activate Boundary
 
@@ -24,10 +28,10 @@ opt Client Validation Failed
     Boundary --> User : 1.2. Show validation error alert
 end
 
-Boundary -> Controller : 2. POST /api/trainers/register\n(formData)
+Boundary -> Controller : 2. POST /api/trainers/register\n(RegisterTrainerDto)
 activate Controller
 
-Controller -> DTO : 3. new RegisterTrainerDto(formData)
+Controller -> DTO : 3. new RegisterTrainerDto(body)
 activate DTO
 
 DTO -> DTO : 4. validate()
@@ -46,19 +50,17 @@ deactivate DTO
 Controller -> Service : 6. registerTrainer(dto)
 activate Service
 
-' 1. Kiểm tra xác thực OTP email qua Redis
 Service -> Redis : 7. get("trainer:register:verified:" + email)
 activate Redis
 Redis --> Service : 7.1. Return Cached OTP State
 deactivate Redis
 
 opt Invalid or Expired OTP
-    Service --> Controller : 7.2. Throw BadRequestException\n("Mã OTP không hợp lệ hoặc chưa xác thực")
+    Service --> Controller : 7.2. Throw BadRequestException
     Controller --> Boundary : 7.3. Return 400 Bad Request
     Boundary --> User : 7.4. Display OTP Error Alert
 end
 
-' 2. Kiểm tra trùng lặp email / phone trong CSDL
 Service -> Repo : 8. findAccountByEmailOrPhone(email, phone)
 activate Repo
 Repo -> DB : 9. Execute SELECT Query
@@ -68,7 +70,7 @@ deactivate DB
 Repo --> Service : 11. Return Existing Account / Null
 deactivate Repo
 
-alt Eligible To Register (Happy Path First)
+alt Eligible To Register
     opt Has Base64 Image Files
         Service -> Cloudinary : 12.1. uploadImage(base64Data, folder)
         activate Cloudinary
@@ -104,8 +106,8 @@ alt Eligible To Register (Happy Path First)
     deactivate Boundary
     deactivate User
 
-else Email or Phone Already Exists (Conflict)
-    Service --> Controller : 13. Throw ConflictException\n("Email hoặc số điện thoại đã tồn tại")
+else Email or Phone Already Exists
+    Service --> Controller : 13. Throw ConflictException
     deactivate Service
     Controller --> Boundary : 13.1. Return 409 Conflict
     deactivate Controller

@@ -184,4 +184,15 @@ describe('UC-16.1: Update Profile (AuthService)', () => {
     expect(prisma.bodyMetric.create).toHaveBeenCalled();
     expect(result.message).toContain('Profile updated successfully');
   });
+  it("[PROFILE_UC16.1_UTCID07] should throw BadRequestException when fullName is empty or whitespace", async () => {
+    prisma.account.findUnique.mockResolvedValue(mockCustomerAccount);
+
+    const updateDto = {
+      fullName: "   ",
+    };
+
+    await expect(service.updateProfile("user-uuid-1", updateDto as any)).rejects.toThrow(
+      new BadRequestException("Full name cannot be empty."),
+    );
+  });
 });

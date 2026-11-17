@@ -96,4 +96,22 @@ describe('UC-56.4: Update Gym Facility (FacilitiesService)', () => {
 
     await expect(service.updateFacility('fac-1', dto)).rejects.toThrow(BadRequestException);
   });
+  it('maps and trims all editable equipment fields', async () => {
+    prisma.facility.findUnique.mockResolvedValue(mockExistingFacility);
+    prisma.facility.findFirst.mockResolvedValue(null);
+    await service.updateFacility('fac-1', {
+      name: '  Updated  ', category: 'CARDIO', serialNumber: ' NEW-123 ',
+      manufacturer: ' Maker ', purchaseDate: '2025-01-01', warrantyExpiration: '2028-01-01',
+      maintenanceInterval: 30, lastMaintenanceDate: '2026-01-01', nextMaintenanceDate: '2026-02-01',
+      maintenanceNotes: 'Checked', location: ' Zone A ', description: ' Description ', imageUrl: ' https://example.com/image.png ',
+    } as UpdateFacilityDto);
+    expect(prisma.facility.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ serialNumber: { equals: 'NEW-123', mode: 'insensitive' } }) }));
+    expect(prisma.facility.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      name: 'Updated', category: 'CARDIO', serialNumber: 'NEW-123', manufacturer: 'Maker',
+      purchaseDate: new Date('2025-01-01'), warrantyExpiration: new Date('2028-01-01'),
+      maintenanceInterval: 30, lastMaintenanceDate: new Date('2026-01-01'), nextMaintenanceDate: new Date('2026-02-01'),
+      maintenanceNotes: 'Checked', location: 'Zone A', description: 'Description', imageUrl: 'https://example.com/image.png',
+    }) }));
+  });
+
 });

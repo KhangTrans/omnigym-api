@@ -1,5 +1,9 @@
 @startuml uc_52_1_sequence
-title UC-52.1: View Gym Reviews List (Staff)
+title UC-52.1: View Gym Reviews List (Staff, Manager, Admin)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Staff" as User
 participant "AdminBlogReviewsPage" as Boundary
@@ -9,7 +13,7 @@ participant "GymInfoService" as Service
 participant ":GymInfoRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Đánh giá phòng gym" Tab & Filter/Search\n(StaffGymReviewQueryDto)
+User -> Boundary : 1. Click "Gym Reviews" Tab\n(StaffGymReviewQueryDto)
 activate User
 activate Boundary
 
