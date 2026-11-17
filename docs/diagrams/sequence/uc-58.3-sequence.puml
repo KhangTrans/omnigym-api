@@ -70,10 +70,10 @@ else Refund Request Not In Pending Status
     Boundary --> User : 11.2.2. Display Already Reviewed Alert
 
 else Valid Pending Request (Happy Path)
-    Service -> Repo : 11.3. updateRefundReviewStatus(id, nextStatus, managerId, notes)
+    Service -> Repo : 11.3. refundRequest.updateMany(id, status=PENDING, data)
     activate Repo
 
-    Repo -> DB : 11.4. Execute UPDATE query
+    Repo -> DB : 11.4. Execute conditional UPDATE WHERE status = PENDING
     activate DB
     DB --> Repo : 11.5. Return Result
     deactivate DB

@@ -39,6 +39,14 @@ export class CheckInService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private selectCheckInPackage<T extends { packages: { type: string } }>(
+    packages: T[],
+  ): T | undefined {
+    return (
+      packages.find((pkg) => pkg.packages.type === 'MEMBERSHIP') ?? packages[0]
+    );
+  }
+
   /**
    * UC-21: Display Check-in QR (Customer)
    * BR-031: Mã QR vào cửa của hội viên CỐ ĐỊNH, không tự động đổi mới (mã thẻ theo gói thành viên đã mua)
@@ -62,13 +70,14 @@ export class CheckInService {
         customer_packages: {
           where: {
             status: 'ACTIVE',
+            start_date: { lte: new Date() },
             end_date: { gte: new Date() },
+            refund_requests: {
+              none: { status: { in: ['PENDING', 'APPROVED'] } },
+            },
           },
-          include: {
-            packages: true,
-          },
-          orderBy: { end_date: 'desc' },
-          take: 1,
+          include: { packages: true },
+          orderBy: { end_date: 'asc' },
         },
       },
     });
@@ -93,7 +102,9 @@ export class CheckInService {
       },
     });
 
-    const currentPkg = customer.customer_packages?.[0];
+    const currentPkg = this.selectCheckInPackage(
+      customer.customer_packages ?? [],
+    );
     let packageInfo = {
       hasActivePackage: false,
       packageName: null as string | null,
@@ -271,13 +282,14 @@ export class CheckInService {
         customer_packages: {
           where: {
             status: 'ACTIVE',
+            start_date: { lte: new Date() },
             end_date: { gte: new Date() },
+            refund_requests: {
+              none: { status: { in: ['PENDING', 'APPROVED'] } },
+            },
           },
-          include: {
-            packages: true,
-          },
-          orderBy: { end_date: 'desc' },
-          take: 1,
+          include: { packages: true },
+          orderBy: { end_date: 'asc' },
         },
       },
     });
@@ -299,7 +311,9 @@ export class CheckInService {
     }
 
     // 2. Kiểm tra điều kiện gói tập (Hội viên hoặc PT)
-    const currentPkg = customer.customer_packages?.[0];
+    const currentPkg = this.selectCheckInPackage(
+      customer.customer_packages ?? [],
+    );
     if (!currentPkg) {
       // Kiểm tra xem khách có gói tập nào nhưng đang PENDING hoặc EXPIRED không
       const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst(
@@ -307,12 +321,23 @@ export class CheckInService {
           where: {
             cus_id: customer.id,
           },
-          include: { packages: true },
+          include: {
+            packages: true,
+            refund_requests: {
+              where: { status: { in: ['PENDING', 'APPROVED'] } },
+              select: { refundCode: true },
+            },
+          },
           orderBy: { end_date: 'desc' },
         },
       );
 
       if (pendingOrExpiredPkg) {
+        if (pendingOrExpiredPkg.refund_requests.length > 0) {
+          throw new BadRequestException(
+            `Gate locked: Package (${pendingOrExpiredPkg.packages?.name}) is reserved for a refund review.`,
+          );
+        }
         if (pendingOrExpiredPkg.status === 'PENDING') {
           throw new BadRequestException(
             `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) is currently pending payment. Please complete payment before entering.`,
@@ -393,6 +418,7 @@ export class CheckInService {
       const checkInRecord = await this.prisma.checkInLog.create({
         data: {
           customerId: customer.id,
+          customerPackageId: currentPkg.cpkg_id,
           staffId: validStaffId,
           method: 'QR',
           status: 'SUCCESS',

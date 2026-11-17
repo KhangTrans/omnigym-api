@@ -47,6 +47,7 @@ class RefundDetailResponseDto <<DTO>> {
     ﹢rejectionReason?: string | null
     ﹢processedAt?: Date | null
     ﹢isResubmittable: boolean
+    ﹢paymentRecordReady: boolean
 }
 
 ' --- ENUMS ---

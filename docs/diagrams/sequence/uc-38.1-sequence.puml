@@ -7,7 +7,7 @@ skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Customer" as User
-participant "PurchasedPackagesTab" as Boundary
+participant "SubmitRefundModal" as Boundary
 participant "PaymentController" as Controller
 participant "SubmitRefundRequestDto" as DTO
 participant "PaymentService" as Service
@@ -84,7 +84,7 @@ else Exceeded 30-Day Policy Limit (BR-063 Violation)
     Controller --> Boundary : 11.5.1. Return 400 Bad Request
     Boundary --> User : 11.5.2. Display 30-Day Exceeded Alert
 
-else Package Already Used (Sessions Completed or Checked In)
+else Package Already Used (PT session started / Membership check-in linked to package)
     Service --> Controller : 11.6. Throw BadRequestException ("Refund request is only eligible for unused packages.")
     Controller --> Boundary : 11.6.1. Return 400 Bad Request
     Boundary --> User : 11.6.2. Display Package Already Used Alert
@@ -103,10 +103,10 @@ else Eligible Package (Happy Path)
     activate Service
     deactivate Service
 
-    Service -> Repo : 11.10. createRefundRequest(refundData)
+    Service -> Repo : 11.10. $transaction(callback)
     activate Repo
 
-    Repo -> DB : 11.11. Execute INSERT query
+    Repo -> DB : 11.11. Execute transaction (lock package, INSERT refund_requests, cancel future PT sessions)
     activate DB
     DB --> Repo : 11.12. Return Result
     deactivate DB
