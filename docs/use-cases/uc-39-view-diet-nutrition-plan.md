@@ -16,6 +16,6 @@
 | **Exceptions:** | - **EX-01. Unauthorized Session Expired (Step 1):**<br>The JWT access token is missing or expired. System returns HTTP 401 Unauthorized and redirects to login.<br>- **EX-02. Network Failure (Step 2):**<br>Server communication fails. System displays a retry notification. |
 | **Priority:** | High |
 | **Frequency of Use:** | Daily |
-| **Business Rules:** |  - **BR-047 (Plan Publishing):** Khi bấm kích hoạt giáo án mới, toàn bộ các giáo án đang hoạt động trước đó của học viên đó sẽ tự động chuyển sang lưu trữ (Archived). *(Publishing a new workout plan automatically archives any prior active plan for that specific member.)*  |
+| **Business Rules:** | - **BR-121 (Nutrition Plan Access):** Học viên xem kế hoạch dinh dưỡng ACTIVE của chính mình; nếu có nhiều bản ACTIVE, hệ thống trả về bản được tạo gần nhất. Lịch sử kế hoạch chỉ bao gồm kế hoạch của chính học viên và được sắp xếp mới nhất trước. *(A customer views their own ACTIVE nutrition plan; if several exist, the most recently created is returned. Plan history contains only their own plans, newest first.)* |
 | **Other Information:** | - Security: Customers can only access nutrition plans assigned to their own customer ID.<br>- Authorization: Enforced via `JwtAuthGuard` and `RolesGuard(Role.CUSTOMER)`.<br>- Data Integrity: Plan archiving adheres to single-active-plan constraint per customer.<br>- Notification: None. |
 | **Assumptions:** | Customer operates within the single gym facility environment. |
