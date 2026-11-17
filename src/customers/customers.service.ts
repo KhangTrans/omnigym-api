@@ -506,27 +506,18 @@ export class CustomersService {
   async getMyBodyMetrics(
     userId: string,
   ): Promise<CustomerBodyMetricsResponseDto> {
-    this.logger.log(`[UC-14.4] Fetching body metrics for customer account: ${userId}`);
+    this.logger.log(`Fetching body metrics for customer account: ${userId}`);
 
-    // 1. Kiểm tra tài khoản hội viên trong hệ thống
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: userId },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer information not found.');
-    }
-
-    // 2. Lấy toàn bộ lịch sử đo InBody sắp xếp theo thời gian tăng dần
+    // 1. Lấy toàn bộ lịch sử đo InBody sắp xếp theo thời gian tăng dần
     const bodyMetrics = await this.prisma.bodyMetric.findMany({
-      where: { customerId: customer.id },
+      where: { customerId: userId },
       orderBy: { recordedDate: 'asc' },
     });
 
-    // 3. Lấy thông tin gói tập PT kèm riêng gần nhất (nếu có)
+    // 2. Lấy thông tin gói tập PT kèm riêng gần nhất (nếu có)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
-        cus_id: customer.id,
+        cus_id: userId,
         trn_id: { not: null },
       },
       include: {
@@ -551,9 +542,9 @@ export class CustomersService {
       },
     });
 
-    // 3b. Lấy các nhận xét cột mốc của HLV dành cho học viên
+    // 3. Lấy các nhận xét cột mốc của HLV dành cho học viên
     const milestoneReviews = await this.prisma.planMilestoneReview.findMany({
-      where: { customerId: customer.id },
+      where: { customerId: userId },
       include: {
         trainer: {
           select: {

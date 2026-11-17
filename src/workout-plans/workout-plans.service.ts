@@ -3329,28 +3329,14 @@ export class WorkoutPlansService {
     sessionId: string,
     trainerId: string,
   ): Promise<InitiateSessionCompletionResponseDto> {
-    // 1. Resolve trainer profile
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: trainerId },
-      select: { id: true, fullName: true },
-    });
-
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { id: trainerId },
-        select: { id: true, fullName: true },
-      });
-    }
-
-    if (!trainer) {
-      throw new NotFoundException('Trainer profile not found.');
-    }
-
-    // 2. Fetch target workout session
+    // 1. Fetch target workout session
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
         customers: {
+          select: { id: true, fullName: true },
+        },
+        trainers: {
           select: { id: true, fullName: true },
         },
         workout_plans: {
@@ -3366,8 +3352,8 @@ export class WorkoutPlansService {
       throw new NotFoundException('Workout session not found.');
     }
 
-    // 3. Ownership boundary verification
-    if (session.trn_id !== trainer.id) {
+    // 2. Ownership boundary verification
+    if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
         'You are not authorized to verify a workout session assigned to another trainer.',
       );
@@ -3396,7 +3382,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 5. Time window validation: cannot verify before start time, and cannot verify after 48-hour deadline (BR-111)
+    // 5. Time window validation: cannot verify before start time, and cannot verify after 24-hour deadline (BR-111)
     const now = new Date();
     if (now < session.startTime) {
       throw new BadRequestException(
@@ -3410,7 +3396,7 @@ export class WorkoutPlansService {
 
     if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
       throw new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym management for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym management for manual audit.',
       );
     }
 
@@ -3432,7 +3418,7 @@ export class WorkoutPlansService {
     const cachePayload = {
       otp,
       sessionId: session.sess_id,
-      trainerId: trainer.id,
+      trainerId,
       customerId: session.cus_id,
       createdAt: now.getTime(),
     };
@@ -3468,7 +3454,7 @@ export class WorkoutPlansService {
       .create({
         data: {
           cus_id: session.cus_id,
-          trn_id: trainer.id,
+          trn_id: trainerId,
           sender_type: sender_type_enum.TRAINER,
           content: notifMessage,
           isRead: false,
@@ -3481,14 +3467,14 @@ export class WorkoutPlansService {
       });
 
     this.logger.log(
-      `[UC-40.3] Trainer ${trainer.id} initiated completion for session ${session.sess_id} with OTP ${otp}`,
+      `[UC-40.3] Trainer ${trainerId} initiated completion for session ${session.sess_id} with OTP ${otp}`,
     );
 
     // Bắn thông báo và Web Push đến Học viên yêu cầu xác nhận ca tập (UC-40.3)
     try {
       await this.notificationsService.notifySessionCompletionRequested(
         session.cus_id,
-        trainer.fullName,
+        session.trainers?.fullName || 'Huấn luyện viên',
         `${sessionDateFormatted} lúc ${sessionTimeFormatted}`,
         otp,
       );
@@ -3558,27 +3544,16 @@ export class WorkoutPlansService {
       );
     }
 
-    // 2. Resolve Customer profile
-    let customer = await this.prisma.customer.findUnique({
-      where: { id: customerId },
-      select: { id: true, fullName: true },
-    });
-
-    if (!customer) {
-      customer = await this.prisma.customer.findFirst({
-        where: { accounts: { id: customerId } },
-        select: { id: true, fullName: true },
-      });
-    }
-
-    if (!customer) {
-      throw new NotFoundException('Member profile not found in the system.');
-    }
-
-    // 3. Fetch workout session with relations
+    // 2. Fetch workout session with relations
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
         customer_packages: {
           select: {
             cpkg_id: true,
@@ -3606,8 +3581,8 @@ export class WorkoutPlansService {
       throw new NotFoundException('Workout session not found.');
     }
 
-    // 4. Ownership verification
-    if (session.cus_id !== customer.id) {
+    // 3. Ownership verification
+    if (session.cus_id !== customerId) {
       throw new ForbiddenException(
         'You are not authorized to verify a workout session belonging to another member.',
       );
@@ -3636,7 +3611,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 6. Time window validation: cannot verify before session start time, and cannot exceed 48h limit (BR-111)
+    // 6. Time window validation: cannot verify before session start time, and cannot exceed 24h limit (BR-111)
     const now = new Date();
     if (now < session.startTime) {
       throw new BadRequestException(
@@ -3650,7 +3625,7 @@ export class WorkoutPlansService {
 
     if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
       throw new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym support for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym support for manual audit.',
       );
     }
 
@@ -3708,12 +3683,13 @@ export class WorkoutPlansService {
         // 3. Dispatch automated completion notification to Trainer
         const sessionDateFormatted = formatGymDate(session.startTime);
         const sessionTimeFormatted = formatGymTime(session.startTime);
-        const trainerNotif = `Member ${customer.fullName} has verified and completed the workout session on ${sessionDateFormatted} at ${sessionTimeFormatted}.`;
+        const customerName = session.customers?.fullName || 'Hội viên';
+        const trainerNotif = `Member ${customerName} has verified and completed the workout session on ${sessionDateFormatted} at ${sessionTimeFormatted}.`;
 
         await tx.message
           .create({
             data: {
-              cus_id: customer.id,
+              cus_id: session.cus_id,
               trn_id: session.trn_id,
               sender_type: sender_type_enum.CUSTOMER,
               content: trainerNotif,
@@ -3745,7 +3721,7 @@ export class WorkoutPlansService {
     }
 
     this.logger.log(
-      `[UC-32] Member ${customer.id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
+      `[UC-32] Member ${session.cus_id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
     );
 
     // Bắn thông báo hoàn thành ca tập đến học viên (BR-059 / UC-32)
@@ -3770,7 +3746,7 @@ export class WorkoutPlansService {
     try {
       await this.notificationsService.notifyTrainerSessionVerified(
         session.trn_id,
-        customer.fullName,
+        session.customers?.fullName || 'Hội viên',
         sessionTimeFormatted,
         updatedPackage.remaining_sessions,
         updatedPackage.total_sessions,
@@ -5122,20 +5098,6 @@ export class WorkoutPlansService {
     dto: TrainerRescheduleResponseDto,
     userId: string,
   ) {
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: userId },
-    });
-
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { accounts: { id: userId } },
-      });
-    }
-
-    if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
-    }
-
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
@@ -5166,9 +5128,13 @@ export class WorkoutPlansService {
       },
     });
 
-    if (!session || session.trn_id !== trainer.id) {
-      throw new NotFoundException(
-        'Session not found or you do not have permission to manage this session.',
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    if (session.trn_id !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to manage reschedule requests for this session.',
       );
     }
 
@@ -5179,6 +5145,8 @@ export class WorkoutPlansService {
     if (!session.reschedule_time) {
       throw new BadRequestException('No pending reschedule request found for this session.');
     }
+
+    const trainerName = session.trainers?.fullName || 'Huấn luyện viên';
 
     // Trường hợp HLV TỪ CHỐI yêu cầu dời lịch
     if (dto.action === 'DECLINE') {
@@ -5198,9 +5166,9 @@ export class WorkoutPlansService {
       await this.prisma.message.create({
         data: {
           cus_id: session.cus_id,
-          trn_id: trainer.id,
+          trn_id: session.trn_id,
           sender_type: sender_type_enum.TRAINER,
-          content: `Huấn luyện viên ${trainer.fullName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
+          content: `Huấn luyện viên ${trainerName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
           isRead: false,
         },
       });
@@ -5209,7 +5177,7 @@ export class WorkoutPlansService {
       try {
         await this.notificationsService.notifyRescheduleResult(
           session.cus_id,
-          trainer.fullName,
+          trainerName,
           false,
           null,
           false,
@@ -5219,7 +5187,7 @@ export class WorkoutPlansService {
       }
 
       this.logger.log(
-        `[BR-042] UC-40.4 Trainer DECLINE Reschedule - SessionId: ${sessionId} - TrainerId: ${trainer.id}`,
+        `[BR-042] UC-40.4 Trainer DECLINE Reschedule - SessionId: ${sessionId} - TrainerId: ${session.trn_id}`,
       );
 
       return {
@@ -5231,7 +5199,7 @@ export class WorkoutPlansService {
           action: 'DECLINE',
           startTime: updatedSession.startTime.toISOString(),
           endTime: updatedSession.endTime.toISOString(),
-          trainerName: trainer.fullName,
+          trainerName,
           customerName: session.customers?.fullName || 'Học viên',
           declineReason: dto.declineReason || null,
           updatedAt: new Date().toISOString(),
@@ -5264,7 +5232,7 @@ export class WorkoutPlansService {
 
     const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
       where: {
-        trainerId: trainer.id,
+        trainerId: session.trn_id,
         status: dayoff_status_enum.APPROVED,
         OR: [
           { off_date: proposedDateOnly },
@@ -5282,7 +5250,7 @@ export class WorkoutPlansService {
     // 3. Kiểm tra xung đột lịch dạy khác của HLV
     const trainerConflict = await this.prisma.workoutSession.findFirst({
       where: {
-        trn_id: trainer.id,
+        trn_id: session.trn_id,
         sess_id: { not: sessionId },
         status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
         AND: [
@@ -5344,9 +5312,9 @@ export class WorkoutPlansService {
     await this.prisma.message.create({
       data: {
         cus_id: session.cus_id,
-        trn_id: trainer.id,
+        trn_id: session.trn_id,
         sender_type: sender_type_enum.TRAINER,
-        content: `Huấn luyện viên ${trainer.fullName} đã chấp thuận yêu cầu dời lịch của bạn. Buổi tập đã được chuyển sang ${this.formatDateToYMD(proposedStart)} (${this.formatTimeToString(proposedStart)} - ${this.formatTimeToString(proposedEnd)}).`,
+        content: `Huấn luyện viên ${trainerName} đã chấp thuận yêu cầu dời lịch của bạn. Buổi tập đã được chuyển sang ${this.formatDateToYMD(proposedStart)} (${this.formatTimeToString(proposedStart)} - ${this.formatTimeToString(proposedEnd)}).`,
         isRead: false,
       },
     });
@@ -5356,7 +5324,7 @@ export class WorkoutPlansService {
       const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
       await this.notificationsService.notifyRescheduleResult(
         session.cus_id,
-        trainer.fullName,
+        trainerName,
         true,
         newTimeFormatted,
         false,
@@ -5378,7 +5346,7 @@ export class WorkoutPlansService {
         action: 'ACCEPT',
         startTime: updatedSession.startTime.toISOString(),
         endTime: updatedSession.endTime.toISOString(),
-        trainerName: trainer.fullName,
+        trainerName,
         customerName: session.customers?.fullName || 'Học viên',
         rescheduleCount: updatedSession.reschedule_count,
         updatedAt: new Date().toISOString(),

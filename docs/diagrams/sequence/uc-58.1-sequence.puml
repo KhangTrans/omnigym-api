@@ -1,82 +1,90 @@
 @startuml uc_58_1_sequence
+skinparam dpi 300
 title UC-58.1: View Refund Request List (Manager)
 
-actor "Manager" as Manager
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Manager" as User
 participant "RefundsTab" as Boundary
 participant "PaymentController" as Controller
 participant "RefundRequestQueryDto" as DTO
 participant "PaymentService" as Service
-participant "PrismaService" as Prisma
+participant ":PaymentRepository" as Repo
 database "Database" as DB
 
-Manager -> Boundary : 1. Navigate to Refund Requests tab (/admin/payments?tab=refunds)
-activate Manager
+User -> Boundary : 1. Open Refund Management & Select Filters (status, search, page)
+activate User
 activate Boundary
 
-Boundary -> Boundary : 2. Parse active filter params (search, status, page, limit)
+Boundary -> Boundary : 2. Set isLoading = true
 activate Boundary
 deactivate Boundary
 
-Boundary -> Controller : 3. GET /api/payments/refund-requests (query params)
+Boundary -> Controller : 3. GET /api/payments/refund-requests (query)
 activate Controller
 
 Controller -> DTO : 4. new RefundRequestQueryDto(query)
 activate DTO
+
 DTO -> DTO : 5. validate()
 activate DTO
 deactivate DTO
 
-opt [Invalid Query Parameters]
-    DTO --> Controller : 5.1. Throw Validation Errors
-    Controller --> Boundary : 5.2. Return 400 Bad Request
-    Boundary --> Manager : 5.3. Show parameter validation error
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Query Parameter Error Toast
 end
 
-DTO --> Controller : 6. Return Validated Query DTO
+DTO --> Controller : 6. Return Validated DTO
 deactivate DTO
 
 Controller -> Service : 7. getRefundRequests(dto)
 activate Service
 
-Service -> Prisma : 8. findMany() with pagination, search, and status filters
-activate Prisma
-Prisma -> DB : 9. SELECT * FROM refund_requests WHERE status = :status ORDER BY created_at DESC LIMIT :limit OFFSET :skip
-activate DB
-DB --> Prisma : 10. Return Result
-deactivate DB
-Prisma --> Service : 11. Return Refund Records with Customer & Package Relations
-deactivate Prisma
+Service -> Repo : 8. findRefundsWithPagination(where, skip, limit)
+activate Repo
 
-Service -> Prisma : 12. count() records matching filters
-activate Prisma
-Prisma -> DB : 13. SELECT COUNT(*) FROM refund_requests WHERE ...
+Repo -> DB : 9. Execute SELECT query
 activate DB
-DB --> Prisma : 14. Return Result
+DB --> Repo : 10. Return Result
 deactivate DB
-Prisma --> Service : 15. Return Total Count
-deactivate Prisma
 
-Service -> Prisma : 16. findMany() for global status KPI statistics
-activate Prisma
-Prisma -> DB : 17. SELECT status, refund_amount FROM refund_requests
-activate DB
-DB --> Prisma : 18. Return Result
-deactivate DB
-Prisma --> Service : 19. Return All Status Records
-deactivate Prisma
+alt Execute Success
+    Repo --> Service : 10.1.1. Return Result
+    Service -> Repo : 10.1.2. countRefunds(where)
+    Repo -> DB : 10.1.3. Execute SELECT query
+    activate DB
+    DB --> Repo : 10.1.4. Return Result
+    deactivate DB
+    Repo --> Service : 10.1.5. Return Result
 
-Service -> Service : 20. Calculate summary KPIs (total, pending, approved, processed, rejected, totalRefundAmount)
-activate Service
+    Service -> Repo : 10.1.6. aggregateRefundStats()
+    Repo -> DB : 10.1.7. Execute SELECT query
+    activate DB
+    DB --> Repo : 10.1.8. Return Result
+    deactivate DB
+    Repo --> Service : 10.1.9. Return Result
+
+    Service -> Service : 10.1.10. Calculate KPI Breakdown (total, pending, approved, processed, rejected)
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 10.1.11. Return RefundListResponseDto
+    Controller --> Boundary : 10.1.12. Return 200 OK (RefundListResponseDto)
+    Boundary --> User : 10.1.13. Render 5 KPI Cards, Filter Controls & Paginated Refund Table
+else Execute Failed
+    Repo --> Service : 10.2.1. Throw Exception
+    Service --> Controller : 10.2.2. Throw InternalServerErrorException
+    Controller --> Boundary : 10.2.3. Return 500 Internal Server Error
+    Boundary --> User : 10.2.4. Display Error Toast Notification
+end
+deactivate Repo
 deactivate Service
-
-Service --> Controller : 21. Return RefundListResponseDto (items, total, page, limit, stats)
-deactivate Service
-
-Controller --> Boundary : 22. Return 200 OK (RefundListResponseDto)
 deactivate Controller
-
-Boundary --> Manager : 23. Render 5 KPI summary cards, filter bar, and refund requests table
-
 deactivate Boundary
-deactivate Manager
+deactivate User
+
 @enduml

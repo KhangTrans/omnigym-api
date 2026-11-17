@@ -3263,32 +3263,11 @@ export class TrainersService {
       `[UC-48.12] Trainer account: ${trainerAccountId} recording body metrics for customer: ${customerId}`,
     );
 
-    // 1. Kiểm tra tài khoản Huấn luyện viên
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: trainerAccountId },
-    });
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { accounts: { id: trainerAccountId } },
-      });
-    }
-    if (!trainer) {
-      throw new NotFoundException('Trainer information not found.');
-    }
-
-    // 2. Kiểm tra học viên tồn tại
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: customerId },
-    });
-    if (!customer) {
-      throw new NotFoundException(`Member not found with ID '${customerId}'.`);
-    }
-
-    // 3. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
+    // 1. BR-113: Kiểm tra quyền phụ trách học viên (Phải có gói tập PT với HLV này)
     const assignedPackage = await this.prisma.customer_packages.findFirst({
       where: {
-        trn_id: trainer.id,
-        cus_id: customer.id,
+        trn_id: trainerAccountId,
+        cus_id: customerId,
       },
     });
 
@@ -3298,7 +3277,7 @@ export class TrainersService {
       );
     }
 
-    // 4. Chuẩn hóa ngày đo theo múi giờ phòng gym (PostgreSQL DATE) qua date.util dùng chung
+    // 2. Chuẩn hóa ngày đo theo múi giờ phòng gym (PostgreSQL DATE) qua date.util dùng chung
     const targetDate = parseGymDate(dto.recordedDate);
     const todayDate = getTodayGymDate();
     if (targetDate > todayDate) {
@@ -3307,16 +3286,16 @@ export class TrainersService {
       );
     }
 
-    // 5. Tự động tính toán chỉ số BMI: BMI = weight / (height/100)^2
+    // 3. Tự động tính toán chỉ số BMI: BMI = weight / (height/100)^2
     const heightM = dto.heightCm / 100;
     const rawBmi = dto.weightKg / (heightM * heightM);
     const calculatedBmi = Math.round(rawBmi * 10) / 10;
 
-    // 6. Thực thi cập nhật hoặc tạo mới trong Transaction (Safe Upsert)
+    // 4. Thực thi cập nhật hoặc tạo mới trong Transaction (Safe Upsert)
     const savedMetric = await this.prisma.$transaction(async (tx) => {
       const existingMetrics = await tx.bodyMetric.findMany({
         where: {
-          customerId: customer.id,
+          customerId: customerId,
           recordedDate: targetDate,
         },
         orderBy: { id: 'desc' },
@@ -3355,7 +3334,7 @@ export class TrainersService {
       } else {
         return tx.bodyMetric.create({
           data: {
-            customerId: customer.id,
+            customerId: customerId,
             recordedDate: targetDate,
             ...metricData,
           },
@@ -3368,7 +3347,7 @@ export class TrainersService {
       message: 'Customer body metrics recorded successfully.',
       data: {
         id: savedMetric.id,
-        customerId: customer.id,
+        customerId: customerId,
         recordedDate: savedMetric.recordedDate.toISOString(),
         heightCm: Number(savedMetric.heightCm),
         weightKg: Number(savedMetric.weightKg),

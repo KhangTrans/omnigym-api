@@ -1,72 +1,100 @@
 @startuml uc_14_4_sequence
-title UC-14.4: View Body Process Charts (Customer)
+title UC-14.4: View Body Process Charts
 
-actor "Customer" as Customer
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
 participant "ClientBodyTrackerPage" as Boundary
 participant "CustomersController" as Controller
 participant "CustomersService" as Service
-participant "PrismaService" as Prisma
+participant ":CustomerRepository" as Repo
 database "Database" as DB
 
-Customer -> Boundary : 1. Access Body Metrics Page (/body-metrics)
-activate Customer
+User -> Boundary : 1. Access /body-metrics (or Click "Refresh")
+activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/customers/me/metrics (Bearer Token)
+Boundary -> Boundary : 2. Set isLoading = true & Reset Errors
+activate Boundary
+deactivate Boundary
+
+Boundary -> Controller : 3. GET /api/customers/me/metrics
 activate Controller
 
-Controller -> Service : 3. getMyBodyMetrics(userId)
+Controller -> Service : 4. getMyBodyMetrics(userId)
 activate Service
 
-Service -> Prisma : 4. Query Customer by Account ID
-activate Prisma
-Prisma -> DB : 5. SELECT * FROM customers WHERE cus_id = userId
-activate DB
-DB --> Prisma : 6. Return Result
-deactivate DB
-Prisma --> Service : 7. Return Customer Record
-deactivate Prisma
+Service -> Repo : 5. findBodyMetricsByCustomerId(userId, "recordedDate ASC")
+activate Repo
 
-alt [Customer Record Not Found]
-    Service --> Controller : 7.1. Throw NotFoundException("Customer information not found.")
-    Controller --> Boundary : 7.2. Return 404 Not Found
-    Boundary --> Customer : 7.3. Display Error Notification
+Repo -> DB : 6. Execute SELECT Query (body_metrics)
+activate DB
+DB --> Repo : 7. Return Result
+deactivate DB
+
+Repo --> Service : 8. Return Result
+deactivate Repo
+
+Service -> Repo : 9. findAssignedPtPackage(userId)
+activate Repo
+
+Repo -> DB : 10. Execute SELECT Query (customer_packages, trainers, packages)
+activate DB
+DB --> Repo : 11. Return Result
+deactivate DB
+
+Repo --> Service : 12. Return Result
+deactivate Repo
+
+Service -> Repo : 13. findMilestoneReviewsByCustomerId(userId)
+activate Repo
+
+Repo -> DB : 14. Execute SELECT Query (plan_milestone_reviews, trainers)
+activate DB
+DB --> Repo : 15. Return Result
+deactivate DB
+
+alt Execute Success
+    Repo --> Service : 15.1.1. Return Result
+    Service -> Service : 15.1.2. Map Metrics History & Match Coach Feedback
+    activate Service
+    deactivate Service
+
+    opt Body Metric History Is Empty (No InBody Records - AF-2)
+        Service -> Service : 15.1.3. Set summary = null, history = []
+        activate Service
+        deactivate Service
+    else Body Metric History Exists
+        Service -> Service : 15.1.4. Calculate BMI, Trends, Body Fat, Muscle Mass & Coaching Progress
+        activate Service
+        deactivate Service
+    end
+
+    Service -> Service : 15.1.5. Build Assigned Trainer Information
+    activate Service
+    deactivate Service
+
+    Service --> Controller : 15.1.6. Return CustomerBodyMetricsResponseDto
+    Controller --> Boundary : 15.1.7. Return 200 OK (CustomerBodyMetricsResponseDto)
+
+    Boundary -> Boundary : 15.1.8. Render Trainer Card, KPI StatCards, Progress Bar, Trend Charts & History Table
+    activate Boundary
+    deactivate Boundary
+
+    Boundary --> User : 15.1.9. Display Body Metrics & Progress Dashboard
+
+else Execute Failed
+    Repo --> Service : 15.2.1. Throw Exception
+    Service --> Controller : 15.2.2. Throw InternalServerErrorException
+    Controller --> Boundary : 15.2.3. Return 500 Internal Server Error
+    Boundary --> User : 15.2.4. Display Error Toast Notification & Retry Button
 end
-
-Service -> Prisma : 8. Query Body Metric History
-activate Prisma
-Prisma -> DB : 9. SELECT * FROM body_metrics WHERE cus_id = customer.id ORDER BY recorded_date ASC
-activate DB
-DB --> Prisma : 10. Return Result
-deactivate DB
-Prisma --> Service : 11. Return InBody Records
-deactivate Prisma
-
-Service -> Prisma : 12. Query Assigned PT Package
-activate Prisma
-Prisma -> DB : 13. SELECT * FROM customer_packages WHERE cus_id = customer.id AND trn_id IS NOT NULL ORDER BY start_date DESC LIMIT 1
-activate DB
-DB --> Prisma : 14. Return Result
-deactivate DB
-Prisma --> Service : 15. Return Package & Trainer Record
-deactivate Prisma
-
-Service -> Service : 16. Compute Summary & Trends (Weight, BMI, Body Fat %, Muscle Mass, Sessions)
-activate Service
+deactivate Repo
 deactivate Service
-
-Service --> Controller : 17. Return CustomerBodyMetricsResponseDto
-deactivate Service
-
-Controller --> Boundary : 18. Return 200 OK (CustomerBodyMetricsResponseDto)
 deactivate Controller
-
-Boundary -> Boundary : 19. Render Overview Cards, Trend Charts, and History Table
-activate Boundary
 deactivate Boundary
-
-Boundary --> Customer : 20. Display Body Metrics & Progress Dashboard
-deactivate Boundary
-deactivate Customer
+deactivate User
 
 @enduml

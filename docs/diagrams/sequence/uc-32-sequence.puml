@@ -1,0 +1,144 @@
+@startuml uc_32_sequence
+title UC-32: Verify & Finish Session
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
+participant "CustomerSessionVerifyModal" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "VerifySessionCompletionDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Input 6-Digit OTP / Scan Dynamic QR & Click "Xác nhận hoàn thành"
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate input fields (OTP format 6 digits / QR payload)
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed
+    Boundary --> User : 2.1. Show validation error toast
+end
+
+Boundary -> Controller : 3. POST /api/workout-plans/sessions/:sessionId/verify-completion (dto)
+activate Controller
+
+Controller -> DTO : 4. new VerifySessionCompletionDto(data)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. verifySessionCompletion(sessionId, customerId, dto)
+activate Service
+
+Service -> Repo : 8. findSessionById(sessionId)
+activate Repo
+
+Repo -> DB : 9. Execute SELECT Query (workout_sessions, customers, customer_packages, trainers, workout_plans)
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+
+Repo --> Service : 11. Return Result
+deactivate Repo
+
+alt Session Not Found
+    Service --> Controller : 11.1. Throw NotFoundException ("Workout session not found.")
+    Controller --> Boundary : 11.1.1. Return 404 Not Found
+    Boundary --> User : 11.1.2. Display Session Not Found Alert
+
+else Unauthorized Customer (Ownership Violation)
+    Service --> Controller : 11.2. Throw ForbiddenException ("You are not authorized to verify a workout session belonging to another member.")
+    Controller --> Boundary : 11.2.1. Return 403 Forbidden
+    Boundary --> User : 11.2.2. Display Unauthorized Ownership Alert
+
+else Session Already Completed (BR-107)
+    Service --> Controller : 11.3. Throw BadRequestException ("This workout session has already been completed.")
+    Controller --> Boundary : 11.3.1. Return 400 Bad Request
+    Boundary --> User : 11.3.2. Display Session Completed Alert
+
+else Session Cancelled or Rescheduled
+    Service --> Controller : 11.4. Throw BadRequestException ("Cannot verify a workout session that has been cancelled or rescheduled.")
+    Controller --> Boundary : 11.4.1. Return 400 Bad Request
+    Boundary --> User : 11.4.2. Display Invalid Session Status Alert
+
+else Trainer Feedback Missing (BR-112 Violation)
+    Service --> Controller : 11.5. Throw BadRequestException ("Trainer has not yet recorded post-session evaluation for this workout session.")
+    Controller --> Boundary : 11.5.1. Return 400 Bad Request
+    Boundary --> User : 11.5.2. Display Trainer Feedback Missing Alert
+
+else Invalid Time Window (BR-111 Violation - Exceeded 24h Deadline)
+    Service --> Controller : 11.6. Throw BadRequestException ("Cannot verify before start time or verification deadline expired (max 24h).")
+    Controller --> Boundary : 11.6.1. Return 400 Bad Request
+    Boundary --> User : 11.6.2. Display Time Window Error Notification
+
+else Insufficient Remaining Sessions
+    Service --> Controller : 11.7. Throw BadRequestException ("The member personal training package has no remaining sessions available.")
+    Controller --> Boundary : 11.7.1. Return 400 Bad Request
+    Boundary --> User : 11.7.2. Display Package Quota Depleted Alert
+
+else Expired or Invalid Verification Token (BR-041 Violation)
+    Service -> Service : 11.8. Verify OTP against Redis/Memory Cache
+    activate Service
+    deactivate Service
+    Service --> Controller : 11.8.1. Throw BadRequestException ("Session verification code has expired or is invalid.")
+    Controller --> Boundary : 11.8.2. Return 400 Bad Request
+    Boundary --> User : 11.8.3. Display Invalid/Expired Code Alert
+
+else Valid Token & Authorized (Happy Path)
+    Service -> Repo : 11.9. executeSessionCompletionTransaction(sessionId, cpkgId, trainerId, customerId, verifyMethod)
+    activate Repo
+
+    Repo -> DB : 11.10. Execute Transaction [UPDATE workout_sessions, UPDATE customer_packages, INSERT messages]
+    activate DB
+    DB --> Repo : 11.11. Return Result
+    deactivate DB
+
+    alt Execute Success
+        Repo --> Service : 11.11.1.1. Return Result
+        Service -> Service : 11.11.1.2. Invalidate Redis Verification & Live Session Keys
+        activate Service
+        deactivate Service
+
+        Service -> Service : 11.11.1.3. Dispatch Web Push & Notifications (Customer & Trainer)
+        activate Service
+        deactivate Service
+
+        Service -> Service : 11.11.1.4. Trigger Background Plateau Detection (UC-61)
+        activate Service
+        deactivate Service
+
+        Service --> Controller : 11.11.1.5. Return VerifySessionCompletionResponseDto
+        Controller --> Boundary : 11.11.1.6. Return 200 OK (VerifySessionCompletionResponseDto)
+        Boundary --> User : 11.11.1.7. Close Modal, Display Success Toast (Remaining Sessions) & Refresh Schedule
+
+    else Execute Failed
+        Repo --> Service : 11.11.2.1. Throw Exception
+        Service --> Controller : 11.11.2.2. Throw InternalServerErrorException
+        Controller --> Boundary : 11.11.2.3. Return 500 Internal Server Error
+        Boundary --> User : 11.11.2.4. Display Error Toast Notification & Keep Modal Open
+    end
+    deactivate Repo
+    deactivate Service
+    deactivate Controller
+    deactivate Boundary
+    deactivate User
+end
+
+@enduml

@@ -2526,16 +2526,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       `[UC-38.1] Customer ${userId} submitting refund request for package contract ${dto.cpkgId}`,
     );
 
-    // 1. Kiểm tra tài khoản khách hàng
-    const customer = await this.prisma.customer.findUnique({
-      where: { id: userId },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer profile not found.');
-    }
-
-    // 2. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
+    // 1. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
     const cpkg = await this.prisma.customer_packages.findUnique({
       where: { cpkg_id: dto.cpkgId },
       include: {
@@ -2557,7 +2548,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     }
 
     // Kiểm tra quyền sở hữu gói tập (chống IDOR / BOLA)
-    if (cpkg.cus_id !== customer.id) {
+    if (cpkg.cus_id !== userId) {
       throw new ForbiddenException(
         'You are not authorized to request a refund for this package contract.',
       );
@@ -2611,7 +2602,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       // Đối với Membership: kiểm tra lịch sử check-in
       const checkInCount = await this.prisma.checkInLog.count({
         where: {
-          customerId: customer.id,
+          customerId: userId,
           checkInTime: { gte: cpkg.start_date },
         },
       });
@@ -2651,7 +2642,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       data: {
         refundCode,
         cpkgId: cpkg.cpkg_id,
-        customerId: customer.id,
+        customerId: userId,
         originalAmount: new Prisma.Decimal(originalAmount),
         adminFeeAmount: new Prisma.Decimal(adminFeeAmount),
         refundAmount: new Prisma.Decimal(refundAmount),
