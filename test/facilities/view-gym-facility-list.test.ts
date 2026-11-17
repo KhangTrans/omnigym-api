@@ -113,4 +113,11 @@ describe('UC-56.1: View Gym Facility List (FacilitiesService)', () => {
       }),
     );
   });
+  it.each([
+    [1, 1, 0, 1], [1, 100, 0, 100], [1, 101, 0, 100], [2, 10, 10, 10],
+  ])('applies pagination boundary page=%i limit=%i', async (page, limit, skip, take) => {
+    await service.getFacilities({ page, limit });
+    expect(prisma.facility.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take }));
+  });
+
 });
