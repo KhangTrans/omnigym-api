@@ -8,88 +8,66 @@ skinparam classFontStyle bold
 skinparam defaultFontName Arial
 skinparam defaultFontSize 11
 
-' 1. Boundary Layer (React View)
+' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
 class CustomerSessionFeedbackModal <<Boundary>> {
-  − session: CustomerScheduleSession
-  − isOpen: boolean
-  − data: SessionFeedbackResponse | null
-  − loading: boolean
-  − hasFeedback: boolean
-  ﹢ onClose(): void
+    − isOpen: boolean
+    − sessionId: string
+    − feedbackData: SessionFeedbackResponseDto | null
+    − isLoading: boolean
+    ﹢ onClose(): void
 }
 
-class CustomerWorkoutPage <<Boundary>> {
-  − selectedSession: PersonalSessionItem | null
-  − feedbackModalOpen: boolean
-  − isLoading: boolean
-  ﹢ handleOpenFeedback(session: CustomerScheduleSession): void
-  ﹢ handleCloseFeedback(): void
-}
-
-' 2. Controller Layer (NestJS)
+' --- 2. CONTROLLER LAYER (NESTJS) ---
 class WorkoutPlansController <<Controller>> {
-  ﹢ getSessionFeedback(userId: string, role: string, sessionId: string): Promise<SessionFeedbackResponseDto>
-  ﹢ getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+    − _workoutPlansService: WorkoutPlansService
+    ﹢ getSessionFeedback(userId: string, role: string, sessionId: string): Promise<SessionFeedbackResponseDto>
 }
 
-' 3. Service Layer (Business Logic)
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
 class WorkoutPlansService <<Service>> {
-  − prisma: PrismaService
-  − redisService: RedisService
-  ﹢ getSessionFeedback(sessionId: string, userId: string, userRole: string): Promise<SessionFeedbackResponseDto>
-  ﹢ getMyTrainingCalendar(userId: string, query: CustomerTrainingCalendarQueryDto): Promise<any>
+    − _workoutPlanRepository: WorkoutPlanRepository
+    − _logger: Logger
+    ﹢ getSessionFeedback(sessionId: string, userId: string, userRole: string): Promise<SessionFeedbackResponseDto>
 }
 
-' 4. Repository Layer (Data Access)
-class PrismaService <<Repository>> {
-  ﹢ workoutSession: WorkoutSessionDelegate
-  ﹢ customer: CustomerDelegate
-  ﹢ trainer: TrainerDelegate
-  ﹢ workoutPlan: WorkoutPlanDelegate
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class WorkoutPlanRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findSessionWithFeedbackAndTrainer(sessionId: string): Promise<any>
 }
 
-' 5. DTO Layer
+' --- 5. DTO & MODEL LAYER ---
 class SessionFeedbackResponseDto <<DTO>> {
-  ﹢ sessionId: string
-  ﹢ status: string
-  ﹢ startTime: string
-  ﹢ endTime: string
-  ﹢ completedAt?: string | null
-  ﹢ customer: CustomerProfileDto
-  ﹢ trainer: TrainerProfileDto
-  ﹢ planName?: string | null
-  ﹢ packageName?: string | null
-  ﹢ feedback?: SessionFeedbackDetailDto | null
-  ﹢ canEdit: boolean
-  ﹢ remainingEditHours: number
-  ﹢ isLocked: boolean
+    ﹢ sessionId: string
+    ﹢ planTitle: string
+    ﹢ sessionDate: string
+    ﹢ trainer: TrainerFeedbackAuthorDto
+    ﹢ ratings: FeedbackRatingsDto
+    ﹢ trainerNotes: string
 }
 
-class SessionFeedbackDetailDto <<DTO>> {
-  ﹢ techniqueScore: number
-  ﹢ focusScore: number
-  ﹢ enduranceScore: number
-  ﹢ rpeScore: number
-  ﹢ strengths: string
-  ﹢ improvements: string
-  ﹢ recoveryAdvice?: string
-  ﹢ submittedAt?: string | null
+class FeedbackRatingsDto <<DTO>> {
+    ﹢ techniqueScore: number
+    ﹢ focusScore: number
+    ﹢ enduranceScore: number
+    ﹢ rpeScore: number
 }
 
-note bottom of SessionFeedbackResponseDto
-  BR-112: Post-Session Feedback Policy
-  Displays 4 quantitative ratings (Technique, Focus,
-  Endurance, RPE) and detailed narrative feedback
-  extracted from dedicated trainer_feedback column.
-end note
+class TrainerFeedbackAuthorDto <<DTO>> {
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ specialization: string
+    ﹢ avatarUrl?: string
+}
 
-' Relationships
-CustomerWorkoutPage *-- CustomerSessionFeedbackModal : "mounts"
-CustomerSessionFeedbackModal ..> WorkoutPlansController : "<<HTTP GET>>"
-WorkoutPlansController --> WorkoutPlansService : "delegates to"
-WorkoutPlansService --> PrismaService : "queries"
-WorkoutPlansController ..> SessionFeedbackResponseDto : "returns"
-WorkoutPlansService ..> SessionFeedbackResponseDto : "constructs"
-SessionFeedbackResponseDto *-- SessionFeedbackDetailDto : "contains"
+' --- RELATIONSHIPS ---
+CustomerSessionFeedbackModal ..> WorkoutPlansController
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansService --> WorkoutPlanRepository
+
+WorkoutPlansController ..> SessionFeedbackResponseDto
+WorkoutPlansService ..> SessionFeedbackResponseDto
+SessionFeedbackResponseDto *-- FeedbackRatingsDto
+SessionFeedbackResponseDto *-- TrainerFeedbackAuthorDto
 
 @enduml

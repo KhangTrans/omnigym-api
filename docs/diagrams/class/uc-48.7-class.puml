@@ -1,114 +1,72 @@
-@startuml uc-48.7-class
+@startuml uc_48_7_class
+title UC-48.7: Update Plan Milestone Review - Class Diagram
+
 hide circle
 skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
 skinparam defaultFontName Arial
 skinparam defaultFontSize 11
-skinparam shadowing false
-skinparam roundcorner 6
-skinparam classFontSize 11
-skinparam classAttributeFontSize 10
-skinparam packageFontSize 12
 
-skinparam class {
-    BackgroundColor #FFFFFF
-    ArrowColor #000000
-    BorderColor #000000
-    FontColor #000000
+' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
+class ConductMilestoneReviewModal <<Boundary>> {
+    − open: boolean
+    − customerId: string
+    − customerName: string
+    − editingReviewId: string | null
+    − milestoneTitle: string
+    − trainerNotes: string
+    − nextPhaseGoals: string
+    − activeTab: string
+    − isEditLocked: boolean
+    ﹢ handleStartEditReview(review: object): void
+    ﹢ handleCancelEdit(): void
+    ﹢ handleSubmitUpdate(e: FormEvent): Promise<void>
 }
 
-package "Presentation Layer (Boundary)" {
-    class TrainerCustomerDetail <<Boundary>> {
-        ﹢ id: string
-        ﹢ activeTab: string
-        ﹢ milestoneModalOpen: boolean
-        ﹢ render(): JSX.Element
-    }
-
-    class ConductMilestoneReviewModal <<Boundary>> {
-        ﹢ open: boolean
-        ﹢ customerId: string
-        ﹢ customerName: string
-        ﹢ editingReviewId: string | null
-        ﹢ selectedMilestoneId: string
-        ﹢ milestoneTitle: string
-        ﹢ trainerNotes: string
-        ﹢ nextPhaseGoals: string
-        ﹢ activeTab: string
-        ﹢ handleStartEditReview(review: PastReviewItem): void
-        ﹢ handleCancelEdit(): void
-        ﹢ handleSubmit(e: React.FormEvent): Promise<void>
-        ﹢ render(): JSX.Element
-    }
+' --- 2. CONTROLLER LAYER (NESTJS) ---
+class TrainersController <<Controller>> {
+    − _trainersService: TrainersService
+    ﹢ updateCustomerMilestoneReview(userId: string, customerId: string, reviewId: string, dto: UpdatePlanMilestoneReviewDto): Promise<any>
 }
 
-package "Controller Layer" {
-    class TrainersController <<Controller>> {
-        − trainersService: TrainersService
-        ﹢ updateCustomerMilestoneReview(userId: string, customerId: string, reviewId: string, dto: UpdatePlanMilestoneReviewDto): Promise<any>
-    }
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
+class TrainersService <<Service>> {
+    − _trainerRepository: TrainerRepository
+    − _logger: Logger
+    ﹢ updateCustomerMilestoneReview(trainerAccountId: string, customerId: string, reviewId: string, dto: UpdatePlanMilestoneReviewDto): Promise<any>
 }
 
-package "Service Layer" {
-    class TrainersService <<Service>> {
-        − prisma: PrismaService
-        − logger: Logger
-        ﹢ updateCustomerMilestoneReview(trainerAccountId: string, customerId: string, reviewId: string, dto: UpdatePlanMilestoneReviewDto): Promise<any>
-    }
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class TrainerRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findMilestoneReviewById(reviewId: string): Promise<any>
+    ﹢ updateMilestoneReview(reviewId: string, data: object): Promise<any>
 }
 
-package "Repository Layer (Persistence)" {
-    class PrismaService <<Repository>> {
-        ﹢ trainer: TrainerDelegate
-        ﹢ customer: CustomerDelegate
-        ﹢ planMilestoneReview: PlanMilestoneReviewDelegate
-    }
+' --- 5. DTO & MODEL LAYER ---
+class UpdatePlanMilestoneReviewDto <<DTO>> {
+    ﹢ milestoneTitle?: string
+    ﹢ trainerNotes?: string
+    ﹢ nextPhaseGoals?: string
 }
 
-package "DTO & Domain Models" {
-    class UpdatePlanMilestoneReviewDto <<DTO>> {
-        ﹢ milestoneTitle?: string
-        ﹢ milestonePhase?: string
-        ﹢ trainerNotes?: string
-        ﹢ nextPhaseGoals?: string
-    }
-
-    class PlanMilestoneReview <<Entity>> {
-        ﹢ id: string
-        ﹢ planId: string
-        ﹢ customerId: string
-        ﹢ trainerId: string
-        ﹢ milestoneTitle: string
-        ﹢ milestonePhase: string
-        ﹢ trainerNotes: string
-        ﹢ nextPhaseGoals: string | null
-        ﹢ baselineMetrics: object | null
-        ﹢ currentMetrics: object | null
-        ﹢ createdAt: Date
-        ﹢ updatedAt: Date
-    }
-
-    class Trainer <<Entity>> {
-        ﹢ id: string
-        ﹢ fullName: string
-        ﹢ isVerified: boolean
-    }
-
-    class Customer <<Entity>> {
-        ﹢ id: string
-        ﹢ fullName: string
-        ﹢ customerCode: string
-    }
+class UpdatedMilestoneReviewResponseDto <<DTO>> {
+    ﹢ id: string
+    ﹢ milestoneTitle: string
+    ﹢ trainerNotes: string
+    ﹢ nextPhaseGoals?: string
+    ﹢ updatedAt: string
 }
 
-TrainerCustomerDetail ..> ConductMilestoneReviewModal : opens
-ConductMilestoneReviewModal ..> TrainersController : HTTP PUT /api/trainers/me/customers/:customerId/milestones/:reviewId
-TrainersController --> TrainersService : delegates business logic
-TrainersController ..> UpdatePlanMilestoneReviewDto : receives & validates
-TrainersService --> PrismaService : queries & updates database
-TrainersService ..> UpdatePlanMilestoneReviewDto : consumes
-PrismaService ..> PlanMilestoneReview : reads & updates
-PrismaService ..> Trainer : reads
-PrismaService ..> Customer : reads
-PlanMilestoneReview --> Trainer : belongs to
-PlanMilestoneReview --> Customer : evaluates
+' --- RELATIONSHIPS ---
+ConductMilestoneReviewModal ..> TrainersController
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+
+TrainersController ..> UpdatePlanMilestoneReviewDto
+TrainersController ..> UpdatedMilestoneReviewResponseDto
+TrainersService ..> UpdatePlanMilestoneReviewDto
+TrainersService ..> UpdatedMilestoneReviewResponseDto
+
 @enduml

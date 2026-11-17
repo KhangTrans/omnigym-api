@@ -60,26 +60,23 @@ else Plan Is Archived
 else Plan Updatable
     Service -> Repo : 12. updateWorkoutPlanTransaction(id, data)
     activate Repo
-    Repo -> DB : 13. BEGIN TRANSACTION
+    Repo -> DB : 13. Execute transaction (update workout_plans and replace workout_plan_details)
     activate DB
-    Repo -> DB : 14. UPDATE workout_plans
-    Repo -> DB : 15. DELETE & INSERT workout_plan_details
-    Repo -> DB : 16. COMMIT TRANSACTION
-    DB --> Repo : 17. Return Success Result
+    DB --> Repo : 14. Return Result
     deactivate DB
-    Repo --> Service : 18. Return Updated Plan Entity
+    Repo --> Service : 15. Return Updated Plan Entity
     deactivate Repo
 
-    Service -> Service : 19. Map Entity to WorkoutPlanResponseDto
+    Service -> Service : 16. Map Entity to WorkoutPlanResponseDto
     activate Service
     deactivate Service
 
-    Service --> Controller : 20. Return WorkoutPlanResponseDto
+    Service --> Controller : 17. Return WorkoutPlanResponseDto
     deactivate Service
-    Controller --> Boundary : 21. Return 200 OK (WorkoutPlanResponseDto)
+    Controller --> Boundary : 18. Return 200 OK (WorkoutPlanResponseDto)
     deactivate Controller
 
-    Boundary --> User : 22. Display Success Toast & Return to Detail
+    Boundary --> User : 19. Display Success Toast & Return to Detail
     deactivate Boundary
     deactivate User
 end

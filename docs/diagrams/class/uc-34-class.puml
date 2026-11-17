@@ -10,10 +10,11 @@ skinparam defaultFontSize 11
 
 ' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
 class ClientBodyTrackerPage <<Boundary>> {
-    − metricsData: CustomerBodyMetricsResponse
+    − metricsData: TrainingProgressResponseDto | null
     − timeRange: string
+    − isLoading: boolean
     ﹢ setTimeRange(range: string): void
-    ﹢ render(): JSX.Element
+    ﹢ fetchTrainingProgress(): Promise<void>
 }
 
 ' --- 2. CONTROLLER LAYER (NESTJS) ---
@@ -24,21 +25,20 @@ class CustomersController <<Controller>> {
 
 ' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
 class CustomersService <<Service>> {
-    − _prisma: PrismaService
+    − _customerRepository: CustomerRepository
     − _logger: Logger
     ﹢ getMyTrainingProgress(userId: string, query: TrainingProgressQueryDto): Promise<TrainingProgressResponseDto>
 }
 
 ' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
-class PrismaService <<Repository>> {
-    ﹢ customer: CustomerDelegate
-    ﹢ customer_packages: CustomerPackagesDelegate
-    ﹢ workoutSession: WorkoutSessionDelegate
-    ﹢ workout_logs: WorkoutLogsDelegate
-    ﹢ exercise: ExerciseDelegate
+class CustomerRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findCustomerById(userId: string): Promise<any>
+    ﹢ findCompletedWorkoutSessions(customerId: string, timeRange: string): Promise<any[]>
+    ﹢ findBodyMetricsHistory(customerId: string): Promise<any[]>
 }
 
-' --- 5. DTO LAYER (DATA TRANSFER OBJECTS) ---
+' --- 5. DTO & MODEL LAYER ---
 class TrainingProgressQueryDto <<DTO>> {
     ﹢ timeRange?: string = "3months"
 }
@@ -51,6 +51,12 @@ class TrainingProgressResponseDto <<DTO>> {
     ﹢ muscleGroupDistribution: MuscleGroupDistributionDto[]
 }
 
+class TrainingProgressCustomerSummaryDto <<DTO>> {
+    ﹢ customerId: string
+    ﹢ fullName: string
+    ﹢ customerCode: string
+}
+
 class TrainingProgressKpiDto <<DTO>> {
     ﹢ cumulativeVolumeKg: number
     ﹢ totalCaloriesBurned: number
@@ -60,32 +66,33 @@ class TrainingProgressKpiDto <<DTO>> {
 
 class ProgressiveOverloadPointDto <<DTO>> {
     ﹢ date: string
-    ﹢ formattedDate: string
     ﹢ volumeKg: number
-    ﹢ estimatedCalories: number
-    ﹢ completedSets: number
+    ﹢ sessionName: string
+}
+
+class WorkoutFrequencyPointDto <<DTO>> {
+    ﹢ weekLabel: string
+    ﹢ sessionsCount: number
 }
 
 class MuscleGroupDistributionDto <<DTO>> {
     ﹢ muscleGroup: string
-    ﹢ volumeKg: number
     ﹢ percentage: number
-    ﹢ setCount: number
 }
 
-' Composition for Response DTO
+' --- RELATIONSHIPS ---
+ClientBodyTrackerPage ..> CustomersController
+CustomersController --> CustomersService
+CustomersService --> CustomerRepository
+
+CustomersController ..> TrainingProgressQueryDto
+CustomersController ..> TrainingProgressResponseDto
+CustomersService ..> TrainingProgressQueryDto
+CustomersService ..> TrainingProgressResponseDto
+TrainingProgressResponseDto *-- TrainingProgressCustomerSummaryDto
 TrainingProgressResponseDto *-- TrainingProgressKpiDto
 TrainingProgressResponseDto *-- ProgressiveOverloadPointDto
+TrainingProgressResponseDto *-- WorkoutFrequencyPointDto
 TrainingProgressResponseDto *-- MuscleGroupDistributionDto
-
-' --- 6. RELATIONSHIPS ---
-ClientBodyTrackerPage ..> CustomersController : invokes GET /api/customers/me/training-progress
-CustomersController --> CustomersService : delegates
-CustomersService --> PrismaService : queries database
-
-CustomersController ..> TrainingProgressQueryDto : validates
-CustomersController ..> TrainingProgressResponseDto : returns
-CustomersService ..> TrainingProgressQueryDto : receives
-CustomersService ..> TrainingProgressResponseDto : constructs & returns
 
 @enduml

@@ -1,55 +1,66 @@
 @startuml uc_35_1_sequence
-skinparam handwritten false
-skinparam monochrome false
-skinparam shadowing false
-skinparam defaultFontName Arial
-skinparam defaultFontSize 12
-skinparam defaultFontColor #000000
+title UC-35.1: View Notification List
 
-title Sequence Diagram - UC-35.1: View Notifications List (Chuẩn V8.0)
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-actor "User\n(Customer/Trainer/Staff)" as Actor
-participant "ClientNotificationsPage\n(Boundary)" as Boundary
-participant "NotificationsController\n(Controller)" as Controller
-participant "NotificationsService\n(Service)" as Service
-participant "PrismaService\n(Repository)" as Repo
-database "PostgreSQL\n(Database)" as DB
+actor "User\n(Customer / Trainer / Staff / Manager / Admin)" as User
+participant "ClientNotificationsPage" as Boundary
+participant "NotificationsController" as Controller
+participant "QueryNotificationsDto" as DTO
+participant "NotificationsService" as Service
+participant ":NotificationRepository" as Repo
+database "Database" as DB
 
-activate Actor
-Actor -> Boundary : 1. Access Notification Center & select filter (tab, page)
+User -> Boundary : 1. Access notifications page & filter
+activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/notifications?page=1&limit=15&isRead=&type=
+Boundary -> Controller : 2. GET /api/notifications (query)
 activate Controller
 
-Controller -> Service : 3. getMyNotifications(userId, query)
+Controller -> DTO : 3. new QueryNotificationsDto(query)
+activate DTO
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
+
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return 400 Bad Request
+    Boundary --> User : 5.3. Show Error Message
+end
+DTO --> Controller : 6. Validation passed
+deactivate DTO
+
+Controller -> Service : 7. getMyNotifications(userId, dto)
 activate Service
 
-Service -> Repo : 4. findMany(notifications, where: {acc_id = userId}, orderBy: {createdAt: desc})
+Service -> Repo : 8. findManyNotifications(userId, filter, skip, limit)
 activate Repo
-
-Repo -> DB : 5. SELECT * FROM notifications WHERE acc_id = $userId ORDER BY created_at DESC
+Repo -> DB : 9. Execute SELECT Query
 activate DB
-DB --> Repo : 6. Return notification records & total count
+DB --> Repo : 10. Return Result
 deactivate DB
-
-Repo --> Service : 7. Return Raw Notification Entities & Count
+Repo --> Service : 11. Return entities & count
 deactivate Repo
 
-Service -> Service : 8. Calculate relative time (timeAgo) & unreadCount (BR-059)
+Service -> Service : 12. Format timeAgo & unread count (BR-059)
 
-alt Record Not Found (Empty State)
-    Service --> Controller : 8.1. Return Empty NotificationListResponseDto
-    Controller --> Boundary : 8.2. 200 OK (Empty list, total = 0)
-    Boundary --> Actor : 8.3. Display Empty State ("Hòm thư thông báo hiện đang trống")
-else Records Exist
-    Service --> Controller : 8.4. Return NotificationListResponseDto (items, pagination, unreadCount)
+alt No Notifications Found (Empty State)
+    Service --> Controller : 12.1. Return Empty DTO (total = 0)
+    Controller --> Boundary : 12.2. Return 200 OK (empty list)
+    Boundary --> User : 12.3. Show Empty State
+else Notifications Exist
+    Service --> Controller : 12.4. Return NotificationListResponseDto
     deactivate Service
-    Controller --> Boundary : 8.5. 200 OK (Notification items, pagination meta, unreadCount)
+    Controller --> Boundary : 13. Return 200 OK
     deactivate Controller
-    Boundary --> Actor : 8.6. Render notification cards list with category icons & unread badge
+    Boundary --> User : 14. Render notifications & unread badge
     deactivate Boundary
-    deactivate Actor
+    deactivate User
 end
 
 @enduml

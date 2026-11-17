@@ -1,5 +1,5 @@
-@startuml uc_39_class_diagram
-title UC-39: View Diet & Nutrition Plan - Class Diagram V8.0
+@startuml uc_39_class
+title UC-39: View Diet & Nutrition Plan - Class Diagram
 
 hide circle
 skinparam linetype ortho
@@ -8,117 +8,84 @@ skinparam classFontStyle bold
 skinparam defaultFontName Arial
 skinparam defaultFontSize 11
 
-' ============================================================
-' 1. BOUNDARY LAYER (FRONTEND VIEW)
-' ============================================================
-package "Boundary Layer (React / Next.js)" {
-  class NutritionPlanPage <<Boundary>> {
-    − activePlan: NutritionPlan | null
-    − history: NutritionPlan[]
-    − hasCompletedAssessment: boolean
+' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
+class NutritionPlanPage <<Boundary>> {
+    − activePlan: NutritionPlanResponseDto | null
+    − history: NutritionPlanResponseDto[]
     − isLoading: boolean
-    − isRefreshing: boolean
     − isHistoryOpen: boolean
-    − selectedHistoryPlan: NutritionPlan | null
-    ﹢ loadAllData(): Promise<void>
-  }
+    ﹢ loadActivePlan(): Promise<void>
+    ﹢ loadPlanHistory(): Promise<void>
 }
 
-' ============================================================
-' 2. CONTROLLER LAYER
-' ============================================================
-package "Controller Layer (NestJS)" {
-  class NutritionPlansController <<Controller>> {
-    − nutritionPlansService: NutritionPlansService
-    ﹢ getMyActivePlan(customerId: string): Promise<any>
-    ﹢ getMyPlanHistory(customerId: string): Promise<any>
-    ﹢ getPlanDetail(id: string): Promise<any>
-  }
-
-  class CustomersController <<Controller>> {
-    − customersService: CustomersService
-    ﹢ getMyAssessment(userId: string): Promise<any>
-  }
+' --- 2. CONTROLLER LAYER (NESTJS) ---
+class NutritionPlansController <<Controller>> {
+    − _nutritionPlansService: NutritionPlansService
+    ﹢ getMyActivePlan(customerId: string): Promise<NutritionPlanResponseDto>
+    ﹢ getMyPlanHistory(customerId: string): Promise<NutritionPlanHistoryResponseDto>
 }
 
-' ============================================================
-' 3. SERVICE LAYER
-' ============================================================
-package "Service Layer (Business Logic)" {
-  class NutritionPlansService <<Service>> {
-    − prisma: PrismaService
-    − logger: Logger
-    ﹢ getActivePlanByCustomer(customerId: string): Promise<any>
-    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<any>
-    ﹢ getPlanById(id: string): Promise<any>
-  }
-
-  class CustomersService <<Service>> {
-    − prisma: PrismaService
-    − redisService: RedisService
-    − logger: Logger
-    ﹢ getInitialAssessment(userId: string): Promise<any>
-  }
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
+class NutritionPlansService <<Service>> {
+    − _nutritionPlanRepository: NutritionPlanRepository
+    − _logger: Logger
+    ﹢ getActivePlanByCustomer(customerId: string): Promise<NutritionPlanResponseDto>
+    ﹢ getPlanHistoryByCustomer(customerId: string): Promise<NutritionPlanHistoryResponseDto>
 }
 
-' ============================================================
-' 4. REPOSITORY LAYER
-' ============================================================
-package "Repository Layer (Data Access)" {
-  class PrismaService <<Repository>> {
-    ﹢ nutritionPlan: any
-    ﹢ customer: any
-    ﹢ trainer: any
-    ﹢ bodyMetric: any
-    ﹢ $transaction(fn: any): Promise<any>
-  }
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class NutritionPlanRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findActivePlanByCustomer(customerId: string): Promise<any>
+    ﹢ findAllPlansByCustomer(customerId: string): Promise<any[]>
 }
 
-' ============================================================
-' 5. DTOs & DOMAIN MODELS
-' ============================================================
-package "DTOs & Domain Models" {
-  class NutritionPlan <<Model>> {
+' --- 5. DTO & MODEL LAYER ---
+class NutritionPlanResponseDto <<DTO>> {
     ﹢ id: string
     ﹢ customerId: string
     ﹢ trainerId: string
     ﹢ planName: string
     ﹢ dailyCalories: number
-    ﹢ meals: any
-    ﹢ notes: string
-    ﹢ status: plan_status_enum
-    ﹢ createdAt: Date
-    ﹢ updatedAt: Date
-  }
-
-  class MealItem <<Interface>> {
-    ﹢ mealName: string
-    ﹢ foods: string
-    ﹢ calories?: number
-  }
-
-  class AssessmentStatusResponse <<Interface>> {
-    ﹢ isCompleted: boolean
-    ﹢ primaryGoal?: string
-    ﹢ targetWeightKg?: number
-    ﹢ dietaryHabit?: string
-  }
+    ﹢ waterLiters?: number
+    ﹢ meals: NutritionMealDto[]
+    ﹢ notes?: string
+    ﹢ status: string
+    ﹢ createdAt: string
+    ﹢ trainer?: TrainerSummaryDto
 }
 
-' ============================================================
-' RELATIONSHIPS & FLOW ARCHITECTURE
-' ============================================================
-NutritionPlanPage ..> NutritionPlansController : "GET /api/nutrition-plans/my-active-plan\nGET /api/nutrition-plans/my-history"
-NutritionPlanPage ..> CustomersController : "GET /api/customers/me/assessment"
+class NutritionMealDto <<DTO>> {
+    ﹢ name: string
+    ﹢ time?: string
+    ﹢ items: string
+    ﹢ calories?: number
+    ﹢ notes?: string
+}
 
-NutritionPlansController --> NutritionPlansService : delegates
-CustomersController --> CustomersService : delegates
+class TrainerSummaryDto <<DTO>> {
+    ﹢ id: string
+    ﹢ fullName: string
+    ﹢ specialization: string
+    ﹢ avatarUrl?: string
+}
 
-NutritionPlansService --> PrismaService : queries nutritionPlan
-CustomersService --> PrismaService : queries customer & bodyMetrics
+class NutritionPlanHistoryResponseDto <<DTO>> {
+    ﹢ total: number
+    ﹢ data: NutritionPlanResponseDto[]
+}
 
-PrismaService ..> NutritionPlan : maps to DB
-NutritionPlan *-- MealItem : aggregates
-NutritionPlanPage ..> AssessmentStatusResponse : checks status
+' --- RELATIONSHIPS ---
+NutritionPlanPage ..> NutritionPlansController
+NutritionPlansController --> NutritionPlansService
+NutritionPlansService --> NutritionPlanRepository
+
+NutritionPlansController ..> NutritionPlanResponseDto
+NutritionPlansController ..> NutritionPlanHistoryResponseDto
+NutritionPlansService ..> NutritionPlanResponseDto
+NutritionPlansService ..> NutritionPlanHistoryResponseDto
+NutritionPlanResponseDto *-- NutritionMealDto
+NutritionPlanResponseDto *-- TrainerSummaryDto
+NutritionPlanHistoryResponseDto *-- NutritionPlanResponseDto
 
 @enduml

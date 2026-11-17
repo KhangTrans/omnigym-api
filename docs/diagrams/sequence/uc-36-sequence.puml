@@ -1,84 +1,69 @@
 @startuml uc_36_sequence
-skinparam handwritten false
-skinparam monochrome false
-skinparam shadowing false
-skinparam defaultFontName Arial
-skinparam defaultFontSize 12
-skinparam defaultFontColor #000000
+title UC-36: Notification for Expiring Package
 
-title Sequence Diagram - UC-36: Trigger Package Expiration Reminder Notification (Chuẩn V8.0)
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-actor "SystemScheduler\n(Cron Job / Admin)" as Actor
-participant "AdminOpsDashboard\n(Boundary)" as Boundary
-participant "NotificationsController\n(Controller)" as Controller
-participant "NotificationsService\n(Service)" as Service
-participant "PrismaService\n(Repository)" as Repo
-database "PostgreSQL\n(Database)" as DB
-participant "PushNotificationGateway\n(FCM/APNs)" as Gateway
+actor "Customer" as User
+participant "ClientNotificationsPage" as Boundary
+participant "NotificationsController" as Controller
+participant "NotificationsService" as Service
+participant ":NotificationRepository" as Repo
+database "Database" as DB
 
-activate Actor
+User -> Boundary : 1. Open notifications page
+activate User
+activate Boundary
 
-Actor -> Controller : 1. Trigger Scheduled Scan (or POST /api/notifications/cron/expiring-packages)
+Boundary -> Controller : 2. GET /api/notifications
 activate Controller
 
-Controller -> Service : 2. scanAndNotifyExpiringPackages()
+Controller -> Service : 3. scanAndNotifyExpiringPackages()
 activate Service
 
-Service -> Repo : 3. findMany(customer_packages, where: {status: 'ACTIVE'}, include: {customer, package, account})
+Service -> Repo : 4. findActiveCustomerPackagesWithAccounts()
 activate Repo
-
-Repo -> DB : 4. SELECT * FROM customer_packages WHERE status = 'ACTIVE'
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo : 5. Return active customer package records
+DB --> Repo : 6. Return Result
 deactivate DB
-
-Repo --> Service : 6. Return active packages list
+Repo --> Service : 7. Return active packages
 deactivate Repo
 
 loop For each active customer package
-    Service -> Service : 7. Calculate days remaining (deltaDays) & hours remaining (deltaHours)
+    Service -> Service : 8. Calculate remaining days & sessions
 
-    alt deltaDays in (14, 7, 3) or (deltaHours <= 24 and deltaHours > 0) or (remainingSessions <= 2 and remainingSessions > 0) [BR-060]
-        Service -> Repo : 8. findFirst(notifications, where: {acc_id = accountId, type = 'PAYMENT_SUCCESS', createdAt >= todayStart})
+    opt deltaDays in (14, 7, 3, 1) or remainingSessions <= 2
+        Service -> Repo : 9. findReminderSentToday(accountId, todayStart)
         activate Repo
-
-        Repo -> DB : 9. Check if expiration reminder already sent today
+        Repo -> DB : 10. Execute SELECT Query
         activate DB
-        DB --> Repo : 10. Return existing reminder count
+        DB --> Repo : 11. Return Result
         deactivate DB
-
-        Repo --> Service : 11. Return existing reminder entity or null
+        Repo --> Service : 12. Return existing reminder / Null
         deactivate Repo
 
-        alt No reminder sent today (Anti-spam check passed)
-            Service -> Repo : 12. create(notifications, data: {acc_id, title, content, type: 'PAYMENT_SUCCESS', linkUrl})
+        alt No Reminder Sent Today
+            Service -> Repo : 13. createExpirationNotification(notificationData)
             activate Repo
-
-            Repo -> DB : 13. INSERT INTO notifications (acc_id, title, content, type, link_url) VALUES (...)
+            Repo -> DB : 14. Execute INSERT Query
             activate DB
-            DB --> Repo : 14. Insert successful
+            DB --> Repo : 15. Return Result
             deactivate DB
-
-            Repo --> Service : 15. Return newly created notification
+            Repo --> Service : 16. Return created notification
             deactivate Repo
-
-            Service -> Gateway : 16. dispatchPushNotification(fcmToken, title, content) [BR-059 < 3s]
-            activate Gateway
-            Gateway --> Service : 17. 200 OK (Push delivered)
-            deactivate Gateway
-        else Reminder already sent today
-            Service -> Service : 18. Skip package to prevent spam
         end
-    else Package not in expiration threshold
-        Service -> Service : 19. Skip package
     end
 end
 
-Service --> Controller : 20. Return {scannedCount, notificationsSent, timestamp}
+Service --> Controller : 17. Return ScanResultResponseDto
 deactivate Service
-
-Controller --> Actor : 21. 200 OK ({scannedCount, notificationsSent, timestamp})
+Controller --> Boundary : 18. Return 200 OK
 deactivate Controller
-deactivate Actor
+Boundary --> User : 19. Display Expiration Reminder
+
+deactivate Boundary
+deactivate User
 
 @enduml
