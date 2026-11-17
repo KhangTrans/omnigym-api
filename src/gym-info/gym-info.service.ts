@@ -26,6 +26,7 @@ import { StaffTrainerReviewDetailResponseDto } from './dto/staff-trainer-review-
 
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { parseDateFilterRange } from '../common/utils/date.util';
+import { calculateWeightedTrainerRating, loadTrainerRatings } from '../common/utils/trainer-rating.util';
 
 @Injectable()
 export class GymInfoService {
@@ -87,6 +88,8 @@ export class GymInfoService {
       };
     }
 
+    const ratings = await loadTrainerRatings(this.prisma, trainers.map((trainer) => trainer.id));
+
     return {
       statusCode: 200,
       message: 'Gym information retrieved successfully.',
@@ -96,7 +99,7 @@ export class GymInfoService {
           id: t.id,
           name: t.fullName,
           role: t.specialization || null,
-          rating: t.ratingAvg ? String(t.ratingAvg) : null,
+          rating: String(ratings.get(t.id)!),
           exp:
             t.trainerTier === 'MASTER'
               ? 'Master Trainer (Trên 5 năm)'
@@ -790,29 +793,22 @@ export class GymInfoService {
       orderBy: { created_at: 'desc' },
     });
 
-    let review;
     if (existingReview) {
-      review = await this.prisma.gym_reviews.update({
-        where: { grev_id: existingReview.grev_id },
-        data: {
-          rating: dto.rating,
-          comment: dto.comment?.trim() || null,
-          cpkg_id: purchasedPackage.cpkg_id,
-          updated_at: new Date(),
-        },
-      });
-    } else {
-      review = await this.prisma.gym_reviews.create({
-        data: {
-          cus_id: customerId,
-          acc_id: customerId,
-          rating: dto.rating,
-          comment: dto.comment?.trim() || null,
-          cpkg_id: purchasedPackage.cpkg_id,
-          edit_count: 0,
-        },
-      });
+      throw new BadRequestException(
+        'Bạn đã đánh giá phòng gym. Vui lòng sử dụng chức năng chỉnh sửa đánh giá.',
+      );
     }
+
+    const review = await this.prisma.gym_reviews.create({
+      data: {
+        cus_id: customerId,
+        acc_id: customerId,
+        rating: dto.rating,
+        comment: dto.comment?.trim() || null,
+        cpkg_id: purchasedPackage.cpkg_id,
+        edit_count: 0,
+      },
+    });
 
     this.logger.log(
       `[UC-17] Hội viên ${customer.fullName} (${customer.customerCode}) đã gửi đánh giá phòng gym thành công - Rating: ${review.rating} sao`,
@@ -1060,7 +1056,7 @@ export class GymInfoService {
   /**
    * UC-52.4: View Trainer Reviews List (Staff, Manager, Admin)
    * BR-054: Giám sát nội dung đánh giá và phản hồi của học viên
-   * BR-056: Tính điểm chất lượng dạy của từng HLV theo trung bình cộng 12 tháng gần nhất
+   * BR-056: Tính điểm chất lượng dạy của từng HLV theo trung bình trọng số 12 tháng gần nhất
    */
   async getStaffTrainerReviews(
     query: StaffTrainerReviewQueryDto,
@@ -1123,11 +1119,7 @@ export class GymInfoService {
         (r) => new Date(r.createdAt) >= twelveMonthsAgo,
       );
 
-      let ratingAvg = 5.0;
-      if (twelveMonthsReviews.length > 0) {
-        const sum = twelveMonthsReviews.reduce((acc, curr) => acc + curr.rating, 0);
-        ratingAvg = Math.round((sum / twelveMonthsReviews.length) * 10) / 10;
-      }
+      const ratingAvg = calculateWeightedTrainerRating(twelveMonthsReviews);
 
       const unrepliedCount = reviewsOfTrainer.filter(
         (r) => !r.reply_comment || r.reply_comment.trim() === '',

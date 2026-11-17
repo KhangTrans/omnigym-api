@@ -95,6 +95,18 @@ describe('UC-17: Review Gym (GymInfoService)', () => {
     expect(result.data.rating).toBe(5);
   });
 
+  it('rejects creating an existing review instead of updating it and bypassing the edit limit', async () => {
+    prisma.customer.findUnique.mockResolvedValue({ id: mockCustomerId, accounts: { status: 'ACTIVE' } });
+    prisma.customer_packages.findFirst.mockResolvedValue({ cpkg_id: 'cpkg-001', status: 'ACTIVE' });
+    prisma.checkInLog.count.mockResolvedValue(1);
+    prisma.gym_reviews.findFirst.mockResolvedValue({ grev_id: 'existing', edit_count: 2 });
+
+    await expect(service.createGymReview({ rating: 4, comment: 'Good gym' }, mockCustomerId))
+      .rejects.toThrow('Vui lòng sử dụng chức năng chỉnh sửa đánh giá');
+    expect(prisma.gym_reviews.update).not.toHaveBeenCalled();
+    expect(prisma.gym_reviews.create).not.toHaveBeenCalled();
+  });
+
   it('[REVIEW_UC17_UTCID02] should throw NotFoundException when customer profile does not exist in database (EX-01)', async () => {
     prisma.customer.findUnique.mockResolvedValue(null);
 

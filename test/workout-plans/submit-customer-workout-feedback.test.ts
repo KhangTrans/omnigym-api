@@ -40,6 +40,7 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
         findUnique: jest.fn(),
         findFirst: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       customer: {
         findFirst: jest.fn(),
@@ -100,7 +101,41 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
     expect(result.message).toContain('Workout feedback submitted successfully');
     expect(result.data.customerFeedback.satisfactionScore).toBe(5);
     expect(result.data.customerFeedback.fatigueLevel).toBe(6);
-    expect(prisma.workoutSession.update).toHaveBeenCalledTimes(1);
+    expect(prisma.workoutSession.updateMany).toHaveBeenCalledWith({
+      where: { sess_id: mockSessionId, customer_feedback: null },
+      data: { customer_feedback: expect.any(String) },
+    });
+  });
+
+  it('allows only one concurrent submission and preserves the first feedback', async () => {
+    const session = {
+      sess_id: mockSessionId, cus_id: mockCustomerId,
+      status: session_status_enum.COMPLETED,
+      completed_at: new Date(), endTime: new Date(), customer_feedback: null,
+    };
+    // Both requests read the same pre-submission snapshot.
+    prisma.workoutSession.findFirst.mockImplementation(async () => ({ ...session }));
+    let storedFeedback: string | null = null;
+    prisma.workoutSession.updateMany.mockImplementation(async ({ where, data }) => {
+      expect(where).toEqual({ sess_id: mockSessionId, customer_feedback: null });
+      if (storedFeedback !== null) return { count: 0 };
+      storedFeedback = data.customer_feedback;
+      return { count: 1 };
+    });
+
+    const results = await Promise.allSettled([
+      service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, validDto),
+      service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, { ...validDto, satisfactionScore: 1 }),
+    ]);
+    const successes = results.filter((result) => result.status === 'fulfilled');
+    const failures = results.filter((result) => result.status === 'rejected');
+    expect(successes).toHaveLength(1);
+    expect(failures).toHaveLength(1);
+    expect((failures[0] as PromiseRejectedResult).reason).toBeInstanceOf(BadRequestException);
+    expect((failures[0] as PromiseRejectedResult).reason.message).toContain('already been submitted');
+    const winner = (successes[0] as PromiseFulfilledResult<any>).value;
+    expect(JSON.parse(storedFeedback!)).toEqual(winner.data.customerFeedback);
+    expect(prisma.workoutSession.updateMany).toHaveBeenCalledTimes(2);
   });
 
   it('[UC31_UTCID02] should throw BadRequestException if feedback has already been submitted for this session (No re-editing)', async () => {
@@ -211,7 +246,7 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
     );
 
     expect(result.statusCode).toBe(200);
-    expect(prisma.workoutSession.update).toHaveBeenCalled();
+    expect(prisma.workoutSession.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('[UC31_UTCID08] should return customer feedback details and isSubmitted: true', async () => {

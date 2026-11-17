@@ -203,7 +203,7 @@ describe('UC-40.3: Verify Completed Session (WorkoutPlansService)', () => {
     );
   });
 
-  it('[VERIFY_SESSION_TRN_UTC05] should throw BadRequestException when initiating verification before start time or after 48h limit (BR-111)', async () => {
+  it('[VERIFY_SESSION_TRN_UTC05] should throw BadRequestException when initiating verification before start time or after 24h limit (BR-111)', async () => {
     // Before start time
     prisma.workoutSession.findUnique.mockResolvedValueOnce({
       ...mockSession,
@@ -217,7 +217,7 @@ describe('UC-40.3: Verify Completed Session (WorkoutPlansService)', () => {
       ),
     );
 
-    // After 48 hours deadline
+    // After 24 hours deadline
     prisma.workoutSession.findUnique.mockResolvedValueOnce({
       ...mockSession,
       startTime: new Date(Date.now() - 55 * 60 * 60 * 1000),
@@ -227,7 +227,7 @@ describe('UC-40.3: Verify Completed Session (WorkoutPlansService)', () => {
       service.initiateSessionCompletion(mockSessionId, mockTrainerId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym management for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym management for manual audit.',
       ),
     );
   });

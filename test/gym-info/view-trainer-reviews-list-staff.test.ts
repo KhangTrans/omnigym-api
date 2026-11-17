@@ -193,6 +193,30 @@ describe('UC-52.4: View Trainer Reviews List (GymInfoService)', () => {
     expect(result.data.reviews[0].status).toBe('Replied');
   });
 
+  it('[STAFF_UC52.4_WEIGHTED] should apply BR-056 time weights to Staff trainer summaries', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
+    try {
+      prisma.account.findUnique.mockResolvedValue(mockStaffAccount);
+      prisma.trainer.findMany.mockResolvedValue([mockTrainers[0]]);
+      prisma.trainerReview.findMany
+        .mockResolvedValueOnce([
+          { trev_id: 'recent', trainerId: mockTrainerId, rating: 5, reply_comment: null, createdAt: new Date('2026-10-18T00:00:00.000Z') },
+          { trev_id: 'older', trainerId: mockTrainerId, rating: 3, reply_comment: null, createdAt: new Date('2026-05-01T00:00:00.000Z') },
+        ])
+        .mockResolvedValueOnce([]);
+      prisma.trainerReview.count.mockResolvedValue(0);
+      prisma.customer_packages.findMany.mockResolvedValue([]);
+      prisma.package.findMany.mockResolvedValue([]);
+
+      const result = await service.getStaffTrainerReviews({ page: 1, limit: 10 }, mockStaffAccountId);
+      const summary = result.data.summary.trainersSummary[0];
+      expect(summary.ratingAvg).toBe(4.3);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('[STAFF_UC52.4_UTCID02] should filter trainer reviews by trainerId, rating and replyStatus', async () => {
     prisma.account.findUnique.mockResolvedValue(mockStaffAccount);
     prisma.trainer.findMany.mockResolvedValue(mockTrainers);

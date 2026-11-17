@@ -97,6 +97,7 @@ describe('UC-06: View Trainer Profile (Public - Guest & Customer)', () => {
       },
       trainerReview: {
         count: jest.fn().mockResolvedValue(1),
+        findMany: jest.fn().mockResolvedValue([{ rating: 5, createdAt: new Date() }]),
       },
       package: {
         findMany: jest.fn().mockResolvedValue(mockPtPackages),
@@ -136,10 +137,38 @@ describe('UC-06: View Trainer Profile (Public - Guest & Customer)', () => {
     );
     expect(result.id).toBe('trainer-uuid-1');
     expect(result.fullName).toBe('Lê Hoàng Nam');
-    expect(result.ratingAvg).toBe(4.9); // Math.round(4.86 * 10) / 10 = 4.9
+    expect(result.ratingAvg).toBe(5.0); // Recomputed from rolling reviews, not stored ratingAvg.
     expect(result.certificates).toHaveLength(1);
     expect(result.reviews).toHaveLength(1);
     expect(result.packages).toHaveLength(1);
+  });
+
+  it('recalculates the rolling weighted rating at read time as review ages change', async () => {
+    jest.useFakeTimers();
+    try {
+      const reviews = [
+        { rating: 5, createdAt: new Date('2026-10-18T00:00:00.000Z') },
+        { rating: 3, createdAt: new Date('2026-05-01T00:00:00.000Z') },
+      ];
+      prisma.trainerReview.findMany.mockImplementation(async ({ where }) =>
+        reviews.filter((review) => review.createdAt >= where.createdAt.gte),
+      );
+      jest.setSystemTime(new Date('2026-11-17T00:00:00.000Z'));
+      const first = await service.getPublicTrainerDetail('trainer-uuid-1');
+      expect(first.ratingAvg).toBe(4.3);
+      expect(prisma.trainerReview.findMany).toHaveBeenLastCalledWith({
+        where: { trainerId: 'trainer-uuid-1', createdAt: { gte: new Date('2025-11-17T00:00:00.000Z') } },
+        select: { rating: true, createdAt: true },
+      });
+      jest.setSystemTime(new Date('2027-06-01T00:00:00.000Z'));
+      const later = await service.getPublicTrainerDetail('trainer-uuid-1');
+      expect(later.ratingAvg).toBe(5.0);
+      jest.setSystemTime(new Date('2027-11-01T00:00:00.000Z'));
+      const expired = await service.getPublicTrainerDetail('trainer-uuid-1');
+      expect(expired.ratingAvg).toBe(5.0); // Existing no-review fallback.
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   // UTCID02: Security Flow - BR-012 Masked phone number in public view

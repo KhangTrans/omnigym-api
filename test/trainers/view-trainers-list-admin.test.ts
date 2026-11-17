@@ -67,6 +67,7 @@ describe('UC-55.3: View Trainers List (Manager, Admin)', () => {
 
   beforeEach(async () => {
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       trainer: {
         findMany: jest.fn().mockResolvedValue(mockAdminTrainers),
         count: jest

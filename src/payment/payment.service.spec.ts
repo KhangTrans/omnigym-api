@@ -19,6 +19,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
   let service: PaymentService;
 
   const mockPrismaService = {
+    trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
     customer_packages: {
       updateMany: jest.fn(),
       findMany: jest.fn(),
