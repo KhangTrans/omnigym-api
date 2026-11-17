@@ -9,38 +9,60 @@ hide circle
 
 ' --- NEXT.JS CLIENT PAGES ---
 class GymInformationPage {
-    gymInfo: object
-    trainers: object[]
-    reviews: object[]
-    loading: boolean
-    fetchGymInfo(): Promise<void>
+    ﹢ gymInfo: GymInfoResponseDto
+    ﹢ loading: boolean
+    ﹢ fetchGymInfo(): Promise<void>
+    ﹢ renderHeroBanner(): JSX.Element
+    ﹢ renderTrainersSection(): JSX.Element
+    ﹢ renderReviewsSection(): JSX.Element
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    _gymInfoService: GymInfoService
-    getGymInfo(): Promise<GymInfoResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ getGymInfo(): Promise<GymInfoResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    _gymInfoRepository: GymInfoRepository
-    getGymInfo(): Promise<GymInfoResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    ﹢ getGymInfo(): Promise<GymInfoResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    _prisma: PrismaService
-    findFirstGymInfo(): Promise<any>
-    findActiveTrainers(): Promise<any>
-    findLatestGymReviews(): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findFirstGymInfo(): Promise<GymInformation | null>
+    ﹢ findActiveTrainers(): Promise<Trainer[]>
+    ﹢ findLatestGymReviews(): Promise<GymReview[]>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class GymInfoResponseDto <<DTO>> {
-    statusCode: number
-    message: string
-    data: object
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: GymInfoDataDto
+}
+
+class GymInfoDataDto <<DTO>> {
+    ﹢ id: string
+    ﹢ name: string
+    ﹢ slogan: string
+    ﹢ description: string
+    ﹢ logoUrl: string
+    ﹢ bannerUrl: string
+    ﹢ address: string
+    ﹢ mapEmbedUrl: string
+    ﹢ hotline: string
+    ﹢ phone: string
+    ﹢ email: string
+    ﹢ operatingHours: object
+    ﹢ amenities: object[]
+    ﹢ gallery: object[]
+    ﹢ workoutZones: object[]
+    ﹢ rules: object[]
+    ﹢ trainers: object[]
+    ﹢ reviews: object[]
 }
 
 ' --- RELATIONSHIPS ---
@@ -50,5 +72,6 @@ GymInfoService --> GymInfoRepository : queries data
 
 GymInfoController ..> GymInfoResponseDto : returns
 GymInfoService ..> GymInfoResponseDto : maps & returns
+GymInfoResponseDto *-- GymInfoDataDto : contains
 
 @enduml
