@@ -56,27 +56,24 @@ alt Email or Phone Already Exists
 else Contacts Unique
     Service -> Repo : 12. createManagerTransaction(accountData, managerData)
     activate Repo
-    Repo -> DB : 13. BEGIN TRANSACTION
+    Repo -> DB : 13. Execute transaction (create accounts and managers)
     activate DB
-    Repo -> DB : 14. INSERT INTO accounts
-    Repo -> DB : 15. INSERT INTO managers
-    Repo -> DB : 16. COMMIT TRANSACTION
-    DB --> Repo : 17. Return Success Result
+    DB --> Repo : 14. Return Result
     deactivate DB
-    Repo --> Service : 18. Return Created Manager Entity
+    Repo --> Service : 15. Return Created Manager Entity
     deactivate Repo
 
-    Service -> Mail : 19. sendManagerWelcomeEmail(email, generatedPassword)
+    Service -> Mail : 16. sendManagerWelcomeEmail(email, generatedPassword)
     activate Mail
-    Mail --> Service : 20. Email Sent Successfully
+    Mail --> Service : 17. Email Sent Successfully
     deactivate Mail
 
-    Service --> Controller : 21. Return ManagerResponseDto
+    Service --> Controller : 18. Return ManagerResponseDto
     deactivate Service
-    Controller --> Boundary : 22. Return 201 Created (ManagerResponseDto)
+    Controller --> Boundary : 19. Return 201 Created (ManagerResponseDto)
     deactivate Controller
 
-    Boundary --> User : 23. Display Success Notification & Close Modal
+    Boundary --> User : 20. Display Success Notification & Close Modal
     deactivate Boundary
     deactivate User
 end

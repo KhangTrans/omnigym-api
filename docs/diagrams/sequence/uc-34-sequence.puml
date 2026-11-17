@@ -10,14 +10,14 @@ participant "ClientBodyTrackerPage" as Boundary
 participant "CustomersController" as Controller
 participant "TrainingProgressQueryDto" as DTO
 participant "CustomersService" as Service
-participant ":PrismaService" as Repo
+participant ":CustomerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Access "Body Metrics & Progress" page (/body-metrics)
+User -> Boundary : 1. Access progress page (/body-metrics)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/customers/me/training-progress?timeRange=3months
+Boundary -> Controller : 2. GET /api/customers/me/training-progress (query)
 activate Controller
 
 Controller -> DTO : 3. new TrainingProgressQueryDto(timeRange)
@@ -29,47 +29,55 @@ Controller -> DTO : 5. validate()
 activate DTO
 alt Validation Failed
     DTO --> Controller : 5.1. Throw BadRequestException (400)
-    Controller --> Boundary : 5.2. Return Error Response (400)
-    Boundary --> User : 5.3. Show Validation Error Message
+    Controller --> Boundary : 5.2. Return 400 Bad Request
+    Boundary --> User : 5.3. Show Error Message
 end
 DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 7. getMyTrainingProgress(userId, queryDto)
+Controller -> Service : 7. getMyTrainingProgress(userId, dto)
 activate Service
 
-Service -> Repo : 8. findCustomerAndActivePackage(userId)
+Service -> Repo : 8. findCustomerById(userId)
 activate Repo
-Repo -> DB : 9. Execute SELECT customer, customer_packages
+Repo -> DB : 9. Execute SELECT Query
 activate DB
 DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 11. Return customer & package records
+Repo --> Service : 11. Return customer / Null
 deactivate Repo
 
 alt Customer Not Found
     Service --> Controller : 11.1. Throw NotFoundException (404)
-    Controller --> Boundary : 11.2. Return Error Response (404)
-    Boundary --> User : 11.3. Show Customer Not Found Error
+    Controller --> Boundary : 11.2. Return 404 Not Found
+    Boundary --> User : 11.3. Show Not Found Alert
 end
 
 Service -> Repo : 12. findCompletedWorkoutSessions(customerId, timeRange)
 activate Repo
-Repo -> DB : 13. Execute SELECT workoutSession JOIN workout_logs JOIN exercises
+Repo -> DB : 13. Execute SELECT Query
 activate DB
 DB --> Repo : 14. Return Result
 deactivate DB
-Repo --> Service : 15. Return completed sessions and logged sets
+Repo --> Service : 15. Return sessions & logs
 deactivate Repo
 
-Service -> Service : 16. Calculate Cumulative Volume & Caloric Burn (BR-037)
-Service -> Service : 17. Compute Weekly Frequency & Muscle Distribution
+Service -> Repo : 16. findBodyMetricsHistory(customerId)
+activate Repo
+Repo -> DB : 17. Execute SELECT Query
+activate DB
+DB --> Repo : 18. Return Result
+deactivate DB
+Repo --> Service : 19. Return metrics history
+deactivate Repo
 
-Service --> Controller : 18. Return TrainingProgressResponseDto (200)
+Service -> Service : 20. Calculate volume (BR-037) & 1RM milestones (BR-039)
+
+Service --> Controller : 21. Return TrainingProgressResponseDto
 deactivate Service
-Controller --> Boundary : 19. Return HTTP 200 OK (Progress Data)
+Controller --> Boundary : 22. Return 200 OK
 deactivate Controller
-Boundary --> User : 20. Render KPI Cards, Progressive Overload & Muscle Distribution Charts
+Boundary --> User : 23. Render KPI tiles & charts
 deactivate Boundary
 deactivate User
 

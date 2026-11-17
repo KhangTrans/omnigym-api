@@ -1,105 +1,72 @@
 @startuml uc_48_6_sequence
-title UC-48.6: Conduct Plan Milestone Review
+title UC-48.6: Conduct Milestone Review
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Trainer" as User
-participant "TrainerMilestones" as Boundary
-participant "WorkoutPlansController" as Controller
+participant "ConductMilestoneReviewModal" as Boundary
+participant "TrainersController" as Controller
 participant "ConductPlanMilestoneReviewDto" as DTO
-participant "WorkoutPlansService" as Service
-participant ":PrismaService" as Repo
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Open "Milestone Review" for workout plan
+User -> Boundary : 1. Submit review (title, notes, goals)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. GET /api/workout-plans/:id/milestones
+Boundary -> Controller : 2. POST /api/trainers/me/customers/:id/milestones (dto)
 activate Controller
 
-Controller -> Service : 3. getPlanMilestoneOverview(trainerId, planId)
-activate Service
-
-Service -> Repo : 4. findWorkoutPlanWithCustomerAndMetrics(planId)
-activate Repo
-Repo -> DB : 5. Execute SELECT workout_plans JOIN customers JOIN body_metrics
-activate DB
-DB --> Repo : 6. Return Plan, Customer & InBody records
-deactivate DB
-Repo --> Service : 7. Return plan & metrics data
-deactivate Repo
-
-alt Plan Not Found
-    Service --> Controller : 7.1. Throw NotFoundException (404)
-    Controller --> Boundary : 7.2. Return Error Response (404)
-    Boundary --> User : 7.3. Show Plan Not Found Error
-else Unauthorized Trainer
-    Service --> Controller : 7.4. Throw ForbiddenException (403)
-    Controller --> Boundary : 7.5. Return Error Response (403)
-    Boundary --> User : 7.6. Show Access Denied Notification
-end
-
-Service -> Repo : 8. findPlanSessionsAndLogs(planId, customerId)
-activate Repo
-Repo -> DB : 9. Execute SELECT workout_sessions JOIN workout_logs
-activate DB
-DB --> Repo : 10. Return Completed Sessions & Logs
-deactivate DB
-Repo --> Service : 11. Return session records
-deactivate Repo
-
-Service -> Service : 12. Compute InBody Deltas, Attendance Rate & Suggested Score
-Service -> Repo : 13. findPastMilestoneReviews(planId)
-activate Repo
-Repo -> DB : 14. Execute SELECT plan_milestone_reviews
-activate DB
-DB --> Repo : 15. Return past reviews
-deactivate DB
-Repo --> Service : 16. Return review records
-deactivate Repo
-
-Service --> Controller : 17. Return PlanMilestoneOverviewResponseDto (200)
-Controller --> Boundary : 18. Return HTTP 200 OK (Milestone Overview)
-Boundary --> User : 19. Display Baseline vs Current InBody, Score Slider, Badge Selection Form
-
-User -> Boundary : 20. Submit Milestone Review Form (Title, Score, Notes, Badges)
-Boundary -> Controller : 21. POST /api/workout-plans/:id/milestones (Body: ConductPlanMilestoneReviewDto)
-
-Controller -> DTO : 22. new ConductPlanMilestoneReviewDto(body)
+Controller -> DTO : 3. new ConductPlanMilestoneReviewDto(data)
 activate DTO
-DTO --> Controller : 23. Return DTO instance
+DTO --> Controller : 4. Return DTO instance
 deactivate DTO
 
-Controller -> DTO : 24. validate()
+Controller -> DTO : 5. validate()
 activate DTO
 alt Validation Failed
-    DTO --> Controller : 24.1. Throw BadRequestException (400)
-    Controller --> Boundary : 24.2. Return Error Response (400)
-    Boundary --> User : 24.3. Show Validation Error Message
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return 400 Bad Request
+    Boundary --> User : 5.3. Show Error Message
 end
-DTO --> Controller : 25. Validation passed
+DTO --> Controller : 6. Validation passed
 deactivate DTO
 
-Controller -> Service : 26. conductPlanMilestoneReview(trainerId, planId, dto)
+Controller -> Service : 7. conductCustomerMilestoneReview(userId, customerId, dto)
+activate Service
 
-Service -> Service : 27. Build Milestone Badges
-Service -> Repo : 28. createPlanMilestoneReview(data)
+Service -> Repo : 8. findCustomerById(customerId)
 activate Repo
-Repo -> DB : 29. Execute INSERT INTO plan_milestone_reviews
+Repo -> DB : 9. Execute SELECT Query
 activate DB
-DB --> Repo : 30. Return Created Review Record
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 31. Return review entity
+Repo --> Service : 11. Return customer record / Null
 deactivate Repo
 
-Service --> Controller : 32. Return Review Result (201)
+alt Customer Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return 404 Not Found
+    Boundary --> User : 11.3. Show Not Found Alert
+end
+
+Service -> Repo : 12. createMilestoneReview(reviewData)
+activate Repo
+Repo -> DB : 13. Execute INSERT Query
+activate DB
+DB --> Repo : 14. Return Result
+deactivate DB
+Repo --> Service : 15. Return review entity
+deactivate Repo
+
+Service --> Controller : 16. Return Review DTO
 deactivate Service
-Controller --> Boundary : 33. Return HTTP 201 Created (Review & Badges Data)
+Controller --> Boundary : 17. Return 201 Created
 deactivate Controller
-Boundary --> User : 34. Show Success Notification & Render Updated Milestone Timeline
+Boundary --> User : 18. Show Success Message & Close Modal
 deactivate Boundary
 deactivate User
 

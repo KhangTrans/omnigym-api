@@ -1,114 +1,80 @@
-@startuml uc-48.7-sequence
-skinparam defaultFontName Arial
-skinparam defaultFontSize 12
-skinparam shadowing false
-skinparam roundcorner 8
-skinparam participantPadding 15
-skinparam boxPadding 10
-skinparam defaultFontColor #000000
-skinparam arrowColor #000000
+@startuml uc_48_7_sequence
+title UC-48.7: Edit Milestone Review
 
-skinparam sequence {
-    LifeLineBorderColor #000000
-    LifeLineBackgroundColor #FFFFFF
-    ParticipantBorderColor #000000
-    ParticipantBackgroundColor #FFFFFF
-    ParticipantFontColor #000000
-    ActorBorderColor #000000
-    ActorBackgroundColor #FFFFFF
-    ActorFontColor #000000
-    GroupBorderColor #000000
-    GroupFontColor #000000
-}
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-autonumber "<b>#</b>"
+actor "Trainer" as User
+participant "ConductMilestoneReviewModal" as Boundary
+participant "TrainersController" as Controller
+participant "UpdatePlanMilestoneReviewDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainerRepository" as Repo
+database "Database" as DB
 
-actor "Trainer" as Trainer
-participant "TrainerCustomerDetail\n(Boundary)" as View
-participant "TrainersController\n(Controller)" as Controller
-participant "UpdatePlanMilestoneReviewDto\n(DTO)" as Dto
-participant "TrainersService\n(Service)" as Service
-participant "PrismaService\n(Repository)" as Repo
-database "PostgreSQL\n(Database)" as DB
+User -> Boundary : 1. Submit updated review (title, notes, goals)
+activate User
+activate Boundary
 
-activate Trainer
-Trainer -> View: Click "Edit" on milestone review item
-activate View
-
-View -> View: Set editingReviewId and populate form data (title, notes, goals)
-Trainer -> View: Modify milestone review details and click "Update Review"
-
-View -> Controller: PUT /api/trainers/me/customers/:customerId/milestones/:reviewId\n(payload: milestoneTitle, trainerNotes, nextPhaseGoals)
+Boundary -> Controller : 2. PUT /api/trainers/me/customers/:id/milestones/:reviewId (dto)
 activate Controller
 
-Controller -> Dto: Validate update request data
-activate Dto
-Dto --> Controller: Validation passed
-deactivate Dto
+Controller -> DTO : 3. new UpdatePlanMilestoneReviewDto(data)
+activate DTO
+DTO --> Controller : 4. Return DTO instance
+deactivate DTO
 
-Controller -> Service: updateCustomerMilestoneReview(trainerAccountId, customerId, reviewId, dto)
+Controller -> DTO : 5. validate()
+activate DTO
+alt Validation Failed
+    DTO --> Controller : 5.1. Throw BadRequestException (400)
+    Controller --> Boundary : 5.2. Return 400 Bad Request
+    Boundary --> User : 5.3. Show Error Message
+end
+DTO --> Controller : 6. Validation passed
+deactivate DTO
+
+Controller -> Service : 7. updateCustomerMilestoneReview(userId, customerId, reviewId, dto)
 activate Service
 
-Service -> Repo: trainer.findUnique({ where: { id: trainerAccountId } })
+Service -> Repo : 8. findMilestoneReviewById(reviewId)
 activate Repo
-Repo -> DB: SELECT * FROM trainers WHERE trn_id = trainerAccountId
+Repo -> DB : 9. Execute SELECT Query
 activate DB
-DB --> Repo: Return trainer record
+DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service: Trainer entity
+Repo --> Service : 11. Return review entity / Null
 deactivate Repo
 
-alt Trainer profile not found
-    Service --> Controller: Throw NotFoundException("Trainer profile not found.")
-    Controller --> View: HTTP 404 Not Found
-    View --> Trainer: Display "Trainer profile not found" error toast
-else Trainer found
-    Service -> Repo: planMilestoneReview.findUnique({ where: { id: reviewId }, include: customer, workoutPlan })
-    activate Repo
-    Repo -> DB: SELECT * FROM plan_milestone_reviews WHERE review_id = reviewId
-    activate DB
-    DB --> Repo: Return milestone review record
-    deactivate DB
-    Repo --> Service: Milestone review entity
-    deactivate Repo
-
-    alt Review not found
-        Service --> Controller: Throw NotFoundException("Milestone review not found.")
-        Controller --> View: HTTP 404 Not Found
-        View --> Trainer: Display "Milestone review not found" toast
-    else Review not belonging to specified customer
-        Service --> Controller: Throw BadRequestException("Milestone review does not belong to customer.")
-        Controller --> View: HTTP 400 Bad Request
-        View --> Trainer: Display "Invalid customer target" toast
-    else Review not conducted by this trainer
-        Service --> Controller: Throw ForbiddenException("Permission denied to edit other trainer's review.")
-        Controller --> View: HTTP 403 Forbidden
-        View --> Trainer: Display "Permission denied" toast
-    else Review created more than 24 hours ago
-        Service --> Controller: Throw BadRequestException("Milestone review can only be edited within 24 hours.")
-        Controller --> View: HTTP 400 Bad Request
-        View --> Trainer: Display "24-hour edit window expired" toast
-    else Authorization and validation passed
-        Service -> Repo: planMilestoneReview.update({ where: { id: reviewId }, data: { milestoneTitle, trainerNotes, nextPhaseGoals, updatedAt } })
-        activate Repo
-        Repo -> DB: UPDATE plan_milestone_reviews SET milestone_title = ..., trainer_notes = ..., next_phase_goals = ..., updated_at = NOW() WHERE review_id = reviewId
-        activate DB
-        DB --> Repo: Return updated milestone review
-        deactivate DB
-        Repo --> Service: Updated review record
-        deactivate Repo
-
-        Service --> Controller: Return { statusCode: 200, message: "Plan milestone review updated successfully.", data: updatedReview }
-        deactivate Service
-
-        Controller --> View: HTTP 200 OK (JSON response)
-        deactivate Controller
-
-        View -> View: Reset edit mode, refresh SWR data cache (mutate)
-        View --> Trainer: Display "Milestone review updated successfully!" toast notification
-        deactivate View
-    end
+alt Review Not Found
+    Service --> Controller : 11.1. Throw NotFoundException (404)
+    Controller --> Boundary : 11.2. Return 404 Not Found
+    Boundary --> User : 11.3. Show Not Found Alert
 end
 
-deactivate Trainer
+Service -> Service : 12. Verify 24h edit policy window (BR-051)
+alt Window Expired (> 24h)
+    Service --> Controller : 12.1. Throw ForbiddenException (403)
+    Controller --> Boundary : 12.2. Return 403 Forbidden
+    Boundary --> User : 12.3. Show Expired Alert
+end
+
+Service -> Repo : 13. updateMilestoneReview(reviewId, updateData)
+activate Repo
+Repo -> DB : 14. Execute UPDATE Query
+activate DB
+DB --> Repo : 15. Return Result
+deactivate DB
+Repo --> Service : 16. Return updated entity
+deactivate Repo
+
+Service --> Controller : 17. Return Updated Review DTO
+deactivate Service
+Controller --> Boundary : 18. Return 200 OK
+deactivate Controller
+Boundary --> User : 19. Show Success Message & Close Modal
+deactivate Boundary
+deactivate User
+
 @enduml

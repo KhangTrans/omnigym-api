@@ -70,22 +70,19 @@ else Manager Exists
     else Contacts Unique
         Service -> Repo : 16. updateManagerTransaction(id, updateData)
         activate Repo
-        Repo -> DB : 17. BEGIN TRANSACTION
+        Repo -> DB : 17. Execute transaction (update accounts and managers)
         activate DB
-        Repo -> DB : 18. UPDATE accounts
-        Repo -> DB : 19. UPDATE managers
-        Repo -> DB : 20. COMMIT TRANSACTION
-        DB --> Repo : 21. Return Success Result
+        DB --> Repo : 18. Return Result
         deactivate DB
-        Repo --> Service : 22. Return Updated Manager Entity
+        Repo --> Service : 19. Return Updated Manager Entity
         deactivate Repo
 
-        Service --> Controller : 23. Return ManagerResponseDto
+        Service --> Controller : 20. Return ManagerResponseDto
         deactivate Service
-        Controller --> Boundary : 24. Return 200 OK (ManagerResponseDto)
+        Controller --> Boundary : 21. Return 200 OK (ManagerResponseDto)
         deactivate Controller
 
-        Boundary --> User : 25. Display Success Notification & Close Modal
+        Boundary --> User : 22. Display Success Notification & Close Modal
         deactivate Boundary
         deactivate User
     end

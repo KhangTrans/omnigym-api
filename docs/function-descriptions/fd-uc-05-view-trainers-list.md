@@ -23,7 +23,7 @@
     - Số năm kinh nghiệm, họ tên và chuyên môn thế mạnh in đậm nổi bật.
     - Danh sách các chứng chỉ chuyên môn đã kiểm duyệt (NASM, ACE, CSCS, ISSA, Yoga Alliance...).
     - Nút *"Xem hồ sơ"* kích hoạt Drawer trượt từ bên phải hiển thị chi tiết tiểu sử, triết lý rèn luyện và danh sách chứng chỉ đầy đủ.
-    - Các nút tương tác nhanh: *"Nhắn tin tư vấn"* (`/tin-nhan?coach=[id]`) và *"Đặt lịch tập ngay"* (`/luyen-tap?trainerId=[id]`).
+    - Các nút tương tác nhanh: *"Nhắn tin tư vấn"* (`/tin-nhan?coach=[id]`) và *"Đặt lịch tập ngay"* (`/workout?trainerId=[id]`).
   - Xử lý các tình huống ngoại lệ: Không tìm thấy kết quả hiển thị Empty State kèm nút đặt lại bộ lọc (EX-01); Lỗi kết nối mạng hiển thị cảnh báo và nút thử lại (EX-02).
 
 ---

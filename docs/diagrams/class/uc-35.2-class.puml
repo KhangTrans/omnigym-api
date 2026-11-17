@@ -1,76 +1,70 @@
 @startuml uc_35_2_class
-skinparam classAttributeIconSize 0
-skinparam linetype ortho
-skinparam packageStyle rectangle
-skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-skinparam defaultFontColor #000000
+title UC-35.2: View Notification Detail - Class Diagram
+
 hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
 
-' --- BOUNDARY / UI VIEW ---
+' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
 class NotificationDetailModal <<Boundary>> {
-    −open: boolean
-    −notification: NotificationDetailItem
-    ﹢onOpenChange(open: boolean): void
-    ﹢handleNavigate(linkUrl: string): void
-    ﹢handleDelete(): Promise<void>
+    − open: boolean
+    − notification: NotificationItemDto | null
+    − deleting: boolean
+    ﹢ onOpenChange(open: boolean): void
+    ﹢ handleNavigate(linkUrl: string): void
+    ﹢ handleDelete(): Promise<void>
 }
 
-' --- CONTROLLER ---
+' --- 2. CONTROLLER LAYER (NESTJS) ---
 class NotificationsController <<Controller>> {
-    −notificationsService: NotificationsService
-    ﹢getNotificationDetail(userId: string, id: string): Promise<NotificationItemDto>
-    ﹢markAsRead(userId: string, id: string): Promise<object>
+    − _notificationsService: NotificationsService
+    ﹢ getNotificationDetail(userId: string, id: string): Promise<NotificationDetailResponseDto>
 }
 
-' --- SERVICE ---
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
 class NotificationsService <<Service>> {
-    −prisma: PrismaService
-    −logger: Logger
-    ﹢getNotificationDetail(userId: string, id: string): Promise<NotificationItemDto>
-    ﹢markAsRead(userId: string, id: string): Promise<object>
-    −formatTimeAgo(date: Date): string
+    − _notificationRepository: NotificationRepository
+    − _logger: Logger
+    ﹢ getNotificationDetail(userId: string, id: string): Promise<NotificationDetailResponseDto>
+    − formatTimeAgo(date: Date): string
 }
 
-' --- REPOSITORY ---
-class PrismaService <<Repository>> {
-    ﹢notification: NotificationDelegate
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class NotificationRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findNotificationByIdAndAccount(id: string, userId: string): Promise<any>
+    ﹢ markNotificationAsRead(id: string, readAt: Date): Promise<any>
 }
 
-' --- DTOs ---
+' --- 5. DTO & MODEL LAYER ---
+class NotificationDetailResponseDto <<DTO>> {
+    ﹢ statusCode: number = 200
+    ﹢ message: string
+    ﹢ data: NotificationItemDto
+}
+
 class NotificationItemDto <<DTO>> {
-    ﹢id: string
-    ﹢title: string
-    ﹢content: string
-    ﹢type: string
-    ﹢linkUrl?: string
-    ﹢isRead: boolean
-    ﹢readAt?: Date
-    ﹢createdAt: Date
-    ﹢timeAgo: string
-}
-
-' --- ENTITIES ---
-class Notification <<Model>> {
-    ﹢id: string
-    ﹢accountId: string
-    ﹢title: string
-    ﹢content: string
-    ﹢type: string
-    ﹢linkUrl?: string
-    ﹢isRead: boolean
-    ﹢readAt?: Date
-    ﹢createdAt: Date
+    ﹢ id: string
+    ﹢ title: string
+    ﹢ content: string
+    ﹢ type: string
+    ﹢ linkUrl?: string
+    ﹢ isRead: boolean
+    ﹢ readAt?: string
+    ﹢ createdAt: string
+    ﹢ timeAgo: string
 }
 
 ' --- RELATIONSHIPS ---
-NotificationDetailModal ..> NotificationsController : invokes API
-NotificationsController --> NotificationsService : delegates
-NotificationsService --> PrismaService : queries
+NotificationDetailModal ..> NotificationsController
+NotificationsController --> NotificationsService
+NotificationsService --> NotificationRepository
 
-NotificationsController ..> NotificationItemDto
-NotificationsService ..> NotificationItemDto
-PrismaService ..> Notification : manages
+NotificationsController ..> NotificationDetailResponseDto
+NotificationsService ..> NotificationDetailResponseDto
+NotificationDetailResponseDto *-- NotificationItemDto
 
 @enduml

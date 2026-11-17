@@ -1,68 +1,50 @@
 @startuml uc_62_sequence
-title UC-62: View Post-Session Trainer Feedback
+title UC-62: View Completed Session Feedback
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
-actor "Customer" as Customer
-boundary "CustomerWorkoutPage
-(Boundary)" as View
-control "WorkoutPlansController" as Controller
-entity "SessionFeedbackResponseDto" as ResDTO
-control "WorkoutPlansService" as Service
-database "PrismaService
-(Repository)" as Repo
+actor "Customer" as User
+participant "CustomerSessionFeedbackModal" as Boundary
+participant "WorkoutPlansController" as Controller
+participant "WorkoutPlansService" as Service
+participant ":WorkoutPlanRepository" as Repo
 database "Database" as DB
 
-== Phase 1: Retrieve Workout Session & Feedback ==
+User -> Boundary : 1. Click completed session card
+activate User
+activate Boundary
 
-Customer -> View: 1. Click on completed session card
-activate View
-
-View -> Controller: 1.1. GET /api/workout-plans/sessions/:sessionId/feedback
+Boundary -> Controller : 2. GET /api/workout-plans/sessions/:sessionId/feedback
 activate Controller
 
-Controller -> Service: 1.2. getSessionFeedback(sessionId, customerId, "CUSTOMER")
+Controller -> Service : 3. getSessionFeedback(sessionId, userId, "CUSTOMER")
 activate Service
 
-Service -> Repo: 1.3. workoutSession.findUnique(sessionId, include relations)
+Service -> Repo : 4. findSessionWithFeedbackAndTrainer(sessionId)
 activate Repo
-
-Repo -> DB: 1.4. Execute SELECT query
+Repo -> DB : 5. Execute SELECT Query
 activate DB
-DB --> Repo: 1.5. Return Result
+DB --> Repo : 6. Return Result
 deactivate DB
-
-Repo --> Service: 1.6. Return WorkoutSession Entity
+Repo --> Service : 7. Return session entity / Null
 deactivate Repo
 
 alt Session Not Found
-    Service --> Controller: 1.7. Throw NotFoundException (404)
-    Controller --> View: 1.8. HTTP 404 Not Found
-    View --> Customer: 1.9. Display Session Not Found Error
-else Session Belongs to Another Member
-    Service --> Controller: 1.10. Throw ForbiddenException (403)
-    Controller --> View: 1.11. HTTP 403 Forbidden
-    View --> Customer: 1.12. Display Unauthorized Access Error
-else Authorized Member Access
-    Service -> Service: 1.13. Parse feedback JSON from trainer_feedback if available
-    Service -> ResDTO: 1.14. Instantiate response
-    activate ResDTO
-    ResDTO --> Service: 1.15. Return SessionFeedbackResponseDto
-    deactivate ResDTO
-    Service --> Controller: 1.16. Return SessionFeedbackResponseDto
-    Controller --> View: 1.17. HTTP 200 OK (Session & Feedback Data)
-    deactivate Controller
-
-    alt Feedback Available (BR-112 Evaluated)
-        View --> Customer: 1.18. Render CustomerSessionFeedbackModal
-(4 Emerald Progress Bars + Feedback Sections)
-    else Feedback Not Yet Submitted (Pending)
-        View --> Customer: 1.19. Render "Awaiting Trainer Evaluation" notice
-    end
-    deactivate View
+    Service --> Controller : 7.1. Throw NotFoundException (404)
+    Controller --> Boundary : 7.2. Return 404 Not Found
+    Boundary --> User : 7.3. Show Not Found Alert
 end
+
+Service -> Service : 8. Format feedback metrics
+
+Service --> Controller : 9. Return Feedback DTO
 deactivate Service
+Controller --> Boundary : 10. Return 200 OK
+deactivate Controller
+Boundary --> User : 11. Render feedback modal
+deactivate Boundary
+deactivate User
 
 @enduml

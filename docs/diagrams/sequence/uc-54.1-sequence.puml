@@ -66,27 +66,24 @@ else Age Valid
     else Contacts Unique
         Service -> Repo : 13. createStaffTransaction(accountData, staffData)
         activate Repo
-        Repo -> DB : 14. BEGIN TRANSACTION
+        Repo -> DB : 14. Execute transaction (create accounts and staff)
         activate DB
-        Repo -> DB : 15. INSERT INTO accounts
-        Repo -> DB : 16. INSERT INTO staff
-        Repo -> DB : 17. COMMIT TRANSACTION
-        DB --> Repo : 18. Return Success Result
+        DB --> Repo : 15. Return Result
         deactivate DB
-        Repo --> Service : 19. Return Created Staff Entity
+        Repo --> Service : 16. Return Created Staff Entity
         deactivate Repo
 
-        Service -> Mail : 20. sendStaffWelcomeEmail(email, generatedPassword)
+        Service -> Mail : 17. sendStaffWelcomeEmail(email, generatedPassword)
         activate Mail
-        Mail --> Service : 21. Email Sent Successfully
+        Mail --> Service : 18. Email Sent Successfully
         deactivate Mail
 
-        Service --> Controller : 22. Return StaffResponseDto
+        Service --> Controller : 19. Return StaffResponseDto
         deactivate Service
-        Controller --> Boundary : 23. Return 201 Created (StaffResponseDto)
+        Controller --> Boundary : 20. Return 201 Created (StaffResponseDto)
         deactivate Controller
 
-        Boundary --> User : 24. Display Success Message & Close Modal
+        Boundary --> User : 21. Display Success Message & Close Modal
         deactivate Boundary
         deactivate User
     end
