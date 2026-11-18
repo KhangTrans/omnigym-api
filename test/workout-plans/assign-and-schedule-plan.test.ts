@@ -21,6 +21,8 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      refundRequest: { findFirst: jest.fn().mockResolvedValue(null) },
       workoutPlan: {
         findUnique: jest.fn(),
         findMany: jest.fn().mockResolvedValue([{

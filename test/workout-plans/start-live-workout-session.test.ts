@@ -94,6 +94,8 @@ describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      refundRequest: { findFirst: jest.fn().mockResolvedValue(null) },
       trainer: {
         findUnique: jest.fn().mockResolvedValue(mockTrainer),
         findFirst: jest.fn().mockResolvedValue(mockTrainer),

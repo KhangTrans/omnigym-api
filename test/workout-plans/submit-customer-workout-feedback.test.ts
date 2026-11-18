@@ -7,6 +7,7 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
+  ValidationPipe,
 } from '@nestjs/common';
 import { session_status_enum } from '@prisma/client';
 import { Role } from '../../src/auth/enums/role.enum';
@@ -219,6 +220,41 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
     await expect(
       service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, validDto),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it.each([
+    [48 * 3600000 - 1, true],
+    [48 * 3600000, true],
+    [48 * 3600000 + 1, false],
+  ])('enforces the feedback deadline at %i milliseconds after completion', async (age, allowed) => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-18T12:00:00Z'));
+    try {
+      prisma.workoutSession.findFirst.mockResolvedValue({
+        sess_id: mockSessionId, cus_id: mockCustomerId, status: session_status_enum.COMPLETED,
+        completed_at: new Date(Date.now() - age), endTime: new Date(Date.now() - age), customer_feedback: null,
+      });
+      const action = service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, validDto);
+      if (allowed) await expect(action).resolves.toHaveProperty('statusCode', 200);
+      else await expect(action).rejects.toThrow('Feedback window has expired');
+      expect(prisma.workoutSession.updateMany).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    } finally { jest.useRealTimers(); }
+  });
+
+  it.each([
+    ['satisfactionScore', 1, 5], ['fatigueLevel', 1, 10],
+    ['sorenessLevel', 1, 10], ['completionRate', 1, 10],
+  ])('validates %s minimum, maximum and invalid values', async (field, min, max) => {
+    const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+    const validate = (value: number) => pipe.transform({ ...validDto, [field]: value }, { type: 'body', metatype: SubmitCustomerWorkoutFeedbackDto });
+    for (const value of [min, max]) await expect(validate(value)).resolves.toBeDefined();
+    for (const value of [min - 1, max + 1, 1.5]) await expect(validate(value)).rejects.toThrow(BadRequestException);
+  });
+
+  it('validates physical notes length at the 1000 character boundary', async () => {
+    const pipe = new ValidationPipe({ transform: true });
+    const validate = (physicalNotes: string) => pipe.transform({ ...validDto, physicalNotes }, { type: 'body', metatype: SubmitCustomerWorkoutFeedbackDto });
+    await expect(validate('x'.repeat(1000))).resolves.toBeDefined();
+    await expect(validate('x'.repeat(1001))).rejects.toThrow(BadRequestException);
   });
 
   it('[UC31_UTCID07] should resolve customer ownership correctly through accounts relation in OR filter', async () => {
