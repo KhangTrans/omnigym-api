@@ -43,6 +43,7 @@ describe('UC-32: Verify & Finish Session (WorkoutPlansService)', () => {
     status: session_status_enum.SCHEDULED,
     trainer_feedback: 'Học viên hoàn thành đủ các bài tập ngực và tay sau với kỹ thuật tốt.',
     customer_packages: {
+      refund_requests: [],
       cpkg_id: mockPackageId,
       remaining_sessions: 10,
       total_sessions: 24,

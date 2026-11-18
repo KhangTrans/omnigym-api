@@ -48,6 +48,7 @@ describe('UC-40.3: Verify Completed Session (WorkoutPlansService)', () => {
     status: session_status_enum.SCHEDULED,
     trainer_feedback: 'Học viên tập rất nỗ lực, kỹ thuật squat và bench press chuẩn form.',
     customer_packages: {
+      refund_requests: [],
       cpkg_id: mockPackageId,
       remaining_sessions: 8,
       status: 'ACTIVE',

@@ -18,7 +18,7 @@ import {
   ReviewRefundAction,
   ReviewRefundRequestDto,
 } from '../../src/payment/dto/review-refund-request.dto';
-import { RefundStatus, package_type_enum, customer_package_status_enum, payment_status_enum } from '@prisma/client';
+import { Prisma, RefundStatus, package_type_enum, customer_package_status_enum, payment_status_enum } from '@prisma/client';
 import { Role } from '../../src/auth/enums/role.enum';
 
 
@@ -54,10 +54,12 @@ describe('Refund & Refund Approval Management', () => {
     packages: { type: package_type_enum.PT, name: 'PT 20 Buổi' },
     payment_transactions: [{
       pay_id: 'pay-refund-001',
+      amount: new Prisma.Decimal(5_000_000),
       status: payment_status_enum.PAID,
       payment_time: paymentTime,
     }],
     refund_requests: [],
+    workout_sessions: [],
     ...overrides,
   });
 
@@ -109,6 +111,8 @@ describe('Refund & Refund Approval Management', () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      workoutSession: { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customer: { findUnique: jest.fn().mockResolvedValue({ id: customerId }) },
       customer_packages: {
         findUnique: jest.fn().mockResolvedValue(makePackage()),
@@ -124,11 +128,16 @@ describe('Refund & Refund Approval Management', () => {
           createdAt: new Date(),
         }),
         findUnique: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn(),
         count: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      paymentTransaction: { update: jest.fn() },
+      paymentTransaction: {
+        findMany: jest.fn().mockResolvedValue([{ pay_id: 'pay-refund-001', amount: new Prisma.Decimal(5_000_000) }]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
       $transaction: jest.fn().mockImplementation(async (callback) => callback(prisma)),
     };
 
@@ -205,7 +214,7 @@ describe('Refund & Refund Approval Management', () => {
       );
 
       await expect(service.submitRefundRequest(customerId, validSubmitDto))
-        .rejects.toThrow(/unused packages/);
+        .rejects.toThrow(/before any PT session starts/);
     });
 
     it('[REFUND_UC38.1_UTCID04] should reject a refund request from a different customer (IDOR protection)', async () => {
@@ -260,6 +269,23 @@ describe('Refund & Refund Approval Management', () => {
     });
   });
 
+  describe('UC-38.2: Customer views refund status and detail', () => {
+    it('returns the owner refund amounts, status and bank details', async () => {
+      prisma.refundRequest.findUnique.mockResolvedValue(makeRefund({ status: RefundStatus.REJECTED, rejectionReason: 'Review required' }));
+      const result = await service.getRefundRequestDetail(customerId, Role.CUSTOMER, refundId);
+      expect(result).toEqual(expect.objectContaining({
+        id: refundId, customerId, status: RefundStatus.REJECTED,
+        originalAmount: 5_000_000, adminFeeAmount: 750_000, refundAmount: 4_250_000,
+        bankName: 'Vietcombank', bankAccountNumber: '0123456789', rejectionReason: 'Review required', isResubmittable: true,
+      }));
+    });
+    it('rejects access to another customer refund and a missing request', async () => {
+      prisma.refundRequest.findUnique.mockResolvedValueOnce(makeRefund({ customerId: 'other' })).mockResolvedValueOnce(null);
+      await expect(service.getRefundRequestDetail(customerId, Role.CUSTOMER, refundId)).rejects.toThrow(ForbiddenException);
+      await expect(service.getRefundRequestDetail(customerId, Role.CUSTOMER, 'missing')).rejects.toThrow(NotFoundException);
+    });
+  });
+
   describe('UC-58.2: View Refund Request Detail', () => {
     it('[REFUND_UC58.2_UTCID01] should return refund detail and calculated audit flags (BR-063, BR-064)', async () => {
       prisma.refundRequest.findUnique.mockResolvedValue(makeRefund());
@@ -291,7 +317,7 @@ describe('Refund & Refund Approval Management', () => {
       prisma.refundRequest.findUnique
         .mockResolvedValueOnce(makeRefund())
         .mockResolvedValueOnce(makeRefund({ status: RefundStatus.APPROVED, managerId }));
-      prisma.refundRequest.update.mockResolvedValue({});
+      prisma.refundRequest.updateMany.mockResolvedValue({ count: 1 });
 
       const dto: ReviewRefundRequestDto = {
         action: ReviewRefundAction.APPROVE,
@@ -299,7 +325,7 @@ describe('Refund & Refund Approval Management', () => {
       };
       const result = await service.reviewRefundRequest(managerId, refundId, dto);
 
-      expect(prisma.refundRequest.update).toHaveBeenCalledWith(
+      expect(prisma.refundRequest.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: RefundStatus.APPROVED, managerId }),
         }),
@@ -311,7 +337,7 @@ describe('Refund & Refund Approval Management', () => {
       prisma.refundRequest.findUnique
         .mockResolvedValueOnce(makeRefund())
         .mockResolvedValueOnce(makeRefund({ status: RefundStatus.REJECTED, managerId }));
-      prisma.refundRequest.update.mockResolvedValue({});
+      prisma.refundRequest.updateMany.mockResolvedValue({ count: 1 });
 
       const dto: ReviewRefundRequestDto = {
         action: ReviewRefundAction.REJECT,
@@ -319,7 +345,7 @@ describe('Refund & Refund Approval Management', () => {
       };
       await service.reviewRefundRequest(managerId, refundId, dto);
 
-      expect(prisma.refundRequest.update).toHaveBeenCalledWith(
+      expect(prisma.refundRequest.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             status: RefundStatus.REJECTED,
@@ -347,9 +373,9 @@ describe('Refund & Refund Approval Management', () => {
       prisma.refundRequest.findUnique
         .mockResolvedValueOnce(makeRefund({ status: RefundStatus.APPROVED, managerId }))
         .mockResolvedValueOnce(makeRefund({ status: RefundStatus.PROCESSED, adminId }));
-      prisma.refundRequest.update.mockResolvedValue({});
+      prisma.refundRequest.updateMany.mockResolvedValue({ count: 1 });
       prisma.customer_packages.update.mockResolvedValue({});
-      prisma.paymentTransaction.update.mockResolvedValue({});
+      prisma.paymentTransaction.updateMany.mockResolvedValue({ count: 1 });
 
       const dto: ProcessRefundPaymentDto = {
         action: ProcessRefundAction.PROCESS,
@@ -358,7 +384,7 @@ describe('Refund & Refund Approval Management', () => {
       const result = await service.processRefundPayment(adminId, refundId, dto);
 
       expect(prisma.$transaction).toHaveBeenCalled();
-      expect(prisma.refundRequest.update).toHaveBeenCalledWith(
+      expect(prisma.refundRequest.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             status: RefundStatus.PROCESSED,
@@ -372,7 +398,7 @@ describe('Refund & Refund Approval Management', () => {
           data: { status: customer_package_status_enum.CANCELLED },
         }),
       );
-      expect(prisma.paymentTransaction.update).toHaveBeenCalledWith(
+      expect(prisma.paymentTransaction.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: payment_status_enum.REFUNDED }),
         }),
@@ -380,17 +406,12 @@ describe('Refund & Refund Approval Management', () => {
       expect(result.status).toBe(RefundStatus.PROCESSED);
     });
 
-    it('documents current behavior: admin can process a pending request without manager approval', async () => {
-      prisma.refundRequest.findUnique
-        .mockResolvedValueOnce(makeRefund())
-        .mockResolvedValueOnce(makeRefund({ status: RefundStatus.PROCESSED, adminId }));
-      await service.processRefundPayment(adminId, refundId, {
-        action: ProcessRefundAction.PROCESS,
-        bankRef: 'BANK-REF-001',
-      });
-      expect(prisma.refundRequest.update).toHaveBeenCalledWith(expect.objectContaining({
-        data: expect.objectContaining({ status: RefundStatus.PROCESSED, managerId: adminId }),
-      }));
+    it('rejects processing a pending request without manager approval', async () => {
+      prisma.refundRequest.findUnique.mockResolvedValueOnce(makeRefund());
+      await expect(service.processRefundPayment(adminId, refundId, {
+        action: ProcessRefundAction.PROCESS, bankRef: 'BANK-REF-001',
+      })).rejects.toThrow(ConflictException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('[REFUND_UC58.4_UTCID02] should reject payout when request is already rejected or processed', async () => {
@@ -403,21 +424,21 @@ describe('Refund & Refund Approval Management', () => {
           action: ProcessRefundAction.PROCESS,
           bankRef: 'BANK-REF-001',
         }),
-      ).rejects.toThrow(BadRequestException);
+      ).rejects.toThrow(ConflictException);
     });
 
     it('[REFUND_UC58.4_UTCID03] should reject payout and store reason when Admin rejects it', async () => {
       prisma.refundRequest.findUnique
         .mockResolvedValueOnce(makeRefund({ status: RefundStatus.APPROVED, managerId }))
         .mockResolvedValueOnce(makeRefund({ status: RefundStatus.REJECTED, adminId }));
-      prisma.refundRequest.update.mockResolvedValue({});
+      prisma.refundRequest.updateMany.mockResolvedValue({ count: 1 });
 
       await service.processRefundPayment(adminId, refundId, {
         action: ProcessRefundAction.REJECT,
         rejectionReason: 'Thông tin tài khoản nhận tiền không khớp.',
       });
 
-      expect(prisma.refundRequest.update).toHaveBeenCalledWith(
+      expect(prisma.refundRequest.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             status: RefundStatus.REJECTED,
