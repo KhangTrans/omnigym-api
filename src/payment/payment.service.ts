@@ -137,6 +137,25 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   /**
    * BR-030: Tác vụ nền quét và tự động hủy các giao dịch chờ thanh toán (PENDING) đã quá 15 phút
    */
+  private async notifyTrainerPackageCancelled(cpkgId: string, reason: string): Promise<void> {
+    const customerPackage = await this.prisma.customer_packages.findUnique({
+      where: { cpkg_id: cpkgId },
+      include: {
+        packages: { select: { name: true } },
+        customers: { select: { fullName: true, customerCode: true } },
+      },
+    });
+
+    if (!customerPackage?.trn_id) return;
+
+    await this.notificationsService.createNotification(customerPackage.trn_id, {
+      title: 'Gói tập của học viên đã bị hủy',
+      content: `Gói tập "${customerPackage.packages.name}" của học viên ${customerPackage.customers.fullName} (${customerPackage.customers.customerCode}) đã bị hủy. Lý do: ${reason}.`,
+      type: NotificationType.SYSTEM,
+      linkUrl: `/trainer/customers/${customerPackage.cus_id}?tab=metrics`,
+    });
+  }
+
   async scanAndCancelExpiredTransactions(): Promise<{ cancelledCount: number }> {
     const expirationThreshold = new Date(Date.now() - 15 * 60 * 1000);
 
@@ -196,6 +215,17 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             },
           }),
         ]);
+
+        try {
+          await this.notifyTrainerPackageCancelled(
+            tx.cpkg_id,
+            'Thanh toán quá thời hạn 15 phút',
+          );
+        } catch (notificationErr: any) {
+          this.logger.warn(
+            `[Auto-Cancel] Không thể thông báo cho Trainer: ${notificationErr?.message}`,
+          );
+        }
 
         cancelledCount++;
         this.logger.log(
@@ -834,6 +864,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             },
           };
         } else if (paymentInfo.status === 'CANCELLED') {
+          const alreadyCancelled =
+            transaction.customer_packages.status === customer_package_status_enum.CANCELLED;
           await this.prisma.$transaction([
             this.prisma.paymentTransaction.update({
               where: { pay_id: transaction.pay_id },
@@ -844,6 +876,19 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
               data: { status: customer_package_status_enum.CANCELLED },
             }),
           ]);
+
+          if (!alreadyCancelled) {
+            try {
+              await this.notifyTrainerPackageCancelled(
+                transaction.cpkg_id,
+                'Khách hàng hủy giao dịch trên cổng PayOS',
+              );
+            } catch (notificationErr: any) {
+              this.logger.warn(
+                `[Payment Cancel] Không thể thông báo cho Trainer: ${notificationErr?.message}`,
+              );
+            }
+          }
 
           return {
             statusCode: 200,
@@ -918,6 +963,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
               orderBy: { payment_time: 'desc' },
               take: 1,
             },
+            packages: { select: { name: true } },
           },
         });
 
@@ -934,6 +980,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
                   tx?.payment_time &&
                   Date.now() - new Date(tx.payment_time).getTime() >
                     15 * 60 * 1000;
+                const wasAlreadyCancelled =
+                  cp.status === customer_package_status_enum.CANCELLED;
                 if (
                   paymentInfo.status === 'CANCELLED' ||
                   paymentInfo.status === 'EXPIRED' ||
@@ -957,6 +1005,19 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
                       data: { status: customer_package_status_enum.CANCELLED },
                     }),
                   ]);
+
+                  if (!wasAlreadyCancelled && cp.trn_id) {
+                    try {
+                      await this.notifyTrainerPackageCancelled(
+                        cp.cpkg_id,
+                        cancelReason,
+                      );
+                    } catch (notificationErr: any) {
+                      this.logger.warn(
+                        `[Package Cancel] Không thể thông báo cho Trainer: ${notificationErr?.message}`,
+                      );
+                    }
+                  }
                 } else if (paymentInfo.status === 'PAID') {
                   await this.activatePaidOrder(orderCode);
                 }
