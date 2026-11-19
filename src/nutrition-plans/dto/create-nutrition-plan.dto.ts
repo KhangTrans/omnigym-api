@@ -70,19 +70,9 @@ export class CreateNutritionPlanDto {
     example: 2200,
   })
   @IsInt({ message: 'Mục tiêu Calo hàng ngày phải là số nguyên' })
-  @Min(800, { message: 'Mục tiêu Calo tối thiểu là 800 kcal' })
-  @Max(6000, { message: 'Mục tiêu Calo tối đa là 6000 kcal' })
+  @Min(1500, { message: 'Mục tiêu Calo tối thiểu là 1500 kcal' })
+  @Max(5000, { message: 'Mục tiêu Calo tối đa là 5000 kcal' })
   dailyCalories: number;
-
-  @ApiPropertyOptional({
-    description: 'Mục tiêu nước uống mỗi ngày (lít/ngày)',
-    example: 2.5,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: 'Lượng nước uống phải là số' })
-  @Min(1.0, { message: 'Lượng nước uống tối thiểu là 1.0 lít' })
-  @Max(8.0, { message: 'Lượng nước uống tối đa là 8.0 lít' })
-  waterLiters?: number;
 
   @ApiPropertyOptional({
     description: 'Danh sách các bữa ăn mẫu trong ngày',
