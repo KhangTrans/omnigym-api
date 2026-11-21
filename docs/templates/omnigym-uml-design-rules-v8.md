@@ -219,40 +219,51 @@ Catalog dưới đây là nguồn chuẩn tuyệt đối về Use Case ID, Tên 
 
 ---
 
+## Quy tắc riêng của Use Case Specification theo mẫu UC-10
+
+Mẫu UC-10 là **Use Case Specification**, không phải Function Description (FD). Use Case Specification chỉ dùng bảng 17 trường: ID and Name, Created By, Date Created, Primary Actor, Secondary Actors, Description, Trigger, Preconditions, Postconditions, Normal Flow, Alternative Flows, Exceptions, Priority, Frequency of Use, Business Rules, Other Information và Assumptions. Không đưa các mục riêng của FD như Function Description, Screen Layout, Function Details, Input/Output Data hoặc Validation Rules vào bảng UC.
+
+### Normal Flow
+- Chỉ mô tả các thao tác mà Actor thực hiện trực tiếp trên giao diện.
+- Không mô tả xử lý nội bộ và không sử dụng chủ thể `System` trong Normal Flow.
+- Không ghi API endpoint, domain, HTTP method, database, backend, DTO hoặc chi tiết kỹ thuật.
+- Không in đậm User, Trainer, Manager, Customer hoặc Staff.
+- Dùng số thứ tự plain text: `1.`, `2.`, `3.`.
+- Tên nút, menu và trường nhập liệu phải khớp nhãn hiển thị thực tế.
+- Gắn mã AF/EX trực tiếp vào bước phát sinh.
+- Ví dụ: `1. User opens the Fitness Calculator page.` và `4. User clicks the "Calculate" button. (EX-01, EX-02)`.
+
+### Alternative Flows
+- Mô tả một hướng thao tác thay thế của Actor trên giao diện.
+- Nội dung phải khớp mã `(AF-XX)` trong Normal Flow.
+- Không mô tả API, domain, database, backend hoặc xử lý kỹ thuật.
+- Tiêu đề bắt đầu bằng dấu gạch đầu dòng và mã AF, không ghi `(Step X)`; tiêu đề in đậm, mô tả bên dưới không in đậm.
+- Định dạng: `- AF-01. Alternative Flow Name:`.
+
+### Exceptions
+- Mô tả lỗi hoặc trường hợp khiến Actor không thể tiếp tục trên giao diện.
+- Mã `(EX-XX)` phải gắn trực tiếp vào bước Normal Flow có thể phát sinh lỗi.
+- Không mô tả API, HTTP status, database exception, DTO hoặc xử lý backend.
+- Không ghi `(Step X)`; tiêu đề in đậm, mô tả bên dưới không in đậm.
+- Nội dung phải nêu thông báo lỗi, trạng thái giao diện hoặc hướng xử lý tiếp theo.
+- Định dạng: `- EX-01. Exception Name:`.
+
+---
+
 ## 5. QUY TẮC CÁC TRƯỜNG NỘI DUNG USE CASE
 
 1. **TRIGGER (TÁC NHÂN KÍCH HOẠT):**
    - **BẮT BUỘC mô tả hành vi tương tác cụ thể của Actor trên màn hình:** Nêu rõ Actor nhấn vào nút nào, menu nào, tab nào hoặc liên kết nào trên giao diện người dùng (ví dụ: `Manager (or Admin) clicks on the "Trainer Management" navigation item on the sidebar menu.`, hoặc `Customer clicks on the "Book Now" button on the Trainer profile page.`).
    - **TUYỆT ĐỐI KHÔNG viết chung chung, trừu tượng:** Cấm các câu mơ hồ như `Manager navigates to the Trainer management section...`, `User wants to view...`, `System needs to...`. Trigger luôn là một hành vi click / tap / chọn trực quan của người dùng trên UI (ngoại trừ các use case chạy ngầm / scheduled cron job).
 
-2. **NORMAL FLOW (LUỒNG SỰ KIỆN CHÍNH TRÊN MÀN HÌNH):**
-   - Chỉ mô tả duy nhất luồng thành công chính (Happy Path).
-   - **BƯỚC 1 BẮT BUỘC LÀ HÀNH ĐỘNG NHẤN VÀO NÚT/MENU TRÊN MÀN HÌNH:**
-     - Khớp trực tiếp với Trigger: Bước 1 luôn bắt đầu bằng việc Actor nhấn vào nút/menu/tab khởi đầu trên giao diện (ví dụ: `1. **Manager** clicks on the "Trainer Management" navigation item on the sidebar menu.`).
-   - **BƯỚC 2: Hệ thống tiếp nhận và hiển thị màn hình với các thành phần UI cụ thể:**
-     - Nêu rõ hệ thống truy xuất dữ liệu từ đâu (API/DB) và hiển thị giao diện gồm những thành phần cụ thể nào (thanh tìm kiếm, bộ lọc dropdown, bảng danh sách các cột...). Ví dụ: `2. **System** retrieves Personal Trainer records from the database via GET /api/trainers and displays the Trainer Management screen containing a search bar, tier dropdown filter, status filter, and the trainer data table.`
-   - **BƯỚC 3: Hệ thống hiển thị / render danh sách dữ liệu chi tiết:**
-     - Nêu rõ các cột, trường thông tin và huy hiệu hiển thị trên giao diện (ví dụ: `3. **System** renders the trainer list table displaying trainer avatar, full name, email, phone number, qualification tier, active assigned clients count, total completed sessions, and status badges (AF-1).`).
-   - **BƯỚC 4: Người dùng tương tác trực tiếp trên màn hình:**
-     - Actor thao tác với các thành phần trên giao diện: xem danh sách, nhập từ khóa tìm kiếm, chọn lọc chuyên môn/trạng thái, hoặc cuộn xem dữ liệu. Ví dụ: `4. **Manager** reviews the trainer roster or interacts with search/filter controls on the screen to inspect specific trainer records.`
-   - **BƯỚC 5 (hoặc bước kết thúc): Hoàn tất mục tiêu của Use Case:**
-     - Actor chọn một đối tượng cụ thể để xem chi tiết hoặc hoàn thành việc tra cứu/thao tác trên màn hình. Ví dụ: `5. **Manager** clicks on a specific trainer row to open the trainer detail view and examine complete qualifications and assigned client metrics.`
-   - **TỪ ĐẦU TIÊN CỦA MỖI CÂU BẮT BUỘC PHẢI ĐƯỢC IN ĐẬM** (ví dụ: `**Manager**`, `**System**`, `**Trainer**`, `**Customer**`).
-   - **TUYỆT ĐỐI KHÔNG CHÈN CHÚ THÍCH BUSINESS RULES (BR-XX)** vào trong các bước của Normal Flow. Luồng sự kiện phải được mô tả thuần túy, sạch sẽ, không gắn nhãn BR.
-   - Ghi chú rẽ nhánh Alternative Flows: Chỉ ghi duy nhất mã hiệu `(AF-1)`, `(AF-2)` tại bước phát sinh.
+2. **NORMAL FLOW (LUỒNG SỰ KIỆN CHÍNH TRÊN GIAO DIỆN):**
+   - Áp dụng các quy tắc Normal Flow theo mẫu UC-10 ở trên.
 
 3. **ALTERNATIVE FLOWS:**
-   - Là nhánh rẽ hợp lệ khác với Normal Flow nhưng vẫn hoàn thành mục tiêu hoặc dẫn đến kết quả hợp lệ.
-   - Ghi chú rẽ nhánh trên Normal Flow: Chỉ ghi mã hiệu gọn gàng ngay tại bước phát sinh: `(AF-1)`, `(AF-2)` (không cần ghi tên điều kiện hay diễn giải dài dòng trên Normal Flow).
-   - Tiêu đề dưới Alternative Flows: Chỉ ghi mã hiệu và tên luồng, **không ghi lại `(Step X)`** (ví dụ: `- **AF-1. Name:**`, `- **AF-2. Name:**`).
-   - Nội dung mô tả chi tiết **xuống dòng ngay bên dưới**, không in đậm.
-   - Nếu không có: Ghi duy nhất `N/A`.
+   - Áp dụng các quy tắc Alternative Flows theo mẫu UC-10 ở trên.
 
 4. **EXCEPTIONS:**
-   - Là trường hợp ngoại lệ khiến luồng không thể hoàn thành bình thường (hết hạn phiên đăng nhập, không có quyền, dữ liệu không hợp lệ, lỗi hệ thống...).
-   - Mã hiệu chuẩn: `- **EX-01. Name (Step X):**`, `- **EX-02. Name (Step X):**`.
-   - Nội dung mô tả chi tiết **xuống dòng ngay bên dưới**, không in đậm.
-   - Nếu không có: Ghi duy nhất `N/A`.
+   - Áp dụng các quy tắc Exceptions theo mẫu UC-10 ở trên.
 
 5. **BUSINESS RULES:**
    - **CHỈ GHI DUY NHẤT MÃ BR** (ví dụ: `BR-047`, hoặc `BR-040, BR-047` nếu có nhiều quy tắc). Tuyệt đối không chép lại tên hoặc mô tả chi tiết của quy tắc vì tài liệu SRS đã có riêng một chương danh mục Business Rules hoàn chỉnh.
@@ -293,7 +304,7 @@ Khi xuất bản bảng đặc tả Use Case, BẮT BUỘC tuân thủ 100% các
    - **Row 15:** `Business Rules:` (CHỈ ghi duy nhất mã hiệu `BR-XX`, ví dụ: `BR-047`, hoặc `N/A`)
    - **Row 16:** `Other Information:` (Đúng 4 bullet: `- Security:`, `- Authorization:`, `- Data Integrity:`, `- Notification:`)
    - **Row 17:** `Assumptions:` (Nếu chỉ có 1 giả định thì ghi trực tiếp KHÔNG đánh số ở đầu; nếu có từ 2 giả định trở lên thì đánh số thuần `1. `, `2. `; nếu không có thì ghi `N/A`)
-   *(Ghi chú: Khi hiển thị 2 cột Markdown thì tách Created By / Date Created và Primary / Secondary Actors thành các hàng riêng để hiển thị 100% không bị ẩn cột; khi đưa vào Word/WPS có thể gộp thành bảng 15 hàng tiêu chuẩn).*
+   *(Ghi chú: Đây là bảng UC 17 hàng, không dùng cấu trúc ba phần của FD.)*
 
 2. **Font & Size:**
    - Font chữ duy nhất: **Times New Roman**.
@@ -329,8 +340,8 @@ Khi xuất bản bảng đặc tả Use Case, BẮT BUỘC tuân thủ 100% các
      * Do cơ chế Google Docs tự xóa `Cell padding` nhưng luôn bảo lưu 100% thuộc tính `left_indent` của đoạn văn khi dán (`Ctrl + V`), chữ sẽ luôn giữ được khoảng cách đệm hoàn hảo với đường viền đen trên Google Docs online mà người dùng không cần chỉnh sửa thủ công.
 
 6. **Quy chuẩn Định dạng văn bản chi tiết:**
-   - **Normal Flow:** In đậm đồng thời cả số thứ tự và Actor: **`1. Manager `**, **`2. System `**, **`3. Trainer `**... Giữa Actor và động từ bắt buộc có khoảng trắng chuẩn, tuyệt đối không dính chữ.
-   - **Alternative Flows & Exceptions:** Xóa sạch 100% dấu `**` thừa thãi. Tiêu đề rẽ nhánh in đậm sạch: `AF-1. Cancel Action:`. Nội dung mô tả xuống dòng viết chữ thường, bỏ hoàn toàn chú thích `(Step X)`.
+   - **Normal Flow:** Không in đậm Actor hoặc số thứ tự; chỉ dùng plain text theo mẫu UC-10.
+   - **Alternative Flows & Exceptions:** Tiêu đề in đậm, có mã `AF-01` / `EX-01`, không ghi `(Step X)`; phần mô tả bên dưới không in đậm.
    - **Business Rules:** Tại hàng BR của bảng chỉ ghi duy nhất danh sách mã BR (`BR-009, BR-056` hoặc `N/A`), không chép lại nội dung mô tả.
 
 7. **Quy trình Tự động hóa Xuất bản Word (.docx):**
