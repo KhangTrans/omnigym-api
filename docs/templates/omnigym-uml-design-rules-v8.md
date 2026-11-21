@@ -242,7 +242,8 @@ Mẫu UC-10 là **Use Case Specification**, không phải Function Description (
 
 ### Exceptions
 - Mô tả lỗi hoặc trường hợp khiến Actor không thể tiếp tục trên giao diện.
-- Mã `(EX-XX)` phải gắn trực tiếp vào bước Normal Flow có thể phát sinh lỗi.
+- Mỗi mã Exception bắt buộc phải được gắn trực tiếp vào bước Normal Flow có thể phát sinh lỗi, giống cách gắn `AF-01` (ví dụ: `4. User clicks the "Save" button. (EX-01, EX-02)`).
+- Mỗi mã `EX-XX` trong mục Exceptions phải xuất hiện ít nhất một lần trong Normal Flow; không được tạo Exception không có điểm phát sinh.
 - Không mô tả API, HTTP status, database exception, DTO hoặc xử lý backend.
 - Không ghi `(Step X)`; tiêu đề in đậm, mô tả bên dưới không in đậm.
 - Nội dung phải nêu thông báo lỗi, trạng thái giao diện hoặc hướng xử lý tiếp theo.
