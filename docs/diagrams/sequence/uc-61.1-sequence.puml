@@ -1,0 +1,120 @@
+@startuml uc_61_1_sequence
+skinparam dpi 300
+title UC-61.1: View Training Plateau Alerts (Trainer)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as Trainer
+participant "TrainerPlateauAlertsSection" as TrainerUI
+participant "WorkoutPlansController" as Controller
+participant "PlateauAlertQueryDto" as QueryDTO
+participant "WorkoutPlansService" as Service
+participant "NotificationsService" as Notifications
+participant ":PrismaService" as Prisma
+database "Database" as DB
+
+Trainer -> TrainerUI : 1. Open training progress
+activate Trainer
+activate TrainerUI
+TrainerUI -> Controller : 2. GET /api/workout-plans/plateau-alerts?status=ALL
+activate Controller
+Controller -> QueryDTO : 3. Validate status query
+activate QueryDTO
+opt Invalid query
+    QueryDTO --> Controller : 3.1. Return validation errors
+    Controller --> TrainerUI : 3.1.1. Return 400 Bad Request
+    TrainerUI --> Trainer : 3.1.2. Unable to display alerts
+end
+QueryDTO --> Controller : 4. Return validated query
+deactivate QueryDTO
+Controller -> Service : 5. getPlateauAlerts(trainerId, TRAINER, query)
+activate Service
+
+Service -> Prisma : 6. Find active customer packages by trainer userId
+activate Prisma
+Prisma -> DB : 7. Execute SELECT queries
+activate DB
+DB --> Prisma : 8. Return result
+deactivate DB
+Prisma --> Service : 9. Return customer IDs
+deactivate Prisma
+
+loop For each active customer (in parallel)
+    alt Scan required
+        Service -> Prisma : 9.1. Find completed sessions and logs from last 21 days
+        activate Prisma
+        Prisma -> DB : 9.1.1. Execute SELECT on workout_sessions and workout_logs
+        activate DB
+        DB --> Prisma : 9.1.2. Return result
+        deactivate DB
+        Prisma --> Service : 9.1.3. Return sessions and logs
+        deactivate Prisma
+        Service -> Service : 9.1.4. Calculate 3-week Volume, 1RM and average RPE
+        activate Service
+        deactivate Service
+        opt Plateau detected
+            Service -> Prisma : 9.1.4.1. Find active or recently handled duplicate alert
+            activate Prisma
+            Prisma -> DB : 9.1.4.1.1. Execute SELECT on plateau_alerts
+            activate DB
+            DB --> Prisma : 9.1.4.1.2. Return result
+            deactivate DB
+            Prisma --> Service : 9.1.4.1.3. Return existing alert or null
+            deactivate Prisma
+            opt No duplicate alert
+                Service -> Prisma : 9.1.4.1.3.1. Create ACTIVE plateau alert
+                activate Prisma
+                Prisma -> DB : 9.1.4.1.3.1.1. Execute INSERT on plateau_alerts
+                activate DB
+                DB --> Prisma : 9.1.4.1.3.1.2. Return result
+                deactivate DB
+                Prisma --> Service : 9.1.4.1.3.1.3. Return created alert
+                deactivate Prisma
+                Service -> Notifications : 9.1.4.1.3.1.4. notifyPlateauAlert(customerId, trainerId, customerName, 3)
+                activate Notifications
+                Notifications -> Prisma : 9.1.4.1.3.1.5. Create notifications for customer and trainer if assigned
+                activate Prisma
+                Prisma -> DB : 9.1.4.1.3.1.6. Execute INSERT notifications
+                activate DB
+                DB --> Prisma : 9.1.4.1.3.1.7. Return result
+                deactivate DB
+                Prisma --> Notifications : 9.1.4.1.3.1.8. Return result
+                deactivate Prisma
+                Notifications --> Service : 9.1.4.1.3.1.9. Return notification result
+                deactivate Notifications
+            end
+        end
+    else Scan throttled
+        Service -> Service : 9.2. Skip detection for this customer
+    end
+end
+
+Service -> Prisma : 10. Find alerts and counts for trainer and status filter
+activate Prisma
+Prisma -> DB : 11. Execute SELECT on plateau_alerts
+activate DB
+DB --> Prisma : 12. Return result
+deactivate DB
+Prisma --> Service : 13. Return alerts and counts
+deactivate Prisma
+Service -> Prisma : 14. Find completed workout logs for weekly metrics
+activate Prisma
+Prisma -> DB : 14.1. Execute SELECT on workout_logs and workout_sessions
+activate DB
+DB --> Prisma : 14.2. Return result
+deactivate DB
+Prisma --> Service : 14.3. Return workout logs
+deactivate Prisma
+Service -> Service : 14.4. Calculate weekly metrics and format response
+activate Service
+deactivate Service
+Service --> Controller : 15. Return PlateauAlertsResponseDto
+deactivate Service
+Controller --> TrainerUI : 16. Return 200 OK
+deactivate Controller
+TrainerUI --> Trainer : 17. Display alerts and 3-week metrics
+deactivate TrainerUI
+deactivate Trainer
+@enduml
