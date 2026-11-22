@@ -45,7 +45,7 @@ Repo -> DB : 8. Execute SELECT Query
 activate DB
 DB --> Repo : 9. Return Result
 deactivate DB
-Repo --> Service : 10. Return Session & Customer Entity / Null
+Repo --> Service : 10. Return Session & Customer Entity
 deactivate Repo
 
 Service -> Service : 11. Validate 4-Hour Threshold\n& Check Conflicts
