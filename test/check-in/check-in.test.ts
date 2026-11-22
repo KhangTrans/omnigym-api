@@ -105,6 +105,7 @@ describe('UC-23: Check-in (CheckInService)', () => {
 
     prisma.customer_packages.findFirst.mockResolvedValue({
       id: 'cpkg-expired',
+      refund_requests: [],
       status: 'EXPIRED',
       end_date: new Date('2025-06-01'),
       packages: {

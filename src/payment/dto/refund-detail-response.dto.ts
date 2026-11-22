@@ -80,6 +80,9 @@ export class RefundDetailResponseDto {
   @ApiProperty({ description: 'Flag whether customer is eligible to resubmit (if rejected and within 30 days)' })
   isResubmittable: boolean;
 
+  @ApiProperty({ description: 'Whether the paid transaction can be identified for recording the refund' })
+  paymentRecordReady: boolean;
+
   // --- Audit & Eligibility Verification Fields (BR-063 & BR-064) ---
   @ApiPropertyOptional({ description: 'Original purchase date of package' })
   purchaseDate: Date | null;

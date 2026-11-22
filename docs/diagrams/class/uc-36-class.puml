@@ -1,86 +1,61 @@
 @startuml uc_36_class
-skinparam classAttributeIconSize 0
-skinparam linetype ortho
-skinparam packageStyle rectangle
-skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
-skinparam defaultFontColor #000000
+title UC-36: Notification for Expiring Package - Class Diagram
+
 hide circle
+skinparam linetype ortho
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
 
-' --- SCHEDULER & ACTOR ---
-class SystemScheduler <<Scheduler>> {
-    ﹢runDailyCron(): void
+' --- 1. BOUNDARY LAYER (CLIENT REACT) ---
+class ClientNotificationsPage <<Boundary>> {
+    ﹢ handleManualTriggerScan(): Promise<void>
 }
 
-class AdminOpsDashboard <<Boundary>> {
-    ﹢handleManualTriggerScan(): Promise<void>
-}
-
-' --- CONTROLLER ---
+' --- 2. CONTROLLER LAYER (NESTJS) ---
 class NotificationsController <<Controller>> {
-    −notificationsService: NotificationsService
-    ﹢triggerExpiringPackageScan(): Promise<ScanResultResponseDto>
+    − _notificationsService: NotificationsService
+    ﹢ triggerExpiringPackageScan(): Promise<ScanResultResponseDto>
 }
 
-' --- SERVICE ---
+' --- 3. SERVICE LAYER (BUSINESS LOGIC) ---
 class NotificationsService <<Service>> {
-    −prisma: PrismaService
-    −logger: Logger
-    ﹢scanAndNotifyExpiringPackages(): Promise<ScanResultResponseDto>
-    −checkPackageExpirationRules(endDate: Date, remainingSessions?: number): boolean
+    − _notificationRepository: NotificationRepository
+    − _logger: Logger
+    ﹢ scanAndNotifyExpiringPackages(): Promise<ScanResultResponseDto>
 }
 
-' --- GATEWAY ---
-class PushNotificationGateway <<Gateway>> {
-    ﹢sendPushToUser(fcmToken: string, payload: object): Promise<boolean>
+' --- 4. REPOSITORY LAYER (DATA ACCESS) ---
+class NotificationRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findActiveCustomerPackagesWithAccounts(): Promise<any[]>
+    ﹢ findReminderSentToday(accountId: string, todayStart: Date): Promise<any>
+    ﹢ createExpirationNotification(data: object): Promise<any>
 }
 
-' --- REPOSITORY ---
-class PrismaService <<Repository>> {
-    ﹢customerPackage: CustomerPackageDelegate
-    ﹢notification: NotificationDelegate
-}
-
-' --- DTOs ---
+' --- 5. DTO & MODEL LAYER ---
 class ScanResultResponseDto <<DTO>> {
-    ﹢scannedCount: number
-    ﹢notificationsSent: number
-    ﹢timestamp: Date
+    ﹢ scannedCount: number
+    ﹢ notificationsSent: number
+    ﹢ details: ExpiringPackageDetailDto[]
 }
 
-' --- ENTITIES ---
-class CustomerPackage <<Model>> {
-    ﹢id: string
-    ﹢customerId: string
-    ﹢packageId: string
-    ﹢remainingSessions?: number
-    ﹢totalSessions?: number
-    ﹢startDate: Date
-    ﹢endDate: Date
-    ﹢status: string
-}
-
-class Notification <<Model>> {
-    ﹢id: string
-    ﹢accountId: string
-    ﹢title: string
-    ﹢content: string
-    ﹢type: string
-    ﹢linkUrl?: string
-    ﹢isRead: boolean
+class ExpiringPackageDetailDto <<DTO>> {
+    ﹢ packageId: string
+    ﹢ customerId: string
+    ﹢ customerName: string
+    ﹢ remainingSessions?: number
+    ﹢ daysLeft: number
 }
 
 ' --- RELATIONSHIPS ---
-SystemScheduler ..> NotificationsController : triggers
-AdminOpsDashboard ..> NotificationsController : invokes
-NotificationsController --> NotificationsService : delegates
-NotificationsService --> PrismaService : queries & creates
-NotificationsService --> PushNotificationGateway : sends push (BR-059)
+ClientNotificationsPage ..> NotificationsController
+NotificationsController --> NotificationsService
+NotificationsService --> NotificationRepository
 
 NotificationsController ..> ScanResultResponseDto
 NotificationsService ..> ScanResultResponseDto
-PrismaService ..> CustomerPackage : reads
-PrismaService ..> Notification : writes
+ScanResultResponseDto *-- ExpiringPackageDetailDto
 
 @enduml

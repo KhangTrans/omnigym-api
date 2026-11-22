@@ -1,70 +1,60 @@
-ID and Name: UC-17 Review Gym
-
+ID and Name:
+UC-17 Review Gym
 Created By:
-
-Date Created: 2026-10-15
-
-Primary Actor: Customer
-
-Secondary Actors: None
-
-Description: Allows a Customer to submit a star rating and qualitative evaluation of the gym facility and services. The system validates the member's eligibility through package ownership and check-in history, screens the text for profanity, and permanently stores the review in the database.
-
-Trigger: Customer clicks the review submission action on the gym information page or review modal.
-
+Trần Nhật Khang
+Date Created:
+2026-10-15
+Primary Actor:
+Customer
+Secondary Actors:
+None
+Description:
+Allows an authenticated Customer to submit a 1–5 star rating and qualitative review for the OmniGym facility and services. The system validates the member's eligibility through active or past package ownership and verified physical check-in history, screens comment text for profanity, calculates facility aggregate scores, and saves the review in the database.
+Trigger:
+Customer clicks the "Write a Review" button in the reviews section on the gym information screen (/gym-info).
 Preconditions:
-
-1. Customer is authenticated in the system with an active session.
-2. Customer owns at least one gym package recorded in `customer_packages` with status `ACTIVE` or `EXPIRED`.
-3. Customer has successfully completed at least one verified physical check-in recorded in `check_in_logs`.
-
+1. Customer has an active authenticated session in the system with the Customer role.
+2. Customer account is in active status.
+3. Customer owns at least one gym package with "ACTIVE" or "EXPIRED" status.
+4. Customer has completed at least one verified physical check-in recorded in the system.
 Postconditions:
-
-1. A new gym review record is created in `gym_reviews` with the provided rating and sanitized feedback, or the customer's existing review is updated.
-2. The system associates the review record with the customer's identifier `cus_id` and timestamp `created_at`.
-3. A successful submission confirmation is displayed to the Customer.
-
+1. A new gym review record is saved into the database with star rating, feedback comment, and submission timestamp.
+2. Facility overall rating score and star distribution metrics are recalculated.
+3. The review appears in the member reviews section, and the "Write a Review" button transitions to "Edit Your Review".
 Normal Flow:
-
-1. Customer opens the gym information page and navigates to the review section.
-2. Customer clicks the review submission button.
-3. System opens the review dialog displaying the rating selector and comment input field.
-4. Customer selects a star rating value between 1 and 5 and inputs detailed qualitative feedback.
-5. Customer submits the review form.
-6. System verifies the JWT authentication token and validates that the authenticated role is `CUSTOMER`.
-7. System checks the database to verify that the customer account is in `ACTIVE` status.
-8. System queries `customer_packages` to confirm that the customer has purchased a gym package.
-9. System queries `check_in_logs` to confirm that the customer has completed at least one check-in with `SUCCESS` status.
-10. System evaluates the review comment against the automated profanity and inappropriate content filter.
-11. System saves the review record into `gym_reviews`.
-12. System returns a successful creation response with status `201 Created`.
-13. System displays a confirmation notification to the Customer and closes the dialog.
-
+1. Customer navigates to the gym information screen (/gym-info).
+2. Customer scrolls to the reviews section and locates the "Write a Review" button.
+3. Customer clicks the "Write a Review" button in the review summary panel.
+4. System opens the "Review OmniGym" modal displaying the interactive 5-star selector, feedback comment textarea (maximum 1000 characters), character counter, and action buttons.(AF-02)
+5. Customer selects a star rating (1 to 5 stars) and enters qualitative feedback into the comment textarea.
+6. Customer clicks the "Submit Review" button.
+7. System validates that the star rating is between 1 and 5, checks comment length, screens content for profanity, verifies customer active status, confirms package purchase history, and validates physical check-in completion.
+8. System saves the review record into the database, recalculates facility overall ratings, closes the modal, displays a success toast notification, and refreshes the reviews feed.(AF-01)
 Alternative Flows:
-
-AF-1. Update Existing Gym Review (Step 11): Customer has previously submitted a gym review. System identifies the existing `gym_reviews` record by `cus_id`, updates the rating and comment fields with the new values, updates `created_at` timestamp, and completes the operation.
-
+- AF-01. Overwrite Existing Review:
+Customer has previously submitted a gym review. System identifies the existing review record, updates the rating and comment fields with newly submitted values, saves the updated timestamp, closes the modal, and refreshes the feed.
+- AF-02. Cancel Review Entry:
+Customer decides not to submit a review and clicks the "Cancel" button or the "X" close icon. System closes the modal without saving data.
 Exceptions:
-
-EX-01. Customer Account Not Found or Inactive (Step 7): The customer identifier does not correspond to an existing record or the associated account is suspended. System denies the request and returns status `403 Forbidden` with an error message indicating account restriction.
-EX-02. No Purchased Gym Package (Step 8): The customer has not purchased any gym package or the package record does not exist. System terminates the operation and returns status `400 Bad Request` informing the customer that an active or past gym package is required.
-EX-03. Ineligible Check-in History (Step 9): The customer has zero successful check-in logs in `check_in_logs`. System rejects the review and returns status `400 Bad Request` stating that at least one completed physical check-in is required before reviewing.
-EX-04. Profanity Detected in Content (Step 10): The comment text contains offensive words, slurs, or restricted language. System halts the submission and returns status `400 Bad Request` notifying the customer of community guidelines violation.
-EX-05. Invalid Input Rating (Step 5): The rating value is missing, not an integer, or outside the range of 1 to 5 stars. System terminates the request and returns status `400 Bad Request` via validation pipe.
-
-Priority: Medium
-
-Frequency of Use: Occasional (Low)
-
+- EX-01. Ineligible Account Status (Step 7):
+The customer account is suspended or not found. System rejects the submission and displays a forbidden access error message.
+- EX-02. No Package Purchased (Step 7):
+The customer has never purchased a membership or training package. System rejects the review with an error message stating package ownership is required.
+- EX-03. No Check-in History (Step 7):
+The customer has no completed physical check-ins recorded. System rejects the review with an error message stating at least one verified check-in is required before reviewing.
+- EX-04. Profanity Detected (Step 7):
+The comment text contains restricted or offensive words. System rejects the submission with a content policy violation error.
+- EX-05. Invalid Star Rating (Step 7):
+Star rating is missing or outside the range of 1 to 5. System displays a validation error message prompting the Customer to select a rating.
+Priority:
+Medium
+Frequency of Use:
+Low (As needed)
 Business Rules:
-
+BR-054, BR-087
 Other Information:
-
-- Security: The review submission endpoint `POST /api/gym-info/reviews` is protected by `JwtAuthGuard` and `RolesGuard`.
-- Authorization: Access is strictly restricted to accounts with the `CUSTOMER` role.
-- Data Integrity: Each customer review maps directly to `cus_id` referencing the `customers` table with cascade delete handling.
-
+- Security: Protected by JWT authentication and role authorization guards (Role.CUSTOMER).
+- Anti-Spam: Strict validation requiring package purchase and physical gym check-in before permitting reviews.
 Assumptions:
-
-1. Customer interacts through a web or mobile browser capable of submitting JSON payloads over HTTPS.
-2. The gym operates as a single standalone fitness facility without multi-branch routing.
+1. Customer has a device connected to the internet capable of submitting reviews.
+2. The gym operates as a single standalone facility without branch divisions.

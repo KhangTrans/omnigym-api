@@ -1,6 +1,10 @@
 @startuml uc_44_4_sequence
 title UC-44.4: Upload Certificates
 
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
 actor "Trainer" as User
 participant "AddCertificateModal" as Boundary
 participant "TrainersController" as Controller
@@ -10,14 +14,14 @@ participant "CloudinaryService" as Cloudinary
 participant ":TrainerRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Fill Certificate Form & Attach File,\nClick "Tải lên chứng chỉ" (formData)
+User -> Boundary : 1. Click "Submit for Review"\n(AddTrainerCertificateDto)
 activate User
 activate Boundary
 
-Boundary -> Controller : 2. POST /api/trainers/certificates\n(formData)
+Boundary -> Controller : 2. POST /api/trainers/certificates\n(AddTrainerCertificateDto)
 activate Controller
 
-Controller -> DTO : 3. new AddTrainerCertificateDto(formData)
+Controller -> DTO : 3. new AddTrainerCertificateDto(body)
 activate DTO
 
 DTO -> DTO : 4. validate()
@@ -49,7 +53,7 @@ Service -> Service : 11. Validate Issue & Expiry Dates\n(issueDate <= today, exp
 activate Service
 deactivate Service
 
-alt Valid Input & Business Rules (Happy Path First)
+alt Valid Input & Business Rules
     opt Base64 Image Upload
         Service -> Cloudinary : 12.1. uploadImage(fileUrl, folder)
         activate Cloudinary

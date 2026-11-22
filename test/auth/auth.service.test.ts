@@ -62,6 +62,7 @@ describe('AuthService Unit Tests - Full Scope (UC-01, UC-02, UC-13.1, UC-13.2, U
   beforeEach(async () => {
     const findAccountMock = jest.fn();
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       account: {
         findUnique: findAccountMock,
         findFirst: findAccountMock,

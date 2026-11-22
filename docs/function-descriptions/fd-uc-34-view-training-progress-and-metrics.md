@@ -1,82 +1,52 @@
 # 3.34 Function: View Training Progress & Metrics (UC-34)
 
 ## 3.34.1 Function Description
-
-- **Interface:** Web Portal Customer Interface (`/body-metrics`)
-- **Business Rules Applied:**
-  - **BR-037 (Workout Logging):** Hệ thống tự động tính toán tổng khối lượng vận động (Sets x Reps x Mức tạ) và ước tính lượng calo tiêu hao của từng buổi tập.
-- **Data Processing Overview:**
-  1. Xác thực danh tính của Hội viên thông qua Bearer JWT Token (`Role.CUSTOMER`).
-  2. Hội viên truy cập trang theo dõi thể chất (`/body-metrics`) từ thanh điều hướng chính.
-  3. Hệ thống hiển thị các chỉ số sinh trắc học InBody biến đổi cơ thể (Cân nặng, Tỷ lệ mỡ, Khối lượng cơ, Số buổi đã hoàn thành).
-  4. Truy vấn toàn bộ các ca tập đã hoàn thành (`status = COMPLETED`) trong khoảng thời gian chỉ định (`1month`, `3months`, `6months`, `all`) kèm các bản ghi nhật ký hiệp tập thực tế (`workout_logs`) của chính hội viên.
-  5. Tính toán tiến độ khối lượng tạ tăng dần (Progressive Overload) theo quy định **BR-037**:
-     - $\text{Session Volume (kg)} = \sum_{\text{completed sets}} (\text{Actual Reps} \times \text{Actual Weight})$.
-     - $\text{Estimated Calories (kcal)} = \text{Volume} \times 0.045 + \text{Completed Sets} \times 10$.
-  6. Tổng hợp tần suất rèn luyện trung bình hàng tuần (Weekly Frequency = Số buổi hoàn thành / Số tuần).
-  7. Phân tích tỷ trọng khối lượng vận động theo các nhóm cơ giải phẫu (Chest, Back, Legs, Shoulders, Arms, Core) nhằm phát hiện sự mất cân bằng phát triển cơ bắp.
-  8. Hiển thị Dashboard phân tích trực quan, chuyên nghiệp, hỗ trợ chuyển đổi bộ lọc thời gian mượt mà với cơ chế giữ dữ liệu nền (`keepPreviousData`), không gây giật hay tải lại trang.
-
----
+- **Interface:** Member Body Metrics & Progress Workspace (/body-metrics) (UC-34) A physical transformation tracking dashboard integrated within the Customer Portal (/body-metrics) for the Customer role in the OmniGym platform.
 
 ## 3.34.2 Screen Layout
 
-*Figure 34: Member Body Metrics & Training Progress Dashboard (`/body-metrics`)*
+*[Insert UI screenshot here]*
+*Figure 34.1: Body Metrics & Progress Dashboard*
 
-```
-+-----------------------------------------------------------------------------------------------------------------------+
-| Body Metrics & Progress                                                                            [ Sync Data ]      |
-| Track your physical transformation, InBody scans, and certified coaching milestones                                   |
-+-----------------------------------------------------------------------------------------------------------------------+
-|  [Trainer Card] Certified Personal Trainer: Coach Nguyen Van A · Package: 1:1 Elite Coaching                          |
-+-----------------------------------------------------------------------------------------------------------------------+
-|  [Weight] 60.0 kg             |  [Body Fat] 19.5%            |  [Muscle] 28.2 kg            |  [Completed] 2/10       |
-+-----------------------------------------------------------------------------------------------------------------------+
-|  BODY METRICS EVOLUTION (INBODY SCANS)                                                                                |
-|  (Line Chart: Weight kg, Muscle Mass kg, Body Fat % over measurement test dates)                                      |
-+-----------------------------------------------------------------------------------------------------------------------+
-|  Historical InBody Test Records (Table: Date | Weight | BMI | Body Fat % | Muscle Mass kg)                            |
-+-----------------------------------------------------------------------------------------------------------------------+
-|                                                                                                                       |
-|  SCIENTIFIC TRAINING PROGRESS & PERFORMANCE METRICS                                                                   |
-|  Comprehensive performance analytics: Progressive volume load and muscle group distribution.                          |
-|  Time Range Filter: [ 1 Month | 3 Months* | 6 Months | All Time ]                                                     |
-|                                                                                                                       |
-|  [Dumbbell] CUMULATIVE VOLUME                                  |  [Flame] ESTIMATED CALORIC BURN                        |
-|  2.40 tons                                                    |  282 kcal                                              |
-|  Progressive Overload Load                                    |  Resistance Energy Expenditure                         |
-+-----------------------------------------------------------------------------------------------------------------------+
-|                                                              |                                                        |
-|  TRAINING VOLUME PROGRESSION (PROGRESSIVE OVERLOAD)          |  MUSCLE GROUP VOLUME SHARE                             |
-|  (Line Chart: Volume kg over workout session dates)          |  (Donut Chart: Legs 55%, Back 27%, Chest 18%)          |
-|  [=========================================================] |             [   (O) Total: 2.4t   ]                    |
-|                                                              |                                                        |
-+-----------------------------------------------------------------------------------------------------------------------+
-```
-
----
+- **Header & Action Bar:** Dashboard title ("Body Metrics & Progress"), subtitle description, and "Refresh" data button.
+- **Plateau Alert Callout Banner:** Alert banner (highlighted when strength/weight plateau is detected) providing training volume adjustment tips.
+- **Assigned Coach Profile Card:** Personal Trainer card displaying coach avatar, Full Name, specialization, and direct contact options.
+- **Biometric Overview Metric Cards:** Four KPI summary cards showing Current Weight (kg), Body Fat Percentage (%), Skeletal Muscle Mass (kg), and BMI with delta change indicators.
+- **Transformation Timeline Charts:** Interactive multi-line chart tracking Weight, Body Fat %, and Muscle Mass progress over historical measurement dates.
+- **Scan History Data Table:** Historical measurement table detailing Scan Date, Weight (kg), Body Fat (%), Muscle Mass (kg), BMI, and evaluation notes.
+- **Loading State:** Skeleton cards and placeholder charts while fetching biometric records.
+- **Empty / Error State:** Empty state card when member has no recorded InBody scan entries.
 
 ## 3.34.3 Function Details
 
-### 1. Input Data
-- `Authorization`: Bearer JWT Token của Hội viên (`Role.CUSTOMER`).
-- `timeRange`: Tham số lọc thời gian (`1month` | `3months` | `6months` | `all`, mặc định: `3months`).
+### Input Data
 
-### 2. Validation Rules
-- Người dùng phải đăng nhập hợp lệ với vai trò `Role.CUSTOMER`.
-- `timeRange` phải thuộc tập giá trị hợp lệ: `1month`, `3months`, `6months`, `1year`, `all`.
-- Nếu phiên đăng nhập hết hạn hoặc không hợp lệ, hệ thống phản hồi `HTTP 401 Unauthorized`.
+| Data Name | Description |
+| :--- | :--- |
+| Authorization | Bearer JWT token in HTTP request header authenticating Customer session (Required). |
 
-### 3. Processing Details
-- Truy vấn cơ sở dữ liệu bảng `workout_sessions` theo `cus_id` của hội viên hiện tại với điều kiện `status = COMPLETED`.
-- Bóc tách toàn bộ `workout_logs` kèm `exercises` tương ứng.
-- Tính toán khối lượng lũy tiến `Volume = Reps x Weight` (kg) và Calo tiêu hao theo **BR-037**.
-- Tính toán tần suất tập luyện hàng tuần dựa trên ngày bắt đầu ca tập.
-- Gom nhóm và tính toán tỷ lệ phần trăm khối lượng theo từng nhóm cơ giải phẫu (Chest, Back, Legs, Shoulders, Arms, Core).
+### Output Data
 
-### 4. Output Data
-- HTTP 200 OK trả về cấu trúc `TrainingProgressResponseDto` gồm:
-  - `customer`: Tóm tắt thông tin gói tập và tiến độ hoàn thành buổi tập.
-  - `kpis`: Số buổi tập hoàn thành (`completedSessionsCount`), tổng khối lượng tạ (`cumulativeVolumeKg`), calo tiêu hao (`totalCaloriesBurned`), tần suất tập hàng tuần (`weeklyFrequency`).
-  - `progressiveOverload`: Mảng chuỗi số liệu khối lượng và calo theo từng ngày tập.
-  - `muscleGroupDistribution`: Tỷ trọng khối lượng theo từng nhóm cơ giải phẫu.
+| Data Name | Description |
+| :--- | :--- |
+| StatusCode | Standard HTTP response code (integer 200). |
+| Message | Success confirmation message string. |
+| Customer | Member basic identification object. |
+| Id | Customer UUID identifier, field of `Customer`. |
+| FullName | Member full legal name, field of `Customer`. |
+| AssignedTrainer | Assigned personal trainer profile object. |
+| Id | Coach UUID identifier, field of `AssignedTrainer`. |
+| FullName | Coach legal full name, field of `AssignedTrainer`. |
+| AvatarUrl | Coach avatar image URL, field of `AssignedTrainer`. |
+| LatestMetrics | Most recent body metrics snapshot object. |
+| WeightKg | Current measured body weight in kg, field of `LatestMetrics`. |
+| BodyFatPct | Current body fat percentage, field of `LatestMetrics`. |
+| MuscleMassKg | Current skeletal muscle mass in kg, field of `LatestMetrics`. |
+| Bmi | Current Body Mass Index score, field of `LatestMetrics`. |
+| MetricsHistory | Array of historical biometric scan records. |
+| Id | Scan record unique UUID, item field of `MetricsHistory`. |
+| WeightKg | Recorded weight in kg, item field of `MetricsHistory`. |
+| BodyFatPct | Recorded body fat percentage, item field of `MetricsHistory`. |
+| MuscleMassKg | Recorded muscle mass in kg, item field of `MetricsHistory`. |
+| Bmi | Calculated BMI value, item field of `MetricsHistory`. |
+| MeasuredAt | Measurement timestamp in ISO 8601, item field of `MetricsHistory`. |

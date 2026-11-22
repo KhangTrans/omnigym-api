@@ -48,6 +48,7 @@ describe('UC-43.1: Update Trainer Profile (TrainersService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
       trainer: {
         findUnique: jest.fn(),
         update: jest.fn().mockResolvedValue(mockTrainer),

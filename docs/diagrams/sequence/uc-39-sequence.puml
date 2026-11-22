@@ -1,115 +1,66 @@
-﻿@startuml uc_39_sequence
-skinparam backgroundColor #FFFFFF
-skinparam defaultFontName Arial
-skinparam defaultFontSize 12
-skinparam roundCorner 8
-skinparam shadowing false
-skinparam responseMessageBelowArrow true
-skinparam sequenceMessageAlign center
-skinparam sequenceLifeLineBorderColor #000000
-skinparam sequenceLifeLineBackgroundColor #E2E8F0
-skinparam sequenceGroupBorderColor #475569
-skinparam sequenceGroupBackgroundColor #F1F5F9
-skinparam sequenceGroupHeaderFontStyle bold
+@startuml uc_39_sequence
+title UC-39: View Diet & Nutrition Regimen
 
-skinparam sequenceParticipant {
-    BackgroundColor #F8FAFC
-    BorderColor #000000
-    FontColor #000000
-    FontSize 12
-    FontStyle bold
-}
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
-skinparam sequenceActor {
-    BackgroundColor #F8FAFC
-    BorderColor #000000
-    FontColor #000000
-    FontSize 12
-    FontStyle bold
-}
+actor "Customer" as User
+participant "NutritionPlanPage" as Boundary
+participant "NutritionPlansController" as Controller
+participant "NutritionPlansService" as Service
+participant ":NutritionPlanRepository" as Repo
+database "Database" as DB
 
-skinparam sequenceArrow {
-    Color #000000
-    FontColor #000000
-    FontSize 11
-}
+User -> Boundary : 1. Access nutrition page (/nutrition-plan)
+activate User
+activate Boundary
 
-autonumber 1 "<b>[00]</b>"
-title UC-39: View Diet & Nutrition Plan
+Boundary -> Controller : 2. GET /api/nutrition-plans/my-active-plan
+activate Controller
 
-actor Customer as "Customer\n(Customer)"
-boundary NutritionPlanPage as "NutritionPlanPage\n(Boundary/View)"
-control NutritionPlansController as "NutritionPlansController\n(Controller)"
-control NutritionPlansService as "NutritionPlansService\n(Service)"
-entity PrismaService as "PrismaService\n(Repository)"
-database PostgreSQL as "PostgreSQL Database\n(Database)"
+Controller -> Service : 3. getActivePlanByCustomer(customerId)
+activate Service
 
-Customer -> NutritionPlanPage: Access "/nutrition-plan"
-activate Customer
-activate NutritionPlanPage
+Service -> Repo : 4. findActivePlanByCustomer(customerId)
+activate Repo
+Repo -> DB : 5. Execute SELECT Query
+activate DB
+DB --> Repo : 6. Return Result
+deactivate DB
+Repo --> Service : 7. Return Active Plan / Null
+deactivate Repo
 
-NutritionPlanPage -> NutritionPlansController: GET /api/customers/me/assessment
-activate NutritionPlansController
-NutritionPlansController -> PrismaService: findUnique Customer & BodyMetrics (cus_id = customerId)
-activate PrismaService
-PrismaService -> PostgreSQL: SELECT FROM customers WHERE cus_id = $1
-activate PostgreSQL
-PostgreSQL --> PrismaService: Return customer record & health_notes
-deactivate PostgreSQL
-PrismaService --> NutritionPlansController: Return Customer Profile & Assessment
-deactivate PrismaService
-NutritionPlansController --> NutritionPlanPage: 200 OK (assessment, isCompleted)
-deactivate NutritionPlansController
-
-alt hasCompletedAssessment == false (Customer has not completed health assessment / No PT booked)
-    NutritionPlanPage --> Customer: Render Prompt: "Book a Personal Trainer to Receive Your Diet Plan" (Link to /trainers)
-else hasCompletedAssessment == true (Customer has completed health assessment)
-    NutritionPlanPage -> NutritionPlansController: GET /api/nutrition-plans/my-active-plan
-    activate NutritionPlansController
-    NutritionPlansController -> NutritionPlansService: getActivePlanByCustomer(customerId)
-    activate NutritionPlansService
-    NutritionPlansService -> PrismaService: findFirst nutrition_plans WHERE cus_id = customerId AND status = 'ACTIVE'
-    activate PrismaService
-    PrismaService -> PostgreSQL: SELECT * FROM nutrition_plans WHERE cus_id = $1 AND status = 'ACTIVE' LIMIT 1
-    activate PostgreSQL
-    PostgreSQL --> PrismaService: Return active nutrition plan record (or null)
-    deactivate PostgreSQL
-    PrismaService --> NutritionPlansService: Return NutritionPlan entity (or null)
-    deactivate PrismaService
-    NutritionPlansService --> NutritionPlansController: Return active plan response
-    deactivate NutritionPlansService
-    NutritionPlansController --> NutritionPlanPage: 200 OK (data: plan or null)
-    deactivate NutritionPlansController
-
-    alt activePlan == null (Personal Trainer is currently preparing the nutrition regimen)
-        NutritionPlanPage --> Customer: Render In-Progress State: "Your Nutrition Plan is Being Prepared" (Please wait for trainer to formulate plan)
-    else activePlan != null (Personal Trainer has published active nutrition plan)
-        NutritionPlanPage --> Customer: Render Active Plan (Target Calories, Meal Schedule, Portions & Trainer Notes)
-    end
+alt Active Plan Not Found (Empty State)
+    Service --> Controller : 7.1. Return null
+    Controller --> Boundary : 7.2. Return 200 OK (data: null)
+    Boundary --> User : 7.3. Show Empty State
+else Active Plan Found
+    Service --> Controller : 7.4. Return Plan DTO
+    Controller --> Boundary : 7.5. Return 200 OK
+    Boundary --> User : 7.6. Render Active Nutrition Plan
 end
 
-opt Customer clicks "Plan History" button
-    Customer -> NutritionPlanPage: Click "Plan History" button
-    NutritionPlanPage -> NutritionPlansController: GET /api/nutrition-plans/my-history
-    activate NutritionPlansController
-    NutritionPlansController -> NutritionPlansService: getPlanHistoryByCustomer(customerId)
-    activate NutritionPlansService
-    NutritionPlansService -> PrismaService: findMany nutrition_plans WHERE cus_id = customerId ORDER BY created_at DESC
-    activate PrismaService
-    PrismaService -> PostgreSQL: SELECT * FROM nutrition_plans WHERE cus_id = $1 ORDER BY created_at DESC
-    activate PostgreSQL
-    PostgreSQL --> PrismaService: Return list of archived and active nutrition plans
-    deactivate PostgreSQL
-    PrismaService --> NutritionPlansService: Return nutrition plan history
-    deactivate PrismaService
-    NutritionPlansService --> NutritionPlansController: Return total and history data
-    deactivate NutritionPlansService
-    NutritionPlansController --> NutritionPlanPage: 200 OK (total, data: history[])
-    deactivate NutritionPlansController
-    NutritionPlanPage --> Customer: Render Nutrition History Modal with past diet plans (BR-047)
-end
+User -> Boundary : 8. Click "Plan History"
+Boundary -> Controller : 9. GET /api/nutrition-plans/my-history
 
-deactivate NutritionPlanPage
-deactivate Customer
+Controller -> Service : 10. getPlanHistoryByCustomer(customerId)
+
+Service -> Repo : 11. findAllPlansByCustomer(customerId)
+activate Repo
+Repo -> DB : 12. Execute SELECT Query
+activate DB
+DB --> Repo : 13. Return Result
+deactivate DB
+Repo --> Service : 14. Return Plan Entities
+deactivate Repo
+
+Service --> Controller : 15. Return History DTO
+deactivate Service
+Controller --> Boundary : 16. Return 200 OK
+deactivate Controller
+Boundary --> User : 17. Render Plan History Modal
+deactivate Boundary
+deactivate User
 
 @enduml

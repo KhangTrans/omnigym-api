@@ -4,7 +4,7 @@
 
 - **Primary Actor:** Customer (Hội viên / Khách hàng).
 - **Interface:**
-  - Giao diện Không gian Khách hàng (`/luyen-tap` hoặc `/workout` - Tab "Lộ trình rèn luyện"): Màn hình hiển thị lộ trình rèn luyện cá nhân hóa theo từng giai đoạn do Huấn luyện viên biên soạn, card tổng quan tiến độ rèn luyện, danh sách bài tập phân nhóm theo ngày trong tuần, và cửa sổ Modal chi tiết động tác tích hợp video kỹ thuật (UC-28).
+  - Giao diện Không gian Khách hàng (`/workout` hoặc `/workout` - Tab "Lộ trình rèn luyện"): Màn hình hiển thị lộ trình rèn luyện cá nhân hóa theo từng giai đoạn do Huấn luyện viên biên soạn, card tổng quan tiến độ rèn luyện, danh sách bài tập phân nhóm theo ngày trong tuần, và cửa sổ Modal chi tiết động tác tích hợp video kỹ thuật (UC-28).
 - **Data Processing Overview:**
   - Tiếp nhận và xác thực JWT Bearer Token trong `Authorization` header của yêu cầu từ người dùng (`Role.CUSTOMER`), kiểm tra trạng thái hoạt động của tài khoản thông qua `JwtAuthGuard` và `RolesGuard`. Nếu chưa đăng nhập hoặc không có vai trò Customer, hệ thống từ chối yêu cầu và phản hồi mã lỗi 401 Unauthorized hoặc 403 Forbidden.
   - Trích xuất định danh khách hàng an toàn từ `@CurrentUser('sub') userId`. Truy vấn bảng `customers` theo `id = userId` (hoặc qua quan hệ tài khoản `accounts.id = userId`). Nếu không tìm thấy, hệ thống phản hồi 404 Not Found.
@@ -27,7 +27,7 @@
 
 ## 3.27.2 Screen Layout
 
-### Giao diện Lộ trình rèn luyện cá nhân (`/luyen-tap` - Tab Lộ trình)
+### Giao diện Lộ trình rèn luyện cá nhân (`/workout` - Tab Lộ trình)
 
 _Figure 27.1: Màn hình Lộ trình rèn luyện cá nhân dành cho Khách hàng (Customer Training Roadmap Page)_
 

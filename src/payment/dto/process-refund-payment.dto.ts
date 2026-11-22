@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsNotEmpty,
@@ -33,6 +34,7 @@ export class ProcessRefundPaymentDto {
     minLength: 3,
     maxLength: 100,
   })
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @ValidateIf((o) => o.action === ProcessRefundAction.PROCESS)
   @IsNotEmpty({
     message:
@@ -55,6 +57,7 @@ export class ProcessRefundPaymentDto {
     minLength: 10,
     maxLength: 1000,
   })
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @ValidateIf((o) => o.action === ProcessRefundAction.REJECT)
   @IsNotEmpty({
     message: 'Rejection reason is required when rejecting a refund payout',

@@ -3,96 +3,72 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
-skinparam nodesep 80
-skinparam ranksep 80
 hide circle
-
-' --- NEXT.JS CLIENT COMPONENTS ---
-class RefundDetailModal <<Boundary>> {
-    + isOpen: boolean
-    + refundId: string | null
-    + detail: RefundDetail | null
-    + reviewMode: "APPROVE" | "REJECT" | null
-    + managerNote: string
-    + rejectionReason: string
-    + submittingReview: boolean
-    + handleReviewSubmit(): Promise<void>
-    + onClose(): void
-}
-
-class RefundsTab <<Boundary>> {
-    + activeDetailRefundId: string | null
-    + fetchRefundRequests(): Promise<void>
-}
 
 ' --- CONTROLLERS ---
 class PaymentController <<Controller>> {
-    - paymentService: PaymentService
-    + reviewRefundRequest(id: string, managerId: string, dto: ReviewRefundRequestDto): Promise<RefundDetailResponseDto>
+    −_paymentService: PaymentService
+    --
+    ﹢reviewRefundRequest(id: string, managerId: string, dto: ReviewRefundRequestDto): Promise<RefundDetailResponseDto>
 }
 
 ' --- SERVICES ---
 class PaymentService <<Service>> {
-    - prisma: PrismaService
-    + reviewRefundRequest(managerId: string, refundId: string, dto: ReviewRefundRequestDto): Promise<RefundDetailResponseDto>
-    + getRefundRequestDetail(userId: string, userRole: string, refundId: string): Promise<RefundDetailResponseDto>
+    −_paymentRepository: PaymentRepository
+    −_logger: Logger
+    --
+    ﹢reviewRefundRequest(managerId: string, refundId: string, dto: ReviewRefundRequestDto): Promise<RefundDetailResponseDto>
 }
 
-' --- DATABASE SERVICE ---
-class PrismaService <<Service>> {
-    + refundRequest: any
+' --- REPOSITORIES ---
+class PaymentRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findRefundById(refundId: string): Promise<object | null>
+    ﹢updateRefundReviewStatus(refundId: string, status: RefundStatus, managerId: string, notes: object): Promise<object>
+    ﹢findRefundDetail(refundId: string): Promise<object | null>
 }
 
-' --- DTOs & ENUMS ---
+' --- DTOs (Data Transfer Objects) ---
 class ReviewRefundRequestDto <<DTO>> {
-    + action: ReviewRefundAction
-    + managerNote: string | null
-    + rejectionReason: string | null
+    ﹢action: ReviewRefundAction
+    ﹢managerNote?: string | null
+    ﹢rejectionReason?: string | null
 }
 
-enum ReviewRefundAction <<Enum>> {
+class RefundDetailResponseDto <<DTO>> {
+    ﹢id: string
+    ﹢refundCode: string
+    ﹢status: RefundStatus
+    ﹢managerNote?: string | null
+    ﹢rejectionReason?: string | null
+    ﹢reviewedAt?: Date | null
+    ﹢isResubmittable: boolean
+}
+
+' --- ENUMS ---
+enum ReviewRefundAction <<enumeration>> {
     APPROVE
     REJECT
 }
 
-class RefundDetailResponseDto <<DTO>> {
-    + id: string
-    + refundCode: string
-    + status: RefundStatus
-    + managerNote: string | null
-    + rejectionReason: string | null
-    + reviewedAt: Date | null
-    + isResubmittable: boolean
-}
-
-enum RefundStatus <<Enum>> {
+enum RefundStatus <<enumeration>> {
     PENDING
     APPROVED
     REJECTED
     PROCESSED
 }
 
-' --- MODELS ---
-class RefundRequest <<Entity>> {
-    + id: string
-    + refundCode: string
-    + status: RefundStatus
-    + managerNote: string | null
-    + rejectionReason: string | null
-    + managerId: string | null
-    + reviewedAt: Date | null
-    + updatedAt: Date
-}
-
 ' --- RELATIONSHIPS ---
-RefundsTab ..> RefundDetailModal : opens
-RefundDetailModal ..> PaymentController : PATCH /api/payments/refund-requests/:id/review
-PaymentController --> PaymentService : delegates
-PaymentController ..> ReviewRefundRequestDto : validates
-ReviewRefundRequestDto --> ReviewRefundAction : action
-PaymentService --> PrismaService : updates
-PaymentService ..> RefundDetailResponseDto : returns
-RefundRequest --> RefundStatus : status
-PrismaService ..> RefundRequest : maps to
+PaymentController --> PaymentService
+PaymentService --> PaymentRepository
+
+PaymentController ..> ReviewRefundRequestDto
+PaymentController ..> RefundDetailResponseDto
+PaymentService ..> ReviewRefundRequestDto
+PaymentService ..> RefundDetailResponseDto
+
+ReviewRefundRequestDto ..> ReviewRefundAction
+RefundDetailResponseDto ..> RefundStatus
 
 @enduml

@@ -1,0 +1,68 @@
+@startuml uc_48_12_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    −_trainersService: TrainersService
+    --
+    ﹢recordCustomerBodyMetric(userId: string, customerId: string, dto: RecordCustomerBodyMetricDto): Promise<RecordBodyMetricResponseDto>
+}
+
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    −_trainerRepository: TrainerRepository
+    −_logger: Logger
+    --
+    ﹢recordCustomerBodyMetric(trainerAccountId: string, customerId: string, dto: RecordCustomerBodyMetricDto): Promise<RecordBodyMetricResponseDto>
+}
+
+' --- REPOSITORIES ---
+class TrainerRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findAssignedPtPackage(trainerId: string, customerId: string): Promise<object | null>
+    ﹢upsertBodyMetricTransaction(customerId: string, targetDate: Date, metricData: object): Promise<object>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RecordCustomerBodyMetricDto <<DTO>> {
+    ﹢weightKg: number
+    ﹢heightCm: number
+    ﹢bodyFatPercentage?: number
+    ﹢muscleMassKg?: number
+    ﹢recordedDate?: string
+}
+
+class RecordBodyMetricResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: RecordBodyMetricDataDto
+}
+
+class RecordBodyMetricDataDto <<DTO>> {
+    ﹢id: string
+    ﹢customerId: string
+    ﹢recordedDate: string
+    ﹢heightCm: number
+    ﹢weightKg: number
+    ﹢bmi: number
+    ﹢bodyFatPercentage?: number | null
+    ﹢muscleMassKg?: number | null
+}
+
+' --- RELATIONSHIPS ---
+TrainersController --> TrainersService
+TrainersService --> TrainerRepository
+
+TrainersController ..> RecordCustomerBodyMetricDto
+TrainersController ..> RecordBodyMetricResponseDto
+TrainersService ..> RecordCustomerBodyMetricDto
+TrainersService ..> RecordBodyMetricResponseDto
+
+RecordBodyMetricResponseDto *-- RecordBodyMetricDataDto
+
+@enduml

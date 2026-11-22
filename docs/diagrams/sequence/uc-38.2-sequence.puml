@@ -1,68 +1,75 @@
 @startuml uc_38_2_sequence
-title UC-38.2: View Refund Status & Detail (Customer)
+skinparam dpi 300
+title UC-38.2: View Refund Detail (Customer)
 
-actor "Customer" as Customer
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
 participant "PurchasedPackagesTab" as Boundary
-participant "ViewRefundModal" as Modal
 participant "PaymentController" as Controller
 participant "PaymentService" as Service
-participant "PrismaService" as Prisma
+participant ":PaymentRepository" as Repo
 database "Database" as DB
 
-Customer -> Boundary : 1. Click "Refund Pending / Refunded / Refund Rejected" badge or "Refund Info"
-activate Customer
+User -> Boundary : 1. Click "Xem chi tiết hoàn tiền" (refundId)
+activate User
 activate Boundary
 
-Boundary -> Modal : 2. Open view refund details modal (packageItem)
-activate Modal
+Boundary -> Boundary : 2. Set isLoading = true
+activate Boundary
+deactivate Boundary
 
-Modal -> Controller : 3. GET /api/payments/refund-requests/:id
+Boundary -> Controller : 3. GET /api/payments/refund-requests/:id (Bearer Token)
 activate Controller
 
-Controller -> Service : 4. getRefundRequestDetail(userId, userRole, refundId)
+Controller -> Service : 4. getRefundRequestDetail(userId, userRole, id)
 activate Service
 
-Service -> Prisma : 5. findUnique(id: refundId) with package & transactions
-activate Prisma
-Prisma -> DB : 6. SELECT * FROM refund_requests WHERE refund_id = :id
+Service -> Repo : 5. findRefundById(id)
+activate Repo
+
+Repo -> DB : 6. Execute SELECT query
 activate DB
-DB --> Prisma : 7. Return Result
+DB --> Repo : 7. Return Result
 deactivate DB
-Prisma --> Service : 8. Return Refund Record with Relations
-deactivate Prisma
 
-alt [Refund Record Not Found]
-    Service --> Controller : 8.1. Throw NotFoundException("Refund request not found.")
-    Controller --> Modal : 8.2. Return 404 Not Found
-    Modal --> Customer : 8.3. Display error message
-else [Unauthorized Access (IDOR Protection)]
-    Service --> Controller : 8.4. Throw ForbiddenException("You are not authorized to view this refund request.")
-    Controller --> Modal : 8.5. Return 403 Forbidden
-    Modal --> Customer : 8.6. Display permission denied message
-else [Successful Retrieval]
-    Service -> Service : 9. Calculate isResubmittable flag (REJECTED, <= 30 days, unused)
-    activate Service
-    deactivate Service
+alt Refund Request Not Found
+    Repo --> Service : 7.1. Return null
+    Service --> Controller : 7.2. Throw NotFoundException ("Refund request not found.")
+    Controller --> Boundary : 7.3. Return 404 Not Found
+    Boundary --> User : 7.4. Display Refund Request Not Found Alert
 
-    Service --> Controller : 10. Return RefundDetailResponseDto
-    deactivate Service
+else Unauthorized Customer (Ownership Violation)
+    Repo --> Service : 7.5. Return Result
+    Service --> Controller : 7.6. Throw ForbiddenException ("You are not authorized to view this refund request.")
+    Controller --> Boundary : 7.7. Return 403 Forbidden
+    Boundary --> User : 7.8. Display Unauthorized Access Alert
 
-    Controller --> Modal : 11. Return 200 OK (RefundDetailResponseDto)
-    deactivate Controller
-
-    Modal --> Customer : 12. Display refund progress timeline, 15% deduction, bank info, and reason
-
-    alt [Status is REJECTED and isResubmittable is True]
-        Modal --> Customer : 12.1. Show rejection reason and "Resubmit Request" action button
-        Customer -> Modal : 13. Click "Resubmit Request"
-        Modal -> Boundary : 14. Trigger onResubmit(packageItem)
-        Boundary --> Customer : 15. Close details and open SubmitRefundModal
-    else [Status is PROCESSED]
-        Modal --> Customer : 12.2. Show bank transaction reference (bankRef) and disbursement date
+else Authorized & Found (Happy Path)
+    alt Execute Success
+        Repo --> Service : 7.9.1.1. Return Result
+        Service -> Service : 7.9.1.2. Verify 30-Day Window & Unused Conditions (Audit Checklist)
+        activate Service
+        deactivate Service
+        Service -> Service : 7.9.1.3. Calculate isResubmittable Flag
+        activate Service
+        deactivate Service
+        Service --> Controller : 7.9.1.4. Return RefundDetailResponseDto
+        Controller --> Boundary : 7.9.1.5. Return 200 OK (RefundDetailResponseDto)
+        Boundary --> User : 7.9.1.6. Display Refund Dossier, Audit Checklist, Progress Timeline & Bank Info
+    else Execute Failed
+        Repo --> Service : 7.9.2.1. Throw Exception
+        Service --> Controller : 7.9.2.2. Throw InternalServerErrorException
+        Controller --> Boundary : 7.9.2.3. Return 500 Internal Server Error
+        Boundary --> User : 7.9.2.4. Display Error Toast Notification
     end
+    deactivate Repo
+    deactivate Service
+    deactivate Controller
+    deactivate Boundary
+    deactivate User
 end
 
-deactivate Modal
-deactivate Boundary
-deactivate Customer
 @enduml

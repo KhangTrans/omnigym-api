@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TrainersService } from './trainers.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -83,6 +84,7 @@ describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
   };
 
   const mockPrisma = {
+    trainerReview: { findMany: jest.fn().mockResolvedValue([]) },
     trainer: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -103,6 +105,7 @@ describe('TrainersService - UC-55.5 View Trainer Schedules', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
+        { provide: NotificationsService, useValue: { createNotification: jest.fn() } },
         { provide: PrismaService, useValue: mockPrisma },
         { provide: MailService, useValue: mockMail },
         { provide: CloudinaryService, useValue: mockCloudinary },

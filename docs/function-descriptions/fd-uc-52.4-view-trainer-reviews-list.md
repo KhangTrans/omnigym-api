@@ -1,82 +1,47 @@
-# 3.52.4 Function: View Trainer Reviews List (UC-52.4)
+# 3.52.4 Function: View Trainer Reviews List
 
 ## 3.52.4.1 Function Description
-
-- **Primary Actor:** Staff, Manager, System Admin
-- **Secondary Actors:** None
-- **Interface:** Web Console (`/admin/blog-reviews` -> Trainer Reviews Tab).
-- **Data Processing Overview:**
-  - **Receive:** Accept trainer reviews query request (`GET /api/gym-info/reviews/staff/trainers`) accompanied by JWT Bearer Token in `Authorization` header and optional query parameters conforming to `StaffTrainerReviewQueryDto` (`page`, `limit`, `trainerId`, `rating`, `replyStatus`, `search`).
-  - **Validate Session & Role:** Authenticate active session via `JwtAuthGuard` and enforce role authorization via `RolesGuard(STAFF, MANAGER, SYSTEM_ADMIN)`. If token is missing/expired, return HTTP 401 `UnauthorizedException`; if role is unauthorized or account status is not `ACTIVE`, return HTTP 403 `ForbiddenException` (EX-01, EX-02).
-  - **Calculate 12-Month Quality Score per Trainer (BR-056):** Query all trainers and their review history in `trainer_reviews` where `createdAt >= now - 12 months`. Compute arithmetic mean of ratings rounded to 1 decimal place (defaults to `5.0` if no reviews in period). Tally lifetime review counts, 12-month review counts, and unreplied counts for each trainer.
-  - **Query Paginated Reviews (BR-054):** Construct dynamic database query filters based on `trainerId`, `rating`, `replyStatus`, and `search` (matching student name, code, trainer name, or comment text). Execute queries to retrieve matching count and review rows joined with `trainers`, `customers`, and `customer_packages`.
-  - **Return Response:** Return HTTP 200 OK with `StaffTrainerReviewsListResponseDto` containing system performance summary, individual trainer summary cards, formatted reviews list, and pagination metadata.
-
----
+Interface: Web Management Portal - Trainer Reviews Console (/admin/blog-reviews) (UC-52.4)
 
 ## 3.52.4.2 Screen Layout
 
-*Figure 52.4: Staff Trainer Reviews & Performance Console*
+Figure 3.52.4.1: Staff Trainer Reviews & Performance Oversight Console
 
-The Trainer Reviews tab is displayed when a Staff member navigates to `/admin/blog-reviews` and clicks the "Trainer Reviews" tab:
-
-- **Tab Control Bar:**
-  - "Pending Articles", "Gym Reviews", and "Trainer Reviews" tab buttons showing real-time counters.
-- **Top Section - Trainer Quality & Rating Summary Grid (BR-056):**
-  - Section Header: Title "Trainer Coaching Quality & Rating Summary" with system average rating score.
-  - Trainer Performance Cards Grid: Responsive cards for each trainer displaying:
-    - Trainer avatar image and full name.
-    - Coaching specialty (e.g., "Hypertrophy & Strength").
-    - Quality score badge with golden star (e.g., "★ 4.9") computed per BR-056.
-    - Total reviews counter.
-    - Interactive click-to-filter: Clicking any trainer card filters the table below to only that trainer's reviews.
-- **Search & Filter Toolbar:**
-  - Search input: "Search by trainer, student, feedback...".
-  - Trainer dropdown: "All Trainers" or specific trainer selection.
-  - Star rating dropdown: "All Ratings", "5 Stars", "4 Stars", ...
-  - Reply status dropdown: "All Status", "Replied", "Pending Reply".
-  - Refresh button with spinner indicator.
-- **Reviews Data Table Section (BR-054):**
-  - Columns:
-    - `Trainer`: Trainer avatar, name, and star quality score.
-    - `Student`: Student avatar, name, and customer code badge (`CUS-XXXX`).
-    - `Rating`: Star rating icons and numeric score `(X/5)`.
-    - `Feedback Content`: Student comment text (clamped to 2 lines), trainer reply preview with green border accent, and training package badge.
-    - `Date`: Submission date formatted (`DD/MM/YYYY`).
-    - `Status`: Status badge (`Replied` in green or `Pending Reply` in amber).
-    - `Action`: Static "Details" button for interface completeness (inspection managed under separate detail use-case).
-
----
+Tab Navigation Bar: Multi-tab navigation control ('Pending Articles', 'Gym Reviews', 'Trainer Reviews') with real-time numeric badges.
+Trainer Performance Cards Grid: Horizontally scrollable row of summary cards displaying trainer avatars, coach names, 12-month quality ratings (e.g., '★ 4.9'), and total reviews counter (clicking any card filters reviews table by that trainer).
+Search & Filter Controls: Keyword search box (trainer name, student name, or feedback text), trainer dropdown, star rating dropdown, and reply status dropdown ('All', 'Pending Reply', 'Replied').
+Trainer Reviews Data Table: Data table with columns for Trainer Profile (avatar, name, rating), Student Profile (name, member code), Rating Score, Feedback Content (with package badge and reply preview), Submission Date, Status Badge, and Action ('Details' button).
+Pagination Bar: Standard pagination footer with page buttons and rows per page selector.
+Loading State: Displays skeleton rows during data loading and refresh operations.
+Empty / Error State: Displays empty state placeholder when no records match filter criteria, or error banner with retry action on API error.
 
 ## 3.52.4.3 Function Details
 
-- **Input Data**
+### Input Data
 
 | Data Name | Description |
-|---|---|
-| `Authorization` | JWT access token in `Bearer <token>` format, containing user `sub` (Account UUID) and `role`. |
-| `page` | Current page number (optional, integer, minimum: 1, default: 1). |
-| `limit` | Number of records per page (optional, integer, minimum: 1, maximum: 50, default: 10). |
-| `trainerId` | Trainer unique identifier UUID filter (optional). |
-| `rating` | Star rating score filter (optional, integer between 1 and 5). |
-| `replyStatus` | Reply status filter enum (`ALL`, `UNREPLIED`, `REPLIED`, default: `ALL`). |
-| `search` | Keyword string to filter by student name, code, trainer name, or comment text (optional). |
+| :--- | :--- |
+| Authorization | Bearer JWT token in HTTP request header authenticating Staff, Manager, or Admin session (Required). |
+| page | Page number for pagination (Optional, positive integer, default 1). |
+| limit | Number of records per page (Optional, integer 1 to 50, default 10). |
+| trainerId | UUID filter to retrieve reviews for a specific trainer (Optional, UUID format). |
+| rating | Star rating filter (Optional, integer 1 to 5). |
+| replyStatus | Filter by reply status (Optional, enum: 'ALL', 'UNREPLIED', 'REPLIED', default 'ALL'). |
+| search | Keyword search string matching student name, code, trainer name, or review comment (Optional, string). |
 
-- **Validation Rules**
-
-- The request must originate from an authenticated session with `STAFF`, `MANAGER`, or `SYSTEM_ADMIN` role and account status `ACTIVE`; returns HTTP 401 `UnauthorizedException` or HTTP 403 `ForbiddenException`.
-- `page` must be an integer $\ge 1$; invalid values return HTTP 400 `BadRequestException`.
-- `limit` must be an integer between 1 and 50; invalid values return HTTP 400 `BadRequestException`.
-- `rating` must be an integer between 1 and 5 if supplied.
-- `trainerId` must be a valid UUID string if supplied.
-- `replyStatus` must be one of `ALL`, `UNREPLIED`, `REPLIED` if supplied.
-
-- **Output Data**
+### Output Data
 
 | Data Name | Description |
-|---|---|
-| `statusCode` | HTTP status code (200). |
-| `message` | Success confirmation message ("Truy xuất danh sách đánh giá huấn luyện viên thành công."). |
-| `data.summary` | Object containing `totalReviews`, `averageSystemRating`, `totalTrainers`, `unrepliedCount`, and `trainersSummary` array. |
-| `data.reviews` | Array of review objects (`id`, `trainer`, `client`, `packageName`, `rating`, `comment`, `replyComment`, `hasReply`, `status`, `createdAt`, `formattedDate`). |
-| `data.pagination` | Object containing pagination metadata (`page`, `limit`, `total`, `totalPages`). |
+| :--- | :--- |
+| statusCode | HTTP response status code (200 OK). |
+| message | Human-readable confirmation message. |
+| totalReviews | Total lifetime reviews across all personal trainers. |
+| averageSystemRating | Global average quality rating score across all trainers. |
+| totalTrainers | Total number of trainers registered in the system. |
+| unrepliedCount | Total count of trainer reviews awaiting response. |
+| trainersSummary | Array of per-trainer summary objects (trainerId, trainerName, ratingAvg, totalReviews, unrepliedCount). |
+| reviews | Array of review records (id, trainer, client, packageName, rating, comment, replyComment, hasReply, status, createdAt, formattedDate). |
+| page | Current page index. |
+| limit | Number of items per page. |
+| total | Total count of matching reviews. |
+| totalPages | Total number of available pages. |

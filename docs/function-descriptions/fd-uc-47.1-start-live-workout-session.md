@@ -8,7 +8,7 @@
     - Bàn cờ lịch làm việc (`/trainer/calendar`): Modal chi tiết ca tập (`SessionDetailModal`) với nút "Start Session".
     - Màn hình Điều khiển Buổi tập Trực tiếp (`/trainer/live-sessions/[id]`): Giao diện tương tác Live Workout (`TrainerLiveSession`), đồng hồ bấm giờ trực tiếp, danh sách bài tập, bảng ghi nhận số hiệp, mức tạ, RPE và trạng thái hoàn thành.
   - Phía Học viên:
-    - Trang Luyện tập (`/workout` hoặc `/luyen-tap`): Banner nổi bật thông báo phiên tập trực tiếp đang diễn ra cùng Huấn luyện viên (Live Activity Card) kèm thời gian đã tập và bài tập đang theo dõi.
+    - Trang Luyện tập (`/workout` hoặc `/workout`): Banner nổi bật thông báo phiên tập trực tiếp đang diễn ra cùng Huấn luyện viên (Live Activity Card) kèm thời gian đã tập và bài tập đang theo dõi.
 - **Data Processing Overview:**
   1. Tiếp nhận yêu cầu bắt đầu ca tập trực tiếp từ Huấn luyện viên thông qua endpoint `POST /api/workout-plans/sessions/:sessionId/start-live`.
   2. Xác thực định danh và phân quyền:
@@ -32,7 +32,7 @@
   6. Tải và bóc tách danh sách bài tập được gán trong giáo án (`workout_plan_details` kết hợp `exercises`), tự động lọc bài tập phù hợp theo thứ trong tuần của ca tập.
   7. Phản hồi HTTP 200 OK kèm `StartLiveSessionResponseDto` và điều hướng Huấn luyện viên vào màn hình Live Session (`/trainer/live-sessions/[sessionId]`).
   8. Kích hoạt đồng hồ bấm giờ (Stopwatch Timer) chạy theo thời gian thực trên giao diện, tính toán chênh lệch giây chính xác từ timestamp gốc và thời lượng tạm dừng, đảm bảo không lệch giờ khi tải lại trang (F5) hoặc đổi tab.
-  9. Đồng bộ sang phía Học viên: Khi học viên truy cập trang `/workout` hoặc `/luyen-tap`, hệ thống gọi `GET /api/workout-plans/customer/active-live-session` (hoặc tra cứu trạng thái live của ca tập) để hiển thị Live Activity Banner với chấm xanh xung nhịp (Live pulsing green dot).
+  9. Đồng bộ sang phía Học viên: Khi học viên truy cập trang `/workout` hoặc `/workout`, hệ thống gọi `GET /api/workout-plans/customer/active-live-session` (hoặc tra cứu trạng thái live của ca tập) để hiển thị Live Activity Banner với chấm xanh xung nhịp (Live pulsing green dot).
   10. Hỗ trợ tạm dừng/tiếp tục đồng hồ (AF-1) qua endpoint `POST /api/workout-plans/sessions/:sessionId/pause-timer`.
   11. Khi ca tập hoàn thành qua quy trình xác nhận OTP/QR của UC-32 (`verifySessionCompletion`), hệ thống tự động giải phóng toàn bộ khóa Redis liên quan, mở khóa cho Huấn luyện viên bắt đầu ca mới.
 

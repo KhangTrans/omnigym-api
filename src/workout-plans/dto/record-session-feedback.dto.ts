@@ -8,6 +8,7 @@ import {
   IsString,
   Max,
   MaxLength,
+  Matches,
   Min,
 } from 'class-validator';
 
@@ -70,17 +71,19 @@ export class RecordSessionFeedbackDto {
   })
   @IsString({ message: 'Strengths feedback must be text' })
   @IsNotEmpty({ message: 'Strengths feedback cannot be empty' })
+  @Matches(/\S/, { message: 'Strengths feedback cannot be blank' })
   @MaxLength(1000, { message: 'Strengths feedback cannot exceed 1000 characters' })
   strengths: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     description: 'Technical form errors and areas for improvement',
     example: 'Control eccentric phase slower, exhale on concentric drive. Avoid knee cave.',
   })
-  @IsOptional()
-  @IsString()
+  @IsString({ message: 'Improvements feedback must be text' })
+  @IsNotEmpty({ message: 'Improvements feedback cannot be empty' })
+  @Matches(/\S/, { message: 'Improvements feedback cannot be blank' })
   @MaxLength(1000, { message: 'Improvements notes cannot exceed 1000 characters' })
-  improvements?: string;
+  improvements: string;
 
   @ApiPropertyOptional({
     description: 'Recovery recommendations, stretching, and homework tasks',

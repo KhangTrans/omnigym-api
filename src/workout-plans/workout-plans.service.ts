@@ -35,6 +35,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { lockCustomerPackages, assertPackageNotUnderRefund } from '../common/utils/refund-package-lock.util';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
 import {
   WorkoutPlanListResponseDto,
@@ -66,6 +67,7 @@ import {
   package_type_enum,
   sender_type_enum,
   dayoff_status_enum,
+  RefundStatus,
 } from '@prisma/client';
 import {
   PlanSchedulePreviewQueryDto,
@@ -99,6 +101,7 @@ import { RedisService } from '../redis/redis.service';
 import {
   SESSION_VERIFY_TTL_SECONDS,
   SESSION_MAX_VERIFY_HOURS,
+  TRAINER_FEEDBACK_MAX_HOURS,
   SESSION_VERIFY_KEY_PREFIX,
   LIVE_SESSION_TTL_SECONDS,
   LIVE_SESSION_TRAINER_PREFIX,
@@ -1972,7 +1975,11 @@ export class WorkoutPlansService {
         status: customer_package_status_enum.ACTIVE,
         packages: { type: package_type_enum.PT },
         remaining_sessions: { gt: 0 },
+        start_date: { lte: utcTargetDate },
         end_date: { gte: utcTargetDate },
+        refund_requests: {
+          none: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+        },
       },
       include: {
         customers: {
@@ -2098,6 +2105,8 @@ export class WorkoutPlansService {
 
     // 6. Thực thi Transaction tạo ca tập
     const createdSession = await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [targetCpkgId]);
+      await assertPackageNotUnderRefund(tx, [targetCpkgId]);
       let finalPlanId: string | null = existingPlan?.id || null;
       let exercisesCount = existingPlan?.workout_plan_details?.length || 0;
 
@@ -3261,6 +3270,9 @@ export class WorkoutPlansService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      const packageIds = sessionsToCreate.map((session) => session.cpkg_id);
+      await lockCustomerPackages(tx, packageIds);
+      await assertPackageNotUnderRefund(tx, packageIds);
       // 1. Tự động xóa các ca tập SCHEDULED trong tương lai của giáo án cũ trước
       if (futureOldSessionIds.size > 0 && shouldReplaceOld) {
         await tx.workoutSession.deleteMany({
@@ -3329,35 +3341,29 @@ export class WorkoutPlansService {
     sessionId: string,
     trainerId: string,
   ): Promise<InitiateSessionCompletionResponseDto> {
-    // 1. Resolve trainer profile
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: trainerId },
-      select: { id: true, fullName: true },
-    });
-
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { id: trainerId },
-        select: { id: true, fullName: true },
-      });
-    }
-
-    if (!trainer) {
-      throw new NotFoundException('Trainer profile not found.');
-    }
-
-    // 2. Fetch target workout session
+    // 1. Fetch target workout session
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
         customers: {
           select: { id: true, fullName: true },
         },
+        trainers: {
+          select: { id: true, fullName: true },
+        },
         workout_plans: {
           select: { id: true, plan_name: true },
         },
         customer_packages: {
-          select: { cpkg_id: true, remaining_sessions: true, status: true },
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            status: true,
+            refund_requests: {
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              select: { refundCode: true },
+            },
+          },
         },
       },
     });
@@ -3366,8 +3372,8 @@ export class WorkoutPlansService {
       throw new NotFoundException('Workout session not found.');
     }
 
-    // 3. Ownership boundary verification
-    if (session.trn_id !== trainer.id) {
+    // 2. Ownership boundary verification
+    if (session.trn_id !== trainerId) {
       throw new ForbiddenException(
         'You are not authorized to verify a workout session assigned to another trainer.',
       );
@@ -3396,7 +3402,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 5. Time window validation: cannot verify before start time, and cannot verify after 48-hour deadline (BR-111)
+    // 5. Time window validation: cannot verify before start time, and cannot verify after 24-hour deadline (BR-111)
     const now = new Date();
     if (now < session.startTime) {
       throw new BadRequestException(
@@ -3410,11 +3416,18 @@ export class WorkoutPlansService {
 
     if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
       throw new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym management for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym management for manual audit.',
       );
     }
 
-    // 6. Quota validation: package must have remaining sessions
+    // 6. A package under refund review cannot be used for a new PT session.
+    if (session.customer_packages?.refund_requests.length) {
+      throw new BadRequestException(
+        'This PT package is reserved for refund review and cannot be used for a new session.',
+      );
+    }
+
+    // 7. Quota validation: package must have remaining sessions
     if (
       session.customer_packages &&
       session.customer_packages.remaining_sessions <= 0
@@ -3432,7 +3445,7 @@ export class WorkoutPlansService {
     const cachePayload = {
       otp,
       sessionId: session.sess_id,
-      trainerId: trainer.id,
+      trainerId,
       customerId: session.cus_id,
       createdAt: now.getTime(),
     };
@@ -3468,7 +3481,7 @@ export class WorkoutPlansService {
       .create({
         data: {
           cus_id: session.cus_id,
-          trn_id: trainer.id,
+          trn_id: trainerId,
           sender_type: sender_type_enum.TRAINER,
           content: notifMessage,
           isRead: false,
@@ -3481,14 +3494,14 @@ export class WorkoutPlansService {
       });
 
     this.logger.log(
-      `[UC-40.3] Trainer ${trainer.id} initiated completion for session ${session.sess_id} with OTP ${otp}`,
+      `[UC-40.3] Trainer ${trainerId} initiated completion for session ${session.sess_id} with OTP ${otp}`,
     );
 
     // Bắn thông báo và Web Push đến Học viên yêu cầu xác nhận ca tập (UC-40.3)
     try {
       await this.notificationsService.notifySessionCompletionRequested(
         session.cus_id,
-        trainer.fullName,
+        session.trainers?.fullName || 'Huấn luyện viên',
         `${sessionDateFormatted} lúc ${sessionTimeFormatted}`,
         otp,
       );
@@ -3558,33 +3571,26 @@ export class WorkoutPlansService {
       );
     }
 
-    // 2. Resolve Customer profile
-    let customer = await this.prisma.customer.findUnique({
-      where: { id: customerId },
-      select: { id: true, fullName: true },
-    });
-
-    if (!customer) {
-      customer = await this.prisma.customer.findFirst({
-        where: { accounts: { id: customerId } },
-        select: { id: true, fullName: true },
-      });
-    }
-
-    if (!customer) {
-      throw new NotFoundException('Member profile not found in the system.');
-    }
-
-    // 3. Fetch workout session with relations
+    // 2. Fetch workout session with relations
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+          },
+        },
         customer_packages: {
           select: {
             cpkg_id: true,
             remaining_sessions: true,
             total_sessions: true,
             status: true,
+            refund_requests: {
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              select: { refundCode: true },
+            },
           },
         },
         trainers: {
@@ -3606,8 +3612,8 @@ export class WorkoutPlansService {
       throw new NotFoundException('Workout session not found.');
     }
 
-    // 4. Ownership verification
-    if (session.cus_id !== customer.id) {
+    // 3. Ownership verification
+    if (session.cus_id !== customerId) {
       throw new ForbiddenException(
         'You are not authorized to verify a workout session belonging to another member.',
       );
@@ -3636,7 +3642,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 6. Time window validation: cannot verify before session start time, and cannot exceed 48h limit (BR-111)
+    // 6. Time window validation: cannot verify before session start time, and cannot exceed 24h limit (BR-111)
     const now = new Date();
     if (now < session.startTime) {
       throw new BadRequestException(
@@ -3650,11 +3656,18 @@ export class WorkoutPlansService {
 
     if (hoursSinceEnd > SESSION_MAX_VERIFY_HOURS) {
       throw new BadRequestException(
-        'Session verification deadline has expired (maximum 48 hours). Please contact gym support for manual audit.',
+        'Session verification deadline has expired (maximum 24 hours). Please contact gym support for manual audit.',
       );
     }
 
-    // 7. Quota verification: package must have remaining sessions
+    // 7. A package under refund review cannot complete a PT session.
+    if (session.customer_packages?.refund_requests.length) {
+      throw new BadRequestException(
+        'This PT package is reserved for refund review and cannot complete a session.',
+      );
+    }
+
+    // 8. Quota verification: package must have remaining sessions
     if (
       !session.customer_packages ||
       session.customer_packages.remaining_sessions <= 0
@@ -3708,12 +3721,13 @@ export class WorkoutPlansService {
         // 3. Dispatch automated completion notification to Trainer
         const sessionDateFormatted = formatGymDate(session.startTime);
         const sessionTimeFormatted = formatGymTime(session.startTime);
-        const trainerNotif = `Member ${customer.fullName} has verified and completed the workout session on ${sessionDateFormatted} at ${sessionTimeFormatted}.`;
+        const customerName = session.customers?.fullName || 'Hội viên';
+        const trainerNotif = `Member ${customerName} has verified and completed the workout session on ${sessionDateFormatted} at ${sessionTimeFormatted}.`;
 
         await tx.message
           .create({
             data: {
-              cus_id: customer.id,
+              cus_id: session.cus_id,
               trn_id: session.trn_id,
               sender_type: sender_type_enum.CUSTOMER,
               content: trainerNotif,
@@ -3745,7 +3759,7 @@ export class WorkoutPlansService {
     }
 
     this.logger.log(
-      `[UC-32] Member ${customer.id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
+      `[UC-32] Member ${session.cus_id} verified session ${session.sess_id} via ${verifyMethod}. Remaining: ${updatedPackage.remaining_sessions}/${updatedPackage.total_sessions}`,
     );
 
     // Bắn thông báo hoàn thành ca tập đến học viên (BR-059 / UC-32)
@@ -3770,7 +3784,7 @@ export class WorkoutPlansService {
     try {
       await this.notificationsService.notifyTrainerSessionVerified(
         session.trn_id,
-        customer.fullName,
+        session.customers?.fullName || 'Hội viên',
         sessionTimeFormatted,
         updatedPackage.remaining_sessions,
         updatedPackage.total_sessions,
@@ -5122,20 +5136,6 @@ export class WorkoutPlansService {
     dto: TrainerRescheduleResponseDto,
     userId: string,
   ) {
-    let trainer = await this.prisma.trainer.findUnique({
-      where: { id: userId },
-    });
-
-    if (!trainer) {
-      trainer = await this.prisma.trainer.findFirst({
-        where: { accounts: { id: userId } },
-      });
-    }
-
-    if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
-    }
-
     const session = await this.prisma.workoutSession.findUnique({
       where: { sess_id: sessionId },
       include: {
@@ -5166,9 +5166,13 @@ export class WorkoutPlansService {
       },
     });
 
-    if (!session || session.trn_id !== trainer.id) {
-      throw new NotFoundException(
-        'Session not found or you do not have permission to manage this session.',
+    if (!session) {
+      throw new NotFoundException('Workout session not found.');
+    }
+
+    if (session.trn_id !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to manage reschedule requests for this session.',
       );
     }
 
@@ -5179,6 +5183,8 @@ export class WorkoutPlansService {
     if (!session.reschedule_time) {
       throw new BadRequestException('No pending reschedule request found for this session.');
     }
+
+    const trainerName = session.trainers?.fullName || 'Huấn luyện viên';
 
     // Trường hợp HLV TỪ CHỐI yêu cầu dời lịch
     if (dto.action === 'DECLINE') {
@@ -5198,9 +5204,9 @@ export class WorkoutPlansService {
       await this.prisma.message.create({
         data: {
           cus_id: session.cus_id,
-          trn_id: trainer.id,
+          trn_id: session.trn_id,
           sender_type: sender_type_enum.TRAINER,
-          content: `Huấn luyện viên ${trainer.fullName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
+          content: `Huấn luyện viên ${trainerName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
           isRead: false,
         },
       });
@@ -5209,7 +5215,7 @@ export class WorkoutPlansService {
       try {
         await this.notificationsService.notifyRescheduleResult(
           session.cus_id,
-          trainer.fullName,
+          trainerName,
           false,
           null,
           false,
@@ -5219,7 +5225,7 @@ export class WorkoutPlansService {
       }
 
       this.logger.log(
-        `[BR-042] UC-40.4 Trainer DECLINE Reschedule - SessionId: ${sessionId} - TrainerId: ${trainer.id}`,
+        `[BR-042] UC-40.4 Trainer DECLINE Reschedule - SessionId: ${sessionId} - TrainerId: ${session.trn_id}`,
       );
 
       return {
@@ -5231,7 +5237,7 @@ export class WorkoutPlansService {
           action: 'DECLINE',
           startTime: updatedSession.startTime.toISOString(),
           endTime: updatedSession.endTime.toISOString(),
-          trainerName: trainer.fullName,
+          trainerName,
           customerName: session.customers?.fullName || 'Học viên',
           declineReason: dto.declineReason || null,
           updatedAt: new Date().toISOString(),
@@ -5264,7 +5270,7 @@ export class WorkoutPlansService {
 
     const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
       where: {
-        trainerId: trainer.id,
+        trainerId: session.trn_id,
         status: dayoff_status_enum.APPROVED,
         OR: [
           { off_date: proposedDateOnly },
@@ -5282,7 +5288,7 @@ export class WorkoutPlansService {
     // 3. Kiểm tra xung đột lịch dạy khác của HLV
     const trainerConflict = await this.prisma.workoutSession.findFirst({
       where: {
-        trn_id: trainer.id,
+        trn_id: session.trn_id,
         sess_id: { not: sessionId },
         status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
         AND: [
@@ -5344,9 +5350,9 @@ export class WorkoutPlansService {
     await this.prisma.message.create({
       data: {
         cus_id: session.cus_id,
-        trn_id: trainer.id,
+        trn_id: session.trn_id,
         sender_type: sender_type_enum.TRAINER,
-        content: `Huấn luyện viên ${trainer.fullName} đã chấp thuận yêu cầu dời lịch của bạn. Buổi tập đã được chuyển sang ${this.formatDateToYMD(proposedStart)} (${this.formatTimeToString(proposedStart)} - ${this.formatTimeToString(proposedEnd)}).`,
+        content: `Huấn luyện viên ${trainerName} đã chấp thuận yêu cầu dời lịch của bạn. Buổi tập đã được chuyển sang ${this.formatDateToYMD(proposedStart)} (${this.formatTimeToString(proposedStart)} - ${this.formatTimeToString(proposedEnd)}).`,
         isRead: false,
       },
     });
@@ -5356,7 +5362,7 @@ export class WorkoutPlansService {
       const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
       await this.notificationsService.notifyRescheduleResult(
         session.cus_id,
-        trainer.fullName,
+        trainerName,
         true,
         newTimeFormatted,
         false,
@@ -5378,7 +5384,7 @@ export class WorkoutPlansService {
         action: 'ACCEPT',
         startTime: updatedSession.startTime.toISOString(),
         endTime: updatedSession.endTime.toISOString(),
-        trainerName: trainer.fullName,
+        trainerName,
         customerName: session.customers?.fullName || 'Học viên',
         rescheduleCount: updatedSession.reschedule_count,
         updatedAt: new Date().toISOString(),
@@ -6071,10 +6077,10 @@ export class WorkoutPlansService {
     }
 
     const now = new Date();
-    // BR-112: Tính toán thời hạn 48 giờ kể từ khi ca tập kết thúc
+    // BR-112: Tính thời hạn nhận xét kể từ khi ca tập kết thúc
     const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
-    const isLocked = hoursSinceEnd > 48;
-    const remainingEditHours = Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10);
+    const isLocked = hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS;
+    const remainingEditHours = Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10);
 
     // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
@@ -6223,11 +6229,11 @@ export class WorkoutPlansService {
 
     const now = new Date();
 
-    // BR-112: Kiểm tra thời hạn 48 giờ kể từ khi ca tập kết thúc
+    // BR-112: Kiểm tra thời hạn kể từ khi ca tập kết thúc
     const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
-    if (hoursSinceEnd > 48) {
+    if (hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS) {
       throw new BadRequestException(
-        "The evaluation window for this workout session has expired (maximum 48 hours following session completion per BR-112).",
+        `The evaluation window for this workout session has expired (maximum ${TRAINER_FEEDBACK_MAX_HOURS} hours after the scheduled end time).`,
       );
     }
 
@@ -6342,7 +6348,7 @@ export class WorkoutPlansService {
       packageName: updatedSession.customer_packages?.packages?.name || null,
       feedback: feedbackData,
       canEdit: true,
-      remainingEditHours: Math.max(0, Math.round((48 - hoursSinceEnd) * 10) / 10),
+      remainingEditHours: Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10),
       isLocked: false,
     };
   }
@@ -6378,7 +6384,7 @@ export class WorkoutPlansService {
       );
     }
 
-    // 4. Kiểm tra thời hạn phản hồi (BR-112: Tối đa 48 giờ sau khi hoàn thành)
+    // 4. Kiểm tra thời hạn phản hồi của Customer (BR-043: tối đa 48 giờ sau khi ghi nhận hoàn thành)
     const now = new Date();
     const referenceTime = session.completed_at || session.endTime;
     const hoursSinceEnd =
@@ -6406,13 +6412,18 @@ export class WorkoutPlansService {
       submittedAt: now.toISOString(),
     };
 
-    // 6. Cập nhật vào cơ sở dữ liệu
-    await this.prisma.workoutSession.update({
-      where: { sess_id: sessionId },
+    // Chỉ ghi nếu feedback vẫn còn trống để ngăn các request đồng thời ghi đè.
+    const result = await this.prisma.workoutSession.updateMany({
+      where: { sess_id: sessionId, customer_feedback: null },
       data: {
         customer_feedback: JSON.stringify(feedbackPayload),
       },
     });
+    if (result.count === 0) {
+      throw new BadRequestException(
+        'Workout feedback has already been submitted for this session.',
+      );
+    }
 
     this.logger.log(
       `[UC-31] Customer ${session.cus_id} submitted feedback for session ${sessionId} (Rating: ${dto.satisfactionScore}★, Fatigue: ${dto.fatigueLevel}/10, Soreness: ${dto.sorenessLevel}/10, Completion: ${dto.completionRate}/10)`,
@@ -6675,7 +6686,15 @@ export class WorkoutPlansService {
           },
         },
         customer_packages: {
-          select: { cpkg_id: true, remaining_sessions: true, status: true },
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            status: true,
+            refund_requests: {
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              select: { refundCode: true },
+            },
+          },
         },
       },
     });
@@ -6713,13 +6732,30 @@ export class WorkoutPlansService {
       );
     }
 
-    // 5. Time window validation: cannot start session that has already passed its scheduled end time
+    // 5. Time window validation: a session starts only within its scheduled window.
     const now = new Date();
+    if (now < new Date(session.startTime)) {
+      throw new BadRequestException(
+        'Cannot start a workout session before its scheduled start time.',
+      );
+    }
     if (now > new Date(session.endTime)) {
       throw new BadRequestException(
         'Cannot start a workout session that has already passed its scheduled end time.',
       );
     }
+
+    await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [session.cpkg_id]);
+      await assertPackageNotUnderRefund(tx, [session.cpkg_id]);
+      const current = await tx.workoutSession.findUnique({
+        where: { sess_id: session.sess_id },
+        select: { status: true },
+      });
+      if (!current || current.status !== session_status_enum.SCHEDULED) {
+        throw new BadRequestException('This session is no longer available to start.');
+      }
+    });
 
     // 6. Quota verification: package must have remaining sessions
     if (

@@ -4,7 +4,7 @@
 - **Primary Actor:** Customer (Hội viên OmniGym)
 - **Interface:**
   - Giao diện Thư viện bài tập Hội viên (`/bai-tap`): Màn hình danh mục tra cứu, tìm kiếm và lọc thư viện bài tập chuẩn dành cho Hội viên, tích hợp xem trực tiếp video thị phạm và hướng dẫn kỹ thuật qua cửa sổ đối thoại (Modal).
-  - Cửa sổ Xem nhanh Kỹ thuật & Video (`ExerciseDetailModal`): Cửa sổ đối thoại Modal hiển thị toàn bộ nội dung video thị phạm, thông số và hướng dẫn kỹ thuật chuyên sâu khi Hội viên bấm vào bất kỳ bài tập nào tại Thư viện bài tập (`/bai-tap`) hoặc khi đang theo dõi buổi tập trong Lộ trình luyện tập cá nhân (`/luyen-tap`).
+  - Cửa sổ Xem nhanh Kỹ thuật & Video (`ExerciseDetailModal`): Cửa sổ đối thoại Modal hiển thị toàn bộ nội dung video thị phạm, thông số và hướng dẫn kỹ thuật chuyên sâu khi Hội viên bấm vào bất kỳ bài tập nào tại Thư viện bài tập (`/bai-tap`) hoặc khi đang theo dõi buổi tập trong Lộ trình luyện tập cá nhân (`/workout`).
 - **Data Processing Overview:**
   - Tiếp nhận và xác thực JWT Bearer Token trong Authorization header của yêu cầu từ người dùng thông qua `JwtAuthGuard` và `RolesGuard`, đảm bảo vai trò `Role.CUSTOMER` (cũng như `Role.TRAINER`, `Role.MANAGER`, `Role.SYSTEM_ADMIN`) được phép truy cập kho dữ liệu bài tập chuẩn của hệ thống. Nhân viên (Staff) không có nhiệm vụ và chuyên môn liên quan đến bài tập nên không được cấp quyền truy cập. Nếu chưa đăng nhập hoặc không có quyền truy cập, hệ thống phản hồi mã lỗi 401 Unauthorized hoặc 403 Forbidden.
   - **Truy xuất danh mục bài tập (`GET /api/exercises`):**
@@ -43,7 +43,7 @@ Bố cục giao diện nền tối hiện đại (`#070b13`), các panel dạng 
   - *Huy hiệu danh mục:* "Thư viện bài tập chuẩn OmniGym".
   - *Tiêu đề trang:* "Hướng dẫn kỹ thuật & Video thị phạm".
   - *Mô tả ngắn:* Giới thiệu thư viện kỹ thuật chuẩn giúp Hội viên tập luyện an toàn, đúng form và tối ưu hiệu quả.
-  - *Nút "Xem lộ trình tập":* Nút bấm chuyển hướng nhanh sang trang giáo án cá nhân (`/luyen-tap`).
+  - *Nút "Xem lộ trình tập":* Nút bấm chuyển hướng nhanh sang trang giáo án cá nhân (`/workout`).
   - *Dải chỉ số nhanh (Quick Metrics):* 2 ô thông số tinh gọn: Tổng số bài tập đang có trong kho và Số lượng bài tập đã có video thị phạm chuẩn.
 - **Thanh tìm kiếm & Bộ lọc đa năng (ExerciseFilterBar):**
   - *Ô tìm kiếm:* Input dạng text với icon kính lúp, hỗ trợ tìm nhanh theo tên động tác (Squat, Bench Press, Lat Pulldown...).

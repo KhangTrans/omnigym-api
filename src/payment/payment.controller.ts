@@ -249,14 +249,14 @@ export class PaymentController {
    */
   @Patch('refund-requests/:id/review')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @Roles(Role.MANAGER)
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
       'Quản lý xét duyệt sơ bộ đơn hoàn tiền (UC-58.3: Review Refund Request)',
     description:
-      'Cho phép Quản lý hoặc Admin chấp thuận sơ bộ (APPROVE chuyển sang trạng thái APPROVED chờ giải ngân) hoặc từ chối (REJECT chuyển sang trạng thái REJECTED kèm lý do chi tiết) đối với đơn hoàn tiền PENDING.',
+      'Cho phép Quản lý chấp thuận sơ bộ (APPROVE chuyển sang trạng thái APPROVED chờ giải ngân) hoặc từ chối (REJECT chuyển sang trạng thái REJECTED kèm lý do chi tiết) đối với đơn hoàn tiền PENDING.',
   })
   @ApiParam({
     name: 'id',
@@ -301,7 +301,7 @@ export class PaymentController {
     summary:
       'Ban giám đốc giải ngân chi trả hoàn tiền (UC-58.4: Process Refund Payment)',
     description:
-      'Dành riêng cho Admin / Ban giám đốc: xác nhận giải ngân chuyển tiền hoàn thành công cho hội viên (cập nhật PROCESSED, bankRef, hủy gói tập CANCELLED và cập nhật hóa đơn REFUNDED) hoặc từ chối giải ngân (chuyển sang REJECTED kèm lý do) đối với các đơn đã được duyệt sơ bộ (APPROVED) hoặc trực tiếp xử lý từ trạng thái chờ duyệt (PENDING).',
+      'Dành riêng cho Admin: ghi nhận mã tham chiếu sau khi chuyển khoản thủ công hoặc từ chối đơn đã được Quản lý sơ duyệt (APPROVED). Hệ thống không thực hiện hoặc xác minh giao dịch ngân hàng.',
   })
   @ApiParam({
     name: 'id',
@@ -316,7 +316,7 @@ export class PaymentController {
   @ApiResponse({
     status: 400,
     description:
-      'Đơn không ở trạng thái PENDING/APPROVED hoặc thiếu bankRef khi PROCESS / thiếu lý do khi REJECT.',
+      'Đơn không ở trạng thái APPROVED hoặc thiếu bankRef khi PROCESS / thiếu lý do khi REJECT.',
   })
   @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
   @ApiResponse({

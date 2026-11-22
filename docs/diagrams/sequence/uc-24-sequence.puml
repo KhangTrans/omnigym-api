@@ -13,7 +13,7 @@ participant "WorkoutPlansService" as Service
 participant ":WorkoutPlanRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Navigate to Training Calendar (/luyen-tap)
+User -> Boundary : 1. Navigate to Training Calendar (/workout)
 activate User
 activate Boundary
 

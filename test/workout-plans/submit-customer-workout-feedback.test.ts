@@ -7,6 +7,7 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
+  ValidationPipe,
 } from '@nestjs/common';
 import { session_status_enum } from '@prisma/client';
 import { Role } from '../../src/auth/enums/role.enum';
@@ -40,6 +41,7 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
         findUnique: jest.fn(),
         findFirst: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       customer: {
         findFirst: jest.fn(),
@@ -100,7 +102,41 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
     expect(result.message).toContain('Workout feedback submitted successfully');
     expect(result.data.customerFeedback.satisfactionScore).toBe(5);
     expect(result.data.customerFeedback.fatigueLevel).toBe(6);
-    expect(prisma.workoutSession.update).toHaveBeenCalledTimes(1);
+    expect(prisma.workoutSession.updateMany).toHaveBeenCalledWith({
+      where: { sess_id: mockSessionId, customer_feedback: null },
+      data: { customer_feedback: expect.any(String) },
+    });
+  });
+
+  it('allows only one concurrent submission and preserves the first feedback', async () => {
+    const session = {
+      sess_id: mockSessionId, cus_id: mockCustomerId,
+      status: session_status_enum.COMPLETED,
+      completed_at: new Date(), endTime: new Date(), customer_feedback: null,
+    };
+    // Both requests read the same pre-submission snapshot.
+    prisma.workoutSession.findFirst.mockImplementation(async () => ({ ...session }));
+    let storedFeedback: string | null = null;
+    prisma.workoutSession.updateMany.mockImplementation(async ({ where, data }) => {
+      expect(where).toEqual({ sess_id: mockSessionId, customer_feedback: null });
+      if (storedFeedback !== null) return { count: 0 };
+      storedFeedback = data.customer_feedback;
+      return { count: 1 };
+    });
+
+    const results = await Promise.allSettled([
+      service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, validDto),
+      service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, { ...validDto, satisfactionScore: 1 }),
+    ]);
+    const successes = results.filter((result) => result.status === 'fulfilled');
+    const failures = results.filter((result) => result.status === 'rejected');
+    expect(successes).toHaveLength(1);
+    expect(failures).toHaveLength(1);
+    expect((failures[0] as PromiseRejectedResult).reason).toBeInstanceOf(BadRequestException);
+    expect((failures[0] as PromiseRejectedResult).reason.message).toContain('already been submitted');
+    const winner = (successes[0] as PromiseFulfilledResult<any>).value;
+    expect(JSON.parse(storedFeedback!)).toEqual(winner.data.customerFeedback);
+    expect(prisma.workoutSession.updateMany).toHaveBeenCalledTimes(2);
   });
 
   it('[UC31_UTCID02] should throw BadRequestException if feedback has already been submitted for this session (No re-editing)', async () => {
@@ -186,6 +222,41 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
     ).rejects.toThrow(BadRequestException);
   });
 
+  it.each([
+    [48 * 3600000 - 1, true],
+    [48 * 3600000, true],
+    [48 * 3600000 + 1, false],
+  ])('enforces the feedback deadline at %i milliseconds after completion', async (age, allowed) => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-18T12:00:00Z'));
+    try {
+      prisma.workoutSession.findFirst.mockResolvedValue({
+        sess_id: mockSessionId, cus_id: mockCustomerId, status: session_status_enum.COMPLETED,
+        completed_at: new Date(Date.now() - age), endTime: new Date(Date.now() - age), customer_feedback: null,
+      });
+      const action = service.submitCustomerWorkoutFeedback(mockSessionId, mockCustomerId, validDto);
+      if (allowed) await expect(action).resolves.toHaveProperty('statusCode', 200);
+      else await expect(action).rejects.toThrow('Feedback window has expired');
+      expect(prisma.workoutSession.updateMany).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    } finally { jest.useRealTimers(); }
+  });
+
+  it.each([
+    ['satisfactionScore', 1, 5], ['fatigueLevel', 1, 10],
+    ['sorenessLevel', 1, 10], ['completionRate', 1, 10],
+  ])('validates %s minimum, maximum and invalid values', async (field, min, max) => {
+    const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+    const validate = (value: number) => pipe.transform({ ...validDto, [field]: value }, { type: 'body', metatype: SubmitCustomerWorkoutFeedbackDto });
+    for (const value of [min, max]) await expect(validate(value)).resolves.toBeDefined();
+    for (const value of [min - 1, max + 1, 1.5]) await expect(validate(value)).rejects.toThrow(BadRequestException);
+  });
+
+  it('validates physical notes length at the 1000 character boundary', async () => {
+    const pipe = new ValidationPipe({ transform: true });
+    const validate = (physicalNotes: string) => pipe.transform({ ...validDto, physicalNotes }, { type: 'body', metatype: SubmitCustomerWorkoutFeedbackDto });
+    await expect(validate('x'.repeat(1000))).resolves.toBeDefined();
+    await expect(validate('x'.repeat(1001))).rejects.toThrow(BadRequestException);
+  });
+
   it('[UC31_UTCID07] should resolve customer ownership correctly through accounts relation in OR filter', async () => {
     const mockSession = {
       sess_id: mockSessionId,
@@ -211,7 +282,7 @@ describe('UC-31: Submit Customer Workout Feedback (WorkoutPlansService)', () => 
     );
 
     expect(result.statusCode).toBe(200);
-    expect(prisma.workoutSession.update).toHaveBeenCalled();
+    expect(prisma.workoutSession.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('[UC31_UTCID08] should return customer feedback details and isSubmitted: true', async () => {
