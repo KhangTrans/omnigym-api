@@ -21,25 +21,22 @@ Postconditions:
 3. An automated confirmation email is dispatched to the applicant's email address acknowledging successful submission.
 4. Guest receives a confirmation screen indicating successful application submission.
 Normal Flow:
-1. Guest navigates to the trainer recruitment application screen (/trainer-registration).
-2. System displays the multi-section application form requesting personal details, contact info, login credentials, identity verification documents (CCCD number, front and back photos, face portrait photo), specializations, biography, and certificate uploads.
-3. Guest enters required personal information, contact details, account password, and professional background.
-4. Guest enters their Citizen ID (CCCD) number and uploads front card image, back card image, and face portrait photograph.
-5. Guest attaches at least one accredited fitness qualification certificate (file, certificate name, issuing organization, issue date).(AF-01)
-6. Guest clicks the "Submit Application" button.
-7. System validates submitted fields, verifies email and phone uniqueness, confirms file formats and size constraints, and verifies that at least one valid certificate is attached.
-8. System creates the applicant account with "PENDING" review status, persists identity verification media, stores attached certificates in "PENDING" status, sends an automated receipt confirmation email to the applicant, and displays the application submitted success screen.
+1. User opens the trainer recruitment application screen.
+2. User enters the required personal information, contact details, account password, and professional background.
+3. User enters the Citizen ID number and uploads the front card image, back card image, and face portrait photograph.
+4. User attaches at least one accredited fitness qualification certificate. (AF-01)
+5. User clicks the "Submit Application" button. (EX-01, EX-02, EX-03, EX-04)
 Alternative Flows:
 - AF-01. Attach Multiple Supplementary Certificates:
 Guest attaches multiple professional fitness credentials before submitting. System validates each document file, displays the attached certificates list, and allows removing or adding files before final submission.
 Exceptions:
-- EX-01. Missing Mandatory Information (Step 7):
+- EX-01. Missing Mandatory Information:
 One or more required fields or identity images are missing. System highlights the incomplete fields and prompts the Guest to provide them.
-- EX-02. Duplicate Contact Information (Step 7):
+- EX-02. Duplicate Contact Information:
 The entered email address or phone number is already registered in the system. System terminates registration and displays an account already exists error message.
-- EX-03. No Professional Certificate Attached (Step 7):
+- EX-03. No Professional Certificate Attached:
 The applicant attempts to submit the form without uploading at least one fitness qualification certificate. System halts submission and displays an error message stating an accredited certificate is mandatory.
-- EX-04. File Format or Size Limit Exceeded (Step 7):
+- EX-04. File Format or Size Limit Exceeded:
 Uploaded identity photos or certificate files exceed maximum size limits or use unsupported extensions. System rejects the invalid files and prompts for compliant documents.
 Priority:
 Medium

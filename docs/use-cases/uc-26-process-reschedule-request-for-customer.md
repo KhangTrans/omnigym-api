@@ -22,31 +22,25 @@ Postconditions:
 3. An in-app notification is dispatched to the assigned Trainer with the customer's decision.
 4. The workout schedule calendar refreshes to reflect the updated schedule and remove the pending proposal banner.
 Normal Flow:
-1. Customer navigates to the workout schedule screen (/workout).
-2. System displays the workout schedule calendar with upcoming sessions, status badges, and pending reschedule indicators.
-3. Customer clicks on an upcoming scheduled session card that has a pending reschedule indicator.
-4. System opens the "Session Detail" modal prominently featuring the reschedule review banner with proposed date/time, Trainer explanation, and action buttons.(AF-02)
-5. Customer reviews the proposed schedule details and clicks the "Accept New Time" button.(AF-01)
-6. System validates the request, verifies that the session is in "SCHEDULED" status, and confirms an active pending proposal exists.
-7. System performs conflict validation: confirms the proposed time is in the future, does not exceed package expiration (end_date), does not land on an approved trainer day off, and does not overlap with existing confirmed sessions of either party.
-8. System updates the workout session record in the database: sets startTime to proposed start time, adjusts endTime accordingly, and clears reschedule_time and reschedule_reason.
-9. System dispatches an in-app confirmation notification to the assigned Trainer, closes the modal, displays a success toast notification, and refreshes the workout schedule calendar.
+1. User opens the workout schedule screen.
+2. User clicks an upcoming scheduled workout session with a pending reschedule indicator. (AF-02, EX-01)
+3. User clicks the "Accept New Time" button in the "Session Detail" modal. (AF-01, EX-02, EX-03, EX-04, EX-05)
 Alternative Flows:
 - AF-01. Customer Declines Reschedule Proposal:
 Customer clicks the "Decline" button on the proposal banner. System clears the pending proposal fields from the workout session record, preserves the original session timing, dispatches a rejection notification to the Trainer, closes the modal, and refreshes the calendar.
 - AF-02. Close Session Without Decision:
 Customer decides not to respond yet and clicks the "X" close icon. System closes the modal without altering the pending proposal state.
 Exceptions:
-- EX-01. Session Not Found (Step 4):
-The target workout session does not exist in the database or does not belong to the authenticated Customer. System terminates processing and displays an error notification.
-- EX-02. Ineligible Session Status (Step 6):
-The session is no longer in "SCHEDULED" status or the pending proposal has already been processed or cancelled. System terminates the request and displays an error message.
-- EX-03. Proposed Time in Past (Step 7):
-The proposed reschedule time has already passed. System aborts the update and displays an error message stating the proposed time has expired.
-- EX-04. Package Expiration Exceeded (Step 7):
-The proposed time falls after the customer's active personal training package expiration date. System rejects acceptance and displays an error message.
-- EX-05. Schedule Slot Conflict (Step 7):
-The proposed time slot conflicts with a newly scheduled booking or approved day off of the Trainer, or an existing session of the Customer. System aborts update and displays a schedule conflict error message.
+- EX-01. Session Not Found:
+The target workout session does not exist in the database or does not belong to the authenticated Customer. The system terminates processing and displays an error notification.
+- EX-02. Ineligible Session Status:
+The session is no longer in "SCHEDULED" status or the pending proposal has already been processed or cancelled. The system terminates the request and displays an error message.
+- EX-03. Proposed Time in Past:
+The proposed reschedule time has already passed. The system aborts the update and displays an error message stating the proposed time has expired.
+- EX-04. Package Expiration Exceeded:
+The proposed time falls after the customer's active personal training package expiration date. The system rejects acceptance and displays an error message.
+- EX-05. Schedule Slot Conflict:
+The proposed time slot conflicts with a newly scheduled booking or approved day off of the Trainer, or an existing session of the Customer. The system aborts the update and displays a schedule conflict error message.
 Priority:
 High
 Frequency of Use:

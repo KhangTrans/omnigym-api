@@ -1,69 +1,76 @@
-@startuml
-!theme plain
+@startuml uc_46_4_class
+title UC-46.4: Update My Review - Class Diagram
+hide circle
+
 skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
 
-package "Presentation Layer (NestJS Controller)" {
-  class TrainersController {
-    - trainersService: TrainersService
-    + updateMyReviewReply(id: string, dto: UpdateTrainerReviewReplyDto, userId: string, ip: string): Promise<any>
-  }
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerReviewsPage {
+    − selectedReview: ReviewItem | null
+    − replyText: string
+    − isSubmitting: boolean
+    ﹢ handleUpdateReply(): Promise<void>
+    ﹢ setSelectedReview(review: ReviewItem | null): void
+    ﹢ setReplyText(text: string): void
 }
 
-package "Business Logic Layer (NestJS Service)" {
-  class TrainersService {
-    - prisma: PrismaService
-    - logger: Logger
-    + updateMyReviewReply(reviewId: string, dto: UpdateTrainerReviewReplyDto, trainerAccountId: string, ip?: string): Promise<any>
-  }
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+    − _trainersService: TrainersService
+    ﹢ updateMyReviewReply(id: string, dto: UpdateTrainerReviewReplyDto, userId: string): Promise<TrainerReviewReplyResponseDto>
 }
 
-package "Data Transfer Objects (DTO)" {
-  class UpdateTrainerReviewReplyDto {
-    + replyComment: string
-  }
+' --- SERVICES ---
+class TrainersService <<Service>> {
+    − _trainersRepository: TrainersRepository
+    − _logger: Logger
+    ﹢ updateMyReviewReply(reviewId: string, dto: UpdateTrainerReviewReplyDto, trainerAccountId: string): Promise<TrainerReviewReplyResponseDto>
+    − checkProfanity(text: string): boolean
+    − writeAuditLog(userId: string, reviewId: string, editCount: number): void
 }
 
-package "Data Access Layer (Prisma ORM & PostgreSQL)" {
-  class PrismaService {
-    + trainer: TrainerDelegate
-    + trainerReview: TrainerReviewDelegate
-  }
-
-  class TrainerReview {
-    + trev_id: string
-    + customerId: string
-    + trainerId: string
-    + rating: number
-    + comment: string
-    + reply_comment: string
-    + createdAt: Date
-    + updated_at: Date
-    + edit_count: number
-  }
-
-  class Trainer {
-    + id: string
-    + fullName: string
-    + specialization: string
-    + acc_id: string
-  }
-
-  class Account {
-    + id: string
-    + email: string
-    + status: string
-  }
+' --- REPOSITORIES ---
+class TrainersRepository <<Repository>> {
+    − _prisma: PrismaService
+    ﹢ findReviewByIdAndTrainer(reviewId: string, trainerAccountId: string): Promise<any>
+    ﹢ updateReviewReply(reviewId: string, replyComment: string): Promise<any>
 }
 
-TrainersController --> TrainersService : delegates to
-TrainersService --> PrismaService : queries & updates
-TrainersController ..> UpdateTrainerReviewReplyDto : consumes
+' --- DTOs (Data Transfer Objects) ---
+class UpdateTrainerReviewReplyDto <<DTO>> {
+    ﹢ replyComment: string
+    ﹢ validate(): boolean
+}
 
-PrismaService ..> TrainerReview : maps
-PrismaService ..> Trainer : maps
-PrismaService ..> Account : maps
+class TrainerReviewReplyResponseDto <<DTO>> {
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: TrainerReviewReplyDataDto
+}
 
-TrainerReview "1" o-- "1" Trainer : targets
-Trainer "1" o-- "1" Account : has account
+class TrainerReviewReplyDataDto <<DTO>> {
+    ﹢ id: string
+    ﹢ replyComment: string
+    ﹢ hasReply: boolean
+    ﹢ editCount: number
+    ﹢ updatedAt: Date
+}
+
+' --- RELATIONSHIPS ---
+TrainerReviewsPage ..> TrainersController : invokes PUT /api/trainers/me/reviews/:id/reply
+TrainersController --> TrainersService : delegates
+TrainersService --> TrainersRepository : queries & updates
+
+TrainersController ..> UpdateTrainerReviewReplyDto : validates
+TrainersController ..> TrainerReviewReplyResponseDto : returns
+TrainersService ..> UpdateTrainerReviewReplyDto : receives
+TrainersService ..> TrainerReviewReplyResponseDto : returns
+
+TrainerReviewReplyResponseDto *-- TrainerReviewReplyDataDto
 
 @enduml

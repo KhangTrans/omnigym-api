@@ -1,4 +1,6 @@
 @startuml uc_64_class
+title UC-64: Update Gym Review - Class Diagram
+skinparam classAttributeIconSize 0
 
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -9,57 +11,57 @@ hide circle
 
 ' --- BOUNDARY / UI MODAL ---
 class ReviewModal {
-    - rating: number
-    - comment: string
-    - isSuccess: boolean
-    - errorMessage: string
-    - isSubmitting: boolean
-    - isEditMode: boolean
-    + handleSubmit(e: FormEvent): Promise<void>
-    + handleClose(): void
+    − rating: number
+    − comment: string
+    − isSuccess: boolean
+    − errorMessage: string
+    − isSubmitting: boolean
+    − isEditMode: boolean
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
+    ﹢ handleClose(): void
 }
 
 ' --- CONTROLLERS ---
 class GymInfoController <<Controller>> {
-    - _gymInfoService: GymInfoService
-    + updateGymReview(id: string, dto: UpdateGymReviewDto, customerId: string, ip: string): Promise<UpdateGymReviewResponseDto>
+    − _gymInfoService: GymInfoService
+    ﹢ updateGymReview(id: string, dto: UpdateGymReviewDto, customerId: string, ip: string): Promise<UpdateGymReviewResponseDto>
 }
 
 ' --- SERVICES ---
 class GymInfoService <<Service>> {
-    - _gymInfoRepository: GymInfoRepository
-    - _logger: Logger
-    + updateGymReview(reviewId: string, dto: UpdateGymReviewDto, customerId: string, ipAddress?: string): Promise<UpdateGymReviewResponseDto>
+    − _gymInfoRepository: GymInfoRepository
+    − _logger: Logger
+    ﹢ updateGymReview(reviewId: string, dto: UpdateGymReviewDto, customerId: string, ipAddress?: string): Promise<UpdateGymReviewResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class GymInfoRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findReviewAndPackage(id: string, customerId: string): Promise<any>
-    + updateGymReview(id: string, data: object, editCount: number): Promise<any>
+    − _prisma: PrismaService
+    ﹢ findReviewAndPackage(id: string, customerId: string): Promise<any>
+    ﹢ updateGymReview(id: string, data: object, editCount: number): Promise<any>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class UpdateGymReviewDto <<DTO>> {
-    + rating: number
-    + comment?: string
-    + validate(): boolean
+    ﹢ rating: number
+    ﹢ comment?: string
+    ﹢ validate(): boolean
 }
 
 class UpdateGymReviewResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: GymReviewUpdatedDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: GymReviewUpdatedDataDto
 }
 
 class GymReviewUpdatedDataDto <<DTO>> {
-    + id: string
-    + rating: number
-    + comment: string
-    + editCount: number
-    + maxEditsAllowed: number
-    + remainingEdits: number
-    + updatedAt: string
+    ﹢ id: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ editCount: number
+    ﹢ maxEditsAllowed: number
+    ﹢ remainingEdits: number
+    ﹢ updatedAt: string
 }
 
 ' --- RELATIONSHIPS ---

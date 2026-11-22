@@ -32,22 +32,14 @@ Repo --> Service : 7. Return Review Detail Entity
 deactivate Repo
 
 alt Valid Review Record
-    Service -> Repo : 8. findRollingReviews(trainerId, oneYearAgo)
-    activate Repo
-    Repo -> DB : 9. Execute SELECT Query
-    activate DB
-    DB --> Repo : 10. Return Result
-    deactivate DB
-    Repo --> Service : 11. Return Rolling Reviews
-    deactivate Repo
-
-    Service -> Service : 12. computeRollingQualityScore(trainerId)
+    Service -> Service : 8. Format Review Detail &
+Official Response History
     activate Service
     deactivate Service
 
-    Service --> Controller : 13. Return StaffTrainerReviewDetailResponseDto
-    Controller --> Boundary : 14. Return 200 OK (StaffTrainerReviewDetailResponseDto)
-    Boundary --> User : 15. Open Modal & Display Review Details
+    Service --> Controller : 9. Return StaffTrainerReviewDetailResponseDto
+    Controller --> Boundary : 10. Return 200 OK (StaffTrainerReviewDetailResponseDto)
+    Boundary --> User : 11. Open Modal & Display Review Details
 
 else Review Not Found
     Service --> Controller : 7.1. Throw NotFoundException

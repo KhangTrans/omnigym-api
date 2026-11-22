@@ -1,4 +1,6 @@
 @startuml uc_65_class
+title UC-65: Update Trainer Review - Class Diagram
+skinparam classAttributeIconSize 0
 
 skinparam linetype ortho
 skinparam packageStyle rectangle
@@ -9,62 +11,62 @@ hide circle
 
 ' --- BOUNDARY / UI MODAL ---
 class TrainerReviewModal {
-    - rating: number
-    - comment: string
-    - isSubmitting: boolean
-    - errorMessage: string
-    - isEditMode: boolean
-    + handleSubmit(e: FormEvent): Promise<void>
-    + getRatingLabel(stars: number): string
-    + handleClose(): void
+    − rating: number
+    − comment: string
+    − isSubmitting: boolean
+    − errorMessage: string
+    − isEditMode: boolean
+    ﹢ handleSubmit(e: FormEvent): Promise<void>
+    ﹢ getRatingLabel(stars: number): string
+    ﹢ handleClose(): void
 }
 
 ' --- CONTROLLERS ---
 class TrainersController <<Controller>> {
-    - _trainersService: TrainersService
-    + updateTrainerReview(id: string, reviewId: string, dto: UpdateTrainerReviewDto, userId: string, ip: string): Promise<UpdateTrainerReviewResponseDto>
+    − _trainersService: TrainersService
+    ﹢ updateTrainerReview(id: string, reviewId: string, dto: UpdateTrainerReviewDto, userId: string, ip: string): Promise<UpdateTrainerReviewResponseDto>
 }
 
 ' --- SERVICES ---
 class TrainersService <<Service>> {
-    - _trainersRepository: TrainersRepository
-    - _logger: Logger
-    + updateTrainerReview(trainerId: string, reviewId: string, dto: UpdateTrainerReviewDto, userId: string, ipAddress?: string): Promise<UpdateTrainerReviewResponseDto>
+    − _trainersRepository: TrainersRepository
+    − _logger: Logger
+    ﹢ updateTrainerReview(trainerId: string, reviewId: string, dto: UpdateTrainerReviewDto, userId: string, ipAddress?: string): Promise<UpdateTrainerReviewResponseDto>
 }
 
 ' --- REPOSITORIES ---
 class TrainersRepository <<Repository>> {
-    - _prisma: PrismaService
-    + findReviewAndPackage(reviewId: string, trainerId: string, userId: string): Promise<any>
-    + updateTrainerReview(reviewId: string, data: object, editCount: number): Promise<any>
-    + recalculate12MonthRatingAvg(trainerId: string): Promise<number>
+    − _prisma: PrismaService
+    ﹢ findReviewAndPackage(reviewId: string, trainerId: string, userId: string): Promise<any>
+    ﹢ updateTrainerReview(reviewId: string, data: object, editCount: number): Promise<any>
+    ﹢ recalculate12MonthRatingAvg(trainerId: string): Promise<number>
 }
 
 ' --- DTOs (Data Transfer Objects) ---
 class UpdateTrainerReviewDto <<DTO>> {
-    + rating: number
-    + comment?: string
-    + validate(): boolean
+    ﹢ rating: number
+    ﹢ comment?: string
+    ﹢ validate(): boolean
 }
 
 class UpdateTrainerReviewResponseDto <<DTO>> {
-    + statusCode: number
-    + message: string
-    + data: TrainerReviewUpdatedDataDto
+    ﹢ statusCode: number
+    ﹢ message: string
+    ﹢ data: TrainerReviewUpdatedDataDto
 }
 
 class TrainerReviewUpdatedDataDto <<DTO>> {
-    + reviewId: string
-    + trainerId: string
-    + packageId: string
-    + packageName: string
-    + rating: number
-    + comment: string
-    + newTrainerRatingAvg: number
-    + editCount: number
-    + maxEditsAllowed: number
-    + remainingEdits: number
-    + updatedAt: string
+    ﹢ reviewId: string
+    ﹢ trainerId: string
+    ﹢ packageId: string
+    ﹢ packageName: string
+    ﹢ rating: number
+    ﹢ comment: string
+    ﹢ newTrainerRatingAvg: number
+    ﹢ editCount: number
+    ﹢ maxEditsAllowed: number
+    ﹢ remainingEdits: number
+    ﹢ updatedAt: string
 }
 
 ' --- RELATIONSHIPS ---

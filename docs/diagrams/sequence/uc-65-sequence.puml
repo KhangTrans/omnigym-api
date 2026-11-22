@@ -84,30 +84,23 @@ alt Customer & Content Eligible (Happy Path)
     deactivate Service
 
     Service --> Controller : 13.1.6. Return UpdateTrainerReviewResponseDto
-    deactivate Service
     Controller --> Boundary : 13.1.7. Return 200 OK
-    deactivate Controller
     Boundary --> User : 13.1.8. Display Success Toast &\nRefresh Review Cards
-    deactivate Boundary
-    deactivate User
 
 else Review Not Found / Ownership Denied
     Service --> Controller : 13.2. Throw NotFound / ForbiddenException
-    deactivate Service
     Controller --> Boundary : 13.2.1. Propagate to NestJS Filter -> Return 403/404 Status
-    deactivate Controller
     Boundary --> User : 13.2.2. Display Error Alert
-    deactivate Boundary
-    deactivate User
 
 else Package Expired / Edit Limit Reached / Profanity Detected
     Service --> Controller : 13.3. Throw BadRequestException
-    deactivate Service
     Controller --> Boundary : 13.3.1. Propagate to NestJS Filter -> Return 400 Bad Request
-    deactivate Controller
     Boundary --> User : 13.3.2. Display Validation Error Alert
-    deactivate Boundary
-    deactivate User
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml
