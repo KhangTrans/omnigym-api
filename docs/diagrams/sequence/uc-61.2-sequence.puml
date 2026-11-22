@@ -1,0 +1,97 @@
+@startuml uc_61_2_sequence
+skinparam dpi 300
+title UC-61.2: Resolve Training Plateau Alert (Trainer)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Trainer" as Trainer
+participant "TrainerPlateauAlertsSection" as TrainerUI
+participant "WorkoutPlansController" as Controller
+participant "UpdatePlateauAlertDto" as DTO
+participant "WorkoutPlansService" as Service
+participant ":PrismaService" as Repo
+database "Database" as DB
+
+note over TrainerUI
+  Alert selected and guidance entered before submission.
+end note
+
+Trainer -> TrainerUI : 1. Click "Resolve & Send Guidance"
+activate Trainer
+activate TrainerUI
+TrainerUI -> TrainerUI : 2. Validate adjustmentNote (minimum 10 characters for RESOLVE)
+activate TrainerUI
+deactivate TrainerUI
+
+opt Client Validation Failed
+    TrainerUI --> Trainer : 2.1. Show validation error toast
+end
+
+TrainerUI -> Controller : 3. PUT /api/workout-plans/plateau-alerts/:id (dto)
+activate Controller
+Controller -> DTO : 4. new UpdatePlateauAlertDto(data)
+activate DTO
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> TrainerUI : 5.1.1. Return 400 Bad Request
+    TrainerUI --> Trainer : 5.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+Controller -> Service : 7. updatePlateauAlert(alertId, trainerId, dto)
+activate Service
+
+Service -> Repo : 8. find trainer profile and plateau alert
+activate Repo
+Repo -> DB : 9. Execute SELECT query on trainers and plateau_alerts
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Trainer and Alert
+deactivate Repo
+
+alt Not found
+    Service --> Controller : 11.1. Throw NotFoundException
+    Controller --> TrainerUI : 11.1.1. Return 404 Not Found
+    TrainerUI --> Trainer : 11.1.2. Display Alert Not Found Error
+else No permission
+    Service --> Controller : 11.2. Throw ForbiddenException
+    Controller --> TrainerUI : 11.2.1. Return 403 Forbidden
+    TrainerUI --> Trainer : 11.2.2. Display Permission Error
+else Authorized update
+    Service -> Repo : 11.3. update plateau_alerts status, note and resolvedAt
+    activate Repo
+    Repo -> DB : 11.3.1. Execute UPDATE query on plateau_alerts
+    activate DB
+    DB --> Repo : 11.3.2. Return Result
+    deactivate DB
+    Repo --> Service : 11.3.3. Return Updated Alert
+    deactivate Repo
+
+    Service -> Repo : 11.3.4. findMany workout_logs for 3-week metrics
+    activate Repo
+    Repo -> DB : 11.3.5. Execute SELECT query on workout_logs and workout_sessions
+    activate DB
+    DB --> Repo : 11.3.6. Return Result
+    deactivate DB
+    Repo --> Service : 11.3.7. Return Weekly Metrics Logs
+    deactivate Repo
+
+    Service --> Controller : 11.3.8. Return PlateauAlertItemDto
+    Controller --> TrainerUI : 11.3.9. Return 200 OK (Updated Plateau Alert)
+    TrainerUI --> Trainer : 11.3.10. Show success toast, close modal and revalidate list
+end
+
+deactivate Service
+deactivate Controller
+deactivate TrainerUI
+deactivate Trainer
+
+@enduml
