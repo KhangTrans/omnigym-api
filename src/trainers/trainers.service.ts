@@ -6,7 +6,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
-import { TrainingProgressQueryDto } from "./dto/training-progress-query.dto";
+import { TrainingProgressQueryDto } from './dto/training-progress-query.dto';
 import {
   TrainingProgressResponseDto,
   ProgressiveOverloadPointDto,
@@ -15,7 +15,7 @@ import {
   OneRepMaxHistoryItemDto,
   PersonalRecordDto,
   MuscleGroupDistributionDto,
-} from "./dto/training-progress-response.dto";
+} from './dto/training-progress-response.dto';
 
 import {
   ConductPlanMilestoneReviewDto,
@@ -42,7 +42,10 @@ import {
   plan_status_enum,
 } from '@prisma/client';
 import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
-import { calculateWeightedTrainerRating, loadTrainerRatings } from '../common/utils/trainer-rating.util';
+import {
+  calculateWeightedTrainerRating,
+  loadTrainerRatings,
+} from '../common/utils/trainer-rating.util';
 import { RecordCustomerBodyMetricDto } from './dto/record-customer-body-metric.dto';
 import * as bcrypt from 'bcryptjs';
 import {
@@ -162,77 +165,82 @@ export class TrainersService {
     twelveMonthsAgo.setFullYear(twelveMonthsAgo.getFullYear() - 1);
 
     // TỐI ƯU HIỆU NĂNG: Chạy song song tất cả các câu truy vấn độc lập
-    const [trainer, completedSessions, activePackages, totalReviews, rollingReviews] =
-      await Promise.all([
-        this.prisma.trainer.findFirst({
-          where: {
-            id: trainerId,
-            approval_status: 'APPROVED',
-            accounts: {
-              status: 'ACTIVE',
+    const [
+      trainer,
+      completedSessions,
+      activePackages,
+      totalReviews,
+      rollingReviews,
+    ] = await Promise.all([
+      this.prisma.trainer.findFirst({
+        where: {
+          id: trainerId,
+          approval_status: 'APPROVED',
+          accounts: {
+            status: 'ACTIVE',
+          },
+        },
+        include: {
+          accounts: {
+            select: {
+              id: true,
+              email: true,
+              phone: true,
+              avatarUrl: true,
+              status: true,
+              createdAt: true,
             },
           },
-          include: {
-            accounts: {
-              select: {
-                id: true,
-                email: true,
-                phone: true,
-                avatarUrl: true,
-                status: true,
-                createdAt: true,
-              },
-            },
-            certificates: {
-              where: { status: cert_status_enum.APPROVED },
-              orderBy: { issueDate: 'desc' },
-            },
-            reviews: {
-              include: {
-                customer: {
-                  select: {
-                    fullName: true,
-                    accounts: {
-                      select: {
-                        avatarUrl: true,
-                      },
+          certificates: {
+            where: { status: cert_status_enum.APPROVED },
+            orderBy: { issueDate: 'desc' },
+          },
+          reviews: {
+            include: {
+              customer: {
+                select: {
+                  fullName: true,
+                  accounts: {
+                    select: {
+                      avatarUrl: true,
                     },
                   },
                 },
               },
-              orderBy: { createdAt: 'desc' },
-              take: 10,
             },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
           },
-        }),
-        this.prisma.workoutSession.count({
-          where: {
-            trn_id: trainerId,
-            status: session_status_enum.COMPLETED,
+        },
+      }),
+      this.prisma.workoutSession.count({
+        where: {
+          trn_id: trainerId,
+          status: session_status_enum.COMPLETED,
+        },
+      }),
+      this.prisma.customer_packages.findMany({
+        where: {
+          trn_id: trainerId,
+          status: customer_package_status_enum.ACTIVE,
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: new Date() },
+          packages: {
+            type: package_type_enum.PT,
           },
-        }),
-        this.prisma.customer_packages.findMany({
-          where: {
-            trn_id: trainerId,
-            status: customer_package_status_enum.ACTIVE,
-            remaining_sessions: { gt: 0 },
-            end_date: { gte: new Date() },
-            packages: {
-              type: package_type_enum.PT,
-            },
-          },
-          select: {
-            cus_id: true,
-          },
-        }),
-        this.prisma.trainerReview.count({
-          where: { trainerId },
-        }),
-        this.prisma.trainerReview.findMany({
-          where: { trainerId, createdAt: { gte: twelveMonthsAgo } },
-          select: { rating: true, createdAt: true },
-        }),
-      ]);
+        },
+        select: {
+          cus_id: true,
+        },
+      }),
+      this.prisma.trainerReview.count({
+        where: { trainerId },
+      }),
+      this.prisma.trainerReview.findMany({
+        where: { trainerId, createdAt: { gte: twelveMonthsAgo } },
+        select: { rating: true, createdAt: true },
+      }),
+    ]);
 
     if (!trainer) {
       throw new NotFoundException(
@@ -297,21 +305,23 @@ export class TrainersService {
     }
 
     // Đánh giá thực tế từ học viên
-    const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map((rev: any) => ({
-      id: rev.trev_id,
-      customerId: rev.customerId,
-      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
-      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
-      packageId: rev.pkg_id || null,
-      packageName: rev.pkg_id ? (packageMap.get(rev.pkg_id) || null) : null,
-      rating: rev.rating,
-      comment: rev.comment,
-      replyComment: rev.reply_comment,
-      editCount: rev.edit_count || 0,
-      isEdited: (rev.edit_count || 0) > 0,
-      updatedAt: rev.updated_at ? rev.updated_at.toISOString() : null,
-      createdAt: rev.createdAt,
-    }));
+    const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map(
+      (rev: any) => ({
+        id: rev.trev_id,
+        customerId: rev.customerId,
+        customerName: rev.customer?.fullName || 'Hội viên OmniGym',
+        customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+        packageId: rev.pkg_id || null,
+        packageName: rev.pkg_id ? packageMap.get(rev.pkg_id) || null : null,
+        rating: rev.rating,
+        comment: rev.comment,
+        replyComment: rev.reply_comment,
+        editCount: rev.edit_count || 0,
+        isEdited: (rev.edit_count || 0) > 0,
+        updatedAt: rev.updated_at ? rev.updated_at.toISOString() : null,
+        createdAt: rev.createdAt,
+      }),
+    );
 
     const ratingAvg = calculateWeightedTrainerRating(rollingReviews);
 
@@ -587,23 +597,29 @@ export class TrainersService {
       pkgs.forEach((p) => adminPackageMap.set(p.id, p.name));
     }
 
-    const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map((rev: any) => ({
-      id: rev.trev_id,
-      customerId: rev.customerId,
-      customerName: rev.customer?.fullName || 'Hội viên OmniGym',
-      customerAvatar: rev.customer?.accounts?.avatarUrl || null,
-      packageId: rev.pkg_id || null,
-      packageName: rev.pkg_id ? (adminPackageMap.get(rev.pkg_id) || null) : null,
-      rating: rev.rating,
-      comment: rev.comment,
-      replyComment: rev.reply_comment,
-      editCount: rev.edit_count || 0,
-      isEdited: (rev.edit_count || 0) > 0,
-      updatedAt: rev.updated_at ? rev.updated_at.toISOString() : null,
-      createdAt: rev.createdAt,
-    }));
+    const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map(
+      (rev: any) => ({
+        id: rev.trev_id,
+        customerId: rev.customerId,
+        customerName: rev.customer?.fullName || 'Hội viên OmniGym',
+        customerAvatar: rev.customer?.accounts?.avatarUrl || null,
+        packageId: rev.pkg_id || null,
+        packageName: rev.pkg_id
+          ? adminPackageMap.get(rev.pkg_id) || null
+          : null,
+        rating: rev.rating,
+        comment: rev.comment,
+        replyComment: rev.reply_comment,
+        editCount: rev.edit_count || 0,
+        isEdited: (rev.edit_count || 0) > 0,
+        updatedAt: rev.updated_at ? rev.updated_at.toISOString() : null,
+        createdAt: rev.createdAt,
+      }),
+    );
 
-    const ratingAvg = (await loadTrainerRatings(this.prisma, [trainer.id])).get(trainer.id)!;
+    const ratingAvg = (await loadTrainerRatings(this.prisma, [trainer.id])).get(
+      trainer.id,
+    )!;
 
     return {
       id: trainer.id,
@@ -1067,7 +1083,9 @@ export class TrainersService {
       }),
     );
 
-    const ratingAvg = (await loadTrainerRatings(this.prisma, [trainer.id])).get(trainer.id)!;
+    const ratingAvg = (await loadTrainerRatings(this.prisma, [trainer.id])).get(
+      trainer.id,
+    )!;
 
     return {
       id: trainer.id,
@@ -1242,9 +1260,11 @@ export class TrainersService {
     });
 
     if (!query.sortBy || query.sortBy === TrainerSortBy.RATING) {
-      result.sort((a, b) => direction === 'asc'
-        ? a.ratingAvg - b.ratingAvg
-        : b.ratingAvg - a.ratingAvg);
+      result.sort((a, b) =>
+        direction === 'asc'
+          ? a.ratingAvg - b.ratingAvg
+          : b.ratingAvg - a.ratingAvg,
+      );
     }
     return result;
   }
@@ -1334,7 +1354,9 @@ export class TrainersService {
       this.prisma.trainer.findMany({
         where,
         orderBy,
-        ...(query.sortBy === AdminTrainerSortBy.RATING ? {} : { skip, take: limit }),
+        ...(query.sortBy === AdminTrainerSortBy.RATING
+          ? {}
+          : { skip, take: limit }),
         include: {
           accounts: {
             select: {
@@ -1368,12 +1390,21 @@ export class TrainersService {
       ]),
     ]);
 
-    const ratings = await loadTrainerRatings(this.prisma, trainers.map((t) => t.id));
+    const ratings = await loadTrainerRatings(
+      this.prisma,
+      trainers.map((t) => t.id),
+    );
     if (query.sortBy === AdminTrainerSortBy.RATING) {
-      trainers.sort((a, b) => direction === 'asc'
-        ? ratings.get(a.id)! - ratings.get(b.id)!
-        : ratings.get(b.id)! - ratings.get(a.id)!);
-      trainers.splice(0, trainers.length, ...trainers.slice(skip, skip + limit));
+      trainers.sort((a, b) =>
+        direction === 'asc'
+          ? ratings.get(a.id)! - ratings.get(b.id)!
+          : ratings.get(b.id)! - ratings.get(a.id)!,
+      );
+      trainers.splice(
+        0,
+        trainers.length,
+        ...trainers.slice(skip, skip + limit),
+      );
     }
     const trainerIds = trainers.map((t) => t.id);
 
@@ -1659,7 +1690,38 @@ export class TrainersService {
       );
     }
 
-    // 3. Kiểm tra số lượng chứng chỉ (BR-013)
+    // 3. Chuẩn hóa specialization về mã mục tiêu chuẩn để recommendation có thể matching ổn định.
+    let normalizedSpecialization: string | null = null;
+    if (dto.specialization?.trim()) {
+      const specializationCodes = dto.specialization
+        .split(',')
+        .map((code) => code.trim().toUpperCase())
+        .filter(Boolean);
+      const allowedSpecializationCodes = new Set([
+        'FAT_LOSS',
+        'MUSCLE_GAIN',
+        'STRENGTH',
+        'ENDURANCE',
+        'REHABILITATION',
+      ]);
+      const hasOnlyAllowedCodes =
+        specializationCodes.length > 0 &&
+        specializationCodes.every((code) =>
+          allowedSpecializationCodes.has(code),
+        );
+
+      if (!hasOnlyAllowedCodes) {
+        throw new BadRequestException(
+          'Specialization must contain only valid codes: FAT_LOSS, MUSCLE_GAIN, STRENGTH, ENDURANCE, or REHABILITATION.',
+        );
+      }
+
+      normalizedSpecialization = Array.from(new Set(specializationCodes)).join(
+        ',',
+      );
+    }
+
+    // 4. Kiểm tra số lượng chứng chỉ (BR-013)
     if (!dto.certificates || dto.certificates.length === 0) {
       throw new BadRequestException(
         'Trainer candidates must upload at least one valid fitness certificate.',
@@ -1742,7 +1804,7 @@ export class TrainersService {
         data: {
           id: account.id,
           fullName: dto.fullName.trim(),
-          specialization: dto.specialization ? dto.specialization.trim() : null,
+          specialization: normalizedSpecialization,
           trainerTier: finalTier,
           bio: dto.bio ? dto.bio.trim() : null,
           identity_number: dto.identity_number
@@ -2366,7 +2428,10 @@ export class TrainersService {
       });
     }
 
-    const ratings = await loadTrainerRatings(this.prisma, sessions.map((session) => session.trainers.id));
+    const ratings = await loadTrainerRatings(
+      this.prisma,
+      sessions.map((session) => session.trainers.id),
+    );
 
     // 6. Định dạng danh sách ca dạy
     const mappedSessions: TrainerScheduleItemDto[] = sessions.map((sess) => {
@@ -2375,17 +2440,27 @@ export class TrainersService {
       if (sess.trainer_feedback) {
         try {
           const parsed = JSON.parse(sess.trainer_feedback);
-          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.strengths || parsed.techniqueScore)
+          ) {
             isReviewed = true;
-            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            if (typeof parsed.rpeScore === 'number')
+              sessionRpe = parsed.rpeScore;
           }
         } catch {}
       } else if (sess.session_notes) {
         try {
           const parsed = JSON.parse(sess.session_notes);
-          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.strengths || parsed.techniqueScore)
+          ) {
             isReviewed = true;
-            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            if (typeof parsed.rpeScore === 'number')
+              sessionRpe = parsed.rpeScore;
           }
         } catch {}
       }
@@ -2401,29 +2476,29 @@ export class TrainersService {
         trainerFeedback: sess.trainer_feedback || null,
         isReviewed,
         rpeScore: sessionRpe,
-      trainer: {
-        id: sess.trainers.id,
-        fullName: sess.trainers.fullName,
-        avatarUrl: sess.trainers.accounts?.avatarUrl || null,
-        specialization: sess.trainers.specialization || null,
-        phone: sess.trainers.accounts?.phone || null,
-        ratingAvg: ratings.get(sess.trainers.id)!,
-      },
-      customer: {
-        id: sess.customers.id,
-        fullName: sess.customers.fullName,
-        avatarUrl: sess.customers.accounts?.avatarUrl || null,
-        phone: sess.customers.accounts?.phone || null,
-      },
-      package: {
-        id: sess.customer_packages.cpkg_id,
-        name: sess.customer_packages.packages.name,
-        remainingSessions: sess.customer_packages.remaining_sessions,
-        totalSessions: sess.customer_packages.total_sessions,
-      },
-      workoutPlanTitle: sess.workout_plans?.plan_name || null,
-    };
-  });
+        trainer: {
+          id: sess.trainers.id,
+          fullName: sess.trainers.fullName,
+          avatarUrl: sess.trainers.accounts?.avatarUrl || null,
+          specialization: sess.trainers.specialization || null,
+          phone: sess.trainers.accounts?.phone || null,
+          ratingAvg: ratings.get(sess.trainers.id)!,
+        },
+        customer: {
+          id: sess.customers.id,
+          fullName: sess.customers.fullName,
+          avatarUrl: sess.customers.accounts?.avatarUrl || null,
+          phone: sess.customers.accounts?.phone || null,
+        },
+        package: {
+          id: sess.customer_packages.cpkg_id,
+          name: sess.customer_packages.packages.name,
+          remainingSessions: sess.customer_packages.remaining_sessions,
+          totalSessions: sess.customer_packages.total_sessions,
+        },
+        workoutPlanTitle: sess.workout_plans?.plan_name || null,
+      };
+    });
 
     // 7. Lọc và định dạng ngày nghỉ HLV liên quan
     const mappedDayOffs: TrainerDayOffItemDto[] = rawDayOffs
@@ -2863,7 +2938,8 @@ export class TrainersService {
         if (!currentRunning && activeWithSessions.length > 0) {
           const sortedByStart = [...activeWithSessions].sort(
             (a, b) =>
-              new Date(a.start_date).getTime() - new Date(b.start_date).getTime(),
+              new Date(a.start_date).getTime() -
+              new Date(b.start_date).getTime(),
           );
           currentRunning = sortedByStart[0];
         }
@@ -3100,8 +3176,6 @@ export class TrainersService {
     let goalText = 'Rèn luyện thể lực';
     let assessmentPayload: any = null;
 
-
-
     if (customer.health_notes) {
       try {
         parsedNotes = JSON.parse(customer.health_notes);
@@ -3215,9 +3289,7 @@ export class TrainersService {
         ? Number(parsedNotes.bodyMetrics.heightCm)
         : null;
 
-    const currentBmi = latestMetric?.bmi
-      ? Number(latestMetric.bmi)
-      : null;
+    const currentBmi = latestMetric?.bmi ? Number(latestMetric.bmi) : null;
 
     // 10. Tiến độ số buổi tập
     const totalSessions = assignedPackage.total_sessions || 0;
@@ -3358,8 +3430,7 @@ export class TrainersService {
         weightKg: new Prisma.Decimal(dto.weightKg),
         bmi: new Prisma.Decimal(calculatedBmi),
         body_fat_percentage:
-          dto.bodyFatPercentage !== undefined &&
-          dto.bodyFatPercentage !== null
+          dto.bodyFatPercentage !== undefined && dto.bodyFatPercentage !== null
             ? new Prisma.Decimal(dto.bodyFatPercentage)
             : null,
         muscleMassKg:
@@ -3651,7 +3722,10 @@ export class TrainersService {
       },
     });
 
-    const ratings = await loadTrainerRatings(this.prisma, trainers.map((trainer) => trainer.id));
+    const ratings = await loadTrainerRatings(
+      this.prisma,
+      trainers.map((trainer) => trainer.id),
+    );
 
     // Compute raw metrics for each trainer
     const trainerMetrics = trainers.map((t) => {
@@ -4077,17 +4151,27 @@ export class TrainersService {
         if (sess.trainer_feedback) {
           try {
             const parsed = JSON.parse(sess.trainer_feedback);
-            if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              (parsed.strengths || parsed.techniqueScore)
+            ) {
               isReviewed = true;
-              if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+              if (typeof parsed.rpeScore === 'number')
+                sessionRpe = parsed.rpeScore;
             }
           } catch {}
         } else if (sess.session_notes) {
           try {
             const parsed = JSON.parse(sess.session_notes);
-            if (parsed && typeof parsed === "object" && (parsed.strengths || parsed.techniqueScore)) {
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              (parsed.strengths || parsed.techniqueScore)
+            ) {
               isReviewed = true;
-              if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+              if (typeof parsed.rpeScore === 'number')
+                sessionRpe = parsed.rpeScore;
             }
           } catch {}
         }
@@ -4240,11 +4324,15 @@ export class TrainersService {
     }
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== account_status_enum.ACTIVE) {
-      throw new ForbiddenException('Member account is currently suspended or deactivated.');
+      throw new ForbiddenException(
+        'Member account is currently suspended or deactivated.',
+      );
     }
 
     // BR-055: Kiểm tra hoàn thành ít nhất 1 buổi tập PT với chính HLV này trong thời gian gói còn hiệu lực
@@ -4336,11 +4424,15 @@ export class TrainersService {
     }
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== account_status_enum.ACTIVE) {
-      throw new ForbiddenException('Member account is currently suspended or deactivated.');
+      throw new ForbiddenException(
+        'Member account is currently suspended or deactivated.',
+      );
     }
 
     // 1. Kiểm tra điều kiện: hoàn thành ít nhất 1 buổi tập PT với HLV này (BR-055)
@@ -4525,11 +4617,15 @@ export class TrainersService {
     }
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     if (customer.accounts?.status !== account_status_enum.ACTIVE) {
-      throw new ForbiddenException('Member account is currently suspended or deactivated.');
+      throw new ForbiddenException(
+        'Member account is currently suspended or deactivated.',
+      );
     }
 
     // 1. Kiểm tra bản ghi bài đánh giá
@@ -4543,7 +4639,9 @@ export class TrainersService {
 
     // 2. Quyền sở hữu: Chỉ chính chủ đánh giá mới được sửa (EX-04)
     if (review.customerId !== customer.id || review.trainerId !== trainer.id) {
-      throw new ForbiddenException('You do not have permission to edit this review.');
+      throw new ForbiddenException(
+        'You do not have permission to edit this review.',
+      );
     }
 
     // 3. Kiểm tra điều kiện gói tập tương ứng với bài review này
@@ -4669,7 +4767,8 @@ export class TrainersService {
         reviewId: updatedReview.trev_id,
         trainerId: trainer.id,
         packageId: activePackage.pkg_id,
-        packageName: activePackage.packages?.name || 'Personal Training Package',
+        packageName:
+          activePackage.packages?.name || 'Personal Training Package',
         rating: updatedReview.rating,
         comment: updatedReview.comment,
         newTrainerRatingAvg: newRatingAvg,
@@ -4707,7 +4806,9 @@ export class TrainersService {
     });
 
     if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
+      throw new NotFoundException(
+        'Trainer information not found in the system.',
+      );
     }
 
     if (trainer.accounts?.status !== 'ACTIVE') {
@@ -5053,7 +5154,9 @@ export class TrainersService {
         rating: review.rating,
         comment: review.comment || '(Không có nhận xét chi tiết)',
         replyComment: review.reply_comment || null,
-        hasReply: Boolean(review.reply_comment && review.reply_comment.trim() !== ''),
+        hasReply: Boolean(
+          review.reply_comment && review.reply_comment.trim() !== '',
+        ),
         status: review.reply_comment ? 'Replied' : 'Pending Reply',
         createdAt: review.createdAt.toISOString(),
         formattedDate: new Date(review.createdAt).toLocaleDateString('vi-VN'),
@@ -5098,7 +5201,9 @@ export class TrainersService {
       });
     }
     if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
+      throw new NotFoundException(
+        'Trainer information not found in the system.',
+      );
     }
 
     // 2. Resolve customer profile
@@ -5194,7 +5299,10 @@ export class TrainersService {
       },
     });
 
-    const exerciseMap = new Map<string, { id: string; name: string; muscleGroup: string }>();
+    const exerciseMap = new Map<
+      string,
+      { id: string; name: string; muscleGroup: string }
+    >();
     allCustomerLogs.forEach((log) => {
       const ex = log.workout_plan_details?.exercises;
       if (ex && !exerciseMap.has(ex.id)) {
@@ -5224,7 +5332,10 @@ export class TrainersService {
       }
     >();
 
-    const muscleGroupMap = new Map<string, { volumeKg: number; setCount: number }>();
+    const muscleGroupMap = new Map<
+      string,
+      { volumeKg: number; setCount: number }
+    >();
 
     sessions.forEach((s, idx) => {
       const sessionDate = new Date(s.startTime);
@@ -5247,7 +5358,13 @@ export class TrainersService {
       const completedLogs = s.workout_logs.filter((l) => l.is_completed);
       const sessionPeakExerciseMap = new Map<
         string,
-        { weight: number; reps: number; calculated1Rm: number; ex: any; mGroup: string }
+        {
+          weight: number;
+          reps: number;
+          calculated1Rm: number;
+          ex: any;
+          mGroup: string;
+        }
       >();
 
       completedLogs.forEach((log) => {
@@ -5260,7 +5377,10 @@ export class TrainersService {
         // Muscle group tracking
         const ex = log.workout_plan_details?.exercises;
         const mGroup = ex?.muscle_group || 'Chung';
-        const currentGroup = muscleGroupMap.get(mGroup) || { volumeKg: 0, setCount: 0 };
+        const currentGroup = muscleGroupMap.get(mGroup) || {
+          volumeKg: 0,
+          setCount: 0,
+        };
         currentGroup.volumeKg += setVolume;
         currentGroup.setCount += 1;
         muscleGroupMap.set(mGroup, currentGroup);
@@ -5353,14 +5473,14 @@ export class TrainersService {
       frequencyMap.set(weekKey, (frequencyMap.get(weekKey) || 0) + 1);
     });
 
-    const workoutFrequency: WorkoutFrequencyPointDto[] = Array.from(frequencyMap.entries()).map(
-      ([weekStr, count], idx) => ({
-        period: `Tuần ${idx + 1} (${weekStr})`,
-        completedCount: count,
-        targetCount: 3,
-        adherenceRate: Math.min(100, Math.round((count / 3) * 100)),
-      }),
-    );
+    const workoutFrequency: WorkoutFrequencyPointDto[] = Array.from(
+      frequencyMap.entries(),
+    ).map(([weekStr, count], idx) => ({
+      period: `Tuần ${idx + 1} (${weekStr})`,
+      completedCount: count,
+      targetCount: 3,
+      adherenceRate: Math.min(100, Math.round((count / 3) * 100)),
+    }));
 
     // 8. 1RM Progression & Personal Records (BR-039)
     let totalPrsCount = 0;
@@ -5437,7 +5557,10 @@ export class TrainersService {
       progressiveOverload[progressiveOverload.length - 1]?.volumeKg || 0;
     const overallProgressionRate =
       firstSessionVolume > 0
-        ? Math.round(((lastSessionVolume - firstSessionVolume) / firstSessionVolume) * 1000) / 10
+        ? Math.round(
+            ((lastSessionVolume - firstSessionVolume) / firstSessionVolume) *
+              1000,
+          ) / 10
         : 0;
 
     const weeksCount = Math.max(1, workoutFrequency.length);
@@ -5446,7 +5569,8 @@ export class TrainersService {
       assignedPackage.total_sessions - assignedPackage.remaining_sessions,
     );
     const completedSessionsCount = packageCompletedSessions;
-    const weeklyFrequency = Math.round((completedSessionsCount / weeksCount) * 10) / 10;
+    const weeklyFrequency =
+      Math.round((completedSessionsCount / weeksCount) * 10) / 10;
 
     return {
       customer: {
@@ -5455,7 +5579,8 @@ export class TrainersService {
         avatarUrl: customer.accounts?.avatarUrl || null,
         phone: customer.accounts?.phone || 'Chưa cập nhật',
         packageName: assignedPackage.packages?.name || 'Gói Huấn Luyện 1:1',
-        completedSessions: assignedPackage.total_sessions - assignedPackage.remaining_sessions,
+        completedSessions:
+          assignedPackage.total_sessions - assignedPackage.remaining_sessions,
         totalSessions: assignedPackage.total_sessions,
         remainingSessions: assignedPackage.remaining_sessions,
       },
@@ -5517,7 +5642,9 @@ export class TrainersService {
     });
 
     if (!customer) {
-      throw new NotFoundException(`Customer not found with ID '${customerId}'.`);
+      throw new NotFoundException(
+        `Customer not found with ID '${customerId}'.`,
+      );
     }
 
     // 3. Verify trainer-customer assignment boundary
@@ -5539,20 +5666,22 @@ export class TrainersService {
     }
 
     // 4. Find customer's active plan or latest plan
-    const activePlan = (await this.prisma.workoutPlan.findFirst({
-      where: {
-        cus_id: customer.id,
-        trainerId: trainer.id,
-        status: plan_status_enum.ACTIVE,
-      },
-      orderBy: { durationWeeks: 'desc' },
-    })) || (await this.prisma.workoutPlan.findFirst({
-      where: {
-        cus_id: customer.id,
-        trainerId: trainer.id,
-      },
-      orderBy: { durationWeeks: 'desc' },
-    }));
+    const activePlan =
+      (await this.prisma.workoutPlan.findFirst({
+        where: {
+          cus_id: customer.id,
+          trainerId: trainer.id,
+          status: plan_status_enum.ACTIVE,
+        },
+        orderBy: { durationWeeks: 'desc' },
+      })) ||
+      (await this.prisma.workoutPlan.findFirst({
+        where: {
+          cus_id: customer.id,
+          trainerId: trainer.id,
+        },
+        orderBy: { durationWeeks: 'desc' },
+      }));
 
     const planSummary = activePlan
       ? {
@@ -5565,7 +5694,9 @@ export class TrainersService {
         }
       : {
           id: customer.id,
-          planName: assignedPackage.packages?.name ? `Chương trình ${assignedPackage.packages.name}` : 'Lộ trình rèn luyện cá nhân',
+          planName: assignedPackage.packages?.name
+            ? `Chương trình ${assignedPackage.packages.name}`
+            : 'Lộ trình rèn luyện cá nhân',
           goal: 'Tăng cơ & Giảm mỡ',
           durationWeeks: 4,
           version: 1,
@@ -5596,7 +5727,9 @@ export class TrainersService {
       weightKg: Number(m.weightKg),
       heightCm: m.heightCm ? Number(m.heightCm) : null,
       bmi: m.bmi ? Number(m.bmi) : null,
-      bodyFatPercentage: m.body_fat_percentage ? Number(m.body_fat_percentage) : null,
+      bodyFatPercentage: m.body_fat_percentage
+        ? Number(m.body_fat_percentage)
+        : null,
       muscleMassKg: m.muscleMassKg ? Number(m.muscleMassKg) : null,
     }));
 
@@ -5612,7 +5745,9 @@ export class TrainersService {
         weightKg: Number(first.weightKg),
         heightCm: first.heightCm ? Number(first.heightCm) : null,
         bmi: first.bmi ? Number(first.bmi) : null,
-        bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+        bodyFatPercentage: first.body_fat_percentage
+          ? Number(first.body_fat_percentage)
+          : null,
         muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
       };
 
@@ -5621,14 +5756,27 @@ export class TrainersService {
         weightKg: Number(latest.weightKg),
         heightCm: latest.heightCm ? Number(latest.heightCm) : null,
         bmi: latest.bmi ? Number(latest.bmi) : null,
-        bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+        bodyFatPercentage: latest.body_fat_percentage
+          ? Number(latest.body_fat_percentage)
+          : null,
         muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
       };
     }
 
-    const calcDiff = (curr: number | null, base: number | null, unit: string, isInverseGood: boolean = false) => {
+    const calcDiff = (
+      curr: number | null,
+      base: number | null,
+      unit: string,
+      isInverseGood: boolean = false,
+    ) => {
       if (curr === null || base === null) {
-        return { baseline: base, current: curr, diff: null, unit, isPositiveChange: false };
+        return {
+          baseline: base,
+          current: curr,
+          diff: null,
+          unit,
+          isPositiveChange: false,
+        };
       }
       const rawDiff = Math.round((curr - base) * 10) / 10;
       const isPositiveChange = isInverseGood ? rawDiff <= 0 : rawDiff >= 0;
@@ -5641,7 +5789,9 @@ export class TrainersService {
       };
     };
 
-    const isFatLossGoal = planSummary.goal.toLowerCase().includes('fat') || planSummary.goal.toLowerCase().includes('mỡ');
+    const isFatLossGoal =
+      planSummary.goal.toLowerCase().includes('fat') ||
+      planSummary.goal.toLowerCase().includes('mỡ');
 
     const weightDiff = calcDiff(
       currentMetrics?.weightKg ?? null,
@@ -5696,7 +5846,8 @@ export class TrainersService {
       });
 
       const sDate = s.startTime;
-      let matchedMetric = allMetricSnapshots.length > 0 ? allMetricSnapshots[0] : null;
+      let matchedMetric =
+        allMetricSnapshots.length > 0 ? allMetricSnapshots[0] : null;
       for (const m of allMetricSnapshots) {
         if (new Date(m.recordedDate) <= sDate) {
           matchedMetric = m;
@@ -5712,7 +5863,10 @@ export class TrainersService {
         title: `Slot ${idx + 1} (Session ${idx + 1})`,
         sessionDate: s.startTime.toISOString(),
         dateFormatted: s.startTime.toISOString().slice(0, 10),
-        planName: (s as any).workout_plans?.plan_name || planSummary?.planName || 'Workout Plan',
+        planName:
+          (s as any).workout_plans?.plan_name ||
+          planSummary?.planName ||
+          'Workout Plan',
         completedExercisesCount: s.workout_logs.length,
         slotVolumeKg: Math.round(slotVolumeKg * 10) / 10,
         metrics: matchedMetric,
@@ -5722,7 +5876,10 @@ export class TrainersService {
 
     const attendanceRate =
       totalScheduledSessions > 0
-        ? Math.min(100, Math.round((completedSessions / totalScheduledSessions) * 100))
+        ? Math.min(
+            100,
+            Math.round((completedSessions / totalScheduledSessions) * 100),
+          )
         : 100;
 
     let cumulativeVolumeKg = 0;
@@ -5736,7 +5893,8 @@ export class TrainersService {
     if (attendanceRate >= 90) suggestedScore += 10;
     else if (attendanceRate < 60) suggestedScore -= 15;
     if (bodyFatDiff.diff !== null && bodyFatDiff.diff < 0) suggestedScore += 5;
-    if (muscleMassDiff.diff !== null && muscleMassDiff.diff > 0) suggestedScore += 5;
+    if (muscleMassDiff.diff !== null && muscleMassDiff.diff > 0)
+      suggestedScore += 5;
     suggestedScore = Math.max(50, Math.min(100, suggestedScore));
 
     // 6. Past reviews for this customer
@@ -5750,7 +5908,9 @@ export class TrainersService {
       const createdTime = r.createdAt.getTime();
       const diffHours = (nowTimestamp - createdTime) / (1000 * 60 * 60);
       const isEditable = diffHours <= 24;
-      const hoursRemaining = isEditable ? Math.max(0, Math.ceil(24 - diffHours)) : 0;
+      const hoursRemaining = isEditable
+        ? Math.max(0, Math.ceil(24 - diffHours))
+        : 0;
 
       return {
         id: r.id,
@@ -5770,25 +5930,29 @@ export class TrainersService {
       {
         badgeId: 'badge-first-milestone',
         badgeName: 'First Milestone Crushed',
-        description: 'Hoàn thành xuất sắc cột mốc giai đoạn đầu tiên của lộ trình huấn luyện.',
+        description:
+          'Hoàn thành xuất sắc cột mốc giai đoạn đầu tiên của lộ trình huấn luyện.',
         iconUrl: '/badges/milestone-1.png',
       },
       {
         badgeId: 'badge-overload-master',
         badgeName: 'Overload Master',
-        description: 'Đạt tiến độ tăng tải tạ lũy tiến khoa học và kiểm soát kỹ thuật hoàn hảo.',
+        description:
+          'Đạt tiến độ tăng tải tạ lũy tiến khoa học và kiểm soát kỹ thuật hoàn hảo.',
         iconUrl: '/badges/overload-master.png',
       },
       {
         badgeId: 'badge-tenacity',
         badgeName: 'Tenacity & Discipline',
-        description: 'Duy trì tỷ lệ chuyên cần và tuân thủ giáo án tập luyện trên 85%.',
+        description:
+          'Duy trì tỷ lệ chuyên cần và tuân thủ giáo án tập luyện trên 85%.',
         iconUrl: '/badges/tenacity.png',
       },
       {
         badgeId: 'badge-body-recomp',
         badgeName: 'Body Recomposition Pro',
-        description: 'Chỉ số InBody chuyển biến tích cực: Tăng cơ và giảm mỡ vượt kỳ vọng.',
+        description:
+          'Chỉ số InBody chuyển biến tích cực: Tăng cơ và giảm mỡ vượt kỳ vọng.',
         iconUrl: '/badges/body-recomp.png',
       },
     ];
@@ -5852,16 +6016,19 @@ export class TrainersService {
     });
 
     if (!customer) {
-      throw new NotFoundException(`Customer not found with ID '${customerId}'.`);
+      throw new NotFoundException(
+        `Customer not found with ID '${customerId}'.`,
+      );
     }
 
     // Rule: Each milestone check-in can only be reviewed once
-    const existingReviewForMilestone = await this.prisma.planMilestoneReview.findFirst({
-      where: {
-        customerId: customer.id,
-        milestonePhase: dto.milestonePhase,
-      },
-    });
+    const existingReviewForMilestone =
+      await this.prisma.planMilestoneReview.findFirst({
+        where: {
+          customerId: customer.id,
+          milestonePhase: dto.milestonePhase,
+        },
+      });
     if (existingReviewForMilestone) {
       throw new BadRequestException(
         `Milestone "${dto.milestonePhase}" has already been reviewed. Each milestone check-in can only be reviewed once. Please edit the existing review within 24 hours instead.`,
@@ -5877,15 +6044,17 @@ export class TrainersService {
     }
 
     if (!activePlan) {
-      activePlan = (await this.prisma.workoutPlan.findFirst({
-        where: {
-          cus_id: customer.id,
-          trainerId: trainer.id,
-          status: plan_status_enum.ACTIVE,
-        },
-      })) || (await this.prisma.workoutPlan.findFirst({
-        where: { cus_id: customer.id, trainerId: trainer.id },
-      }));
+      activePlan =
+        (await this.prisma.workoutPlan.findFirst({
+          where: {
+            cus_id: customer.id,
+            trainerId: trainer.id,
+            status: plan_status_enum.ACTIVE,
+          },
+        })) ||
+        (await this.prisma.workoutPlan.findFirst({
+          where: { cus_id: customer.id, trainerId: trainer.id },
+        }));
     }
 
     if (!activePlan) {
@@ -5902,8 +6071,10 @@ export class TrainersService {
     }
 
     const allMetrics = customer.bodyMetrics || [];
-    let baselineSnapshot: InBodyMetricSnapshot | null = dto.baselineMetrics || null;
-    let currentSnapshot: InBodyMetricSnapshot | null = dto.currentMetrics || null;
+    let baselineSnapshot: InBodyMetricSnapshot | null =
+      dto.baselineMetrics || null;
+    let currentSnapshot: InBodyMetricSnapshot | null =
+      dto.currentMetrics || null;
 
     if (!baselineSnapshot || !currentSnapshot) {
       if (allMetrics.length > 0) {
@@ -5916,8 +6087,12 @@ export class TrainersService {
             weightKg: Number(first.weightKg),
             heightCm: first.heightCm ? Number(first.heightCm) : null,
             bmi: first.bmi ? Number(first.bmi) : null,
-            bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
-            muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
+            bodyFatPercentage: first.body_fat_percentage
+              ? Number(first.body_fat_percentage)
+              : null,
+            muscleMassKg: first.muscleMassKg
+              ? Number(first.muscleMassKg)
+              : null,
           };
         }
 
@@ -5927,8 +6102,12 @@ export class TrainersService {
             weightKg: Number(latest.weightKg),
             heightCm: latest.heightCm ? Number(latest.heightCm) : null,
             bmi: latest.bmi ? Number(latest.bmi) : null,
-            bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
-            muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
+            bodyFatPercentage: latest.body_fat_percentage
+              ? Number(latest.body_fat_percentage)
+              : null,
+            muscleMassKg: latest.muscleMassKg
+              ? Number(latest.muscleMassKg)
+              : null,
           };
         }
       }
@@ -5968,7 +6147,9 @@ export class TrainersService {
         createdReview.milestoneTitle,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch milestone review notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch milestone review notification: ${e?.message}`,
+      );
     }
 
     return {
@@ -6018,21 +6199,28 @@ export class TrainersService {
     });
 
     if (!review) {
-      throw new NotFoundException(`Milestone review with ID "${reviewId}" not found.`);
+      throw new NotFoundException(
+        `Milestone review with ID "${reviewId}" not found.`,
+      );
     }
 
     if (review.customerId !== customerId) {
-      throw new BadRequestException('Milestone review does not belong to the specified customer.');
+      throw new BadRequestException(
+        'Milestone review does not belong to the specified customer.',
+      );
     }
 
     if (review.trainerId !== trainer.id) {
-      throw new ForbiddenException('You do not have permission to update milestone reviews conducted by other trainers.');
+      throw new ForbiddenException(
+        'You do not have permission to update milestone reviews conducted by other trainers.',
+      );
     }
 
     // Business Rule: Milestone reviews can only be edited within 24 hours of creation
     const now = new Date();
     const reviewCreatedAt = new Date(review.createdAt);
-    const diffHours = (now.getTime() - reviewCreatedAt.getTime()) / (1000 * 60 * 60);
+    const diffHours =
+      (now.getTime() - reviewCreatedAt.getTime()) / (1000 * 60 * 60);
     if (diffHours > 24) {
       throw new BadRequestException(
         'Milestone review can only be edited within 24 hours of creation. This review is now locked.',
@@ -6042,10 +6230,22 @@ export class TrainersService {
     const updatedReview = await this.prisma.planMilestoneReview.update({
       where: { id: reviewId },
       data: {
-        milestoneTitle: dto.milestoneTitle !== undefined ? dto.milestoneTitle.trim() : review.milestoneTitle,
-        milestonePhase: dto.milestonePhase !== undefined ? dto.milestonePhase : review.milestonePhase,
-        trainerNotes: dto.trainerNotes !== undefined ? dto.trainerNotes.trim() : review.trainerNotes,
-        nextPhaseGoals: dto.nextPhaseGoals !== undefined ? dto.nextPhaseGoals.trim() : review.nextPhaseGoals,
+        milestoneTitle:
+          dto.milestoneTitle !== undefined
+            ? dto.milestoneTitle.trim()
+            : review.milestoneTitle,
+        milestonePhase:
+          dto.milestonePhase !== undefined
+            ? dto.milestonePhase
+            : review.milestonePhase,
+        trainerNotes:
+          dto.trainerNotes !== undefined
+            ? dto.trainerNotes.trim()
+            : review.trainerNotes,
+        nextPhaseGoals:
+          dto.nextPhaseGoals !== undefined
+            ? dto.nextPhaseGoals.trim()
+            : review.nextPhaseGoals,
         updatedAt: new Date(),
       },
     });
@@ -6062,7 +6262,9 @@ export class TrainersService {
         updatedReview.milestoneTitle,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch milestone review update notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch milestone review update notification: ${e?.message}`,
+      );
     }
 
     return {
@@ -6167,7 +6369,9 @@ export class TrainersService {
       'asshole',
     ];
     const lowerComment = dto.replyComment.toLowerCase();
-    const hasProfanity = profanityList.some((word) => lowerComment.includes(word));
+    const hasProfanity = profanityList.some((word) =>
+      lowerComment.includes(word),
+    );
 
     if (hasProfanity) {
       throw new BadRequestException(

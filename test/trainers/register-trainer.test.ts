@@ -7,7 +7,11 @@ import { MailService } from '../../src/mail/mail.service';
 import { RedisService } from '../../src/redis/redis.service';
 import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { RegisterTrainerDto } from '../../src/trainers/dto/register-trainer.dto';
-import { trainer_tier_enum, trainer_status_enum, cert_status_enum } from '@prisma/client';
+import {
+  trainer_tier_enum,
+  trainer_status_enum,
+  cert_status_enum,
+} from '@prisma/client';
 
 describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
   let service: TrainersService;
@@ -21,7 +25,7 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     email: 'manh.tran@omnigym.com',
     phone: '0912345678',
     password: 'Password@123',
-    specialization: 'Bodybuilding & Fitness',
+    specialization: 'MUSCLE_GAIN,FAT_LOSS',
     bio: 'Certified gym enthusiast applying for trainer role.',
     experience_years: 4,
     identity_number: '079201009999',
@@ -86,7 +90,9 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     };
 
     cloudinaryService = {
-      uploadImage: jest.fn().mockResolvedValue('https://res.cloudinary.com/uploaded.jpg'),
+      uploadImage: jest
+        .fn()
+        .mockResolvedValue('https://res.cloudinary.com/uploaded.jpg'),
     };
 
     mailService = {
@@ -96,7 +102,13 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TrainersService,
-        { provide: NotificationsService, useValue: { createNotification: jest.fn().mockResolvedValue({}), notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}) } },
+        {
+          provide: NotificationsService,
+          useValue: {
+            createNotification: jest.fn().mockResolvedValue({}),
+            notifyMilestoneReviewCompleted: jest.fn().mockResolvedValue({}),
+          },
+        },
         { provide: PrismaService, useValue: prisma },
         { provide: CloudinaryService, useValue: cloudinaryService },
         { provide: MailService, useValue: mailService },
@@ -116,10 +128,9 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     const result = await service.registerTrainer(validDto);
 
     expect(prisma.$transaction).toHaveBeenCalled();
-    expect(mailService.sendTrainerApplicationConfirmationMail).toHaveBeenCalledWith(
-      validDto.email,
-      validDto.fullName,
-    );
+    expect(
+      mailService.sendTrainerApplicationConfirmationMail,
+    ).toHaveBeenCalledWith(validDto.email, validDto.fullName);
     expect(result.data.trainerId).toBe('new-trainer-acc-id');
     expect(result.data.approval_status).toBe(trainer_status_enum.PENDING);
   });
@@ -132,7 +143,9 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     });
 
     await expect(service.registerTrainer(validDto)).rejects.toThrow(
-      new ConflictException('This email address is already registered in the system. Please use a different email.'),
+      new ConflictException(
+        'This email address is already registered in the system. Please use a different email.',
+      ),
     );
   });
 
@@ -143,8 +156,49 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
       .mockResolvedValueOnce({ id: 'other-id', phone: validDto.phone }); // phone taken
 
     await expect(service.registerTrainer(validDto)).rejects.toThrow(
-      new ConflictException('This phone number is already registered in the system. Please use a different phone number.'),
+      new ConflictException(
+        'This phone number is already registered in the system. Please use a different phone number.',
+      ),
     );
+  });
+
+  it('should normalize and persist canonical specialization codes', async () => {
+    await service.registerTrainer({
+      ...validDto,
+      specialization: ' muscle_gain, FAT_LOSS, muscle_gain ',
+    });
+
+    const transactionCallback = prisma.$transaction.mock.calls[0][0];
+    const tx = {
+      account: { create: jest.fn().mockResolvedValue({ id: 'trainer-id' }) },
+      trainer: {
+        create: jest.fn().mockResolvedValue({
+          id: 'trainer-id',
+          approval_status: trainer_status_enum.PENDING,
+        }),
+      },
+      trainerCertificate: {
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+    };
+    await transactionCallback(tx);
+
+    expect(tx.trainer.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          specialization: 'MUSCLE_GAIN,FAT_LOSS',
+        }),
+      }),
+    );
+  });
+
+  it('should reject unsupported specialization values', async () => {
+    await expect(
+      service.registerTrainer({
+        ...validDto,
+        specialization: 'Yoga, Boxing',
+      }),
+    ).rejects.toThrow(/Specialization must contain only valid codes/);
   });
 
   // UTCID04: Boundary / Rule Flow - Missing certificates array or empty (BR-013)
@@ -169,7 +223,9 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     });
 
     await expect(service.registerTrainer(validDto)).rejects.toThrow(
-      new BadRequestException('Email verification OTP is invalid or has expired.'),
+      new BadRequestException(
+        'Email verification OTP is invalid or has expired.',
+      ),
     );
   });
 });

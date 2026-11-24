@@ -36,6 +36,9 @@ export class KycService {
       this.configService.get<string>('WEBHOOK_BASE_URL') ||
       'https://upward-sensitive-knelt.ngrok-free.dev'
     ).trim();
+    const workflowId = (
+      this.configService.get<string>('DIDIT_WORKFLOW_ID') || ''
+    ).trim();
 
     if (!apiKey) {
       this.logger.error(
@@ -54,16 +57,16 @@ export class KycService {
     const payload: Record<string, any> = {
       vendor_data: dto.vendor_data.trim(),
       callback: callbackUrl,
+      ...(workflowId ? { workflow_id: workflowId } : {}),
       ...(dto.callback_url
         ? { callback_url: dto.callback_url, redirect_url: dto.callback_url }
         : {}),
     };
 
-    const endpoints = [
-      'https://verification.didit.me/v1/session/',
-      'https://api.didit.me/v3/session',
-      'https://verification.didit.me/v1/session',
-    ];
+    // Use the Didit REST API v3 endpoint shown in the Sandbox integration guide.
+    // Do not fall back to v1/production-style endpoints because they can return
+    // misleading credit errors for a valid Sandbox workflow.
+    const endpoints = ['https://verification.didit.me/v3/session/'];
 
     let lastError: any = null;
 

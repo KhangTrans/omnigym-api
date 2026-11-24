@@ -101,8 +101,9 @@ export class RegisterTrainerDto {
   otp?: string;
 
   @ApiPropertyOptional({
-    example: 'Gym, Tăng cơ giảm mỡ, Thể hình chuyên nghiệp',
-    description: 'Lĩnh vực / Chuyên môn huấn luyện',
+    example: 'FAT_LOSS,MUSCLE_GAIN',
+    description:
+      'Mã chuyên môn chuẩn, phân tách bằng dấu phẩy (FAT_LOSS, MUSCLE_GAIN, STRENGTH, ENDURANCE, REHABILITATION).',
   })
   @IsString({ message: 'Specialization must be a string.' })
   @IsOptional()
