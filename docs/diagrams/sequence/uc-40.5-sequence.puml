@@ -63,23 +63,18 @@ alt Valid Reschedule Proposal
     deactivate Repo
 
     Service --> Controller : 16. Return RequestRescheduleResponseDto
-    deactivate Service
     Controller --> Boundary : 17. Return 200 OK (RequestRescheduleResponseDto)
-    deactivate Controller
-
     Boundary --> User : 18. Close Modal, Refresh Calendar\n& Display Success Toast
-    deactivate Boundary
-    deactivate User
 
 else Outside 4h-12h Window, Outside Availability, or Conflict
     Service --> Controller : 11.1. Throw BadRequestException / ConflictException
-    deactivate Service
     Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 400/409 Error
-    deactivate Controller
-
     Boundary --> User : 11.1.2. Display Error Alert Notification
-    deactivate Boundary
-    deactivate User
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml

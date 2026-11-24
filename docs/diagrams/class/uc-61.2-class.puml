@@ -1,0 +1,91 @@
+@startuml uc_61_2_class
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+hide circle
+
+' --- NEXT.JS CLIENT COMPONENT ---
+class TrainerPlateauAlertsSection <<Boundary>> {
+    ﹢selectedAlert: PlateauAlertItem | null
+    ﹢adjustmentNote: string
+    ﹢submittingAction: "RESOLVE" | "DISMISS" | null
+    ﹢handleOpenModal(alert: PlateauAlertItem): void
+    ﹢handleAction(action: "RESOLVE" | "DISMISS"): Promise<void>
+}
+
+' --- CONTROLLER ---
+class WorkoutPlansController <<Controller>> {
+    −workoutPlansService: WorkoutPlansService
+    ﹢updatePlateauAlert(alertId: string, trainerId: string, dto: UpdatePlateauAlertDto): Promise<PlateauAlertItemDto>
+}
+
+' --- SERVICES ---
+class WorkoutPlansService <<Service>> {
+    −prisma: PrismaService
+    ﹢updatePlateauAlert(alertId: string, trainerUserId: string, dto: UpdatePlateauAlertDto): Promise<PlateauAlertItemDto>
+    −computeExerciseWeeklyMetrics(customerId: string, exerciseId: string): Promise<PlateauWeeklyMetricDto[]>
+}
+class PrismaService <<Service>>
+
+' --- DTOs & ENUMS ---
+class UpdatePlateauAlertDto <<DTO>> {
+    ﹢action: PlateauActionType
+    ﹢adjustmentNote?: string
+}
+enum PlateauActionType {
+    ACKNOWLEDGE
+    RESOLVE
+    DISMISS
+}
+class PlateauAlertItemDto <<DTO>> {
+    ﹢id: string
+    ﹢customerId: string
+    ﹢trainerId?: string | null
+    ﹢exerciseId: string
+    ﹢alertStatus: string
+    ﹢adjustmentNote?: string | null
+    ﹢resolvedAt?: string | null
+    ﹢weeklyMetrics: PlateauWeeklyMetricDto[]
+}
+class PlateauWeeklyMetricDto <<DTO>> {
+    ﹢weekLabel: string
+    ﹢startDate: string
+    ﹢volumeKg: number
+    ﹢estimated1rmKg: number
+    ﹢topSet?: string
+}
+
+' --- MODEL ---
+class PlateauAlert <<Entity>> {
+    ﹢id: string
+    ﹢customerId: string
+    ﹢trainerId: string | null
+    ﹢exerciseId: string
+    ﹢triggeredAt: Date
+    ﹢consecutiveWeeks: number
+    ﹢avgRpe: Decimal | null
+    ﹢alertStatus: plateau_alert_status_enum
+    ﹢adjustmentNote: string | null
+    ﹢resolvedAt: Date | null
+    ﹢stagnantVolume: Decimal | null
+    ﹢estimated1rm: Decimal | null
+}
+enum plateau_alert_status_enum {
+    ACTIVE
+    ACKNOWLEDGED
+    RESOLVED
+    DISMISSED
+}
+
+' --- RELATIONSHIPS ---
+TrainerPlateauAlertsSection ..> WorkoutPlansController : PUT
+WorkoutPlansController --> WorkoutPlansService
+WorkoutPlansController ..> UpdatePlateauAlertDto
+UpdatePlateauAlertDto --> PlateauActionType
+WorkoutPlansService --> PrismaService
+WorkoutPlansService ..> PlateauAlertItemDto
+PlateauAlertItemDto *-- PlateauWeeklyMetricDto
+PrismaService ..> PlateauAlert
+PlateauAlert --> plateau_alert_status_enum
+@enduml

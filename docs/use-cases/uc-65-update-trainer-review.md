@@ -23,34 +23,30 @@ Postconditions:
 3. The review appears with an "(Edited)" indicator on the trainer profile.
 4. An audit log entry is recorded with previous and new ratings.
 Normal Flow:
-1. Customer navigates to the trainer profile screen (/trainers/[id]).
-2. System displays trainer information and the "Member Reviews" section showing the customer's previously submitted review card.
-3. Customer clicks the "Edit Your Review" button on their review card.
-4. System opens the "Edit Trainer Review" modal pre-populated with current star rating and comment, displaying remaining edit quota and character counter.(AF-01)
-5. Customer adjusts the star rating (1–5 stars) and edits the review comment in the textarea.
-6. Customer clicks the "Update Review" button.
-7. System validates star rating (1–5), checks comment length (max 500 characters), screens for profanity, verifies ownership, confirms active package, and checks that edit count is under 2.
-8. System updates the review record, increments edit_count, recalculates the trainer's rolling 12-month rating, closes the modal, displays a success toast notification, and refreshes the review display with an "(Edited)" badge.
+1. User opens the trainer profile screen.
+2. User clicks the "Edit Your Review" button. (AF-01, EX-01, EX-02)
+3. User changes the star rating and enters feedback in the comment field.
+4. User clicks the "Save Changes" button. (EX-03, EX-04, EX-05)
 Alternative Flows:
 - AF-01. Cancel Trainer Review Edit:
 Customer decides not to save changes and clicks the "Cancel" button or the "X" close icon. System closes the modal without saving data.
 Exceptions:
-- EX-01. Review Not Found (Step 3):
+- EX-01. Review Not Found:
 The review record does not exist or does not belong to the authenticated Customer. System terminates the request and displays an error message.
-- EX-02. Edit Limit Exceeded (Step 3):
+- EX-02. Edit Limit Exceeded:
 The review has already been edited 2 times in the current package cycle. System disables the edit trigger and displays an error notification stating the maximum edit limit has been reached.
-- EX-03. Package Expired (Step 7):
+- EX-03. Package Expired:
 The customer's training package with this trainer has expired. System rejects the update and displays an error notification.
-- EX-04. Profanity Detected (Step 7):
+- EX-04. Profanity Detected:
 The modified comment contains vulgar or blacklisted keywords. System rejects submission with a content policy violation error.
-- EX-05. Invalid Star Rating (Step 7):
+- EX-05. Invalid Star Rating:
 The star rating is missing or invalid. System displays a validation error message.
 Priority:
 Medium
 Frequency of Use:
 Low (Occasional revisions)
 Business Rules:
-BR-054, BR-056, BR-057
+BR-054, BR-055, BR-056, BR-072, BR-087
 Other Information:
 - Audit Trail: Immutable logging of trainer review modifications.
 - Real-time: Recalculates trainer rolling rating average upon save.

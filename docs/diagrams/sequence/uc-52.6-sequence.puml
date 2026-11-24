@@ -55,7 +55,7 @@ Repo -> DB : 9. Execute SELECT Query
 activate DB
 DB --> Repo : 10. Return Result
 deactivate DB
-Repo --> Service : 11. Return Review Entity / Null
+Repo --> Service : 11. Return Review Entity
 deactivate Repo
 
 alt Review Record Exists and Has Prior Reply
@@ -73,33 +73,23 @@ alt Review Record Exists and Has Prior Reply
     deactivate Service
 
     Service --> Controller : 17. Return UpdateGymReviewReplyResponseDto
-    deactivate Service
     Controller --> Boundary : 18. Return 200 OK (UpdateGymReviewReplyResponseDto)
-    deactivate Controller
-
     Boundary --> User : 19. Close Modal, Update Table Row\n& Display Success Toast
-    deactivate Boundary
-    deactivate User
 
 else Review Record Not Found
     Service --> Controller : 11.1. Throw NotFoundException (Uncaught)
-    deactivate Service
     Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 404 Not Found
-    deactivate Controller
-
     Boundary --> User : 11.1.2. Display Error Toast Notification
-    deactivate Boundary
-    deactivate User
 
 else Prior Reply Missing
     Service --> Controller : 11.2. Throw BadRequestException (Uncaught)
-    deactivate Service
     Controller --> Boundary : 11.2.1. Propagate to NestJS Filter -> Return 400 Bad Request
-    deactivate Controller
-
     Boundary --> User : 11.2.2. Display Error Toast Notification
-    deactivate Boundary
-    deactivate User
 end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
 
 @enduml
