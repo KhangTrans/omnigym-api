@@ -68,10 +68,17 @@ export class ChatGateway
    */
   async handleConnection(client: Socket) {
     try {
+      const cookieMatch = (client.handshake.headers?.cookie || '').match(
+        /(?:^|;\s*)omnigym_token=([^;]+)/,
+      );
+      const cookieToken = cookieMatch
+        ? decodeURIComponent(cookieMatch[1])
+        : undefined;
       const authHeader =
         client.handshake.auth?.token ||
         client.handshake.headers?.authorization ||
-        (client.handshake.query?.token as string);
+        (client.handshake.query?.token as string) ||
+        cookieToken;
 
       if (!authHeader) {
         this.logger.warn(

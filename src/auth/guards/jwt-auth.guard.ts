@@ -22,14 +22,18 @@ export class JwtAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const authHeader = request.headers['authorization'];
+    const cookieToken = request.cookies?.omnigym_token;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    const token =
+      authHeader && authHeader.startsWith('Bearer ')
+        ? authHeader.split(' ')[1]
+        : cookieToken;
+
+    if (!token) {
       throw new UnauthorizedException(
         'Authentication token is missing or not provided.',
       );
     }
-
-    const token = authHeader.split(' ')[1];
     let payload: JwtPayload;
     try {
       const secret = this.configService.get<string>('JWT_SECRET');
