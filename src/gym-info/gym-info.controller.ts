@@ -31,7 +31,6 @@ import { StaffTrainerReviewQueryDto } from './dto/staff-trainer-review-query.dto
 import { StaffTrainerReviewsListResponseDto } from './dto/staff-trainer-reviews-list-response.dto';
 import { StaffTrainerReviewDetailResponseDto } from './dto/staff-trainer-review-detail-response.dto';
 
-
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -85,13 +84,11 @@ export class GymInfoController {
     status: 403,
     description: 'Không có quyền truy cập (yêu cầu Staff).',
   })
-  
-
   async getStaffGymReviews(@Query() query: StaffGymReviewQueryDto) {
     return this.gymInfoService.getStaffGymReviews(query);
   }
 
-/**
+  /**
    * UC-52.4: View Trainer Reviews List (Staff, Manager, Admin)
    * BR-054, BR-056: Giám sát nội dung đánh giá và xem bảng thống kê điểm chất lượng dạy của từng HLV
    */
@@ -164,7 +161,8 @@ export class GymInfoController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy bản ghi đánh giá huấn luyện viên trong hệ thống (EX-01).',
+    description:
+      'Không tìm thấy bản ghi đánh giá huấn luyện viên trong hệ thống (EX-01).',
   })
   async getStaffTrainerReviewDetail(
     @Param('id') id: string,
@@ -214,7 +212,6 @@ export class GymInfoController {
     return this.gymInfoService.getStaffGymReviewDetail(id);
   }
 
-
   /**
    * UC-52.3: Reply Gym Reviews (Staff)
    * BR-057: Phản hồi đánh giá phòng gym từ nhân viên
@@ -225,8 +222,7 @@ export class GymInfoController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary:
-      'Phản hồi đánh giá phòng gym (UC-52.3: Reply Gym Reviews - Staff)',
+    summary: 'Phản hồi đánh giá phòng gym (UC-52.3: Reply Gym Reviews - Staff)',
     description:
       'Nhân viên lễ tân hoặc cấp quản lý đăng tải phản hồi chính thức cho một đánh giá phòng gym của hội viên.',
   })
@@ -287,7 +283,8 @@ export class GymInfoController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Nội dung phản hồi không hợp lệ hoặc chứa từ ngữ thô tục (BR-054).',
+    description:
+      'Nội dung phản hồi không hợp lệ hoặc chứa từ ngữ thô tục (BR-054).',
   })
   @ApiResponse({
     status: 401,
@@ -307,7 +304,12 @@ export class GymInfoController {
     @CurrentUser('sub') staffAccountId: string,
     @Ip() ip: string,
   ) {
-    return this.gymInfoService.updateGymReviewReply(id, dto, staffAccountId, ip);
+    return this.gymInfoService.updateGymReviewReply(
+      id,
+      dto,
+      staffAccountId,
+      ip,
+    );
   }
 
   /**
@@ -382,7 +384,8 @@ export class GymInfoController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Chỉnh sửa đánh giá phòng gym (UC-64: Update Gym Review - Customer)',
+    summary:
+      'Chỉnh sửa đánh giá phòng gym (UC-64: Update Gym Review - Customer)',
     description:
       'Hội viên chỉnh sửa lại số sao (1-5 sao) hoặc nội dung nhận xét của bài đánh giá đã gửi trước đó. Yêu cầu gói dịch vụ còn hiệu lực và chưa vượt quá 2 lần chỉnh sửa trong chu kỳ gói.',
   })
@@ -406,7 +409,8 @@ export class GymInfoController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền chỉnh sửa đánh giá này hoặc tài khoản bị khóa.',
+    description:
+      'Không có quyền chỉnh sửa đánh giá này hoặc tài khoản bị khóa.',
   })
   @ApiResponse({
     status: 404,
@@ -420,7 +424,6 @@ export class GymInfoController {
   ) {
     return this.gymInfoService.updateGymReview(id, dto, customerId, ip);
   }
-
 
   /**
    * UC-42.1: Add Gym Information

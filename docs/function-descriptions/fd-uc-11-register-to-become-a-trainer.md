@@ -1,7 +1,7 @@
 # 3.11 Function: Register To Become a Trainer
 
 ## 3.11.1 Function Description
-Interface: Public Web Portal - Trainer Application Form (/dang-ky-pt, /become-trainer) (UC-11)
+Interface: Public Web Portal - Trainer Application Form (/trainer-registration) (UC-11)
 
 ## 3.11.2 Screen Layout
 

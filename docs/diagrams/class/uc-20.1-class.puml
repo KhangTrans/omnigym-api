@@ -1,4 +1,4 @@
-@startuml uc_22_class
+@startuml uc_20_1_class
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle

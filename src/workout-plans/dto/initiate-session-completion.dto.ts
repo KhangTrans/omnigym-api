@@ -8,13 +8,15 @@ export class InitiateSessionCompletionResponseDto {
   sessionId: string;
 
   @ApiProperty({
-    description: '6-digit one-time verification password for member confirmation',
+    description:
+      '6-digit one-time verification password for member confirmation',
     example: '739182',
   })
   otp: string;
 
   @ApiProperty({
-    description: 'Cryptographic QR payload encoding session ID and verification token',
+    description:
+      'Cryptographic QR payload encoding session ID and verification token',
     example: 'OMNIGYM_VERIFY:c4e4708e-ff61-46df-9a25-83fae6ea3656:739182',
   })
   qrPayload: string;
@@ -64,7 +66,8 @@ export class SessionCompletionStatusResponseDto {
   status: string;
 
   @ApiProperty({
-    description: 'Boolean flag indicating if session verification has concluded',
+    description:
+      'Boolean flag indicating if session verification has concluded',
     example: true,
   })
   isCompleted: boolean;
@@ -94,13 +97,15 @@ export class SessionCompletionStatusResponseDto {
   planName: string;
 
   @ApiPropertyOptional({
-    description: 'Boolean flag indicating if trainer has recorded post-session feedback',
+    description:
+      'Boolean flag indicating if trainer has recorded post-session feedback',
     example: true,
   })
   hasFeedback?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Boolean flag indicating if customer has recorded post-session feedback',
+    description:
+      'Boolean flag indicating if customer has recorded post-session feedback',
     example: true,
   })
   hasCustomerFeedback?: boolean;

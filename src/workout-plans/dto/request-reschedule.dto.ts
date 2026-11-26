@@ -1,6 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsISO8601, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsISO8601,
+  IsNotEmpty,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class RequestRescheduleDto {
   @ApiProperty({
@@ -8,7 +14,10 @@ export class RequestRescheduleDto {
     example: '2026-11-05T09:00:00.000Z',
   })
   @IsNotEmpty({ message: 'Thời gian bắt đầu đề xuất không được để trống.' })
-  @IsISO8601({}, { message: 'Thời gian bắt đầu đề xuất phải đúng định dạng ISO 8601.' })
+  @IsISO8601(
+    {},
+    { message: 'Thời gian bắt đầu đề xuất phải đúng định dạng ISO 8601.' },
+  )
   proposedStartTime: string;
 
   @ApiProperty({

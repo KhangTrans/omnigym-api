@@ -23,10 +23,12 @@ import {
 import { StaffTrainerReviewsListResponseDto } from './dto/staff-trainer-reviews-list-response.dto';
 import { StaffTrainerReviewDetailResponseDto } from './dto/staff-trainer-review-detail-response.dto';
 
-
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { parseDateFilterRange } from '../common/utils/date.util';
-import { calculateWeightedTrainerRating, loadTrainerRatings } from '../common/utils/trainer-rating.util';
+import {
+  calculateWeightedTrainerRating,
+  loadTrainerRatings,
+} from '../common/utils/trainer-rating.util';
 
 @Injectable()
 export class GymInfoService {
@@ -88,7 +90,10 @@ export class GymInfoService {
       };
     }
 
-    const ratings = await loadTrainerRatings(this.prisma, trainers.map((trainer) => trainer.id));
+    const ratings = await loadTrainerRatings(
+      this.prisma,
+      trainers.map((trainer) => trainer.id),
+    );
 
     return {
       statusCode: 200,
@@ -122,7 +127,9 @@ export class GymInfoService {
           rating: r.rating,
           comment: r.comment,
           reply: r.reply_comment,
-          date: new Date(r.updated_at || r.created_at).toLocaleDateString('vi-VN'),
+          date: new Date(r.updated_at || r.created_at).toLocaleDateString(
+            'vi-VN',
+          ),
           createdAt: r.created_at.toISOString(),
           updatedAt: r.updated_at ? r.updated_at.toISOString() : null,
           editCount: r.edit_count || 0,
@@ -244,7 +251,9 @@ export class GymInfoService {
           rating: r.rating,
           comment: r.comment,
           reply: r.reply_comment,
-          date: new Date(r.updated_at || r.created_at).toLocaleDateString('vi-VN'),
+          date: new Date(r.updated_at || r.created_at).toLocaleDateString(
+            'vi-VN',
+          ),
           createdAt: r.created_at.toISOString(),
           updatedAt: r.updated_at ? r.updated_at.toISOString() : null,
           editCount: r.edit_count || 0,
@@ -352,7 +361,9 @@ export class GymInfoService {
           isEdited: (r.edit_count || 0) > 0,
           createdAt: r.created_at.toISOString(),
           updatedAt: r.updated_at ? r.updated_at.toISOString() : null,
-          formattedDate: new Date(r.updated_at || r.created_at).toLocaleDateString('vi-VN'),
+          formattedDate: new Date(
+            r.updated_at || r.created_at,
+          ).toLocaleDateString('vi-VN'),
         })),
         pagination: {
           page,
@@ -410,7 +421,9 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01).');
+      throw new NotFoundException(
+        'Không tìm thấy bản ghi đánh giá phòng gym trong hệ thống (EX-01).',
+      );
     }
 
     const currentPackage = review.customers?.customer_packages?.[0];
@@ -425,7 +438,9 @@ export class GymInfoService {
         replyComment: review.reply_comment || null,
         createdAt: review.created_at.toISOString(),
         updatedAt: review.updated_at ? review.updated_at.toISOString() : null,
-        formattedDate: new Date(review.updated_at || review.created_at).toLocaleString('vi-VN'),
+        formattedDate: new Date(
+          review.updated_at || review.created_at,
+        ).toLocaleString('vi-VN'),
         editCount: review.edit_count || 0,
         isEdited: (review.edit_count || 0) > 0,
         status: review.reply_comment ? 'Replied' : 'Pending Reply',
@@ -446,7 +461,6 @@ export class GymInfoService {
       },
     };
   }
-
 
   /**
    * UC-52.3: Reply Gym Reviews (Staff)
@@ -473,7 +487,9 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Không tìm thấy đánh giá phòng gym trong hệ thống.');
+      throw new NotFoundException(
+        'Không tìm thấy đánh giá phòng gym trong hệ thống.',
+      );
     }
 
     const updatedReview = await this.prisma.gym_reviews.update({
@@ -513,18 +529,22 @@ export class GymInfoService {
       },
     });
 
-    this.logger.log(`[BR-057] UC-52.3 Reply Gym Review - ReviewId: ${id} - StaffAccountId: ${staffAccountId}`);
+    this.logger.log(
+      `[BR-057] UC-52.3 Reply Gym Review - ReviewId: ${id} - StaffAccountId: ${staffAccountId}`,
+    );
 
     // Bắn thông báo và Web Push đến học viên khi nhân viên phản hồi đánh giá
     try {
       await this.notificationsService.createNotification(review.cus_id, {
-        title: "Phòng gym đã phản hồi đánh giá của bạn!",
-        content: `Ban quản trị OmniGym đã phản hồi đánh giá phòng gym của bạn: "${dto.replyComment.trim().slice(0, 80)}${dto.replyComment.trim().length > 80 ? "..." : ""}"`,
+        title: 'Phòng gym đã phản hồi đánh giá của bạn!',
+        content: `Ban quản trị OmniGym đã phản hồi đánh giá phòng gym của bạn: "${dto.replyComment.trim().slice(0, 80)}${dto.replyComment.trim().length > 80 ? '...' : ''}"`,
         type: NotificationType.SYSTEM,
-        linkUrl: "/gym-info",
+        linkUrl: '/gym-info',
       });
     } catch (e) {
-      this.logger.error(`Failed to dispatch gym review reply notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch gym review reply notification: ${e?.message}`,
+      );
     }
 
     const responderName =
@@ -535,7 +555,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Gửi phản hồi đánh giá phòng gym thành công.',
+      message: 'Gym review response submitted successfully.',
       data: {
         id: updatedReview.grev_id,
         replyComment: updatedReview.reply_comment,
@@ -574,11 +594,15 @@ export class GymInfoService {
     });
 
     if (!staffAccount) {
-      throw new NotFoundException('Thông tin tài khoản nhân viên không tồn tại trong hệ thống.');
+      throw new NotFoundException(
+        'Thông tin tài khoản nhân viên không tồn tại trong hệ thống.',
+      );
     }
 
     if (staffAccount.status !== 'ACTIVE') {
-      throw new ForbiddenException('Tài khoản nhân viên đang bị tạm khóa hoặc ngừng hoạt động.');
+      throw new ForbiddenException(
+        'Tài khoản nhân viên đang bị tạm khóa hoặc ngừng hoạt động.',
+      );
     }
 
     // 2. Kiểm tra bài đánh giá có tồn tại trong hệ thống không
@@ -595,7 +619,9 @@ export class GymInfoService {
     });
 
     if (!review) {
-      throw new NotFoundException('Không tìm thấy đánh giá phòng gym trong hệ thống.');
+      throw new NotFoundException(
+        'Không tìm thấy đánh giá phòng gym trong hệ thống.',
+      );
     }
 
     // 3. BR-057: Bài đánh giá bắt buộc phải có phản hồi trước đó mới được phép chỉnh sửa
@@ -623,7 +649,9 @@ export class GymInfoService {
       'asshole',
     ];
     const lowerComment = dto.replyComment.toLowerCase();
-    const hasProfanity = profanityList.some((word) => lowerComment.includes(word));
+    const hasProfanity = profanityList.some((word) =>
+      lowerComment.includes(word),
+    );
 
     if (hasProfanity) {
       throw new BadRequestException(
@@ -689,7 +717,8 @@ export class GymInfoService {
         repliedByAccountId: updatedReview.acc_id,
         repliedByName: responderName,
         status: 'Replied',
-        updatedAt: updatedReview.updated_at?.toISOString() || new Date().toISOString(),
+        updatedAt:
+          updatedReview.updated_at?.toISOString() || new Date().toISOString(),
       },
     };
   }
@@ -1073,7 +1102,9 @@ export class GymInfoService {
         select: { id: true, status: true },
       });
       if (staffAccount && staffAccount.status !== 'ACTIVE') {
-        throw new ForbiddenException('Tài khoản nhân viên hiện đang bị khóa hoặc không hoạt động.');
+        throw new ForbiddenException(
+          'Tài khoản nhân viên hiện đang bị khóa hoặc không hoạt động.',
+        );
       }
     }
 
@@ -1114,7 +1145,9 @@ export class GymInfoService {
     let systemRatingSum = 0;
 
     const trainersSummary = allTrainers.map((t) => {
-      const reviewsOfTrainer = allTrainerReviews.filter((r) => r.trainerId === t.id);
+      const reviewsOfTrainer = allTrainerReviews.filter(
+        (r) => r.trainerId === t.id,
+      );
       const twelveMonthsReviews = reviewsOfTrainer.filter(
         (r) => new Date(r.createdAt) >= twelveMonthsAgo,
       );
@@ -1219,8 +1252,12 @@ export class GymInfoService {
     ]);
 
     // Lấy thông tin gói tập PT cho các review
-    const cpkgIds = reviewRows.map((r) => r.cpkg_id).filter((id): id is string => Boolean(id));
-    const pkgIds = reviewRows.map((r) => r.pkg_id).filter((id): id is string => Boolean(id));
+    const cpkgIds = reviewRows
+      .map((r) => r.cpkg_id)
+      .filter((id): id is string => Boolean(id));
+    const pkgIds = reviewRows
+      .map((r) => r.pkg_id)
+      .filter((id): id is string => Boolean(id));
 
     const [customerPackages, directPackages] = await Promise.all([
       cpkgIds.length > 0
@@ -1260,7 +1297,9 @@ export class GymInfoService {
       }
 
       // Lấy ratingAvg của HLV từ trainersSummary
-      const trnSummary = trainersSummary.find((s) => s.trainerId === rev.trainerId);
+      const trnSummary = trainersSummary.find(
+        (s) => s.trainerId === rev.trainerId,
+      );
       const trainerRatingAvg = trnSummary ? trnSummary.ratingAvg : 5.0;
 
       return {
@@ -1284,7 +1323,10 @@ export class GymInfoService {
         comment: rev.comment || '(No written feedback provided)',
         replyComment: rev.reply_comment || null,
         hasReply: Boolean(rev.reply_comment && rev.reply_comment.trim() !== ''),
-        status: rev.reply_comment && rev.reply_comment.trim() !== '' ? 'Replied' : 'Pending Reply',
+        status:
+          rev.reply_comment && rev.reply_comment.trim() !== ''
+            ? 'Replied'
+            : 'Pending Reply',
         createdAt: rev.createdAt.toISOString(),
         formattedDate: new Date(rev.createdAt).toLocaleDateString('vi-VN'),
       };
@@ -1391,7 +1433,11 @@ export class GymInfoService {
     }
 
     // 4. Lấy thông tin gói tập liên quan (cpkg_id hoặc pkg_id)
-    let packageInfo: { id?: string | null; name: string; type?: string | null } | null = null;
+    let packageInfo: {
+      id?: string | null;
+      name: string;
+      type?: string | null;
+    } | null = null;
     if (review.cpkg_id) {
       const cpkg = await this.prisma.customer_packages.findUnique({
         where: { cpkg_id: review.cpkg_id },
@@ -1422,7 +1468,9 @@ export class GymInfoService {
       }
     }
 
-    const hasReply = Boolean(review.reply_comment && review.reply_comment.trim() !== '');
+    const hasReply = Boolean(
+      review.reply_comment && review.reply_comment.trim() !== '',
+    );
     const formattedDate = new Date(review.createdAt).toLocaleString('vi-VN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -1439,7 +1487,10 @@ export class GymInfoService {
         rating: review.rating,
         comment: review.comment || '(No written feedback provided)',
         replyComment: review.reply_comment || null,
-        replyAt: hasReply && review.updated_at ? review.updated_at.toISOString() : null,
+        replyAt:
+          hasReply && review.updated_at
+            ? review.updated_at.toISOString()
+            : null,
         hasReply,
         status: hasReply ? 'Replied' : 'Pending Reply',
         createdAt: review.createdAt.toISOString(),

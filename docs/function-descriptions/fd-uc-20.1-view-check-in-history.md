@@ -1,6 +1,6 @@
-# 3.22 Function: View Check-in History (UC-22)
+# 3.20.1 Function: View Check-in History (UC-20.1)
 
-## 3.22.1 Function Description
+## 3.20.1.1 Function Description
 
 - **Interface:** Mobile Web / Client Portal Interface (Customer Profile `/profile?tab=check-in-history` & Dedicated History Page `/check-in-history`).
 - **Data Processing Overview:**
@@ -28,9 +28,9 @@
 
 ---
 
-## 3.22.2 Screen Layout
+## 3.20.1.2 Screen Layout
 
-*Figure 3.22: Customer Check-in History Screen Layout*
+*Figure 3.20.1: Customer Check-in History Screen Layout*
 
 Giao diện hiển thị danh sách lịch sử điểm danh gồm các khối chức năng chính:
 - **Thanh tiêu đề & Nút thao tác nhanh (Header & Action):**
@@ -62,7 +62,7 @@ Giao diện hiển thị danh sách lịch sử điểm danh gồm các khối c
 
 ---
 
-## 3.22.3 Function Details
+## 3.20.1.3 Function Details
 
 ### Input Data
 

@@ -1,17 +1,21 @@
 # 3.52.6 Function: Update Gym Review
 
 ## 3.52.6.1 Function Description
-Interface: Web Management Portal - Edit Customer Service Response Modal (/admin/blog-reviews) (UC-52.6)
+Interface: Web Management Portal - Edit Customer Service Response Modal (/admin/reviews) (UC-52.6)
 
 ## 3.52.6.2 Screen Layout
 
 Figure 3.52.6.1: Staff Edit Customer Service Response Modal
 
-Header & Original Review Context: Modal title 'Edit Customer Service Response' with original customer name, star rating icons, submission timestamp, and italicized member feedback quotation.
-Response Form Textarea: Multi-line text field pre-populated with the existing gym response text, allowing staff to edit and refine the customer service response (5 to 1000 characters).
+Header & Original Review Context: Modal title 'Edit Customer Service Response' with edit icon and close button ('X'). The review summary shows the customer name, star rating, 'Review Date', and the original feedback quotation.
+
+Response Form Textarea: A field labeled 'Official Gym Response Message' with a multi-line text area pre-populated with the existing gym response text, allowing staff to edit and refine the customer service response (5 to 1000 characters).
+
 Action Buttons: Secondary 'Cancel' button to discard modifications and primary 'Update Response' button (high-contrast emerald styling with pencil icon) to save revised response.
-Loading State: Displays spinner inside 'Update Response' button during API submission.
-Empty / Error State: Displays inline error alert or toast if response text is under 5 characters, contains profanity, or if review is missing.
+
+Loading State: The disabled submit button displays a spinner and 'Updating...' during API submission.
+
+Empty / Error State: The response field is required; a toast displays submission errors, including backend validation or review lookup failures.
 
 ## 3.52.6.3 Function Details
 
@@ -20,7 +24,7 @@ Empty / Error State: Displays inline error alert or toast if response text is un
 | Data Name | Description |
 | :--- | :--- |
 | Authorization | Bearer JWT token in HTTP request header authenticating Staff, Manager, or Admin session (Required). |
-| id | Unique UUID of the gym review in URL path (Required, UUIDv4 format). |
+| id | Unique identifier of the gym review in the URL path (Required). |
 | replyComment | Modified official response text entered by staff (Required, string with 5 to 1000 characters). |
 
 ### Output Data

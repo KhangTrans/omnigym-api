@@ -1,0 +1,121 @@
+@startuml uc_33_sequence
+title UC-33: Recommend Trainer
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
+
+actor "Customer" as User
+participant "TrainerRecommendationPage" as Boundary
+participant "TrainersController" as Controller
+participant "RecommendTrainerDto" as DTO
+participant "TrainerRecommendationService" as Service
+participant ":TrainerRecommendationRepository" as Repo
+database "Database" as DB
+
+User -> Boundary : 1. Click "Find Matching Trainers"\n(goals, maxBudget)
+activate User
+activate Boundary
+
+Boundary -> Boundary : 2. Validate maxBudget >= 10,000 VND
+activate Boundary
+deactivate Boundary
+
+opt Client Validation Failed (Budget < 10,000 VND)
+    Boundary --> User : 2.1. Display Validation Error Message
+end
+
+Boundary -> Controller : 3. POST /api/trainers/recommendations\n(RecommendTrainerDto)
+activate Controller
+
+Controller -> DTO : 4. new RecommendTrainerDto(body)
+activate DTO
+
+DTO -> DTO : 5. validate()
+activate DTO
+deactivate DTO
+
+opt Invalid DTO (Missing Goals / Invalid Budget)
+    DTO --> Controller : 5.1. Return Validation Errors
+    Controller --> Boundary : 5.1.1. Return 400 Bad Request
+    Boundary --> User : 5.1.2. Display Error Toast Notification
+end
+
+DTO --> Controller : 6. Return Validated DTO
+deactivate DTO
+
+Controller -> Service : 7. getRecommendedTrainers(customerId, dto)
+activate Service
+
+Service -> Repo : 8. findCustomerById(customerId)
+activate Repo
+Repo -> DB : 9. Execute SELECT Query
+activate DB
+DB --> Repo : 10. Return Result
+deactivate DB
+Repo --> Service : 11. Return Customer Entity
+deactivate Repo
+
+Service -> Service : 12. Validate Health Assessment Notes
+activate Service
+deactivate Service
+
+Service -> Repo : 13. findActiveAvailabilities(customerId)
+activate Repo
+Repo -> DB : 14. Execute SELECT Query
+activate DB
+DB --> Repo : 15. Return Result
+deactivate DB
+Repo --> Service : 16. Return Active Availabilities
+deactivate Repo
+
+Service -> Repo : 17. findCandidateTrainers()
+activate Repo
+Repo -> DB : 18. Execute SELECT Queries
+activate DB
+DB --> Repo : 19. Return Result
+deactivate DB
+Repo --> Service : 20. Return Candidate Trainers & Relations
+deactivate Repo
+
+Service -> Repo : 21. findAvailablePtPackages()
+activate Repo
+Repo -> DB : 22. Execute SELECT Query
+activate DB
+DB --> Repo : 23. Return Result
+deactivate DB
+Repo --> Service : 24. Return Active PT Packages
+deactivate Repo
+
+Service -> Service : 25. Filter By Goals, Capacity, Workload,\nSlot Overlap & Score Candidates
+activate Service
+deactivate Service
+
+alt Eligible Candidates Found (Happy Path)
+    Service --> Controller : 26. Return RecommendedTrainerResponseDto
+    Controller --> Boundary : 27. Return 200 OK (RecommendedTrainerResponseDto)
+    Boundary --> User : 28. Render Top Recommended Trainer Cards
+
+else Customer Not Found
+    Service --> Controller : 11.1. Throw NotFoundException
+    Controller --> Boundary : 11.1.1. Propagate to NestJS Filter -> Return 404 Not Found
+    Boundary --> User : 11.1.2. Display Error Message
+
+else Missing Health Assessment
+    Service --> Controller : 12.1. Throw BadRequestException
+    Controller --> Boundary : 12.1.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    Boundary --> User : 12.1.2. Display Error Notification
+
+else Fewer Than 3 Availability Slots
+    Service --> Controller : 16.1. Throw BadRequestException
+    Controller --> Boundary : 16.1.1. Propagate to NestJS Filter -> Return 400 Bad Request
+    Boundary --> User : 16.1.2. Display Error Notification
+
+end
+
+deactivate Service
+deactivate Controller
+deactivate Boundary
+deactivate User
+
+@enduml

@@ -1,9 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class CustomerRescheduleResponseDto {
   @ApiProperty({
-    description: 'Quyết định của khách hàng đối với đề xuất dời lịch (ACCEPT hoặc DECLINE)',
+    description:
+      'Quyết định của khách hàng đối với đề xuất dời lịch (ACCEPT hoặc DECLINE)',
     enum: ['ACCEPT', 'DECLINE'],
     example: 'ACCEPT',
   })

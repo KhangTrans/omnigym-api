@@ -14,7 +14,9 @@ export class NotificationItemDto {
   @ApiProperty({ enum: NotificationType, description: 'Phân loại thông báo' })
   type: NotificationType;
 
-  @ApiPropertyOptional({ description: 'Đường dẫn liên kết khi bấm vào thông báo' })
+  @ApiPropertyOptional({
+    description: 'Đường dẫn liên kết khi bấm vào thông báo',
+  })
   linkUrl?: string | null;
 
   @ApiProperty({ description: 'Trạng thái đã đọc hay chưa' })
@@ -26,7 +28,9 @@ export class NotificationItemDto {
   @ApiProperty({ description: 'Thời điểm tạo thông báo (ISO string)' })
   createdAt: string;
 
-  @ApiProperty({ description: 'Thời gian tương đối thân thiện (VD: 5 phút trước)' })
+  @ApiProperty({
+    description: 'Thời gian tương đối thân thiện (VD: 5 phút trước)',
+  })
   timeAgo: string;
 }
 

@@ -25,7 +25,8 @@ export class SubmitCustomerWorkoutFeedbackDto {
   satisfactionScore: number;
 
   @ApiProperty({
-    description: 'Energy and fatigue level on a 1-10 scale (1: Fresh/Full of energy, 10: Completely exhausted)',
+    description:
+      'Energy and fatigue level on a 1-10 scale (1: Fresh/Full of energy, 10: Completely exhausted)',
     example: 6,
     minimum: 1,
     maximum: 10,
@@ -38,7 +39,8 @@ export class SubmitCustomerWorkoutFeedbackDto {
   fatigueLevel: number;
 
   @ApiProperty({
-    description: 'Muscle soreness level on a 1-10 scale (1: Normal/No soreness, 10: Extreme DOMS/tightness)',
+    description:
+      'Muscle soreness level on a 1-10 scale (1: Normal/No soreness, 10: Extreme DOMS/tightness)',
     example: 4,
     minimum: 1,
     maximum: 10,
@@ -51,7 +53,8 @@ export class SubmitCustomerWorkoutFeedbackDto {
   sorenessLevel: number;
 
   @ApiProperty({
-    description: 'Workout completion and effort rate on a 1-10 scale (1: Struggled/missed sets, 10: Crushed 100% of the workout)',
+    description:
+      'Workout completion and effort rate on a 1-10 scale (1: Struggled/missed sets, 10: Crushed 100% of the workout)',
     example: 9,
     minimum: 1,
     maximum: 10,
@@ -64,7 +67,8 @@ export class SubmitCustomerWorkoutFeedbackDto {
   completionRate: number;
 
   @ApiPropertyOptional({
-    description: 'Qualitative notes on bodily sensations, pain points, or notes for the next session',
+    description:
+      'Qualitative notes on bodily sensations, pain points, or notes for the next session',
     example: 'Left knee felt slightly tight during the last set of Squats.',
     maxLength: 1000,
   })
@@ -114,9 +118,13 @@ export class CustomerWorkoutFeedbackResponseDto {
     submittedAt?: string;
   } | null;
 
-  @ApiProperty({ description: 'Whether feedback has already been submitted for this session' })
+  @ApiProperty({
+    description: 'Whether feedback has already been submitted for this session',
+  })
   isSubmitted: boolean;
 
-  @ApiProperty({ description: 'Whether the feedback is permanently locked (>48h)' })
+  @ApiProperty({
+    description: 'Whether the feedback is permanently locked (>48h)',
+  })
   isLocked: boolean;
 }

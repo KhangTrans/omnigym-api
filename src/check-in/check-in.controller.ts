@@ -144,7 +144,7 @@ export class CheckInController {
   }
 
   /**
-   * UC-22: View Check-in History (Customer)
+   * UC-20.1: View Check-in History (Customer)
    * Khách hàng tra cứu lịch sử các lần đến phòng tập rèn luyện.
    * Kết xuất danh sách chi tiết: ngày giờ vào/ra, cổng check-in, trạng thái và thống kê tổng hợp.
    */
@@ -152,7 +152,7 @@ export class CheckInController {
   @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem lịch sử check-in của hội viên (UC-22: View Check-in History)',
+    summary: 'Xem lịch sử check-in của hội viên (UC-20.1: View Check-in History)',
     description:
       'Khách hàng tra cứu lịch sử các lần đến phòng tập rèn luyện. Hệ thống kết xuất danh sách chi tiết gồm ngày giờ điểm danh vào/ra, cổng check-in, nhân viên tiếp nhận và trạng thái ghi nhận hợp lệ kèm bộ lọc và phân trang.',
   })

@@ -1,14 +1,5 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsArray,
-  IsEnum,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Matches,
-  Min,
-} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsArray, IsEnum, IsNotEmpty, IsNumber, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { FitnessGoalEnum } from '../../common/utils/goal-matcher.util';
 
@@ -39,15 +30,4 @@ export class RecommendTrainerDto {
     message: 'Max budget per session must be at least 10,000 VNĐ.',
   })
   maxBudgetPerSession: number;
-
-  @ApiPropertyOptional({
-    description: 'Ngày dự kiến bắt đầu rèn luyện (YYYY-MM-DD, mặc định là ngày mai)',
-    example: '2026-11-20',
-  })
-  @IsOptional()
-  @IsString({ message: 'Start date must be a valid date string (YYYY-MM-DD).' })
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
-    message: 'Start date must be in YYYY-MM-DD format.',
-  })
-  startDate?: string;
 }

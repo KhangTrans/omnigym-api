@@ -25,7 +25,11 @@ import {
   WorkoutFrequencyPointDto,
   ProgressiveOverloadPointDto,
 } from '../trainers/dto/training-progress-response.dto';
-import { account_status_enum, Prisma, session_status_enum } from '@prisma/client';
+import {
+  account_status_enum,
+  Prisma,
+  session_status_enum,
+} from '@prisma/client';
 import { parsePagination } from '../common/dto/pagination-query.dto';
 import { getTodayGymDate } from '../common/utils/date.util';
 import { generateCustomerCode } from '../common/utils/code-generator.util';
@@ -576,7 +580,10 @@ export class CustomersService {
       const matchedReview = milestoneReviews.find((r) => {
         const curMetrics = r.currentMetrics as any;
         if (curMetrics?.id && curMetrics.id === m.id) return true;
-        if (curMetrics?.recordedDate && curMetrics.recordedDate.slice(0, 10) === isoDateOnly) {
+        if (
+          curMetrics?.recordedDate &&
+          curMetrics.recordedDate.slice(0, 10) === isoDateOnly
+        ) {
           return true;
         }
         return false;
@@ -591,7 +598,8 @@ export class CustomersService {
             nextPhaseGoals: matchedReview.nextPhaseGoals || null,
             reviewedAt: matchedReview.createdAt.toISOString(),
             trainerName: matchedReview.trainer?.fullName || 'Personal Trainer',
-            trainerAvatarUrl: matchedReview.trainer?.accounts?.avatarUrl || null,
+            trainerAvatarUrl:
+              matchedReview.trainer?.accounts?.avatarUrl || null,
           }
         : null;
 
@@ -626,7 +634,9 @@ export class CustomersService {
       const startWeight = Number(firstMetric.weightKg);
       const weightTrend = Math.round((currentWeight - startWeight) * 10) / 10;
 
-      const height = latestMetric.heightCm ? Number(latestMetric.heightCm) : null;
+      const height = latestMetric.heightCm
+        ? Number(latestMetric.heightCm)
+        : null;
       let bmi = latestMetric.bmi ? Number(latestMetric.bmi) : null;
       if (!bmi && height && height > 0) {
         const heightM = height / 100;
@@ -647,11 +657,13 @@ export class CustomersService {
       }
 
       const currentFat =
-        latestMetric.body_fat_percentage && Number(latestMetric.body_fat_percentage) > 0
+        latestMetric.body_fat_percentage &&
+        Number(latestMetric.body_fat_percentage) > 0
           ? Number(latestMetric.body_fat_percentage)
           : null;
       const startFat =
-        firstMetric.body_fat_percentage && Number(firstMetric.body_fat_percentage) > 0
+        firstMetric.body_fat_percentage &&
+        Number(firstMetric.body_fat_percentage) > 0
           ? Number(firstMetric.body_fat_percentage)
           : null;
       const bodyFatTrend =
@@ -721,7 +733,9 @@ export class CustomersService {
     userId: string,
     query: TrainingProgressQueryDto,
   ): Promise<TrainingProgressResponseDto> {
-    this.logger.log(`[UC-34] Fetching training progress for customer account: ${userId}`);
+    this.logger.log(
+      `[UC-34] Fetching training progress for customer account: ${userId}`,
+    );
 
     // 1. Kiểm tra tài khoản hội viên trong hệ thống
     const customer = await this.prisma.customer.findUnique({
@@ -810,7 +824,10 @@ export class CustomersService {
       },
     });
 
-    const exerciseMap = new Map<string, { id: string; name: string; muscleGroup: string }>();
+    const exerciseMap = new Map<
+      string,
+      { id: string; name: string; muscleGroup: string }
+    >();
     allCustomerLogs.forEach((l) => {
       const ex = l.workout_plan_details?.exercises;
       if (ex && !exerciseMap.has(ex.id)) {
@@ -840,7 +857,10 @@ export class CustomersService {
       }
     >();
 
-    const muscleGroupMap = new Map<string, { volumeKg: number; setCount: number }>();
+    const muscleGroupMap = new Map<
+      string,
+      { volumeKg: number; setCount: number }
+    >();
 
     sessions.forEach((s, idx) => {
       const sessionDate = new Date(s.startTime);
@@ -862,7 +882,13 @@ export class CustomersService {
       const completedLogs = s.workout_logs.filter((l) => l.is_completed);
       const sessionPeakExerciseMap = new Map<
         string,
-        { weight: number; reps: number; calculated1Rm: number; ex: any; mGroup: string }
+        {
+          weight: number;
+          reps: number;
+          calculated1Rm: number;
+          ex: any;
+          mGroup: string;
+        }
       >();
 
       completedLogs.forEach((log) => {
@@ -875,7 +901,10 @@ export class CustomersService {
         // Muscle group tracking
         const ex = log.workout_plan_details?.exercises;
         const mGroup = ex?.muscle_group || 'Chung';
-        const currentGroup = muscleGroupMap.get(mGroup) || { volumeKg: 0, setCount: 0 };
+        const currentGroup = muscleGroupMap.get(mGroup) || {
+          volumeKg: 0,
+          setCount: 0,
+        };
         currentGroup.volumeKg += setVolume;
         currentGroup.setCount += 1;
         muscleGroupMap.set(mGroup, currentGroup);
@@ -968,14 +997,14 @@ export class CustomersService {
       frequencyMap.set(weekKey, (frequencyMap.get(weekKey) || 0) + 1);
     });
 
-    const workoutFrequency: WorkoutFrequencyPointDto[] = Array.from(frequencyMap.entries()).map(
-      ([weekStr, count], idx) => ({
-        period: `Tuần ${idx + 1} (${weekStr})`,
-        completedCount: count,
-        targetCount: 3,
-        adherenceRate: Math.min(100, Math.round((count / 3) * 100)),
-      }),
-    );
+    const workoutFrequency: WorkoutFrequencyPointDto[] = Array.from(
+      frequencyMap.entries(),
+    ).map(([weekStr, count], idx) => ({
+      period: `Tuần ${idx + 1} (${weekStr})`,
+      completedCount: count,
+      targetCount: 3,
+      adherenceRate: Math.min(100, Math.round((count / 3) * 100)),
+    }));
 
     // 7. 1RM Progression & Personal Records (BR-039)
     let totalPrsCount = 0;
@@ -1050,15 +1079,22 @@ export class CustomersService {
       progressiveOverload[progressiveOverload.length - 1]?.volumeKg || 0;
     const overallProgressionRate =
       firstSessionVolume > 0
-        ? Math.round(((lastSessionVolume - firstSessionVolume) / firstSessionVolume) * 1000) / 10
+        ? Math.round(
+            ((lastSessionVolume - firstSessionVolume) / firstSessionVolume) *
+              1000,
+          ) / 10
         : 0;
 
     const weeksCount = Math.max(1, workoutFrequency.length);
     const packageCompletedSessions = assignedPackage
-      ? Math.max(0, assignedPackage.total_sessions - assignedPackage.remaining_sessions)
+      ? Math.max(
+          0,
+          assignedPackage.total_sessions - assignedPackage.remaining_sessions,
+        )
       : totalSessionsCount;
     const completedSessionsCount = packageCompletedSessions;
-    const weeklyFrequency = Math.round((completedSessionsCount / weeksCount) * 10) / 10;
+    const weeklyFrequency =
+      Math.round((completedSessionsCount / weeksCount) * 10) / 10;
 
     return {
       customer: {
@@ -1067,9 +1103,15 @@ export class CustomersService {
         avatarUrl: customer.accounts?.avatarUrl || null,
         phone: customer.accounts?.phone || 'Chưa cập nhật',
         packageName: assignedPackage?.packages?.name || 'Gói Hội Viên OmniGym',
-        completedSessions: assignedPackage ? assignedPackage.total_sessions - assignedPackage.remaining_sessions : totalSessionsCount,
-        totalSessions: assignedPackage ? assignedPackage.total_sessions : totalSessionsCount,
-        remainingSessions: assignedPackage ? assignedPackage.remaining_sessions : 0,
+        completedSessions: assignedPackage
+          ? assignedPackage.total_sessions - assignedPackage.remaining_sessions
+          : totalSessionsCount,
+        totalSessions: assignedPackage
+          ? assignedPackage.total_sessions
+          : totalSessionsCount,
+        remainingSessions: assignedPackage
+          ? assignedPackage.remaining_sessions
+          : 0,
       },
       kpis: {
         cumulativeVolumeKg: Math.round(cumulativeVolumeKg * 10) / 10,
@@ -1088,4 +1130,3 @@ export class CustomersService {
     };
   }
 }
-

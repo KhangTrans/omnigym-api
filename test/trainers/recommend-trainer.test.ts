@@ -159,7 +159,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
         service.getRecommendedTrainers(mockCustomerId, {
           goals: [FitnessGoalEnum.FAT_LOSS],
           maxBudgetPerSession: 350000,
-          startDate: '2026-11-20',
         }),
       ).rejects.toThrow(NotFoundException);
     });
@@ -174,7 +173,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
         service.getRecommendedTrainers(mockCustomerId, {
           goals: [FitnessGoalEnum.FAT_LOSS],
           maxBudgetPerSession: 350000,
-          startDate: '2026-11-20',
         }),
       ).rejects.toThrow(
         /Under health safety standards, members must complete the initial health assessment/,
@@ -191,27 +189,12 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
         service.getRecommendedTrainers(mockCustomerId, {
           goals: [FitnessGoalEnum.FAT_LOSS],
           maxBudgetPerSession: 350000,
-          startDate: '2026-11-20',
         }),
       ).rejects.toThrow(
         /Members must configure at least 3 available weekly slots/,
       );
     });
 
-    it('should throw BadRequestException if start date is in the past', async () => {
-      mockPrisma.customer.findUnique.mockResolvedValue(mockCustomer);
-      mockPrisma.customerAvailability.findMany.mockResolvedValue(
-        mockCustomerAvailabilities,
-      );
-
-      await expect(
-        service.getRecommendedTrainers(mockCustomerId, {
-          goals: [FitnessGoalEnum.FAT_LOSS],
-          maxBudgetPerSession: 350000,
-          startDate: '2020-01-01',
-        }),
-      ).rejects.toThrow(/Planned workout start date cannot be in the past/);
-    });
   });
 
   describe('Matching Algorithm & Business Rules', () => {
@@ -232,7 +215,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.FAT_LOSS],
         maxBudgetPerSession: 350000,
-        startDate: '2026-11-20',
       });
 
       expect(result.statusCode).toBe(200);
@@ -250,7 +232,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.STRENGTH],
         maxBudgetPerSession: 400000,
-        startDate: '2026-11-20',
       });
 
       expect(result.totalMatches).toBe(0);
@@ -276,7 +257,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.FAT_LOSS],
         maxBudgetPerSession: 350000,
-        startDate: '2026-11-20',
       });
 
       expect(result.totalMatches).toBe(0);
@@ -289,7 +269,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.FAT_LOSS],
         maxBudgetPerSession: 200000, // Too low for 300,000 package
-        startDate: '2026-11-20',
       });
 
       expect(result.totalMatches).toBe(0);
@@ -312,7 +291,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.FAT_LOSS],
         maxBudgetPerSession: 350000,
-        startDate: '2026-11-20',
       });
 
       expect(result.totalMatches).toBe(0);
@@ -334,7 +312,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.FAT_LOSS],
         maxBudgetPerSession: 350000,
-        startDate: '2026-11-20',
       });
 
       expect(result.totalMatches).toBe(0);
@@ -383,7 +360,6 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
       const result = await service.getRecommendedTrainers(mockCustomerId, {
         goals: [FitnessGoalEnum.FAT_LOSS],
         maxBudgetPerSession: 350000,
-        startDate: '2026-11-20',
       });
 
       expect(result.totalMatches).toBe(3);

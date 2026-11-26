@@ -186,7 +186,9 @@ export class AuthService {
     const lockKey = `auth:account_lock:${account.id}`;
     const isLocked =
       (await this.redisService.get<string>(lockKey)) === 'LOCKED' ||
-      (this.redisService.exists ? await this.redisService.exists(lockKey) : false);
+      (this.redisService.exists
+        ? await this.redisService.exists(lockKey)
+        : false);
     if (isLocked) {
       throw new UnauthorizedException(
         'Your account has been temporarily locked for 30 minutes due to 5 consecutive failed login attempts. Please try again later or reset your password.',
@@ -769,8 +771,7 @@ export class AuthService {
     await this.redisService.del(redisKey);
 
     return {
-      message:
-        'Account registered successfully! You can now sign in.',
+      message: 'Account registered successfully! You can now sign in.',
       email: normalizedEmail,
     };
   }
@@ -897,10 +898,7 @@ export class AuthService {
       (await this.redisService.get<string[]>(historyKey)) || [];
 
     for (const oldHash of previousPasswords) {
-      const isHistoricalMatch = await bcrypt.compare(
-        newPassword,
-        oldHash,
-      );
+      const isHistoricalMatch = await bcrypt.compare(newPassword, oldHash);
       if (isHistoricalMatch) {
         throw new BadRequestException(
           'New password cannot match any of your last 3 passwords.',
@@ -930,7 +928,10 @@ export class AuthService {
     }
 
     // 5. Cập nhật lịch sử 3 mật khẩu gần nhất trên Redis (BR-008)
-    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(0, 3);
+    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(
+      0,
+      3,
+    );
     await this.redisService.set(historyKey, updatedHistory);
 
     // 6. Xóa OTP trong Redis, mở khóa tài khoản (nếu có) và vô hiệu hóa refresh token cũ (bắt buộc đăng nhập lại)
@@ -1008,10 +1009,7 @@ export class AuthService {
       (await this.redisService.get<string[]>(historyKey)) || [];
 
     for (const oldHash of previousPasswords) {
-      const isHistoricalMatch = await bcrypt.compare(
-        newPassword,
-        oldHash,
-      );
+      const isHistoricalMatch = await bcrypt.compare(newPassword, oldHash);
       if (isHistoricalMatch) {
         throw new BadRequestException(
           'New password cannot match any of your last 3 passwords.',
@@ -1041,7 +1039,10 @@ export class AuthService {
     }
 
     // 5. Cập nhật lịch sử 3 mật khẩu gần nhất trên Redis (BR-008)
-    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(0, 3);
+    const updatedHistory = [account.passwordHash, ...previousPasswords].slice(
+      0,
+      3,
+    );
     await this.redisService.set(historyKey, updatedHistory);
 
     // 6. Hủy Refresh Token cũ trong Redis (bắt buộc đăng nhập lại)
@@ -1246,7 +1247,9 @@ export class AuthService {
         activePackage,
       };
     } else if (account.trainers) {
-      const ratings = await loadTrainerRatings(this.prisma, [account.trainers.id]);
+      const ratings = await loadTrainerRatings(this.prisma, [
+        account.trainers.id,
+      ]);
       specificData = {
         specialization: account.trainers.specialization || null,
         trainer_tier: account.trainers.trainerTier,
@@ -1352,10 +1355,12 @@ export class AuthService {
     if (updateProfileDto.fullName !== undefined) {
       const trimmedName = updateProfileDto.fullName.trim();
       if (!trimmedName) {
-        throw new BadRequestException("Full name cannot be empty.");
+        throw new BadRequestException('Full name cannot be empty.');
       }
       if (trimmedName.length > 100) {
-        throw new BadRequestException("Full name cannot exceed 100 characters.");
+        throw new BadRequestException(
+          'Full name cannot exceed 100 characters.',
+        );
       }
       if (account.customers) customerUpdateData.fullName = trimmedName;
       if (account.staff) staffUpdateData.fullName = trimmedName;

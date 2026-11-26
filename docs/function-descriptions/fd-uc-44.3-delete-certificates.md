@@ -1,7 +1,7 @@
 # 3.44.3 Function: Delete Certificates
 
 ## 3.44.3.1 Function Description
-Interface: Web Trainer Portal - Trainer Profile & Certificates Management (/trainer/profile) (UC-44.3)
+Interface: Web Trainer Portal - Delete Certificate Confirmation Modal (/trainer/profile) (UC-44.3)
 
 ## 3.44.3.2 Screen Layout
 

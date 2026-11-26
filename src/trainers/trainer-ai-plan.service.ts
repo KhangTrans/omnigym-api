@@ -211,7 +211,11 @@ export class TrainerAiPlanService {
     const availableCount = customerAvailableDays.length;
     const activePkg = packageInfo.activePackage;
 
-    if (activePkg && activePkg.remainingSessions && activePkg.remainingSessions > 0) {
+    if (
+      activePkg &&
+      activePkg.remainingSessions &&
+      activePkg.remainingSessions > 0
+    ) {
       // Giới hạn tần suất tuần không vượt quá số buổi trung bình/tuần của gói
       const maxSessionsPerWeek = Math.max(
         1,
@@ -506,7 +510,10 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
         const assignedDay = targetDays[idx % targetDays.length];
         const dayLabel = DAY_LABELS[assignedDay] || 'Monday';
         const cleanTitle = (day.dayTitle || '')
-          .replace(/^(Thứ\s+\d+|Chủ\s+Nhật|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(\s*\((Buổi|Session)\s+\d+\))?:?\s*/i, '')
+          .replace(
+            /^(Thứ\s+\d+|Chủ\s+Nhật|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(\s*\((Buổi|Session)\s+\d+\))?:?\s*/i,
+            '',
+          )
           .trim();
         const updatedTitle = `${dayLabel} (Session ${idx + 1}): ${cleanTitle || 'Workout'}`;
         return {
@@ -783,8 +790,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
             ex.setDetails && ex.setDetails.length > 0
               ? ex.setDetails
               : ex.notes
-              ? [{ note: ex.notes }]
-              : undefined;
+                ? [{ note: ex.notes }]
+                : undefined;
 
           await tx.workout_plan_details.create({
             data: {
@@ -1209,12 +1216,11 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       ? Number(latestMetric.heightCm)
       : assessmentHeight;
 
-    const bmi =
-      latestMetric?.bmi
-        ? Number(latestMetric.bmi)
-        : weightKg && heightCm
-          ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1))
-          : undefined;
+    const bmi = latestMetric?.bmi
+      ? Number(latestMetric.bmi)
+      : weightKg && heightCm
+        ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1))
+        : undefined;
 
     const activeAvailabilities = customer.customerAvailabilities || [];
     const customerAvailableDays = Array.from(

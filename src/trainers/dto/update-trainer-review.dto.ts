@@ -23,8 +23,10 @@ export class UpdateTrainerReviewDto {
   rating: number;
 
   @ApiPropertyOptional({
-    description: 'Nội dung nhận xét về chuyên môn, thái độ và hiệu quả của HLV sau khi chỉnh sửa',
-    example: 'HLV hướng dẫn rất tận tâm, chỉnh sửa form tạ chuẩn và theo sát mục tiêu tập luyện!',
+    description:
+      'Nội dung nhận xét về chuyên môn, thái độ và hiệu quả của HLV sau khi chỉnh sửa',
+    example:
+      'HLV hướng dẫn rất tận tâm, chỉnh sửa form tạ chuẩn và theo sát mục tiêu tập luyện!',
     maxLength: 500,
   })
   @IsOptional()

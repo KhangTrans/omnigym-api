@@ -128,7 +128,8 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Xóa một thông báo theo ID (UC-35.3)',
-    description: 'Xóa bỏ một bản ghi thông báo khỏi danh sách tài khoản của người dùng (BR-059).',
+    description:
+      'Xóa bỏ một bản ghi thông báo khỏi danh sách tài khoản của người dùng (BR-059).',
   })
   @ApiParam({ name: 'id', description: 'UUID của thông báo cần xóa' })
   @ApiResponse({
@@ -146,13 +147,15 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Xóa toàn bộ thông báo (UC-35.3)',
-    description: 'Xóa tất cả các thông báo hoặc chỉ xóa các thông báo đã đọc của tài khoản người dùng.',
+    description:
+      'Xóa tất cả các thông báo hoặc chỉ xóa các thông báo đã đọc của tài khoản người dùng.',
   })
   @ApiQuery({
     name: 'onlyRead',
     required: false,
     type: Boolean,
-    description: 'Nếu true, chỉ xóa các thông báo đã đọc; nếu false hoặc bỏ trống, xóa toàn bộ thông báo.',
+    description:
+      'Nếu true, chỉ xóa các thông báo đã đọc; nếu false hoặc bỏ trống, xóa toàn bộ thông báo.',
   })
   @ApiResponse({
     status: 200,
@@ -169,8 +172,10 @@ export class NotificationsController {
   @Post('cron/upcoming-sessions')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Tự động quét và phát thông báo nhắc nhở ca tập sắp tới trong 60 - 90 phút',
-    description: 'Bắn thông báo đẩy cho cả Học viên và Huấn luyện viên trước giờ tập.',
+    summary:
+      'Tự động quét và phát thông báo nhắc nhở ca tập sắp tới trong 60 - 90 phút',
+    description:
+      'Bắn thông báo đẩy cho cả Học viên và Huấn luyện viên trước giờ tập.',
   })
   @ApiResponse({
     status: 200,
@@ -184,7 +189,8 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Tự động quét và phát thông báo gói tập sắp hết hạn (UC-36)',
-    description: 'Quét cơ sở dữ liệu và tự động phát thông báo theo các mốc 14 ngày, 7 ngày, 3 ngày, 24 giờ và ít hơn 2 buổi (BR-060).',
+    description:
+      'Quét cơ sở dữ liệu và tự động phát thông báo theo các mốc 14 ngày, 7 ngày, 3 ngày, 24 giờ và ít hơn 2 buổi (BR-060).',
   })
   @ApiResponse({
     status: 200,
@@ -194,7 +200,7 @@ export class NotificationsController {
     return this.notificationsService.scanAndNotifyExpiringPackages();
   }
 
-  @Post("fcm-token")
+  @Post('fcm-token')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Đăng ký FCM Web Push Registration Token cho thiết bị',

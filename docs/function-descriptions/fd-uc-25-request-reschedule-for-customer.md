@@ -7,12 +7,12 @@ Interface: Web Customer Portal - Workout Calendar & Reschedule Modal (/workout) 
 
 Figure 3.25.1: Customer Reschedule Slot Selection & Request Modal
 
-Header & Session Summary: Modal title 'Request Reschedule' with calendar clock icon, original session details (workout plan name, assigned trainer name, current scheduled date and time slot), and close button ('X').
+Header & Session Summary: Modal title 'Request Session Reschedule' with calendar clock icon, original session details (workout plan name, assigned trainer name, current scheduled date and time slot), and close button ('X').
 Target Date Picker: HTML date input field allowing the customer to select a future date to check available slots, with past dates disabled.
 Standard Time Slots Grid: 8-slot interactive grid displaying fixed 90-minute daily slots (05:00-06:30, 07:00-08:30, 09:00-10:30, 11:00-12:30, 13:00-14:30, 15:00-16:30, 17:00-18:30, 19:00-20:30) with status indicators ('Free' with emerald border and checkmark, or 'Unavailable' with disabled state and specific reason badge).
 Reschedule Reason Textarea: Multi-line text input field requiring an explanation rationale (minimum 5 characters).
-Action Buttons: Secondary 'Cancel' button to dismiss modal without changes, and primary 'Send Request' button (emerald styling) to dispatch reschedule proposal to personal trainer.
-Loading State: Displays spinner inside slot grid while fetching available slots and on 'Send Request' button during submission.
+Action Buttons: Secondary 'Cancel' button to dismiss modal without changes, and primary 'Submit Request' button (emerald styling) to dispatch reschedule proposal to personal trainer.
+Loading State: Displays spinner inside slot grid while fetching available slots and on 'Submit Request' button during submission.
 Empty / Error State: Displays toast or inline error banner if target session is within 4 hours, exceeds package expiration date, or if all slots are unavailable.
 
 ## 3.25.3 Function Details

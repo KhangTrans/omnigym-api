@@ -1,19 +1,27 @@
 # 3.55.2 Function: Verify Trainer Certificates
 
 ## 3.55.2.1 Function Description
-Interface: Web Management Portal - Verify Certificates Queue (/admin/trainers) (UC-55.2)
+Interface: Web Management Portal - Certificate Verification Modal (/admin/trainers) (UC-55.2)
+
+---
 
 ## 3.55.2.2 Screen Layout
 
-Figure 3.55.2.1: Manager Certificate Verification Interface & Decision Modal
+*[Insert UI screenshot here]*  
+*Figure 3.55.2.1: Manager PT Certificate Verification Modal*
 
-Queue Header & Refresh Toolbar: Page section title 'Pending Certificates Queue' with pending counter badge, instruction subtitle, and manual 'Refresh' button.
-Pending Credentials Table: Columns displaying Personal Trainer (avatar, full name, email), Certificate Title, Issuing Organization, Issue / Expiry Date, Status Badge ('Pending' in soft amber), and Action ('Verify' button).
-Verification Modal Dialog: Modal displaying candidate profile, certificate metadata summary card, scanned document preview with full-resolution external link, and decision action controls.
-Rejection Reason Textarea: Mandatory multiline input area appearing when rejection is initiated to capture feedback for the trainer.
-Action Buttons: 'Approve' primary button (emerald green), 'Reject' button (soft red outline), and 'Confirm Rejection' destructive button with reason validation.
-Loading State: Displays skeleton rows during queue loading and button spinner during verification submission.
-Empty / Error State: Displays empty queue illustration when no certificates await review, or error toast if target certificate is already processed.
+- **Modal Header & Trainer Summary:** Modal title 'PT Certificate Verification' with award badge icon, candidate trainer full name, contact email, and close button ('X').
+- **Certificate Metadata Summary Card:** Two-column card container presenting Certificate Name, Issuing Organization, Issue Date (DD/MM/YYYY), and Expiry Date (or 'Lifetime').
+- **Attached Certificate File Panel:** File container displaying attached file name alongside a 'View Original Document' external link.
+- **Scanned Document Viewer:** Document preview container rendering high-resolution certificate image with aspect ratio preservation.
+- **Rejection Reason Textarea:** Conditional multiline input field ('Rejection Reason (required)') appearing when rejection mode is activated to capture explanation feedback.
+- **Action Buttons:**
+  - Standard Mode: 'Close' button to dismiss dialog, 'Reject' button (soft red outline) to enter rejection mode, and 'Approve' primary button (emerald green) with checkmark icon to approve credential.
+  - Rejection Mode: 'Close' button and 'Confirm Rejection' destructive button (solid red) to finalize decision.
+- **Loading State:** Spinning loader indicator and disabled state on action buttons during submission.
+- **Empty / Error State:** Inline error banner displaying validation alerts (such as missing rejection reason) or failure notifications.
+
+---
 
 ## 3.55.2.3 Function Details
 

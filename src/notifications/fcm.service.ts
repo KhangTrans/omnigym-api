@@ -39,28 +39,38 @@ export class FcmService implements OnModuleInit {
       }
 
       // 1. Read service account path from config
-      const configuredPath = this.configService.get<string>('FIREBASE_SERVICE_ACCOUNT_PATH') || 'firebase-service-account.json';
+      const configuredPath =
+        this.configService.get<string>('FIREBASE_SERVICE_ACCOUNT_PATH') ||
+        'firebase-service-account.json';
       const serviceAccountPath = path.isAbsolute(configuredPath)
         ? configuredPath
         : path.resolve(process.cwd(), configuredPath);
 
       if (fs.existsSync(serviceAccountPath)) {
-        const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
+        const serviceAccount = JSON.parse(
+          fs.readFileSync(serviceAccountPath, 'utf8'),
+        );
         this.firebaseApp = initializeApp({
           credential: cert(serviceAccount),
           projectId: serviceAccount.project_id,
         });
-        this.logger.log(`✅ Firebase Admin initialized with service account file: ${serviceAccountPath} (project: ${serviceAccount.project_id}).`);
+        this.logger.log(
+          `✅ Firebase Admin initialized with service account file: ${serviceAccountPath} (project: ${serviceAccount.project_id}).`,
+        );
         return;
       }
 
       // 2. Fallback to environment variables
       const projectId = this.configService.get<string>('FIREBASE_PROJECT_ID');
-      const clientEmail = this.configService.get<string>('FIREBASE_CLIENT_EMAIL');
+      const clientEmail = this.configService.get<string>(
+        'FIREBASE_CLIENT_EMAIL',
+      );
       let privateKey = this.configService.get<string>('FIREBASE_PRIVATE_KEY');
 
       if (projectId && clientEmail && privateKey) {
-        privateKey = privateKey.replace(/\\n/g, '\n').replace(/^["']|["']$/g, '');
+        privateKey = privateKey
+          .replace(/\\n/g, '\n')
+          .replace(/^["']|["']$/g, '');
         this.firebaseApp = initializeApp({
           credential: cert({
             projectId,
@@ -69,20 +79,30 @@ export class FcmService implements OnModuleInit {
           }),
           projectId,
         });
-        this.logger.log(`✅ Firebase Admin initialized with environment variables (${projectId}).`);
+        this.logger.log(
+          `✅ Firebase Admin initialized with environment variables (${projectId}).`,
+        );
         return;
       }
 
-      this.logger.warn('⚠️ Firebase credentials not found. Push notifications will be disabled.');
+      this.logger.warn(
+        '⚠️ Firebase credentials not found. Push notifications will be disabled.',
+      );
     } catch (err: any) {
-      this.logger.error(`❌ Failed to initialize Firebase Admin SDK: ${err?.message || err}`);
+      this.logger.error(
+        `❌ Failed to initialize Firebase Admin SDK: ${err?.message || err}`,
+      );
     }
   }
 
   /**
    * Lưu hoặc cập nhật FCM registration token cho tài khoản
    */
-  async registerToken(accId: string, token: string, deviceInfo?: string): Promise<void> {
+  async registerToken(
+    accId: string,
+    token: string,
+    deviceInfo?: string,
+  ): Promise<void> {
     if (!token) return;
     try {
       await this.prisma.fcmToken.upsert({
@@ -122,7 +142,10 @@ export class FcmService implements OnModuleInit {
   /**
    * Bắn thông báo đẩy (Web Push) tới tất cả thiết bị của một tài khoản
    */
-  async sendPushNotification(accId: string, payload: PushNotificationPayload): Promise<void> {
+  async sendPushNotification(
+    accId: string,
+    payload: PushNotificationPayload,
+  ): Promise<void> {
     if (!this.firebaseApp) {
       return;
     }
@@ -184,11 +207,15 @@ export class FcmService implements OnModuleInit {
           await this.prisma.fcmToken.deleteMany({
             where: { token: { in: deadTokens } },
           });
-          this.logger.log(`🧹 Cleaned up ${deadTokens.length} expired FCM tokens.`);
+          this.logger.log(
+            `🧹 Cleaned up ${deadTokens.length} expired FCM tokens.`,
+          );
         }
       }
     } catch (error: any) {
-      this.logger.error(`Failed to send push notification to account ${accId}: ${error?.message || error}`);
+      this.logger.error(
+        `Failed to send push notification to account ${accId}: ${error?.message || error}`,
+      );
     }
   }
 }

@@ -142,7 +142,8 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 201,
-    description: 'Nộp đơn đề nghị hoàn tiền thành công, đang chờ Quản lý xem xét.',
+    description:
+      'Nộp đơn đề nghị hoàn tiền thành công, đang chờ Quản lý xem xét.',
     type: SubmitRefundResponseDto,
   })
   @ApiResponse({
@@ -156,7 +157,8 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Không có quyền sở hữu gói tập hoặc không phải tài khoản Hội viên.',
+    description:
+      'Không có quyền sở hữu gói tập hoặc không phải tài khoản Hội viên.',
   })
   @ApiResponse({
     status: 404,
@@ -192,7 +194,10 @@ export class PaymentController {
     description: 'Truy xuất danh sách yêu cầu hoàn tiền thành công.',
     type: RefundListResponseDto,
   })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
   @ApiResponse({
     status: 403,
     description: 'Không có quyền truy cập danh sách hoàn tiền.',
@@ -241,7 +246,11 @@ export class PaymentController {
     @CurrentUser('sub') userId: string,
     @CurrentUser('role') userRole: string,
   ): Promise<RefundDetailResponseDto> {
-    return await this.paymentService.getRefundRequestDetail(userId, userRole, id);
+    return await this.paymentService.getRefundRequestDetail(
+      userId,
+      userRole,
+      id,
+    );
   }
 
   /**
@@ -270,9 +279,13 @@ export class PaymentController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Đơn không ở trạng thái PENDING hoặc thiếu lý do từ chối khi REJECT.',
+    description:
+      'Đơn không ở trạng thái PENDING hoặc thiếu lý do từ chối khi REJECT.',
   })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
   @ApiResponse({
     status: 403,
     description: 'Không có quyền Quản lý để xét duyệt đơn hoàn tiền.',
@@ -318,7 +331,10 @@ export class PaymentController {
     description:
       'Đơn không ở trạng thái APPROVED hoặc thiếu bankRef khi PROCESS / thiếu lý do khi REJECT.',
   })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
   @ApiResponse({
     status: 403,
     description: 'Không có quyền Quản trị viên (Admin) để thực hiện giải ngân.',

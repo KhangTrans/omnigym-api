@@ -17,7 +17,8 @@ import { LiveSessionExerciseItemDto } from './start-live-session.dto';
 
 export class LogSetDetailDto {
   @ApiProperty({
-    description: 'Unique identifier of the workout plan detail record (UUID v4)',
+    description:
+      'Unique identifier of the workout plan detail record (UUID v4)',
     example: '1c9a6237-7e61-46ab-8c9a-8e54e41f6e21',
   })
   @IsUUID('4', { message: 'Workout plan detail ID must be a valid UUID v4' })
@@ -33,7 +34,8 @@ export class LogSetDetailDto {
   setNumber: number;
 
   @ApiProperty({
-    description: 'Actual lifted weight in kilograms (0-300 kg, supports 0.5 kg increments)',
+    description:
+      'Actual lifted weight in kilograms (0-300 kg, supports 0.5 kg increments)',
     example: 60.5,
   })
   @IsNumber({}, { message: 'Actual weight must be a valid number' })
@@ -69,8 +71,10 @@ export class SaveWorkoutLogDto {
   sets: LogSetDetailDto[];
 
   @ApiPropertyOptional({
-    description: 'Trainer observations, posture corrections, or notes on student condition',
-    example: 'Student maintained good bench form. Increased weight by 2.5kg on set 3.',
+    description:
+      'Trainer observations, posture corrections, or notes on student condition',
+    example:
+      'Student maintained good bench form. Increased weight by 2.5kg on set 3.',
   })
   @IsOptional()
   @IsString({ message: 'Session notes must be a string' })
@@ -166,7 +170,8 @@ export class WorkoutSessionLogsResponseDto {
   status: string;
 
   @ApiProperty({
-    description: 'Cumulative lifted volume in kg (Sum of Actual Reps x Weight for completed sets - BR-037)',
+    description:
+      'Cumulative lifted volume in kg (Sum of Actual Reps x Weight for completed sets - BR-037)',
     example: 2420,
   })
   totalVolumeKg: number;
@@ -202,7 +207,8 @@ export class WorkoutSessionLogsResponseDto {
   logs: WorkoutLogItemDto[];
 
   @ApiPropertyOptional({
-    description: 'List of prescribed exercises from the lesson plan for this session',
+    description:
+      'List of prescribed exercises from the lesson plan for this session',
     type: [LiveSessionExerciseItemDto],
   })
   prescribedExercises?: LiveSessionExerciseItemDto[];

@@ -4,7 +4,8 @@ import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class UpdateGymReviewReplyDto {
   @ApiProperty({
-    description: 'Nội dung phản hồi chính thức từ nhân viên phòng gym sau khi chỉnh sửa',
+    description:
+      'Nội dung phản hồi chính thức từ nhân viên phòng gym sau khi chỉnh sửa',
     example:
       'Cảm ơn bạn đã phản hồi! OmniGym đã hoàn tất bảo trì máy móc và tăng cường vệ sinh định kỳ.',
     minLength: 5,

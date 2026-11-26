@@ -38,7 +38,7 @@ export class BlogsController {
 
   @Post('upload-thumbnail')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -70,7 +70,7 @@ export class BlogsController {
    */
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -89,9 +89,12 @@ export class BlogsController {
             title: 'Top 5 Post-Workout Foods for Muscle Recovery',
             slug: 'top-5-post-workout-foods-for-muscle-recovery',
             category: 'NUTRITION',
-            summary: 'Discover the optimal balance of macronutrients to accelerate muscle repair.',
-            content: '## Importance of Nutrition\n\nConsuming adequate protein...',
-            thumbnailUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
+            summary:
+              'Discover the optimal balance of macronutrients to accelerate muscle repair.',
+            content:
+              '## Importance of Nutrition\n\nConsuming adequate protein...',
+            thumbnailUrl:
+              'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
             status: 'PUBLISHED',
             authorId: 'e2a9b6c0-1234-5678-abcd-ef0123456789',
             isDeleted: false,
@@ -120,7 +123,8 @@ export class BlogsController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Forbidden - Insufficient permissions (Customer or Guest cannot view management blog list).',
+    description:
+      'Forbidden - Insufficient permissions (Customer or Guest cannot view management blog list).',
   })
   async getBlogList(@Query() query: BlogQueryDto) {
     return this.blogsService.getBlogList(query);
@@ -132,7 +136,7 @@ export class BlogsController {
    */
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -149,9 +153,12 @@ export class BlogsController {
         title: 'Top 5 Post-Workout Foods for Muscle Recovery',
         slug: 'top-5-post-workout-foods-for-muscle-recovery',
         category: 'NUTRITION',
-        summary: 'Discover the optimal balance of macronutrients to accelerate muscle repair.',
-        content: '## Importance of Nutrition\n\nConsuming adequate protein within 45 minutes of training...',
-        thumbnailUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
+        summary:
+          'Discover the optimal balance of macronutrients to accelerate muscle repair.',
+        content:
+          '## Importance of Nutrition\n\nConsuming adequate protein within 45 minutes of training...',
+        thumbnailUrl:
+          'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
         status: 'PENDING_REVIEW',
         authorId: 'e2a9b6c0-1234-5678-abcd-ef0123456789',
         isDeleted: false,
@@ -170,7 +177,8 @@ export class BlogsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Bad Request - Validation error on input fields (missing title, invalid category, etc.).',
+    description:
+      'Bad Request - Validation error on input fields (missing title, invalid category, etc.).',
   })
   @ApiResponse({
     status: 401,
@@ -178,7 +186,8 @@ export class BlogsController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Forbidden - Insufficient permissions (Customer or Guest cannot create blogs).',
+    description:
+      'Forbidden - Insufficient permissions (Customer or Guest cannot create blogs).',
   })
   async createBlog(
     @CurrentUser() user: JwtPayload,
@@ -213,7 +222,8 @@ export class BlogsController {
             category: 'NUTRITION',
             summary:
               'Discover the optimal balance of macronutrients to accelerate muscle repair.',
-            content: '## Importance of Nutrition\n\nConsuming adequate protein...',
+            content:
+              '## Importance of Nutrition\n\nConsuming adequate protein...',
             thumbnailUrl:
               'https://images.unsplash.com/photo-1517838277536-f5f99be501cd',
             status: 'PUBLISHED',
@@ -314,7 +324,7 @@ export class BlogsController {
    */
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -352,7 +362,7 @@ export class BlogsController {
    */
   @Put(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -366,7 +376,8 @@ export class BlogsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Bad Request - Validation error on input fields or invalid UUID format.',
+    description:
+      'Bad Request - Validation error on input fields or invalid UUID format.',
   })
   @ApiResponse({
     status: 401,
@@ -394,7 +405,7 @@ export class BlogsController {
    */
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN' as Role)
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -404,7 +415,8 @@ export class BlogsController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Blog post soft-deleted or deletion request submitted successfully.',
+    description:
+      'Blog post soft-deleted or deletion request submitted successfully.',
     schema: {
       example: {
         message: 'Blog post deleted successfully.',
@@ -421,7 +433,8 @@ export class BlogsController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Forbidden - Insufficient permissions to delete this blog post.',
+    description:
+      'Forbidden - Insufficient permissions to delete this blog post.',
   })
   @ApiResponse({
     status: 404,

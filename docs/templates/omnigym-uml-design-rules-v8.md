@@ -107,7 +107,7 @@ Catalog dưới đây là nguồn chuẩn tuyệt đối về Use Case ID, Tên 
 | UC-19 | Book Personal Trainer Package | Customer |
 | UC-20 | View Purchased Packages & Transactions | Customer |
 | UC-21 | Display Check-in QR | Customer |
-| UC-22 | View Check-in History | Customer |
+| UC-20.1 | View Check-in History | Customer |
 | UC-23 | Check-in | Customer |
 | UC-24 | View Calendar Schedule | Customer |
 | UC-25 | Request Reschedule For Customer | Customer |

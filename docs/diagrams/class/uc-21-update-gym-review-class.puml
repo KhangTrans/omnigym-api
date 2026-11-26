@@ -1,5 +1,5 @@
-@startuml uc_64_class
-title UC-64: Update Gym Review - Class Diagram
+@startuml uc_21_update_gym_review_class
+title UC-21: Update Gym Review - Class Diagram
 skinparam classAttributeIconSize 0
 
 skinparam linetype ortho

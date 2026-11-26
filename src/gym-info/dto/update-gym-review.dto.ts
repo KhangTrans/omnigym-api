@@ -23,7 +23,8 @@ export class UpdateGymReviewDto {
   rating: number;
 
   @ApiPropertyOptional({
-    description: 'Nội dung cảm nhận chi tiết của hội viên về phòng gym sau khi chỉnh sửa',
+    description:
+      'Nội dung cảm nhận chi tiết của hội viên về phòng gym sau khi chỉnh sửa',
     example: 'Phòng gym sạch sẽ, máy móc hiện đại và nhân viên nhiệt tình!',
     maxLength: 1000,
   })

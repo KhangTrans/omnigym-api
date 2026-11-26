@@ -1,5 +1,5 @@
 ID and Name:
-UC-64 Update Gym Review
+UC-21 Update Gym Review
 Created By:
 Trần Nhật Khang
 Date Created:

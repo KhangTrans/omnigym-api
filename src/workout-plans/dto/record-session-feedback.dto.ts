@@ -67,27 +67,34 @@ export class RecordSessionFeedbackDto {
 
   @ApiProperty({
     description: 'Professional strengths & exercise execution highlights',
-    example: 'Maintained great neutral spine during squats, completed all 4 sets with steady tempo.',
+    example:
+      'Maintained great neutral spine during squats, completed all 4 sets with steady tempo.',
   })
   @IsString({ message: 'Strengths feedback must be text' })
   @IsNotEmpty({ message: 'Strengths feedback cannot be empty' })
   @Matches(/\S/, { message: 'Strengths feedback cannot be blank' })
-  @MaxLength(1000, { message: 'Strengths feedback cannot exceed 1000 characters' })
+  @MaxLength(1000, {
+    message: 'Strengths feedback cannot exceed 1000 characters',
+  })
   strengths: string;
 
   @ApiProperty({
     description: 'Technical form errors and areas for improvement',
-    example: 'Control eccentric phase slower, exhale on concentric drive. Avoid knee cave.',
+    example:
+      'Control eccentric phase slower, exhale on concentric drive. Avoid knee cave.',
   })
   @IsString({ message: 'Improvements feedback must be text' })
   @IsNotEmpty({ message: 'Improvements feedback cannot be empty' })
   @Matches(/\S/, { message: 'Improvements feedback cannot be blank' })
-  @MaxLength(1000, { message: 'Improvements notes cannot exceed 1000 characters' })
+  @MaxLength(1000, {
+    message: 'Improvements notes cannot exceed 1000 characters',
+  })
   improvements: string;
 
   @ApiPropertyOptional({
     description: 'Recovery recommendations, stretching, and homework tasks',
-    example: '10 mins hip mobility daily, aim for 7,000 steps/day and adequate protein intake.',
+    example:
+      '10 mins hip mobility daily, aim for 7,000 steps/day and adequate protein intake.',
   })
   @IsOptional()
   @IsString()
@@ -96,7 +103,10 @@ export class RecordSessionFeedbackDto {
 
   @ApiPropertyOptional({
     description: 'Recommended adjustments for the next workout session',
-    example: ['Increase squat weight by +2.5 kg', 'Add mobility & stretching drills'],
+    example: [
+      'Increase squat weight by +2.5 kg',
+      'Add mobility & stretching drills',
+    ],
     type: [String],
   })
   @IsOptional()
@@ -195,19 +205,22 @@ export class SessionFeedbackResponseDto {
   } | null;
 
   @ApiProperty({
-    description: 'Whether the current authenticated user has permission to edit this feedback (BR-036 rule)',
+    description:
+      'Whether the current authenticated user has permission to edit this feedback (BR-036 rule)',
     example: true,
   })
   canEdit: boolean;
 
   @ApiProperty({
-    description: 'Remaining hours allowed for editing before BR-036 lock (24h window)',
+    description:
+      'Remaining hours allowed for editing before BR-036 lock (24h window)',
     example: 18.5,
   })
   remainingEditHours: number;
 
   @ApiProperty({
-    description: 'Whether the feedback is permanently locked due to BR-036 (>24h since completion)',
+    description:
+      'Whether the feedback is permanently locked due to BR-036 (>24h since completion)',
     example: false,
   })
   isLocked: boolean;

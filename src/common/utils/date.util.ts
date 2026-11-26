@@ -23,7 +23,9 @@ export function getStartOfDay(date: Date = new Date()): Date {
   });
   const [year, month, day] = formatter.format(date).split('-').map(Number);
   // 00:00:00 tại Việt Nam (UTC+7) tương ứng với 17:00:00 ngày hôm trước theo UTC
-  return new Date(Date.UTC(year, month - 1, day, 0 - VIETNAM_TZ_OFFSET_HOURS, 0, 0, 0));
+  return new Date(
+    Date.UTC(year, month - 1, day, 0 - VIETNAM_TZ_OFFSET_HOURS, 0, 0, 0),
+  );
 }
 
 /**
@@ -39,7 +41,9 @@ export function getEndOfDay(date: Date = new Date()): Date {
   });
   const [year, month, day] = formatter.format(date).split('-').map(Number);
   // 23:59:59.999 tại Việt Nam (UTC+7)
-  return new Date(Date.UTC(year, month - 1, day, 23 - VIETNAM_TZ_OFFSET_HOURS, 59, 59, 999));
+  return new Date(
+    Date.UTC(year, month - 1, day, 23 - VIETNAM_TZ_OFFSET_HOURS, 59, 59, 999),
+  );
 }
 
 /**
@@ -190,7 +194,15 @@ export function parseGymDate(dateInput?: string | Date): Date {
   }
   const parsed = new Date(dateInput);
   return new Date(
-    Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 0, 0, 0, 0),
+    Date.UTC(
+      parsed.getFullYear(),
+      parsed.getMonth(),
+      parsed.getDate(),
+      0,
+      0,
+      0,
+      0,
+    ),
   );
 }
 
@@ -232,9 +244,14 @@ export function formatGymDateTime(date: Date | string): string {
  * neo chính xác tại múi giờ Việt Nam (+7).
  * Giải quyết dứt điểm vấn đề lệch giờ khi xếp ca trên server khác timezone.
  */
-export function parseGymSessionDateTime(dateStr: string, timeStr: string): Date {
+export function parseGymSessionDateTime(
+  dateStr: string,
+  timeStr: string,
+): Date {
   const [y, m, d] = dateStr.slice(0, 10).split('-').map(Number);
   const [h, min] = timeStr.slice(0, 5).split(':').map(Number);
   // UTC = Giờ Việt Nam - 7
-  return new Date(Date.UTC(y, m - 1, d, h - VIETNAM_TZ_OFFSET_HOURS, min, 0, 0));
+  return new Date(
+    Date.UTC(y, m - 1, d, h - VIETNAM_TZ_OFFSET_HOURS, min, 0, 0),
+  );
 }

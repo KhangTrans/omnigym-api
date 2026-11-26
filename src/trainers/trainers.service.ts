@@ -1915,7 +1915,6 @@ export class TrainersService {
 
     if (dto.fullName !== undefined) {
       const trimmed = dto.fullName.trim();
-      accountUpdateData.fullName = trimmed;
       trainerUpdateData.fullName = trimmed;
     }
 

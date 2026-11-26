@@ -1,21 +1,27 @@
 # 3.52.5 Function: View Trainer Reviews Detail
 
 ## 3.52.5.1 Function Description
-Interface: Web Management Portal - Trainer Review Detail Modal (/admin/blog-reviews) (UC-52.5)
+Interface: Web Management Portal - Trainer Review Detail Modal (/admin/reviews) (UC-52.5)
 
 ## 3.52.5.2 Screen Layout
 
 Figure 3.52.5.1: Staff Trainer Review Detail Modal
 
-Header & Status Tag: Modal title 'Trainer Review Details' with shield icon, status badge ('Replied' in green or 'Pending Reply' in amber), and dismiss button ('X').
-Member Profile Card (Left): Member thumbnail, name, member code badge ('CUS-XXXX'), contact details (phone and email), and enrolled package name.
-Assigned Trainer Profile Card (Right): Trainer thumbnail, full name, coaching specialty, 12-month quality score ('★ 4.9 / 5.0'), and contact information.
-Evaluation Rating & Date: Star rating graphical presentation with numeric score (X/5) and formatted submission date and time.
-Member Qualitative Feedback: Structured quotation box displaying student's full written feedback text.
-Official Trainer Response: Highlighted panel displaying coach's response text and reply timestamp (or dashed pending banner if not yet answered).
-Modal Footer: 'Close' button to dismiss dialog.
-Loading State: Displays skeleton cards while fetching review details from server.
-Empty / Error State: Displays error alert banner if the review identifier is invalid or not found.
+Header & Status Tag: Modal title 'Trainer Review Details', shield icon, reply status badge, and close button ('X').
+
+Member Profile Card: Customer avatar or initial, name, customer code, phone and email; the package name is displayed when available.
+
+Assigned Trainer Card: Trainer avatar or initial, name, specialization, 12-month quality score, phone and email.
+
+Rating & Date: Star rating, numeric score, and formatted submission date and time.
+
+Member Feedback Content: The customer's written review.
+
+Official Trainer Response: The trainer's name, response text, and reply timestamp when available; otherwise, a pending reply message.
+
+Modal Footer: 'Close' button to dismiss the dialog.
+
+Loading and Error States: A spinner and 'Loading review details...' appear during retrieval. A failed request closes the modal and displays a toast; an unavailable detail displays a message in the modal.
 
 ## 3.52.5.3 Function Details
 
@@ -24,7 +30,7 @@ Empty / Error State: Displays error alert banner if the review identifier is inv
 | Data Name | Description |
 | :--- | :--- |
 | Authorization | Bearer JWT token in HTTP request header authenticating Staff, Manager, or Admin session (Required). |
-| id | Unique UUID of the trainer review record in URL path (Required, UUIDv4 format). |
+| id | Unique identifier of the trainer review record in the URL path (Required). |
 
 ### Output Data
 
@@ -40,6 +46,23 @@ Empty / Error State: Displays error alert banner if the review identifier is inv
 | hasReply | Boolean flag indicating whether trainer has replied. |
 | status | Status string ('Replied' or 'Pending Reply'). |
 | createdAt | ISO 8601 creation timestamp. |
-| client | Student profile object (id, name, code, avatarUrl, phone, email). |
-| trainer | Trainer profile object (id, name, specialization, avatarUrl, phone, email, qualityScore). |
-| package | Enrolled training package object (id, name, type). |
+| formattedDate | Localized review submission date and time. |
+| client | Customer profile object. |
+| id | Customer identifier, field of `client`. |
+| name | Customer name, field of `client`. |
+| code | Customer code, field of `client`. |
+| avatarUrl | Customer avatar URL or null, field of `client`. |
+| phone | Customer phone number or null, field of `client`. |
+| email | Customer email address or null, field of `client`. |
+| trainer | Trainer profile object. |
+| id | Trainer identifier, field of `trainer`. |
+| name | Trainer name, field of `trainer`. |
+| specialization | Trainer specialization or null, field of `trainer`. |
+| avatarUrl | Trainer avatar URL or null, field of `trainer`. |
+| phone | Trainer phone number or null, field of `trainer`. |
+| email | Trainer email address or null, field of `trainer`. |
+| qualityScore | Trainer quality score, field of `trainer`. |
+| package | Associated training package object, or null when unavailable. |
+| id | Package identifier, field of `package`. |
+| name | Package name, field of `package`. |
+| type | Package type, field of `package`. |

@@ -35,7 +35,10 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { lockCustomerPackages, assertPackageNotUnderRefund } from '../common/utils/refund-package-lock.util';
+import {
+  lockCustomerPackages,
+  assertPackageNotUnderRefund,
+} from '../common/utils/refund-package-lock.util';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
 import {
   WorkoutPlanListResponseDto,
@@ -1358,9 +1361,14 @@ export class WorkoutPlansService {
       if (s.trainer_feedback) {
         try {
           const parsed = JSON.parse(s.trainer_feedback);
-          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.strengths || parsed.techniqueScore)
+          ) {
             isReviewed = true;
-            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            if (typeof parsed.rpeScore === 'number')
+              sessionRpe = parsed.rpeScore;
           }
         } catch {
           // malformed or plain
@@ -1368,9 +1376,14 @@ export class WorkoutPlansService {
       } else if (s.session_notes) {
         try {
           const parsed = JSON.parse(s.session_notes);
-          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.strengths || parsed.techniqueScore)
+          ) {
             isReviewed = true;
-            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            if (typeof parsed.rpeScore === 'number')
+              sessionRpe = parsed.rpeScore;
           }
         } catch {
           // plain text notes
@@ -1742,9 +1755,14 @@ export class WorkoutPlansService {
       if (s.trainer_feedback) {
         try {
           const parsed = JSON.parse(s.trainer_feedback);
-          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.strengths || parsed.techniqueScore)
+          ) {
             isReviewed = true;
-            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            if (typeof parsed.rpeScore === 'number')
+              sessionRpe = parsed.rpeScore;
           }
         } catch {
           // malformed
@@ -1752,9 +1770,14 @@ export class WorkoutPlansService {
       } else if (s.session_notes) {
         try {
           const parsed = JSON.parse(s.session_notes);
-          if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            (parsed.strengths || parsed.techniqueScore)
+          ) {
             isReviewed = true;
-            if (typeof parsed.rpeScore === 'number') sessionRpe = parsed.rpeScore;
+            if (typeof parsed.rpeScore === 'number')
+              sessionRpe = parsed.rpeScore;
           }
         } catch {
           // plain text notes
@@ -1788,7 +1811,9 @@ export class WorkoutPlansService {
         isAdvanceBookingCompliant,
         canReschedule,
         hoursUntilStart: Math.round(diffHours * 10) / 10,
-        rescheduleTime: s.reschedule_time ? s.reschedule_time.toISOString() : null,
+        rescheduleTime: s.reschedule_time
+          ? s.reschedule_time.toISOString()
+          : null,
         rescheduleReason: s.reschedule_reason || null,
         rescheduleCount: s.reschedule_count || 0,
         completionRequestedAt: s.completion_requested_at
@@ -1978,7 +2003,9 @@ export class WorkoutPlansService {
         start_date: { lte: utcTargetDate },
         end_date: { gte: utcTargetDate },
         refund_requests: {
-          none: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+          none: {
+            status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+          },
         },
       },
       include: {
@@ -3360,7 +3387,9 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             status: true,
             refund_requests: {
-              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              where: {
+                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+              },
               select: { refundCode: true },
             },
           },
@@ -3506,7 +3535,9 @@ export class WorkoutPlansService {
         otp,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch completion request notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch completion request notification: ${e?.message}`,
+      );
     }
 
     return {
@@ -3549,7 +3580,9 @@ export class WorkoutPlansService {
     // 1. Parse submitted verification OTP
     let submittedOtp = dto.otp?.trim();
     if (!submittedOtp && dto.qrPayload) {
-      const match = dto.qrPayload.trim().match(/^OMNIGYM_VERIFY:([^:]+):(\d{6})$/);
+      const match = dto.qrPayload
+        .trim()
+        .match(/^OMNIGYM_VERIFY:([^:]+):(\d{6})$/);
       if (match) {
         const qrSessionId = match[1];
         if (qrSessionId !== sessionId) {
@@ -3588,7 +3621,9 @@ export class WorkoutPlansService {
             total_sessions: true,
             status: true,
             refund_requests: {
-              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              where: {
+                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+              },
               select: { refundCode: true },
             },
           },
@@ -3763,21 +3798,23 @@ export class WorkoutPlansService {
     );
 
     // Bắn thông báo hoàn thành ca tập đến học viên (BR-059 / UC-32)
-    const sessionTimeFormatted = session.startTime.toLocaleTimeString("vi-VN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      day: "2-digit",
-      month: "2-digit",
+    const sessionTimeFormatted = session.startTime.toLocaleTimeString('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
     });
 
     try {
       await this.notificationsService.notifySessionCompleted(
         session.cus_id,
-        session.trainers?.fullName || "Huấn luyện viên",
+        session.trainers?.fullName || 'Huấn luyện viên',
         sessionTimeFormatted,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch session completed notification to customer: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch session completed notification to customer: ${e?.message}`,
+      );
     }
 
     // Bắn thông báo và Web Push đến Huấn luyện viên khi học viên xác nhận hoàn tất ca tập (BR-059 / UC-32)
@@ -3790,12 +3827,18 @@ export class WorkoutPlansService {
         updatedPackage.total_sessions,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch session verified notification to trainer: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch session verified notification to trainer: ${e?.message}`,
+      );
     }
 
     // Invalidate plateau scan throttle and trigger background plateau detection for this customer (UC-61)
     this.plateauScanTimestampMap.delete(session.cus_id);
-    this.runPlateauDetectionForCustomer(session.cus_id, session.trn_id, true).catch((err) => {
+    this.runPlateauDetectionForCustomer(
+      session.cus_id,
+      session.trn_id,
+      true,
+    ).catch((err) => {
       this.logger.warn(
         `[UC-61 Plateau Detection] Background run failed on session completion: ${err.message}`,
       );
@@ -3893,7 +3936,7 @@ export class WorkoutPlansService {
   /**
    * UC-25: Yêu cầu dời lịch buổi tập dành cho khách hàng (Request Reschedule For Customer)
    * BR-042: Đổi lịch trước giờ tập tối thiểu 4 tiếng; mỗi buổi hẹn chỉ được đổi lịch không quá 2 lần.
-     */
+   */
   /**
    * UC-25: Get available time slots for session rescheduling (Customer)
    * BR-042: Allows customer to view trainer's open 8 standard slots on a target date.
@@ -3912,7 +3955,9 @@ export class WorkoutPlansService {
       });
     }
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     const session = await this.prisma.workoutSession.findUnique({
@@ -3943,7 +3988,9 @@ export class WorkoutPlansService {
     }
 
     if (session.status !== session_status_enum.SCHEDULED) {
-      throw new BadRequestException('Only scheduled sessions can be rescheduled.');
+      throw new BadRequestException(
+        'Only scheduled sessions can be rescheduled.',
+      );
     }
 
     // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
@@ -3964,8 +4011,15 @@ export class WorkoutPlansService {
 
     // Parse target date YYYY-MM-DD
     const parts = (targetDateStr || '').split('-').map(Number);
-    if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
-      throw new BadRequestException('Invalid date format (must be YYYY-MM-DD).');
+    if (
+      parts.length !== 3 ||
+      isNaN(parts[0]) ||
+      isNaN(parts[1]) ||
+      isNaN(parts[2])
+    ) {
+      throw new BadRequestException(
+        'Invalid date format (must be YYYY-MM-DD).',
+      );
     }
     const [y, m, d] = parts;
 
@@ -3978,10 +4032,7 @@ export class WorkoutPlansService {
       where: {
         trainerId: session.trn_id,
         status: dayoff_status_enum.APPROVED,
-        OR: [
-          { off_date: startOfDay },
-          { dayOfWeek: dayOfWeek },
-        ],
+        OR: [{ off_date: startOfDay }, { dayOfWeek: dayOfWeek }],
       },
     });
     const isTrainerDayOff = Boolean(trainerDayOff);
@@ -4001,7 +4052,9 @@ export class WorkoutPlansService {
       where: {
         trn_id: session.trn_id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         startTime: { gte: startOfDay, lte: endOfDay },
       },
       select: {
@@ -4016,7 +4069,9 @@ export class WorkoutPlansService {
       where: {
         cus_id: customer.id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         startTime: { gte: startOfDay, lte: endOfDay },
       },
       select: {
@@ -4115,7 +4170,9 @@ export class WorkoutPlansService {
       });
     }
     if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
+      throw new NotFoundException(
+        'Trainer information not found in the system.',
+      );
     }
 
     const session = await this.prisma.workoutSession.findUnique({
@@ -4146,7 +4203,9 @@ export class WorkoutPlansService {
     }
 
     if (session.status !== session_status_enum.SCHEDULED) {
-      throw new BadRequestException('Only scheduled sessions can be rescheduled.');
+      throw new BadRequestException(
+        'Only scheduled sessions can be rescheduled.',
+      );
     }
 
     // BR-042: Mỗi buổi hẹn chỉ được đổi lịch tối đa không quá 2 lần
@@ -4173,8 +4232,15 @@ export class WorkoutPlansService {
 
     // Parse target date YYYY-MM-DD
     const parts = (targetDateStr || '').split('-').map(Number);
-    if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) {
-      throw new BadRequestException('Invalid date format (must be YYYY-MM-DD).');
+    if (
+      parts.length !== 3 ||
+      isNaN(parts[0]) ||
+      isNaN(parts[1]) ||
+      isNaN(parts[2])
+    ) {
+      throw new BadRequestException(
+        'Invalid date format (must be YYYY-MM-DD).',
+      );
     }
     const [y, m, d] = parts;
 
@@ -4188,10 +4254,7 @@ export class WorkoutPlansService {
       where: {
         trainerId: trainer.id,
         status: dayoff_status_enum.APPROVED,
-        OR: [
-          { off_date: startOfDay },
-          { dayOfWeek: jsDay },
-        ],
+        OR: [{ off_date: startOfDay }, { dayOfWeek: jsDay }],
       },
     });
     const isTrainerDayOff = Boolean(trainerDayOff);
@@ -4207,13 +4270,14 @@ export class WorkoutPlansService {
     }
 
     // 3. Lấy lịch rảnh đã đăng ký của học viên (customer_availabilities)
-    const customerAvailabilities = await this.prisma.customerAvailability.findMany({
-      where: {
-        customerId: session.cus_id,
-        dayOfWeek: omniDay,
-        is_active: true,
-      },
-    });
+    const customerAvailabilities =
+      await this.prisma.customerAvailability.findMany({
+        where: {
+          customerId: session.cus_id,
+          dayOfWeek: omniDay,
+          is_active: true,
+        },
+      });
     const hasRegisteredAvailability = customerAvailabilities.length > 0;
 
     // 4. Find trainer's existing sessions on that date
@@ -4221,7 +4285,9 @@ export class WorkoutPlansService {
       where: {
         trn_id: trainer.id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         startTime: { gte: startOfDay, lte: endOfDay },
       },
       select: {
@@ -4236,7 +4302,9 @@ export class WorkoutPlansService {
       where: {
         cus_id: session.cus_id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         startTime: { gte: startOfDay, lte: endOfDay },
       },
       select: {
@@ -4307,7 +4375,7 @@ export class WorkoutPlansService {
 
       return {
         slotNumber: slot.slotNumber,
-        name: "Slot " + slot.slotNumber,
+        name: 'Slot ' + slot.slotNumber,
         startTime: slot.startTime,
         endTime: slot.endTime,
         fullStartTimeISO: slotStartDateTime.toISOString(),
@@ -4322,7 +4390,7 @@ export class WorkoutPlansService {
       message: 'Retrieved available reschedule slots for trainer successfully.',
       data: {
         date: targetDateStr,
-        dayLabel: DAY_LABELS[omniDay] || ("Day " + omniDay),
+        dayLabel: DAY_LABELS[omniDay] || 'Day ' + omniDay,
         customerName: session.customers?.fullName || 'Học viên',
         hasRegisteredAvailability,
         isTrainerDayOff,
@@ -4348,7 +4416,9 @@ export class WorkoutPlansService {
     }
 
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     const session = await this.prisma.workoutSession.findUnique({
@@ -4507,8 +4577,21 @@ export class WorkoutPlansService {
 
     // Bắn thông báo realtime đến Huấn luyện viên (BR-059 / UC-25)
     try {
-      const currentFormatted = updatedSession.startTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-      const proposedFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const currentFormatted = updatedSession.startTime.toLocaleTimeString(
+        'vi-VN',
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+          day: '2-digit',
+          month: '2-digit',
+        },
+      );
+      const proposedFormatted = proposedStart.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      });
       await this.notificationsService.notifyRescheduleRequest(
         updatedSession.trn_id,
         customer.fullName,
@@ -4518,7 +4601,9 @@ export class WorkoutPlansService {
         true,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch reschedule notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch reschedule notification: ${e?.message}`,
+      );
     }
 
     return {
@@ -4535,7 +4620,6 @@ export class WorkoutPlansService {
       },
     };
   }
-
 
   /**
    * UC-26: Phản hồi đề xuất dời lịch của HLV dành cho khách hàng (Process Reschedule Request For Customer)
@@ -4555,7 +4639,9 @@ export class WorkoutPlansService {
       });
     }
     if (!customer) {
-      throw new NotFoundException('Member information not found in the system.');
+      throw new NotFoundException(
+        'Member information not found in the system.',
+      );
     }
 
     const session = await this.prisma.workoutSession.findUnique({
@@ -4586,11 +4672,15 @@ export class WorkoutPlansService {
     }
 
     if (session.status !== session_status_enum.SCHEDULED) {
-      throw new BadRequestException('Only scheduled sessions can be processed for reschedule.');
+      throw new BadRequestException(
+        'Only scheduled sessions can be processed for reschedule.',
+      );
     }
 
     if (!session.reschedule_time) {
-      throw new BadRequestException('No pending reschedule proposal found for this session.');
+      throw new BadRequestException(
+        'No pending reschedule proposal found for this session.',
+      );
     }
 
     if (dto.action === 'DECLINE') {
@@ -4619,12 +4709,15 @@ export class WorkoutPlansService {
           true,
         );
       } catch (e: any) {
-        this.logger.error(`Failed to dispatch decline notification: ${e?.message}`);
+        this.logger.error(
+          `Failed to dispatch decline notification: ${e?.message}`,
+        );
       }
 
       return {
         statusCode: 200,
-        message: 'Reschedule proposal declined. Original workout schedule has been preserved.',
+        message:
+          'Reschedule proposal declined. Original workout schedule has been preserved.',
         data: {
           sessionId: updatedSession.sess_id,
           status: updatedSession.status,
@@ -4640,19 +4733,28 @@ export class WorkoutPlansService {
 
     // Khi action === 'ACCEPT':
     const proposedStart = new Date(session.reschedule_time);
-    if (isNaN(proposedStart.getTime()) || proposedStart.getTime() <= Date.now()) {
-      throw new BadRequestException('The proposed reschedule time is invalid or has already passed.');
+    if (
+      isNaN(proposedStart.getTime()) ||
+      proposedStart.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException(
+        'The proposed reschedule time is invalid or has already passed.',
+      );
     }
 
     const durationMs = session.endTime.getTime() - session.startTime.getTime();
-    const proposedEnd = new Date(proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000));
+    const proposedEnd = new Date(
+      proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000),
+    );
 
     // 1. Kiểm tra hạn gói tập
     if (session.customer_packages?.end_date) {
       const packageEndDate = new Date(session.customer_packages.end_date);
       packageEndDate.setHours(23, 59, 59, 999);
       if (proposedStart > packageEndDate) {
-        throw new BadRequestException('The proposed session time exceeds your PT package expiration date.');
+        throw new BadRequestException(
+          'The proposed session time exceeds your PT package expiration date.',
+        );
       }
     }
 
@@ -4665,10 +4767,7 @@ export class WorkoutPlansService {
       where: {
         trainerId: session.trn_id,
         status: dayoff_status_enum.APPROVED,
-        OR: [
-          { off_date: proposedDateOnly },
-          { dayOfWeek: proposedDayOfWeek },
-        ],
+        OR: [{ off_date: proposedDateOnly }, { dayOfWeek: proposedDayOfWeek }],
       },
     });
 
@@ -4683,7 +4782,9 @@ export class WorkoutPlansService {
       where: {
         trn_id: session.trn_id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         AND: [
           { startTime: { lt: proposedEnd } },
           { endTime: { gt: proposedStart } },
@@ -4702,7 +4803,9 @@ export class WorkoutPlansService {
       where: {
         cus_id: session.cus_id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         AND: [
           { startTime: { lt: proposedEnd } },
           { endTime: { gt: proposedStart } },
@@ -4744,7 +4847,12 @@ export class WorkoutPlansService {
 
     // Bắn thông báo realtime đến HLV (BR-059 / UC-26)
     try {
-      const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      });
       await this.notificationsService.notifyRescheduleResult(
         session.trn_id,
         customer.fullName,
@@ -4753,12 +4861,15 @@ export class WorkoutPlansService {
         true,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch accept notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch accept notification: ${e?.message}`,
+      );
     }
 
     return {
       statusCode: 200,
-      message: 'Reschedule proposal accepted successfully. Workout schedule has been updated.',
+      message:
+        'Reschedule proposal accepted successfully. Workout schedule has been updated.',
       data: {
         sessionId: updatedSession.sess_id,
         status: updatedSession.status,
@@ -4772,7 +4883,7 @@ export class WorkoutPlansService {
     };
   }
 
-    /**
+  /**
    * UC-40.5: Request Reschedule For Trainer
    * Role: Trainer (BR-108, BR-042)
    * Trainer initiates a reschedule proposal for an upcoming session.
@@ -4794,7 +4905,9 @@ export class WorkoutPlansService {
     }
 
     if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
+      throw new NotFoundException(
+        'Trainer information not found in the system.',
+      );
     }
 
     const session = await this.prisma.workoutSession.findUnique({
@@ -4905,10 +5018,7 @@ export class WorkoutPlansService {
       where: {
         trainerId: trainer.id,
         status: dayoff_status_enum.APPROVED,
-        OR: [
-          { off_date: proposedDateOnly },
-          { dayOfWeek: proposedDayOfWeek },
-        ],
+        OR: [{ off_date: proposedDateOnly }, { dayOfWeek: proposedDayOfWeek }],
       },
     });
 
@@ -4961,7 +5071,13 @@ export class WorkoutPlansService {
 
       if (!isSlotFree) {
         throw new BadRequestException(
-          "Proposed time [" + finalStartTime + " - " + finalEndTime + "] is not in member's available schedule on " + (DAY_LABELS[omniDay] || ("Day " + omniDay)) + ". Please choose a slot matching member's availability.",
+          'Proposed time [' +
+            finalStartTime +
+            ' - ' +
+            finalEndTime +
+            "] is not in member's available schedule on " +
+            (DAY_LABELS[omniDay] || 'Day ' + omniDay) +
+            ". Please choose a slot matching member's availability.",
         );
       }
     }
@@ -5010,8 +5126,21 @@ export class WorkoutPlansService {
 
     // Bắn thông báo realtime đến Học viên (BR-059 / UC-40.5)
     try {
-      const currentFormatted = updatedSession.startTime.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-      const proposedFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const currentFormatted = updatedSession.startTime.toLocaleTimeString(
+        'vi-VN',
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+          day: '2-digit',
+          month: '2-digit',
+        },
+      );
+      const proposedFormatted = proposedStart.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      });
       await this.notificationsService.notifyRescheduleRequest(
         updatedSession.cus_id,
         trainer.fullName,
@@ -5021,7 +5150,9 @@ export class WorkoutPlansService {
         false,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch trainer reschedule notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch trainer reschedule notification: ${e?.message}`,
+      );
     }
 
     return {
@@ -5056,7 +5187,9 @@ export class WorkoutPlansService {
     }
 
     if (!trainer) {
-      throw new NotFoundException('Trainer information not found in the system.');
+      throw new NotFoundException(
+        'Trainer information not found in the system.',
+      );
     }
 
     const sessions = await this.prisma.workoutSession.findMany({
@@ -5177,11 +5310,15 @@ export class WorkoutPlansService {
     }
 
     if (session.status !== session_status_enum.SCHEDULED) {
-      throw new BadRequestException('Only scheduled sessions can be processed for reschedule.');
+      throw new BadRequestException(
+        'Only scheduled sessions can be processed for reschedule.',
+      );
     }
 
     if (!session.reschedule_time) {
-      throw new BadRequestException('No pending reschedule request found for this session.');
+      throw new BadRequestException(
+        'No pending reschedule request found for this session.',
+      );
     }
 
     const trainerName = session.trainers?.fullName || 'Huấn luyện viên';
@@ -5206,7 +5343,8 @@ export class WorkoutPlansService {
           cus_id: session.cus_id,
           trn_id: session.trn_id,
           sender_type: sender_type_enum.TRAINER,
-          content: `Huấn luyện viên ${trainerName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
+          content:
+            `Huấn luyện viên ${trainerName} đã từ chối yêu cầu dời lịch của bạn. Ca tập được giữ nguyên thời gian cũ.${dto.declineReason ? ` Lý do: ${dto.declineReason}` : ''}`.trim(),
           isRead: false,
         },
       });
@@ -5221,7 +5359,9 @@ export class WorkoutPlansService {
           false,
         );
       } catch (e: any) {
-        this.logger.error(`Failed to dispatch trainer decline notification: ${e?.message}`);
+        this.logger.error(
+          `Failed to dispatch trainer decline notification: ${e?.message}`,
+        );
       }
 
       this.logger.log(
@@ -5230,7 +5370,8 @@ export class WorkoutPlansService {
 
       return {
         statusCode: 200,
-        message: 'Reschedule request declined. Original workout schedule has been preserved.',
+        message:
+          'Reschedule request declined. Original workout schedule has been preserved.',
         data: {
           sessionId: updatedSession.sess_id,
           status: updatedSession.status,
@@ -5247,19 +5388,28 @@ export class WorkoutPlansService {
 
     // Trường hợp HLV CHẤP THUẬN yêu cầu dời lịch (ACCEPT)
     const proposedStart = new Date(session.reschedule_time);
-    if (isNaN(proposedStart.getTime()) || proposedStart.getTime() <= Date.now()) {
-      throw new BadRequestException('The proposed reschedule time is invalid or has already passed.');
+    if (
+      isNaN(proposedStart.getTime()) ||
+      proposedStart.getTime() <= Date.now()
+    ) {
+      throw new BadRequestException(
+        'The proposed reschedule time is invalid or has already passed.',
+      );
     }
 
     const durationMs = session.endTime.getTime() - session.startTime.getTime();
-    const proposedEnd = new Date(proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000));
+    const proposedEnd = new Date(
+      proposedStart.getTime() + (durationMs > 0 ? durationMs : 90 * 60 * 1000),
+    );
 
     // 1. Kiểm tra hạn gói tập của học viên
     if (session.customer_packages?.end_date) {
       const packageEndDate = new Date(session.customer_packages.end_date);
       packageEndDate.setHours(23, 59, 59, 999);
       if (proposedStart > packageEndDate) {
-        throw new BadRequestException('The proposed session time exceeds member PT package expiration date.');
+        throw new BadRequestException(
+          'The proposed session time exceeds member PT package expiration date.',
+        );
       }
     }
 
@@ -5272,10 +5422,7 @@ export class WorkoutPlansService {
       where: {
         trainerId: session.trn_id,
         status: dayoff_status_enum.APPROVED,
-        OR: [
-          { off_date: proposedDateOnly },
-          { dayOfWeek: proposedDayOfWeek },
-        ],
+        OR: [{ off_date: proposedDateOnly }, { dayOfWeek: proposedDayOfWeek }],
       },
     });
 
@@ -5290,7 +5437,9 @@ export class WorkoutPlansService {
       where: {
         trn_id: session.trn_id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         AND: [
           { startTime: { lt: proposedEnd } },
           { endTime: { gt: proposedStart } },
@@ -5309,7 +5458,9 @@ export class WorkoutPlansService {
       where: {
         cus_id: session.cus_id,
         sess_id: { not: sessionId },
-        status: { in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED] },
+        status: {
+          in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+        },
         AND: [
           { startTime: { lt: proposedEnd } },
           { endTime: { gt: proposedStart } },
@@ -5359,7 +5510,12 @@ export class WorkoutPlansService {
 
     // Bắn thông báo realtime đến Học viên (BR-059 / UC-40.4)
     try {
-      const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+      const newTimeFormatted = proposedStart.toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      });
       await this.notificationsService.notifyRescheduleResult(
         session.cus_id,
         trainerName,
@@ -5368,7 +5524,9 @@ export class WorkoutPlansService {
         false,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch trainer accept notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch trainer accept notification: ${e?.message}`,
+      );
     }
 
     this.logger.log(
@@ -5377,7 +5535,8 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: 'Reschedule request accepted successfully. Workout schedule has been updated.',
+      message:
+        'Reschedule request accepted successfully. Workout schedule has been updated.',
       data: {
         sessionId: updatedSession.sess_id,
         status: updatedSession.status,
@@ -5437,10 +5596,7 @@ export class WorkoutPlansService {
           include: {
             exercises: true,
           },
-          orderBy: [
-            { day_of_week: 'asc' },
-            { pld_id: 'asc' },
-          ],
+          orderBy: [{ day_of_week: 'asc' }, { pld_id: 'asc' }],
         },
       },
     });
@@ -5522,10 +5678,7 @@ export class WorkoutPlansService {
                   include: {
                     exercises: true,
                   },
-                  orderBy: [
-                    { day_of_week: 'asc' },
-                    { pld_id: 'asc' },
-                  ],
+                  orderBy: [{ day_of_week: 'asc' }, { pld_id: 'asc' }],
                 },
               },
             },
@@ -5537,7 +5690,8 @@ export class WorkoutPlansService {
       if (adhocSessions.length === 0) {
         return {
           statusCode: 200,
-          message: 'You do not have an active personalized training roadmap yet.',
+          message:
+            'You do not have an active personalized training roadmap yet.',
           data: null,
         };
       }
@@ -5673,14 +5827,11 @@ export class WorkoutPlansService {
         !Array.isArray(setDetails) ||
         setDetails.length === 0
       ) {
-        setDetails = Array.from(
-          { length: d.target_sets || 1 },
-          (_, sIdx) => ({
-            set: sIdx + 1,
-            reps: d.target_reps || '10-12',
-            weight: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
-          }),
-        );
+        setDetails = Array.from({ length: d.target_sets || 1 }, (_, sIdx) => ({
+          set: sIdx + 1,
+          reps: d.target_reps || '10-12',
+          weight: d.target_weight_kg ? Number(d.target_weight_kg) : 0,
+        }));
       }
 
       const exerciseDto: RoadmapExerciseDto = {
@@ -5887,10 +6038,10 @@ export class WorkoutPlansService {
           include: {
             exercises: true,
           },
-          orderBy: [{ day_of_week: "asc" }],
+          orderBy: [{ day_of_week: 'asc' }],
         },
       },
-      orderBy: [{ version: "asc" }, { id: "asc" }],
+      orderBy: [{ version: 'asc' }, { id: 'asc' }],
     });
 
     // 4. Map sang DTO với số hiệu version mạch lạc và sắp xếp giảm dần (mới nhất lên đầu)
@@ -5923,7 +6074,7 @@ export class WorkoutPlansService {
               { length: d.target_sets || 1 },
               (_, sIdx) => ({
                 set: sIdx + 1,
-                reps: d.target_reps || "10-12",
+                reps: d.target_reps || '10-12',
                 weight: d.target_weight_kg ? Number(d.target_weight_kg) : null,
               }),
             );
@@ -5986,7 +6137,7 @@ export class WorkoutPlansService {
 
     return {
       statusCode: 200,
-      message: "Plan version history retrieved successfully.",
+      message: 'Plan version history retrieved successfully.',
       data: versionItems,
     };
   }
@@ -6078,9 +6229,13 @@ export class WorkoutPlansService {
 
     const now = new Date();
     // BR-112: Tính thời hạn nhận xét kể từ khi ca tập kết thúc
-    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const hoursSinceEnd =
+      (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
     const isLocked = hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS;
-    const remainingEditHours = Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10);
+    const remainingEditHours = Math.max(
+      0,
+      Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10,
+    );
 
     // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
@@ -6088,7 +6243,11 @@ export class WorkoutPlansService {
     if (rawFeedback) {
       try {
         const parsed = JSON.parse(rawFeedback);
-        if (parsed && typeof parsed === 'object' && (parsed.strengths || parsed.techniqueScore)) {
+        if (
+          parsed &&
+          typeof parsed === 'object' &&
+          (parsed.strengths || parsed.techniqueScore)
+        ) {
           parsedFeedback = {
             techniqueScore: parsed.techniqueScore ?? 8,
             focusScore: parsed.focusScore ?? 8,
@@ -6100,7 +6259,8 @@ export class WorkoutPlansService {
             nextSessionAdjustments: Array.isArray(parsed.nextSessionAdjustments)
               ? parsed.nextSessionAdjustments
               : [],
-            submittedAt: parsed.submittedAt || session.completed_at?.toISOString() || null,
+            submittedAt:
+              parsed.submittedAt || session.completed_at?.toISOString() || null,
           };
         }
       } catch {
@@ -6230,7 +6390,8 @@ export class WorkoutPlansService {
     const now = new Date();
 
     // BR-112: Kiểm tra thời hạn kể từ khi ca tập kết thúc
-    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const hoursSinceEnd =
+      (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
     if (hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS) {
       throw new BadRequestException(
         `The evaluation window for this workout session has expired (maximum ${TRAINER_FEEDBACK_MAX_HOURS} hours after the scheduled end time).`,
@@ -6304,24 +6465,33 @@ export class WorkoutPlansService {
 
     // Bắn thông báo và Web Push đến Học viên khi HLV gửi nhận xét buổi tập (UC-47.3)
     try {
-      const sessTimeFormatted = updatedSession.startTime.toLocaleTimeString("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        day: "2-digit",
-        month: "2-digit",
-      });
+      const sessTimeFormatted = updatedSession.startTime.toLocaleTimeString(
+        'vi-VN',
+        {
+          hour: '2-digit',
+          minute: '2-digit',
+          day: '2-digit',
+          month: '2-digit',
+        },
+      );
       await this.notificationsService.notifyTrainerFeedbackSubmitted(
         session.cus_id,
-        updatedSession.trainers?.fullName || "Huấn luyện viên",
+        updatedSession.trainers?.fullName || 'Huấn luyện viên',
         sessTimeFormatted,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch trainer feedback notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch trainer feedback notification: ${e?.message}`,
+      );
     }
 
     // Invalidate plateau scan throttle and trigger background plateau detection for this customer (UC-61)
     this.plateauScanTimestampMap.delete(session.cus_id);
-    this.runPlateauDetectionForCustomer(session.cus_id, session.trn_id, true).catch((err) => {
+    this.runPlateauDetectionForCustomer(
+      session.cus_id,
+      session.trn_id,
+      true,
+    ).catch((err) => {
       this.logger.warn(
         `[UC-61 Plateau Detection] Background run failed on trainer feedback: ${err.message}`,
       );
@@ -6348,7 +6518,10 @@ export class WorkoutPlansService {
       packageName: updatedSession.customer_packages?.packages?.name || null,
       feedback: feedbackData,
       canEdit: true,
-      remainingEditHours: Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10),
+      remainingEditHours: Math.max(
+        0,
+        Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10,
+      ),
       isLocked: false,
     };
   }
@@ -6366,10 +6539,7 @@ export class WorkoutPlansService {
     const session = await this.prisma.workoutSession.findFirst({
       where: {
         sess_id: sessionId,
-        OR: [
-          { cus_id: userId },
-          { customers: { accounts: { id: userId } } },
-        ],
+        OR: [{ cus_id: userId }, { customers: { accounts: { id: userId } } }],
       },
     });
 
@@ -6568,7 +6738,6 @@ export class WorkoutPlansService {
     };
   }
 
-
   /**
    * Helper to calculate active elapsed seconds excluding pause durations
    */
@@ -6592,7 +6761,9 @@ export class WorkoutPlansService {
   /**
    * Helper to extract and format exercises from workout plan details
    */
-  private extractExercisesFromSession(session: any): LiveSessionExerciseItemDto[] {
+  private extractExercisesFromSession(
+    session: any,
+  ): LiveSessionExerciseItemDto[] {
     const details = session.workout_plans?.workout_plan_details || [];
     if (!details.length) {
       return [];
@@ -6691,7 +6862,9 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             status: true,
             refund_requests: {
-              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
+              where: {
+                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+              },
               select: { refundCode: true },
             },
           },
@@ -6753,7 +6926,9 @@ export class WorkoutPlansService {
         select: { status: true },
       });
       if (!current || current.status !== session_status_enum.SCHEDULED) {
-        throw new BadRequestException('This session is no longer available to start.');
+        throw new BadRequestException(
+          'This session is no longer available to start.',
+        );
       }
     });
 
@@ -6790,7 +6965,8 @@ export class WorkoutPlansService {
         trainerId: trainer.id,
         trainerName: trainer.fullName,
         planId: session.plan_id || null,
-        planName: session.workout_plans?.plan_name || '1:1 Personal Training Session',
+        planName:
+          session.workout_plans?.plan_name || '1:1 Personal Training Session',
         startedAt,
         isPaused: false,
         pausedAt: null,
@@ -6829,7 +7005,8 @@ export class WorkoutPlansService {
       customerName: session.customers?.fullName || 'Member',
       customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
       planId: session.plan_id || null,
-      planName: session.workout_plans?.plan_name || '1:1 Personal Training Session',
+      planName:
+        session.workout_plans?.plan_name || '1:1 Personal Training Session',
       startedAt: liveData.startedAt,
       isPaused: liveData.isPaused,
       isRunning: !liveData.isPaused,
@@ -6905,7 +7082,7 @@ export class WorkoutPlansService {
     const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${session.sess_id}`;
     const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${trainer.id}`;
 
-    let liveData = await this.redisService.get<any>(instanceKey);
+    const liveData = await this.redisService.get<any>(instanceKey);
     if (!liveData) {
       throw new BadRequestException(
         'Workout session has not started yet or the live tracking session has ended.',
@@ -6940,11 +7117,7 @@ export class WorkoutPlansService {
       liveData,
       LIVE_SESSION_TTL_SECONDS,
     );
-    await this.redisService.set(
-      trainerKey,
-      liveData,
-      LIVE_SESSION_TTL_SECONDS,
-    );
+    await this.redisService.set(trainerKey, liveData, LIVE_SESSION_TTL_SECONDS);
 
     const elapsedSeconds = this.calculateElapsedSeconds(
       liveData.startedAt,
@@ -6965,7 +7138,8 @@ export class WorkoutPlansService {
       customerName: session.customers?.fullName || 'Member',
       customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
       planId: session.plan_id || null,
-      planName: session.workout_plans?.plan_name || '1:1 Personal Training Session',
+      planName:
+        session.workout_plans?.plan_name || '1:1 Personal Training Session',
       startedAt: liveData.startedAt,
       isPaused: liveData.isPaused,
       isRunning: !liveData.isPaused,
@@ -7067,7 +7241,8 @@ export class WorkoutPlansService {
         customerName: session.customers?.fullName || 'Member',
         customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
         planId: session.plan_id || null,
-        planName: session.workout_plans?.plan_name || '1:1 Personal Training Session',
+        planName:
+          session.workout_plans?.plan_name || '1:1 Personal Training Session',
         startedAt: null,
         isPaused: false,
         isRunning: false,
@@ -7089,13 +7264,16 @@ export class WorkoutPlansService {
       status: session.status,
       trainerId: session.trn_id,
       trainerName:
-        liveData.trainerName || session.trainers?.fullName || 'Personal Trainer',
+        liveData.trainerName ||
+        session.trainers?.fullName ||
+        'Personal Trainer',
       customerId: session.cus_id,
       customerName:
         liveData.customerName || session.customers?.fullName || 'Member',
       customerAvatarUrl: session.customers?.accounts?.avatarUrl || null,
       planId: session.plan_id || null,
-      planName: session.workout_plans?.plan_name || '1:1 Personal Training Session',
+      planName:
+        session.workout_plans?.plan_name || '1:1 Personal Training Session',
       startedAt: liveData.startedAt,
       isPaused: liveData.isPaused,
       isRunning: !liveData.isPaused,
@@ -7515,7 +7693,9 @@ export class WorkoutPlansService {
         weightKg: Number(first.weightKg),
         heightCm: first.heightCm ? Number(first.heightCm) : null,
         bmi: first.bmi ? Number(first.bmi) : null,
-        bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+        bodyFatPercentage: first.body_fat_percentage
+          ? Number(first.body_fat_percentage)
+          : null,
         muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
       };
 
@@ -7524,15 +7704,28 @@ export class WorkoutPlansService {
         weightKg: Number(latest.weightKg),
         heightCm: latest.heightCm ? Number(latest.heightCm) : null,
         bmi: latest.bmi ? Number(latest.bmi) : null,
-        bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+        bodyFatPercentage: latest.body_fat_percentage
+          ? Number(latest.body_fat_percentage)
+          : null,
         muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
       };
     }
 
     // 4. Tính toán độ chênh lệch chỉ số (Metric Comparison)
-    const calcDiff = (curr: number | null, base: number | null, unit: string, isInverseGood: boolean = false) => {
+    const calcDiff = (
+      curr: number | null,
+      base: number | null,
+      unit: string,
+      isInverseGood: boolean = false,
+    ) => {
       if (curr === null || base === null) {
-        return { baseline: base, current: curr, diff: null, unit, isPositiveChange: false };
+        return {
+          baseline: base,
+          current: curr,
+          diff: null,
+          unit,
+          isPositiveChange: false,
+        };
       }
       const rawDiff = Math.round((curr - base) * 10) / 10;
       const isPositiveChange = isInverseGood ? rawDiff <= 0 : rawDiff >= 0;
@@ -7599,7 +7792,10 @@ export class WorkoutPlansService {
 
     const attendanceRate =
       totalScheduledSessions > 0
-        ? Math.min(100, Math.round((completedSessions / totalScheduledSessions) * 100))
+        ? Math.min(
+            100,
+            Math.round((completedSessions / totalScheduledSessions) * 100),
+          )
         : 100;
 
     let cumulativeVolumeKg = 0;
@@ -7616,7 +7812,8 @@ export class WorkoutPlansService {
     else if (attendanceRate < 50) suggestedScore -= 20;
 
     if (bodyFatDiff.diff !== null && bodyFatDiff.diff < 0) suggestedScore += 5;
-    if (muscleMassDiff.diff !== null && muscleMassDiff.diff > 0) suggestedScore += 5;
+    if (muscleMassDiff.diff !== null && muscleMassDiff.diff > 0)
+      suggestedScore += 5;
 
     suggestedScore = Math.max(50, Math.min(100, suggestedScore));
 
@@ -7642,25 +7839,29 @@ export class WorkoutPlansService {
       {
         badgeId: 'badge-first-milestone',
         badgeName: 'First Milestone Crushed',
-        description: 'Hoàn thành xuất sắc cột mốc giai đoạn đầu tiên của lộ trình huấn luyện.',
+        description:
+          'Hoàn thành xuất sắc cột mốc giai đoạn đầu tiên của lộ trình huấn luyện.',
         iconUrl: '/badges/milestone-1.png',
       },
       {
         badgeId: 'badge-overload-master',
         badgeName: 'Overload Master',
-        description: 'Đạt tiến độ tăng tải tạ lũy tiến khoa học và kiểm soát kỹ thuật hoàn hảo.',
+        description:
+          'Đạt tiến độ tăng tải tạ lũy tiến khoa học và kiểm soát kỹ thuật hoàn hảo.',
         iconUrl: '/badges/overload-master.png',
       },
       {
         badgeId: 'badge-tenacity',
         badgeName: 'Tenacity & Discipline',
-        description: 'Duy trì tỷ lệ chuyên cần và tuân thủ giáo án tập luyện trên 85%.',
+        description:
+          'Duy trì tỷ lệ chuyên cần và tuân thủ giáo án tập luyện trên 85%.',
         iconUrl: '/badges/tenacity.png',
       },
       {
         badgeId: 'badge-body-recomp',
         badgeName: 'Body Recomposition Pro',
-        description: 'Chỉ số InBody chuyển biến tích cực: Tăng cơ và giảm mỡ vượt kỳ vọng.',
+        description:
+          'Chỉ số InBody chuyển biến tích cực: Tăng cơ và giảm mỡ vượt kỳ vọng.',
         iconUrl: '/badges/body-recomp.png',
       },
     ];
@@ -7765,7 +7966,9 @@ export class WorkoutPlansService {
         weightKg: Number(first.weightKg),
         heightCm: first.heightCm ? Number(first.heightCm) : null,
         bmi: first.bmi ? Number(first.bmi) : null,
-        bodyFatPercentage: first.body_fat_percentage ? Number(first.body_fat_percentage) : null,
+        bodyFatPercentage: first.body_fat_percentage
+          ? Number(first.body_fat_percentage)
+          : null,
         muscleMassKg: first.muscleMassKg ? Number(first.muscleMassKg) : null,
       };
 
@@ -7774,7 +7977,9 @@ export class WorkoutPlansService {
         weightKg: Number(latest.weightKg),
         heightCm: latest.heightCm ? Number(latest.heightCm) : null,
         bmi: latest.bmi ? Number(latest.bmi) : null,
-        bodyFatPercentage: latest.body_fat_percentage ? Number(latest.body_fat_percentage) : null,
+        bodyFatPercentage: latest.body_fat_percentage
+          ? Number(latest.body_fat_percentage)
+          : null,
         muscleMassKg: latest.muscleMassKg ? Number(latest.muscleMassKg) : null,
       };
     }
@@ -7815,11 +8020,13 @@ export class WorkoutPlansService {
       });
       await this.notificationsService.notifyMilestoneReviewCompleted(
         customer.id,
-        trainerRecordObj?.fullName || "Huấn luyện viên",
+        trainerRecordObj?.fullName || 'Huấn luyện viên',
         createdReview.milestoneTitle,
       );
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch plan milestone review notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch plan milestone review notification: ${e?.message}`,
+      );
     }
 
     return {
@@ -7857,7 +8064,9 @@ export class WorkoutPlansService {
   ): Promise<PlateauAlertsResponseDto> {
     const plateauModel = (this.prisma as any).plateauAlert;
     if (!plateauModel) {
-      this.logger.warn('[UC-61 Plateau Detection] plateauAlert delegate is not available on PrismaClient.');
+      this.logger.warn(
+        '[UC-61 Plateau Detection] plateauAlert delegate is not available on PrismaClient.',
+      );
       return {
         activeCount: 0,
         resolvedCount: 0,
@@ -8094,7 +8303,8 @@ export class WorkoutPlansService {
     // 3. Cập nhật trạng thái
     const now = new Date();
     let newStatus = 'ACTIVE';
-    if (dto.action === PlateauActionType.ACKNOWLEDGE) newStatus = 'ACKNOWLEDGED';
+    if (dto.action === PlateauActionType.ACKNOWLEDGE)
+      newStatus = 'ACKNOWLEDGED';
     if (dto.action === PlateauActionType.RESOLVE) newStatus = 'RESOLVED';
     if (dto.action === PlateauActionType.DISMISS) newStatus = 'DISMISSED';
 
@@ -8102,9 +8312,12 @@ export class WorkoutPlansService {
       where: { id: alertId },
       data: {
         alertStatus: newStatus,
-        adjustmentNote: dto.adjustmentNote ? dto.adjustmentNote.trim() : alert.adjustmentNote,
+        adjustmentNote: dto.adjustmentNote
+          ? dto.adjustmentNote.trim()
+          : alert.adjustmentNote,
         resolvedAt:
-          dto.action === PlateauActionType.RESOLVE || dto.action === PlateauActionType.DISMISS
+          dto.action === PlateauActionType.RESOLVE ||
+          dto.action === PlateauActionType.DISMISS
             ? now
             : alert.resolvedAt,
       },
@@ -8179,7 +8392,8 @@ export class WorkoutPlansService {
     // 2. Tìm PT phụ trách gần nhất nếu chưa có
     let assignedTrainerId = trainerIdFallback || null;
     if (!assignedTrainerId && completedSessions.length > 0) {
-      assignedTrainerId = completedSessions[completedSessions.length - 1].trn_id;
+      assignedTrainerId =
+        completedSessions[completedSessions.length - 1].trn_id;
     }
 
     // 3. Gom log theo từng bài tập (exerciseId)
@@ -8216,7 +8430,11 @@ export class WorkoutPlansService {
       );
 
       // Cả 3 tuần đều phải có tập bài này
-      if (week1Logs.length === 0 || week2Logs.length === 0 || week3Logs.length === 0) {
+      if (
+        week1Logs.length === 0 ||
+        week2Logs.length === 0 ||
+        week3Logs.length === 0
+      ) {
         continue;
       }
 
@@ -8264,7 +8482,8 @@ export class WorkoutPlansService {
             } catch (_) {}
           }
         }
-        const avgRpe = rpeCount > 0 ? Number((rpeSum / rpeCount).toFixed(1)) : 8.0;
+        const avgRpe =
+          rpeCount > 0 ? Number((rpeSum / rpeCount).toFixed(1)) : 8.0;
 
         // Nếu điểm mệt mỏi >= 7.5 -> Kích hoạt Plateau Alert
         if (avgRpe >= 7.5) {
@@ -8272,7 +8491,9 @@ export class WorkoutPlansService {
           // Không tạo cảnh báo mới nếu đã có cảnh báo ACTIVE/ACKNOWLEDGED,
           // hoặc nếu HLV vừa mới xử lý (RESOLVED/DISMISSED) trong vòng 14 ngày (2 tuần).
           const fourteenDaysAgo = new Date(now - 14 * 24 * 60 * 60 * 1000);
-          const existingAlert = await (this.prisma as any).plateauAlert.findFirst({
+          const existingAlert = await (
+            this.prisma as any
+          ).plateauAlert.findFirst({
             where: {
               customerId,
               exerciseId,
@@ -8315,7 +8536,9 @@ export class WorkoutPlansService {
                 3,
               );
             } catch (pNotifErr: any) {
-              this.logger.warn(`Could not dispatch plateau notification: ${pNotifErr?.message}`);
+              this.logger.warn(
+                `Could not dispatch plateau notification: ${pNotifErr?.message}`,
+              );
             }
           }
         }
@@ -8360,7 +8583,9 @@ export class WorkoutPlansService {
       startDate: Date,
       filterFn: (d: Date) => boolean,
     ): PlateauWeeklyMetricDto => {
-      const weekLogs = logs.filter((l) => filterFn(l.workout_sessions.startTime));
+      const weekLogs = logs.filter((l) =>
+        filterFn(l.workout_sessions.startTime),
+      );
       const volumeKg = weekLogs.reduce(
         (sum, l) => sum + Number(l.actual_weight_kg) * l.actual_reps,
         0,
@@ -8368,7 +8593,9 @@ export class WorkoutPlansService {
       let max1rm = 0;
       let topSetDesc = 'None';
       for (const l of weekLogs) {
-        const est1rm = Math.round(Number(l.actual_weight_kg) * (1 + l.actual_reps / 30));
+        const est1rm = Math.round(
+          Number(l.actual_weight_kg) * (1 + l.actual_reps / 30),
+        );
         if (est1rm > max1rm) {
           max1rm = est1rm;
           topSetDesc = `${Number(l.actual_weight_kg)}kg x ${l.actual_reps} reps`;
@@ -8442,7 +8669,8 @@ export class WorkoutPlansService {
     const avgRpe = a.avgRpe ? Number(a.avgRpe) : 8.0;
 
     // Phân tích nguyên nhân chững tạ dựa trên điểm gắng sức RPE
-    let detectedCause: 'OVERTRAINING' | 'ADAPTIVE_RESISTANCE' | 'UNDER_STIMULATION' =
+    let detectedCause:
+      'OVERTRAINING' | 'ADAPTIVE_RESISTANCE' | 'UNDER_STIMULATION' =
       'OVERTRAINING';
     let systemRecommendation =
       'Deload Week: Reduce weight by 40-50% next week to allow central nervous system and muscular recovery.';
@@ -8472,7 +8700,9 @@ export class WorkoutPlansService {
       exerciseId: a.exerciseId,
       exerciseName: a.exercise?.name || 'Bài tập thể lực',
       muscleGroup: a.exercise?.muscle_group || 'Toàn thân',
-      triggeredAt: a.triggeredAt ? a.triggeredAt.toISOString() : new Date().toISOString(),
+      triggeredAt: a.triggeredAt
+        ? a.triggeredAt.toISOString()
+        : new Date().toISOString(),
       consecutiveWeeks: a.consecutiveWeeks || 3,
       avgRpe,
       customerFatigueLevel: null,
@@ -8488,4 +8718,3 @@ export class WorkoutPlansService {
     };
   }
 }
-

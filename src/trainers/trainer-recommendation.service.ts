@@ -118,7 +118,7 @@ export class TrainerRecommendationService {
       );
     }
 
-    // 1.3 Xác định ngày bắt đầu tính toán (mặc định là ngày mai nếu không chọn)
+    // 1.3 Xác định thời điểm hiện tại để lọc lịch và gói tập
     const now = new Date();
     const today = new Date(
       now.getFullYear(),
@@ -129,20 +129,6 @@ export class TrainerRecommendationService {
       0,
       0,
     );
-
-    let startObj: Date;
-    if (dto.startDate) {
-      const [sy, smm, sd] = dto.startDate.split('-').map(Number);
-      startObj = new Date(sy, smm - 1, sd, 0, 0, 0, 0);
-      if (startObj < today) {
-        throw new BadRequestException(
-          'Planned workout start date cannot be in the past.',
-        );
-      }
-    } else {
-      // Mặc định bắt đầu từ ngày mai
-      startObj = new Date(today.getTime() + 24 * 60 * 60 * 1000);
-    }
 
     // ==========================================
     // 2. TRUY VẤN TOÀN BỘ HUẤN LUYỆN VIÊN ĐANG HOẠT ĐỘNG
@@ -402,8 +388,12 @@ export class TrainerRecommendationService {
       // B. Rating Score (25%): Bayesian Average Rating
       const reviewCount = trainer.reviews.length;
       const rawRating = Number(trainer.ratingAvg) || 5.0;
-      const bayesianRating = (reviewCount * rawRating + 5 * 4.5) / (reviewCount + 5);
-      const ratingScore = Math.min(100, Math.round(bayesianRating * 20 * 10) / 10);
+      const bayesianRating =
+        (reviewCount * rawRating + 5 * 4.5) / (reviewCount + 5);
+      const ratingScore = Math.min(
+        100,
+        Math.round(bayesianRating * 20 * 10) / 10,
+      );
 
       // C. Price Score (15%): Mức tiết kiệm so với ngân sách trần
       const priceScore =
@@ -433,7 +423,7 @@ export class TrainerRecommendationService {
         avatarUrl: trainer.accounts?.avatarUrl || null,
         trainerTier: trainer.trainerTier,
         specialization: trainer.specialization,
-        matchedGoals: matchedGoals as FitnessGoalEnum[],
+        matchedGoals: matchedGoals,
         rating: Math.round(rawRating * 10) / 10,
         reviewCount,
         activeClients: activeClientsCount,

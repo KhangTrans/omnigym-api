@@ -1,18 +1,22 @@
-# 3.46.3 Function: Reply My Reviews
+# 3.46.3 Function: Reply My Reviews (UC-46.3)
 
 ## 3.46.3.1 Function Description
-Interface: Web Trainer Portal - Reply Review Modal (/trainer/reviews) (UC-46.3)
+- **Interface:** Web Trainer Portal - Reply Review Modal (`/trainer/reviews`) (UC-46.3)
+
+---
 
 ## 3.46.3.2 Screen Layout
 
-Figure 3.46.3.1: Trainer Reply To Client Review Modal
+*[Insert UI screenshot here]*  
+*Figure 3.46.3.1: Trainer Reply To Client Review Modal*
 
-Header & Client Context: Modal title 'Reply to Client Review' with member profile summary (avatar, full name, member code badge, star rating, and package name).
-Client Feedback Quote: Italicized quote block presenting the member's written feedback.
-Response Composition Form: Multi-line textarea with placeholder 'Write a courteous response, thank the client, and address any feedback...', minimum 5 characters constraint, and live character counter (X / 1000 characters).
-Action Buttons: Secondary 'Cancel' button to discard and primary 'Send Response' button (emerald styling) to submit reply.
-Loading State: Displays spinner and disabled button state ('Sending...') during API submission.
-Empty / Error State: Displays inline error alert if reply content is under 5 characters, contains profanity, or if review has already been replied to.
+- **Header & Client Context:** Modal title 'Reply to Client Review' with member profile summary (avatar, full name, member code badge, star rating, feedback quote, and enrolled package badge) and close button ('X').
+- **Response Composition Form:** Textarea under the label 'Your Response' with a minimum 5 characters constraint note and live character counter (X / 1000 characters).
+- **Action Buttons:** Secondary 'Cancel' button to discard and primary 'Send Response' button (emerald background) to submit the reply.
+- **Loading State:** Displays disabled button state with 'Sending...' during API submission.
+- **Empty / Error State:** Displays inline error alert or toast notification if reply content is under 5 characters or if the review already has a reply.
+
+---
 
 ## 3.46.3.3 Function Details
 
@@ -29,7 +33,7 @@ Empty / Error State: Displays inline error alert if reply content is under 5 cha
 | Data Name | Description |
 | :--- | :--- |
 | statusCode | HTTP response status code (200 OK). |
-| message | Human-readable confirmation message. |
+| message | Human-readable confirmation message ("Phản hồi đánh giá của học viên thành công."). |
 | id | Unique UUID of the updated review record. |
 | replyComment | Saved official trainer response text. |
 | hasReply | Boolean flag confirming review has a reply (true). |
