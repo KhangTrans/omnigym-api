@@ -1,5 +1,5 @@
-@startuml uc_22_sequence
-title UC-22: View Check-in History (Customer)
+@startuml uc_20_1_sequence
+title UC-20.1: View Check-in History (Customer)
 
 actor "Customer" as User
 participant "CheckInHistoryPage" as Boundary

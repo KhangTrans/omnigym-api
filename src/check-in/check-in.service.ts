@@ -578,7 +578,7 @@ export class CheckInService {
   }
 
   /**
-   * Lấy lịch sử các lần check-in của hội viên (UC-22: View Check-in History)
+   * Lấy lịch sử các lần check-in của hội viên (UC-20.1: View Check-in History)
    * Hệ thống kết xuất danh sách chi tiết gồm: ngày giờ vào/ra, cổng check-in, trạng thái và thống kê tổng hợp.
    */
   async getCustomerHistory(

@@ -555,7 +555,7 @@ export class GymInfoService {
 
     return {
       statusCode: 200,
-      message: 'Gửi phản hồi đánh giá phòng gym thành công.',
+      message: 'Gym review response submitted successfully.',
       data: {
         id: updatedReview.grev_id,
         replyComment: updatedReview.reply_comment,

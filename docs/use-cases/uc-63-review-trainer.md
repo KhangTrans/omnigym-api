@@ -33,7 +33,7 @@ Exceptions:
 - EX-01. Ineligible Customer:
 Customer has not completed any session with the trainer or does not have an active package. System displays an eligibility error message and hides or disables the review button.
 - EX-02. Duplicate Review Exists:
-Customer has already submitted a review for this trainer. System displays an informative prompt directing the Customer to use the edit review feature (UC-65).
+Customer has already submitted a review for this trainer. System displays an informative prompt directing the Customer to use the edit review feature (UC-22).
 - EX-03. Profanity Detected:
 The comment content contains offensive or vulgar words. System rejects the submission with a content policy violation error.
 - EX-04. Invalid Star Rating:

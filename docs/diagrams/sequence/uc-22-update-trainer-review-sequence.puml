@@ -1,19 +1,19 @@
-@startuml uc_64_sequence
-title UC-64: Update Gym Review
+@startuml uc_22_update_trainer_review_sequence
+title UC-22: Update Trainer Review
 
 skinparam SequenceGroupFontColor #000000
 skinparam SequenceGroupHeaderFontColor #000000
 skinparam SequenceGroupBorderColor #000000
 
 actor "Customer" as User
-participant "ReviewModal" as Boundary
-participant "GymInfoController" as Controller
-participant "UpdateGymReviewDto" as DTO
-participant "GymInfoService" as Service
-participant ":GymInfoRepository" as Repo
+participant "TrainerReviewModal" as Boundary
+participant "TrainersController" as Controller
+participant "UpdateTrainerReviewDto" as DTO
+participant "TrainersService" as Service
+participant ":TrainersRepository" as Repo
 database "Database" as DB
 
-User -> Boundary : 1. Click "Save Changes"\n(UpdateGymReviewDto)
+User -> Boundary : 1. Click "Save Changes"\n(UpdateTrainerReviewDto)
 activate User
 activate Boundary
 
@@ -25,10 +25,10 @@ opt Client Validation Failed
     Boundary --> User : 2.1. Show validation error message
 end
 
-Boundary -> Controller : 3. PUT /api/gym-info/reviews/:id\n(UpdateGymReviewDto)
+Boundary -> Controller : 3. PUT /api/trainers/:id/reviews/:reviewId\n(UpdateTrainerReviewDto)
 activate Controller
 
-Controller -> DTO : 4. new UpdateGymReviewDto(data)
+Controller -> DTO : 4. new UpdateTrainerReviewDto(data)
 activate DTO
 
 DTO -> DTO : 5. validate()
@@ -44,10 +44,10 @@ end
 DTO --> Controller : 6. Return Validated DTO
 deactivate DTO
 
-Controller -> Service : 7. updateGymReview(id, dto, customerId, ip)
+Controller -> Service : 7. updateTrainerReview(id, reviewId, dto, userId, ip)
 activate Service
 
-Service -> Repo : 8. findReviewAndPackage(id, customerId)
+Service -> Repo : 8. findReviewAndPackage(reviewId, trainerId, userId)
 activate Repo
 Repo -> DB : 9. Execute SELECT Query
 activate DB
@@ -61,7 +61,7 @@ activate Service
 deactivate Service
 
 alt Customer & Content Eligible (Happy Path)
-    Service -> Repo : 13.1. updateGymReview(id, dto, editCount)
+    Service -> Repo : 13.1. updateTrainerReview(reviewId, dto, editCount)
     activate Repo
     Repo -> DB : 13.1.1. Execute UPDATE Query
     activate DB
@@ -70,13 +70,22 @@ alt Customer & Content Eligible (Happy Path)
     Repo --> Service : 13.1.3. Return Updated Entity
     deactivate Repo
 
-    Service -> Service : 13.1.4. Log Audit Trail
+    Service -> Repo : 13.1.4. recalculate12MonthRatingAvg(trainerId)
+    activate Repo
+    Repo -> DB : 13.1.4.1. Execute SELECT & UPDATE Query
+    activate DB
+    DB --> Repo : 13.1.4.2. Return Result
+    deactivate DB
+    Repo --> Service : 13.1.4.3. Return New Average Rating
+    deactivate Repo
+
+    Service -> Service : 13.1.5. Log Audit Trail
     activate Service
     deactivate Service
 
-    Service --> Controller : 13.1.5. Return UpdateGymReviewResponseDto
-    Controller --> Boundary : 13.1.6. Return 200 OK
-    Boundary --> User : 13.1.7. Display Success Toast &\nRefresh Review Cards
+    Service --> Controller : 13.1.6. Return UpdateTrainerReviewResponseDto
+    Controller --> Boundary : 13.1.7. Return 200 OK
+    Boundary --> User : 13.1.8. Display Success Toast &\nRefresh Review Cards
 
 else Review Not Found / Ownership Denied
     Service --> Controller : 13.2. Throw NotFound / ForbiddenException

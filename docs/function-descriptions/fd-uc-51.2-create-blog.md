@@ -24,7 +24,7 @@
 The composition screen is designed using OmniGym's Emerald Green brand design system with a responsive two-column layout:
 
 - **Header Bar:**
-  - Back link: "Back to Blog Moderation & Reviews" directing to `/admin/blog-reviews`.
+  - Back link: "Back to Blog Moderation & Reviews" directing to `/admin/reviews`.
   - Screen Title: "Create New Blog Post" with BookOpen icon.
   - Subtitle: Brief guidance on composing fitness and nutrition articles.
   - Action Button "Save as Draft": Saves the article privately with status `DRAFT`.

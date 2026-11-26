@@ -7,12 +7,17 @@ Interface: Web Trainer Portal - Edit Response Modal (/trainer/reviews) (UC-46.4)
 
 Figure 3.46.4.1: Trainer Edit Response Modal Interface
 
-Header & Client Context: Modal title 'Edit Your Response' with pencil icon, subtitle, member avatar, full name, member code badge, and star rating.
-Member Feedback Summary: Visual preview of member's original feedback text and submitted date.
-Edit Response Textarea: Multi-line text field pre-populated with trainer's existing response text, character counter (X / 1000 characters), and professional guideline helper text.
-Action Buttons: Secondary 'Cancel' button to discard edits and primary 'Update Response' button (emerald background) to save revisions.
-Loading State: Displays spinner animation and disabled state on 'Update Response' button during submission.
-Empty / Error State: Displays inline error alert if response is under 5 characters, contains profanity, or if review is unreplied.
+Header: Modal title 'Edit Your Response' and a close button ('X').
+
+Customer Review Summary: Customer name and code, star rating and numeric score, original feedback text, and package name when available.
+
+Your Response: Multi-line text field pre-populated with the trainer's existing response, a 'Minimum 5 characters' hint, and a character counter (X / 1000 characters).
+
+Action Buttons: 'Cancel' closes the modal without saving; 'Update Response' submits the edited response. The update button is disabled when the trimmed response is shorter than 5 characters.
+
+Loading State: Action buttons are disabled during submission, and the update button displays 'Updating...'.
+
+Error State: A toast displays an error if submission fails, including when the backend rejects inappropriate language or a review without an existing response.
 
 ## 3.46.4.3 Function Details
 

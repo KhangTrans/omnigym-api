@@ -13,8 +13,8 @@ Comprehensive Profile Inspection Panels:
 - eKYC Citizen Identification: National citizen ID number alongside high-resolution preview frames for front and back ID card images.
 - Biography & Qualifications: Coaching philosophy narrative and list of attached professional certificates with preview links.
 Modal Action Controls (Pending Status Only):
-- 'Approve Profile' Button: Emerald green button with checkmark icon opening approval confirmation dialog.
-- 'Reject Profile' Button: Red outlined button with close icon opening rejection reason dialog.
+- 'Approve' Button: Emerald green button with checkmark icon opening approval confirmation dialog.
+- 'Reject' Button: Red outlined button with close icon opening rejection reason dialog.
 - 'Close' Button: Secondary button to dismiss modal.
 Approve Confirmation Dialog: Modal detailing automated actions (account activation to 'ACTIVE', credential approval, and welcome email dispatch) with 'Confirm Approval' primary button.
 Reject Reason Dialog: Dialog requiring mandatory explanation rationale textarea ('Rejection Reason') with 'Confirm Rejection' destructive button.

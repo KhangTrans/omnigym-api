@@ -1,5 +1,5 @@
-@startuml uc_65_class
-title UC-65: Update Trainer Review - Class Diagram
+@startuml uc_22_update_trainer_review_class
+title UC-22: Update Trainer Review - Class Diagram
 skinparam classAttributeIconSize 0
 
 skinparam linetype ortho
