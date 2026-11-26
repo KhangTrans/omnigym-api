@@ -1179,10 +1179,11 @@ export class WorkoutPlansService {
       endDate.setHours(23, 59, 59, 999);
     }
 
-    // 1. Lấy toàn bộ các ca tập của học viên trong khoảng thời gian này
+    // 1. Lấy toàn bộ các ca tập của học viên cùng HLV này trong khoảng thời gian này
     const sessions = await this.prisma.workoutSession.findMany({
       where: {
         cus_id: customerId,
+        trn_id: trainerId,
         startTime: {
           gte: startDate,
           lte: endDate,
@@ -1294,10 +1295,11 @@ export class WorkoutPlansService {
       selectedPkgGroup = availablePackageGroups[0];
     }
 
-    // 4. Lấy giáo án ACTIVE của học viên (nếu có)
+    // 4. Lấy giáo án ACTIVE của học viên do chính HLV này phụ trách (nếu có)
     const activePlan = await this.prisma.workoutPlan.findFirst({
       where: {
         cus_id: customerId,
+        trainerId: trainerId,
         status: plan_status_enum.ACTIVE,
       },
       include: {

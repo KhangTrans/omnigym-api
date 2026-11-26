@@ -2903,11 +2903,12 @@ export class TrainersService {
       const firstItem = pkgs[0];
       const customer = firstItem.customers;
 
-      // Phân loại các gói ACTIVE còn hạn
+      // Phân loại các gói ACTIVE còn hạn và còn buổi tập
       const activePkgs = pkgs.filter(
         (p) =>
           p.status === customer_package_status_enum.ACTIVE &&
-          new Date(p.end_date) >= now,
+          new Date(p.end_date) >= now &&
+          (p.remaining_sessions || 0) > 0,
       );
 
       let effectiveStatus: customer_package_status_enum =
@@ -2976,13 +2977,27 @@ export class TrainersService {
             status: p.status,
           }));
       } else {
-        // Học viên không có gói ACTIVE, lấy gói gần nhất theo end_date
+        // Học viên không có gói ACTIVE còn buổi/còn hạn, lấy gói gần nhất theo end_date
         const sortedLatest = [...pkgs].sort(
           (a, b) =>
             new Date(b.end_date).getTime() - new Date(a.end_date).getTime(),
         );
         primaryPackage = sortedLatest[0];
-        effectiveStatus = primaryPackage.status;
+
+        // Xác định chính xác trạng thái thực tế theo enum customer_package_status_enum
+        if (primaryPackage.status === customer_package_status_enum.ACTIVE) {
+          if (
+            (primaryPackage.remaining_sessions || 0) <= 0 ||
+            new Date(primaryPackage.end_date) < now
+          ) {
+            effectiveStatus = customer_package_status_enum.EXPIRED;
+          } else {
+            effectiveStatus = primaryPackage.status;
+          }
+        } else {
+          effectiveStatus = primaryPackage.status;
+        }
+
         totalSessions = primaryPackage.total_sessions || 0;
         remainingSessions = primaryPackage.remaining_sessions || 0;
         startDateStr = primaryPackage.start_date.toISOString();
@@ -3042,11 +3057,8 @@ export class TrainersService {
         if (status === 'ACTIVE') {
           return item.status === customer_package_status_enum.ACTIVE;
         }
-        if (status === 'COMPLETED') {
-          return (
-            item.status === customer_package_status_enum.ACTIVE &&
-            item.remainingSessions === 0
-          );
+        if (status === 'EXPIRED') {
+          return item.status === customer_package_status_enum.EXPIRED;
         }
         return item.status === status;
       });
@@ -3127,6 +3139,40 @@ export class TrainersService {
     if (!assignedPackage) {
       throw new ForbiddenException(
         'You are not assigned to coach this member.',
+      );
+    }
+
+    // Kiểm tra bảo mật: Nếu học viên hiện tại đang có gói tập ACTIVE với HLV khác,
+    // và HLV này không còn gói ACTIVE nào với học viên -> chặn truy cập
+    const checkNow = new Date();
+    const activeWithOtherTrainer =
+      await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customer.id,
+          AND: [
+            { trn_id: { not: trainer.id } },
+            { trn_id: { not: null } },
+          ],
+          status: customer_package_status_enum.ACTIVE,
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: checkNow },
+        },
+      });
+
+    const activeWithThisTrainer =
+      await this.prisma.customer_packages.findFirst({
+        where: {
+          cus_id: customer.id,
+          trn_id: trainer.id,
+          status: customer_package_status_enum.ACTIVE,
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: checkNow },
+        },
+      });
+
+    if (activeWithOtherTrainer && !activeWithThisTrainer) {
+      throw new ForbiddenException(
+        'This member is currently assigned to another personal trainer.',
       );
     }
 
