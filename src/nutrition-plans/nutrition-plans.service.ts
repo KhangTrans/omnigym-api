@@ -135,9 +135,13 @@ export class NutritionPlansService {
           linkUrl: '/nutrition-plan',
           type: NotificationType.SYSTEM,
         });
-        this.logger.log(`[Notification] Dispatched nutrition plan notification to customer ${customer.id}`);
+        this.logger.log(
+          `[Notification] Dispatched nutrition plan notification to customer ${customer.id}`,
+        );
       } catch (notifErr: any) {
-        this.logger.warn(`Could not dispatch nutrition plan notification: ${notifErr?.message}`);
+        this.logger.warn(
+          `Could not dispatch nutrition plan notification: ${notifErr?.message}`,
+        );
       }
     }
 
@@ -313,9 +317,13 @@ export class NutritionPlansService {
           linkUrl: '/nutrition-plan',
           type: NotificationType.SYSTEM,
         });
-        this.logger.log(`[Notification] Dispatched nutrition plan update notification to customer ${updated.customerId}`);
+        this.logger.log(
+          `[Notification] Dispatched nutrition plan update notification to customer ${updated.customerId}`,
+        );
       } catch (notifErr: any) {
-        this.logger.warn(`Could not dispatch nutrition plan update notification: ${notifErr?.message}`);
+        this.logger.warn(
+          `Could not dispatch nutrition plan update notification: ${notifErr?.message}`,
+        );
       }
     }
 

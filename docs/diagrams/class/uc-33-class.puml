@@ -1,0 +1,121 @@
+@startuml uc_33_class
+title UC-33: Recommend Trainer - Class Diagram
+hide circle
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam nodesep 60
+skinparam ranksep 60
+
+' --- NEXT.JS CLIENT PAGES ---
+class TrainerRecommendationPage {
+  − selectedGoals: FitnessGoalCode[]
+  − maxBudget: number
+  − loading: boolean
+  − results: RecommendedTrainerItem[] | null
+  − errorMsg: string | null
+  ﹢ toggleGoal(code: FitnessGoalCode): void
+  ﹢ handleFindTrainers(): Promise<void>
+  ﹢ handleReset(): void
+}
+
+' --- CONTROLLERS ---
+class TrainersController <<Controller>> {
+  − _recommendationService: TrainerRecommendationService
+  ﹢ getRecommendedTrainers(customerId: string, dto: RecommendTrainerDto): Promise<RecommendedTrainerResponseDto>
+}
+
+' --- SERVICES ---
+class TrainerRecommendationService <<Service>> {
+  − _trainerRecommendationRepository: TrainerRecommendationRepository
+  − _logger: Logger
+  ﹢ getRecommendedTrainers(customerId: string, dto: RecommendTrainerDto): Promise<RecommendedTrainerResponseDto>
+  − formatTimeToString(val: any): string
+  − timeToMinutes(timeStr: string): number
+}
+
+' --- REPOSITORIES ---
+class TrainerRecommendationRepository <<Repository>> {
+  − _prisma: PrismaService
+  ﹢ findCustomerById(customerId: string): Promise<any>
+  ﹢ findActiveAvailabilities(customerId: string): Promise<any[]>
+  ﹢ findCandidateTrainers(): Promise<any[]>
+  ﹢ findAvailablePtPackages(): Promise<any[]>
+}
+
+' --- DTOs (Data Transfer Objects) ---
+class RecommendTrainerDto <<DTO>> {
+  ﹢ goals: FitnessGoalEnum[]
+  ﹢ maxBudgetPerSession: number
+}
+
+class RecommendedTrainerResponseDto <<DTO>> {
+  ﹢ statusCode: number
+  ﹢ message: string
+  ﹢ data: RecommendedTrainerItemDto[]
+  ﹢ totalMatches: number
+}
+
+class RecommendedTrainerItemDto <<DTO>> {
+  ﹢ trainerId: string
+  ﹢ fullName: string
+  ﹢ avatarUrl?: string | null
+  ﹢ trainerTier: string
+  ﹢ specialization?: string | null
+  ﹢ matchedGoals: FitnessGoalEnum[]
+  ﹢ rating: number
+  ﹢ reviewCount: number
+  ﹢ activeClients: number
+  ﹢ maxClients: number
+  ﹢ recommendedPackage: RecommendedPackageDto
+  ﹢ scheduleMatchDetails: ScheduleMatchDetailsDto
+  ﹢ scores: ScoreBreakdownDto
+}
+
+class RecommendedPackageDto <<DTO>> {
+  ﹢ packageId: string
+  ﹢ packageName: string
+  ﹢ totalSessions: number
+  ﹢ durationDays: number
+  ﹢ totalPrice: number
+  ﹢ pricePerSession: number
+}
+
+class ScheduleMatchDetailsDto <<DTO>> {
+  ﹢ compatibleSlotsCount: number
+  ﹢ suggestedSlots: SuggestedSlotItemDto[]
+}
+
+class SuggestedSlotItemDto <<DTO>> {
+  ﹢ dayOfWeek: number
+  ﹢ dayLabel: string
+  ﹢ startTime: string
+  ﹢ endTime: string
+}
+
+class ScoreBreakdownDto <<DTO>> {
+  ﹢ scheduleScore: number
+  ﹢ ratingScore: number
+  ﹢ priceScore: number
+  ﹢ finalScore: number
+}
+
+' --- RELATIONSHIPS ---
+TrainerRecommendationPage ..> TrainersController : invokes POST /api/trainers/recommendations
+TrainersController --> TrainerRecommendationService : delegates
+TrainerRecommendationService --> TrainerRecommendationRepository : queries
+
+TrainersController ..> RecommendTrainerDto : validates
+TrainersController ..> RecommendedTrainerResponseDto : returns
+TrainerRecommendationService ..> RecommendTrainerDto : receives
+TrainerRecommendationService ..> RecommendedTrainerResponseDto : returns
+
+RecommendedTrainerResponseDto *-- RecommendedTrainerItemDto
+RecommendedTrainerItemDto *-- RecommendedPackageDto
+RecommendedTrainerItemDto *-- ScheduleMatchDetailsDto
+ScheduleMatchDetailsDto *-- SuggestedSlotItemDto
+RecommendedTrainerItemDto *-- ScoreBreakdownDto
+
+@enduml

@@ -45,7 +45,9 @@ export class StaffTrainerReviewQueryDto {
     example: 'a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d',
   })
   @IsOptional()
-  @IsUUID('all', { message: 'Mã Huấn luyện viên phải là định dạng UUID hợp lệ.' })
+  @IsUUID('all', {
+    message: 'Mã Huấn luyện viên phải là định dạng UUID hợp lệ.',
+  })
   trainerId?: string;
 
   @ApiPropertyOptional({

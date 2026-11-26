@@ -1,6 +1,6 @@
-import { RecommendTrainerDto } from "./dto/recommend-trainer.dto";
-import { RecommendedTrainerResponseDto } from "./dto/recommended-trainer-response.dto";
-import { TrainerRecommendationService } from "./trainer-recommendation.service";
+import { RecommendTrainerDto } from './dto/recommend-trainer.dto';
+import { RecommendedTrainerResponseDto } from './dto/recommended-trainer-response.dto';
+import { TrainerRecommendationService } from './trainer-recommendation.service';
 import {
   Controller,
   HttpCode,
@@ -85,42 +85,41 @@ export class TrainersController {
    * UC-Recommendation: Đề xuất Top 3 Huấn luyện viên và Gói PT phù hợp nhất cho Hội viên
    * Ràng buộc: Constraint-based Filtering (Chuyên môn, Sức chứa, Nợ lịch, Ngân sách) + MCDM Utility Scoring
    */
-  @Post("recommendations")
+  @Post('recommendations')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      "Đề xuất Top 3 Huấn luyện viên và Gói PT phù hợp (UC-Recommendation)",
+      'Đề xuất Top 3 Huấn luyện viên và Gói PT phù hợp (UC-Recommendation)',
     description:
-      "Hội viên gửi mục tiêu rèn luyện, ngân sách tối đa và ngày bắt đầu. Hệ thống tự động lọc các HLV đủ chuyên môn, còn sức chứa, không bị quá tải cam kết và chấm điểm đa tiêu chí (60% Lịch - 25% Đánh giá - 15% Giá) để trả về 3 HLV tối ưu nhất.",
+      'Hội viên gửi mục tiêu rèn luyện và ngân sách tối đa. Hệ thống tự động lọc các HLV đủ chuyên môn, còn sức chứa, không bị quá tải cam kết và chấm điểm đa tiêu chí (60% Lịch - 25% Đánh giá - 15% Giá) để trả về 3 HLV tối ưu nhất.',
   })
   @ApiResponse({
     status: 200,
-    description: "Truy xuất danh sách HLV đề xuất thành công.",
+    description: 'Truy xuất danh sách HLV đề xuất thành công.',
     type: RecommendedTrainerResponseDto,
   })
   @ApiResponse({
     status: 400,
     description:
-      "Hội viên chưa hoàn thành khảo sát sức khỏe hoặc chưa thiết lập tối thiểu 3 khung giờ rảnh trong tuần.",
+      'Hội viên chưa hoàn thành khảo sát sức khỏe hoặc chưa thiết lập tối thiểu 3 khung giờ rảnh trong tuần.',
   })
   @ApiResponse({
     status: 401,
-    description: "Chưa đăng nhập hoặc token không hợp lệ.",
+    description: 'Chưa đăng nhập hoặc token không hợp lệ.',
   })
   @ApiResponse({
     status: 403,
-    description: "Không có quyền truy cập (Chỉ dành cho Customer).",
+    description: 'Không có quyền truy cập (Chỉ dành cho Customer).',
   })
   async getRecommendedTrainers(
-    @CurrentUser("sub") customerId: string,
+    @CurrentUser('sub') customerId: string,
     @Body() dto: RecommendTrainerDto,
   ): Promise<RecommendedTrainerResponseDto> {
     return this.recommendationService.getRecommendedTrainers(customerId, dto);
   }
-
 
   /**
    * UC-05: View Trainers List (Public - Guest & Customer)
@@ -534,7 +533,6 @@ export class TrainersController {
     return this.trainersService.getMyReviewDetail(id, userId);
   }
 
-
   /**
    * UC-46.3: Reply My Reviews
    * Primary Actor: Trainer
@@ -639,7 +637,6 @@ export class TrainersController {
   ) {
     return this.trainersService.updateMyReviewReply(id, dto, userId, ip);
   }
-
 
   /**
    * UC-48.1: View List My Customer
@@ -799,7 +796,8 @@ export class TrainersController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Truy xuất tiến độ luyện tập khoa học của học viên thành công.',
+    description:
+      'Truy xuất tiến độ luyện tập khoa học của học viên thành công.',
     type: TrainingProgressResponseDto,
   })
   @ApiResponse({
@@ -872,8 +870,7 @@ export class TrainersController {
   @Roles(Role.TRAINER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary:
-      'Tiến hành đánh giá cột mốc và trao huy hiệu thành tích (UC-48.6)',
+    summary: 'Tiến hành đánh giá cột mốc và trao huy hiệu thành tích (UC-48.6)',
     description:
       'Ghi nhận kết quả đánh giá định kỳ của HLV, chấm điểm hoàn thành mục tiêu (0-100%), ghi chú nhận xét chuyên môn và trao các huy hiệu cột mốc.',
   })
@@ -918,7 +915,8 @@ export class TrainersController {
   })
   @ApiParam({
     name: 'reviewId',
-    description: 'ID của bản ghi đánh giá cột mốc cần cập nhật (Review ID - UUID)',
+    description:
+      'ID của bản ghi đánh giá cột mốc cần cập nhật (Review ID - UUID)',
     type: String,
   })
   @ApiResponse({
@@ -1215,9 +1213,14 @@ export class TrainersController {
     @CurrentUser('sub') userId: string,
     @Ip() ip: string,
   ) {
-    return this.trainersService.updateTrainerReview(id, reviewId, dto, userId, ip);
+    return this.trainersService.updateTrainerReview(
+      id,
+      reviewId,
+      dto,
+      userId,
+      ip,
+    );
   }
-
 
   /**
    * UC-11: Register To Become a Trainer

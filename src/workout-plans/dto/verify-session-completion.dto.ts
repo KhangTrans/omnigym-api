@@ -9,7 +9,9 @@ export class VerifySessionCompletionDto {
   @IsOptional()
   @IsString()
   @Length(6, 6, { message: 'Verification OTP must be exactly 6 digits' })
-  @Matches(/^\d{6}$/, { message: 'Verification OTP must contain only numeric digits' })
+  @Matches(/^\d{6}$/, {
+    message: 'Verification OTP must contain only numeric digits',
+  })
   otp?: string;
 
   @ApiPropertyOptional({

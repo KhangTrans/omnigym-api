@@ -13,4 +13,3 @@ export const SESSION_VERIFY_KEY_PREFIX = 'session_verify:';
 export const LIVE_SESSION_TTL_SECONDS = 4 * 60 * 60; // 4 hours safety auto-release TTL
 export const LIVE_SESSION_TRAINER_PREFIX = 'LIVE_SESSION_TRAINER:';
 export const LIVE_SESSION_INSTANCE_PREFIX = 'LIVE_SESSION_INSTANCE:';
-

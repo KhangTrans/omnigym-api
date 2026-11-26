@@ -46,7 +46,8 @@ export class CustomersController {
   @Roles(Role.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem biểu đồ tiến độ và lịch sử chỉ số InBody của hội viên (UC-14.4)',
+    summary:
+      'Xem biểu đồ tiến độ và lịch sử chỉ số InBody của hội viên (UC-14.4)',
     description:
       'Cho phép hội viên tra cứu toàn bộ chuỗi số liệu đo InBody định kỳ, tóm tắt chỉ số thể chất (BMI, cân nặng, tỉ lệ mỡ, cơ) và thông tin HLV phụ trách.',
   })
@@ -83,7 +84,8 @@ export class CustomersController {
   @Roles(Role.CUSTOMER)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xem tiến độ tập luyện và các chỉ số sức mạnh của hội viên (UC-34)',
+    summary:
+      'Xem tiến độ tập luyện và các chỉ số sức mạnh của hội viên (UC-34)',
     description:
       'Tổng hợp số buổi đã tập, tổng khối lượng tạ tích lũy (BR-037), calo tiêu hao, sức mạnh 1RM cực đại (BR-039) và phân bổ khối lượng theo nhóm cơ.',
   })

@@ -39,7 +39,7 @@ export class CreateBlogDto {
   })
   @IsNotEmpty({ message: 'Category is required and cannot be empty.' })
   @IsString({ message: 'Category must be a string.' })
-  @IsIn(BLOG_CATEGORIES as unknown as string[], {
+  @IsIn(BLOG_CATEGORIES, {
     message: 'Category must be one of: NUTRITION, WORKOUT, RECOVERY, MINDSET.',
   })
   @Transform(({ value }) =>
@@ -48,21 +48,22 @@ export class CreateBlogDto {
   category: string;
 
   @ApiPropertyOptional({
-    description: 'Brief executive summary of the blog post (maximum 500 characters)',
-    example: 'Discover the optimal balance of macronutrients to accelerate muscle repair.',
+    description:
+      'Brief executive summary of the blog post (maximum 500 characters)',
+    example:
+      'Discover the optimal balance of macronutrients to accelerate muscle repair.',
     maxLength: 500,
   })
   @IsOptional()
   @IsString({ message: 'Summary must be a string.' })
   @MaxLength(500, { message: 'Summary must not exceed 500 characters.' })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   summary?: string;
 
   @ApiProperty({
     description: 'Rich-text / Markdown article body content',
-    example: '## Importance of Nutrition\n\nConsuming adequate protein within 45 minutes of training...',
+    example:
+      '## Importance of Nutrition\n\nConsuming adequate protein within 45 minutes of training...',
   })
   @IsNotEmpty({ message: 'Content is required and cannot be empty.' })
   @IsString({ message: 'Content must be a string.' })
@@ -78,9 +79,7 @@ export class CreateBlogDto {
     { require_protocol: true },
     { message: 'Thumbnail URL must be a valid HTTP/HTTPS URL.' },
   )
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   thumbnailUrl?: string;
 
   @ApiPropertyOptional({
@@ -91,7 +90,8 @@ export class CreateBlogDto {
   })
   @IsOptional()
   @IsEnum(blog_status_enum, {
-    message: 'Status must be one of: DRAFT, PENDING_REVIEW, PUBLISHED, ARCHIVED.',
+    message:
+      'Status must be one of: DRAFT, PENDING_REVIEW, PUBLISHED, ARCHIVED.',
   })
   status?: blog_status_enum;
 }

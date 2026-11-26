@@ -61,7 +61,10 @@ export class RedisService implements OnModuleInit {
 
   async set(key: string, value: any, ttlSeconds?: number): Promise<boolean> {
     if (!this.client) {
-      const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : undefined;
+      const expiresAt =
+        ttlSeconds && ttlSeconds > 0
+          ? Date.now() + ttlSeconds * 1000
+          : undefined;
       this.memoryStore.set(key, { value, expiresAt });
       return true;
     }

@@ -118,7 +118,10 @@ export class ChatService {
     let reason: 'EXPIRED' | 'NO_REMAINING_SESSIONS' = 'EXPIRED';
     if (latestPkg.remaining_sessions <= 0) {
       reason = 'NO_REMAINING_SESSIONS';
-    } else if (latestEnd < today || latestPkg.status !== customer_package_status_enum.ACTIVE) {
+    } else if (
+      latestEnd < today ||
+      latestPkg.status !== customer_package_status_enum.ACTIVE
+    ) {
       reason = 'EXPIRED';
     }
 

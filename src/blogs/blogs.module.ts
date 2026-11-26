@@ -12,4 +12,3 @@ import { CloudinaryModule } from '../cloudinary/cloudinary.module';
   exports: [BlogsService],
 })
 export class BlogsModule {}
-

@@ -315,7 +315,9 @@ export class BlogsService {
    */
   async createBlog(
     dto: CreateBlogDto,
-    user: JwtPayload | { id?: string; sub?: string; role?: string; roles?: string[] },
+    user:
+      | JwtPayload
+      | { id?: string; sub?: string; role?: string; roles?: string[] },
   ): Promise<Blog> {
     const authorId = user?.sub || (user as any)?.id;
 
@@ -456,7 +458,9 @@ export class BlogsService {
   async updateBlog(
     id: string,
     dto: UpdateBlogDto,
-    user: JwtPayload | { id?: string; sub?: string; role?: string; roles?: string[] },
+    user:
+      | JwtPayload
+      | { id?: string; sub?: string; role?: string; roles?: string[] },
   ) {
     // 1. Fetch current blog and verify not soft-deleted (BR-053)
     const currentBlog = await this.prisma.blog.findFirst({
@@ -560,7 +564,10 @@ export class BlogsService {
    * Automatically generate unique SEO slug from title.
    * Converts diacritics, removes non-alphanumerics, and checks for collisions.
    */
-  async generateUniqueSlug(title: string, excludeBlogId?: string): Promise<string> {
+  async generateUniqueSlug(
+    title: string,
+    excludeBlogId?: string,
+  ): Promise<string> {
     const baseSlug = this.slugify(title);
     let candidateSlug = baseSlug;
     let counter = 1;
@@ -577,7 +584,10 @@ export class BlogsService {
   /**
    * Helper to check if slug already exists in database
    */
-  private async isSlugTaken(slug: string, excludeBlogId?: string): Promise<boolean> {
+  private async isSlugTaken(
+    slug: string,
+    excludeBlogId?: string,
+  ): Promise<boolean> {
     const where: Prisma.BlogWhereInput = { slug };
     if (excludeBlogId) {
       where.id = { not: excludeBlogId };
@@ -616,19 +626,21 @@ export class BlogsService {
   sanitizeContent(raw: string): string {
     if (!raw) return '';
 
-    return raw
-      // Strip script tags and their contents
-      .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-      // Strip iframe, object, embed, applet tags and contents
-      .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-      .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
-      .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
-      .replace(/<applet\b[^<]*(?:(?!<\/applet>)<[^<]*)*<\/applet>/gi, '')
-      // Strip inline event listeners (e.g. onload=, onerror=, onclick=)
-      .replace(/\s+on\w+\s*=\s*(['"]).*?\1/gi, '')
-      .replace(/\s+on\w+\s*=\s*[^ >]+/gi, '')
-      // Strip javascript: pseudo-protocols
-      .replace(/javascript\s*:/gi, 'blocked-action:');
+    return (
+      raw
+        // Strip script tags and their contents
+        .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+        // Strip iframe, object, embed, applet tags and contents
+        .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
+        .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
+        .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
+        .replace(/<applet\b[^<]*(?:(?!<\/applet>)<[^<]*)*<\/applet>/gi, '')
+        // Strip inline event listeners (e.g. onload=, onerror=, onclick=)
+        .replace(/\s+on\w+\s*=\s*(['"]).*?\1/gi, '')
+        .replace(/\s+on\w+\s*=\s*[^ >]+/gi, '')
+        // Strip javascript: pseudo-protocols
+        .replace(/javascript\s*:/gi, 'blocked-action:')
+    );
   }
 
   /**
@@ -668,8 +680,8 @@ export class BlogsService {
 
     const currentUserId = currentUser?.sub || (currentUser as any)?.id;
     const userRole = (currentUser?.role || '').toUpperCase();
-    const userRoles = (((currentUser as any)?.roles as string[]) || []).map((r) =>
-      r.toUpperCase(),
+    const userRoles = (((currentUser as any)?.roles as string[]) || []).map(
+      (r) => r.toUpperCase(),
     );
     const allRoles = Array.from(new Set([userRole, ...userRoles]));
 

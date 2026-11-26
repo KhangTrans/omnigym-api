@@ -18,13 +18,15 @@ export class RefundRequestQueryDto {
     example: RefundStatus.PENDING,
   })
   @IsEnum(RefundStatus, {
-    message: 'Status must be a valid RefundStatus (PENDING, APPROVED, REJECTED, PROCESSED)',
+    message:
+      'Status must be a valid RefundStatus (PENDING, APPROVED, REJECTED, PROCESSED)',
   })
   @IsOptional()
   status?: RefundStatus;
 
   @ApiPropertyOptional({
-    description: 'Từ khóa tìm kiếm theo mã đơn hoàn tiền (RF-), tên hoặc số điện thoại khách hàng',
+    description:
+      'Từ khóa tìm kiếm theo mã đơn hoàn tiền (RF-), tên hoặc số điện thoại khách hàng',
     example: 'RF-261107',
   })
   @IsString({ message: 'Search keyword must be a string' })

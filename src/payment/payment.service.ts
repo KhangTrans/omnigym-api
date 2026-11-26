@@ -137,7 +137,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   /**
    * BR-030: Tác vụ nền quét và tự động hủy các giao dịch chờ thanh toán (PENDING) đã quá 15 phút
    */
-  private async notifyTrainerPackageCancelled(cpkgId: string, reason: string): Promise<void> {
+  private async notifyTrainerPackageCancelled(
+    cpkgId: string,
+    reason: string,
+  ): Promise<void> {
     const customerPackage = await this.prisma.customer_packages.findUnique({
       where: { cpkg_id: cpkgId },
       include: {
@@ -156,7 +159,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async scanAndCancelExpiredTransactions(): Promise<{ cancelledCount: number }> {
+  async scanAndCancelExpiredTransactions(): Promise<{
+    cancelledCount: number;
+  }> {
     const expirationThreshold = new Date(Date.now() - 15 * 60 * 1000);
 
     const expiredTxs = await this.prisma.paymentTransaction.findMany({
@@ -762,7 +767,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           await this.notificationsService.createNotification(
             transaction.customer_packages.trn_id,
             {
-              title: "Học viên mới đăng ký gói tập",
+              title: 'Học viên mới đăng ký gói tập',
               content: `Học viên ${customer.fullName} (${customer.customerCode}) vừa đăng ký gói tập "${pkg.name}" và được phân công cho bạn phụ trách.`,
               type: NotificationType.SCHEDULE_NEW,
               linkUrl: `/trainer/customers?highlight=${customer.customerCode || customer.id}`,
@@ -771,7 +776,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         }
       }
     } catch (e: any) {
-      this.logger.error(`Failed to dispatch payment success notification: ${e?.message}`);
+      this.logger.error(
+        `Failed to dispatch payment success notification: ${e?.message}`,
+      );
     }
 
     return updated;
@@ -865,7 +872,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           };
         } else if (paymentInfo.status === 'CANCELLED') {
           const alreadyCancelled =
-            transaction.customer_packages.status === customer_package_status_enum.CANCELLED;
+            transaction.customer_packages.status ===
+            customer_package_status_enum.CANCELLED;
           await this.prisma.$transaction([
             this.prisma.paymentTransaction.update({
               where: { pay_id: transaction.pay_id },
@@ -1113,7 +1121,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       ],
     });
 
-    const ratings = await loadTrainerRatings(this.prisma, records.flatMap((cp) => cp.trainers ? [cp.trainers.id] : []));
+    const ratings = await loadTrainerRatings(
+      this.prisma,
+      records.flatMap((cp) => (cp.trainers ? [cp.trainers.id] : [])),
+    );
 
     // 4. Biến đổi dữ liệu và tính toán chỉ số nghiệp vụ
     const items = records.map((cp) => {
@@ -2607,7 +2618,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         workout_sessions: {
           where: {
             status: {
-              in: [session_status_enum.SCHEDULED, session_status_enum.COMPLETED],
+              in: [
+                session_status_enum.SCHEDULED,
+                session_status_enum.COMPLETED,
+              ],
             },
           },
           select: { startTime: true, status: true },
@@ -2665,7 +2679,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       const remainingSessions = cpkg.remaining_sessions || 0;
       const usedSessions = Math.max(0, totalSessions - remainingSessions);
       const startedOrCompletedSessions = cpkg.workout_sessions.filter(
-        (session) => session.status === session_status_enum.COMPLETED || session.startTime <= now,
+        (session) =>
+          session.status === session_status_enum.COMPLETED ||
+          session.startTime <= now,
       );
 
       if (usedSessions > 0 || startedOrCompletedSessions.length > 0) {
@@ -2724,7 +2740,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         select: { id: true },
       });
       if (existingReview) {
-        throw new ConflictException('A refund request for this package is already being reviewed by Gym Management.');
+        throw new ConflictException(
+          'A refund request for this package is already being reviewed by Gym Management.',
+        );
       }
 
       if (isPT) {
@@ -2733,7 +2751,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             cpkg_id: cpkg.cpkg_id,
             startTime: { lte: new Date() },
             status: {
-              in: [session_status_enum.SCHEDULED, session_status_enum.COMPLETED],
+              in: [
+                session_status_enum.SCHEDULED,
+                session_status_enum.COMPLETED,
+              ],
             },
           },
           select: { sess_id: true },
@@ -2768,7 +2789,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             cpkg_id: cpkg.cpkg_id,
             startTime: { gt: now },
             status: {
-              in: [session_status_enum.SCHEDULED, session_status_enum.RESCHEDULED],
+              in: [
+                session_status_enum.SCHEDULED,
+                session_status_enum.RESCHEDULED,
+              ],
             },
           },
           data: {
@@ -2818,7 +2842,11 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           include: {
             packages: true,
             payment_transactions: {
-              where: { status: { in: [payment_status_enum.PAID, payment_status_enum.REFUNDED] } },
+              where: {
+                status: {
+                  in: [payment_status_enum.PAID, payment_status_enum.REFUNDED],
+                },
+              },
               orderBy: { payment_time: 'desc' },
             },
           },
@@ -2852,23 +2880,29 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         : null;
     const now = new Date();
     const diffDays = purchaseDate
-      ? Math.max(0, (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24))
+      ? Math.max(
+          0,
+          (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24),
+        )
       : 0;
     const daysSincePurchase = Math.floor(diffDays);
 
     const isPT = cpkg?.packages?.type === package_type_enum.PT;
     const totalSessions = cpkg?.total_sessions || 0;
     const remainingSessions = cpkg?.remaining_sessions || 0;
-    const usedSessions = isPT ? Math.max(0, totalSessions - remainingSessions) : 0;
-    const workoutSessionsCount = !isPT && cpkg
-      ? await this.prisma.checkInLog.count({
-          where: {
-            customerId: refund.customerId,
-            customerPackageId: cpkg.cpkg_id,
-            status: 'SUCCESS',
-          },
-        })
+    const usedSessions = isPT
+      ? Math.max(0, totalSessions - remainingSessions)
       : 0;
+    const workoutSessionsCount =
+      !isPT && cpkg
+        ? await this.prisma.checkInLog.count({
+            where: {
+              customerId: refund.customerId,
+              customerPackageId: cpkg.cpkg_id,
+              status: 'SUCCESS',
+            },
+          })
+        : 0;
 
     const isWithin30Days = diffDays <= 30;
     const isUnused = isPT ? usedSessions === 0 : workoutSessionsCount === 0;
@@ -2907,8 +2941,13 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       processedAt: refund.processedAt,
       createdAt: refund.createdAt,
       isResubmittable,
-      paymentRecordReady: cpkg.payment_transactions.filter((payment) => payment.status === payment_status_enum.PAID).length === 1 &&
-        cpkg.payment_transactions.filter((payment) => payment.status === payment_status_enum.PAID)[0].amount.equals(refund.originalAmount),
+      paymentRecordReady:
+        cpkg.payment_transactions.filter(
+          (payment) => payment.status === payment_status_enum.PAID,
+        ).length === 1 &&
+        cpkg.payment_transactions
+          .filter((payment) => payment.status === payment_status_enum.PAID)[0]
+          .amount.equals(refund.originalAmount),
       purchaseDate,
       daysSincePurchase,
       usedSessions,
@@ -2943,7 +2982,11 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         { refundCode: { contains: keyword, mode: 'insensitive' } },
         { customer: { fullName: { contains: keyword, mode: 'insensitive' } } },
         { customer: { accounts: { phone: { contains: keyword } } } },
-        { customer: { accounts: { email: { contains: keyword, mode: 'insensitive' } } } },
+        {
+          customer: {
+            accounts: { email: { contains: keyword, mode: 'insensitive' } },
+          },
+        },
       ];
     }
 
@@ -2953,9 +2996,14 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         where,
         skip,
         take: limit,
-        orderBy: query.status === RefundStatus.APPROVED
-          ? [{ reviewedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'desc' }]
-          : [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy:
+          query.status === RefundStatus.APPROVED
+            ? [
+                { reviewedAt: { sort: 'desc', nulls: 'last' } },
+                { createdAt: 'desc' },
+                { id: 'desc' },
+              ]
+            : [{ createdAt: 'desc' }, { id: 'desc' }],
         include: {
           customer: {
             include: {
@@ -2983,10 +3031,17 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
 
     const stats: RefundStatsDto = {
       total: allStatsRecords.length,
-      pending: allStatsRecords.filter((r) => r.status === RefundStatus.PENDING).length,
-      approved: allStatsRecords.filter((r) => r.status === RefundStatus.APPROVED).length,
-      processed: allStatsRecords.filter((r) => r.status === RefundStatus.PROCESSED).length,
-      rejected: allStatsRecords.filter((r) => r.status === RefundStatus.REJECTED).length,
+      pending: allStatsRecords.filter((r) => r.status === RefundStatus.PENDING)
+        .length,
+      approved: allStatsRecords.filter(
+        (r) => r.status === RefundStatus.APPROVED,
+      ).length,
+      processed: allStatsRecords.filter(
+        (r) => r.status === RefundStatus.PROCESSED,
+      ).length,
+      rejected: allStatsRecords.filter(
+        (r) => r.status === RefundStatus.REJECTED,
+      ).length,
       totalRefundAmount: allStatsRecords
         .filter((r) => r.status === RefundStatus.PROCESSED)
         .reduce((sum, r) => sum + Number(r.refundAmount), 0),
@@ -3062,7 +3117,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
 
     // 3. Xử lý theo quyết định APPROVE hoặc REJECT
     const isApproved = dto.action === ReviewRefundAction.APPROVE;
-    const nextStatus = isApproved ? RefundStatus.APPROVED : RefundStatus.REJECTED;
+    const nextStatus = isApproved
+      ? RefundStatus.APPROVED
+      : RefundStatus.REJECTED;
 
     const updated = await this.prisma.refundRequest.updateMany({
       where: { id: refundId, status: RefundStatus.PENDING },
@@ -3076,7 +3133,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     });
 
     if (updated.count !== 1) {
-      throw new ConflictException('Refund request status changed. Refresh and review again.');
+      throw new ConflictException(
+        'Refund request status changed. Refresh and review again.',
+      );
     }
 
     this.logger.log(
@@ -3120,7 +3179,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (refund.status !== RefundStatus.APPROVED) {
-      throw new ConflictException('Refund request is not approved or its status has changed. Refresh before proceeding.');
+      throw new ConflictException(
+        'Refund request is not approved or its status has changed. Refresh before proceeding.',
+      );
     }
 
     const isProcess = dto.action === ProcessRefundAction.PROCESS;
@@ -3148,7 +3209,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         });
 
         if (claimed.count !== 1) {
-          throw new ConflictException('Refund request status changed. Refresh before proceeding.');
+          throw new ConflictException(
+            'Refund request status changed. Refresh before proceeding.',
+          );
         }
 
         // The request does not record a payment ID. Refuse ambiguous accounting rather than select an arbitrary payment.
@@ -3156,22 +3219,32 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           where: { cpkg_id: refund.cpkgId, status: payment_status_enum.PAID },
           select: { pay_id: true, amount: true },
         });
-        if (payments.length !== 1 || !payments[0].amount.equals(refund.originalAmount)) {
-          throw new ConflictException('Payment records require reconciliation before recording the refund.');
+        if (
+          payments.length !== 1 ||
+          !payments[0].amount.equals(refund.originalAmount)
+        ) {
+          throw new ConflictException(
+            'Payment records require reconciliation before recording the refund.',
+          );
         }
         await tx.customer_packages.update({
           where: { cpkg_id: refund.cpkgId },
           data: { status: customer_package_status_enum.CANCELLED },
         });
         const paymentUpdated = await tx.paymentTransaction.updateMany({
-          where: { pay_id: payments[0].pay_id, status: payment_status_enum.PAID },
+          where: {
+            pay_id: payments[0].pay_id,
+            status: payment_status_enum.PAID,
+          },
           data: {
             status: payment_status_enum.REFUNDED,
             refund_reason: `Refund recorded (${refund.refundCode}) - Ref: ${bankRef}`,
           },
         });
         if (paymentUpdated.count !== 1) {
-          throw new ConflictException('Payment status changed; reconcile the transaction.');
+          throw new ConflictException(
+            'Payment status changed; reconcile the transaction.',
+          );
         }
       });
 
@@ -3192,7 +3265,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       });
 
       if (rejected.count !== 1) {
-        throw new ConflictException('Refund request status changed. Refresh before proceeding.');
+        throw new ConflictException(
+          'Refund request status changed. Refresh before proceeding.',
+        );
       }
       this.logger.log(
         `[UC-58.4] Refund payout for request ${refund.refundCode} rejected by admin ${adminId}. Reason: ${rejectionReason}`,

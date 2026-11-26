@@ -1,5 +1,12 @@
 ﻿import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsInt, Min, Max, IsEnum, IsBoolean } from 'class-validator';
+import {
+  IsOptional,
+  IsInt,
+  Min,
+  Max,
+  IsEnum,
+  IsBoolean,
+} from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { NotificationType } from '@prisma/client';
 
@@ -11,7 +18,10 @@ export class QueryNotificationsDto {
   @Min(1)
   page?: number = 1;
 
-  @ApiPropertyOptional({ default: 20, description: 'Số lượng thông báo trên một trang' })
+  @ApiPropertyOptional({
+    default: 20,
+    description: 'Số lượng thông báo trên một trang',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -19,7 +29,9 @@ export class QueryNotificationsDto {
   @Max(100)
   limit?: number = 20;
 
-  @ApiPropertyOptional({ description: 'Lọc theo trạng thái đã đọc (true) hoặc chưa đọc (false)' })
+  @ApiPropertyOptional({
+    description: 'Lọc theo trạng thái đã đọc (true) hoặc chưa đọc (false)',
+  })
   @IsOptional()
   @Transform(({ value }) => {
     if (value === 'true' || value === true) return true;
@@ -29,7 +41,10 @@ export class QueryNotificationsDto {
   @IsBoolean()
   isRead?: boolean;
 
-  @ApiPropertyOptional({ enum: NotificationType, description: 'Lọc theo loại thông báo' })
+  @ApiPropertyOptional({
+    enum: NotificationType,
+    description: 'Lọc theo loại thông báo',
+  })
   @IsOptional()
   @IsEnum(NotificationType)
   type?: NotificationType;

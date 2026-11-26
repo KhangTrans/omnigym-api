@@ -213,7 +213,9 @@ export class PrismaService
 
       `);
     } catch (error: any) {
-      this.logger.error(`Failed to connect to database: ${error?.message || error}`);
+      this.logger.error(
+        `Failed to connect to database: ${error?.message || error}`,
+      );
       throw error;
     }
   }

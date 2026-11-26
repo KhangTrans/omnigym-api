@@ -39,11 +39,12 @@ export class ReviewRefundRequestDto {
 
   @ApiPropertyOptional({
     description: 'Lý do từ chối hoàn tiền (Bắt buộc nếu action là REJECT)',
-    example: 'Gói tập đã phát sinh lịch sử sử dụng buổi tập thực tế tại phòng gym.',
+    example:
+      'Gói tập đã phát sinh lịch sử sử dụng buổi tập thực tế tại phòng gym.',
     minLength: 10,
     maxLength: 1000,
   })
-  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @ValidateIf((o) => o.action === ReviewRefundAction.REJECT)
   @IsNotEmpty({
     message: 'Rejection reason is required when rejecting a refund request',

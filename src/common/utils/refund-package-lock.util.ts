@@ -23,6 +23,8 @@ export async function assertPackageNotUnderRefund(
     select: { id: true },
   });
   if (active) {
-    throw new BadRequestException('This package is being reviewed for a refund and cannot be used.');
+    throw new BadRequestException(
+      'This package is being reviewed for a refund and cannot be used.',
+    );
   }
 }

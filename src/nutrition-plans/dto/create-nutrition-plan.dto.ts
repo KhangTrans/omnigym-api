@@ -22,7 +22,10 @@ export class NutritionMealDto {
   @IsNotEmpty({ message: 'Tên bữa ăn không được để trống' })
   name: string;
 
-  @ApiPropertyOptional({ description: 'Khung giờ ăn khuyến nghị', example: '07:00' })
+  @ApiPropertyOptional({
+    description: 'Khung giờ ăn khuyến nghị',
+    example: '07:00',
+  })
   @IsOptional()
   @IsString({ message: 'Khung giờ ăn phải là chuỗi' })
   time?: string;
@@ -35,13 +38,19 @@ export class NutritionMealDto {
   @IsNotEmpty({ message: 'Chi tiết món ăn không được để trống' })
   items: string;
 
-  @ApiPropertyOptional({ description: 'Lượng calo ước tính của bữa ăn (kcal)', example: 450 })
+  @ApiPropertyOptional({
+    description: 'Lượng calo ước tính của bữa ăn (kcal)',
+    example: 450,
+  })
   @IsOptional()
   @IsNumber({}, { message: 'Lượng calo bữa ăn phải là số' })
   @Min(0, { message: 'Lượng calo bữa ăn không được âm' })
   calories?: number;
 
-  @ApiPropertyOptional({ description: 'Ghi chú thêm về cách chế biến', example: 'Hạn chế gia vị mặn' })
+  @ApiPropertyOptional({
+    description: 'Ghi chú thêm về cách chế biến',
+    example: 'Hạn chế gia vị mặn',
+  })
   @IsOptional()
   @IsString()
   notes?: string;
@@ -52,7 +61,9 @@ export class CreateNutritionPlanDto {
     description: 'ID của học viên được chỉ định',
     example: 'd1a8582e-8c06-46f0-b099-164534733e55',
   })
-  @IsUUID('4', { message: 'Mã học viên (customerId) phải là định dạng UUID hợp lệ' })
+  @IsUUID('4', {
+    message: 'Mã học viên (customerId) phải là định dạng UUID hợp lệ',
+  })
   @IsNotEmpty({ message: 'Mã học viên không được để trống' })
   customerId: string;
 
@@ -62,7 +73,9 @@ export class CreateNutritionPlanDto {
   })
   @IsString({ message: 'Tên kế hoạch dinh dưỡng phải là chuỗi ký tự' })
   @IsNotEmpty({ message: 'Tên kế hoạch dinh dưỡng không được để trống' })
-  @MaxLength(150, { message: 'Tên kế hoạch dinh dưỡng không được vượt quá 150 ký tự' })
+  @MaxLength(150, {
+    message: 'Tên kế hoạch dinh dưỡng không được vượt quá 150 ký tự',
+  })
   planName: string;
 
   @ApiProperty({
@@ -86,14 +99,16 @@ export class CreateNutritionPlanDto {
 
   @ApiPropertyOptional({
     description: 'Ghi chú, lời khuyên kiêng cữ từ HLV',
-    example: 'Hạn chế đồ chiên ngập dầu, nước ngọt có gas. Ăn trước tập 60–90 phút.',
+    example:
+      'Hạn chế đồ chiên ngập dầu, nước ngọt có gas. Ăn trước tập 60–90 phút.',
   })
   @IsOptional()
   @IsString()
   notes?: string;
 
   @ApiPropertyOptional({
-    description: 'Trạng thái phát hành kế hoạch (ACTIVE hoặc DRAFT). Kích hoạt ACTIVE sẽ chuyển kế hoạch cũ sang ARCHIVED theo BR-047.',
+    description:
+      'Trạng thái phát hành kế hoạch (ACTIVE hoặc DRAFT). Kích hoạt ACTIVE sẽ chuyển kế hoạch cũ sang ARCHIVED theo BR-047.',
     enum: plan_status_enum,
     default: plan_status_enum.ACTIVE,
   })

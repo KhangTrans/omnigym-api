@@ -41,7 +41,8 @@ export class NutritionPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Thiết lập thực đơn & kế hoạch dinh dưỡng (UC-48.5: Create Diet & Nutrition Plan)',
+    summary:
+      'Thiết lập thực đơn & kế hoạch dinh dưỡng (UC-48.5: Create Diet & Nutrition Plan)',
     description:
       'Huấn luyện viên thiết lập thực đơn ăn uống chi tiết và lượng Calo, nước uống phù hợp với thể trạng học viên. Tuân thủ BR-047: tự động chuyển các kế hoạch đang hoạt động cũ sang ARCHIVED.',
   })
@@ -91,15 +92,19 @@ export class NutritionPlansController {
    */
   @Get('customer/:customerId/active')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.TRAINER, Role.CUSTOMER, Role.SYSTEM_ADMIN, Role.MANAGER, Role.STAFF)
+  @Roles(
+    Role.TRAINER,
+    Role.CUSTOMER,
+    Role.SYSTEM_ADMIN,
+    Role.MANAGER,
+    Role.STAFF,
+  )
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Lấy kế hoạch dinh dưỡng đang kích hoạt của học viên',
   })
-  async getActivePlan(
-    @Param('customerId', ParseUUIDPipe) customerId: string,
-  ) {
+  async getActivePlan(@Param('customerId', ParseUUIDPipe) customerId: string) {
     return this.nutritionPlansService.getActivePlanByCustomer(customerId);
   }
 
@@ -112,11 +117,10 @@ export class NutritionPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Lấy lịch sử các kế hoạch dinh dưỡng của học viên (bao gồm đã lưu trữ)',
+    summary:
+      'Lấy lịch sử các kế hoạch dinh dưỡng của học viên (bao gồm đã lưu trữ)',
   })
-  async getPlanHistory(
-    @Param('customerId', ParseUUIDPipe) customerId: string,
-  ) {
+  async getPlanHistory(@Param('customerId', ParseUUIDPipe) customerId: string) {
     return this.nutritionPlansService.getPlanHistoryByCustomer(customerId);
   }
 
@@ -125,7 +129,13 @@ export class NutritionPlansController {
    */
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.TRAINER, Role.CUSTOMER, Role.SYSTEM_ADMIN, Role.MANAGER, Role.STAFF)
+  @Roles(
+    Role.TRAINER,
+    Role.CUSTOMER,
+    Role.SYSTEM_ADMIN,
+    Role.MANAGER,
+    Role.STAFF,
+  )
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

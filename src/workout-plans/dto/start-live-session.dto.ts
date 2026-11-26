@@ -45,7 +45,8 @@ export class LiveSessionExerciseItemDto {
 
   @ApiPropertyOptional({
     description: 'Form tips and execution instructions',
-    example: 'Keep your shoulder blades retracted and drive feet firmly into the floor.',
+    example:
+      'Keep your shoulder blades retracted and drive feet firmly into the floor.',
   })
   instruction?: string | null;
 
@@ -130,25 +131,29 @@ export class StartLiveSessionResponseDto {
   planName: string;
 
   @ApiProperty({
-    description: 'ISO 8601 timestamp when the live session was officially started',
+    description:
+      'ISO 8601 timestamp when the live session was officially started',
     example: '2026-11-04T09:00:00.000Z',
   })
   startedAt: string;
 
   @ApiProperty({
-    description: 'Flag indicating whether the live stopwatch timer is currently paused',
+    description:
+      'Flag indicating whether the live stopwatch timer is currently paused',
     example: false,
   })
   isPaused: boolean;
 
   @ApiProperty({
-    description: 'Flag indicating whether the live stopwatch timer is actively running',
+    description:
+      'Flag indicating whether the live stopwatch timer is actively running',
     example: true,
   })
   isRunning: boolean;
 
   @ApiProperty({
-    description: 'Elapsed time in seconds since session start excluding paused intervals',
+    description:
+      'Elapsed time in seconds since session start excluding paused intervals',
     example: 0,
   })
   elapsedSeconds: number;
@@ -180,7 +185,8 @@ export class LiveSessionStatusResponseDto {
   isLive: boolean;
 
   @ApiProperty({
-    description: 'Current session status in database (SCHEDULED, COMPLETED, etc.)',
+    description:
+      'Current session status in database (SCHEDULED, COMPLETED, etc.)',
     example: 'SCHEDULED',
   })
   status: string;
@@ -228,7 +234,8 @@ export class LiveSessionStatusResponseDto {
   planName: string;
 
   @ApiPropertyOptional({
-    description: 'ISO 8601 timestamp when the live session started (null if not live)',
+    description:
+      'ISO 8601 timestamp when the live session started (null if not live)',
     example: '2026-11-04T09:00:00.000Z',
   })
   startedAt?: string | null;

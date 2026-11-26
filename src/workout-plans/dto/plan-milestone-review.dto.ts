@@ -22,7 +22,9 @@ export class AwardedBadgeDto {
   @IsNotEmpty()
   badgeName: string;
 
-  @ApiProperty({ example: 'Tăng tải tạ lũy tiến xuất sắc vượt 20% so với mốc bắt đầu' })
+  @ApiProperty({
+    example: 'Tăng tải tạ lũy tiến xuất sắc vượt 20% so với mốc bắt đầu',
+  })
   @IsString()
   description: string;
 
@@ -58,7 +60,13 @@ export class ConductPlanMilestoneReviewDto {
   @ApiProperty({
     description: 'Giai đoạn cột mốc rèn luyện',
     example: 'WEEK_4_MID_TERM',
-    enum: ['WEEK_2_CHECK', 'WEEK_4_MID_TERM', 'WEEK_8_CHECK', 'FINAL_EVALUATION', 'CUSTOM'],
+    enum: [
+      'WEEK_2_CHECK',
+      'WEEK_4_MID_TERM',
+      'WEEK_8_CHECK',
+      'FINAL_EVALUATION',
+      'CUSTOM',
+    ],
   })
   @IsString()
   @IsNotEmpty({ message: 'Milestone phase cannot be empty.' })
@@ -87,8 +95,10 @@ export class ConductPlanMilestoneReviewDto {
   status?: string;
 
   @ApiProperty({
-    description: 'Nhận xét chuyên môn của Huấn luyện viên về thể lực, kỹ thuật và tiến độ',
-    example: 'Học viên tuân thủ lịch tập rất tốt (100%), kỹ thuật Squat và Bench Press cải thiện rõ rệt, giảm được 1.2kg mỡ thừa.',
+    description:
+      'Nhận xét chuyên môn của Huấn luyện viên về thể lực, kỹ thuật và tiến độ',
+    example:
+      'Học viên tuân thủ lịch tập rất tốt (100%), kỹ thuật Squat và Bench Press cải thiện rõ rệt, giảm được 1.2kg mỡ thừa.',
   })
   @IsString()
   @IsNotEmpty({ message: 'Trainer notes cannot be empty.' })
@@ -96,7 +106,8 @@ export class ConductPlanMilestoneReviewDto {
 
   @ApiPropertyOptional({
     description: 'Mục tiêu và định hướng rèn luyện cho giai đoạn tiếp theo',
-    example: 'Tăng mức tạ Squat thêm 5kg, chuyển sang kỹ thuật RPE 8, bổ sung 300ml nước mỗi buổi.',
+    example:
+      'Tăng mức tạ Squat thêm 5kg, chuyển sang kỹ thuật RPE 8, bổ sung 300ml nước mỗi buổi.',
   })
   @IsOptional()
   @IsString()

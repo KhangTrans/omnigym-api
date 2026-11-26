@@ -9,7 +9,8 @@ export enum PlateauAlertFilterStatus {
 
 export class PlateauAlertQueryDto {
   @ApiPropertyOptional({
-    description: 'Lọc trạng thái cảnh báo chững tạ: ACTIVE (Đang chờ xử lý), RESOLVED (Đã xử lý / xả cơ), ALL (Tất cả)',
+    description:
+      'Lọc trạng thái cảnh báo chững tạ: ACTIVE (Đang chờ xử lý), RESOLVED (Đã xử lý / xả cơ), ALL (Tất cả)',
     enum: PlateauAlertFilterStatus,
     default: PlateauAlertFilterStatus.ACTIVE,
   })

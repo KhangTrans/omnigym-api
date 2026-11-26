@@ -15,9 +15,13 @@ export function calculateWeightedTrainerRating(
 
   for (const review of reviews) {
     const ageDays = review.createdAt
-      ? Math.max(0, (now - new Date(review.createdAt).getTime()) / (24 * 60 * 60 * 1000))
+      ? Math.max(
+          0,
+          (now - new Date(review.createdAt).getTime()) / (24 * 60 * 60 * 1000),
+        )
       : 0;
-    const weight = ageDays <= 90 ? 1.0 : ageDays <= 180 ? 0.8 : ageDays <= 270 ? 0.6 : 0.4;
+    const weight =
+      ageDays <= 90 ? 1.0 : ageDays <= 180 ? 0.8 : ageDays <= 270 ? 0.6 : 0.4;
     weightedTotal += review.rating * weight;
     totalWeight += weight;
   }
@@ -46,5 +50,7 @@ export async function loadTrainerRatings(
     reviews.push(row);
     groups.set(row.trainerId, reviews);
   }
-  return new Map(ids.map((id) => [id, calculateWeightedTrainerRating(groups.get(id) ?? [])]));
+  return new Map(
+    ids.map((id) => [id, calculateWeightedTrainerRating(groups.get(id) ?? [])]),
+  );
 }

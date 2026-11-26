@@ -321,7 +321,8 @@ export class CustomerBiometricSummaryDto {
   recommendedDurationReason?: string;
 
   @ApiPropertyOptional({
-    description: 'Tần suất buổi tập khuyến nghị trong tuần dựa theo lịch rảnh và số buổi gói PT',
+    description:
+      'Tần suất buổi tập khuyến nghị trong tuần dựa theo lịch rảnh và số buổi gói PT',
     example: 2,
   })
   recommendedDaysPerWeek?: number;

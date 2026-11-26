@@ -24,7 +24,8 @@ export class CreateTrainerReviewDto {
 
   @ApiPropertyOptional({
     description: 'Nội dung nhận xét về chuyên môn, thái độ và hiệu quả của HLV',
-    example: 'HLV hướng dẫn rất tận tâm, chỉnh sửa form tạ chuẩn và theo sát mục tiêu tập luyện!',
+    example:
+      'HLV hướng dẫn rất tận tâm, chỉnh sửa form tạ chuẩn và theo sát mục tiêu tập luyện!',
     maxLength: 500,
   })
   @IsOptional()

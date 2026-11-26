@@ -107,7 +107,10 @@ export class WorkoutPlansController {
     description: 'Truy xuất danh sách cảnh báo chững tạ thành công.',
     type: PlateauAlertsResponseDto,
   })
-  @ApiResponse({ status: 401, description: 'Chưa xác thực hoặc token hết hạn.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Chưa xác thực hoặc token hết hạn.',
+  })
   async getPlateauAlerts(
     @CurrentUser('sub') userId: string,
     @CurrentUser('role') userRole: string,
@@ -125,7 +128,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'HLV xử lý cảnh báo chững tạ (UC-61: Resolve / Acknowledge Plateau Alert)',
+    summary:
+      'HLV xử lý cảnh báo chững tạ (UC-61: Resolve / Acknowledge Plateau Alert)',
     description:
       'Cho phép Huấn luyện viên phụ trách ghi nhận cảnh báo chững tạ, nhập ghi chú giải pháp (Deload week, đổi bài tập, đổi khoảng rep) và đánh dấu hoàn tất xử lý.',
   })
@@ -139,9 +143,18 @@ export class WorkoutPlansController {
     description: 'Cập nhật cảnh báo chững tạ thành công.',
     type: PlateauAlertItemDto,
   })
-  @ApiResponse({ status: 400, description: 'Dữ liệu không hợp lệ hoặc thiếu ghi chú can thiệp.' })
-  @ApiResponse({ status: 403, description: 'Không có quyền cập nhật cảnh báo của học viên thuộc PT khác.' })
-  @ApiResponse({ status: 404, description: 'Không tìm thấy bản ghi cảnh báo chững tạ.' })
+  @ApiResponse({
+    status: 400,
+    description: 'Dữ liệu không hợp lệ hoặc thiếu ghi chú can thiệp.',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Không có quyền cập nhật cảnh báo của học viên thuộc PT khác.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Không tìm thấy bản ghi cảnh báo chững tạ.',
+  })
   async updatePlateauAlert(
     @Param('id', ParseUUIDPipe) alertId: string,
     @CurrentUser('sub') trainerId: string,
@@ -369,7 +382,6 @@ export class WorkoutPlansController {
     );
   }
 
-
   // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
   //   // =========================================================================
 
@@ -454,11 +466,13 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Ca tập không có đề xuất dời lịch đang chờ hoặc dữ liệu không hợp lệ.',
+    description:
+      'Ca tập không có đề xuất dời lịch đang chờ hoặc dữ liệu không hợp lệ.',
   })
   @ApiResponse({
     status: 404,
-    description: 'Không tìm thấy buổi tập hoặc khách hàng không có quyền truy cập.',
+    description:
+      'Không tìm thấy buổi tập hoặc khách hàng không có quyền truy cập.',
   })
   @ApiResponse({
     status: 409,
@@ -476,7 +490,7 @@ export class WorkoutPlansController {
     );
   }
 
-    // =========================================================================
+  // =========================================================================
   // UC-40.5: REQUEST RESCHEDULE FOR TRAINER
   // BR-042: Session Rescheduling (Cho phép đổi lịch trước tối thiểu 4 tiếng)
   //   // =========================================================================
@@ -515,7 +529,7 @@ export class WorkoutPlansController {
     );
   }
 
-    @Post('sessions/:sessionId/trainer-reschedule-request')
+  @Post('sessions/:sessionId/trainer-reschedule-request')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.TRAINER)
   @ApiBearerAuth('JWT-auth')
@@ -1117,7 +1131,6 @@ export class WorkoutPlansController {
     );
   }
 
-
   /**
    * UC-47.3: Get Post-Session Trainer Feedback
    * Retrieves professional feedback, ratings, and BR-036 editable status for a workout session.
@@ -1150,11 +1163,7 @@ export class WorkoutPlansController {
     @CurrentUser('role') role: string,
     @Param('sessionId', ParseUUIDPipe) sessionId: string,
   ): Promise<SessionFeedbackResponseDto> {
-    return this.workoutPlansService.getSessionFeedback(
-      sessionId,
-      userId,
-      role,
-    );
+    return this.workoutPlansService.getSessionFeedback(sessionId, userId, role);
   }
 
   /**
@@ -1212,7 +1221,8 @@ export class WorkoutPlansController {
   @ApiBearerAuth('JWT-auth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Submit post-session customer workout feedback (UC-31 / BR-056 / BR-057)',
+    summary:
+      'Submit post-session customer workout feedback (UC-31 / BR-056 / BR-057)',
     description:
       'Allows members to evaluate bodily fatigue, muscle soreness, completion rate, satisfaction, and sensation notes within 48 hours.',
   })
@@ -1222,7 +1232,8 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid feedback data, session not completed, or 48-hour feedback window expired.',
+    description:
+      'Invalid feedback data, session not completed, or 48-hour feedback window expired.',
   })
   @ApiResponse({
     status: 403,
@@ -1255,7 +1266,8 @@ export class WorkoutPlansController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Get post-session customer workout feedback (UC-31)',
-    description: 'Retrieves member fatigue, soreness, and physical feedback notes for a session.',
+    description:
+      'Retrieves member fatigue, soreness, and physical feedback notes for a session.',
   })
   @ApiResponse({
     status: 200,
@@ -1347,8 +1359,7 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 403,
-    description:
-      'Not authorized to view live status of this workout session.',
+    description: 'Not authorized to view live status of this workout session.',
   })
   @ApiResponse({
     status: 404,
@@ -1387,7 +1398,7 @@ export class WorkoutPlansController {
   @ApiResponse({
     status: 403,
     description:
-      'Not authorized to manage timer for another trainer\'s session.',
+      "Not authorized to manage timer for another trainer's session.",
   })
   @ApiResponse({
     status: 404,
@@ -1397,10 +1408,7 @@ export class WorkoutPlansController {
     @CurrentUser('sub') trainerId: string,
     @Param('sessionId', ParseUUIDPipe) sessionId: string,
   ): Promise<LiveSessionStatusResponseDto> {
-    return this.workoutPlansService.pauseResumeLiveTimer(
-      sessionId,
-      trainerId,
-    );
+    return this.workoutPlansService.pauseResumeLiveTimer(sessionId, trainerId);
   }
 
   /**
@@ -1426,7 +1434,8 @@ export class WorkoutPlansController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Workout logs recorded successfully with volume and calorie metrics.',
+    description:
+      'Workout logs recorded successfully with volume and calorie metrics.',
     type: WorkoutSessionLogsResponseDto,
   })
   @ApiResponse({

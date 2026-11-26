@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { CustomerBasicDto, ExerciseBasicDto } from './workout-plan-response.dto';
+import {
+  CustomerBasicDto,
+  ExerciseBasicDto,
+} from './workout-plan-response.dto';
 
 export class VersionExerciseDetailDto {
   @ApiProperty({ description: 'Mã chi tiết giáo án (pld_id)' })
@@ -30,7 +33,9 @@ export class VersionExerciseDetailDto {
 }
 
 export class WorkoutPlanVersionItemDto {
-  @ApiProperty({ description: 'Mã định danh duy nhất của phiên bản giáo án (plan_id)' })
+  @ApiProperty({
+    description: 'Mã định danh duy nhất của phiên bản giáo án (plan_id)',
+  })
   id: string;
 
   @ApiProperty({ description: 'Số thứ tự phiên bản (v1, v2, v3...)' })
@@ -60,7 +65,9 @@ export class WorkoutPlanVersionItemDto {
   @ApiPropertyOptional({ description: 'Mã giáo án cha (parent_plan_id)' })
   parentPlanId?: string | null;
 
-  @ApiProperty({ description: 'Đánh dấu đây có phải phiên bản HLV đang xem không' })
+  @ApiProperty({
+    description: 'Đánh dấu đây có phải phiên bản HLV đang xem không',
+  })
   isCurrent: boolean;
 
   @ApiProperty({ description: 'Số buổi tập trong tuần' })
@@ -69,10 +76,15 @@ export class WorkoutPlanVersionItemDto {
   @ApiProperty({ description: 'Tổng số bài tập' })
   totalExercises: number;
 
-  @ApiProperty({ description: 'Danh sách các nhóm cơ được tác động', type: [String] })
+  @ApiProperty({
+    description: 'Danh sách các nhóm cơ được tác động',
+    type: [String],
+  })
   muscleGroups: string[];
 
-  @ApiPropertyOptional({ description: 'Thông tin học viên được chỉ định (nếu có)' })
+  @ApiPropertyOptional({
+    description: 'Thông tin học viên được chỉ định (nếu có)',
+  })
   customer?: CustomerBasicDto | null;
 
   @ApiProperty({

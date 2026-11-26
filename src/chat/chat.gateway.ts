@@ -262,7 +262,11 @@ export class ChatGateway
       const isReceiverTrainer = Boolean(trainer);
 
       if (receiverAccId) {
-        const bodyText = savedMsg.content || (savedMsg.attachmentUrl ? '[Hình ảnh đính kèm]' : 'Bạn có tin nhắn mới');
+        const bodyText =
+          savedMsg.content ||
+          (savedMsg.attachmentUrl
+            ? '[Hình ảnh đính kèm]'
+            : 'Bạn có tin nhắn mới');
         await this.fcmService.sendPushNotification(receiverAccId, {
           id: savedMsg.id,
           title: `💬 Tin nhắn từ ${sender.fullName || 'OmniGym'}`,
@@ -272,25 +276,33 @@ export class ChatGateway
             : `/messages?partnerId=${sender.id}`,
           type: 'CHAT_MESSAGE',
         });
-        this.logger.log(`[Chat Web Push] Dispatched push notification to acc ${receiverAccId}`);
+        this.logger.log(
+          `[Chat Web Push] Dispatched push notification to acc ${receiverAccId}`,
+        );
 
         // Đồng thời phát qua NotificationsGateway để client đang mở bất kỳ trang nào cũng nhận được Desktop Push
         try {
           if (this.notificationsGateway?.server) {
-            this.notificationsGateway.server.to(`user_${receiverAccId}`).emit('message_notification', {
-              id: savedMsg.id,
-              senderId: sender.id,
-              senderName: sender.fullName,
-              content: savedMsg.content,
-              attachmentUrl: savedMsg.attachmentUrl,
-              sentAt: savedMsg.sentAt,
-            });
-            this.notificationsGateway.server.to(`user_${receiverAccId}`).emit('new_message', savedMsg);
+            this.notificationsGateway.server
+              .to(`user_${receiverAccId}`)
+              .emit('message_notification', {
+                id: savedMsg.id,
+                senderId: sender.id,
+                senderName: sender.fullName,
+                content: savedMsg.content,
+                attachmentUrl: savedMsg.attachmentUrl,
+                sentAt: savedMsg.sentAt,
+              });
+            this.notificationsGateway.server
+              .to(`user_${receiverAccId}`)
+              .emit('new_message', savedMsg);
           }
         } catch (gwErr) {}
       }
     } catch (pushErr: any) {
-      this.logger.warn(`[Chat Web Push Error] Failed to send push: ${pushErr?.message}`);
+      this.logger.warn(
+        `[Chat Web Push Error] Failed to send push: ${pushErr?.message}`,
+      );
     }
   }
 

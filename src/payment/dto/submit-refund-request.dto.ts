@@ -31,7 +31,8 @@ export class SubmitRefundRequestDto {
   reason: string;
 
   @ApiPropertyOptional({
-    description: 'Đường dẫn ảnh minh chứng lý do bất khả kháng (chỉ định bác sĩ, giấy chuyển công tác...)',
+    description:
+      'Đường dẫn ảnh minh chứng lý do bất khả kháng (chỉ định bác sĩ, giấy chuyển công tác...)',
     example: 'https://storage.googleapis.com/.../proof.jpg',
   })
   @IsString({ message: 'Proof URL must be a string' })
@@ -39,7 +40,8 @@ export class SubmitRefundRequestDto {
   proofUrl?: string;
 
   @ApiProperty({
-    description: 'Tên ngân hàng thụ hưởng (Vietcombank, MB Bank, Techcombank...)',
+    description:
+      'Tên ngân hàng thụ hưởng (Vietcombank, MB Bank, Techcombank...)',
     example: 'Vietcombank',
     maxLength: 100,
   })
@@ -59,13 +61,16 @@ export class SubmitRefundRequestDto {
   bankAccountNumber: string;
 
   @ApiProperty({
-    description: 'Họ và tên chủ tài khoản ngân hàng thụ hưởng (in hoa không dấu hoặc có dấu)',
+    description:
+      'Họ và tên chủ tài khoản ngân hàng thụ hưởng (in hoa không dấu hoặc có dấu)',
     example: 'NGUYEN VAN A',
     maxLength: 100,
   })
   @IsString({ message: 'Bank account holder name must be a string' })
   @IsNotEmpty({ message: 'Bank account holder name cannot be empty' })
-  @MaxLength(100, { message: 'Bank account holder name cannot exceed 100 characters' })
+  @MaxLength(100, {
+    message: 'Bank account holder name cannot exceed 100 characters',
+  })
   bankAccountHolder: string;
 }
 

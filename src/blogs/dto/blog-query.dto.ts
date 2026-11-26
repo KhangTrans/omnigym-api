@@ -5,7 +5,8 @@ import { blog_status_enum } from '@prisma/client';
 
 export class BlogQueryDto {
   @ApiPropertyOptional({
-    description: 'Keyword search query matching article title, summary, or author name',
+    description:
+      'Keyword search query matching article title, summary, or author name',
     example: 'recovery',
   })
   @IsOptional()
@@ -20,18 +21,22 @@ export class BlogQueryDto {
   })
   @IsOptional()
   @IsEnum(blog_status_enum, {
-    message: 'Status must be one of: DRAFT, PENDING_REVIEW, PUBLISHED, ARCHIVED.',
+    message:
+      'Status must be one of: DRAFT, PENDING_REVIEW, PUBLISHED, ARCHIVED.',
   })
   status?: blog_status_enum;
 
   @ApiPropertyOptional({
-    description: 'Filter by editorial category (e.g., NUTRITION, WORKOUT, RECOVERY, MINDSET)',
+    description:
+      'Filter by editorial category (e.g., NUTRITION, WORKOUT, RECOVERY, MINDSET)',
     example: 'NUTRITION',
   })
   @IsOptional()
   @IsString({ message: 'Category must be a string.' })
   @Transform(({ value }) =>
-    typeof value === 'string' && value.trim() ? value.trim().toUpperCase() : value,
+    typeof value === 'string' && value.trim()
+      ? value.trim().toUpperCase()
+      : value,
   )
   category?: string;
 
@@ -48,7 +53,8 @@ export class BlogQueryDto {
   page?: number = 1;
 
   @ApiPropertyOptional({
-    description: 'Number of records per page (minimum 1, maximum 50, default: 10)',
+    description:
+      'Number of records per page (minimum 1, maximum 50, default: 10)',
     example: 10,
     default: 10,
     minimum: 1,

@@ -1,4 +1,11 @@
-﻿import { Injectable, OnModuleInit, Logger, NotFoundException, Inject, forwardRef } from '@nestjs/common';
+﻿import {
+  Injectable,
+  OnModuleInit,
+  Logger,
+  NotFoundException,
+  Inject,
+  forwardRef,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { FcmService } from './fcm.service';
@@ -36,7 +43,9 @@ export class NotificationsService implements OnModuleInit {
       });
       this.logger.log('Legacy sample notifications cleaned up successfully.');
     } catch (e: any) {
-      this.logger.warn(`Failed to clean legacy sample notifications: ${e?.message}`);
+      this.logger.warn(
+        `Failed to clean legacy sample notifications: ${e?.message}`,
+      );
     }
   }
 
@@ -56,7 +65,6 @@ export class NotificationsService implements OnModuleInit {
     return new Date(date).toLocaleDateString('en-US');
   }
 
-
   /**
    * Lấy danh sách thông báo của tài khoản hiện tại kèm phân trang & bộ lọc
    */
@@ -65,18 +73,20 @@ export class NotificationsService implements OnModuleInit {
     query: QueryNotificationsDto,
   ): Promise<NotificationListResponseDto> {
     // Tự động dọn dẹp các thông báo mẫu nếu còn sót lại trong tài khoản này
-    await this.prisma.notification.deleteMany({
-      where: {
-        acc_id: accId,
-        title: {
-          in: [
-            'Thông báo hệ thống OmniGym',
-            'Bảo trì định kỳ cơ sở dữ liệu',
-            'Chào mừng bạn đến với OmniGym!',
-          ],
+    await this.prisma.notification
+      .deleteMany({
+        where: {
+          acc_id: accId,
+          title: {
+            in: [
+              'Thông báo hệ thống OmniGym',
+              'Bảo trì định kỳ cơ sở dữ liệu',
+              'Chào mừng bạn đến với OmniGym!',
+            ],
+          },
         },
-      },
-    }).catch(() => {});
+      })
+      .catch(() => {});
 
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.max(1, Math.min(100, Number(query.limit) || 20));
@@ -96,7 +106,9 @@ export class NotificationsService implements OnModuleInit {
 
     const [total, unreadCount, rawList] = await Promise.all([
       this.prisma.notification.count({ where }),
-      this.prisma.notification.count({ where: { acc_id: accId, isRead: false } }),
+      this.prisma.notification.count({
+        where: { acc_id: accId, isRead: false },
+      }),
       this.prisma.notification.findMany({
         where,
         orderBy: { createdAt: 'desc' },
@@ -136,17 +148,19 @@ export class NotificationsService implements OnModuleInit {
    */
   async getUnreadCount(accId: string): Promise<UnreadCountResponseDto> {
     // Tự động dọn dẹp các thông báo mẫu cũ nếu còn sót lại
-    await this.prisma.notification.deleteMany({
-      where: {
-        title: {
-          in: [
-            'Thông báo hệ thống OmniGym',
-            'Bảo trì định kỳ cơ sở dữ liệu',
-            'Chào mừng bạn đến với OmniGym!',
-          ],
+    await this.prisma.notification
+      .deleteMany({
+        where: {
+          title: {
+            in: [
+              'Thông báo hệ thống OmniGym',
+              'Bảo trì định kỳ cơ sở dữ liệu',
+              'Chào mừng bạn đến với OmniGym!',
+            ],
+          },
         },
-      },
-    }).catch(() => {});
+      })
+      .catch(() => {});
 
     const unreadCount = await this.prisma.notification.count({
       where: { acc_id: accId, isRead: false },
@@ -162,13 +176,18 @@ export class NotificationsService implements OnModuleInit {
   /**
    * Đánh dấu 1 thông báo là đã đọc
    */
-  async markAsRead(accId: string, notifId: string): Promise<{ statusCode: number; message: string }> {
+  async markAsRead(
+    accId: string,
+    notifId: string,
+  ): Promise<{ statusCode: number; message: string }> {
     const existing = await this.prisma.notification.findFirst({
       where: { id: notifId, acc_id: accId },
     });
 
     if (!existing) {
-      throw new NotFoundException('Không tìm thấy thông báo hoặc bạn không có quyền truy cập.');
+      throw new NotFoundException(
+        'Không tìm thấy thông báo hoặc bạn không có quyền truy cập.',
+      );
     }
 
     if (!existing.isRead) {
@@ -190,7 +209,9 @@ export class NotificationsService implements OnModuleInit {
   /**
    * Đánh dấu toàn bộ thông báo của tài khoản là đã đọc
    */
-  async markAllAsRead(accId: string): Promise<{ statusCode: number; message: string; updatedCount: number }> {
+  async markAllAsRead(
+    accId: string,
+  ): Promise<{ statusCode: number; message: string; updatedCount: number }> {
     const result = await this.prisma.notification.updateMany({
       where: {
         acc_id: accId,
@@ -235,7 +256,9 @@ export class NotificationsService implements OnModuleInit {
 
     const elapsed = Date.now() - startMs;
     // BR-059 Enforcement logging: Thông báo phải hoàn tất gửi trong vòng 3 giây (3000ms)
-    this.logger.log(`[BR-059] Push Notification dispatched to account ${accId} in ${elapsed}ms (Limit: 3000ms)`);
+    this.logger.log(
+      `[BR-059] Push Notification dispatched to account ${accId} in ${elapsed}ms (Limit: 3000ms)`,
+    );
 
     // Bắn thông báo realtime qua WebSocket Socket.IO Gateway (BR-059)
     try {
@@ -250,7 +273,9 @@ export class NotificationsService implements OnModuleInit {
         timeAgo: 'Vừa xong',
       });
     } catch (err: any) {
-      this.logger.error(`[WebSocket Error] Failed to emit realtime notification: ${err?.message}`);
+      this.logger.error(
+        `[WebSocket Error] Failed to emit realtime notification: ${err?.message}`,
+      );
     }
 
     // Bắn thông báo đẩy ngoại tuyến (Firebase Cloud Messaging - Web Push)
@@ -263,7 +288,9 @@ export class NotificationsService implements OnModuleInit {
         type: created.type,
       });
     } catch (pushErr: any) {
-      this.logger.warn(`[FCM Error] Could not dispatch push notification: ${pushErr?.message}`);
+      this.logger.warn(
+        `[FCM Error] Could not dispatch push notification: ${pushErr?.message}`,
+      );
     }
 
     return created;
@@ -272,13 +299,22 @@ export class NotificationsService implements OnModuleInit {
   /**
    * UC-35.2: Xem chi tiết thông báo (Tự động đánh dấu đã đọc khi xem)
    */
-  async getNotificationDetail(accId: string, notifId: string): Promise<{ statusCode: number; message: string; data: NotificationItemDto }> {
+  async getNotificationDetail(
+    accId: string,
+    notifId: string,
+  ): Promise<{
+    statusCode: number;
+    message: string;
+    data: NotificationItemDto;
+  }> {
     const existing = await this.prisma.notification.findFirst({
       where: { id: notifId, acc_id: accId },
     });
 
     if (!existing) {
-      throw new NotFoundException('Không tìm thấy thông báo hoặc bạn không có quyền truy cập.');
+      throw new NotFoundException(
+        'Không tìm thấy thông báo hoặc bạn không có quyền truy cập.',
+      );
     }
 
     let readAt = existing.readAt;
@@ -315,13 +351,18 @@ export class NotificationsService implements OnModuleInit {
   /**
    * UC-35.3: Xóa một thông báo theo ID
    */
-  async deleteNotification(accId: string, notifId: string): Promise<{ statusCode: number; message: string; id: string }> {
+  async deleteNotification(
+    accId: string,
+    notifId: string,
+  ): Promise<{ statusCode: number; message: string; id: string }> {
     const existing = await this.prisma.notification.findFirst({
       where: { id: notifId, acc_id: accId },
     });
 
     if (!existing) {
-      throw new NotFoundException('Không tìm thấy thông báo hoặc bạn không có quyền xóa.');
+      throw new NotFoundException(
+        'Không tìm thấy thông báo hoặc bạn không có quyền xóa.',
+      );
     }
 
     await this.prisma.notification.delete({
@@ -351,11 +392,15 @@ export class NotificationsService implements OnModuleInit {
 
     const result = await this.prisma.notification.deleteMany({ where });
 
-    this.logger.log(`Deleted ${result.count} notifications for account ${accId} (onlyRead=${onlyRead})`);
+    this.logger.log(
+      `Deleted ${result.count} notifications for account ${accId} (onlyRead=${onlyRead})`,
+    );
 
     return {
       statusCode: 200,
-      message: onlyRead ? 'Đã xóa toàn bộ thông báo đã đọc.' : 'Đã xóa toàn bộ thông báo.',
+      message: onlyRead
+        ? 'Đã xóa toàn bộ thông báo đã đọc.'
+        : 'Đã xóa toàn bộ thông báo.',
       deletedCount: result.count,
     };
   }
@@ -364,7 +409,7 @@ export class NotificationsService implements OnModuleInit {
    * UC-36: Tự động quét và phát thông báo gói tập sắp hết hạn theo chuẩn BR-060
    * Các mốc thông báo: 14 ngày, 7 ngày, 3 ngày và 24 giờ trước khi hết hạn, hoặc còn ít buổi (<= 2 buổi).
    */
-    /**
+  /**
    * Tự động quét và phát thông báo nhắc nhở ca tập sắp tới (60 - 90 phút trước giờ bắt đầu)
    */
   async scanAndNotifyUpcomingSessions() {
@@ -374,7 +419,7 @@ export class NotificationsService implements OnModuleInit {
 
     const upcomingSessions = await this.prisma.workoutSession.findMany({
       where: {
-        status: "SCHEDULED",
+        status: 'SCHEDULED',
         startTime: {
           gte: in60Min,
           lte: in90Min,
@@ -398,12 +443,12 @@ export class NotificationsService implements OnModuleInit {
     const details: any[] = [];
 
     for (const session of upcomingSessions) {
-      const timeStr = new Date(session.startTime).toLocaleTimeString("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
+      const timeStr = new Date(session.startTime).toLocaleTimeString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
       });
-      const customerName = session.customers?.fullName || "Học viên";
-      const trainerName = session.trainers?.fullName || "Huấn luyện viên";
+      const customerName = session.customers?.fullName || 'Học viên';
+      const trainerName = session.trainers?.fullName || 'Huấn luyện viên';
 
       // 1. Nhắc nhở Học viên
       if (session.customers?.accounts?.id) {
@@ -420,7 +465,7 @@ export class NotificationsService implements OnModuleInit {
             title: `⏰ Nhắc nhở: Ca tập cùng HLV ${trainerName} sắp bắt đầu!`,
             content: `Ca tập của bạn sẽ bắt đầu lúc ${timeStr} hôm nay. Hãy chuẩn bị trang phục thể thao và đến trước 10 phút nhé! [Ca: ${session.sess_id}]`,
             type: NotificationType.SCHEDULE_REMINDER,
-            linkUrl: "/notifications",
+            linkUrl: '/notifications',
           });
           sentCount++;
         }
@@ -441,7 +486,7 @@ export class NotificationsService implements OnModuleInit {
             title: `📋 Ca tập sắp diễn ra với học viên ${customerName}`,
             content: `Bạn có lịch hướng dẫn lúc ${timeStr} hôm nay. Kiểm tra lại giáo án và sẵn sàng đón học viên. [Ca: ${session.sess_id}]`,
             type: NotificationType.SCHEDULE_REMINDER,
-            linkUrl: "/trainer/notifications",
+            linkUrl: '/trainer/notifications',
           });
           sentCount++;
         }
@@ -455,7 +500,9 @@ export class NotificationsService implements OnModuleInit {
       });
     }
 
-    this.logger.log(`[Upcoming Sessions] Scanned ${upcomingSessions.length} sessions, sent ${sentCount} reminders.`);
+    this.logger.log(
+      `[Upcoming Sessions] Scanned ${upcomingSessions.length} sessions, sent ${sentCount} reminders.`,
+    );
     return {
       scannedCount: upcomingSessions.length,
       notificationsSent: sentCount,
@@ -463,9 +510,17 @@ export class NotificationsService implements OnModuleInit {
     };
   }
 
-  async scanAndNotifyExpiringPackages(): Promise<{ scannedCount: number; notificationsSent: number; details: any[] }> {
+  async scanAndNotifyExpiringPackages(): Promise<{
+    scannedCount: number;
+    notificationsSent: number;
+    details: any[];
+  }> {
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
     const todayEnd = new Date(todayStart.getTime() + 24 * 3600 * 1000 - 1);
 
     const activePackages = await this.prisma.customer_packages.findMany({
@@ -502,8 +557,10 @@ export class NotificationsService implements OnModuleInit {
       const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
       // Kiểm tra các mốc quy định trong BR-060: 14 ngày, 7 ngày, 3 ngày, 1 ngày (24 giờ)
-      const isDayMilestone = diffDays === 14 || diffDays === 7 || diffDays === 3 || diffDays === 1;
-      const isFewSessionsMilestone = cp.remaining_sessions > 0 && cp.remaining_sessions <= 2;
+      const isDayMilestone =
+        diffDays === 14 || diffDays === 7 || diffDays === 3 || diffDays === 1;
+      const isFewSessionsMilestone =
+        cp.remaining_sessions > 0 && cp.remaining_sessions <= 2;
 
       if (!isDayMilestone && !isFewSessionsMilestone) {
         continue;
@@ -571,7 +628,9 @@ export class NotificationsService implements OnModuleInit {
       });
     }
 
-    this.logger.log(`[UC-36 / BR-060] Scanned ${activePackages.length} active packages. Sent ${notificationsSent} expiration notifications.`);
+    this.logger.log(
+      `[UC-36 / BR-060] Scanned ${activePackages.length} active packages. Sent ${notificationsSent} expiration notifications.`,
+    );
 
     return {
       scannedCount: activePackages.length,
@@ -592,7 +651,9 @@ export class NotificationsService implements OnModuleInit {
     isTargetTrainer = true,
   ) {
     const roleTitle = isTargetTrainer ? 'Học viên' : 'HLV';
-    const linkUrl = isTargetTrainer ? '/trainer/reschedule/requests' : '/workout';
+    const linkUrl = isTargetTrainer
+      ? '/trainer/reschedule/requests'
+      : '/workout';
     return this.createNotification(targetAccountId, {
       title: `Yêu cầu đổi lịch ca tập từ ${roleTitle} ${senderName}`,
       content: `${roleTitle} ${senderName} đã đề xuất dời ca tập từ ${sessionTimeStr} sang thời gian mới: ${proposedTimeStr}.${reason ? ` Lý do: "${reason}".` : ''}`,
@@ -611,7 +672,9 @@ export class NotificationsService implements OnModuleInit {
     newTimeStr?: string | null,
     isTargetTrainer = false,
   ) {
-    const linkUrl = isTargetTrainer ? '/trainer/reschedule/requests' : '/workout';
+    const linkUrl = isTargetTrainer
+      ? '/trainer/reschedule/requests'
+      : '/workout';
     const statusText = isAccepted ? 'ĐỒNG Ý' : 'TỪ CHỐI';
     const title = isAccepted
       ? `Ca tập đã được dời lịch thành công!`
@@ -623,7 +686,9 @@ export class NotificationsService implements OnModuleInit {
     return this.createNotification(targetAccountId, {
       title,
       content,
-      type: isAccepted ? NotificationType.SCHEDULE_NEW : NotificationType.SCHEDULE_REMINDER,
+      type: isAccepted
+        ? NotificationType.SCHEDULE_NEW
+        : NotificationType.SCHEDULE_REMINDER,
       linkUrl,
     });
   }
@@ -657,12 +722,12 @@ export class NotificationsService implements OnModuleInit {
     const quotaStr =
       remainingSessions !== undefined && totalSessions !== undefined
         ? ` Số buổi còn lại trong gói: ${remainingSessions}/${totalSessions} buổi.`
-        : "";
+        : '';
     return this.createNotification(trainerAccountId, {
-      title: "Học viên đã xác nhận hoàn thành buổi tập!",
+      title: 'Học viên đã xác nhận hoàn thành buổi tập!',
       content: `Học viên ${customerName} đã ký duyệt hoàn tất ca tập lúc ${sessionTimeStr}.${quotaStr}`,
       type: NotificationType.SCHEDULE_NEW,
-      linkUrl: "/trainer/calendar",
+      linkUrl: '/trainer/calendar',
     });
   }
 
@@ -676,10 +741,10 @@ export class NotificationsService implements OnModuleInit {
     otp: string,
   ) {
     return this.createNotification(customerAccountId, {
-      title: "Yêu cầu xác nhận hoàn tất buổi tập",
+      title: 'Yêu cầu xác nhận hoàn tất buổi tập',
       content: `HLV ${trainerName} đã yêu cầu xác nhận hoàn thành buổi tập lúc ${sessionTimeStr}. Vui lòng nhập mã OTP: ${otp} hoặc quét mã QR trong 10 phút.`,
       type: NotificationType.SCHEDULE_REMINDER,
-      linkUrl: "/workout",
+      linkUrl: '/workout',
     });
   }
 
@@ -692,10 +757,10 @@ export class NotificationsService implements OnModuleInit {
     sessionTimeStr: string,
   ) {
     return this.createNotification(customerAccountId, {
-      title: "HLV đã cập nhật nhận xét buổi tập!",
+      title: 'HLV đã cập nhật nhận xét buổi tập!',
       content: `HLV ${trainerName} đã hoàn thành đánh giá kỹ thuật và nhận xét cho buổi tập lúc ${sessionTimeStr}.`,
       type: NotificationType.SYSTEM,
-      linkUrl: "/workout",
+      linkUrl: '/workout',
     });
   }
 
@@ -759,5 +824,4 @@ export class NotificationsService implements OnModuleInit {
       linkUrl: '/profile?tab=membership',
     });
   }
-
 }
