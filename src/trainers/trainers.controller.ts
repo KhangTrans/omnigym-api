@@ -938,16 +938,16 @@ export class TrainersController {
   }
 
   /**
-   * Cập nhật hồ sơ Huấn luyện viên (Thông tin, CCCD, Tiểu sử)
+   * Cập nhật thông tin hồ sơ Huấn luyện viên (UC-43.1)
    */
   @Patch('profile')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.TRAINER, Role.SYSTEM_ADMIN, Role.MANAGER)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({
-    summary: 'Cập nhật hồ sơ huấn luyện viên (Thông tin, CCCD, Tiểu sử)',
+    summary: 'Cập nhật thông tin hồ sơ huấn luyện viên',
     description:
-      'Cho phép HLV cập nhật thông tin cá nhân, CCCD mặt trước/sau. Nếu hồ sơ từng bị REJECTED, hệ thống sẽ tự động chuyển về PENDING để chờ duyệt lại.',
+      'Cập nhật tên, số điện thoại, ảnh đại diện, chuyên môn hoặc tiểu sử mà không đổi trạng thái xét duyệt.',
   })
   @ApiResponse({
     status: 200,

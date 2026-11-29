@@ -42,7 +42,7 @@ export class PreCheckCertificateResponseDto {
 
   @ApiPropertyOptional({
     example:
-      'Ảnh nghi vấn là bản photocopy hoặc scan đen trắng. Vui lòng tải lên ảnh chụp bản gốc có màu.',
+      'This image appears to be a photocopy or a black-and-white scan. Please upload a color photo of the original certificate so we can verify its authenticity.',
     description: 'Lý do từ chối nếu không hợp lệ',
   })
   reason?: string;

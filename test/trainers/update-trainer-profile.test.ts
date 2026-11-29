@@ -113,32 +113,31 @@ describe('UC-43.1: Update Trainer Profile (TrainersService)', () => {
     expect(result.id).toBe('trainer-uuid-1');
   });
 
-  it('[TRAINER_UC43.1_UTCID02] should automatically transition approval status from REJECTED to PENDING upon profile resubmission', async () => {
+  it('[TRAINER_UC43.1_UTCID02] should keep a rejected application unchanged until explicit resubmission', async () => {
     const rejectedTrainer = {
       ...mockTrainer,
       approval_status: trainer_status_enum.REJECTED,
+      identity_number: '012345678901',
+      identity_card_front: 'https://res.cloudinary.com/id-front.jpg',
+      identity_card_back: 'https://res.cloudinary.com/id-back.jpg',
+      certificates: [{ id: 'certificate-1' }],
     };
-    prisma.trainer.findUnique
-      .mockResolvedValueOnce(rejectedTrainer)
-      .mockResolvedValueOnce({
-        ...rejectedTrainer,
-        approval_status: trainer_status_enum.PENDING,
-      });
-
-    const updateDto = {
-      bio: 'Updated bio with more comprehensive credentials',
-    };
-
-    await service.updateTrainerProfile('trainer-uuid-1', updateDto);
-
-    expect(prisma.trainer.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { id: 'trainer-uuid-1' },
-        data: expect.objectContaining({
-          approval_status: trainer_status_enum.PENDING,
-        }),
-      }),
+    prisma.trainer.findUnique.mockResolvedValue(rejectedTrainer);
+    prisma.trainer.update.mockImplementation(async ({ data }) =>
+      Object.assign(rejectedTrainer, data),
     );
+
+    const bio = 'Updated bio with more comprehensive credentials';
+    const saved = await service.updateTrainerProfile('trainer-uuid-1', { bio });
+
+    expect(saved.bio).toBe(bio);
+    expect(saved.approvalStatus).toBe(trainer_status_enum.REJECTED);
+
+    await service.resubmitApplication('trainer-uuid-1');
+
+    const resubmitted = await service.getTrainerProfile('trainer-uuid-1');
+    expect(resubmitted.approvalStatus).toBe(trainer_status_enum.PENDING);
+    expect(resubmitted.bio).toBe(bio);
   });
 
   it('[TRAINER_UC43.1_UTCID03] should throw ConflictException when new phone number is already registered by another account (BR-002)', async () => {

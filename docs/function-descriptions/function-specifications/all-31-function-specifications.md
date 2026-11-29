@@ -169,7 +169,7 @@ Empty / Error State: Displays toast or inline error banner if phone number is du
 | ratingAvg | Aggregate customer rating score on a 5.0 scale. |
 | completedSessions | Total count of completed coaching sessions. |
 | activeClients | Number of trainees currently under active coaching. |
-| approvalStatus | Profile verification status ('APPROVED' or 'PENDING'). |
+| approvalStatus | Current profile verification status. Saving profile changes preserves this status. A Trainer with a rejected application can resubmit it from the profile overview. |
 | updatedAt | ISO 8601 timestamp of profile modification. |
 
 ---

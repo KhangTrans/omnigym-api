@@ -306,12 +306,10 @@ export class KycService {
     documentNumber: string | null;
     frontImage: string | null;
     backImage: string | null;
-    portraitImage: string | null;
   } {
     let documentNumber: string | null = null;
     let frontImage: string | null = null;
     let backImage: string | null = null;
-    let portraitImage: string | null = null;
 
     // Ưu tiên 1: Quét tìm số CCCD 12 chữ số chuẩn Việt Nam (bắt đầu bằng 0 và có 12 chữ số)
     for (const src of sources) {
@@ -375,24 +373,9 @@ export class KycService {
         ]);
         if (back && typeof back === 'string') backImage = back.trim();
       }
-
-      if (!portraitImage) {
-        const portrait = this.extractFieldDeep(src, [
-          'selfie_image',
-          'portrait_image',
-          'face_image',
-          'selfie',
-          'portrait',
-          'document_portrait',
-          'portraitImage',
-          'portrait_url',
-        ]);
-        if (portrait && typeof portrait === 'string')
-          portraitImage = portrait.trim();
-      }
     }
 
-    return { documentNumber, frontImage, backImage, portraitImage };
+    return { documentNumber, frontImage, backImage };
   }
 
   /**
@@ -470,7 +453,6 @@ export class KycService {
     const documentNumber = extracted.documentNumber;
     let frontImage = extracted.frontImage;
     let backImage = extracted.backImage;
-    let portraitImage = extracted.portraitImage;
 
     // Tải ảnh lên Cloudinary để lưu trữ vĩnh viễn và đảm bảo độ dài URL hợp lệ
     if (frontImage) {
@@ -485,13 +467,6 @@ export class KycService {
         'omnigym/trainers/cccd',
       );
     }
-    if (portraitImage) {
-      portraitImage = await this.uploadToCloudinarySafely(
-        portraitImage,
-        'omnigym/trainers/avatars',
-      );
-    }
-
     const redisPayload = {
       status: finalStatus,
       rawStatus: rawStatus || finalStatus,
@@ -500,7 +475,6 @@ export class KycService {
       documentNumber,
       frontImage,
       backImage,
-      portraitImage,
       updatedAt: new Date().toISOString(),
     };
 
@@ -613,7 +587,6 @@ export class KycService {
           const docNum = extracted.documentNumber || parsedData.documentNumber;
           let frontImg = extracted.frontImage || parsedData.frontImage;
           let backImg = extracted.backImage || parsedData.backImage;
-          let portraitImg = extracted.portraitImage || parsedData.portraitImage;
 
           if (frontImg) {
             frontImg = await this.uploadToCloudinarySafely(
@@ -627,13 +600,6 @@ export class KycService {
               'omnigym/trainers/cccd',
             );
           }
-          if (portraitImg) {
-            portraitImg = await this.uploadToCloudinarySafely(
-              portraitImg,
-              'omnigym/trainers/avatars',
-            );
-          }
-
           parsedData = {
             ...parsedData,
             status: 'APPROVED',
@@ -641,7 +607,6 @@ export class KycService {
             documentNumber: docNum,
             frontImage: frontImg,
             backImage: backImg,
-            portraitImage: portraitImg,
             updatedAt: new Date().toISOString(),
           };
 
@@ -699,7 +664,6 @@ export class KycService {
       frontImage:
         parsedData?.frontImage || trainer?.identity_card_front || null,
       backImage: parsedData?.backImage || trainer?.identity_card_back || null,
-      portraitImage: parsedData?.portraitImage || null,
       updatedAt: parsedData?.updatedAt || null,
     };
   }

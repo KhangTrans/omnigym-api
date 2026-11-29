@@ -148,7 +148,7 @@ export class CertificateVerifierService {
         valid: false,
         flagCode: 'IMAGE_NOT_COLOR_SUSPECTED',
         reason:
-          'Ảnh nghi vấn là bản photocopy hoặc scan đen trắng. Vui lòng tải lên ảnh chụp bản gốc có màu để xác minh tính xác thực.',
+          'This image appears to be a photocopy or a black-and-white scan. Please upload a color photo of the original certificate so we can verify its authenticity.',
         metrics: {
           width,
           height,
