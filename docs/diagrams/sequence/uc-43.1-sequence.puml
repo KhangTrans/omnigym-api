@@ -76,12 +76,6 @@ Service -> Service : 9. Keep verified identity immutable
 activate Service
 deactivate Service
 
-opt Previous Status Was REJECTED
-    Service -> Service : 9.1. Set approval_status = PENDING
-    activate Service
-    deactivate Service
-end
-
 Service -> Repo : 10. updateTrainerProfileTransaction(userId, updateData)
 activate Repo
 Repo -> DB : 10.1. Execute UPDATE Query

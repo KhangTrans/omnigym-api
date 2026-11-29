@@ -1799,14 +1799,13 @@ export class TrainersService {
   }
 
   /**
-   * Cập nhật hồ sơ Huấn luyện viên (Thông tin cá nhân, CCCD, Tiểu sử)
-   * Nếu HLV từng bị REJECTED, sau khi cập nhật trạng thái sẽ tự động chuyển về PENDING để chờ duyệt lại.
+   * UC-43.1: Cập nhật thông tin hồ sơ HLV, giữ nguyên trạng thái xét duyệt.
    */
   async updateTrainerProfile(
     userId: string,
     dto: UpdateTrainerProfileDto,
   ): Promise<TrainerProfileResponseDto> {
-    this.logger.log(`[UC-43.2] Cập nhật hồ sơ HLV: ${userId}`);
+    this.logger.log(`[UC-43.1] Cập nhật hồ sơ HLV: ${userId}`);
 
     const trainer = await this.prisma.trainer.findUnique({
       where: { id: userId },
@@ -1862,11 +1861,6 @@ export class TrainersService {
       trainerUpdateData.bio = dto.bio.trim();
     }
     // Số năm kinh nghiệm (experience_years) và thông tin định danh CCCD bị khóa chỉnh sửa tự do (BR-015)
-
-    // Nếu hồ sơ trước đó bị REJECTED, tự động chuyển về PENDING khi HLV sửa thông tin
-    if (trainer.approval_status === trainer_status_enum.REJECTED) {
-      trainerUpdateData.approval_status = trainer_status_enum.PENDING;
-    }
 
     await this.prisma.$transaction(async (tx) => {
       if (Object.keys(accountUpdateData).length > 0) {

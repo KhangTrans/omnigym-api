@@ -10,7 +10,7 @@ Figure 3.11.1: Trainer Application & Onboarding Registration Screen
 Hero Header Banner: Welcoming banner outlining career perks, professional gym culture, and application timeline.
 Personal & Account Credentials Section:
 - Full Legal Name, Email Address, Contact Phone, and Account Password inputs (with visibility toggle).
-- Clear front-facing portrait photograph upload box ('Avatar').
+- Clear front-facing portrait photograph upload box ('Avatar'). The form requires a separately uploaded photo before submission; eKYC does not fill or overwrite it.
 Citizen Identification (CCCD) Section:
 - 12-digit National Citizen Identification Number input.
 - Dual upload dropzones for front and back sides of the citizen ID card.
@@ -24,7 +24,7 @@ Accredited Certificates Section:
 - '+ Add Another Certificate' button (minimum 1 accredited certificate required).
 Action Buttons: Primary 'Submit Application' button (emerald background) triggering application submission.
 Loading State: Displays spinner animation and disabled state on 'Submit Application' button during file uploads and registration.
-Empty / Error State: Displays inline error alert or toast if email/phone already exists, password is too short, or if no certificates are attached.
+Empty / Error State: Displays a toast if email/phone already exists, the password is too short, or no certificates are attached.
 
 ## 3.11.3 Function Details
 
