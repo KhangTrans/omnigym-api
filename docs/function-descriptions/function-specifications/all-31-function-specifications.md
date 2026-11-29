@@ -695,12 +695,27 @@ Interface: Web Customer Portal - Workout Schedule & Session Details Modal (/work
 
 Figure 3.26.1: Customer Workout Session Detail & Reschedule Proposal Review Interface
 
-Header & Session Context: Modal title 'Session Details' with package title, assigned trainer profile, session status badge ('Scheduled'), and modal close button ('X').
-Reschedule Proposal Pending Banner: Prominent amber-accented banner displaying 'Reschedule Proposal Pending' header with clock icon, 'Awaiting Your Decision' status pill, proposed new date & time slot in bold monospace text, and coach's explanatory reason quote.
-Action Control Buttons: Primary 'Accept New Time' button (emerald styling with checkmark icon) to approve proposal and update schedule, and secondary 'Decline' button (subtle border with X icon) to reject proposal and maintain original time slot.
-Decline Feedback Input: Optional text input/textarea allowing member to provide feedback or a reason when declining the proposal.
-Loading State: Displays spinner icon ('Loader2') and disabled state on action buttons ('Declining...' / 'Accepting...') during submission to prevent duplicate actions.
-Empty / Error State: Displays inline error alert banner within modal upon request failure or slot conflict (e.g., trainer day off, conflicting schedule, or expired package), accompanied by error toast notification.
+Modal Header: Session title 'Buổi tập cá nhân' (Personal Training Session) accompanied by session timing badge ('FRIDAY · YYYY-MM-DD  HH:mm – HH:mm'), dumbell icon, and close button ('X').
+
+Reschedule Proposal Pending Banner: Prominent amber-accented banner displaying 'Reschedule Proposal Pending' with clock icon, 'Awaiting Your Decision' status badge, proposed new date & time slot in bold text ('Proposed New Time: Day, Month DD, YYYY, HH:mm AM/PM'), and coach's explanatory reason quote ('Coach Reason: "..."').
+
+Action Control Buttons:
+- 'Decline' button: Secondary action button with subtle border and '✕' icon to reject the proposal and maintain the original time slot.
+- 'Accept New Time' button: Primary action button with emerald green background and checkmark icon to approve the proposal and update the session schedule.
+
+Session Profile & Package Information Cards:
+- Assigned Trainer Card: Coach thumbnail avatar, full name, and registered phone number.
+- Active Package Card: Package name, active package badge, and coaching classification ('1:1 Coaching').
+
+Trainer Notes & Exercise List:
+- Trainer Notes: Informative banner highlighting trainer notes and coaching focus.
+- Exercise List: Container presenting assigned exercise items for the session (or empty state 'No exercises assigned for this session yet.').
+
+Modal Footer: 'Verify & Finish' action button (when applicable) alongside 'Close' button to dismiss dialog.
+
+Loading State: Action buttons display spinner animation and labels ('Declining...' / 'Accepting...') while disabling user interaction during API submission.
+
+Error State: Inline error banner in soft red within the reschedule card displaying validation alerts or conflict notifications.
 
 ## 3.26.3 Function Details
 
@@ -739,14 +754,25 @@ Interface: Web Trainer Portal - Calendar & Reschedule Proposal Modal (/trainer/c
 
 Figure 3.40.5.1: Trainer Reschedule Proposal Modal Based on Member Availability
 
-Header & Target Session Context: Modal title 'Propose Session Reschedule' with clock icon, client name subtitle, current session time card, and close button ('X').
-Target Date Picker: HTML date input field allowing trainer to pick a target future date, constrained to current or future dates.
-Member Registered Availability Indicator: Visual status banner indicating whether the student has pre-set availability hours for the selected day of the week ('Student has registered availability' vs 'Open flexible schedule').
-Standard Time Slots Grid: 8-slot interactive grid of standard 90-minute time slots (05:00-06:30, 07:00-08:30, 09:00-10:30, 11:00-12:30, 13:00-14:30, 15:00-16:30, 17:00-18:30, 19:00-20:30). Each card displays availability status ('Free' with checkmark, or dimmed 'Unavailable' with specific badges such as 'Not in member schedule', 'Trainer booked', 'Member booked', or 'Approved day off').
-Reschedule Rationale Textarea: Multi-line text field for the trainer to explain the reschedule reason to the student (5 to 255 characters).
-Action Buttons: Secondary 'Cancel' button to discard and primary 'Submit Proposal' button (emerald background) to dispatch proposal to student.
-Loading State: Displays spinner animation in slot container during availability lookup and on 'Submit Proposal' button during submission.
-Empty / Error State: Displays toast or inline alert when session falls outside the 4h-12h reschedule window, when maximum reschedules (2) are reached, or when conflicts occur.
+Modal Header: Clock icon, title 'Propose Session Reschedule', subtitle showing target client, and close button ('X').
+
+Current Scheduled Slot Summary: Card labeled 'CURRENT SCHEDULED SLOT' showing workout plan title, scheduled time range (HH:mm - HH:mm), and full date.
+
+Select Proposed Date: Date picker field labeled 'Select Proposed Date *', defaulted or selectable to a future date.
+
+Available Time Slots:
+- Header & Status: Label 'Available Time Slots *', dynamic selection tag (e.g., 'Slot X Selected'), and member availability status banner (indicating registered availability or open flexible schedule).
+- 8-Slot Grid: Standard 90-minute slots (Slot 1 to Slot 8) with time ranges, showing 'Free' (emerald with checkmark) for available slots or dimmed 'Busy' / specific unavailable reason.
+
+Reason for Reschedule: Textarea labeled 'Reason for Reschedule *' with placeholder 'Enter explanation for the reschedule proposal (minimum 5 characters)...' (5 to 255 characters).
+
+Reschedule Policy Box: Information banner outlining policy rules (minimum 4 hours advance notice, alignment with member schedule, client confirmation required).
+
+Action Buttons: 'Cancel' button to discard and 'Submit Proposal' primary button (emerald background) to dispatch proposal to client.
+
+Loading State: Loading indicator when fetching slots for a date; submit button displays spinner and 'Submitting...' when processing.
+
+Error State: Inline error banner in soft red showing validation alerts (e.g., less than 4 hours advance, maximum reschedules reached, or conflicting slots).
 
 ## 3.40.5.3 Function Details
 

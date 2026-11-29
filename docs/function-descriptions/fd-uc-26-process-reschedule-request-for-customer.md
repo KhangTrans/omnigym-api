@@ -7,12 +7,27 @@ Interface: Web Customer Portal - Workout Schedule & Session Details Modal (/work
 
 Figure 3.26.1: Customer Workout Session Detail & Reschedule Proposal Review Interface
 
-Header & Session Context: Modal title 'Session Details' with package title, assigned trainer profile, session status badge ('Scheduled'), and modal close button ('X').
-Reschedule Proposal Pending Banner: Prominent amber-accented banner displaying 'Reschedule Proposal Pending' header with clock icon, 'Awaiting Your Decision' status pill, proposed new date & time slot in bold monospace text, and coach's explanatory reason quote.
-Action Control Buttons: Primary 'Accept New Time' button (emerald styling with checkmark icon) to approve proposal and update schedule, and secondary 'Decline' button (subtle border with X icon) to reject proposal and maintain original time slot.
-Decline Feedback Input: Optional text input/textarea allowing member to provide feedback or a reason when declining the proposal.
-Loading State: Displays spinner icon ('Loader2') and disabled state on action buttons ('Declining...' / 'Accepting...') during submission to prevent duplicate actions.
-Empty / Error State: Displays inline error alert banner within modal upon request failure or slot conflict (e.g., trainer day off, conflicting schedule, or expired package), accompanied by error toast notification.
+Modal Header: Session title 'Buổi tập cá nhân' (Personal Training Session) accompanied by session timing badge ('FRIDAY · YYYY-MM-DD  HH:mm – HH:mm'), dumbell icon, and close button ('X').
+
+Reschedule Proposal Pending Banner: Prominent amber-accented banner displaying 'Reschedule Proposal Pending' with clock icon, 'Awaiting Your Decision' status badge, proposed new date & time slot in bold text ('Proposed New Time: Day, Month DD, YYYY, HH:mm AM/PM'), and coach's explanatory reason quote ('Coach Reason: "..."').
+
+Action Control Buttons:
+- 'Decline' button: Secondary action button with subtle border and '✕' icon to reject the proposal and maintain the original time slot.
+- 'Accept New Time' button: Primary action button with emerald green background and checkmark icon to approve the proposal and update the session schedule.
+
+Session Profile & Package Information Cards:
+- Assigned Trainer Card: Coach thumbnail avatar, full name, and registered phone number.
+- Active Package Card: Package name, active package badge, and coaching classification ('1:1 Coaching').
+
+Trainer Notes & Exercise List:
+- Trainer Notes: Informative banner highlighting trainer notes and coaching focus.
+- Exercise List: Container presenting assigned exercise items for the session (or empty state 'No exercises assigned for this session yet.').
+
+Modal Footer: 'Verify & Finish' action button (when applicable) alongside 'Close' button to dismiss dialog.
+
+Loading State: Action buttons display spinner animation and labels ('Declining...' / 'Accepting...') while disabling user interaction during API submission.
+
+Error State: Inline error banner in soft red within the reschedule card displaying validation alerts or conflict notifications.
 
 ## 3.26.3 Function Details
 
