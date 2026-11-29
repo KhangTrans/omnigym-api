@@ -583,28 +583,12 @@ export class TrainersService {
       }),
     );
 
-    const adminPkgIds = (trainer.reviews as any[])
-      .map((r: any) => r.pkg_id)
-      .filter(Boolean) as string[];
-    const adminPackageMap = new Map<string, string>();
-    if (adminPkgIds.length > 0) {
-      const pkgs = await this.prisma.package.findMany({
-        where: { id: { in: adminPkgIds } },
-        select: { id: true, name: true },
-      });
-      pkgs.forEach((p) => adminPackageMap.set(p.id, p.name));
-    }
-
     const reviews: TrainerReviewDto[] = (trainer.reviews as any[]).map(
       (rev: any) => ({
         id: rev.trev_id,
         customerId: rev.customerId,
         customerName: rev.customer?.fullName || 'Hội viên OmniGym',
         customerAvatar: rev.customer?.accounts?.avatarUrl || null,
-        packageId: rev.pkg_id || null,
-        packageName: rev.pkg_id
-          ? adminPackageMap.get(rev.pkg_id) || null
-          : null,
         rating: rev.rating,
         comment: rev.comment,
         replyComment: rev.reply_comment,
