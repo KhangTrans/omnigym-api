@@ -75,8 +75,6 @@ import { AddTrainerCertificateDto } from './dto/add-certificate.dto';
 import { UpdateTrainerProfileDto } from './dto/update-trainer-profile.dto';
 import {
   AdminTrainerQueryDto,
-  AdminTrainerSortBy,
-  AdminTrainerSortOrder,
 } from './dto/admin-trainer-query.dto';
 import {
   TopTrainersQueryDto,
@@ -1279,7 +1277,7 @@ export class TrainersService {
     query: AdminTrainerQueryDto,
   ): Promise<AdminTrainerListResponseDto> {
     this.logger.log(
-      `[UC-55.3] Admin/Manager fetching trainers list - Filter: search="${query.search || ''}", status="${query.status || 'ALL'}", approvalStatus="${query.approvalStatus || 'ALL'}", spec="${query.specialization || ''}", page=${query.page || 1}`,
+      `[UC-55.3] Admin/Manager fetching trainers list - Filter: search="${query.search || ''}", approvalStatus="${query.approvalStatus || 'ALL'}", tier="${query.trainerTier || 'ALL'}", page=${query.page || 1}`,
     );
 
     const page = Math.max(1, Number(query.page) || 1);
@@ -1289,14 +1287,6 @@ export class TrainersService {
     // 1. Xây dựng điều kiện lọc linh hoạt
     const where: any = {};
 
-    // Lọc theo trạng thái tài khoản (accounts.status)
-    if (query.status && query.status !== 'ALL') {
-      where.accounts = {
-        ...(where.accounts || {}),
-        status: query.status,
-      };
-    }
-
     // Lọc theo trạng thái phê duyệt hồ sơ HLV
     if (query.approvalStatus && query.approvalStatus !== 'ALL') {
       where.approval_status = query.approvalStatus;
@@ -1305,14 +1295,6 @@ export class TrainersService {
     // Lọc theo cấp bậc huấn luyện viên (JUNIOR, SENIOR, MASTER)
     if (query.trainerTier && query.trainerTier !== 'ALL') {
       where.trainerTier = query.trainerTier;
-    }
-
-    // Lọc theo lĩnh vực chuyên môn
-    if (query.specialization && query.specialization.trim()) {
-      where.specialization = {
-        contains: query.specialization.trim(),
-        mode: 'insensitive',
-      };
     }
 
     // Tìm kiếm tự do theo tên, email, sđt hoặc chuyên môn
@@ -1334,29 +1316,13 @@ export class TrainersService {
       ];
     }
 
-    // 2. Định nghĩa thứ tự sắp xếp
-    let orderBy: any = { accounts: { createdAt: 'desc' } };
-    const direction =
-      query.sortOrder === AdminTrainerSortOrder.ASC ? 'asc' : 'desc';
-
-    if (query.sortBy === AdminTrainerSortBy.RATING) {
-      orderBy = { ratingAvg: direction };
-    } else if (query.sortBy === AdminTrainerSortBy.EXPERIENCE) {
-      orderBy = { trainerTier: direction };
-    } else if (query.sortBy === AdminTrainerSortBy.NAME) {
-      orderBy = { fullName: direction };
-    } else if (query.sortBy === AdminTrainerSortBy.CREATED_AT) {
-      orderBy = { accounts: { createdAt: direction } };
-    }
-
     // 3. Thực hiện truy vấn song song dữ liệu danh sách + tổng số lượng + KPI
     const [trainers, totalItems, kpiStats] = await Promise.all([
       this.prisma.trainer.findMany({
         where,
-        orderBy,
-        ...(query.sortBy === AdminTrainerSortBy.RATING
-          ? {}
-          : { skip, take: limit }),
+        orderBy: { accounts: { createdAt: 'desc' } },
+        skip,
+        take: limit,
         include: {
           accounts: {
             select: {
@@ -1394,18 +1360,6 @@ export class TrainersService {
       this.prisma,
       trainers.map((t) => t.id),
     );
-    if (query.sortBy === AdminTrainerSortBy.RATING) {
-      trainers.sort((a, b) =>
-        direction === 'asc'
-          ? ratings.get(a.id)! - ratings.get(b.id)!
-          : ratings.get(b.id)! - ratings.get(a.id)!,
-      );
-      trainers.splice(
-        0,
-        trainers.length,
-        ...trainers.slice(skip, skip + limit),
-      );
-    }
     const trainerIds = trainers.map((t) => t.id);
 
     // 4. Tính toán số học viên đang kèm và số ca dạy đã hoàn thành song song
@@ -1477,21 +1431,6 @@ export class TrainersService {
         joinedDate: t.accounts?.createdAt || new Date(),
       };
     });
-
-    // Nếu người dùng chọn sắp xếp theo các chỉ số tính toán (completedSessions hoặc activeClients)
-    if (query.sortBy === AdminTrainerSortBy.COMPLETED_SESSIONS) {
-      trainerList.sort((a, b) =>
-        direction === 'asc'
-          ? a.completedSessions - b.completedSessions
-          : b.completedSessions - a.completedSessions,
-      );
-    } else if (query.sortBy === AdminTrainerSortBy.ACTIVE_CLIENTS) {
-      trainerList.sort((a, b) =>
-        direction === 'asc'
-          ? a.activeClients - b.activeClients
-          : b.activeClients - a.activeClients,
-      );
-    }
 
     const totalPages = Math.ceil(totalItems / limit) || 1;
 

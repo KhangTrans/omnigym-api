@@ -1,20 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-
-export enum AdminTrainerSortBy {
-  RATING = 'rating',
-  EXPERIENCE = 'experience',
-  NAME = 'name',
-  CREATED_AT = 'createdAt',
-  COMPLETED_SESSIONS = 'completedSessions',
-  ACTIVE_CLIENTS = 'activeClients',
-}
-
-export enum AdminTrainerSortOrder {
-  ASC = 'asc',
-  DESC = 'desc',
-}
+import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class AdminTrainerQueryDto {
   @ApiPropertyOptional({
@@ -25,15 +11,6 @@ export class AdminTrainerQueryDto {
   @IsOptional()
   @IsString()
   search?: string;
-
-  @ApiPropertyOptional({
-    description: 'Bộ lọc trạng thái tài khoản (ALL, ACTIVE, LOCKED)',
-    example: 'ALL',
-    enum: ['ALL', 'ACTIVE', 'LOCKED'],
-  })
-  @IsOptional()
-  @IsString()
-  status?: string;
 
   @ApiPropertyOptional({
     description:
@@ -53,33 +30,6 @@ export class AdminTrainerQueryDto {
   @IsOptional()
   @IsString()
   trainerTier?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'Lọc theo lĩnh vực chuyên môn (Gym thể hình, Giảm cân, Tăng cơ, Yoga,...)',
-    example: 'Tăng cơ giảm mỡ',
-  })
-  @IsOptional()
-  @IsString()
-  specialization?: string;
-
-  @ApiPropertyOptional({
-    description: 'Tiêu chí sắp xếp',
-    enum: AdminTrainerSortBy,
-    default: AdminTrainerSortBy.CREATED_AT,
-  })
-  @IsOptional()
-  @IsEnum(AdminTrainerSortBy)
-  sortBy?: AdminTrainerSortBy = AdminTrainerSortBy.CREATED_AT;
-
-  @ApiPropertyOptional({
-    description: 'Thứ tự sắp xếp',
-    enum: AdminTrainerSortOrder,
-    default: AdminTrainerSortOrder.DESC,
-  })
-  @IsOptional()
-  @IsEnum(AdminTrainerSortOrder)
-  sortOrder?: AdminTrainerSortOrder = AdminTrainerSortOrder.DESC;
 
   @ApiPropertyOptional({
     description: 'Trang hiện tại (bắt đầu từ 1)',
