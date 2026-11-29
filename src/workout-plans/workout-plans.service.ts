@@ -71,6 +71,7 @@ import {
   sender_type_enum,
   dayoff_status_enum,
   RefundStatus,
+  plateau_alert_status_enum,
 } from '@prisma/client';
 import {
   PlanSchedulePreviewQueryDto,
@@ -8064,18 +8065,6 @@ export class WorkoutPlansService {
     userRole: string,
     query?: PlateauAlertQueryDto,
   ): Promise<PlateauAlertsResponseDto> {
-    const plateauModel = (this.prisma as any).plateauAlert;
-    if (!plateauModel) {
-      this.logger.warn(
-        '[UC-61 Plateau Detection] plateauAlert delegate is not available on PrismaClient.',
-      );
-      return {
-        activeCount: 0,
-        resolvedCount: 0,
-        alerts: [],
-      };
-    }
-
     const isCustomer = userRole === Role.CUSTOMER;
     const isTrainer = userRole === Role.TRAINER;
 
@@ -8102,13 +8091,13 @@ export class WorkoutPlansService {
       // - Ẩn hoàn toàn các cảnh báo DISMISSED hoặc RESOLVED quá 7 ngày
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const [activeCount, resolvedCount] = await Promise.all([
-        (this.prisma as any).plateauAlert.count({
+        this.prisma.plateauAlert.count({
           where: {
             customerId,
             alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
           },
         }),
-        (this.prisma as any).plateauAlert.count({
+        this.prisma.plateauAlert.count({
           where: {
             customerId,
             alertStatus: 'RESOLVED',
@@ -8117,7 +8106,7 @@ export class WorkoutPlansService {
         }),
       ]);
 
-      const alerts = await (this.prisma as any).plateauAlert.findMany({
+      const alerts = await this.prisma.plateauAlert.findMany({
         where: {
           customerId,
           OR: [
@@ -8182,19 +8171,19 @@ export class WorkoutPlansService {
       }
 
       const [activeCount, resolvedCount, alerts] = await Promise.all([
-        (this.prisma as any).plateauAlert.count({
+        this.prisma.plateauAlert.count({
           where: {
             trainerId: trainer.id,
             alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
           },
         }),
-        (this.prisma as any).plateauAlert.count({
+        this.prisma.plateauAlert.count({
           where: {
             trainerId: trainer.id,
             alertStatus: 'RESOLVED',
           },
         }),
-        (this.prisma as any).plateauAlert.findMany({
+        this.prisma.plateauAlert.findMany({
           where: {
             trainerId: trainer.id,
             alertStatus: statusFilter,
@@ -8229,17 +8218,17 @@ export class WorkoutPlansService {
       }
 
       const [activeCount, resolvedCount, alerts] = await Promise.all([
-        (this.prisma as any).plateauAlert.count({
+        this.prisma.plateauAlert.count({
           where: {
             alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
           },
         }),
-        (this.prisma as any).plateauAlert.count({
+        this.prisma.plateauAlert.count({
           where: {
             alertStatus: 'RESOLVED',
           },
         }),
-        (this.prisma as any).plateauAlert.findMany({
+        this.prisma.plateauAlert.findMany({
           where: {
             alertStatus: statusFilter,
           },
@@ -8283,7 +8272,7 @@ export class WorkoutPlansService {
     }
 
     // 2. Tìm cảnh báo mục tiêu
-    const alert = await (this.prisma as any).plateauAlert.findUnique({
+    const alert = await this.prisma.plateauAlert.findUnique({
       where: { id: alertId },
       include: {
         customer: { select: { fullName: true, customerCode: true } },
@@ -8304,13 +8293,15 @@ export class WorkoutPlansService {
 
     // 3. Cập nhật trạng thái
     const now = new Date();
-    let newStatus = 'ACTIVE';
+    let newStatus: plateau_alert_status_enum = plateau_alert_status_enum.ACTIVE;
     if (dto.action === PlateauActionType.ACKNOWLEDGE)
-      newStatus = 'ACKNOWLEDGED';
-    if (dto.action === PlateauActionType.RESOLVE) newStatus = 'RESOLVED';
-    if (dto.action === PlateauActionType.DISMISS) newStatus = 'DISMISSED';
+      newStatus = plateau_alert_status_enum.ACKNOWLEDGED;
+    if (dto.action === PlateauActionType.RESOLVE)
+      newStatus = plateau_alert_status_enum.RESOLVED;
+    if (dto.action === PlateauActionType.DISMISS)
+      newStatus = plateau_alert_status_enum.DISMISSED;
 
-    const updated = await (this.prisma as any).plateauAlert.update({
+    const updated = await this.prisma.plateauAlert.update({
       where: { id: alertId },
       data: {
         alertStatus: newStatus,
@@ -8347,9 +8338,6 @@ export class WorkoutPlansService {
     trainerIdFallback?: string,
     forceScan = false,
   ): Promise<void> {
-    if (!(this.prisma as any).plateauAlert) {
-      return;
-    }
     const now = Date.now();
     const lastScan = this.plateauScanTimestampMap.get(customerId) || 0;
     if (!forceScan && now - lastScan < this.PLATEAU_SCAN_THROTTLE_MS) {
@@ -8493,9 +8481,7 @@ export class WorkoutPlansService {
           // Không tạo cảnh báo mới nếu đã có cảnh báo ACTIVE/ACKNOWLEDGED,
           // hoặc nếu HLV vừa mới xử lý (RESOLVED/DISMISSED) trong vòng 14 ngày (2 tuần).
           const fourteenDaysAgo = new Date(now - 14 * 24 * 60 * 60 * 1000);
-          const existingAlert = await (
-            this.prisma as any
-          ).plateauAlert.findFirst({
+          const existingAlert = await this.prisma.plateauAlert.findFirst({
             where: {
               customerId,
               exerciseId,
@@ -8510,7 +8496,7 @@ export class WorkoutPlansService {
           });
 
           if (!existingAlert) {
-            await (this.prisma as any).plateauAlert.create({
+            await this.prisma.plateauAlert.create({
               data: {
                 customerId,
                 trainerId: assignedTrainerId,
