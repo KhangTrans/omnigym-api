@@ -3094,15 +3094,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   ): Promise<RefundDetailResponseDto> {
     // 1. Kiểm tra sự tồn tại của đơn hoàn tiền
     const refund = await this.prisma.refundRequest.findUnique({
-      where: { id: refundId },
-      include: {
-        customerPackage: {
-          include: {
-            packages: true,
-          },
-        },
-      },
-    });
+      where: { id: refundId },});
 
     if (!refund) {
       throw new NotFoundException('Refund request not found.');
