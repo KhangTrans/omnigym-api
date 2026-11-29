@@ -241,11 +241,14 @@ export class ChatGateway
       `[WebSocket Broadcast] Broadcasting message to ${roomId}, user_${partnerId}, user_${sender.id}`,
     );
 
-    // 1. Phát tới phòng hội thoại 1-1
-    this.server.to(roomId).emit('new_message', savedMsg);
+    // Phát tới phòng hội thoại 1-1 và phòng cá nhân của 2 người trong 1 lần emit
+    // để Socket.IO tự khử trùng lặp nếu 1 socket nằm ở nhiều phòng
+    this.server
+      .to(roomId)
+      .to(`user_${partnerId}`)
+      .to(`user_${sender.id}`)
+      .emit('new_message', savedMsg);
 
-    // 2. Phát tới phòng cá nhân người nhận (đảm bảo người nhận luôn nhận được dù đang ở bất kỳ trang nào)
-    this.server.to(`user_${partnerId}`).emit('new_message', savedMsg);
     this.server.to(`user_${partnerId}`).emit('message_notification', {
       id: savedMsg.id,
       senderId: sender.id,
@@ -254,9 +257,6 @@ export class ChatGateway
       attachmentUrl: savedMsg.attachmentUrl,
       sentAt: savedMsg.sentAt,
     });
-
-    // 3. Phát tới phòng cá nhân của người gửi (đồng bộ các tab khác)
-    this.server.to(`user_${sender.id}`).emit('new_message', savedMsg);
 
     // 4. [UC-29] Bắn Web Push Notification (FCM) tới người nhận
     try {
