@@ -7,6 +7,8 @@ import { MailService } from '../../src/mail/mail.service';
 import { RedisService } from '../../src/redis/redis.service';
 import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { RegisterTrainerDto } from '../../src/trainers/dto/register-trainer.dto';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import {
   trainer_tier_enum,
   trainer_status_enum,
@@ -201,18 +203,23 @@ describe('UC-11: Register To Become a Trainer (TrainersService)', () => {
     ).rejects.toThrow(/Specialization must contain only valid codes/);
   });
 
-  // UTCID04: Boundary / Rule Flow - Missing certificates array or empty (BR-013)
-  it('[TRAINER_UC11_UTCID04] should throw BadRequestException when candidate does not upload at least 1 certificate (BR-013)', async () => {
-    const invalidDto = {
+  // UTCID04: RegisterTrainerDto validates certificate count (BR-013)
+  it('[TRAINER_UC11_UTCID04] RegisterTrainerDto rejects an empty certificate list (BR-013)', async () => {
+    const invalidDto = plainToInstance(RegisterTrainerDto, {
       ...validDto,
       certificates: [],
-    };
+    });
 
-    await expect(service.registerTrainer(invalidDto)).rejects.toThrow(
-      new BadRequestException(
-        'Trainer candidates must upload at least one valid fitness certificate.',
-      ),
-    );
+    const errors = await validate(invalidDto);
+
+    expect(
+      errors.find((error) => error.property === 'certificates'),
+    ).toMatchObject({
+      constraints: {
+        arrayMinSize:
+          'Applicants must upload at least one valid fitness certificate.',
+      },
+    });
   });
 
   // UTCID05: Abnormal Flow - Invalid or expired OTP verification code

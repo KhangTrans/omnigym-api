@@ -1683,13 +1683,6 @@ export class TrainersService {
       );
     }
 
-    // 2.1 Kiểm tra mật khẩu
-    if (!dto.password || dto.password.trim().length < 6) {
-      throw new BadRequestException(
-        'Password must be at least 6 characters long.',
-      );
-    }
-
     // 3. Chuẩn hóa specialization về mã mục tiêu chuẩn để recommendation có thể matching ổn định.
     let normalizedSpecialization: string | null = null;
     if (dto.specialization?.trim()) {
@@ -1718,13 +1711,6 @@ export class TrainersService {
 
       normalizedSpecialization = Array.from(new Set(specializationCodes)).join(
         ',',
-      );
-    }
-
-    // 4. Kiểm tra số lượng chứng chỉ (BR-013)
-    if (!dto.certificates || dto.certificates.length === 0) {
-      throw new BadRequestException(
-        'Trainer candidates must upload at least one valid fitness certificate.',
       );
     }
 
