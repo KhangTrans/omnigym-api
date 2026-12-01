@@ -330,6 +330,8 @@ model WorkoutPlan {
   is_ai_generated      Boolean                @default(false)
   plan_type            String                 @default("TEMPLATE") @db.VarChar(50)
   status               plan_status_enum       @default(ACTIVE)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   workout_plan_details workout_plan_details[]
   customers            Customer?              @relation(fields: [cus_id], references: [id], onUpdate: NoAction)
   workout_plans        WorkoutPlan?           @relation("workout_plansToworkout_plans", fields: [parent_plan_id], references: [id], onUpdate: NoAction)

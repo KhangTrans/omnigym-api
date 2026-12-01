@@ -379,10 +379,44 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     // Kiểm tra HLV nếu là gói PT và có truyền trainerId (UC-19)
     let trainerId: string | null = null;
     if (pkg.type === package_type_enum.PT) {
-      // BR-025 & BR-105: Kiểm tra tối đa 2 gói PT còn hiệu lực và còn buổi
-      const activePtPackagesCount = await this.prisma.customer_packages.count({
+      if (!dto.trainerId) {
+        throw new BadRequestException(
+          'Please select a trainer for the PT package.',
+        );
+      }
+
+      // Chặn đặt gói PT với HLV khác nếu học viên đang có gói PT 1:1 còn hiệu lực và còn buổi
+      const activeOtherPtPackage = await this.prisma.customer_packages.findFirst({
         where: {
           cus_id: userId,
+          trn_id: { not: dto.trainerId },
+          status: customer_package_status_enum.ACTIVE,
+          packages: {
+            type: package_type_enum.PT,
+          },
+          remaining_sessions: { gt: 0 },
+          end_date: { gte: getTodayUtc() },
+        },
+        include: {
+          packages: { select: { name: true } },
+          trainers: { select: { fullName: true } },
+        },
+      });
+
+      if (activeOtherPtPackage) {
+        const trainerLabel = activeOtherPtPackage.trainers?.fullName
+          ? ` with ${activeOtherPtPackage.trainers.fullName}`
+          : '';
+        throw new BadRequestException(
+          `You already have an active 1:1 PT package (${activeOtherPtPackage.packages.name}${trainerLabel}) with ${activeOtherPtPackage.remaining_sessions} session(s) remaining. You can only renew with your current trainer or wait until it expires before booking another trainer.`,
+        );
+      }
+
+      // BR-025 & BR-105: Với cùng HLV, tối đa 2 gói PT còn hiệu lực và còn buổi (1 đang dùng + 1 gia hạn)
+      const activeSamePtCount = await this.prisma.customer_packages.count({
+        where: {
+          cus_id: userId,
+          trn_id: dto.trainerId,
           status: customer_package_status_enum.ACTIVE,
           packages: {
             type: package_type_enum.PT,
@@ -392,14 +426,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         },
       });
 
-      if (activePtPackagesCount >= 2) {
+      if (activeSamePtCount >= 2) {
         throw new BadRequestException(
-          'You currently hold 2 active PT packages (including 1 in-use package and 1 continuous renewal). Please complete your current sessions before purchasing additional packages.',
-        );
-      }
-      if (!dto.trainerId) {
-        throw new BadRequestException(
-          'Please select a trainer for the PT package.',
+          'You currently hold 2 active PT packages with this trainer (1 in-use and 1 renewal). Please complete your current sessions before purchasing additional packages.',
         );
       }
 
@@ -987,7 +1016,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
                 const isOver15Mins =
                   tx?.payment_time &&
                   Date.now() - new Date(tx.payment_time).getTime() >
-                    15 * 60 * 1000;
+                  15 * 60 * 1000;
                 const wasAlreadyCancelled =
                   cp.status === customer_package_status_enum.CANCELLED;
                 if (
@@ -1183,36 +1212,36 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         facilityPrivileges: cp.packages.facilityPrivileges,
         trainer: cp.trainers
           ? {
-              id: cp.trainers.id,
-              fullName: cp.trainers.fullName,
-              specialization: cp.trainers.specialization,
-              ratingAvg: ratings.get(cp.trainers.id)!,
-              experienceYears:
-                cp.trainers.trainerTier === 'MASTER'
-                  ? 7
-                  : cp.trainers.trainerTier === 'SENIOR'
-                    ? 3
-                    : 1,
-              trainerTier: cp.trainers.trainerTier,
-              avatarUrl: cp.trainers.accounts?.avatarUrl || null,
-              phone: cp.trainers.accounts?.phone || null,
-            }
+            id: cp.trainers.id,
+            fullName: cp.trainers.fullName,
+            specialization: cp.trainers.specialization,
+            ratingAvg: ratings.get(cp.trainers.id)!,
+            experienceYears:
+              cp.trainers.trainerTier === 'MASTER'
+                ? 7
+                : cp.trainers.trainerTier === 'SENIOR'
+                  ? 3
+                  : 1,
+            trainerTier: cp.trainers.trainerTier,
+            avatarUrl: cp.trainers.accounts?.avatarUrl || null,
+            phone: cp.trainers.accounts?.phone || null,
+          }
           : null,
         latestInvoice: latestTx
           ? {
-              id: latestTx.pay_id,
-              invoiceCode: latestTx.invoice_code,
-              orderCode,
-              amount: Number(latestTx.amount),
-              paymentMethod: latestTx.payment_method,
-              paymentStatus: latestTx.status,
-              paymentTime: latestTx.payment_time,
-              transactionRef: latestTx.transaction_ref,
-              refundReason: latestTx.refund_reason,
-              checkoutUrl: latestTx.transaction_ref
-                ? `https://pay.payos.vn/web/${latestTx.transaction_ref}`
-                : null,
-            }
+            id: latestTx.pay_id,
+            invoiceCode: latestTx.invoice_code,
+            orderCode,
+            amount: Number(latestTx.amount),
+            paymentMethod: latestTx.payment_method,
+            paymentStatus: latestTx.status,
+            paymentTime: latestTx.payment_time,
+            transactionRef: latestTx.transaction_ref,
+            refundReason: latestTx.refund_reason,
+            checkoutUrl: latestTx.transaction_ref
+              ? `https://pay.payos.vn/web/${latestTx.transaction_ref}`
+              : null,
+          }
           : null,
         paymentTransactions: cp.payment_transactions.map((t) => ({
           id: t.pay_id,
@@ -1226,24 +1255,24 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         workoutSessionsCount: cp.workout_sessions.length,
         refundRequest: cp.refund_requests[0]
           ? {
-              id: cp.refund_requests[0].id,
-              refundCode: cp.refund_requests[0].refundCode,
-              status: cp.refund_requests[0].status,
-              originalAmount: Number(cp.refund_requests[0].originalAmount),
-              adminFeeAmount: Number(cp.refund_requests[0].adminFeeAmount),
-              refundAmount: Number(cp.refund_requests[0].refundAmount),
-              reason: cp.refund_requests[0].reason,
-              proofUrl: cp.refund_requests[0].proofUrl || null,
-              bankName: cp.refund_requests[0].bankName,
-              bankAccountNumber: cp.refund_requests[0].bankAccountNumber,
-              bankAccountHolder: cp.refund_requests[0].bankAccountHolder,
-              managerNote: cp.refund_requests[0].managerNote,
-              rejectionReason: cp.refund_requests[0].rejectionReason,
-              reviewedAt: cp.refund_requests[0].reviewedAt,
-              bankRef: cp.refund_requests[0].bankRef,
-              processedAt: cp.refund_requests[0].processedAt,
-              createdAt: cp.refund_requests[0].createdAt,
-            }
+            id: cp.refund_requests[0].id,
+            refundCode: cp.refund_requests[0].refundCode,
+            status: cp.refund_requests[0].status,
+            originalAmount: Number(cp.refund_requests[0].originalAmount),
+            adminFeeAmount: Number(cp.refund_requests[0].adminFeeAmount),
+            refundAmount: Number(cp.refund_requests[0].refundAmount),
+            reason: cp.refund_requests[0].reason,
+            proofUrl: cp.refund_requests[0].proofUrl || null,
+            bankName: cp.refund_requests[0].bankName,
+            bankAccountNumber: cp.refund_requests[0].bankAccountNumber,
+            bankAccountHolder: cp.refund_requests[0].bankAccountHolder,
+            managerNote: cp.refund_requests[0].managerNote,
+            rejectionReason: cp.refund_requests[0].rejectionReason,
+            reviewedAt: cp.refund_requests[0].reviewedAt,
+            bankRef: cp.refund_requests[0].bankRef,
+            processedAt: cp.refund_requests[0].processedAt,
+            createdAt: cp.refund_requests[0].createdAt,
+          }
           : null,
       };
     });
@@ -1536,9 +1565,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     // Tra cứu hóa đơn: Nếu là UUID thì tìm theo pay_id trước (an toàn với PostgreSQL), fallback tìm theo invoice_code
     const transaction = isUuid
       ? ((await this.prisma.paymentTransaction.findUnique({
-          where: { pay_id: trimmedId },
-          include: includeRelations,
-        })) ??
+        where: { pay_id: trimmedId },
+        include: includeRelations,
+      })) ??
         (await this.prisma.paymentTransaction.findFirst({
           where: {
             invoice_code: {
@@ -1549,14 +1578,14 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           include: includeRelations,
         })))
       : await this.prisma.paymentTransaction.findFirst({
-          where: {
-            invoice_code: {
-              equals: trimmedId,
-              mode: 'insensitive',
-            },
+        where: {
+          invoice_code: {
+            equals: trimmedId,
+            mode: 'insensitive',
           },
-          include: includeRelations,
-        });
+        },
+        include: includeRelations,
+      });
 
     if (!transaction) {
       throw new NotFoundException('Requested payment invoice not found.');
@@ -1758,17 +1787,17 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           },
           ...(query.paymentMethod && query.paymentMethod !== 'ALL'
             ? {
-                payment_method: query.paymentMethod as payment_method_enum,
-              }
+              payment_method: query.paymentMethod as payment_method_enum,
+            }
             : {}),
           ...(query.packageType && query.packageType !== 'ALL'
             ? {
-                customer_packages: {
-                  packages: {
-                    type: query.packageType as package_type_enum,
-                  },
+              customer_packages: {
+                packages: {
+                  type: query.packageType as package_type_enum,
                 },
-              }
+              },
+            }
             : {}),
         },
         select: {
@@ -1821,8 +1850,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const conversionRate =
       totalTransactionsCount > 0
         ? Number(
-            ((totalPaidTransactions / totalTransactionsCount) * 100).toFixed(1),
-          )
+          ((totalPaidTransactions / totalTransactionsCount) * 100).toFixed(1),
+        )
         : 0;
 
     // 2. Tổng hợp số liệu kỳ trước & tính tỷ lệ tăng trưởng
@@ -2089,11 +2118,11 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         percentage:
           totalTransactionsCount > 0
             ? Number(
-                (
-                  (totalPaidTransactions / totalTransactionsCount) *
-                  100
-                ).toFixed(1),
-              )
+              (
+                (totalPaidTransactions / totalTransactionsCount) *
+                100
+              ).toFixed(1),
+            )
             : 0,
         transactionCount: totalPaidTransactions,
       },
@@ -2104,10 +2133,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         percentage:
           totalTransactionsCount > 0
             ? Number(
-                ((pendingTransactions / totalTransactionsCount) * 100).toFixed(
-                  1,
-                ),
-              )
+              ((pendingTransactions / totalTransactionsCount) * 100).toFixed(
+                1,
+              ),
+            )
             : 0,
         transactionCount: pendingTransactions,
       },
@@ -2118,10 +2147,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         percentage:
           totalTransactionsCount > 0
             ? Number(
-                ((refundedTransactions / totalTransactionsCount) * 100).toFixed(
-                  1,
-                ),
-              )
+              ((refundedTransactions / totalTransactionsCount) * 100).toFixed(
+                1,
+              ),
+            )
             : 0,
         transactionCount: refundedTransactions,
       },
@@ -2881,9 +2910,9 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const now = new Date();
     const diffDays = purchaseDate
       ? Math.max(
-          0,
-          (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24),
-        )
+        0,
+        (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24),
+      )
       : 0;
     const daysSincePurchase = Math.floor(diffDays);
 
@@ -2896,12 +2925,12 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const workoutSessionsCount =
       !isPT && cpkg
         ? await this.prisma.checkInLog.count({
-            where: {
-              customerId: refund.customerId,
-              customerPackageId: cpkg.cpkg_id,
-              status: 'SUCCESS',
-            },
-          })
+          where: {
+            customerId: refund.customerId,
+            customerPackageId: cpkg.cpkg_id,
+            status: 'SUCCESS',
+          },
+        })
         : 0;
 
     const isWithin30Days = diffDays <= 30;
@@ -2999,10 +3028,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         orderBy:
           query.status === RefundStatus.APPROVED
             ? [
-                { reviewedAt: { sort: 'desc', nulls: 'last' } },
-                { createdAt: 'desc' },
-                { id: 'desc' },
-              ]
+              { reviewedAt: { sort: 'desc', nulls: 'last' } },
+              { createdAt: 'desc' },
+              { id: 'desc' },
+            ]
             : [{ createdAt: 'desc' }, { id: 'desc' }],
         include: {
           customer: {

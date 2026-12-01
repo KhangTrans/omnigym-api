@@ -51,6 +51,12 @@ export class WorkoutPlanListItemDto {
 
   @ApiPropertyOptional({ description: 'Phiên bản giáo án (v1, v2...)' })
   version?: number;
+
+  @ApiPropertyOptional({ description: 'Thời gian tạo giáo án' })
+  createdAt?: string;
+
+  @ApiPropertyOptional({ description: 'Thời gian cập nhật giáo án gần nhất' })
+  updatedAt?: string;
 }
 
 export class PaginationMetaDto {

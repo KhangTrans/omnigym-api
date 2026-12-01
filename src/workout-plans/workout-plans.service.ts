@@ -234,7 +234,12 @@ export class WorkoutPlansService {
           where,
           skip,
           take: limit,
-          orderBy: [{ plan_name: 'asc' }],
+          orderBy: [
+            { updatedAt: 'desc' },
+            { createdAt: 'desc' },
+            { is_ai_generated: 'asc' },
+            { plan_name: 'asc' },
+          ],
           include: {
             customers: {
               include: {
@@ -292,6 +297,8 @@ export class WorkoutPlansService {
         version: plan.version || 1,
         daysPerWeek,
         totalExercises: plan.workout_plan_details.length,
+        createdAt: plan.createdAt?.toISOString(),
+        updatedAt: plan.updatedAt?.toISOString(),
         customer: plan.customers
           ? {
               id: plan.customers.id,
