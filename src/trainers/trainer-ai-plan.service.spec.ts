@@ -88,6 +88,12 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
     workout_plan_details: {
       create: jest.fn(),
     },
+    workoutSession: {
+      findMany: jest.fn(),
+    },
+    trainerDayOff: {
+      findMany: jest.fn(),
+    },
     $transaction: jest.fn(),
   };
 
@@ -111,6 +117,8 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
     service = module.get<TrainerAiPlanService>(TrainerAiPlanService);
     prisma = module.get<PrismaService>(PrismaService);
     jest.clearAllMocks();
+    mockPrismaService.workoutSession.findMany.mockResolvedValue([]);
+    mockPrismaService.trainerDayOff.findMany.mockResolvedValue([]);
   });
 
   it('should be defined', () => {
@@ -261,6 +269,117 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       expect(result.suggestedPlan.durationWeeks).toBe(2);
       expect(result.suggestedPlan.schedule.length).toBe(2);
       expect(result.customerSummary.recommendedDaysPerWeek).toBe(2);
+    });
+
+    it('Scenario 6: Nên loại bỏ ngày rảnh nếu Trainer đã kín slot với học viên khác và trả về scheduleWarnings', async () => {
+      const customerB = {
+        ...mockCustomerData,
+        customerAvailabilities: [
+          {
+            cavail_id: 'b1',
+            dayOfWeek: 2, // Thứ 2
+            startTime: new Date('1970-01-01T18:00:00Z'),
+            endTime: new Date('1970-01-01T19:00:00Z'),
+          },
+          {
+            cavail_id: 'b2',
+            dayOfWeek: 4, // Thứ 4
+            startTime: new Date('1970-01-01T18:00:00Z'),
+            endTime: new Date('1970-01-01T19:00:00Z'),
+          },
+        ],
+      };
+
+      mockPrismaService.customer.findUnique.mockResolvedValue(customerB);
+      mockPrismaService.exercise.findMany.mockResolvedValue(mockExercises);
+      // Khách A đã đặt Thứ 2 (2026-12-07) từ 18:00 - 19:00
+      mockPrismaService.workoutSession.findMany.mockResolvedValue([
+        {
+          startTime: new Date(2026, 11, 7, 18, 0, 0),
+          endTime: new Date(2026, 11, 7, 19, 0, 0),
+        },
+      ]);
+
+      const result = await service.suggestPlanAi(mockTrainerId, mockCustomerId, {
+        goal: WorkoutGoalEnum.FAT_LOSS,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.customerSummary.availableDays).toHaveLength(1);
+      expect(result.customerSummary.availableDays![0].dayOfWeek).toBe(4);
+      expect(result.suggestedPlan.schedule.every((d) => d.dayOfWeek !== 2)).toBe(true);
+      expect(result.scheduleWarnings).toBeDefined();
+      expect(result.scheduleWarnings![0]).toContain('Monday');
+    });
+
+    it('Scenario 7: Khi khung giờ rảnh rộng (18:00-20:00) bị trùng 1 phần (18:00-19:00), giữ lại ngày với khung giờ trống còn lại (19:00-20:00)', async () => {
+      const customerB = {
+        ...mockCustomerData,
+        customerAvailabilities: [
+          {
+            cavail_id: 'b1',
+            dayOfWeek: 2,
+            startTime: new Date('1970-01-01T18:00:00Z'),
+            endTime: new Date('1970-01-01T20:00:00Z'),
+          },
+        ],
+      };
+
+      mockPrismaService.customer.findUnique.mockResolvedValue(customerB);
+      mockPrismaService.exercise.findMany.mockResolvedValue(mockExercises);
+      mockPrismaService.workoutSession.findMany.mockResolvedValue([
+        {
+          startTime: new Date(2026, 11, 7, 18, 0, 0),
+          endTime: new Date(2026, 11, 7, 19, 0, 0),
+        },
+      ]);
+
+      const result = await service.suggestPlanAi(mockTrainerId, mockCustomerId, {
+        goal: WorkoutGoalEnum.MUSCLE_GAIN,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.customerSummary.availableDays).toHaveLength(1);
+      expect(result.customerSummary.availableDays![0].timeRange).toBe('19:00 - 20:00');
+      expect(result.scheduleWarnings).toBeDefined();
+      expect(result.scheduleWarnings![0]).toContain('19:00 - 20:00');
+    });
+
+    it('Scenario 8: Ném BadRequestException khi 100% khung giờ rảnh của học viên bị trùng lịch dạy hoặc ngày nghỉ của Trainer', async () => {
+      const customerB = {
+        ...mockCustomerData,
+        customerAvailabilities: [
+          {
+            cavail_id: 'b1',
+            dayOfWeek: 2,
+            startTime: new Date('1970-01-01T18:00:00Z'),
+            endTime: new Date('1970-01-01T19:00:00Z'),
+          },
+          {
+            cavail_id: 'b2',
+            dayOfWeek: 4,
+            startTime: new Date('1970-01-01T18:00:00Z'),
+            endTime: new Date('1970-01-01T19:00:00Z'),
+          },
+        ],
+      };
+
+      mockPrismaService.customer.findUnique.mockResolvedValue(customerB);
+      mockPrismaService.workoutSession.findMany.mockResolvedValue([
+        {
+          startTime: new Date(2026, 11, 7, 18, 0, 0),
+          endTime: new Date(2026, 11, 7, 19, 0, 0),
+        },
+      ]);
+      mockPrismaService.trainerDayOff.findMany.mockResolvedValue([
+        { dayOfWeek: 4, off_date: null },
+      ]);
+
+      await expect(
+        service.suggestPlanAi(mockTrainerId, mockCustomerId, {
+          goal: WorkoutGoalEnum.FAT_LOSS,
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

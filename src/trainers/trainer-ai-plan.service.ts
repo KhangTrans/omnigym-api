@@ -73,6 +73,170 @@ export class TrainerAiPlanService {
     return `${h}:${m}`;
   }
 
+  private toMinutesOfDay(time: Date | string, isTimeOnly = false): number {
+    if (typeof time === 'string') {
+      const match = time.match(/(\d{2}):(\d{2})/);
+      return match ? Number(match[1]) * 60 + Number(match[2]) : 0;
+    }
+    if (isTimeOnly || time.getFullYear() === 1970) {
+      return time.getUTCHours() * 60 + time.getUTCMinutes();
+    }
+    return time.getHours() * 60 + time.getMinutes();
+  }
+
+  private formatMinutesToTime(totalMinutes: number): string {
+    const h = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+    const m = String(totalMinutes % 60).padStart(2, '0');
+    return `${h}:${m}`;
+  }
+
+  private subtractBusyIntervals(
+    base: [number, number],
+    busyList: [number, number][],
+    minSlotMinutes = 60,
+  ): [number, number][] {
+    const sorted = [...busyList]
+      .filter(([bs, be]) => be > base[0] && bs < base[1])
+      .sort((a, b) => a[0] - b[0]);
+
+    const result: [number, number][] = [];
+    let cursor = base[0];
+
+    for (const [bs, be] of sorted) {
+      if (bs > cursor && bs - cursor >= minSlotMinutes) {
+        result.push([cursor, bs]);
+      }
+      cursor = Math.max(cursor, be);
+    }
+
+    if (base[1] - cursor >= minSlotMinutes) {
+      result.push([cursor, base[1]]);
+    }
+
+    return result;
+  }
+
+  /**
+   * Giao lịch rảnh của học viên với lịch bận (WorkoutSession + TrainerDayOff) của HLV
+   * để chỉ giữ lại các ngày/khung giờ HLV thực sự còn trống >= 60 phút.
+   */
+  private computeEffectiveAvailability(
+    activeAvailabilities: Array<{
+      dayOfWeek: number;
+      startTime: Date | string;
+      endTime: Date | string;
+    }>,
+    trainerSessions: Array<{ startTime: Date; endTime: Date }>,
+    trainerDaysOff: Array<{ dayOfWeek: number | null; off_date: Date | null }>,
+  ): {
+    effectiveDays: number[];
+    availableDaysSummary: Array<{
+      dayOfWeek: number;
+      dayLabel: string;
+      timeRange: string;
+    }>;
+    scheduleWarnings: string[];
+  } {
+    const recurringDayOffs = new Set(
+      trainerDaysOff
+        .filter((d) => d.dayOfWeek !== null && !d.off_date)
+        .map((d) => d.dayOfWeek as number),
+    );
+
+    const busyByOmniDay = new Map<number, [number, number][]>();
+    for (const sess of trainerSessions) {
+      const start = new Date(sess.startTime);
+      const end = new Date(sess.endTime);
+      const jsDay = start.getDay();
+      const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+      const startMin = this.toMinutesOfDay(start, false);
+      const endMin = this.toMinutesOfDay(end, false);
+      if (endMin > startMin) {
+        const list = busyByOmniDay.get(omniDay) || [];
+        list.push([startMin, endMin]);
+        busyByOmniDay.set(omniDay, list);
+      }
+    }
+
+    const rawDays = Array.from(
+      new Set(activeAvailabilities.map((a) => a.dayOfWeek)),
+    ).sort((a, b) => a - b);
+
+    const effectiveDays: number[] = [];
+    const availableDaysSummary: Array<{
+      dayOfWeek: number;
+      dayLabel: string;
+      timeRange: string;
+    }> = [];
+    const scheduleWarnings: string[] = [];
+
+    for (const day of rawDays) {
+      const dayLabel = DAY_LABELS[day] || `Day ${day}`;
+      const slots = activeAvailabilities.filter((a) => a.dayOfWeek === day);
+      const originalRanges = slots
+        .map(
+          (s) =>
+            `${this.formatTimeToString(s.startTime)} - ${this.formatTimeToString(s.endTime)}`,
+        )
+        .join(', ');
+
+      if (recurringDayOffs.has(day)) {
+        scheduleWarnings.push(
+          `${dayLabel}: Excluded because trainer has a recurring day off.`,
+        );
+        continue;
+      }
+
+      const busyIntervals = busyByOmniDay.get(day) || [];
+      const freeIntervals: [number, number][] = [];
+      let originalMinutes = 0;
+
+      for (const s of slots) {
+        const startMin = this.toMinutesOfDay(s.startTime, true);
+        const endMin = this.toMinutesOfDay(s.endTime, true);
+        if (endMin > startMin) {
+          originalMinutes += endMin - startMin;
+          freeIntervals.push(
+            ...this.subtractBusyIntervals([startMin, endMin], busyIntervals, 60),
+          );
+        }
+      }
+
+      if (freeIntervals.length === 0) {
+        scheduleWarnings.push(
+          `${dayLabel}: Trainer is already booked during your available hours (${originalRanges}).`,
+        );
+        continue;
+      }
+
+      const freeMinutes = freeIntervals.reduce(
+        (sum, [fs, fe]) => sum + (fe - fs),
+        0,
+      );
+      const freeRanges = freeIntervals
+        .map(
+          ([fs, fe]) =>
+            `${this.formatMinutesToTime(fs)} - ${this.formatMinutesToTime(fe)}`,
+        )
+        .join(', ');
+
+      if (freeMinutes < originalMinutes) {
+        scheduleWarnings.push(
+          `${dayLabel}: Partially booked by another client — remaining available slot(s): ${freeRanges}.`,
+        );
+      }
+
+      effectiveDays.push(day);
+      availableDaysSummary.push({
+        dayOfWeek: day,
+        dayLabel,
+        timeRange: freeRanges,
+      });
+    }
+
+    return { effectiveDays, availableDaysSummary, scheduleWarnings };
+  }
+
   /**
    * UC-48.3: Suggested Plan by AI
    * Gọi mô hình Google Gemini AI phân tích hồ sơ thể trạng, mục tiêu và tiền sử chấn thương của học viên để tự động sinh khung giáo án tối ưu.
@@ -171,25 +335,53 @@ export class TrainerAiPlanService {
       ? Number(latestMetric.body_fat_percentage)
       : undefined;
 
-    // Trích xuất lịch rảnh học viên
+    // Trích xuất lịch rảnh học viên & giao với lịch bận thực tế của HLV (WorkoutSession + TrainerDayOff)
     const activeAvailabilities = customer.customerAvailabilities || [];
-    const customerAvailableDays = Array.from(
-      new Set(activeAvailabilities.map((a) => a.dayOfWeek)),
-    ).sort((a, b) => a - b);
+    const now = new Date();
+    const twoWeeksLater = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    const availableDaysSummary = customerAvailableDays.map((d) => {
-      const slots = activeAvailabilities.filter((a) => a.dayOfWeek === d);
-      return {
-        dayOfWeek: d,
-        dayLabel: DAY_LABELS[d] || `Day ${d}`,
-        timeRange: slots
-          .map(
-            (s) =>
-              `${this.formatTimeToString(s.startTime)} - ${this.formatTimeToString(s.endTime)}`,
-          )
-          .join(', '),
-      };
-    });
+    const [trainerSessions, trainerDaysOff] = await Promise.all([
+      this.prisma.workoutSession?.findMany
+        ? this.prisma.workoutSession.findMany({
+            where: {
+              trn_id: trainerId,
+              cus_id: { not: customerId },
+              status: 'SCHEDULED',
+              startTime: { gte: now, lte: twoWeeksLater },
+            },
+            select: { startTime: true, endTime: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.trainerDayOff?.findMany
+        ? this.prisma.trainerDayOff.findMany({
+            where: {
+              trainerId,
+              status: 'APPROVED',
+              OR: [
+                { dayOfWeek: { not: null } },
+                { off_date: { gte: now, lte: twoWeeksLater } },
+              ],
+            },
+            select: { dayOfWeek: true, off_date: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const {
+      effectiveDays: customerAvailableDays,
+      availableDaysSummary,
+      scheduleWarnings,
+    } = this.computeEffectiveAvailability(
+      activeAvailabilities,
+      trainerSessions,
+      trainerDaysOff,
+    );
+
+    if (activeAvailabilities.length > 0 && customerAvailableDays.length === 0) {
+      throw new BadRequestException(
+        `Trainer is unavailable during all of the member's registered time slots. ${scheduleWarnings.join(' ')}`,
+      );
+    }
 
     // Trích xuất mục tiêu rèn luyện và tiền sử từ khảo sát thể trạng học viên
     const extractedGoalInfo = this.extractCustomerGoal(customer, bmi);
@@ -227,7 +419,7 @@ export class TrainerAiPlanService {
         calculatedDaysPerWeek = Math.min(3, maxSessionsPerWeek);
       }
     } else if (availableCount > 0) {
-      calculatedDaysPerWeek = Math.min(Math.max(availableCount, 2), 6);
+      calculatedDaysPerWeek = Math.min(availableCount, 6);
     }
 
     const daysPerWeek = dto.daysPerWeek || calculatedDaysPerWeek;
@@ -601,6 +793,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
           isAiGenerated: true,
           schedule: enrichedSchedule,
         },
+        ...(scheduleWarnings.length > 0 ? { scheduleWarnings } : {}),
       };
     }
 
@@ -694,6 +887,7 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       customerSummary: biometricSummary,
       aiInsights,
       suggestedPlan,
+      ...(scheduleWarnings.length > 0 ? { scheduleWarnings } : {}),
     };
   }
 
