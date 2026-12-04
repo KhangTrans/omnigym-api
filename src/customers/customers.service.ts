@@ -31,7 +31,11 @@ import {
   session_status_enum,
 } from '@prisma/client';
 import { parsePagination } from '../common/dto/pagination-query.dto';
-import { getTodayGymDate } from '../common/utils/date.util';
+import {
+  formatGymDate,
+  getMondayOfWeek,
+  getTodayGymDate,
+} from '../common/utils/date.util';
 import { generateCustomerCode } from '../common/utils/code-generator.util';
 
 @Injectable()
@@ -989,11 +993,8 @@ export class CustomersService {
     // 6. Workout Frequency (Sessions per week breakdown)
     const frequencyMap = new Map<string, number>();
     sessions.forEach((s) => {
-      const d = new Date(s.startTime);
-      const day = d.getDay() || 7;
-      const monday = new Date(d);
-      monday.setDate(d.getDate() - day + 1);
-      const weekKey = `${monday.getDate().toString().padStart(2, '0')}/${(monday.getMonth() + 1).toString().padStart(2, '0')}`;
+      const monday = getMondayOfWeek(new Date(s.startTime));
+      const weekKey = formatGymDate(monday).slice(0, 5);
       frequencyMap.set(weekKey, (frequencyMap.get(weekKey) || 0) + 1);
     });
 

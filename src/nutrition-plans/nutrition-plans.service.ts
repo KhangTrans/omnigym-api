@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { isHealthAssessmentCompleted } from '../common/utils/health-assessment.util';
 import { CreateNutritionPlanDto } from './dto/create-nutrition-plan.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '@prisma/client';
@@ -45,10 +46,17 @@ export class NutritionPlansService {
         id: true,
         fullName: true,
         customerCode: true,
+        health_notes: true,
       },
     });
     if (!customer) {
       throw new NotFoundException('Không tìm thấy thông tin Học viên.');
+    }
+
+    if (!isHealthAssessmentCompleted(customer.health_notes)) {
+      throw new BadRequestException(
+        'Member has not completed the initial health assessment yet. Please ask the member to complete it before creating a nutrition plan.',
+      );
     }
 
     const targetStatus = dto.status || plan_status_enum.ACTIVE;
@@ -121,13 +129,13 @@ export class NutritionPlansService {
     // Bắn thông báo và thông báo đẩy (Web Push) tới Học viên khi kích hoạt kế hoạch
     if (targetStatus === plan_status_enum.ACTIVE) {
       try {
-        const trainerName = trainer.fullName || 'Huấn luyện viên';
+        const trainerName = trainer.fullName || 'Coach';
         const notifTitle = isUpdate
-          ? '🥗 Cập nhật kế hoạch dinh dưỡng!'
-          : '🥗 Kế hoạch dinh dưỡng mới!';
+          ? '🥗 Nutrition Plan Updated!'
+          : '🥗 New Nutrition Plan!';
         const notifContent = isUpdate
-          ? `HLV ${trainerName} vừa cập nhật thực đơn dinh dưỡng "${dto.planName}" (${dto.dailyCalories} kcal/ngày). Hãy kiểm tra ngay!`
-          : `HLV ${trainerName} vừa thiết lập kế hoạch dinh dưỡng "${dto.planName}" (${dto.dailyCalories} kcal/ngày) dành cho bạn. Hãy kiểm tra ngay!`;
+          ? `Coach ${trainerName} updated your nutrition plan "${dto.planName}" (${dto.dailyCalories} kcal/day). Check it out now!`
+          : `Coach ${trainerName} created a new nutrition plan "${dto.planName}" (${dto.dailyCalories} kcal/day) for you. Check it out now!`;
 
         await this.notificationsService.createNotification(customer.id, {
           title: notifTitle,
@@ -310,10 +318,10 @@ export class NutritionPlansService {
     // Bắn thông báo và thông báo đẩy cho học viên nếu kế hoạch đang ACTIVE
     if (updated.status === plan_status_enum.ACTIVE) {
       try {
-        const trainerName = updated.trainer?.fullName || 'Huấn luyện viên';
+        const trainerName = updated.trainer?.fullName || 'Coach';
         await this.notificationsService.createNotification(updated.customerId, {
-          title: '🥗 Cập nhật kế hoạch dinh dưỡng!',
-          content: `HLV ${trainerName} vừa cập nhật thực đơn dinh dưỡng "${updated.planName}" (${updated.dailyCalories} kcal/ngày). Hãy kiểm tra ngay!`,
+          title: '🥗 Nutrition Plan Updated!',
+          content: `Coach ${trainerName} updated your nutrition plan "${updated.planName}" (${updated.dailyCalories} kcal/day). Check it out now!`,
           linkUrl: '/nutrition-plan',
           type: NotificationType.SYSTEM,
         });

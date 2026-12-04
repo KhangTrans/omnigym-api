@@ -536,8 +536,8 @@ export class GymInfoService {
     // Bắn thông báo và Web Push đến học viên khi nhân viên phản hồi đánh giá
     try {
       await this.notificationsService.createNotification(review.cus_id, {
-        title: 'Phòng gym đã phản hồi đánh giá của bạn!',
-        content: `Ban quản trị OmniGym đã phản hồi đánh giá phòng gym của bạn: "${dto.replyComment.trim().slice(0, 80)}${dto.replyComment.trim().length > 80 ? '...' : ''}"`,
+        title: 'OmniGym replied to your review!',
+        content: `OmniGym management replied to your gym review: "${dto.replyComment.trim().slice(0, 80)}${dto.replyComment.trim().length > 80 ? '...' : ''}"`,
         type: NotificationType.SYSTEM,
         linkUrl: '/gym-info',
       });

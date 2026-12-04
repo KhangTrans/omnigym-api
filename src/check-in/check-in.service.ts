@@ -27,8 +27,12 @@ import {
 import { CheckInStatisticsResponseDto } from './dto/check-in-statistics-response.dto';
 import {
   getStartOfDay,
+  getEndOfDay,
   getMondayOfWeek,
   calculateRemainingDays,
+  getGymHour,
+  getGymJsDay,
+  parseGymSessionDateTime,
 } from '../common/utils/date.util';
 import { parsePagination } from '../common/dto/pagination-query.dto';
 
@@ -368,8 +372,7 @@ export class CheckInService {
 
     try {
       // 3. Kiểm tra quy định: Mỗi tài khoản chỉ được check-in 1 lần mỗi ngày
-      const startOfDay = new Date();
-      startOfDay.setHours(0, 0, 0, 0);
+      const startOfDay = getStartOfDay();
 
       const existingTodayCheckIn = await this.prisma.checkInLog.findFirst({
         where: {
@@ -643,8 +646,7 @@ export class CheckInService {
     }
 
     if (query?.startDate) {
-      const start = new Date(query.startDate);
-      start.setHours(0, 0, 0, 0);
+      const start = getStartOfDay(new Date(query.startDate));
       whereClause.checkInTime = {
         ...(whereClause.checkInTime || {}),
         gte: start,
@@ -652,8 +654,7 @@ export class CheckInService {
     }
 
     if (query?.endDate) {
-      const end = new Date(query.endDate);
-      end.setHours(23, 59, 59, 999);
+      const end = getEndOfDay(new Date(query.endDate));
       whereClause.checkInTime = {
         ...(whereClause.checkInTime || {}),
         lte: end,
@@ -1031,7 +1032,7 @@ export class CheckInService {
     // 24-hour Density Breakdown
     const hourlyCounts = new Array(24).fill(0);
     for (const log of currentLogs) {
-      const h = log.checkInTime.getHours();
+      const h = getGymHour(log.checkInTime);
       if (h >= 0 && h < 24) {
         hourlyCounts[h]++;
       }
@@ -1116,9 +1117,9 @@ export class CheckInService {
     }
 
     const dailyTrend = Array.from(dailyMap.entries()).map(([dateStr, logs]) => {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      const dayOfWeek = dayOfWeekNames[dt.getDay()];
+      const [, m, d] = dateStr.split('-').map(Number);
+      const dt = parseGymSessionDateTime(dateStr, '12:00');
+      const dayOfWeek = dayOfWeekNames[getGymJsDay(dt)];
       const label = `${d.toString().padStart(2, '0')}/${m.toString().padStart(2, '0')}`;
       const dailyUnique = new Set(logs.map((l) => l.customerId)).size;
       const dailySuccess = logs.filter((l) => l.status === 'SUCCESS').length;
@@ -1127,7 +1128,7 @@ export class CheckInService {
       // Find peak hour for this specific day
       const dailyHourly = new Array(24).fill(0);
       for (const l of logs) {
-        dailyHourly[l.checkInTime.getHours()]++;
+        dailyHourly[getGymHour(l.checkInTime)]++;
       }
       let dayMaxHour = 18;
       let dayMaxCount = -1;
@@ -1191,13 +1192,12 @@ export class CheckInService {
 
     const dayOccurrences = new Array(7).fill(0);
     dailyTrend.forEach((item) => {
-      const [y, m, d] = item.date.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      dayOccurrences[dt.getDay()]++;
+      const dt = parseGymSessionDateTime(item.date, '12:00');
+      dayOccurrences[getGymJsDay(dt)]++;
     });
 
     const dayCounts = daysMeta.map((dm) => {
-      return currentLogs.filter((l) => l.checkInTime.getDay() === dm.jsDay)
+      return currentLogs.filter((l) => getGymJsDay(l.checkInTime) === dm.jsDay)
         .length;
     });
     const maxDayCount = Math.max(...dayCounts, 0);

@@ -3,13 +3,17 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #F1F1F1
+skinparam classBorderColor #000000
+skinparam ArrowColor #000000
 hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
     −_packagesService: PackagesService
     --
-    ﹢getMembershipPackageDetail(id: string): Promise<any>
+    ﹢getMembershipPackageDetail(id: string): Promise<MembershipPackageDetailResponseDto>
 }
 
 ' --- SERVICES ---
@@ -17,7 +21,7 @@ class PackagesService <<Service>> {
     −_prisma: PrismaService
     −_logger: Logger
     --
-    ﹢getMembershipPackageDetail(id: string): Promise<any>
+    ﹢getMembershipPackageDetail(id: string): Promise<MembershipPackageDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
@@ -27,8 +31,42 @@ class PackageRepository <<Repository>> {
     ﹢findFirst(params: object): Promise<any>
 }
 
+' --- DTOs ---
+class MembershipPackageDetailResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: MembershipPackageItemDto
+}
+
+class MembershipPackageItemDto <<DTO>> {
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢price: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢soldCount: number
+    ﹢activeCount: number
+}
+
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
 ' --- RELATIONSHIPS ---
 PackagesController --> PackagesService
 PackagesService --> PackageRepository
+
+MembershipPackageItemDto --> package_type_enum
+
+PackagesController ..> MembershipPackageDetailResponseDto
+PackagesService ..> MembershipPackageDetailResponseDto
+MembershipPackageDetailResponseDto *-- MembershipPackageItemDto
 
 @enduml

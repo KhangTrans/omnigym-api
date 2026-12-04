@@ -15,7 +15,12 @@ import {
   customer_package_status_enum,
   package_type_enum,
 } from '@prisma/client';
-import { getTodayUtc } from '../common/utils/date.util';
+import {
+  formatGymDate,
+  getGymMinutesOfDay,
+  getGymOmniDay,
+  getTodayGymDate,
+} from '../common/utils/date.util';
 
 const DAY_LABELS: Record<number, string> = {
   2: 'Monday',
@@ -58,7 +63,7 @@ export class CustomerAvailabilitiesService {
         cus_id: customerId,
         status: customer_package_status_enum.ACTIVE,
         remaining_sessions: { gt: 0 },
-        end_date: { gte: getTodayUtc() },
+        end_date: { gte: getTodayGymDate() },
         OR: [
           { packages: { type: package_type_enum.PT } },
           { trn_id: { not: null } },
@@ -209,27 +214,6 @@ export class CustomerAvailabilitiesService {
       );
     }
 
-    // Kiểm tra điều kiện an toàn thể chất: Bắt buộc hoàn thành khảo sát thể trạng ban đầu (UC-14.1)
-    let isAssessmentCompleted = false;
-    if (customer.health_notes) {
-      try {
-        const assessment = JSON.parse(customer.health_notes);
-        isAssessmentCompleted = !!(
-          assessment &&
-          assessment.medicalHistory &&
-          assessment.fitnessGoals
-        );
-      } catch {
-        isAssessmentCompleted = false;
-      }
-    }
-
-    if (!isAssessmentCompleted) {
-      throw new BadRequestException(
-        'Under health safety standards, members must complete the initial health assessment before configuring availability with a trainer.',
-      );
-    }
-
     // 1.1. Quy tắc nghiệp vụ: Khóa thay đổi lịch rảnh khi gói tập PT còn hiệu lực
     const currentSlotsCount = await this.prisma.customerAvailability.count({
       where: { customerId, is_active: true },
@@ -309,14 +293,10 @@ export class CustomerAvailabilitiesService {
     });
 
     for (const session of upcomingSessions) {
-      // Chuyển getDay (0: CN, 1: T2, ..., 6: T7) sang quy chuẩn 2-8
-      const jsDay = session.startTime.getDay();
-      const sessionDayOfWeek = jsDay === 0 ? 8 : jsDay + 1;
+      const sessionDayOfWeek = getGymOmniDay(session.startTime);
 
-      const sessStartMin =
-        session.startTime.getHours() * 60 + session.startTime.getMinutes();
-      const sessEndMin =
-        session.endTime.getHours() * 60 + session.endTime.getMinutes();
+      const sessStartMin = getGymMinutesOfDay(session.startTime);
+      const sessEndMin = getGymMinutesOfDay(session.endTime);
 
       for (const slot of dto.slots) {
         if (slot.dayOfWeek === sessionDayOfWeek) {
@@ -327,7 +307,7 @@ export class CustomerAvailabilitiesService {
             slotEndMin <= sessStartMin || slotStartMin >= sessEndMin
           );
           if (isConflict) {
-            const sessDateStr = session.startTime.toLocaleDateString('vi-VN');
+            const sessDateStr = formatGymDate(session.startTime);
             throw new BadRequestException(
               `Available slot ${DAY_LABELS[slot.dayOfWeek]} (${slot.startTime} - ${slot.endTime}) conflicts with your scheduled PT session on ${sessDateStr}. Please choose another slot.`,
             );

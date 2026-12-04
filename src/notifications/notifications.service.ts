@@ -462,8 +462,8 @@ export class NotificationsService implements OnModuleInit {
 
         if (!existingCustomerNotif) {
           await this.createNotification(session.customers.accounts.id, {
-            title: `⏰ Nhắc nhở: Ca tập cùng HLV ${trainerName} sắp bắt đầu!`,
-            content: `Ca tập của bạn sẽ bắt đầu lúc ${timeStr} hôm nay. Hãy chuẩn bị trang phục thể thao và đến trước 10 phút nhé! [Ca: ${session.sess_id}]`,
+            title: `⏰ Reminder: Session with Coach ${trainerName} starts soon!`,
+            content: `Your workout session starts at ${timeStr} today. Please wear athletic gear and arrive 10 minutes early! [Session: ${session.sess_id}]`,
             type: NotificationType.SCHEDULE_REMINDER,
             linkUrl: '/notifications',
           });
@@ -483,8 +483,8 @@ export class NotificationsService implements OnModuleInit {
 
         if (!existingTrainerNotif) {
           await this.createNotification(session.trainers.accounts.id, {
-            title: `📋 Ca tập sắp diễn ra với học viên ${customerName}`,
-            content: `Bạn có lịch hướng dẫn lúc ${timeStr} hôm nay. Kiểm tra lại giáo án và sẵn sàng đón học viên. [Ca: ${session.sess_id}]`,
+            title: `📋 Upcoming session with member ${customerName}`,
+            content: `You have a coaching session scheduled at ${timeStr} today. Review the workout plan and get ready to welcome your member. [Session: ${session.sess_id}]`,
             type: NotificationType.SCHEDULE_REMINDER,
             linkUrl: '/trainer/notifications',
           });
@@ -595,20 +595,20 @@ export class NotificationsService implements OnModuleInit {
       });
 
       if (diffDays <= 1) {
-        title = `Khẩn cấp: Gói tập "${cp.packages.name}" sẽ hết hạn trong 24 giờ!`;
-        content = `Gói tập "${cp.packages.name}" của bạn sẽ chính thức hết hạn vào ngày mai (${formattedEndDate}). Gia hạn ngay hôm nay để không gián đoạn lịch tập và nhận ưu đãi 15%!`;
+        title = `Urgent: Package "${cp.packages.name}" expires within 24 hours!`;
+        content = `Your package "${cp.packages.name}" will officially expire tomorrow (${formattedEndDate}). Renew today to keep your training uninterrupted!`;
       } else if (diffDays === 3) {
-        title = `Nhắc nhở: Gói tập "${cp.packages.name}" còn 3 ngày hiệu lực`;
-        content = `Gói tập của bạn sẽ hết hạn vào ngày ${formattedEndDate}. Đăng ký gia hạn sớm để được bảo lưu số buổi tập và giữ mức giá ưu đãi.`;
+        title = `Reminder: Package "${cp.packages.name}" has 3 days left`;
+        content = `Your package will expire on ${formattedEndDate}. Renew early to keep your schedule and benefits.`;
       } else if (diffDays === 7) {
-        title = `Gói tập "${cp.packages.name}" còn 1 tuần sử dụng`;
-        content = `Gói tập của bạn còn 7 ngày hiệu lực (hết hạn ngày ${formattedEndDate}). Khám phá các gói gia hạn mới tại OmniGym.`;
+        title = `Package "${cp.packages.name}" has 1 week remaining`;
+        content = `Your package has 7 days remaining (expires on ${formattedEndDate}). Explore renewal options at OmniGym.`;
       } else if (diffDays === 14) {
-        title = `Nhắc nhở hạn gói tập: Còn 14 ngày`;
-        content = `Gói tập "${cp.packages.name}" của bạn còn 14 ngày sử dụng. Hãy tận dụng tối đa thời gian tập luyện của bạn!`;
+        title = `Package Expiry Reminder: 14 days remaining`;
+        content = `Your package "${cp.packages.name}" has 14 days remaining. Make the most of your training time!`;
       } else if (isFewSessionsMilestone) {
-        title = `Gói tập PT "${cp.packages.name}" sắp hết số buổi!`;
-        content = `Bạn chỉ còn ${cp.remaining_sessions} buổi tập cùng HLV trong gói tập hiện tại. Liên hệ HLV hoặc quầy để tiếp tục lộ trình rèn luyện!`;
+        title = `PT Package "${cp.packages.name}" is running low on sessions!`;
+        content = `You only have ${cp.remaining_sessions} PT sessions remaining in your current package. Contact your coach or front desk to continue your training journey!`;
       }
 
       await this.createNotification(accountId, {
@@ -650,13 +650,13 @@ export class NotificationsService implements OnModuleInit {
     reason?: string | null,
     isTargetTrainer = true,
   ) {
-    const roleTitle = isTargetTrainer ? 'Học viên' : 'HLV';
+    const roleTitle = isTargetTrainer ? 'Member' : 'Coach';
     const linkUrl = isTargetTrainer
       ? '/trainer/reschedule/requests'
       : '/workout';
     return this.createNotification(targetAccountId, {
-      title: `Yêu cầu đổi lịch ca tập từ ${roleTitle} ${senderName}`,
-      content: `${roleTitle} ${senderName} đã đề xuất dời ca tập từ ${sessionTimeStr} sang thời gian mới: ${proposedTimeStr}.${reason ? ` Lý do: "${reason}".` : ''}`,
+      title: `Reschedule request from ${roleTitle} ${senderName}`,
+      content: `${roleTitle} ${senderName} proposed moving the session from ${sessionTimeStr} to ${proposedTimeStr}.${reason ? ` Reason: "${reason}".` : ''}`,
       type: NotificationType.RESCHEDULE_REQUEST,
       linkUrl,
     });
@@ -675,13 +675,12 @@ export class NotificationsService implements OnModuleInit {
     const linkUrl = isTargetTrainer
       ? '/trainer/reschedule/requests'
       : '/workout';
-    const statusText = isAccepted ? 'ĐỒNG Ý' : 'TỪ CHỐI';
     const title = isAccepted
-      ? `Ca tập đã được dời lịch thành công!`
-      : `Yêu cầu dời lịch ca tập đã bị từ chối`;
+      ? `Session rescheduled successfully!`
+      : `Session reschedule request declined`;
     const content = isAccepted
-      ? `${responderName} đã chấp thuận đề xuất đổi lịch. Ca tập mới của bạn sẽ diễn ra vào lúc: ${newTimeStr}.`
-      : `${responderName} đã từ chối đề xuất dời lịch. Ca tập vẫn giữ nguyên khung giờ ban đầu.`;
+      ? `${responderName} accepted your reschedule request. Your updated session is scheduled at ${newTimeStr}.`
+      : `${responderName} declined the reschedule request. The session remains at its original time.`;
 
     return this.createNotification(targetAccountId, {
       title,
@@ -702,8 +701,8 @@ export class NotificationsService implements OnModuleInit {
     sessionTimeStr: string,
   ) {
     return this.createNotification(customerAccountId, {
-      title: `Buổi tập đã hoàn thành xuất sắc!`,
-      content: `Buổi tập vào lúc ${sessionTimeStr} cùng HLV ${trainerName} đã được xác nhận hoàn tất. Hãy dành chút thời gian đánh giá trải nghiệm luyện tập của bạn nhé!`,
+      title: `Session completed!`,
+      content: `Your session at ${sessionTimeStr} with Coach ${trainerName} has been verified as completed. Feel free to rate your training experience!`,
       type: NotificationType.SCHEDULE_REMINDER,
       linkUrl: '/workout?highlight=reschedule',
     });
@@ -721,11 +720,11 @@ export class NotificationsService implements OnModuleInit {
   ) {
     const quotaStr =
       remainingSessions !== undefined && totalSessions !== undefined
-        ? ` Số buổi còn lại trong gói: ${remainingSessions}/${totalSessions} buổi.`
+        ? ` Remaining package sessions: ${remainingSessions}/${totalSessions}.`
         : '';
     return this.createNotification(trainerAccountId, {
-      title: 'Học viên đã xác nhận hoàn thành buổi tập!',
-      content: `Học viên ${customerName} đã ký duyệt hoàn tất ca tập lúc ${sessionTimeStr}.${quotaStr}`,
+      title: 'Member verified session completion!',
+      content: `Member ${customerName} confirmed completion for the session at ${sessionTimeStr}.${quotaStr}`,
       type: NotificationType.SCHEDULE_NEW,
       linkUrl: '/trainer/calendar',
     });
@@ -741,8 +740,8 @@ export class NotificationsService implements OnModuleInit {
     otp: string,
   ) {
     return this.createNotification(customerAccountId, {
-      title: 'Yêu cầu xác nhận hoàn tất buổi tập',
-      content: `HLV ${trainerName} đã yêu cầu xác nhận hoàn thành buổi tập lúc ${sessionTimeStr}. Vui lòng nhập mã OTP: ${otp} hoặc quét mã QR trong 10 phút.`,
+      title: 'Session completion verification requested',
+      content: `Coach ${trainerName} requested completion verification for your session at ${sessionTimeStr}. Enter OTP: ${otp} or scan the QR code within 10 minutes.`,
       type: NotificationType.SCHEDULE_REMINDER,
       linkUrl: '/workout',
     });
@@ -757,8 +756,8 @@ export class NotificationsService implements OnModuleInit {
     sessionTimeStr: string,
   ) {
     return this.createNotification(customerAccountId, {
-      title: 'HLV đã cập nhật nhận xét buổi tập!',
-      content: `HLV ${trainerName} đã hoàn thành đánh giá kỹ thuật và nhận xét cho buổi tập lúc ${sessionTimeStr}.`,
+      title: 'Coach submitted session feedback!',
+      content: `Coach ${trainerName} completed technique notes and feedback for your session at ${sessionTimeStr}.`,
       type: NotificationType.SYSTEM,
       linkUrl: '/workout',
     });
@@ -773,8 +772,8 @@ export class NotificationsService implements OnModuleInit {
     milestoneTitle: string,
   ) {
     return this.createNotification(customerAccountId, {
-      title: `HLV vừa hoàn thành đánh giá thể trạng cột mốc mới!`,
-      content: `HLV ${trainerName} đã cập nhật nhận xét chuyên môn và mục tiêu cho cột mốc "${milestoneTitle}". Hãy kiểm tra tiến trình thể trạng của bạn ngay!`,
+      title: `Coach completed a new milestone review!`,
+      content: `Coach ${trainerName} updated professional feedback and targets for "${milestoneTitle}". Check your body metrics progress now!`,
       type: NotificationType.SYSTEM,
       linkUrl: '/body-metrics?highlight=milestone',
     });
@@ -791,19 +790,19 @@ export class NotificationsService implements OnModuleInit {
   ) {
     // Thông báo cho học viên
     await this.createNotification(customerAccountId, {
-      title: `Cảnh báo tiến trình: Xuất hiện dấu hiệu chững thể trạng`,
-      content: `Chỉ số thể trạng của bạn có dấu hiệu chững lại trong ${durationWeeks} tuần gần đây. Hãy liên hệ với Huấn luyện viên để điều chỉnh giáo án và chế độ dinh dưỡng phù hợp!`,
+      title: `Training Plateau Alert: Progression has stagnated`,
+      content: `Your training progression has plateaued over the past ${durationWeeks} weeks. Reach out to your coach to adjust your workout plan and nutrition!`,
       type: NotificationType.PLATEAU_ALERT,
-      linkUrl: '/body-metrics',
+      linkUrl: '/workout',
     });
 
     // Thông báo cho HLV nếu có
     if (trainerAccountId) {
       await this.createNotification(trainerAccountId, {
-        title: `Học viên ${customerName} có dấu hiệu chững thể trạng (Plateau)`,
-        content: `Hệ thống ghi nhận học viên ${customerName} bị chững số đo trong ${durationWeeks} tuần qua. Vui lòng rà soát lại giáo án và tư vấn dinh dưỡng cho học viên.`,
+        title: `Member ${customerName} is experiencing a training plateau`,
+        content: `The system detected that ${customerName} has plateaued over the past ${durationWeeks} weeks. Please review their workout plan and nutrition strategy.`,
         type: NotificationType.PLATEAU_ALERT,
-        linkUrl: '/trainer/customers',
+        linkUrl: '/trainer/progress',
       });
     }
   }
@@ -816,10 +815,10 @@ export class NotificationsService implements OnModuleInit {
     packageName: string,
     amount: number,
   ) {
-    const formattedAmount = amount.toLocaleString('vi-VN');
+    const formattedAmount = amount.toLocaleString('en-US');
     return this.createNotification(customerAccountId, {
-      title: `Thanh toán thành công gói tập ${packageName}!`,
-      content: `Giao dịch thanh toán số tiền ${formattedAmount}đ cho gói "${packageName}" đã được hệ thống xác nhận. Chúc bạn có những giờ phút tập luyện hiệu quả tại OmniGym!`,
+      title: `Payment successful for ${packageName}!`,
+      content: `Your payment of ${formattedAmount} VND for "${packageName}" has been confirmed. Enjoy your workouts at OmniGym!`,
       type: NotificationType.PAYMENT_SUCCESS,
       linkUrl: '/profile?tab=membership',
     });

@@ -38,6 +38,13 @@ export class CustomerProfileDto {
     description: 'Dữ liệu khảo sát thể trạng ban đầu nếu có',
   })
   assessment?: any;
+
+  @ApiProperty({
+    description:
+      'Học viên đã hoàn thành khảo sát sức khỏe ban đầu (Health Assessment) hay chưa',
+    example: true,
+  })
+  hasCompletedAssessment: boolean;
 }
 
 export class MetricSummaryDto {

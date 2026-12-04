@@ -3,47 +3,54 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #F1F1F1
+skinparam classBorderColor #000000
+skinparam ArrowColor #000000
 hide circle
 
-' --- NEXT.JS CLIENT COMPONENT ---
-class TrainerPlateauAlertsSection <<Boundary>> {
-    ﹢handleOpenModal(alert: PlateauAlertItem): void
-}
-
-' --- CONTROLLER ---
+' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
-    −workoutPlansService: WorkoutPlansService
+    −_workoutPlansService: WorkoutPlansService
+    --
     ﹢getPlateauAlerts(userId: string, userRole: string, query?: PlateauAlertQueryDto): Promise<PlateauAlertsResponseDto>
 }
 
 ' --- SERVICES ---
 class WorkoutPlansService <<Service>> {
-    −prisma: PrismaService
-    −notificationsService: NotificationsService
-    −plateauScanTimestampMap: Map<string, number>
+    −_prisma: PrismaService
+    −_notificationsService: NotificationsService
+    −_plateauScanTimestampMap: Map<string, number>
+    --
     ﹢getPlateauAlerts(userId: string, userRole: string, query?: PlateauAlertQueryDto): Promise<PlateauAlertsResponseDto>
     −runPlateauDetectionForCustomer(customerId: string, trainerIdFallback?: string, forceScan?: boolean): Promise<void>
     −computeExerciseWeeklyMetrics(customerId: string, exerciseId: string): Promise<PlateauWeeklyMetricDto[]>
 }
+
 class NotificationsService <<Service>> {
+    --
     ﹢notifyPlateauAlert(customerAccountId: string, trainerAccountId: string | null, customerName: string, durationWeeks: number): Promise<void>
 }
-class PrismaService <<Service>>
 
-' --- DTOs & ENUMS ---
+' --- REPOSITORIES ---
+class WorkoutPlanRepository <<Repository>> {
+    −_prisma: PrismaService
+    --
+    ﹢findPlateauAlerts(where: object): Promise<any[]>
+    ﹢findWorkoutLogsForDetection(customerId: string): Promise<any[]>
+}
+
+' --- DTOs ---
 class PlateauAlertQueryDto <<DTO>> {
     ﹢status?: PlateauAlertFilterStatus
 }
-enum PlateauAlertFilterStatus {
-    ALL
-    ACTIVE
-    RESOLVED
-}
+
 class PlateauAlertsResponseDto <<DTO>> {
     ﹢alerts: PlateauAlertItemDto[]
     ﹢activeCount: number
     ﹢resolvedCount: number
 }
+
 class PlateauAlertItemDto <<DTO>> {
     ﹢id: string
     ﹢customerId: string
@@ -55,6 +62,7 @@ class PlateauAlertItemDto <<DTO>> {
     ﹢adjustmentNote?: string | null
     ﹢weeklyMetrics: PlateauWeeklyMetricDto[]
 }
+
 class PlateauWeeklyMetricDto <<DTO>> {
     ﹢weekLabel: string
     ﹢startDate: string
@@ -63,38 +71,25 @@ class PlateauWeeklyMetricDto <<DTO>> {
     ﹢topSet?: string
 }
 
-' --- MODEL ---
-class PlateauAlert <<Entity>> {
-    ﹢id: string
-    ﹢customerId: string
-    ﹢trainerId: string | null
-    ﹢exerciseId: string
-    ﹢triggeredAt: Date
-    ﹢consecutiveWeeks: number
-    ﹢avgRpe: Decimal | null
-    ﹢alertStatus: plateau_alert_status_enum
-    ﹢adjustmentNote: string | null
-    ﹢resolvedAt: Date | null
-    ﹢stagnantVolume: Decimal | null
-    ﹢estimated1rm: Decimal | null
-}
-enum plateau_alert_status_enum {
+' --- ENUMS ---
+enum PlateauAlertFilterStatus <<enumeration>> {
+    ALL
     ACTIVE
-    ACKNOWLEDGED
     RESOLVED
-    DISMISSED
 }
 
 ' --- RELATIONSHIPS ---
-TrainerPlateauAlertsSection ..> WorkoutPlansController : GET
 WorkoutPlansController --> WorkoutPlansService
-WorkoutPlansController ..> PlateauAlertQueryDto
-PlateauAlertQueryDto --> PlateauAlertFilterStatus
-WorkoutPlansService --> PrismaService
+WorkoutPlansService --> WorkoutPlanRepository
 WorkoutPlansService --> NotificationsService
+
+PlateauAlertQueryDto --> PlateauAlertFilterStatus
+
+WorkoutPlansController ..> PlateauAlertQueryDto
+WorkoutPlansController ..> PlateauAlertsResponseDto
+WorkoutPlansService ..> PlateauAlertQueryDto
 WorkoutPlansService ..> PlateauAlertsResponseDto
 PlateauAlertsResponseDto *-- PlateauAlertItemDto
 PlateauAlertItemDto *-- PlateauWeeklyMetricDto
-PrismaService ..> PlateauAlert
-PlateauAlert --> plateau_alert_status_enum
+
 @enduml

@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenAI } from '@google/genai';
 import { PrismaService } from '../prisma/prisma.service';
+import { isHealthAssessmentCompleted } from '../common/utils/health-assessment.util';
 import {
   AiInsightsDto,
   CustomerActivePackageDto,
@@ -276,6 +277,12 @@ export class TrainerAiPlanService {
 
     if (!customer) {
       throw new NotFoundException('Member information not found.');
+    }
+
+    if (!isHealthAssessmentCompleted(customer.health_notes)) {
+      throw new BadRequestException(
+        'Member has not completed the initial health assessment yet. Please ask the member to complete it before generating an AI workout plan.',
+      );
     }
 
     // 2. Tính toán tuổi và trích xuất chỉ số sinh trắc học
@@ -911,6 +918,12 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       throw new NotFoundException('Member information not found.');
     }
 
+    if (!isHealthAssessmentCompleted(customer.health_notes)) {
+      throw new BadRequestException(
+        'Member has not completed the initial health assessment yet. Please ask the member to complete it before saving a workout plan.',
+      );
+    }
+
     const trainer = await this.prisma.trainer.findUnique({
       where: { id: trainerId },
     });
@@ -1478,6 +1491,9 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       rawGoalText: goalInfo.rawGoalText,
       targetWeightKg: goalInfo.targetWeightKg,
       hasAssessment: goalInfo.hasAssessment,
+      hasCompletedAssessment: isHealthAssessmentCompleted(
+        customer.health_notes,
+      ),
       availableDays,
       activePackage: packageInfo.activePackage,
       recommendedDurationWeeks: packageInfo.recommendedDurationWeeks,

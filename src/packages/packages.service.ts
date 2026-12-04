@@ -30,19 +30,21 @@ export class PackagesService {
   private formatDuration(days: number): string {
     if (days >= 365 && days % 365 === 0) {
       const years = days / 365;
-      return `${years * 12} tháng (${years} năm)`;
+      return `${years * 12} months (${years} ${years === 1 ? 'year' : 'years'})`;
     }
     if (days >= 30 && days % 30 === 0) {
-      return `${days / 30} tháng`;
+      const months = days / 30;
+      return `${months} ${months === 1 ? 'month' : 'months'}`;
     }
     if (days >= 30) {
       const months = Math.floor(days / 30);
       const remainingDays = days % 30;
+      const monthStr = `${months} ${months === 1 ? 'month' : 'months'}`;
       return remainingDays > 0
-        ? `${months} tháng ${remainingDays} ngày`
-        : `${months} tháng`;
+        ? `${monthStr} ${remainingDays} ${remainingDays === 1 ? 'day' : 'days'}`
+        : monthStr;
     }
-    return `${days} ngày`;
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
   }
 
   /**
@@ -126,52 +128,52 @@ export class PackagesService {
     const termsAndPolicies = isPTPackage
       ? [
           {
-            title: 'Chính sách kích hoạt và thời hạn hợp đồng PT',
-            content: `Hợp đồng tập luyện cùng Huấn luyện viên cá nhân 1-kèm-1 có hiệu lực kể từ buổi tập đầu tiên hoặc sau 07 ngày kể từ thời điểm thanh toán thành công (tùy điều kiện nào đến trước). Thời hạn sử dụng là ${durationDays} ngày (${durationDisplay}) tương ứng với ${pkg.totalSessions} buổi tập kèm trực tiếp.`,
+            title: 'PT Contract Activation & Validity Policy',
+            content: `Your 1-on-1 Personal Trainer contract takes effect from your first coaching session or 7 days after successful payment (whichever comes first). The package is valid for ${durationDays} days (${durationDisplay}) and includes ${pkg.totalSessions} in-person coaching sessions.`,
           },
           {
-            title: 'Chính sách đặt lịch và hủy lịch tập',
+            title: 'Session Booking & Cancellation Policy',
             content:
-              'Học viên chủ động sắp xếp và đặt lịch hẹn với HLV trước tối thiểu 12 giờ qua ứng dụng hoặc liên hệ trực tiếp. Trường hợp cần hủy hoặc dời lịch hẹn, học viên vui lòng thông báo trước ít nhất 04 giờ trước giờ tập để bảo lưu buổi tập mà không bị tính là đã sử dụng.',
+              'Members can schedule sessions with their coach at least 12 hours in advance via the app or directly. To cancel or reschedule without forfeiting a session, please notify at least 4 hours before the scheduled start time.',
           },
           {
-            title: 'Chính sách bảo lưu và bảo toàn buổi tập',
+            title: 'Package Freeze & Session Preservation Policy',
             content:
-              'Gói tập PT được hỗ trợ bảo lưu thời hạn tối đa 30 ngày trong trường hợp học viên có lý do chính đáng (công tác, sức khỏe có chỉ định y tế). Số buổi tập chưa hoàn thành sẽ được bảo lưu nguyên vẹn trong thời hạn bảo lưu.',
+              'PT packages are eligible for a freeze of up to 30 days for valid reasons (business travel or medical conditions with documentation). All remaining sessions are fully preserved during the freeze period.',
           },
           {
-            title: 'Quyền lợi lựa chọn HLV & cam kết mục tiêu',
+            title: 'Coach Selection & Goal Commitment',
             content:
-              'Học viên có toàn quyền lựa chọn Huấn luyện viên cá nhân phù hợp với mục tiêu thể hình (tăng cơ, giảm mỡ, cải thiện sức bền, phục hồi chức năng). HLV thiết lập giáo án cá nhân hóa 1-1, theo dõi dinh dưỡng hàng ngày và đo chỉ số InBody định kỳ.',
+              'Members may choose a Personal Trainer aligned with their fitness goals (muscle gain, fat loss, endurance, or rehabilitation). Your coach provides a 1-on-1 tailored training plan, daily nutrition guidance, and periodic InBody assessments.',
           },
           {
-            title: 'Chính sách thanh toán và hoàn hủy',
+            title: 'Payment & Refund Policy',
             content:
-              'Hệ thống hỗ trợ thanh toán trực tuyến bảo mật qua cổng PayOS / VNPay (QR Chuyển khoản tức thì, thẻ ATM, Visa, Mastercard) hoặc tiền mặt/POS tại quầy. Mọi yêu cầu hoàn hủy gói dịch vụ được tiếp nhận và xử lý theo quy chế của phòng gym.',
+              'Secure online payments are supported via PayOS / VNPay (instant QR transfer, ATM cards, Visa, Mastercard) or cash/POS at the front desk. All cancellation and refund requests are handled according to gym regulations.',
           },
         ]
       : [
           {
-            title: 'Chính sách kích hoạt gói thẻ',
+            title: 'Membership Activation Policy',
             content:
-              'Thẻ hội viên được kích hoạt tự động vào lần đầu tiên hội viên điểm danh (check-in) tại phòng gym hoặc sau 07 ngày kể từ thời điểm thanh toán thành công (tùy điều kiện nào đến trước).',
+              'Your membership pass is automatically activated upon your first check-in at the gym or 7 days after successful payment (whichever comes first).',
           },
           {
-            title: 'Chính sách bảo lưu và chuyển nhượng',
+            title: 'Freeze & Transfer Policy',
             content:
               durationDays >= 90
-                ? `Gói ${durationDisplay} được hỗ trợ bảo lưu thời hạn khi hội viên có lý do chính đáng (công tác, điều trị y tế có xác nhận). Phí chuyển nhượng quyền sử dụng thẻ cho người khác được áp dụng theo quy chế niêm yết tại quầy lễ tân.`
-                : 'Gói trải nghiệm ngắn hạn (1 tháng) không áp dụng chính sách bảo lưu ngày tập. Hỗ trợ chuyển nhượng một lần duy nhất với thủ tục xác nhận tại quầy lễ tân.',
+                ? `The ${durationDisplay} package supports membership freezes for valid reasons (business travel or documented medical treatment). Membership transfer fees follow the official policy posted at the front desk.`
+                : 'Short-term trial packages (1 month) are not eligible for membership freezes. A one-time transfer is supported with verification at the front desk.',
           },
           {
-            title: 'Quy định sử dụng và check-in',
+            title: 'Usage & Check-in Rules',
             content:
-              'Mỗi thẻ hội viên là định danh cá nhân độc quyền của một khách hàng, không được cho người khác mượn thẻ. Hội viên thực hiện check-in qua camera nhận diện FaceID hoặc mã QR cá nhân trên ứng dụng OmniGym.',
+              'Each membership pass is strictly personal and non-shareable. Members check in using FaceID recognition cameras or their personal QR code in the OmniGym app.',
           },
           {
-            title: 'Chính sách thanh toán và hoàn hủy',
+            title: 'Payment & Refund Policy',
             content:
-              'Hệ thống hỗ trợ thanh toán trực tuyến bảo mật qua cổng PayOS / VNPay (QR chuyển khoản tức thì, thẻ ATM, Visa, Mastercard) hoặc tiền mặt/POS tại quầy. Mọi yêu cầu hủy gói và hoàn tiền tuân thủ quy trình xét duyệt của phòng gym.',
+              'Secure online payments are supported via PayOS / VNPay (instant QR transfer, ATM cards, Visa, Mastercard) or cash/POS at the front desk. All cancellation and refund requests follow the gym approval process.',
           },
         ];
 

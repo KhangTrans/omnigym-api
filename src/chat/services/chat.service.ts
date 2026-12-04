@@ -9,6 +9,10 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ChatEncryptionService } from './chat-encryption.service';
 import { CloudinaryService } from '../../cloudinary/cloudinary.service';
 import { SendMessageDto } from '../dto/send-message.dto';
+import {
+  getGymEndOfDate,
+  getStartOfDay,
+} from '../../common/utils/date.util';
 import { customer_package_status_enum, sender_type_enum } from '@prisma/client';
 
 export interface ConversationSummary {
@@ -65,8 +69,7 @@ export class ChatService {
       status: customer_package_status_enum;
     };
   }> {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = getStartOfDay();
 
     const packages =
       (await this.prisma.customer_packages.findMany({
@@ -87,8 +90,7 @@ export class ChatService {
 
     // 1. Kiểm tra gói hợp lệ: ACTIVE, end_date >= today, remaining_sessions > 0 (BR-114)
     const activePackage = packages.find((pkg) => {
-      const pkgEnd = new Date(pkg.end_date);
-      pkgEnd.setHours(23, 59, 59, 999);
+      const pkgEnd = getGymEndOfDate(pkg.end_date);
       return (
         pkg.status === customer_package_status_enum.ACTIVE &&
         pkgEnd >= today &&
@@ -112,8 +114,7 @@ export class ChatService {
 
     // 2. Không có gói hợp lệ -> Xác định lý do đóng băng cuộc trò chuyện theo BR-115
     const latestPkg = packages[0];
-    const latestEnd = new Date(latestPkg.end_date);
-    latestEnd.setHours(23, 59, 59, 999);
+    const latestEnd = getGymEndOfDate(latestPkg.end_date);
 
     let reason: 'EXPIRED' | 'NO_REMAINING_SESSIONS' = 'EXPIRED';
     if (latestPkg.remaining_sessions <= 0) {
