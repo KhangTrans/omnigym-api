@@ -385,4 +385,11 @@ export class SuggestedPlanAiResponseDto {
 
   @ApiProperty({ type: SuggestedWorkoutPlanDto })
   suggestedPlan: SuggestedWorkoutPlanDto;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Cảnh báo nếu một số khung giờ rảnh của học viên bị trùng với lịch dạy hoặc ngày nghỉ của HLV',
+  })
+  scheduleWarnings?: string[];
 }
