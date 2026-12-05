@@ -3,13 +3,17 @@ skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam packageStyle rectangle
 skinparam shadowing false
+skinparam classBackgroundColor #FFFFFF
+skinparam classHeaderBackgroundColor #F1F1F1
+skinparam classBorderColor #000000
+skinparam ArrowColor #000000
 hide circle
 
 ' --- CONTROLLERS ---
 class PackagesController <<Controller>> {
     −_packagesService: PackagesService
     --
-    ﹢getTrainerPackageDetail(id: string): Promise<any>
+    ﹢getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
 }
 
 ' --- SERVICES ---
@@ -17,7 +21,7 @@ class PackagesService <<Service>> {
     −_prisma: PrismaService
     −_logger: Logger
     --
-    ﹢getTrainerPackageDetail(id: string): Promise<any>
+    ﹢getTrainerPackageDetail(id: string): Promise<TrainerPackageDetailResponseDto>
 }
 
 ' --- REPOSITORIES ---
@@ -27,8 +31,52 @@ class PackageRepository <<Repository>> {
     ﹢findFirst(params: object): Promise<any>
 }
 
+' --- DTOs ---
+class TrainerPackageDetailResponseDto <<DTO>> {
+    ﹢statusCode: number
+    ﹢message: string
+    ﹢data: TrainerPackageItemDto
+}
+
+class TrainerPackageItemDto <<DTO>> {
+    ﹢id: string
+    ﹢name: string
+    ﹢type: package_type_enum
+    ﹢trainerTier: trainer_tier_enum
+    ﹢price: number
+    ﹢pricePerSession: number
+    ﹢durationDays: number
+    ﹢totalSessions: number
+    ﹢isActive: boolean
+    ﹢description?: string
+    ﹢benefits?: string[]
+    ﹢facilityPrivileges?: string[]
+    ﹢soldCount: number
+    ﹢activeCount: number
+}
+
+' --- ENUMS ---
+enum package_type_enum <<enumeration>> {
+    MEMBERSHIP
+    PT
+}
+
+enum trainer_tier_enum <<enumeration>> {
+    ALL
+    JUNIOR
+    SENIOR
+    MASTER
+}
+
 ' --- RELATIONSHIPS ---
 PackagesController --> PackagesService
 PackagesService --> PackageRepository
+
+TrainerPackageItemDto --> package_type_enum
+TrainerPackageItemDto --> trainer_tier_enum
+
+PackagesController ..> TrainerPackageDetailResponseDto
+PackagesService ..> TrainerPackageDetailResponseDto
+TrainerPackageDetailResponseDto *-- TrainerPackageItemDto
 
 @enduml

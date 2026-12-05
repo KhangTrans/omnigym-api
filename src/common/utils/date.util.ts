@@ -47,25 +47,7 @@ export function getEndOfDay(date: Date = new Date()): Date {
 }
 
 /**
- * Lấy mốc thời gian bắt đầu ngày hôm nay (00:00:00.000 UTC).
- */
-export function getTodayUtc(): Date {
-  const now = new Date();
-  return new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      0,
-      0,
-      0,
-      0,
-    ),
-  );
-}
-
-/**
- * Cộng thêm n ngày trên mốc UTC.
+ * Cộng thêm n ngày trên mốc UTC (dùng cho cột @db.Date).
  */
 export function addDaysUtc(baseDate: Date, days: number): Date {
   const result = new Date(baseDate);
@@ -233,13 +215,6 @@ export function formatGymTime(date: Date | string): string {
 }
 
 /**
- * Định dạng ngày và giờ theo múi giờ phòng gym (Asia/Ho_Chi_Minh).
- */
-export function formatGymDateTime(date: Date | string): string {
-  return `${formatGymDate(date)} ${formatGymTime(date)}`;
-}
-
-/**
  * Phân tích ngày giờ slot tập (YYYY-MM-DD và HH:mm) thành Date chuẩn UTC
  * neo chính xác tại múi giờ Việt Nam (+7).
  * Giải quyết dứt điểm vấn đề lệch giờ khi xếp ca trên server khác timezone.
@@ -253,5 +228,76 @@ export function parseGymSessionDateTime(
   // UTC = Giờ Việt Nam - 7
   return new Date(
     Date.UTC(y, m - 1, d, h - VIETNAM_TZ_OFFSET_HOURS, min, 0, 0),
+  );
+}
+
+const WEEKDAY_TO_JS_DAY: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+/**
+ * Lấy thứ trong tuần theo JS (0 = Chủ Nhật .. 6 = Thứ Bảy) tại múi giờ Asia/Ho_Chi_Minh.
+ */
+export function getGymJsDay(date: Date = new Date()): number {
+  const dayStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: GYM_TIMEZONE,
+    weekday: 'short',
+  }).format(date);
+  return WEEKDAY_TO_JS_DAY[dayStr] ?? 1;
+}
+
+/**
+ * Lấy thứ trong tuần theo chuẩn OmniGym (2 = Thứ 2 .. 8 = Chủ Nhật) tại múi giờ Asia/Ho_Chi_Minh.
+ */
+export function getGymOmniDay(date: Date = new Date()): number {
+  const jsDay = getGymJsDay(date);
+  return jsDay === 0 ? 8 : jsDay + 1;
+}
+
+/**
+ * Lấy giờ trong ngày (0..23) theo múi giờ Asia/Ho_Chi_Minh.
+ */
+export function getGymHour(date: Date): number {
+  const timeStr = formatGymTime(date);
+  const [h] = timeStr.split(':').map(Number);
+  return h || 0;
+}
+
+/**
+ * Lấy tổng số phút trong ngày (0..1439) theo múi giờ Asia/Ho_Chi_Minh.
+ */
+export function getGymMinutesOfDay(date: Date): number {
+  const timeStr = formatGymTime(date);
+  const [h, m] = timeStr.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+/**
+ * Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Asia/Ho_Chi_Minh.
+ */
+export function getGymYMD(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: GYM_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+/**
+ * Lấy mốc 23:59:59.999 theo giờ HCM của một cột DATE (@db.Date, vốn lưu ở 00:00:00Z).
+ */
+export function getGymEndOfDate(date: Date | string): Date {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  const ymd = d.toISOString().slice(0, 10);
+  const [y, m, day] = ymd.split('-').map(Number);
+  return new Date(
+    Date.UTC(y, m - 1, day, 23 - VIETNAM_TZ_OFFSET_HOURS, 59, 59, 999),
   );
 }

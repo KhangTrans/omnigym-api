@@ -16,6 +16,11 @@ import {
   FitnessGoalEnum,
 } from '../common/utils/goal-matcher.util';
 import {
+  getGymMinutesOfDay,
+  getGymOmniDay,
+  getStartOfDay,
+} from '../common/utils/date.util';
+import {
   package_type_enum,
   trainer_tier_enum,
   session_status_enum,
@@ -118,17 +123,8 @@ export class TrainerRecommendationService {
       );
     }
 
-    // 1.3 Xác định thời điểm hiện tại để lọc lịch và gói tập
-    const now = new Date();
-    const today = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      0,
-      0,
-      0,
-      0,
-    );
+    // 1.3 Xác định thời điểm hiện tại để lọc lịch và gói tập theo múi giờ HCM
+    const today = getStartOfDay();
 
     // ==========================================
     // 2. TRUY VẤN TOÀN BỘ HUẤN LUYỆN VIÊN ĐANG HOẠT ĐỘNG
@@ -330,18 +326,9 @@ export class TrainerRecommendationService {
       // ----------------------------------------
       // 3.5 Feasibility: Kiểm tra độ trùng khớp lịch (Compatible Slots)
       // ----------------------------------------
-      const weeklyDayOffs = new Set(
-        trainer.dayOffs.filter((d) => d.dayOfWeek).map((d) => d.dayOfWeek),
-      );
-
       const compatibleSlots: SuggestedSlotItemDto[] = [];
 
       for (const avail of customerAvails) {
-        // Kiểm tra HLV có nghỉ ngày thứ này không
-        if (weeklyDayOffs.has(avail.dayOfWeek)) {
-          continue;
-        }
-
         const aStartStr = this.formatTimeToString(avail.startTime);
         const aEndStr = this.formatTimeToString(avail.endTime);
         const aStartMin = this.timeToMinutes(aStartStr);
@@ -349,14 +336,11 @@ export class TrainerRecommendationService {
 
         // Kiểm tra HLV có ca dạy nào thường xuyên trùng vào slot này không
         const isTrainerBusy = trainer.workout_sessions.some((sess) => {
-          const jsDay = sess.startTime.getDay();
-          const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+          const omniDay = getGymOmniDay(sess.startTime);
           if (omniDay !== avail.dayOfWeek) return false;
 
-          const sStartMin =
-            sess.startTime.getHours() * 60 + sess.startTime.getMinutes();
-          const sEndMin =
-            sess.endTime.getHours() * 60 + sess.endTime.getMinutes();
+          const sStartMin = getGymMinutesOfDay(sess.startTime);
+          const sEndMin = getGymMinutesOfDay(sess.endTime);
 
           return !(sEndMin <= aStartMin || sStartMin >= aEndMin);
         });

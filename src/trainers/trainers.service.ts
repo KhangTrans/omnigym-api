@@ -25,6 +25,7 @@ import {
   AwardedBadgeDto,
 } from '../workout-plans/dto/plan-milestone-review.dto';
 import { PrismaService } from '../prisma/prisma.service';
+import { isHealthAssessmentCompleted } from '../common/utils/health-assessment.util';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MailService } from '../mail/mail.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
@@ -41,7 +42,18 @@ import {
   payment_status_enum,
   plan_status_enum,
 } from '@prisma/client';
-import { getTodayGymDate, parseGymDate } from '../common/utils/date.util';
+import {
+  formatGymDate,
+  getEndOfDay,
+  getGymHour,
+  getGymJsDay,
+  getGymYMD,
+  getMondayOfWeek,
+  getStartOfDay,
+  getSundayOfWeek,
+  getTodayGymDate,
+  parseGymDate,
+} from '../common/utils/date.util';
 import {
   calculateWeightedTrainerRating,
   loadTrainerRatings,
@@ -386,14 +398,12 @@ export class TrainersService {
     }
 
     const now = new Date();
-    const startDate = new Date(now);
-    startDate.setHours(0, 0, 0, 0);
+    const startDate = getStartOfDay(now);
 
-    const endDate = new Date(startDate);
-    endDate.setDate(startDate.getDate() + 14);
-    endDate.setHours(23, 59, 59, 999);
+    const endDateRef = new Date(startDate.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const endDate = getEndOfDay(endDateRef);
 
-    const [sessions, dayOffs, activePackages] = await Promise.all([
+    const [sessions, activePackages] = await Promise.all([
       this.prisma.workoutSession.findMany({
         where: {
           trn_id: trainerId,
@@ -412,18 +422,6 @@ export class TrainersService {
         },
         orderBy: { startTime: 'asc' },
       }),
-      this.prisma.trainerDayOff.findMany({
-        where: {
-          trainerId,
-          status: 'APPROVED',
-        },
-        select: {
-          tdo_id: true,
-          off_date: true,
-          dayOfWeek: true,
-          reason: true,
-        },
-      }),
       this.prisma.customer_packages.findMany({
         where: {
           trn_id: trainerId,
@@ -436,6 +434,20 @@ export class TrainersService {
         },
         select: {
           cus_id: true,
+          _count: {
+            select: {
+              workout_sessions: {
+                where: {
+                  status: {
+                    in: [
+                      session_status_enum.SCHEDULED,
+                      session_status_enum.RESCHEDULED,
+                    ],
+                  },
+                },
+              },
+            },
+          },
         },
       }),
     ]);
@@ -448,6 +460,116 @@ export class TrainersService {
         : trainer.trainerTier === trainer_tier_enum.SENIOR
           ? 14
           : 10;
+
+    // Tính contestedSlots từ các học viên đang ACTIVE nhưng chưa được xếp buổi tập nào (scheduledCount === 0)
+    const waitingCustomerIds = Array.from(
+      new Set(
+        activePackages
+          .filter((p) => p._count.workout_sessions === 0)
+          .map((p) => p.cus_id),
+      ),
+    );
+
+    const contestedSlots: Array<{
+      dayOfWeek: number;
+      startTime: string;
+      endTime: string;
+      waitingCount: number;
+      tightCount: number;
+      level: 'HIGH' | 'MODERATE';
+    }> = [];
+
+    if (waitingCustomerIds.length > 0) {
+      const waitingAvails = await this.prisma.customerAvailability.findMany({
+        where: {
+          customerId: { in: waitingCustomerIds },
+          is_active: true,
+        },
+        select: {
+          customerId: true,
+          dayOfWeek: true,
+          startTime: true,
+          endTime: true,
+        },
+      });
+
+      const formatAvailTime = (t: Date): string => {
+        const pad = (n: number) => String(n).padStart(2, '0');
+        return `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`;
+      };
+
+      // Gom slot theo từng học viên để xác định học viên có lịch hẹp (<= 3 ngày/tuần và ngày đó chỉ có 1 slot)
+      const byCustomer = new Map<
+        string,
+        Array<{ dayOfWeek: number; startTime: string; endTime: string }>
+      >();
+      for (const av of waitingAvails) {
+        const list = byCustomer.get(av.customerId) || [];
+        list.push({
+          dayOfWeek: av.dayOfWeek,
+          startTime: formatAvailTime(av.startTime),
+          endTime: formatAvailTime(av.endTime),
+        });
+        byCustomer.set(av.customerId, list);
+      }
+
+      const slotAgg = new Map<
+        string,
+        {
+          dayOfWeek: number;
+          startTime: string;
+          endTime: string;
+          waitingCustomers: Set<string>;
+          tightCustomers: Set<string>;
+        }
+      >();
+
+      for (const [cusId, slots] of byCustomer.entries()) {
+        const dayCounts = new Map<number, number>();
+        for (const s of slots) {
+          dayCounts.set(s.dayOfWeek, (dayCounts.get(s.dayOfWeek) || 0) + 1);
+        }
+        const distinctDays = dayCounts.size;
+
+        for (const s of slots) {
+          const isTightSlot =
+            distinctDays > 0 &&
+            distinctDays <= 3 &&
+            dayCounts.get(s.dayOfWeek) === 1;
+          const key = `${s.dayOfWeek}|${s.startTime}|${s.endTime}`;
+          let entry = slotAgg.get(key);
+          if (!entry) {
+            entry = {
+              dayOfWeek: s.dayOfWeek,
+              startTime: s.startTime,
+              endTime: s.endTime,
+              waitingCustomers: new Set<string>(),
+              tightCustomers: new Set<string>(),
+            };
+            slotAgg.set(key, entry);
+          }
+          entry.waitingCustomers.add(cusId);
+          if (isTightSlot) {
+            entry.tightCustomers.add(cusId);
+          }
+        }
+      }
+
+      for (const entry of slotAgg.values()) {
+        const waitingCount = entry.waitingCustomers.size;
+        const tightCount = entry.tightCustomers.size;
+        if (tightCount >= 1 || waitingCount >= 3) {
+          contestedSlots.push({
+            dayOfWeek: entry.dayOfWeek,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            waitingCount,
+            tightCount,
+            level: tightCount >= 1 ? 'HIGH' : 'MODERATE',
+          });
+        }
+      }
+    }
 
     return {
       trainerId: trainer.id,
@@ -465,12 +587,8 @@ export class TrainersService {
         startTime: s.startTime.toISOString(),
         endTime: s.endTime.toISOString(),
       })),
-      dayOffs: dayOffs.map((d) => ({
-        id: d.tdo_id,
-        offDate: d.off_date ? d.off_date.toISOString().split('T')[0] : null,
-        dayOfWeek: d.dayOfWeek,
-        reason: d.reason,
-      })),
+      dayOffs: [],
+      contestedSlots,
     };
   }
 
@@ -1976,8 +2094,7 @@ export class TrainersService {
     }
 
     // Validate ngày cấp không được là ngày trong tương lai
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
+    const today = getEndOfDay();
     const parsedIssueDate = new Date(dto.issueDate);
     if (parsedIssueDate > today) {
       throw new BadRequestException(
@@ -2139,15 +2256,11 @@ export class TrainersService {
         throw new BadRequestException('Invalid startDate format (YYYY-MM-DD).');
       }
       if (query.startDate.length <= 10) {
-        start.setHours(0, 0, 0, 0);
+        start = getStartOfDay(start);
       }
     } else {
-      // Mặc định: Thứ Hai đầu tuần hiện tại
-      const day = now.getDay();
-      const diffToMonday = (day === 0 ? -6 : 1) - day;
-      start = new Date(now);
-      start.setDate(now.getDate() + diffToMonday);
-      start.setHours(0, 0, 0, 0);
+      // Mặc định: Thứ Hai đầu tuần hiện tại theo giờ HCM
+      start = getMondayOfWeek(now);
     }
 
     if (query.endDate) {
@@ -2156,13 +2269,11 @@ export class TrainersService {
         throw new BadRequestException('Invalid endDate format (YYYY-MM-DD).');
       }
       if (query.endDate.length <= 10) {
-        end.setHours(23, 59, 59, 999);
+        end = getEndOfDay(end);
       }
     } else {
-      // Mặc định: Chủ Nhật cuối tuần hiện tại
-      end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
+      // Mặc định: Chủ Nhật cuối tuần hiện tại theo giờ HCM
+      end = getSundayOfWeek(start);
     }
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
@@ -2316,7 +2427,7 @@ export class TrainersService {
       query.timeSlot !== TrainerScheduleTimeSlotFilter.ALL
     ) {
       sessions = rawSessions.filter((sess) => {
-        const hours = new Date(sess.startTime).getHours();
+        const hours = getGymHour(new Date(sess.startTime));
         if (query.timeSlot === TrainerScheduleTimeSlotFilter.MORNING) {
           return hours >= 6 && hours < 12;
         }
@@ -2450,7 +2561,7 @@ export class TrainersService {
           totalTeachingMs += duration;
         }
 
-        const startHour = new Date(sess.startTime).getHours();
+        const startHour = getGymHour(new Date(sess.startTime));
         hourHistogram[startHour] = (hourHistogram[startHour] || 0) + 1;
       }
     });
@@ -2502,17 +2613,12 @@ export class TrainersService {
       >
     > = {};
 
-    const formatDateKey = (d: Date) => {
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
-    };
+    const formatDateKey = (d: Date) => getGymYMD(d);
 
-    const curDate = new Date(start);
+    let curDate = new Date(start);
     while (curDate.getTime() <= end.getTime()) {
       const dateStr = formatDateKey(curDate);
-      const dow = curDate.getDay();
+      const dow = getGymJsDay(curDate);
       densityMap[dateStr] = {};
       for (const slot of slotDefinitions) {
         densityMap[dateStr][slot.label] = {
@@ -2521,13 +2627,13 @@ export class TrainersService {
           dayOfWeek: dow,
         };
       }
-      curDate.setDate(curDate.getDate() + 1);
+      curDate = new Date(curDate.getTime() + 24 * 60 * 60 * 1000);
     }
 
     sessions.forEach((sess) => {
       const sessDate = new Date(sess.startTime);
       const dateStr = formatDateKey(sessDate);
-      const hour = sessDate.getHours();
+      const hour = getGymHour(sessDate);
 
       if (densityMap[dateStr]) {
         for (const slot of slotDefinitions) {
@@ -2948,6 +3054,9 @@ export class TrainersService {
         latestWeight: customer.bodyMetrics[0]?.weightKg
           ? Number(customer.bodyMetrics[0].weightKg)
           : null,
+        hasCompletedAssessment: isHealthAssessmentCompleted(
+          customer.health_notes,
+        ),
         additionalPackages:
           additionalPackages.length > 0 ? additionalPackages : undefined,
       });
@@ -3282,6 +3391,9 @@ export class TrainersService {
           ? lastSession.startTime.toISOString()
           : null,
         assessment: assessmentPayload,
+        hasCompletedAssessment: isHealthAssessmentCompleted(
+          customer.health_notes,
+        ),
       },
       metrics: {
         weight: currentWeight,
@@ -3874,15 +3986,11 @@ export class TrainersService {
         throw new BadRequestException('Invalid startDate format (YYYY-MM-DD).');
       }
       if (query.startDate.length <= 10) {
-        start.setHours(0, 0, 0, 0);
+        start = getStartOfDay(start);
       }
     } else {
-      // Mặc định: Thứ Hai đầu tuần hiện tại
-      const day = now.getDay();
-      const diffToMonday = (day === 0 ? -6 : 1) - day;
-      start = new Date(now);
-      start.setDate(now.getDate() + diffToMonday);
-      start.setHours(0, 0, 0, 0);
+      // Mặc định: Thứ Hai đầu tuần hiện tại theo giờ HCM
+      start = getMondayOfWeek(now);
     }
 
     if (query.endDate) {
@@ -3891,13 +3999,11 @@ export class TrainersService {
         throw new BadRequestException('Invalid endDate format (YYYY-MM-DD).');
       }
       if (query.endDate.length <= 10) {
-        end.setHours(23, 59, 59, 999);
+        end = getEndOfDay(end);
       }
     } else {
-      // Mặc định: Chủ Nhật cuối tuần hiện tại
-      end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
+      // Mặc định: Chủ Nhật cuối tuần hiện tại theo giờ HCM
+      end = getSundayOfWeek(start);
     }
 
     // EX-01: Ngày bắt đầu lớn hơn ngày kết thúc
@@ -5413,11 +5519,8 @@ export class TrainersService {
     // 7. Workout Frequency (Sessions per week breakdown)
     const frequencyMap = new Map<string, number>();
     sessions.forEach((s) => {
-      const d = new Date(s.startTime);
-      const day = d.getDay() || 7;
-      const monday = new Date(d);
-      monday.setDate(d.getDate() - day + 1);
-      const weekKey = `${monday.getDate().toString().padStart(2, '0')}/${(monday.getMonth() + 1).toString().padStart(2, '0')}`;
+      const monday = getMondayOfWeek(new Date(s.startTime));
+      const weekKey = formatGymDate(monday).slice(0, 5);
       frequencyMap.set(weekKey, (frequencyMap.get(weekKey) || 0) + 1);
     });
 
@@ -5810,7 +5913,7 @@ export class TrainersService {
         slotNumber: idx + 1,
         title: `Slot ${idx + 1} (Session ${idx + 1})`,
         sessionDate: s.startTime.toISOString(),
-        dateFormatted: s.startTime.toISOString().slice(0, 10),
+        dateFormatted: getGymYMD(s.startTime),
         planName:
           (s as any).workout_plans?.plan_name ||
           planSummary?.planName ||

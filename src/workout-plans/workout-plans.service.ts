@@ -35,6 +35,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { isHealthAssessmentCompleted } from '../common/utils/health-assessment.util';
 import {
   lockCustomerPackages,
   assertPackageNotUnderRefund,
@@ -121,6 +122,11 @@ import { parsePagination } from '../common/dto/pagination-query.dto';
 import {
   getMondayOfWeek,
   getStartOfDay,
+  getEndOfDay,
+  getGymEndOfDate,
+  getGymJsDay,
+  getGymOmniDay,
+  getGymYMD,
   formatGymDate,
   formatGymTime,
   parseGymSessionDateTime,
@@ -1110,29 +1116,51 @@ export class WorkoutPlansService {
   // =========================================================================
 
   /**
-   * Helper định dạng đối tượng Date thành chuỗi "YYYY-MM-DD"
+   * Kiểm tra an toàn y tế: học viên bắt buộc phải hoàn thành khảo sát sức khỏe ban đầu
+   * trước khi HLV xếp buổi tập hoặc gán giáo án.
    */
-  private formatDateToYMD(d: Date): string {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
+  private async assertCustomerHealthAssessmentCompleted(
+    customerId: string,
+  ): Promise<void> {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { health_notes: true },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Member not found.');
+    }
+
+    const isCompleted = isHealthAssessmentCompleted(customer.health_notes);
+
+    if (!isCompleted) {
+      throw new BadRequestException(
+        'Member has not completed the initial health assessment yet. Please ask the member to complete it before scheduling sessions.',
+      );
+    }
   }
 
   /**
-   * Helper chuyển chuỗi Date hoặc Time(6) sang "HH:mm"
+   * Helper định dạng đối tượng Date thành chuỗi "YYYY-MM-DD" theo giờ HCM
+   */
+  private formatDateToYMD(d: Date): string {
+    return getGymYMD(d);
+  }
+
+  /**
+   * Helper chuyển chuỗi Date hoặc Time(6) sang "HH:mm" theo giờ HCM
    */
   private formatTimeToString(val: any): string {
     if (!val) return '00:00';
     if (typeof val === 'string') return val.substring(0, 5);
     if (val instanceof Date) {
-      const pad = (n: number) => String(n).padStart(2, '0');
       // Nếu là cột TIME(6) từ PostgreSQL (customer_availabilities), năm mặc định là 1970 UTC
-      if (val.getFullYear() === 1970) {
+      if (val.getUTCFullYear() === 1970) {
+        const pad = (n: number) => String(n).padStart(2, '0');
         return `${pad(val.getUTCHours())}:${pad(val.getUTCMinutes())}`;
       }
-      // Với cột TIMESTAMPTZ(6) của workout_sessions, lấy giờ địa phương lưu trữ
-      return `${pad(val.getHours())}:${pad(val.getMinutes())}`;
+      // Với cột TIMESTAMPTZ(6) của workout_sessions, format theo múi giờ HCM
+      return formatGymTime(val);
     }
     return '00:00';
   }
@@ -1179,12 +1207,11 @@ export class WorkoutPlansService {
           : 14;
 
     if (query.endDate) {
-      endDate = new Date(query.endDate);
-      endDate.setHours(23, 59, 59, 999);
+      endDate = getEndOfDay(new Date(query.endDate));
     } else {
-      endDate = new Date(startDate);
-      endDate.setDate(startDate.getDate() + daysToAdd - 1);
-      endDate.setHours(23, 59, 59, 999);
+      endDate = getEndOfDay(
+        new Date(startDate.getTime() + (daysToAdd - 1) * 24 * 60 * 60 * 1000),
+      );
     }
 
     // 1. Lấy toàn bộ các ca tập của học viên cùng HLV này trong khoảng thời gian này
@@ -1319,9 +1346,7 @@ export class WorkoutPlansService {
 
     // 5. Định dạng danh sách ca tập trả về cho Calendar Grid
     const formattedSessions = sessions.map((s) => {
-      const sessDate = new Date(s.startTime);
-      const jsDay = sessDate.getDay();
-      const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+      const omniDay = getGymOmniDay(s.startTime);
 
       // Trích xuất số slot từ session_notes (ví dụ: "[Slot 2 | ...") hoặc từ startTime
       let sessionSlotNumber: number | null = null;
@@ -1404,7 +1429,7 @@ export class WorkoutPlansService {
         id: s.sess_id,
         planId: s.plan_id,
         planName: s.workout_plans?.plan_name || 'Buổi tập cá nhân',
-        date: this.formatDateToYMD(sessDate),
+        date: this.formatDateToYMD(s.startTime),
         dayOfWeek: omniDay,
         dayLabel: DAY_LABELS[omniDay] || `Day ${omniDay}`,
         slotNumber: sessionSlotNumber,
@@ -1548,12 +1573,11 @@ export class WorkoutPlansService {
           : 14;
 
     if (query.endDate) {
-      endDate = new Date(query.endDate);
-      endDate.setHours(23, 59, 59, 999);
+      endDate = getEndOfDay(new Date(query.endDate));
     } else {
-      endDate = new Date(startDate);
-      endDate.setDate(startDate.getDate() + daysToAdd - 1);
-      endDate.setHours(23, 59, 59, 999);
+      endDate = getEndOfDay(
+        new Date(startDate.getTime() + (daysToAdd - 1) * 24 * 60 * 60 * 1000),
+      );
     }
 
     // 1. Lấy toàn bộ các ca tập của học viên trong khoảng thời gian này
@@ -1711,9 +1735,7 @@ export class WorkoutPlansService {
 
     // 5. Định dạng danh sách ca tập trả về cho Calendar Grid
     const formattedSessions = sessions.map((s) => {
-      const sessDate = new Date(s.startTime);
-      const jsDay = sessDate.getDay();
-      const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+      const omniDay = getGymOmniDay(s.startTime);
 
       // Trích xuất số slot từ session_notes (ví dụ: "[Slot 2 | ...") hoặc từ startTime
       let sessionSlotNumber: number | null = null;
@@ -1800,7 +1822,7 @@ export class WorkoutPlansService {
         planName: s.workout_plans?.plan_name || 'Buổi tập cá nhân',
         packageName:
           s.customer_packages?.packages?.name || 'Gói Huấn luyện viên',
-        date: this.formatDateToYMD(sessDate),
+        date: this.formatDateToYMD(s.startTime),
         dayOfWeek: omniDay,
         dayLabel: DAY_LABELS[omniDay] || `Day ${omniDay}`,
         slotNumber: sessionSlotNumber,
@@ -1921,6 +1943,8 @@ export class WorkoutPlansService {
       slotNumber,
       sessionNotes,
     } = dto;
+
+    await this.assertCustomerHealthAssessmentCompleted(customerId);
 
     // 1. Kiểm tra giáo án có sẵn hoặc bài tập tùy chọn
     let existingPlan: any = null;
@@ -2062,8 +2086,7 @@ export class WorkoutPlansService {
     const ptPackage = availablePackage;
     const targetCpkgId = availablePackage.cpkg_id;
 
-    const jsDay = targetDate.getDay();
-    const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+    const omniDay = getGymOmniDay(targetDate);
 
     // 5. Kiểm tra ngày nghỉ của Huấn luyện viên (BR-106)
     const hasDayOff = await this.prisma.trainerDayOff.findFirst({
@@ -2305,8 +2328,7 @@ export class WorkoutPlansService {
           throw new BadRequestException('One or more exercises do not exist.');
         }
 
-        const jsDay = session.startTime.getDay();
-        const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+        const omniDay = getGymOmniDay(session.startTime);
 
         // Nếu ca tập trước đó đã có plan loại CUSTOM_SESSION riêng của ca này, cập nhật lại
         if (
@@ -2559,20 +2581,20 @@ export class WorkoutPlansService {
       );
     }
 
-    let startDateObj = new Date();
+    let startDateObj: Date;
     if (query.startDate) {
-      startDateObj = new Date(query.startDate);
+      startDateObj = getStartOfDay(new Date(query.startDate));
     } else {
       const now = new Date();
-      const currentDay = now.getDay();
+      const currentDay = getGymJsDay(now);
       const daysUntilNextMonday =
         currentDay === 1 ? 7 : (8 - currentDay) % 7 || 7;
-      startDateObj.setDate(now.getDate() + daysUntilNextMonday);
+      startDateObj = getStartOfDay(
+        new Date(now.getTime() + daysUntilNextMonday * 24 * 60 * 60 * 1000),
+      );
     }
-    startDateObj.setHours(0, 0, 0, 0);
 
-    const todayDate = new Date();
-    todayDate.setHours(0, 0, 0, 0);
+    const todayDate = getStartOfDay();
     if (startDateObj < todayDate) {
       startDateObj = todayDate;
     }
@@ -2847,21 +2869,25 @@ export class WorkoutPlansService {
         if (sessionCount >= totalSchedulableSessions) break;
 
         const d = daySchedule.dayOfWeek;
-        const jsStartDay = startDateObj.getDay();
-        const omniStartDay = jsStartDay === 0 ? 8 : jsStartDay + 1;
+        const omniStartDay = getGymOmniDay(startDateObj);
         const dayDifference = d - omniStartDay;
 
-        const targetDate = new Date(startDateObj);
-        targetDate.setDate(startDateObj.getDate() + week * 7 + dayDifference);
+        const targetDate = getStartOfDay(
+          new Date(
+            startDateObj.getTime() +
+              (week * 7 + dayDifference) * 24 * 60 * 60 * 1000,
+          ),
+        );
 
         if (targetDate < startDateObj) continue;
         if (targetDate < todayDate) continue;
 
         sessionCount++;
         const rec = daySchedule.recommendedSlot || STANDARD_SLOTS[1];
-        const [rsh, rsm] = rec.startTime.split(':').map(Number);
-        const projectedStartTime = new Date(targetDate);
-        projectedStartTime.setHours(rsh, rsm, 0, 0);
+        const projectedStartTime = parseGymSessionDateTime(
+          getGymYMD(targetDate),
+          rec.startTime,
+        );
 
         // Bỏ qua ca tập nếu cách thời điểm hiện tại dưới 12 tiếng
         if (projectedStartTime.getTime() - Date.now() < 12 * 60 * 60 * 1000) {
@@ -2963,6 +2989,8 @@ export class WorkoutPlansService {
       );
     }
 
+    await this.assertCustomerHealthAssessmentCompleted(customerId);
+
     const activePackage = await this.prisma.customer_packages.findFirst({
       where: {
         cus_id: customerId,
@@ -3053,19 +3081,8 @@ export class WorkoutPlansService {
       },
     });
 
-    const [sy, smm, sd] = startDate.split('-').map(Number);
-    const startObj = new Date(sy, smm - 1, sd, 0, 0, 0, 0);
-
-    const now = new Date();
-    const today = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-      0,
-      0,
-      0,
-      0,
-    );
+    const startObj = parseGymSessionDateTime(startDate, '00:00');
+    const today = getStartOfDay();
     if (startObj < today) {
       throw new BadRequestException('Plan start date cannot be in the past.');
     }
@@ -3188,45 +3205,28 @@ export class WorkoutPlansService {
         if (sessionCount >= maxSessions) break;
 
         const scheduleConfig = scheduleMap.get(d)!;
-        const jsStartDay = startObj.getDay();
-        const omniStartDay = jsStartDay === 0 ? 8 : jsStartDay + 1;
+        const omniStartDay = getGymOmniDay(startObj);
         const dayDifference = d - omniStartDay;
 
-        const targetDate = new Date(
-          startObj.getFullYear(),
-          startObj.getMonth(),
-          startObj.getDate() + week * 7 + dayDifference,
-          0,
-          0,
-          0,
-          0,
+        const targetDate = getStartOfDay(
+          new Date(
+            startObj.getTime() +
+              (week * 7 + dayDifference) * 24 * 60 * 60 * 1000,
+          ),
         );
 
         if (targetDate < startObj) continue;
         if (targetDate < today) continue;
         if (targetDate > maxEndDate) continue;
 
-        const [sh, sm] = scheduleConfig.startTime.split(':').map(Number);
-        const [eh, em] = scheduleConfig.endTime.split(':').map(Number);
-
-        const startTime = new Date(
-          targetDate.getFullYear(),
-          targetDate.getMonth(),
-          targetDate.getDate(),
-          sh,
-          sm,
-          0,
-          0,
+        const targetYMD = getGymYMD(targetDate);
+        const startTime = parseGymSessionDateTime(
+          targetYMD,
+          scheduleConfig.startTime,
         );
-
-        const endTime = new Date(
-          targetDate.getFullYear(),
-          targetDate.getMonth(),
-          targetDate.getDate(),
-          eh,
-          em,
-          0,
-          0,
+        const endTime = parseGymSessionDateTime(
+          targetYMD,
+          scheduleConfig.endTime,
         );
 
         // Quy tắc 12 tiếng: Bỏ qua buổi tập nếu cách hiện tại dưới 12 tiếng
@@ -4032,10 +4032,11 @@ export class WorkoutPlansService {
       );
     }
     const [y, m, d] = parts;
+    const ymd = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-    const startOfDay = new Date(y, m - 1, d, 0, 0, 0, 0);
-    const endOfDay = new Date(y, m - 1, d, 23, 59, 59, 999);
-    const dayOfWeek = startOfDay.getDay(); // 0 is Sunday, 1 is Monday...
+    const startOfDay = parseGymSessionDateTime(ymd, '00:00');
+    const endOfDay = getEndOfDay(startOfDay);
+    const dayOfWeek = getGymJsDay(startOfDay); // 0 is Sunday, 1 is Monday...
 
     // 1. Check if trainer has day off on this date
     const trainerDayOff = await this.prisma.trainerDayOff.findFirst({
@@ -4050,8 +4051,7 @@ export class WorkoutPlansService {
     // 2. Check package expiry
     let isPackageExpired = false;
     if (session.customer_packages?.end_date) {
-      const packageEndDate = new Date(session.customer_packages.end_date);
-      packageEndDate.setHours(23, 59, 59, 999);
+      const packageEndDate = getGymEndOfDate(session.customer_packages.end_date);
       if (startOfDay > packageEndDate) {
         isPackageExpired = true;
       }
@@ -4099,10 +4099,8 @@ export class WorkoutPlansService {
 
     // 5. Build 8 slot statuses
     const slots = STANDARD_SLOTS.map((slot) => {
-      const [sh, sm] = slot.startTime.split(':').map(Number);
-      const [eh, em] = slot.endTime.split(':').map(Number);
-      const slotStartDateTime = new Date(y, m - 1, d, sh, sm, 0, 0);
-      const slotEndDateTime = new Date(y, m - 1, d, eh, em, 0, 0);
+      const slotStartDateTime = parseGymSessionDateTime(ymd, slot.startTime);
+      const slotEndDateTime = parseGymSessionDateTime(ymd, slot.endTime);
 
       // Check under 4 hours from now
       const isUnder4h = slotStartDateTime.getTime() - now < fourHoursMs;
@@ -4253,11 +4251,12 @@ export class WorkoutPlansService {
       );
     }
     const [y, m, d] = parts;
+    const ymd = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-    const startOfDay = new Date(y, m - 1, d, 0, 0, 0, 0);
-    const endOfDay = new Date(y, m - 1, d, 23, 59, 59, 999);
-    const jsDay = startOfDay.getDay(); // 0 is Sunday, 1 is Monday...
-    const omniDay = jsDay === 0 ? 8 : jsDay + 1; // 2..8
+    const startOfDay = parseGymSessionDateTime(ymd, '00:00');
+    const endOfDay = getEndOfDay(startOfDay);
+    const jsDay = getGymJsDay(startOfDay); // 0 is Sunday, 1 is Monday...
+    const omniDay = getGymOmniDay(startOfDay); // 2..8
 
     // 1. Check if trainer has day off on this date
     const trainerDayOff = await this.prisma.trainerDayOff.findFirst({
@@ -4272,8 +4271,7 @@ export class WorkoutPlansService {
     // 2. Check package expiry
     let isPackageExpired = false;
     if (session.customer_packages?.end_date) {
-      const packageEndDate = new Date(session.customer_packages.end_date);
-      packageEndDate.setHours(23, 59, 59, 999);
+      const packageEndDate = getGymEndOfDate(session.customer_packages.end_date);
       if (startOfDay > packageEndDate) {
         isPackageExpired = true;
       }
@@ -4513,8 +4511,7 @@ export class WorkoutPlansService {
 
     // 4. Kiểm tra thời hạn gói tập (BR-042)
     if (session.customer_packages?.end_date) {
-      const packageEndDate = new Date(session.customer_packages.end_date);
-      packageEndDate.setHours(23, 59, 59, 999);
+      const packageEndDate = getGymEndOfDate(session.customer_packages.end_date);
       if (proposedStart > packageEndDate) {
         throw new BadRequestException(
           'Proposed time exceeds package expiration date.',
@@ -4759,8 +4756,7 @@ export class WorkoutPlansService {
 
     // 1. Kiểm tra hạn gói tập
     if (session.customer_packages?.end_date) {
-      const packageEndDate = new Date(session.customer_packages.end_date);
-      packageEndDate.setHours(23, 59, 59, 999);
+      const packageEndDate = getGymEndOfDate(session.customer_packages.end_date);
       if (proposedStart > packageEndDate) {
         throw new BadRequestException(
           'The proposed session time exceeds your PT package expiration date.',
@@ -4769,9 +4765,8 @@ export class WorkoutPlansService {
     }
 
     // 2. Kiểm tra ngày nghỉ của HLV
-    const proposedDayOfWeek = proposedStart.getDay();
-    const proposedDateOnly = new Date(proposedStart);
-    proposedDateOnly.setHours(0, 0, 0, 0);
+    const proposedDayOfWeek = getGymJsDay(proposedStart);
+    const proposedDateOnly = getStartOfDay(proposedStart);
 
     const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
       where: {
@@ -5010,8 +5005,7 @@ export class WorkoutPlansService {
 
     // 4. Kiểm tra thời hạn gói tập (BR-042)
     if (session.customer_packages?.end_date) {
-      const packageEndDate = new Date(session.customer_packages.end_date);
-      packageEndDate.setHours(23, 59, 59, 999);
+      const packageEndDate = getGymEndOfDate(session.customer_packages.end_date);
       if (proposedStart > packageEndDate) {
         throw new BadRequestException(
           'Proposed time exceeds package expiration date.',
@@ -5020,9 +5014,8 @@ export class WorkoutPlansService {
     }
 
     // 5. Kiểm tra ngày nghỉ của Huấn luyện viên
-    const proposedDayOfWeek = proposedStart.getDay();
-    const proposedDateOnly = new Date(proposedStart);
-    proposedDateOnly.setHours(0, 0, 0, 0);
+    const proposedDayOfWeek = getGymJsDay(proposedStart);
+    const proposedDateOnly = getStartOfDay(proposedStart);
 
     const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
       where: {
@@ -5414,8 +5407,7 @@ export class WorkoutPlansService {
 
     // 1. Kiểm tra hạn gói tập của học viên
     if (session.customer_packages?.end_date) {
-      const packageEndDate = new Date(session.customer_packages.end_date);
-      packageEndDate.setHours(23, 59, 59, 999);
+      const packageEndDate = getGymEndOfDate(session.customer_packages.end_date);
       if (proposedStart > packageEndDate) {
         throw new BadRequestException(
           'The proposed session time exceeds member PT package expiration date.',
@@ -5424,9 +5416,8 @@ export class WorkoutPlansService {
     }
 
     // 2. Kiểm tra ngày nghỉ của HLV
-    const proposedDayOfWeek = proposedStart.getDay();
-    const proposedDateOnly = new Date(proposedStart);
-    proposedDateOnly.setHours(0, 0, 0, 0);
+    const proposedDayOfWeek = getGymJsDay(proposedStart);
+    const proposedDateOnly = getStartOfDay(proposedStart);
 
     const dayOffConflict = await this.prisma.trainerDayOff.findFirst({
       where: {
@@ -5737,8 +5728,7 @@ export class WorkoutPlansService {
           sess.startTime instanceof Date
             ? sess.startTime
             : new Date(sess.startTime);
-        const jsD = isNaN(st.getTime()) ? 1 : st.getDay();
-        const omniDay = jsD === 0 ? 8 : jsD + 1;
+        const omniDay = isNaN(st.getTime()) ? 2 : getGymOmniDay(st);
         const details = sess.workout_plans?.workout_plan_details || [];
 
         for (const d of details) {
@@ -5873,8 +5863,7 @@ export class WorkoutPlansService {
         const start =
           s.startTime instanceof Date ? s.startTime : new Date(s.startTime);
         if (isNaN(start.getTime())) return false;
-        const jsD = start.getDay();
-        const omniDay = jsD === 0 ? 8 : jsD + 1;
+        const omniDay = getGymOmniDay(start);
         return omniDay === day;
       });
 
@@ -6779,9 +6768,7 @@ export class WorkoutPlansService {
       return [];
     }
 
-    const sessDate = new Date(session.startTime);
-    const jsDay = sessDate.getDay();
-    const omniDay = jsDay === 0 ? 8 : jsDay + 1;
+    const omniDay = getGymOmniDay(session.startTime);
 
     const dayDetails = details.filter((d: any) => d.day_of_week === omniDay);
     const targetDetails = dayDetails.length > 0 ? dayDetails : details;

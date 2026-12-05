@@ -30,7 +30,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { OtpData, JwtPayload } from './interfaces/auth.interface';
 import { Prisma } from '@prisma/client';
 import { generateCustomerCode } from '../common/utils/code-generator.util';
-import { getTodayUtc } from '../common/utils/date.util';
+import { getTodayGymDate } from '../common/utils/date.util';
 
 @Injectable()
 export class AuthService {
@@ -1454,7 +1454,7 @@ export class AuthService {
           heightNum > 0 &&
           weightNum > 0
         ) {
-          const todayDate = getTodayUtc();
+          const todayDate = getTodayGymDate();
 
           const heightM = heightNum / 100;
           const bmiNum =

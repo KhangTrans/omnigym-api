@@ -272,11 +272,11 @@ export class ChatGateway
         const bodyText =
           savedMsg.content ||
           (savedMsg.attachmentUrl
-            ? '[Hình ảnh đính kèm]'
-            : 'Bạn có tin nhắn mới');
+            ? '[Image attachment]'
+            : 'You have a new message');
         await this.fcmService.sendPushNotification(receiverAccId, {
           id: savedMsg.id,
-          title: `💬 Tin nhắn từ ${sender.fullName || 'OmniGym'}`,
+          title: `💬 Message from ${sender.fullName || 'OmniGym'}`,
           body: bodyText.slice(0, 100),
           linkUrl: isReceiverTrainer
             ? `/trainer/chat?partnerId=${sender.id}`

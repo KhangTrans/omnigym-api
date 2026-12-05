@@ -152,6 +152,13 @@ export class MyCustomerResponseDto {
 
   @ApiProperty({
     description:
+      'Học viên đã hoàn thành khảo sát sức khỏe ban đầu (Health Assessment) hay chưa',
+    example: true,
+  })
+  hasCompletedAssessment: boolean;
+
+  @ApiProperty({
+    description:
       'Danh sách các gói tập bổ sung / nối tiếp đang có hiệu lực của học viên',
     type: [AdditionalPackageDto],
     required: false,

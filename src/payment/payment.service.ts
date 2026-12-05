@@ -50,7 +50,9 @@ import { PaymentStatisticsResponseDto } from './dto/payment-statistics-response.
 import { TotalRevenueResponseDto } from './dto/total-revenue-response.dto';
 import {
   addDaysUtc,
-  getTodayUtc,
+  getEndOfDay,
+  getStartOfDay,
+  getTodayGymDate,
   parseDateFilterRange,
 } from '../common/utils/date.util';
 import { parsePagination } from '../common/dto/pagination-query.dto';
@@ -152,8 +154,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     if (!customerPackage?.trn_id) return;
 
     await this.notificationsService.createNotification(customerPackage.trn_id, {
-      title: 'Gói tập của học viên đã bị hủy',
-      content: `Gói tập "${customerPackage.packages.name}" của học viên ${customerPackage.customers.fullName} (${customerPackage.customers.customerCode}) đã bị hủy. Lý do: ${reason}.`,
+      title: 'Member package has been cancelled',
+      content: `Package "${customerPackage.packages.name}" for member ${customerPackage.customers.fullName} (${customerPackage.customers.customerCode}) was cancelled. Reason: ${reason}.`,
       type: NotificationType.SYSTEM,
       linkUrl: `/trainer/customers/${customerPackage.cus_id}?tab=metrics`,
     });
@@ -258,7 +260,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   }): Promise<{ startDate: Date; endDate: Date }> {
     const { customerId, packageType, durationDays, trainerId, excludeCpkgId } =
       params;
-    let startDate = getTodayUtc();
+    let startDate = getTodayGymDate();
     let endDate = addDaysUtc(startDate, durationDays);
 
     if (packageType === package_type_enum.PT && trainerId) {
@@ -271,7 +273,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           packages: {
             type: package_type_enum.PT,
           },
-          end_date: { gte: getTodayUtc() },
+          end_date: { gte: getTodayGymDate() },
           ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
         },
         orderBy: { end_date: 'desc' },
@@ -281,7 +283,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       if (
         activeSamePt &&
         activeSamePt.remaining_sessions > 0 &&
-        activeSamePt.end_date >= getTodayUtc()
+        activeSamePt.end_date >= getTodayGymDate()
       ) {
         startDate = addDaysUtc(activeSamePt.end_date, 1);
         endDate = addDaysUtc(startDate, durationDays);
@@ -295,13 +297,13 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           packages: {
             type: package_type_enum.MEMBERSHIP,
           },
-          end_date: { gte: getTodayUtc() },
+          end_date: { gte: getTodayGymDate() },
           ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
         },
         orderBy: { end_date: 'desc' },
       });
 
-      if (activeMembership && activeMembership.end_date >= getTodayUtc()) {
+      if (activeMembership && activeMembership.end_date >= getTodayGymDate()) {
         const potentialEndDate = addDaysUtc(
           activeMembership.end_date,
           durationDays,
@@ -316,13 +318,13 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         where: {
           cus_id: customerId,
           status: customer_package_status_enum.ACTIVE,
-          end_date: { gte: getTodayUtc() },
+          end_date: { gte: getTodayGymDate() },
           ...(excludeCpkgId ? { cpkg_id: { not: excludeCpkgId } } : {}),
         },
         orderBy: { end_date: 'desc' },
       });
 
-      if (activeEntitlement && activeEntitlement.end_date >= getTodayUtc()) {
+      if (activeEntitlement && activeEntitlement.end_date >= getTodayGymDate()) {
         startDate = addDaysUtc(activeEntitlement.end_date, 1);
         endDate = addDaysUtc(startDate, durationDays);
       }
@@ -365,7 +367,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           packages: {
             type: package_type_enum.MEMBERSHIP,
           },
-          end_date: { gte: getTodayUtc() },
+          end_date: { gte: getTodayGymDate() },
         },
       });
 
@@ -395,7 +397,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             type: package_type_enum.PT,
           },
           remaining_sessions: { gt: 0 },
-          end_date: { gte: getTodayUtc() },
+          end_date: { gte: getTodayGymDate() },
         },
         include: {
           packages: { select: { name: true } },
@@ -422,7 +424,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             type: package_type_enum.PT,
           },
           remaining_sessions: { gt: 0 },
-          end_date: { gte: getTodayUtc() },
+          end_date: { gte: getTodayGymDate() },
         },
       });
 
@@ -796,8 +798,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           await this.notificationsService.createNotification(
             transaction.customer_packages.trn_id,
             {
-              title: 'Học viên mới đăng ký gói tập',
-              content: `Học viên ${customer.fullName} (${customer.customerCode}) vừa đăng ký gói tập "${pkg.name}" và được phân công cho bạn phụ trách.`,
+              title: 'New member enrolled in your PT package',
+              content: `Member ${customer.fullName} (${customer.customerCode}) just enrolled in "${pkg.name}" and has been assigned to you.`,
               type: NotificationType.SCHEDULE_NEW,
               linkUrl: `/trainer/customers?highlight=${customer.customerCode || customer.id}`,
             },
@@ -1706,13 +1708,13 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         if (isNaN(startDate.getTime())) {
           throw new BadRequestException('Start date format is invalid.');
         }
-        startDate.setHours(0, 0, 0, 0);
+        startDate = getStartOfDay(startDate);
         if (query.endDate) {
-          endDate = new Date(query.endDate);
-          if (isNaN(endDate.getTime())) {
+          const parsedEnd = new Date(query.endDate);
+          if (isNaN(parsedEnd.getTime())) {
             throw new BadRequestException('End date format is invalid.');
           }
-          endDate.setHours(23, 59, 59, 999);
+          endDate = getEndOfDay(parsedEnd);
         }
         if (startDate.getTime() > endDate.getTime()) {
           throw new BadRequestException(
@@ -2267,13 +2269,13 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         if (isNaN(startDate.getTime())) {
           throw new BadRequestException('Start date format is invalid.');
         }
-        startDate.setHours(0, 0, 0, 0);
+        startDate = getStartOfDay(startDate);
         if (query.endDate) {
-          endDate = new Date(query.endDate);
-          if (isNaN(endDate.getTime())) {
+          const parsedEnd = new Date(query.endDate);
+          if (isNaN(parsedEnd.getTime())) {
             throw new BadRequestException('End date format is invalid.');
           }
-          endDate.setHours(23, 59, 59, 999);
+          endDate = getEndOfDay(parsedEnd);
         }
         if (startDate.getTime() > endDate.getTime()) {
           throw new BadRequestException(
