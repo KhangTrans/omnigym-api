@@ -565,17 +565,17 @@ export class WorkoutPlansService {
       }),
     };
 
-    let successMessage = 'Lưu bản nháp khung giáo án mẫu thành công.';
+    let successMessage = 'Lesson plan draft saved successfully.';
     if (dto.customerId) {
       successMessage =
         targetStatus === plan_status_enum.ACTIVE
-          ? `Kích hoạt giáo án rèn luyện thành công cho học viên ${targetCustomer?.fullName || ''}.`
-          : `Lưu bản nháp giáo án thành công cho học viên ${targetCustomer?.fullName || ''}.`;
+          ? `Workout plan activated successfully for ${targetCustomer?.fullName || 'member'}.`
+          : `Workout plan draft saved successfully for ${targetCustomer?.fullName || 'member'}.`;
     } else {
       successMessage =
         targetStatus === plan_status_enum.ACTIVE
-          ? 'Tạo khung giáo án mẫu thành công và sẵn sàng áp dụng.'
-          : 'Lưu bản nháp khung giáo án mẫu thành công.';
+          ? 'Lesson plan created and ready to assign.'
+          : 'Lesson plan draft saved successfully.';
     }
 
     return {
@@ -2811,16 +2811,16 @@ export class WorkoutPlansService {
         let conflictType: AvailableSlotDto['conflictType'] = 'NONE';
 
         if (hasTrainerWeeklyOff) {
-          conflictReason = 'HLV nghỉ phép';
+          conflictReason = 'Coach day off';
           conflictType = 'TRAINER_DAY_OFF';
         } else if (isTrainerBusy) {
-          conflictReason = 'HLV trùng ca dạy';
+          conflictReason = 'Coach has another session';
           conflictType = 'TRAINER_SESSION';
         } else if (isCustomerBookedOther) {
-          conflictReason = 'Học viên đã có ca khác';
+          conflictReason = 'Member already has a session';
           conflictType = 'CUSTOMER_SESSION';
         } else if (!isCustomerFree && custSlotsForDay.length > 0) {
-          conflictReason = 'Học viên bận';
+          conflictReason = 'Member unavailable';
           conflictType = 'CUSTOMER_BUSY';
         }
 

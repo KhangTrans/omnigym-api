@@ -58,7 +58,7 @@ export class ExercisesService {
         name: trimmedName,
         muscle_group: dto.muscle_group.trim(),
         equipment: dto.equipment?.trim() || null,
-        level: dto.level?.trim() || 'Mới bắt đầu',
+        level: dto.level?.trim() || 'Beginner',
         videoUrl: dto.videoUrl?.trim() || null,
         instruction: dto.instruction.trim(),
         isCustom: false,
@@ -109,7 +109,7 @@ export class ExercisesService {
         name: trimmedName,
         muscle_group: dto.muscle_group.trim(),
         equipment: dto.equipment?.trim() || null,
-        level: dto.level?.trim() || 'Mới bắt đầu',
+        level: dto.level?.trim() || 'Beginner',
         videoUrl: dto.videoUrl?.trim() || null,
         instruction: dto.instruction.trim(),
         isCustom: true,
@@ -360,7 +360,7 @@ export class ExercisesService {
       updateData.equipment = dto.equipment ? dto.equipment.trim() : null;
     }
     if (dto.level !== undefined) {
-      updateData.level = dto.level ? dto.level.trim() : 'Mới bắt đầu';
+      updateData.level = dto.level ? dto.level.trim() : 'Beginner';
     }
     if (dto.videoUrl !== undefined) {
       updateData.videoUrl = dto.videoUrl ? dto.videoUrl.trim() : null;
@@ -460,7 +460,7 @@ export class ExercisesService {
       updateData.equipment = dto.equipment ? dto.equipment.trim() : null;
     }
     if (dto.level !== undefined) {
-      updateData.level = dto.level ? dto.level.trim() : 'Mới bắt đầu';
+      updateData.level = dto.level ? dto.level.trim() : 'Beginner';
     }
     if (dto.videoUrl !== undefined) {
       updateData.videoUrl = dto.videoUrl ? dto.videoUrl.trim() : null;

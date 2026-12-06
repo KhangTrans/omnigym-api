@@ -17,34 +17,34 @@ import { Type } from 'class-transformer';
 import { plan_status_enum } from '@prisma/client';
 
 export class NutritionMealDto {
-  @ApiProperty({ description: 'Tên bữa ăn', example: 'Bữa sáng' })
-  @IsString({ message: 'Tên bữa ăn phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Tên bữa ăn không được để trống' })
+  @ApiProperty({ description: 'Meal name', example: 'Breakfast' })
+  @IsString({ message: 'Meal name must be a string' })
+  @IsNotEmpty({ message: 'Meal name is required' })
   name: string;
 
   @ApiPropertyOptional({
-    description: 'Khung giờ ăn khuyến nghị',
+    description: 'Recommended meal time',
     example: '07:00',
   })
   @IsOptional()
-  @IsString({ message: 'Khung giờ ăn phải là chuỗi' })
+  @IsString({ message: 'Meal time must be a string' })
   time?: string;
 
   @ApiProperty({
-    description: 'Chi tiết món ăn và định lượng',
-    example: 'Yến mạch 50g, 2 trứng luộc, 1 quả chuối',
+    description: 'Food items and portion details',
+    example: '50g oats, 2 boiled eggs, 1 banana',
   })
-  @IsString({ message: 'Chi tiết món ăn phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Chi tiết món ăn không được để trống' })
+  @IsString({ message: 'Meal items must be a string' })
+  @IsNotEmpty({ message: 'Meal items are required' })
   items: string;
 
   @ApiPropertyOptional({
-    description: 'Lượng calo ước tính của bữa ăn (kcal)',
+    description: 'Estimated meal calories (kcal)',
     example: 450,
   })
   @IsOptional()
-  @IsNumber({}, { message: 'Lượng calo bữa ăn phải là số' })
-  @Min(0, { message: 'Lượng calo bữa ăn không được âm' })
+  @IsNumber({}, { message: 'Meal calories must be a number' })
+  @Min(0, { message: 'Meal calories cannot be negative' })
   calories?: number;
 
   @ApiPropertyOptional({
@@ -62,37 +62,37 @@ export class CreateNutritionPlanDto {
     example: 'd1a8582e-8c06-46f0-b099-164534733e55',
   })
   @IsUUID('4', {
-    message: 'Mã học viên (customerId) phải là định dạng UUID hợp lệ',
+    message: 'Member ID (customerId) must be a valid UUID',
   })
-  @IsNotEmpty({ message: 'Mã học viên không được để trống' })
+  @IsNotEmpty({ message: 'Member ID is required' })
   customerId: string;
 
   @ApiProperty({
-    description: 'Tên kế hoạch dinh dưỡng',
-    example: 'Thực đơn Tăng cơ Nạc giai đoạn 1',
+    description: 'Nutrition plan name',
+    example: 'Lean Muscle Gain Phase 1',
   })
-  @IsString({ message: 'Tên kế hoạch dinh dưỡng phải là chuỗi ký tự' })
-  @IsNotEmpty({ message: 'Tên kế hoạch dinh dưỡng không được để trống' })
+  @IsString({ message: 'Nutrition plan name must be a string' })
+  @IsNotEmpty({ message: 'Nutrition plan name is required' })
   @MaxLength(150, {
-    message: 'Tên kế hoạch dinh dưỡng không được vượt quá 150 ký tự',
+    message: 'Nutrition plan name must not exceed 150 characters',
   })
   planName: string;
 
   @ApiProperty({
-    description: 'Mục tiêu Calo hàng ngày (kcal)',
+    description: 'Daily calorie target (kcal)',
     example: 2200,
   })
-  @IsInt({ message: 'Mục tiêu Calo hàng ngày phải là số nguyên' })
-  @Min(1500, { message: 'Mục tiêu Calo tối thiểu là 1500 kcal' })
-  @Max(5000, { message: 'Mục tiêu Calo tối đa là 5000 kcal' })
+  @IsInt({ message: 'Daily calorie target must be an integer' })
+  @Min(1500, { message: 'Minimum daily calorie target is 1500 kcal' })
+  @Max(5000, { message: 'Maximum daily calorie target is 5000 kcal' })
   dailyCalories: number;
 
   @ApiPropertyOptional({
-    description: 'Danh sách các bữa ăn mẫu trong ngày',
+    description: 'Sample daily meals',
     type: [NutritionMealDto],
   })
   @IsOptional()
-  @IsArray({ message: 'Danh sách bữa ăn phải là mảng' })
+  @IsArray({ message: 'Meals list must be an array' })
   @ValidateNested({ each: true })
   @Type(() => NutritionMealDto)
   meals?: NutritionMealDto[];
