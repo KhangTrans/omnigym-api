@@ -1627,7 +1627,7 @@ export class TrainersService {
 
     return {
       message:
-        'Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.',
+        'An OTP verification code has been sent to your email. Please check your inbox.',
       email: normalizedEmail,
     };
   }
