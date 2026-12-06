@@ -13,25 +13,25 @@ export class RequestRescheduleDto {
     description: 'Thời gian bắt đầu mới đề xuất cho ca tập (ISO 8601)',
     example: '2026-11-05T09:00:00.000Z',
   })
-  @IsNotEmpty({ message: 'Thời gian bắt đầu đề xuất không được để trống.' })
+  @IsNotEmpty({ message: 'Proposed start time is required.' })
   @IsISO8601(
     {},
-    { message: 'Thời gian bắt đầu đề xuất phải đúng định dạng ISO 8601.' },
+    { message: 'Proposed start time must be a valid ISO 8601 date string.' },
   )
   proposedStartTime: string;
 
   @ApiProperty({
-    description: 'Lý do xin đổi lịch tập của khách hàng (5 đến 255 ký tự)',
-    example: 'Bận công tác đột xuất tại Đà Nẵng, xin dời sang ngày 05/11.',
+    description: 'Reason for requesting a reschedule (5 to 255 characters)',
+    example: 'Unexpected business trip, requesting to move to Nov 5.',
     minLength: 5,
     maxLength: 255,
   })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString({ message: 'Lý do xin đổi lịch phải là chuỗi ký tự.' })
-  @IsNotEmpty({ message: 'Lý do xin đổi lịch không được để trống.' })
-  @MinLength(5, { message: 'Lý do xin đổi lịch phải có ít nhất 5 ký tự.' })
+  @IsString({ message: 'Reschedule reason must be a string.' })
+  @IsNotEmpty({ message: 'Reschedule reason is required.' })
+  @MinLength(5, { message: 'Reschedule reason must be at least 5 characters.' })
   @MaxLength(255, {
-    message: 'Lý do xin đổi lịch không được vượt quá 255 ký tự.',
+    message: 'Reschedule reason must not exceed 255 characters.',
   })
   reason: string;
 }

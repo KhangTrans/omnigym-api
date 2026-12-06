@@ -330,7 +330,7 @@ export class TrainerAiPlanService {
 
     if (!rawWeight || !rawHeight || rawWeight <= 0 || rawHeight <= 0) {
       throw new BadRequestException(
-        'Học viên chưa có số đo thể trạng (chiều cao, cân nặng). Vui lòng nhập chiều cao và cân nặng trên biểu mẫu hoặc cập nhật chỉ số InBody cho học viên trước khi tạo giáo án.',
+        'Member is missing body measurements (height, weight). Please enter height and weight in the form or update their InBody metrics before generating a plan.',
       );
     }
 
@@ -1027,8 +1027,8 @@ ${JSON.stringify(exerciseCatalogSample, null, 2)}
       success: true,
       message:
         status === plan_status_enum.ACTIVE
-          ? 'Đã lưu và kích hoạt giáo án thành công cho học viên.'
-          : 'Đã lưu giáo án ở trạng thái bản nháp (Draft).',
+          ? 'Workout plan saved and activated for the member.'
+          : 'Workout plan saved as a draft.',
       planId: result.planId,
       status: result.status,
       totalExercisesCount: result.totalCount,

@@ -36,7 +36,7 @@ export class NutritionPlansService {
       where: { id: trainerId },
     });
     if (!trainer) {
-      throw new NotFoundException('Không tìm thấy thông tin Huấn luyện viên.');
+      throw new NotFoundException('Coach profile not found.');
     }
 
     // 2. Kiểm tra tồn tại của Học viên
@@ -50,7 +50,7 @@ export class NutritionPlansService {
       },
     });
     if (!customer) {
-      throw new NotFoundException('Không tìm thấy thông tin Học viên.');
+      throw new NotFoundException('Member profile not found.');
     }
 
     if (!isHealthAssessmentCompleted(customer.health_notes)) {
@@ -156,8 +156,8 @@ export class NutritionPlansService {
     return {
       message:
         targetStatus === plan_status_enum.ACTIVE
-          ? 'Đã thiết lập và kích hoạt kế hoạch dinh dưỡng thành công.'
-          : 'Đã lưu bản nháp kế hoạch dinh dưỡng.',
+          ? 'Nutrition plan created and activated successfully.'
+          : 'Nutrition plan draft saved.',
       data: result,
     };
   }
@@ -266,7 +266,7 @@ export class NutritionPlansService {
     });
 
     if (!plan) {
-      throw new NotFoundException('Không tìm thấy kế hoạch dinh dưỡng.');
+      throw new NotFoundException('Nutrition plan not found.');
     }
 
     return {
@@ -293,7 +293,7 @@ export class NutritionPlansService {
     });
 
     if (!existing) {
-      throw new NotFoundException('Không tìm thấy kế hoạch dinh dưỡng.');
+      throw new NotFoundException('Nutrition plan not found.');
     }
 
     const updated = await this.prisma.nutritionPlan.update({
@@ -336,7 +336,7 @@ export class NutritionPlansService {
     }
 
     return {
-      message: 'Cập nhật kế hoạch dinh dưỡng thành công.',
+      message: 'Nutrition plan updated successfully.',
       data: updated,
     };
   }
