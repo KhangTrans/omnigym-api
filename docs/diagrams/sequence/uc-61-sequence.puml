@@ -1,144 +1,97 @@
 @startuml uc_61_sequence
-title UC-61: Training Plateau Alert (Customer & Trainer)
+skinparam dpi 300
+title UC-61: Training Plateau Alert (Trainer)
+
+skinparam SequenceGroupFontColor #000000
+skinparam SequenceGroupHeaderFontColor #000000
+skinparam SequenceGroupBorderColor #000000
 
 actor "Trainer" as Trainer
-actor "Customer" as Customer
 participant "TrainerPlateauAlertsSection" as TrainerUI
-participant "CustomerPlateauBanner" as CustomerUI
 participant "WorkoutPlansController" as Controller
 participant "UpdatePlateauAlertDto" as DTO
 participant "WorkoutPlansService" as Service
-participant "PrismaService" as Prisma
+participant ":PrismaService" as Repo
 database "Database" as DB
 
-== Flow 1: Trainer Views & Resolves Plateau Alert ==
-Trainer -> TrainerUI : 1. Open Client Training Progress (/trainer/progress)
+note over TrainerUI
+  Alert selected and guidance entered before submission.
+end note
+
+Trainer -> TrainerUI : 1. Click "Resolve & Send Guidance"
 activate Trainer
 activate TrainerUI
-
-TrainerUI -> Controller : 2. GET /api/workout-plans/plateau-alerts
-activate Controller
-
-Controller -> Service : 3. getPlateauAlerts(trainerId, "TRAINER")
-activate Service
-
-alt [Throttle Check: Last scan >= 10m ago or forced scan]
-    Service -> Prisma : 4. Scan completed sessions & workout_logs (last 21 days) via Promise.all
-    activate Prisma
-    Prisma -> DB : 5. SELECT * FROM workout_sessions WHERE ...
-    activate DB
-    DB --> Prisma : 6. Return Result
-    deactivate DB
-    Prisma --> Service : 7. Return 3-Week Performance Logs
-    deactivate Prisma
-
-    Service -> Service : 8. Calculate Volume & 1RM per exercise across 3 weeks
-    activate Service
-    deactivate Service
-
-    opt [Plateau Condition Met (Volume/1RM growth <= 1.5% and RPE >= 7.5)]
-        Service -> Prisma : 9. Upsert PlateauAlert (alert_status = 'ACTIVE')
-        activate Prisma
-        Prisma -> DB : 10. INSERT/UPDATE plateau_alerts ...
-        activate DB
-        DB --> Prisma : 11. Return Result
-        deactivate DB
-        Prisma --> Service : 12. Return Saved Alert Record
-        deactivate Prisma
-    end
-else [Throttle Active: Scanned recently within 10m]
-    Service -> Service : 8b. Skip redundant heavy scan, load directly from alerts table
-end
-
-Service -> Prisma : 12b. Fetch plateau_alerts for trainer clients
-activate Prisma
-Prisma -> DB : 12c. SELECT * FROM plateau_alerts WHERE trainer_id = ...
-activate DB
-DB --> Prisma : 12d. Return Records
-deactivate DB
-Prisma --> Service : 12e. Return Plateau Alerts
-deactivate Prisma
-
-Service -> Service : 12f. Compute weekly metrics in parallel via Promise.all
-activate Service
-deactivate Service
-
-Service --> Controller : 13. Return PlateauAlertsResponseDto
-deactivate Service
-
-Controller --> TrainerUI : 14. Return 200 OK (Plateau Alerts List)
-deactivate Controller
-
-TrainerUI --> Trainer : 15. Render Active Plateau Cards (Stagnant exercise & 3-week metrics)
-
-Trainer -> TrainerUI : 16. Click "Resolve & Adjust", choose Deload Template & enter adjustment note
-Trainer -> TrainerUI : 17. Click "Resolve & Send Guidance"
-
-TrainerUI -> TrainerUI : 18. Validate client fields (adjustmentNote >= 10 chars)
+TrainerUI -> TrainerUI : 5. Validate adjustmentNote (minimum 10 characters for RESOLVE)
 activate TrainerUI
 deactivate TrainerUI
 
-TrainerUI -> Controller : 19. PUT /api/workout-plans/plateau-alerts/:id (UpdatePlateauAlertDto)
+opt Client Validation Failed
+    TrainerUI --> Trainer : 5.1. Show validation error toast
+end
+
+TrainerUI -> Controller : 6. PUT /api/workout-plans/plateau-alerts/:id (dto)
 activate Controller
-
-Controller -> DTO : 20. new UpdatePlateauAlertDto(payload)
+Controller -> DTO : 7. new UpdatePlateauAlertDto(data)
 activate DTO
-DTO -> DTO : 21. validate()
+DTO -> DTO : 8. validate()
 activate DTO
 deactivate DTO
-DTO --> Controller : 22. Return Validated DTO
-deactivate DTO
 
-Controller -> Service : 23. updatePlateauAlert(alertId, trainerId, dto)
+opt Invalid DTO
+    DTO --> Controller : 8.1. Return Validation Errors
+    Controller --> TrainerUI : 8.1.1. Return 400 Bad Request
+    TrainerUI --> Trainer : 8.1.2. Display Input Validation Errors
+end
+
+DTO --> Controller : 9. Return Validated DTO
+deactivate DTO
+Controller -> Service : 10. updatePlateauAlert(alertId, trainerId, dto)
 activate Service
 
-Service -> Prisma : 24. update(id: alertId, alertStatus = 'RESOLVED', adjustmentNote, resolvedAt = NOW())
-activate Prisma
-Prisma -> DB : 25. UPDATE plateau_alerts SET alert_status = 'RESOLVED', ... WHERE alert_id = :id
+Service -> Repo : 11. find trainer profile and plateau alert
+activate Repo
+Repo -> DB : 12. Execute SELECT query on trainers and plateau_alerts
 activate DB
-DB --> Prisma : 26. Return Result
+DB --> Repo : 13. Return Result
 deactivate DB
-Prisma --> Service : 27. Return Updated Alert
-deactivate Prisma
+Repo --> Service : 14. Return Trainer and Alert
+deactivate Repo
 
-Service --> Controller : 28. Return PlateauAlertItemDto
+alt Alert not found
+    Service --> Controller : 14.1. Throw NotFoundException
+    Controller --> TrainerUI : 14.1.1. Return 404 Not Found
+    TrainerUI --> Trainer : 14.1.2. Display Alert Not Found Error
+else Alert assigned to another trainer
+    Service --> Controller : 14.2. Throw ForbiddenException
+    Controller --> TrainerUI : 14.2.1. Return 403 Forbidden
+    TrainerUI --> Trainer : 14.2.2. Display Permission Error
+else Authorized update
+    Service -> Repo : 15. update plateau_alerts status, note and resolvedAt
+    activate Repo
+    Repo -> DB : 16. Execute UPDATE query on plateau_alerts
+    activate DB
+    DB --> Repo : 17. Return Result
+    deactivate DB
+    Repo --> Service : 18. Return Updated Alert
+    deactivate Repo
+
+    Service -> Repo : 19. findMany workout_logs for 3-week metrics
+    activate Repo
+    Repo -> DB : 20. Execute SELECT query on workout_logs and workout_sessions
+    activate DB
+    DB --> Repo : 21. Return Result
+    deactivate DB
+    Repo --> Service : 22. Return Weekly Metrics Logs
+    deactivate Repo
+
+    Service --> Controller : 23. Return PlateauAlertItemDto
+    Controller --> TrainerUI : 24. Return 200 OK (Updated Plateau Alert)
+    TrainerUI --> Trainer : 25. Show success toast and update alert card
+end
+
 deactivate Service
-
-Controller --> TrainerUI : 29. Return 200 OK (Updated Plateau Alert)
 deactivate Controller
-
-TrainerUI --> Trainer : 30. Show success toast & remove active alert card
 deactivate TrainerUI
 deactivate Trainer
-
-== Flow 2: Customer Views Plateau Insights & Coach Guidance ==
-Customer -> CustomerUI : 31. Open Body Metrics & Progress (/body-metrics)
-activate Customer
-activate CustomerUI
-
-CustomerUI -> Controller : 32. GET /api/workout-plans/plateau-alerts
-activate Controller
-
-Controller -> Service : 33. getPlateauAlerts(customerId, "CUSTOMER")
-activate Service
-
-Service -> Prisma : 34. findMany(customerId: userId)
-activate Prisma
-Prisma -> DB : 35. SELECT * FROM plateau_alerts WHERE customer_id = :userId
-activate DB
-DB --> Prisma : 36. Return Result
-deactivate DB
-Prisma --> Service : 37. Return Customer Alerts
-deactivate Prisma
-
-Service --> Controller : 38. Return PlateauAlertsResponseDto
-deactivate Service
-
-Controller --> CustomerUI : 39. Return 200 OK (Alerts & Coach Guidance)
-deactivate Controller
-
-CustomerUI --> Customer : 40. Display Plateau Banner & Coach Action Plan ("Tuần tới tập Deload xả cơ 50%...")
-deactivate CustomerUI
-deactivate Customer
 
 @enduml

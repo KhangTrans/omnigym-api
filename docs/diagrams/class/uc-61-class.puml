@@ -27,15 +27,21 @@ class TrainerPlateauAlertsSection <<Boundary>> {
 ' --- CONTROLLERS ---
 class WorkoutPlansController <<Controller>> {
     - workoutPlansService: WorkoutPlansService
-    + getPlateauAlerts(userId: string, userRole: string): Promise<PlateauAlertsResponseDto>
+    + getPlateauAlerts(userId: string, userRole: string, query?: PlateauAlertQueryDto): Promise<PlateauAlertsResponseDto>
     + updatePlateauAlert(alertId: string, trainerId: string, dto: UpdatePlateauAlertDto): Promise<PlateauAlertItemDto>
 }
 
 ' --- SERVICES ---
+class NotificationsService <<Service>> {
+    + notifyPlateauAlert(customerAccountId: string, trainerAccountId: string | null, customerName: string, durationWeeks: number): Promise<void>
+}
+
 class WorkoutPlansService <<Service>> {
     - prisma: PrismaService
+    - notificationsService: NotificationsService
     - logger: Logger
-    + getPlateauAlerts(userId: string, userRole: string): Promise<PlateauAlertsResponseDto>
+    - plateauScanTimestampMap: Map<string, number>
+    + getPlateauAlerts(userId: string, userRole: string, query?: PlateauAlertQueryDto): Promise<PlateauAlertsResponseDto>
     + updatePlateauAlert(alertId: string, trainerUserId: string, dto: UpdatePlateauAlertDto): Promise<PlateauAlertItemDto>
     - runPlateauDetectionForCustomer(customerId: string, trainerIdFallback?: string, forceScan?: boolean): Promise<void>
     - computeExerciseWeeklyMetrics(customerId: string, exerciseId: string): Promise<PlateauWeeklyMetricDto[]>
@@ -46,12 +52,24 @@ class PrismaService <<Service>> {
     + plateauAlert: any
     + workoutSession: any
     + workout_logs: any
+    + customer: any
+    + trainer: any
 }
 
 ' --- DTOs & ENUMS ---
+class PlateauAlertQueryDto <<DTO>> {
+    + status?: PlateauAlertFilterStatus
+}
+
+enum PlateauAlertFilterStatus <<Enum>> {
+    ALL
+    ACTIVE
+    RESOLVED
+}
+
 class UpdatePlateauAlertDto <<DTO>> {
     + action: PlateauActionType
-    + adjustmentNote: string | null
+    + adjustmentNote?: string
 }
 
 enum PlateauActionType <<Enum>> {
@@ -70,15 +88,21 @@ class PlateauAlertItemDto <<DTO>> {
     + id: string
     + customerId: string
     + customerName: string
-    + trainerId: string | null
-    + trainerName: string | null
+    + customerCode?: string
+    + customerAvatar?: string | null
+    + trainerId?: string | null
+    + trainerName?: string | null
     + exerciseId: string
     + exerciseName: string
     + muscleGroup: string
     + consecutiveWeeks: number
-    + avgRpe: number | null
+    + avgRpe?: number | null
+    + customerFatigueLevel?: number | null
+    + customerSorenessLevel?: number | null
+    + triggeredAt: string
     + alertStatus: string
-    + adjustmentNote: string | null
+    + adjustmentNote?: string | null
+    + resolvedAt?: string | null
     + stagnantVolume: number
     + estimated1rm: number
     + weeklyMetrics: PlateauWeeklyMetricDto[]
@@ -91,7 +115,7 @@ class PlateauWeeklyMetricDto <<DTO>> {
     + startDate: string
     + volumeKg: number
     + estimated1rmKg: number
-    + topSet: string | null
+    + topSet?: string
 }
 
 enum plateau_alert_status_enum <<Enum>> {
@@ -136,11 +160,15 @@ class Trainer <<Entity>> {
 
 ' --- RELATIONSHIPS ---
 CustomerPlateauBanner ..> WorkoutPlansController : GET /api/workout-plans/plateau-alerts
+TrainerPlateauAlertsSection ..> WorkoutPlansController : GET /api/workout-plans/plateau-alerts
 TrainerPlateauAlertsSection ..> WorkoutPlansController : PUT /api/workout-plans/plateau-alerts/:id
 WorkoutPlansController --> WorkoutPlansService : delegates
 WorkoutPlansController ..> UpdatePlateauAlertDto : validates
+WorkoutPlansController ..> PlateauAlertQueryDto : reads query
+PlateauAlertQueryDto --> PlateauAlertFilterStatus : status
 UpdatePlateauAlertDto --> PlateauActionType : action
 WorkoutPlansService --> PrismaService : queries & updates
+WorkoutPlansService --> NotificationsService : dispatches alerts
 WorkoutPlansService ..> PlateauAlertsResponseDto : returns
 PlateauAlertsResponseDto *-- PlateauAlertItemDto : contains
 PlateauAlertItemDto *-- PlateauWeeklyMetricDto : contains
