@@ -8124,25 +8124,10 @@ export class WorkoutPlansService {
         resolvedCount,
       });
     } else if (isTrainer) {
-      // 1. Tìm thông tin Trainer
-      let trainer = await this.prisma.trainer.findUnique({
-        where: { id: userId },
-        select: { id: true },
-      });
-      if (!trainer) {
-        trainer = await this.prisma.trainer.findFirst({
-          where: { accounts: { id: userId } },
-          select: { id: true },
-        });
-      }
-      if (!trainer) {
-        throw new NotFoundException('Trainer profile not found.');
-      }
-
-      // 2. Quét tự động cho toàn bộ học viên đang active của PT (chạy song song và có throttle)
+      // Quét học viên có gói active của Trainer từ ID tài khoản trong JWT.
       const activePackages = await this.prisma.customer_packages.findMany({
         where: {
-          trn_id: trainer.id,
+          trn_id: userId,
           status: customer_package_status_enum.ACTIVE,
         },
         select: { cus_id: true },
@@ -8151,7 +8136,7 @@ export class WorkoutPlansService {
 
       await Promise.all(
         activePackages.map((p) =>
-          this.runPlateauDetectionForCustomer(p.cus_id, trainer.id),
+          this.runPlateauDetectionForCustomer(p.cus_id, userId),
         ),
       );
 
@@ -8167,19 +8152,19 @@ export class WorkoutPlansService {
       const [activeCount, resolvedCount, alerts] = await Promise.all([
         this.prisma.plateauAlert.count({
           where: {
-            trainerId: trainer.id,
+            trainerId: userId,
             alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
           },
         }),
         this.prisma.plateauAlert.count({
           where: {
-            trainerId: trainer.id,
+            trainerId: userId,
             alertStatus: 'RESOLVED',
           },
         }),
         this.prisma.plateauAlert.findMany({
           where: {
-            trainerId: trainer.id,
+            trainerId: userId,
             alertStatus: statusFilter,
           },
           include: {
