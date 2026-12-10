@@ -55,6 +55,7 @@ describe('UC-47.2: Log Workout Data - Trainer (WorkoutPlansService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       trainer: {
         findUnique: jest.fn().mockImplementation(({ where }) => {
           if (where.id === mockTrainerAId || where.id === mockUserIdTrainerA) {

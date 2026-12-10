@@ -67,6 +67,8 @@ describe('UC-32: Verify & Finish Session (WorkoutPlansService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      refundRequest: { findFirst: jest.fn().mockResolvedValue(null) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn().mockImplementation(async (cb) => cb(prisma)),
       customer: {
         findUnique: jest.fn().mockResolvedValue(mockCustomer),
@@ -77,6 +79,7 @@ describe('UC-32: Verify & Finish Session (WorkoutPlansService)', () => {
         update: jest.fn(),
       },
       customer_packages: {
+        findUnique: jest.fn().mockResolvedValue(mockSession.customer_packages),
         update: jest.fn(),
       },
       message: {
@@ -88,6 +91,7 @@ describe('UC-32: Verify & Finish Session (WorkoutPlansService)', () => {
       get: jest.fn(),
       set: jest.fn(),
       del: jest.fn(),
+      updateLiveTimer: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -149,6 +153,16 @@ describe('UC-32: Verify & Finish Session (WorkoutPlansService)', () => {
     expect(result.verifyMethod).toBe('OTP');
     expect(result.trainerName).toBe('Coach Hoang Nam');
     expect(result.message).toContain('verified and finished successfully');
+
+    // Both requests saw SCHEDULED before entering the transaction; the
+    // second must use the committed status when it acquires the package lock.
+    prisma.workoutSession.findUnique
+      .mockResolvedValueOnce(mockSession)
+      .mockResolvedValueOnce(updatedSessionMock);
+    await expect(
+      service.verifySessionCompletion(mockSessionId, mockCustomerId, dto),
+    ).rejects.toThrow('already been completed');
+    expect(prisma.customer_packages.update).toHaveBeenCalledTimes(1);
 
     // Verify session updated to COMPLETED and package decremented
     expect(prisma.workoutSession.update).toHaveBeenCalledWith({

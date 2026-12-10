@@ -14,7 +14,8 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { lockCustomerPackages } from '../common/utils/refund-package-lock.util';
 import { NotificationsService } from '../notifications/notifications.service';
-import { PayOS } from '@payos/node';
+import { lockTransactionKeys } from '../common/utils/transaction-lock.util';
+import { NotFoundError, PayOS } from '@payos/node';
 import {
   package_type_enum,
   customer_package_status_enum,
@@ -169,6 +170,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     const expiredTxs = await this.prisma.paymentTransaction.findMany({
       where: {
         status: payment_status_enum.PENDING,
+        payment_method: payment_method_enum.PAYOS,
         payment_time: {
           lt: expirationThreshold,
         },
@@ -176,9 +178,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           status: customer_package_status_enum.PENDING,
         },
       },
-      include: {
-        customer_packages: true,
-      },
+      select: { cpkg_id: true, pay_id: true, invoice_code: true },
     });
 
     if (expiredTxs.length === 0) {
@@ -188,76 +188,113 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
     let cancelledCount = 0;
 
     for (const tx of expiredTxs) {
+      const orderCode = Number(tx.invoice_code?.match(/^INV-(\d+)$/)?.[1]);
+      if (!this.payos || !Number.isSafeInteger(orderCode)) continue;
       try {
-        const rawOrderCode = tx.invoice_code?.replace('INV-', '');
-        const orderCode = Number(rawOrderCode);
-
-        // Hủy link thanh toán trên cổng PayOS nếu có
-        if (this.payos && !isNaN(orderCode)) {
+        let paymentInfo;
+        try {
+          paymentInfo = await this.payos.paymentRequests.get(orderCode);
+        } catch (err: any) {
+          // Only release a reservation if PayOS confirms the link is missing.
+          if (!(err instanceof NotFoundError)) throw err;
+          if (
+            await this.cancelPendingOrder(tx, 'Payment link was not created')
+          ) {
+            cancelledCount++;
+          }
+          continue;
+        }
+        if (paymentInfo.status === 'PENDING') {
           try {
-            await this.payos.paymentRequests.cancel(
+            paymentInfo = await this.payos.paymentRequests.cancel(
               orderCode,
               'Payment automatically cancelled due to 15-minute expiration',
             );
-          } catch (payosErr: any) {
-            this.logger.warn(
-              `[Auto-Cancel] Failed to cancel order ${orderCode} on PayOS: ${payosErr?.message}`,
-            );
+          } catch {
+            // Payment may have settled while the cancellation was in flight.
+            paymentInfo = await this.payos.paymentRequests.get(orderCode);
           }
         }
-
-        // Cập nhật trạng thái giao dịch và gói hội viên sang CANCELLED
-        await this.prisma.$transaction([
-          this.prisma.paymentTransaction.update({
-            where: { pay_id: tx.pay_id },
-            data: {
-              refund_reason:
-                'Payment automatically cancelled due to 15-minute expiration',
-            },
-          }),
-          this.prisma.customer_packages.update({
-            where: { cpkg_id: tx.cpkg_id },
-            data: {
-              status: customer_package_status_enum.CANCELLED,
-            },
-          }),
-        ]);
-
-        try {
-          await this.notifyTrainerPackageCancelled(
-            tx.cpkg_id,
-            'Thanh toán quá thời hạn 15 phút',
-          );
-        } catch (notificationErr: any) {
-          this.logger.warn(
-            `[Auto-Cancel] Không thể thông báo cho Trainer: ${notificationErr?.message}`,
-          );
+        if (await this.syncPayOSState(tx, orderCode, paymentInfo.status)) {
+          cancelledCount++;
         }
-
-        cancelledCount++;
-        this.logger.log(
-          `[BR-030] Đã tự động hủy đơn hàng quá hạn 15 phút: ${tx.invoice_code} (cpkg_id: ${tx.cpkg_id})`,
-        );
       } catch (err: any) {
-        this.logger.error(
-          `[BR-030] Lỗi khi xử lý hủy đơn hàng ${tx.invoice_code}: ${err?.message}`,
+        this.logger.warn(
+          `Failed to reconcile order ${orderCode}: ${err?.message}`,
         );
       }
     }
-
     return { cancelledCount };
+  }
+
+  private async syncPayOSState(
+    payment: { cpkg_id: string; pay_id: string },
+    orderCode: number,
+    status: string,
+  ): Promise<boolean> {
+    if (status === 'PAID') {
+      await this.activatePaidOrder(orderCode);
+    } else if (status === 'CANCELLED' || status === 'EXPIRED') {
+      return this.cancelPendingOrder(
+        payment,
+        status === 'EXPIRED'
+          ? 'Payment link expired'
+          : 'Customer cancelled on payment gateway',
+      );
+    }
+    return false;
+  }
+
+  private async cancelPendingOrder(
+    payment: { cpkg_id: string; pay_id: string },
+    reason: string,
+  ): Promise<boolean> {
+    const cancelled = await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [payment.cpkg_id]);
+      const current = await tx.paymentTransaction.findUnique({
+        where: { pay_id: payment.pay_id },
+        select: { status: true },
+      });
+      if (current?.status !== payment_status_enum.PENDING) return false;
+      const result = await tx.customer_packages.updateMany({
+        where: {
+          cpkg_id: payment.cpkg_id,
+          status: customer_package_status_enum.PENDING,
+        },
+        data: { status: customer_package_status_enum.CANCELLED },
+      });
+      if (result.count !== 1) return false;
+      await tx.paymentTransaction.update({
+        where: { pay_id: payment.pay_id },
+        data: { refund_reason: reason },
+      });
+      return true;
+    });
+    if (cancelled) {
+      try {
+        await this.notifyTrainerPackageCancelled(payment.cpkg_id, reason);
+      } catch (err: any) {
+        this.logger.warn(
+          `Failed to send cancellation notification: ${err?.message}`,
+        );
+      }
+    }
+    return cancelled;
   }
 
   /**
    * Tính toán ngày bắt đầu và kết thúc chuẩn xác cho gói mua mới (nối tiếp ngày, cộng dồn hạn theo BR-101, BR-102)
    */
-  private async calculatePackageSchedule(params: {
-    customerId: string;
-    packageType: package_type_enum;
-    durationDays: number;
-    trainerId?: string | null;
-    excludeCpkgId?: string;
-  }): Promise<{ startDate: Date; endDate: Date }> {
+  private async calculatePackageSchedule(
+    params: {
+      customerId: string;
+      packageType: package_type_enum;
+      durationDays: number;
+      trainerId?: string | null;
+      excludeCpkgId?: string;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<{ startDate: Date; endDate: Date }> {
     const { customerId, packageType, durationDays, trainerId, excludeCpkgId } =
       params;
     let startDate = getTodayGymDate();
@@ -265,7 +302,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
 
     if (packageType === package_type_enum.PT && trainerId) {
       // 1. Gia hạn gói PT cùng HLV: Nối tiếp sau ngày kết thúc gói PT cũ của HLV đó
-      const activeSamePt = await this.prisma.customer_packages.findFirst({
+      const activeSamePt = await tx.customer_packages.findFirst({
         where: {
           cus_id: customerId,
           trn_id: trainerId,
@@ -290,7 +327,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       }
 
       // 2. BR-102: Nếu đang có thẻ hội viên (MEMBERSHIP) còn hạn xa hơn, cộng dồn nối tiếp quyền vào gym sau hạn thẻ
-      const activeMembership = await this.prisma.customer_packages.findFirst({
+      const activeMembership = await tx.customer_packages.findFirst({
         where: {
           cus_id: customerId,
           status: customer_package_status_enum.ACTIVE,
@@ -314,7 +351,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       }
     } else if (packageType === package_type_enum.MEMBERSHIP) {
       // 3. Mua thẻ MEMBERSHIP: Nếu đang có gói PT (BR-101) hoặc thẻ MEMBERSHIP khác còn hiệu lực -> nối tiếp sau ngày kết thúc xa nhất
-      const activeEntitlement = await this.prisma.customer_packages.findFirst({
+      const activeEntitlement = await tx.customer_packages.findFirst({
         where: {
           cus_id: customerId,
           status: customer_package_status_enum.ACTIVE,
@@ -324,7 +361,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         orderBy: { end_date: 'desc' },
       });
 
-      if (activeEntitlement && activeEntitlement.end_date >= getTodayGymDate()) {
+      if (
+        activeEntitlement &&
+        activeEntitlement.end_date >= getTodayGymDate()
+      ) {
         startDate = addDaysUtc(activeEntitlement.end_date, 1);
         endDate = addDaysUtc(startDate, durationDays);
       }
@@ -358,227 +398,267 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       );
     }
 
-    // 1.0 Kiểm tra giới hạn số lượng gói tối đa (BR-025, BR-105): Tối đa 2 gói còn hiệu lực
-    if (pkg.type === package_type_enum.MEMBERSHIP) {
-      const activeMembershipCount = await this.prisma.customer_packages.count({
-        where: {
-          cus_id: userId,
-          status: customer_package_status_enum.ACTIVE,
-          packages: {
-            type: package_type_enum.MEMBERSHIP,
-          },
-          end_date: { gte: getTodayGymDate() },
-        },
-      });
-
-      if (activeMembershipCount >= 2) {
-        throw new BadRequestException(
-          'You currently hold 2 active membership packages (including 1 in-use package and 1 continuous renewal). Please complete your current packages before purchasing additional ones.',
-        );
-      }
-    }
-
-    // Kiểm tra HLV nếu là gói PT và có truyền trainerId (UC-19)
-    let trainerId: string | null = null;
-    if (pkg.type === package_type_enum.PT) {
-      if (!dto.trainerId) {
-        throw new BadRequestException(
-          'Please select a trainer for the PT package.',
-        );
-      }
-
-      // Chặn đặt gói PT với HLV khác nếu học viên đang có gói PT 1:1 còn hiệu lực và còn buổi
-      const activeOtherPtPackage = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: userId,
-          trn_id: { not: dto.trainerId },
-          status: customer_package_status_enum.ACTIVE,
-          packages: {
-            type: package_type_enum.PT,
-          },
-          remaining_sessions: { gt: 0 },
-          end_date: { gte: getTodayGymDate() },
-        },
-        include: {
-          packages: { select: { name: true } },
-          trainers: { select: { fullName: true } },
-        },
-      });
-
-      if (activeOtherPtPackage) {
-        const trainerLabel = activeOtherPtPackage.trainers?.fullName
-          ? ` with ${activeOtherPtPackage.trainers.fullName}`
-          : '';
-        throw new BadRequestException(
-          `You already have an active 1:1 PT package (${activeOtherPtPackage.packages.name}${trainerLabel}) with ${activeOtherPtPackage.remaining_sessions} session(s) remaining. You can only renew with your current trainer or wait until it expires before booking another trainer.`,
-        );
-      }
-
-      // BR-025 & BR-105: Với cùng HLV, tối đa 2 gói PT còn hiệu lực và còn buổi (1 đang dùng + 1 gia hạn)
-      const activeSamePtCount = await this.prisma.customer_packages.count({
-        where: {
-          cus_id: userId,
-          trn_id: dto.trainerId,
-          status: customer_package_status_enum.ACTIVE,
-          packages: {
-            type: package_type_enum.PT,
-          },
-          remaining_sessions: { gt: 0 },
-          end_date: { gte: getTodayGymDate() },
-        },
-      });
-
-      if (activeSamePtCount >= 2) {
-        throw new BadRequestException(
-          'You currently hold 2 active PT packages with this trainer (1 in-use and 1 renewal). Please complete your current sessions before purchasing additional packages.',
-        );
-      }
-
-      const trainer = await this.prisma.trainer.findUnique({
-        where: { id: dto.trainerId },
-        include: { accounts: true },
-      });
-
-      if (
-        !trainer ||
-        trainer.approval_status !== 'APPROVED' ||
-        trainer.accounts?.status !== 'ACTIVE'
-      ) {
-        throw new NotFoundException(
-          'Designated trainer is unavailable or inactive.',
-        );
-      }
-
-      // Kiểm tra tính tương thích cấp bậc giữa gói PT và Huấn luyện viên (Junior, Senior, Master)
-      if (
-        pkg.trainerTier &&
-        pkg.trainerTier !== trainer_tier_enum.ALL &&
-        pkg.trainerTier !== trainer.trainerTier
-      ) {
-        throw new BadRequestException(
-          `This package only applies to trainer tier ${pkg.trainerTier}. Trainer ${trainer.fullName} is currently ${trainer.trainerTier}.`,
-        );
-      }
-
-      // BR-097 & BR-098: Kiểm tra giới hạn số lượng học viên active cùng lúc của HLV (đếm số khách hàng duy nhất)
-      const activeClients = await this.prisma.customer_packages.findMany({
-        where: {
-          trn_id: trainer.id,
-          status: customer_package_status_enum.ACTIVE,
-          remaining_sessions: { gt: 0 },
-          end_date: { gte: new Date() },
-          packages: {
-            type: package_type_enum.PT,
-          },
-        },
-        select: {
-          cus_id: true,
-        },
-        distinct: ['cus_id'],
-      });
-
-      const activeClientsCount = activeClients.length;
-
-      // Hạn mức học viên active theo cấp bậc chuyên môn: Junior 10, Senior 14, Master 18 (BR-097, BR-098)
-      const maxClients =
-        trainer.trainerTier === trainer_tier_enum.MASTER
-          ? 18
-          : trainer.trainerTier === trainer_tier_enum.SENIOR
-            ? 14
-            : 10;
-
-      // Nếu khách hàng hiện tại đã là học viên active của trainer này (đang gia hạn/mua thêm gói), không tính vượt trần mới
-      const isExistingActiveClient = activeClients.some(
-        (c) => c.cus_id === userId,
-      );
-
-      if (!isExistingActiveClient && activeClientsCount >= maxClients) {
-        throw new BadRequestException(
-          `Trainer ${trainer.fullName} has reached the maximum client capacity of ${maxClients} members. Please choose another trainer.`,
-        );
-      }
-
-      // 1.1 Kiểm tra độc quyền HLV (1 Học viên chỉ có tối đa 1 HLV kèm 1-1 tại một thời điểm)
-      const existingActivePt = await this.prisma.customer_packages.findFirst({
-        where: {
-          cus_id: userId,
-          status: customer_package_status_enum.ACTIVE,
-          packages: {
-            type: package_type_enum.PT,
-          },
-          remaining_sessions: { gt: 0 },
-          end_date: { gte: new Date() },
-        },
-        include: {
-          trainers: {
-            select: {
-              id: true,
-              fullName: true,
+    const {
+      customerPackage,
+      transaction,
+      customer,
+      orderCode,
+      priceNum,
+      totalSessions,
+    } = await this.retryInvoiceCollision(() =>
+      this.prisma.$transaction(async (tx) => {
+        await lockTransactionKeys(tx, [
+          `checkout:customer:${userId}`,
+          ...(pkg.type === package_type_enum.PT && dto.trainerId
+            ? [`checkout:trainer:${dto.trainerId}`]
+            : []),
+        ]);
+        // 3. Sinh mã đơn hàng số nguyên duy nhất (PayOS orderCode an toàn chống trùng lặp)
+        const orderCode =
+          Math.floor(Date.now() / 1000) * 100000 +
+          Math.floor(10000 + Math.random() * 90000);
+        // 1.0 Kiểm tra giới hạn số lượng gói tối đa (BR-025, BR-105): Tối đa 2 gói còn hiệu lực
+        if (pkg.type === package_type_enum.MEMBERSHIP) {
+          const activeMembershipCount = await tx.customer_packages.count({
+            where: {
+              cus_id: userId,
+              status: {
+                in: [
+                  customer_package_status_enum.ACTIVE,
+                  customer_package_status_enum.PENDING,
+                ],
+              },
+              packages: {
+                type: package_type_enum.MEMBERSHIP,
+              },
+              end_date: { gte: getTodayGymDate() },
             },
+          });
+
+          if (activeMembershipCount >= 2) {
+            throw new BadRequestException(
+              'You currently hold 2 active membership packages (including 1 in-use package and 1 continuous renewal). Please complete your current packages before purchasing additional ones.',
+            );
+          }
+        }
+
+        // Kiểm tra HLV nếu là gói PT và có truyền trainerId (UC-19)
+        let trainerId: string | null = null;
+        if (pkg.type === package_type_enum.PT) {
+          if (!dto.trainerId) {
+            throw new BadRequestException(
+              'Please select a trainer for the PT package.',
+            );
+          }
+
+          // Chặn đặt gói PT với HLV khác nếu học viên đang có gói PT 1:1 còn hiệu lực và còn buổi
+          const activeOtherPtPackage = await tx.customer_packages.findFirst({
+            where: {
+              cus_id: userId,
+              trn_id: { not: dto.trainerId },
+              status: {
+                in: [
+                  customer_package_status_enum.ACTIVE,
+                  customer_package_status_enum.PENDING,
+                ],
+              },
+              packages: {
+                type: package_type_enum.PT,
+              },
+              remaining_sessions: { gt: 0 },
+              end_date: { gte: getTodayGymDate() },
+            },
+            include: {
+              packages: { select: { name: true } },
+              trainers: { select: { fullName: true } },
+            },
+          });
+
+          if (activeOtherPtPackage) {
+            const trainerLabel = activeOtherPtPackage.trainers?.fullName
+              ? ` with ${activeOtherPtPackage.trainers.fullName}`
+              : '';
+            throw new BadRequestException(
+              `You already have an active 1:1 PT package (${activeOtherPtPackage.packages.name}${trainerLabel}) with ${activeOtherPtPackage.remaining_sessions} session(s) remaining. You can only renew with your current trainer or wait until it expires before booking another trainer.`,
+            );
+          }
+
+          // BR-025 & BR-105: Với cùng HLV, tối đa 2 gói PT còn hiệu lực và còn buổi (1 đang dùng + 1 gia hạn)
+          const activeSamePtCount = await tx.customer_packages.count({
+            where: {
+              cus_id: userId,
+              trn_id: dto.trainerId,
+              status: {
+                in: [
+                  customer_package_status_enum.ACTIVE,
+                  customer_package_status_enum.PENDING,
+                ],
+              },
+              packages: {
+                type: package_type_enum.PT,
+              },
+              remaining_sessions: { gt: 0 },
+              end_date: { gte: getTodayGymDate() },
+            },
+          });
+
+          if (activeSamePtCount >= 2) {
+            throw new BadRequestException(
+              'You currently hold 2 active PT packages with this trainer (1 in-use and 1 renewal). Please complete your current sessions before purchasing additional packages.',
+            );
+          }
+
+          const trainer = await tx.trainer.findUnique({
+            where: { id: dto.trainerId },
+            include: { accounts: true },
+          });
+
+          if (
+            !trainer ||
+            trainer.approval_status !== 'APPROVED' ||
+            trainer.accounts?.status !== 'ACTIVE'
+          ) {
+            throw new NotFoundException(
+              'Designated trainer is unavailable or inactive.',
+            );
+          }
+
+          // Kiểm tra tính tương thích cấp bậc giữa gói PT và Huấn luyện viên (Junior, Senior, Master)
+          if (
+            pkg.trainerTier &&
+            pkg.trainerTier !== trainer_tier_enum.ALL &&
+            pkg.trainerTier !== trainer.trainerTier
+          ) {
+            throw new BadRequestException(
+              `This package only applies to trainer tier ${pkg.trainerTier}. Trainer ${trainer.fullName} is currently ${trainer.trainerTier}.`,
+            );
+          }
+
+          // BR-097 & BR-098: Kiểm tra giới hạn số lượng học viên active cùng lúc của HLV (đếm số khách hàng duy nhất)
+          const activeClients = await tx.customer_packages.findMany({
+            where: {
+              trn_id: trainer.id,
+              status: {
+                in: [
+                  customer_package_status_enum.ACTIVE,
+                  customer_package_status_enum.PENDING,
+                ],
+              },
+              remaining_sessions: { gt: 0 },
+              end_date: { gte: getTodayGymDate() },
+              packages: {
+                type: package_type_enum.PT,
+              },
+            },
+            select: {
+              cus_id: true,
+            },
+            distinct: ['cus_id'],
+          });
+
+          const activeClientsCount = activeClients.length;
+
+          // Hạn mức học viên active theo cấp bậc chuyên môn: Junior 10, Senior 14, Master 18 (BR-097, BR-098)
+          const maxClients =
+            trainer.trainerTier === trainer_tier_enum.MASTER
+              ? 18
+              : trainer.trainerTier === trainer_tier_enum.SENIOR
+                ? 14
+                : 10;
+
+          // Nếu khách hàng hiện tại đã là học viên active của trainer này (đang gia hạn/mua thêm gói), không tính vượt trần mới
+          const isExistingActiveClient = activeClients.some(
+            (c) => c.cus_id === userId,
+          );
+
+          if (!isExistingActiveClient && activeClientsCount >= maxClients) {
+            throw new BadRequestException(
+              `Trainer ${trainer.fullName} has reached the maximum client capacity of ${maxClients} members. Please choose another trainer.`,
+            );
+          }
+
+          // 1.1 Kiểm tra độc quyền HLV (1 Học viên chỉ có tối đa 1 HLV kèm 1-1 tại một thời điểm)
+          const existingActivePt = await tx.customer_packages.findFirst({
+            where: {
+              cus_id: userId,
+              status: {
+                in: [
+                  customer_package_status_enum.ACTIVE,
+                  customer_package_status_enum.PENDING,
+                ],
+              },
+              packages: {
+                type: package_type_enum.PT,
+              },
+              remaining_sessions: { gt: 0 },
+              end_date: { gte: new Date() },
+            },
+            include: {
+              trainers: {
+                select: {
+                  id: true,
+                  fullName: true,
+                },
+              },
+            },
+          });
+
+          if (existingActivePt && existingActivePt.trn_id !== trainer.id) {
+            const currentTrainerName =
+              existingActivePt.trainers?.fullName || 'Huấn luyện viên khác';
+            throw new BadRequestException(
+              `You currently have an active 1-on-1 PT package with trainer ${currentTrainerName}. Under gym policy, each member may only train with 1 trainer at a time. Please complete your current package before registering with a new trainer.`,
+            );
+          }
+
+          trainerId = trainer.id;
+        }
+
+        // 2. Đảm bảo hồ sơ Customer tồn tại cho Account
+        let customer = await tx.customer.findUnique({
+          where: { id: userId },
+        });
+
+        if (!customer) {
+          const account = await tx.account.findUnique({
+            where: { id: userId },
+          });
+          if (!account) {
+            throw new NotFoundException('User account not found.');
+          }
+
+          customer = await tx.customer.create({
+            data: {
+              id: userId,
+              customerCode: generateCustomerCode(),
+              fullName: account.email.split('@')[0],
+              gender: 'MALE',
+            },
+          });
+        }
+
+        const priceNum = Math.round(Number(pkg.price));
+        if (priceNum <= 0) {
+          throw new BadRequestException(
+            'Invalid package price for online checkout.',
+          );
+        }
+
+        const durationDays = pkg.durationDays || 30;
+        const { startDate, endDate } = await this.calculatePackageSchedule(
+          {
+            customerId: customer.id,
+            packageType: pkg.type,
+            durationDays,
+            trainerId,
           },
-        },
-      });
-
-      if (existingActivePt && existingActivePt.trn_id !== trainer.id) {
-        const currentTrainerName =
-          existingActivePt.trainers?.fullName || 'Huấn luyện viên khác';
-        throw new BadRequestException(
-          `You currently have an active 1-on-1 PT package with trainer ${currentTrainerName}. Under gym policy, each member may only train with 1 trainer at a time. Please complete your current package before registering with a new trainer.`,
+          tx,
         );
-      }
 
-      trainerId = trainer.id;
-    }
+        const totalSessions =
+          pkg.type === package_type_enum.PT ? pkg.totalSessions || 0 : 0;
 
-    // 2. Đảm bảo hồ sơ Customer tồn tại cho Account
-    let customer = await this.prisma.customer.findUnique({
-      where: { id: userId },
-    });
-
-    if (!customer) {
-      const account = await this.prisma.account.findUnique({
-        where: { id: userId },
-      });
-      if (!account) {
-        throw new NotFoundException('User account not found.');
-      }
-
-      customer = await this.prisma.customer.create({
-        data: {
-          id: userId,
-          customerCode: generateCustomerCode(),
-          fullName: account.email.split('@')[0],
-          gender: 'MALE',
-        },
-      });
-    }
-
-    // 3. Sinh mã đơn hàng số nguyên duy nhất (PayOS orderCode an toàn chống trùng lặp)
-    const orderCode =
-      Math.floor(Date.now() / 1000) * 100000 +
-      Math.floor(10000 + Math.random() * 90000);
-
-    const priceNum = Math.round(Number(pkg.price));
-    if (priceNum <= 0) {
-      throw new BadRequestException(
-        'Invalid package price for online checkout.',
-      );
-    }
-
-    const durationDays = pkg.durationDays || 30;
-    const { startDate, endDate } = await this.calculatePackageSchedule({
-      customerId: customer.id,
-      packageType: pkg.type,
-      durationDays,
-      trainerId,
-    });
-
-    const totalSessions =
-      pkg.type === package_type_enum.PT ? pkg.totalSessions || 0 : 0;
-
-    // 4. Tạo bản ghi PENDING trong cơ sở dữ liệu
-    const [customerPackage, transaction] = await this.prisma.$transaction(
-      async (tx) => {
+        // 4. Tạo bản ghi PENDING trong cơ sở dữ liệu
         const cPkg = await tx.customer_packages.create({
           data: {
             cus_id: customer.id,
@@ -604,8 +684,15 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
           },
         });
 
-        return [cPkg, txRecord];
-      },
+        return {
+          customerPackage: cPkg,
+          transaction: txRecord,
+          customer,
+          orderCode,
+          priceNum,
+          totalSessions,
+        };
+      }),
     );
 
     // 5. Gọi API PayOS tạo payment link
@@ -620,7 +707,8 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
 
     try {
       // BR-030: Thời hạn thanh toán tự động hết hạn sau 15 phút (900 giây)
-      const expiredAt = Math.floor(Date.now() / 1000) + 15 * 60;
+      const expiredAt =
+        Math.ceil(transaction.payment_time.getTime() / 1000) + 15 * 60;
 
       const paymentLink = await this.payos.paymentRequests.create({
         orderCode,
@@ -638,15 +726,22 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         ],
       });
 
-      if (paymentLink?.paymentLinkId) {
-        await this.prisma.paymentTransaction.update({
-          where: { pay_id: transaction.pay_id },
-          data: { transaction_ref: paymentLink.paymentLinkId },
-        });
+      // A failed local metadata write does not undo the gateway's payment link.
+      try {
+        if (paymentLink?.paymentLinkId) {
+          await this.prisma.paymentTransaction.update({
+            where: { pay_id: transaction.pay_id },
+            data: { transaction_ref: paymentLink.paymentLinkId },
+          });
+        }
+      } catch (err: any) {
+        this.logger.warn(
+          `Could not save payment link ID for ${orderCode}: ${err?.message}`,
+        );
       }
 
       this.logger.log(
-        `[UC-18/19] Khách hàng ${customer.fullName} (${customer.id}) khởi tạo thanh toán gói "${pkg.name}", OrderCode: ${orderCode}, URL: ${paymentLink.checkoutUrl}`,
+        `[UC-18/19] Khách hàng ${customer.fullName} (${customer.id}) khởi tạo thanh toán gói "${pkg.name}", OrderCode: ${orderCode}`,
       );
 
       return {
@@ -668,13 +763,34 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       this.logger.error(
         `[PayOS Error] Tạo link thanh toán thất bại: ${error?.message}`,
       );
-      await this.prisma.customer_packages.update({
-        where: { cpkg_id: customerPackage.cpkg_id },
-        data: { status: customer_package_status_enum.CANCELLED },
-      });
+      // A timeout does not prove the link was never created. Let reconciliation
+      // confirm the final gateway state before releasing the reservation.
       throw new BadRequestException(
         `Unable to create PayOS transaction: ${error?.message || 'Payment gateway error'}`,
       );
+    }
+  }
+
+  private async retryInvoiceCollision<T>(
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await operation();
+      } catch (err) {
+        const target =
+          err instanceof Prisma.PrismaClientKnownRequestError
+            ? (err.meta?.target ?? err.meta?.driverAdapterError)
+            : undefined;
+        if (
+          attempt >= 2 ||
+          !(err instanceof Prisma.PrismaClientKnownRequestError) ||
+          err.code !== 'P2002' ||
+          !JSON.stringify(target)?.includes('invoice_code')
+        ) {
+          throw err;
+        }
+      }
     }
   }
 
@@ -731,33 +847,39 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
 
-    if (transaction.status === payment_status_enum.PAID) {
-      this.logger.log(`Giao dịch ${invoiceCode} đã được kích hoạt trước đó.`);
-      return transaction;
-    }
-
-    const durationDays =
-      transaction.customer_packages.packages?.durationDays || 30;
-    const now = new Date();
-
-    const customerId = transaction.customer_packages.cus_id;
-    const trainerId = transaction.customer_packages.trn_id;
-    const packageType = transaction.customer_packages.packages.type;
-
-    const { startDate, endDate } = await this.calculatePackageSchedule({
-      customerId,
-      packageType,
-      durationDays,
-      trainerId,
-      excludeCpkgId: transaction.cpkg_id,
-    });
+    if (transaction.status !== payment_status_enum.PENDING) return transaction;
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      const {
+        cus_id: customerId,
+        trn_id: trainerId,
+        packages,
+      } = transaction.customer_packages;
+      await lockTransactionKeys(tx, [`checkout:customer:${customerId}`]);
+      await lockCustomerPackages(tx, [transaction.cpkg_id]);
+      const current = await tx.paymentTransaction.findUnique({
+        where: { pay_id: transaction.pay_id },
+        select: { status: true },
+      });
+      if (current?.status !== payment_status_enum.PENDING) return null;
+
+      const { startDate, endDate } = await this.calculatePackageSchedule(
+        {
+          customerId,
+          packageType: packages.type,
+          durationDays: packages.durationDays || 30,
+          trainerId,
+          excludeCpkgId: transaction.cpkg_id,
+        },
+        tx,
+      );
+
       const updatedTx = await tx.paymentTransaction.update({
         where: { pay_id: transaction.pay_id },
         data: {
           status: payment_status_enum.PAID,
-          payment_time: now,
+          payment_time: new Date(),
+          refund_reason: null,
         },
       });
 
@@ -773,8 +895,10 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       return { updatedTx, updatedPkg };
     });
 
+    if (!updated) return null;
+
     this.logger.log(
-      `[Activated] Đã kích hoạt gói tập cho đơn hàng ${invoiceCode}, Hạn dùng: ${endDate.toISOString()}`,
+      `[Activated] Đã kích hoạt gói tập cho đơn hàng ${invoiceCode}, Hạn dùng: ${updated.updatedPkg.end_date.toISOString()}`,
     );
 
     // Bắn thông báo thanh toán thành công (BR-059 / UC-18 / UC-19)
@@ -818,7 +942,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
   /**
    * Tra cứu trạng thái đơn hàng (vừa kiểm tra DB, vừa đồng bộ từ PayOS nếu webhook bị delay)
    */
-  async getOrderStatus(orderCode: number) {
+  async getOrderStatus(orderCode: number, syncGateway = true) {
     const invoiceCode = `INV-${orderCode}`;
 
     const transaction = await this.prisma.paymentTransaction.findUnique({
@@ -861,7 +985,11 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       };
     }
 
-    if (this.payos) {
+    if (
+      syncGateway &&
+      this.payos &&
+      transaction.status === payment_status_enum.PENDING
+    ) {
       try {
         const paymentInfo = await this.payos.paymentRequests.get(orderCode);
         if (paymentInfo.status === 'PAID') {
@@ -883,65 +1011,53 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
             },
           });
 
-          return {
-            statusCode: 200,
-            message: 'Order paid successfully',
-            data: {
-              orderCode,
-              status: 'PAID',
-              invoiceCode: reloaded?.invoice_code,
-              amount: Number(reloaded?.amount),
-              packageName: reloaded?.customer_packages.packages.name,
-              packageType: reloaded?.customer_packages.packages.type,
-              totalSessions: reloaded?.customer_packages.total_sessions,
-              trainerName:
-                reloaded?.customer_packages.trainers?.fullName || null,
-              startDate: reloaded?.customer_packages.start_date,
-              endDate: reloaded?.customer_packages.end_date,
-              paymentTime: reloaded?.payment_time,
-            },
-          };
-        } else if (paymentInfo.status === 'CANCELLED') {
-          const alreadyCancelled =
-            transaction.customer_packages.status ===
-            customer_package_status_enum.CANCELLED;
-          await this.prisma.$transaction([
-            this.prisma.paymentTransaction.update({
-              where: { pay_id: transaction.pay_id },
-              data: { refund_reason: 'Khách hàng hủy trên cổng PayOS' },
-            }),
-            this.prisma.customer_packages.update({
-              where: { cpkg_id: transaction.cpkg_id },
-              data: { status: customer_package_status_enum.CANCELLED },
-            }),
-          ]);
-
-          if (!alreadyCancelled) {
-            try {
-              await this.notifyTrainerPackageCancelled(
-                transaction.cpkg_id,
-                'Khách hàng hủy giao dịch trên cổng PayOS',
-              );
-            } catch (notificationErr: any) {
-              this.logger.warn(
-                `[Payment Cancel] Không thể thông báo cho Trainer: ${notificationErr?.message}`,
-              );
-            }
+          if (reloaded?.status === payment_status_enum.PAID) {
+            return {
+              statusCode: 200,
+              message: 'Order paid successfully',
+              data: {
+                orderCode,
+                status: 'PAID',
+                invoiceCode: reloaded?.invoice_code,
+                amount: Number(reloaded?.amount),
+                packageName: reloaded?.customer_packages.packages.name,
+                packageType: reloaded?.customer_packages.packages.type,
+                totalSessions: reloaded?.customer_packages.total_sessions,
+                trainerName:
+                  reloaded?.customer_packages.trainers?.fullName || null,
+                startDate: reloaded?.customer_packages.start_date,
+                endDate: reloaded?.customer_packages.end_date,
+                paymentTime: reloaded?.payment_time,
+              },
+            };
           }
-
-          return {
-            statusCode: 200,
-            message: 'Order cancelled',
-            data: {
-              orderCode,
-              status: 'CANCELLED',
-              packageName: transaction.customer_packages.packages.name,
-            },
-          };
+          return this.getOrderStatus(orderCode, false);
+        } else if (
+          paymentInfo.status === 'CANCELLED' ||
+          paymentInfo.status === 'EXPIRED'
+        ) {
+          await this.syncPayOSState(transaction, orderCode, paymentInfo.status);
+          return this.getOrderStatus(orderCode, false);
         }
       } catch (err: any) {
         this.logger.warn(`Không thể lấy trạng thái từ PayOS: ${err?.message}`);
       }
+    }
+
+    if (
+      transaction.status === payment_status_enum.PENDING &&
+      transaction.customer_packages.status ===
+        customer_package_status_enum.CANCELLED
+    ) {
+      return {
+        statusCode: 200,
+        message: 'Order cancelled',
+        data: {
+          orderCode,
+          status: 'CANCELLED',
+          packageName: transaction.customer_packages.packages.name,
+        },
+      };
     }
 
     return {
@@ -1015,51 +1131,7 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
               try {
                 const paymentInfo =
                   await this.payos.paymentRequests.get(orderCode);
-                const isOver15Mins =
-                  tx?.payment_time &&
-                  Date.now() - new Date(tx.payment_time).getTime() >
-                  15 * 60 * 1000;
-                const wasAlreadyCancelled =
-                  cp.status === customer_package_status_enum.CANCELLED;
-                if (
-                  paymentInfo.status === 'CANCELLED' ||
-                  paymentInfo.status === 'EXPIRED' ||
-                  isOver15Mins
-                ) {
-                  const cancelReason = isOver15Mins
-                    ? 'Payment automatically cancelled due to 15-minute expiration'
-                    : paymentInfo.status === 'EXPIRED'
-                      ? 'Payment link expired'
-                      : 'Customer cancelled on payment gateway';
-
-                  await this.prisma.$transaction([
-                    this.prisma.paymentTransaction.update({
-                      where: { pay_id: tx.pay_id },
-                      data: {
-                        refund_reason: cancelReason,
-                      },
-                    }),
-                    this.prisma.customer_packages.update({
-                      where: { cpkg_id: cp.cpkg_id },
-                      data: { status: customer_package_status_enum.CANCELLED },
-                    }),
-                  ]);
-
-                  if (!wasAlreadyCancelled && cp.trn_id) {
-                    try {
-                      await this.notifyTrainerPackageCancelled(
-                        cp.cpkg_id,
-                        cancelReason,
-                      );
-                    } catch (notificationErr: any) {
-                      this.logger.warn(
-                        `[Package Cancel] Không thể thông báo cho Trainer: ${notificationErr?.message}`,
-                      );
-                    }
-                  }
-                } else if (paymentInfo.status === 'PAID') {
-                  await this.activatePaidOrder(orderCode);
-                }
+                await this.syncPayOSState(tx, orderCode, paymentInfo.status);
               } catch (err: any) {
                 this.logger.warn(
                   `Không thể lấy trạng thái đơn ${orderCode} từ PayOS: ${err?.message}`,
@@ -1214,36 +1286,36 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         facilityPrivileges: cp.packages.facilityPrivileges,
         trainer: cp.trainers
           ? {
-            id: cp.trainers.id,
-            fullName: cp.trainers.fullName,
-            specialization: cp.trainers.specialization,
-            ratingAvg: ratings.get(cp.trainers.id)!,
-            experienceYears:
-              cp.trainers.trainerTier === 'MASTER'
-                ? 7
-                : cp.trainers.trainerTier === 'SENIOR'
-                  ? 3
-                  : 1,
-            trainerTier: cp.trainers.trainerTier,
-            avatarUrl: cp.trainers.accounts?.avatarUrl || null,
-            phone: cp.trainers.accounts?.phone || null,
-          }
+              id: cp.trainers.id,
+              fullName: cp.trainers.fullName,
+              specialization: cp.trainers.specialization,
+              ratingAvg: ratings.get(cp.trainers.id)!,
+              experienceYears:
+                cp.trainers.trainerTier === 'MASTER'
+                  ? 7
+                  : cp.trainers.trainerTier === 'SENIOR'
+                    ? 3
+                    : 1,
+              trainerTier: cp.trainers.trainerTier,
+              avatarUrl: cp.trainers.accounts?.avatarUrl || null,
+              phone: cp.trainers.accounts?.phone || null,
+            }
           : null,
         latestInvoice: latestTx
           ? {
-            id: latestTx.pay_id,
-            invoiceCode: latestTx.invoice_code,
-            orderCode,
-            amount: Number(latestTx.amount),
-            paymentMethod: latestTx.payment_method,
-            paymentStatus: latestTx.status,
-            paymentTime: latestTx.payment_time,
-            transactionRef: latestTx.transaction_ref,
-            refundReason: latestTx.refund_reason,
-            checkoutUrl: latestTx.transaction_ref
-              ? `https://pay.payos.vn/web/${latestTx.transaction_ref}`
-              : null,
-          }
+              id: latestTx.pay_id,
+              invoiceCode: latestTx.invoice_code,
+              orderCode,
+              amount: Number(latestTx.amount),
+              paymentMethod: latestTx.payment_method,
+              paymentStatus: latestTx.status,
+              paymentTime: latestTx.payment_time,
+              transactionRef: latestTx.transaction_ref,
+              refundReason: latestTx.refund_reason,
+              checkoutUrl: latestTx.transaction_ref
+                ? `https://pay.payos.vn/web/${latestTx.transaction_ref}`
+                : null,
+            }
           : null,
         paymentTransactions: cp.payment_transactions.map((t) => ({
           id: t.pay_id,
@@ -1257,24 +1329,24 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         workoutSessionsCount: cp.workout_sessions.length,
         refundRequest: cp.refund_requests[0]
           ? {
-            id: cp.refund_requests[0].id,
-            refundCode: cp.refund_requests[0].refundCode,
-            status: cp.refund_requests[0].status,
-            originalAmount: Number(cp.refund_requests[0].originalAmount),
-            adminFeeAmount: Number(cp.refund_requests[0].adminFeeAmount),
-            refundAmount: Number(cp.refund_requests[0].refundAmount),
-            reason: cp.refund_requests[0].reason,
-            proofUrl: cp.refund_requests[0].proofUrl || null,
-            bankName: cp.refund_requests[0].bankName,
-            bankAccountNumber: cp.refund_requests[0].bankAccountNumber,
-            bankAccountHolder: cp.refund_requests[0].bankAccountHolder,
-            managerNote: cp.refund_requests[0].managerNote,
-            rejectionReason: cp.refund_requests[0].rejectionReason,
-            reviewedAt: cp.refund_requests[0].reviewedAt,
-            bankRef: cp.refund_requests[0].bankRef,
-            processedAt: cp.refund_requests[0].processedAt,
-            createdAt: cp.refund_requests[0].createdAt,
-          }
+              id: cp.refund_requests[0].id,
+              refundCode: cp.refund_requests[0].refundCode,
+              status: cp.refund_requests[0].status,
+              originalAmount: Number(cp.refund_requests[0].originalAmount),
+              adminFeeAmount: Number(cp.refund_requests[0].adminFeeAmount),
+              refundAmount: Number(cp.refund_requests[0].refundAmount),
+              reason: cp.refund_requests[0].reason,
+              proofUrl: cp.refund_requests[0].proofUrl || null,
+              bankName: cp.refund_requests[0].bankName,
+              bankAccountNumber: cp.refund_requests[0].bankAccountNumber,
+              bankAccountHolder: cp.refund_requests[0].bankAccountHolder,
+              managerNote: cp.refund_requests[0].managerNote,
+              rejectionReason: cp.refund_requests[0].rejectionReason,
+              reviewedAt: cp.refund_requests[0].reviewedAt,
+              bankRef: cp.refund_requests[0].bankRef,
+              processedAt: cp.refund_requests[0].processedAt,
+              createdAt: cp.refund_requests[0].createdAt,
+            }
           : null,
       };
     });
@@ -2632,170 +2704,141 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
       `[UC-38.1] Customer ${userId} submitting refund request for package contract ${dto.cpkgId}`,
     );
 
-    // 1. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
-    const cpkg = await this.prisma.customer_packages.findUnique({
-      where: { cpkg_id: dto.cpkgId },
-      include: {
-        packages: true,
-        payment_transactions: {
-          where: { status: payment_status_enum.PAID },
-          orderBy: { payment_time: 'desc' },
-        },
-        refund_requests: {
-          where: {
-            status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
+    const {
+      newRequest,
+      refundCode,
+      refundAmount,
+      adminFeeAmount,
+      originalAmount,
+    } = await this.prisma.$transaction(async (tx) => {
+      await lockCustomerPackages(tx, [dto.cpkgId]);
+      // 1. Kiểm tra hợp đồng gói tập và các quan hệ liên quan
+      const cpkg = await tx.customer_packages.findUnique({
+        where: { cpkg_id: dto.cpkgId },
+        include: {
+          packages: true,
+          payment_transactions: {
+            where: { status: payment_status_enum.PAID },
+            orderBy: { payment_time: 'desc' },
           },
-        },
-        workout_sessions: {
-          where: {
-            status: {
-              in: [
-                session_status_enum.SCHEDULED,
-                session_status_enum.COMPLETED,
-              ],
+          refund_requests: {
+            where: {
+              status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
             },
           },
-          select: { startTime: true, status: true },
-        },
-      },
-    });
-
-    if (!cpkg) {
-      throw new NotFoundException('Purchased package contract not found.');
-    }
-
-    // Kiểm tra quyền sở hữu gói tập (chống IDOR / BOLA)
-    if (cpkg.cus_id !== userId) {
-      throw new ForbiddenException(
-        'You are not authorized to request a refund for this package contract.',
-      );
-    }
-
-    // 3. Kiểm tra trạng thái và hạn sử dụng gói tập
-    const now = new Date();
-    const isExpired =
-      cpkg.status === customer_package_status_enum.EXPIRED ||
-      now > new Date(cpkg.end_date);
-
-    if (cpkg.status !== customer_package_status_enum.ACTIVE || isExpired) {
-      throw new BadRequestException(
-        'Refund request is only available for active and unexpired package contracts.',
-      );
-    }
-
-    // 4. Kiểm tra hóa đơn thanh toán (Bắt buộc phải có hóa đơn PAID)
-    const paidTransaction = cpkg.payment_transactions[0];
-    if (!paidTransaction) {
-      throw new BadRequestException(
-        'No completed payment transaction found for this package contract.',
-      );
-    }
-
-    // 5. Kiểm tra thời hạn 30 ngày theo quy tắc BR-063
-    const purchaseDate = new Date(paidTransaction.payment_time);
-    const diffDays = Math.ceil(
-      (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24),
-    );
-
-    if (diffDays > 30) {
-      throw new BadRequestException(
-        `Refund request has exceeded the 30-day policy limit (Purchased ${diffDays} days ago).`,
-      );
-    }
-
-    // 6. Kiểm tra điều kiện "chưa sử dụng" theo đặc tả UC-38.1
-    const isPT = cpkg.packages.type === package_type_enum.PT;
-    if (isPT) {
-      const totalSessions = cpkg.total_sessions || 0;
-      const remainingSessions = cpkg.remaining_sessions || 0;
-      const usedSessions = Math.max(0, totalSessions - remainingSessions);
-      const startedOrCompletedSessions = cpkg.workout_sessions.filter(
-        (session) =>
-          session.status === session_status_enum.COMPLETED ||
-          session.startTime <= now,
-      );
-
-      if (usedSessions > 0 || startedOrCompletedSessions.length > 0) {
-        throw new BadRequestException(
-          'Refund request is only eligible before any PT session starts. Cancel or complete the scheduled session first.',
-        );
-      }
-    } else {
-      // Đối với Membership: kiểm tra lịch sử check-in
-      const checkInCount = await this.prisma.checkInLog.count({
-        where: {
-          customerId: userId,
-          customerPackageId: cpkg.cpkg_id,
-          status: 'SUCCESS',
+          workout_sessions: {
+            where: {
+              status: {
+                in: [
+                  session_status_enum.SCHEDULED,
+                  session_status_enum.COMPLETED,
+                ],
+              },
+            },
+            select: { startTime: true, status: true },
+          },
         },
       });
 
-      if (checkInCount > 0) {
-        throw new BadRequestException(
-          `Refund request is only eligible for unused packages. You have already checked in ${checkInCount} time(s).`,
+      if (!cpkg) {
+        throw new NotFoundException('Purchased package contract not found.');
+      }
+
+      // Kiểm tra quyền sở hữu gói tập (chống IDOR / BOLA)
+      if (cpkg.cus_id !== userId) {
+        throw new ForbiddenException(
+          'You are not authorized to request a refund for this package contract.',
         );
       }
-    }
 
-    // 7. Chống gửi trùng lặp (Anti-Spam)
-    if (cpkg.refund_requests.length > 0) {
-      throw new ConflictException(
-        'A refund request for this package is already being reviewed by Gym Management.',
+      // 3. Kiểm tra trạng thái và hạn sử dụng gói tập
+      const now = new Date();
+      const isExpired =
+        cpkg.status === customer_package_status_enum.EXPIRED ||
+        now > new Date(cpkg.end_date);
+
+      if (cpkg.status !== customer_package_status_enum.ACTIVE || isExpired) {
+        throw new BadRequestException(
+          'Refund request is only available for active and unexpired package contracts.',
+        );
+      }
+
+      // 4. Kiểm tra hóa đơn thanh toán (Bắt buộc phải có hóa đơn PAID)
+      const paidTransaction = cpkg.payment_transactions[0];
+      if (!paidTransaction) {
+        throw new BadRequestException(
+          'No completed payment transaction found for this package contract.',
+        );
+      }
+
+      // 5. Kiểm tra thời hạn 30 ngày theo quy tắc BR-063
+      const purchaseDate = new Date(paidTransaction.payment_time);
+      const diffDays = Math.ceil(
+        (now.getTime() - purchaseDate.getTime()) / (1000 * 60 * 60 * 24),
       );
-    }
 
-    // 8. Tính toán số tiền hoàn theo quy tắc BR-064
-    // Số tiền hoàn lại = Giá trị gói mua - 15% Phí quản lý và vận hành hợp đồng (vì chưa dùng buổi nào)
-    const originalAmount = Number(cpkg.actual_price);
-    const adminFeeRate = 0.15; // 15% Phí quản lý hợp đồng
-    const adminFeeAmount = Math.round(originalAmount * adminFeeRate);
-    const refundAmount = Math.max(0, originalAmount - adminFeeAmount);
+      if (diffDays > 30) {
+        throw new BadRequestException(
+          `Refund request has exceeded the 30-day policy limit (Purchased ${diffDays} days ago).`,
+        );
+      }
 
-    if (refundAmount <= 0) {
-      throw new BadRequestException(
-        'Calculated refund amount is zero or negative after deducting administrative fees.',
-      );
-    }
+      // 6. Kiểm tra điều kiện "chưa sử dụng" theo đặc tả UC-38.1
+      const isPT = cpkg.packages.type === package_type_enum.PT;
+      if (isPT) {
+        const totalSessions = cpkg.total_sessions || 0;
+        const remainingSessions = cpkg.remaining_sessions || 0;
+        const usedSessions = Math.max(0, totalSessions - remainingSessions);
+        const startedOrCompletedSessions = cpkg.workout_sessions.filter(
+          (session) =>
+            session.status === session_status_enum.COMPLETED ||
+            session.startTime <= now,
+        );
 
-    // 9. Sinh mã đơn hoàn tiền duy nhất
-    const refundCode = generateRefundCode();
+        if (usedSessions > 0 || startedOrCompletedSessions.length > 0) {
+          throw new BadRequestException(
+            'Refund request is only eligible before any PT session starts. Cancel or complete the scheduled session first.',
+          );
+        }
+      } else {
+        // Đối với Membership: kiểm tra lịch sử check-in
+        const checkInCount = await tx.checkInLog.count({
+          where: {
+            customerId: userId,
+            customerPackageId: cpkg.cpkg_id,
+            status: 'SUCCESS',
+          },
+        });
 
-    // 10. Tạo đơn và hủy lịch PT tương lai trong cùng transaction.
-    const newRequest = await this.prisma.$transaction(async (tx) => {
-      await lockCustomerPackages(tx, [cpkg.cpkg_id]);
-      const existingReview = await tx.refundRequest.findFirst({
-        where: {
-          cpkgId: cpkg.cpkg_id,
-          status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-        },
-        select: { id: true },
-      });
-      if (existingReview) {
+        if (checkInCount > 0) {
+          throw new BadRequestException(
+            `Refund request is only eligible for unused packages. You have already checked in ${checkInCount} time(s).`,
+          );
+        }
+      }
+
+      // 7. Chống gửi trùng lặp (Anti-Spam)
+      if (cpkg.refund_requests.length > 0) {
         throw new ConflictException(
           'A refund request for this package is already being reviewed by Gym Management.',
         );
       }
 
-      if (isPT) {
-        const startedSession = await tx.workoutSession.findFirst({
-          where: {
-            cpkg_id: cpkg.cpkg_id,
-            startTime: { lte: new Date() },
-            status: {
-              in: [
-                session_status_enum.SCHEDULED,
-                session_status_enum.COMPLETED,
-              ],
-            },
-          },
-          select: { sess_id: true },
-        });
-        if (startedSession) {
-          throw new BadRequestException(
-            'Refund request is unavailable because a PT session has already started.',
-          );
-        }
+      // 8. Tính toán số tiền hoàn theo quy tắc BR-064
+      // Số tiền hoàn lại = Giá trị gói mua - 15% Phí quản lý và vận hành hợp đồng (vì chưa dùng buổi nào)
+      const originalAmount = Number(cpkg.actual_price);
+      const adminFeeRate = 0.15; // 15% Phí quản lý hợp đồng
+      const adminFeeAmount = Math.round(originalAmount * adminFeeRate);
+      const refundAmount = Math.max(0, originalAmount - adminFeeAmount);
+
+      if (refundAmount <= 0) {
+        throw new BadRequestException(
+          'Calculated refund amount is zero or negative after deducting administrative fees.',
+        );
       }
+
+      // 9. Sinh mã đơn hoàn tiền duy nhất
+      const refundCode = generateRefundCode();
 
       const request = await tx.refundRequest.create({
         data: {
@@ -2833,7 +2876,13 @@ export class PaymentService implements OnModuleInit, OnModuleDestroy {
         });
       }
 
-      return request;
+      return {
+        newRequest: request,
+        refundCode,
+        refundAmount,
+        adminFeeAmount,
+        originalAmount,
+      };
     });
 
     this.logger.log(
