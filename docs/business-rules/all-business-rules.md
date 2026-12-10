@@ -1,7 +1,11 @@
 # Danh Sách Toàn Bộ Quy Tắc Nghiệp Vụ (Business Rules Specifications)
 
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 Tài liệu này tổng hợp và đặc tả toàn bộ **114 Quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-115, không bao gồm BR-064)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
+=======
+Tài liệu này tổng hợp và đặc tả các **quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-117, mã không liên tục)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
+>>>>>>> Stashed changes
 =======
 Tài liệu này tổng hợp và đặc tả các **quy tắc nghiệp vụ (Business Rules - BR-001 đến BR-117, mã không liên tục)** của Hệ thống Quản trị Phòng Gym & Đào tạo Huấn Luyện Viên Cá Nhân (Gym & Fitness Management Platform).
 >>>>>>> Stashed changes
@@ -12,7 +16,11 @@ Tài liệu này tổng hợp và đặc tả các **quy tắc nghiệp vụ (Bu
 | :--- | :--- |
 | **Tên hệ thống** | Gym & Personal Trainer Management Platform |
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 | **Tổng số Business Rules** | **114 Quy tắc** (Từ `BR-001` đến `BR-115`, không bao gồm `BR-064`) |
+=======
+| **Tổng số Business Rules** | **116 Quy tắc** (Từ `BR-001` đến `BR-117`, không liên tục do các mã hiện hữu) |
+>>>>>>> Stashed changes
 =======
 | **Tổng số Business Rules** | **116 Quy tắc** (Từ `BR-001` đến `BR-117`, không liên tục do các mã hiện hữu) |
 >>>>>>> Stashed changes
@@ -28,7 +36,11 @@ Tài liệu này tổng hợp và đặc tả các **quy tắc nghiệp vụ (Bu
 - [3. Hồ Sơ Hội Viên, Khảo Sát Sức Khỏe & Đo Chỉ Số Cơ Thể (Member Profile, Medical Survey & InBody)](#module-3) *(13 quy tắc: `BR-015` - `BR-113`)*
 - [4. Quản Lý Gói Tập & Chính Sách Giá (Membership Packages & Pricing)](#module-4) *(8 quy tắc: `BR-024` - `BR-102`)*
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 - [5. Thanh Toán, Giao Dịch POS & Chính Sách Hoàn Tiền (Payment, POS & Refund Processing)](#module-5) *(8 quy tắc: `BR-028` - `BR-066`)*
+=======
+- [5. Thanh Toán, Giao Dịch POS & Chính Sách Hoàn Tiền (Payment, POS & Refund Processing)](#module-5) *(10 quy tắc: `BR-028` - `BR-117`)*
+>>>>>>> Stashed changes
 =======
 - [5. Thanh Toán, Giao Dịch POS & Chính Sách Hoàn Tiền (Payment, POS & Refund Processing)](#module-5) *(10 quy tắc: `BR-028` - `BR-117`)*
 >>>>>>> Stashed changes
@@ -40,7 +52,11 @@ Tài liệu này tổng hợp và đặc tả các **quy tắc nghiệp vụ (Bu
 - [11. Kế Toán Kép, Báo Cáo Doanh Thu & Kiểm Toán Tài Chính (Accounting, Audit & Financial Reporting)](#module-11) *(5 quy tắc: `BR-067` - `BR-090`)*
 - [12. Quản Trị Hệ Thống, Phân Quyền & Lưu Vết Nhật Ký (System Governance, RBAC & Audit Trail)](#module-12) *(6 quy tắc: `BR-072` - `BR-088`)*
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 - [13. Bảng Tra Cứu Toàn Bộ 114 Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-115, không bao gồm BR-064)*
+=======
+- [13. Bảng Tra Cứu Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-117, mã không liên tục)*
+>>>>>>> Stashed changes
 =======
 - [13. Bảng Tra Cứu Business Rules (Master Reference Table)](#master-reference-table) *(BR-001 đến BR-117, mã không liên tục)*
 >>>>>>> Stashed changes
@@ -146,6 +162,10 @@ Tài liệu này tổng hợp và đặc tả các **quy tắc nghiệp vụ (Bu
 | **BR-062** | Invoice Generation | Hóa đơn điện tử hợp lệ theo quy định cơ quan thuế được hệ thống tự động xuất và gửi về email khách trong vòng 24 giờ. | System generates electronic VAT invoice compliant with tax authority format within 24 hours of payment settlement. |
 | **BR-063** | Refund Eligibility | Yêu cầu hoàn tiền chỉ hợp lệ khi được gửi trong vòng 30 ngày dương lịch kể từ ngày khách thanh toán mua gói tập. | Refund request is only eligible if submitted within 30 calendar days from original package purchase date. |
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
+=======
+| **BR-064** | Refund Calculation | Chỉ gói tập chưa sử dụng mới đủ điều kiện hoàn tiền: gói PT chưa có buổi tập đã sử dụng; gói Membership chưa phát sinh lượt check-in kể từ ngày bắt đầu gói. Số tiền hoàn lại = giá mua thực tế của gói - 15% giá mua thực tế làm phí quản lý và vận hành hợp đồng. | Only unused packages are eligible for a refund: PT packages must have no used sessions, and Membership packages must have no check-ins since the package start date. Refund amount = actual purchase price minus a 15% administrative and operating fee based on that price. |
+>>>>>>> Stashed changes
 =======
 | **BR-064** | Refund Calculation | Chỉ gói tập chưa sử dụng mới đủ điều kiện hoàn tiền: gói PT chưa có buổi tập đã sử dụng; gói Membership chưa phát sinh lượt check-in kể từ ngày bắt đầu gói. Số tiền hoàn lại = giá mua thực tế của gói - 15% giá mua thực tế làm phí quản lý và vận hành hợp đồng. | Only unused packages are eligible for a refund: PT packages must have no used sessions, and Membership packages must have no check-ins since the package start date. Refund amount = actual purchase price minus a 15% administrative and operating fee based on that price. |
 >>>>>>> Stashed changes
@@ -372,6 +392,7 @@ Bảng dưới đây tổng hợp tuần tự toàn bộ 100 quy tắc từ `BR-
 | 62 | **BR-062** | Invoice Generation | Hóa đơn điện tử hợp lệ theo quy định cơ quan thuế được hệ thống tự động xuất và gửi về email khách trong vòng 24 giờ. | System generates electronic VAT invoice compliant with tax authority format within 24 hours of payment settlement. |
 | 63 | **BR-063** | Refund Eligibility | Yêu cầu hoàn tiền chỉ hợp lệ khi được gửi trong vòng 30 ngày dương lịch kể từ ngày khách thanh toán mua gói tập. | Refund request is only eligible if submitted within 30 calendar days from original package purchase date. |
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
 =======
 | 64 | **BR-064** | Refund Calculation | Chỉ gói tập chưa sử dụng mới đủ điều kiện hoàn tiền: gói PT chưa có buổi tập đã sử dụng; gói Membership chưa phát sinh lượt check-in kể từ ngày bắt đầu gói. Số tiền hoàn lại = giá mua thực tế của gói - 15% giá mua thực tế làm phí quản lý và vận hành hợp đồng. Các điều kiện khác theo BR-063 vẫn được áp dụng. | Only unused packages are eligible for a refund: PT packages must have no used sessions, and Membership packages must have no check-ins since the package start date. Refund amount = actual purchase price minus a 15% administrative and operating fee based on that price. Other eligibility conditions under BR-063 still apply. |
 >>>>>>> Stashed changes
@@ -379,6 +400,12 @@ Bảng dưới đây tổng hợp tuần tự toàn bộ 100 quy tắc từ `BR-
 | 66 | **BR-066** | Commission Clawback | Khi đơn hoàn tiền gói PT được duyệt, toàn bộ số tiền hoa hồng đang ở trạng thái 'Pending' của gói đó sẽ bị thu hồi ngay lập tức. | When a PT package refund is approved, all unearned pending commission balances allocated to that package are revoked instantly. |
 | 117 | **BR-117** | Refund Package Lock & PT Schedule | Khi đơn hoàn tiền ở `PENDING` hoặc `APPROVED`, gói liên quan không được sử dụng. Khi gửi thành công đơn hoàn tiền PT, các lịch tương lai chưa bắt đầu của đúng gói bị hủy và không trừ buổi. Nếu đơn bị từ chối, gói có thể được sử dụng lại khi còn đủ điều kiện; lịch đã hủy không tự khôi phục hoặc giữ chỗ, khách hàng và huấn luyện viên cần đặt lịch mới. | While a refund request is `PENDING` or `APPROVED`, the associated package cannot be used. Upon successful submission of a PT refund request, future unstarted sessions for that package are cancelled without deducting sessions. If rejected, the package may be used again if eligible, but cancelled sessions and time slots are not restored or reserved; the customer and trainer must schedule new sessions. |
 | 118 | **BR-118** | Training Roadmap Access | Hội viên chỉ được xem lộ trình tập luyện đang hoạt động được gán cho chính mình. Nếu chưa có lộ trình đang hoạt động, hệ thống hiển thị trạng thái chưa có lộ trình và không hiển thị dữ liệu tập luyện của hội viên khác. | A customer may view only their own assigned active training roadmap. If no active roadmap is assigned, the system displays an empty state and must not disclose another customer's training data. |
+=======
+| 64 | **BR-064** | Refund Calculation | Chỉ gói tập chưa sử dụng mới đủ điều kiện hoàn tiền: gói PT chưa có buổi tập đã sử dụng; gói Membership chưa phát sinh lượt check-in kể từ ngày bắt đầu gói. Số tiền hoàn lại = giá mua thực tế của gói - 15% giá mua thực tế làm phí quản lý và vận hành hợp đồng. Các điều kiện khác theo BR-063 vẫn được áp dụng. | Only unused packages are eligible for a refund: PT packages must have no used sessions, and Membership packages must have no check-ins since the package start date. Refund amount = actual purchase price minus a 15% administrative and operating fee based on that price. Other eligibility conditions under BR-063 still apply. |
+| 65 | **BR-065** | Refund Approval | Quy trình hoàn tiền 2 cấp: Quản lý phòng gym đối soát sơ duyệt hồ sơ; Admin / Chủ phòng gym phê duyệt lệnh chi tiền cuối cùng. | 2-Tier refund authorization: Gym Manager performs audit and pre-approval; Super Admin / Owner issues final disbursement. |
+| 66 | **BR-066** | Commission Clawback | Khi đơn hoàn tiền gói PT được duyệt, toàn bộ số tiền hoa hồng đang ở trạng thái 'Pending' của gói đó sẽ bị thu hồi ngay lập tức. | When a PT package refund is approved, all unearned pending commission balances allocated to that package are revoked instantly. |
+| 117 | **BR-117** | Refund Package Lock & PT Schedule | Khi đơn hoàn tiền ở `PENDING` hoặc `APPROVED`, gói liên quan không được sử dụng. Khi gửi thành công đơn hoàn tiền PT, các lịch tương lai chưa bắt đầu của đúng gói bị hủy và không trừ buổi. Nếu đơn bị từ chối, gói có thể được sử dụng lại khi còn đủ điều kiện; lịch đã hủy không tự khôi phục hoặc giữ chỗ, khách hàng và huấn luyện viên cần đặt lịch mới. | While a refund request is `PENDING` or `APPROVED`, the associated package cannot be used. Upon successful submission of a PT refund request, future unstarted sessions for that package are cancelled without deducting sessions. If rejected, the package may be used again if eligible, but cancelled sessions and time slots are not restored or reserved; the customer and trainer must schedule new sessions. |
+>>>>>>> Stashed changes
 | 67 | **BR-067** | Financial Audit | Hệ thống kế toán kép bắt buộc phải cân bằng tuyệt đối giữa các tài khoản ghi nợ và ghi có (tạm giữ, doanh thu, hoàn tiền). | Double-entry bookkeeping ledger must balance all debits and credits across escrow, revenue, and refund accounts. |
 | 68 | **BR-068** | Revenue Reporting | Quản lý phòng gym được xem doanh thu vận hành; xem toàn bộ sổ sách tài chính P&L là đặc quyền của Admin/Chủ sở hữu. | Gym Manager can view operational revenue data; full profit & loss (P&L) financial ledger is restricted to Admin / Owner. |
 | 69 | **BR-069** | Financial Export | Báo cáo tài chính xuất ra (Excel/PDF) bắt buộc được đóng dấu chìm tên người xuất, thời gian và mã checksum chống sửa đổi. | Financial exports (Excel/PDF) are stamped with requesting user watermark, timestamp, and immutable export checksum. |

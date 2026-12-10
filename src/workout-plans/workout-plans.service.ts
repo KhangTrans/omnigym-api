@@ -2206,7 +2206,7 @@ export class WorkoutPlansService {
       const customerAvailabilities = await tx.customerAvailability.findMany({
         where: {
           customerId,
-          dayOfWeek: createdSession.omniDay,
+          dayOfWeek: omniDay,
           is_active: true,
         },
       });
@@ -3505,7 +3505,6 @@ export class WorkoutPlansService {
    * UC-40.3: Initiate Session Completion Verification (Trainer)
    * Trainer initiates workout session completion.
    * Generates a 6-digit OTP and dynamic QR payload with a 10-minute TTL (BR-041).
-   * Records completion_requested_at for the 24-hour auto-close policy (BR-103).
    */
   async initiateSessionCompletion(
     sessionId: string,
@@ -3530,9 +3529,7 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             status: true,
             refund_requests: {
-              where: {
-                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-              },
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
               select: { refundCode: true },
             },
           },
@@ -3564,13 +3561,6 @@ export class WorkoutPlansService {
     ) {
       throw new BadRequestException(
         'Cannot verify a workout session that has been cancelled or rescheduled.',
-      );
-    }
-
-    // 4.1. Prerequisite: Trainer must complete post-session evaluation and feedback before initiating completion
-    if (!session.trainer_feedback) {
-      throw new BadRequestException(
-        'Trainer must complete post-session evaluation and feedback before initiating session completion verification.',
       );
     }
 
@@ -3635,7 +3625,7 @@ export class WorkoutPlansService {
       expiresAt: now.getTime() + SESSION_VERIFY_TTL_SECONDS * 1000,
     });
 
-    // 8. Update completion_requested_at in database (BR-103 24h baseline)
+    // Record when the trainer requested customer confirmation.
     await this.prisma.workoutSession.update({
       where: { sess_id: session.sess_id },
       data: {
@@ -3647,7 +3637,7 @@ export class WorkoutPlansService {
     const sessionDateFormatted = formatGymDate(session.startTime);
     const sessionTimeFormatted = formatGymTime(session.startTime);
 
-    const notifMessage = `Your trainer has requested session completion verification for your workout on ${sessionDateFormatted} at ${sessionTimeFormatted}. Please scan the QR code or enter OTP: ${otp} within 10 minutes to verify attendance, or the session will automatically complete in 24 hours.`;
+    const notifMessage = `Your trainer has requested session completion verification for your workout on ${sessionDateFormatted} at ${sessionTimeFormatted}. Please scan the QR code or enter OTP: ${otp} within 10 minutes to verify attendance.`;
 
     await this.prisma.message
       .create({
@@ -3764,9 +3754,7 @@ export class WorkoutPlansService {
             total_sessions: true,
             status: true,
             refund_requests: {
-              where: {
-                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-              },
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
               select: { refundCode: true },
             },
           },
@@ -3810,13 +3798,6 @@ export class WorkoutPlansService {
     ) {
       throw new BadRequestException(
         'Cannot verify a workout session that has been cancelled or rescheduled.',
-      );
-    }
-
-    // 5.1. Prerequisite: Trainer must have recorded post-session feedback before verification
-    if (!session.trainer_feedback) {
-      throw new BadRequestException(
-        'Trainer has not yet recorded post-session evaluation for this workout session.',
       );
     }
 
@@ -6519,13 +6500,9 @@ export class WorkoutPlansService {
 
     const now = new Date();
     // BR-112: Tính thời hạn nhận xét kể từ khi ca tập kết thúc
-    const hoursSinceEnd =
-      (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
     const isLocked = hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS;
-    const remainingEditHours = Math.max(
-      0,
-      Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10,
-    );
+    const remainingEditHours = Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10);
 
     // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
@@ -6671,17 +6648,16 @@ export class WorkoutPlansService {
     }
 
     // 3. Kiểm tra trạng thái ca tập
-    if (session.status === session_status_enum.CANCELLED) {
+    if (session.status !== session_status_enum.COMPLETED) {
       throw new BadRequestException(
-        'Cannot record feedback for a cancelled workout session.',
+        'Feedback can only be recorded after the workout session is completed.',
       );
     }
 
     const now = new Date();
 
     // BR-112: Kiểm tra thời hạn kể từ khi ca tập kết thúc
-    const hoursSinceEnd =
-      (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
     if (hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS) {
       throw new BadRequestException(
         `The evaluation window for this workout session has expired (maximum ${TRAINER_FEEDBACK_MAX_HOURS} hours after the scheduled end time).`,
@@ -6808,10 +6784,7 @@ export class WorkoutPlansService {
       packageName: updatedSession.customer_packages?.packages?.name || null,
       feedback: feedbackData,
       canEdit: true,
-      remainingEditHours: Math.max(
-        0,
-        Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10,
-      ),
+      remainingEditHours: Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10),
       isLocked: false,
     };
   }
@@ -7150,9 +7123,7 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             status: true,
             refund_requests: {
-              where: {
-                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-              },
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
               select: { refundCode: true },
             },
           },
@@ -8431,25 +8402,10 @@ export class WorkoutPlansService {
         resolvedCount,
       });
     } else if (isTrainer) {
-      // 1. Tìm thông tin Trainer
-      let trainer = await this.prisma.trainer.findUnique({
-        where: { id: userId },
-        select: { id: true },
-      });
-      if (!trainer) {
-        trainer = await this.prisma.trainer.findFirst({
-          where: { accounts: { id: userId } },
-          select: { id: true },
-        });
-      }
-      if (!trainer) {
-        throw new NotFoundException('Trainer profile not found.');
-      }
-
-      // 2. Quét tự động cho toàn bộ học viên đang active của PT (chạy song song và có throttle)
+      // Quét học viên có gói active của Trainer từ ID tài khoản trong JWT.
       const activePackages = await this.prisma.customer_packages.findMany({
         where: {
-          trn_id: trainer.id,
+          trn_id: userId,
           status: customer_package_status_enum.ACTIVE,
         },
         select: { cus_id: true },
@@ -8458,7 +8414,7 @@ export class WorkoutPlansService {
 
       await Promise.all(
         activePackages.map((p) =>
-          this.runPlateauDetectionForCustomer(p.cus_id, trainer.id),
+          this.runPlateauDetectionForCustomer(p.cus_id, userId),
         ),
       );
 
@@ -8474,19 +8430,19 @@ export class WorkoutPlansService {
       const [activeCount, resolvedCount, alerts] = await Promise.all([
         this.prisma.plateauAlert.count({
           where: {
-            trainerId: trainer.id,
+            trainerId: userId,
             alertStatus: { in: ['ACTIVE', 'ACKNOWLEDGED'] },
           },
         }),
         this.prisma.plateauAlert.count({
           where: {
-            trainerId: trainer.id,
+            trainerId: userId,
             alertStatus: 'RESOLVED',
           },
         }),
         this.prisma.plateauAlert.findMany({
           where: {
-            trainerId: trainer.id,
+            trainerId: userId,
             alertStatus: statusFilter,
           },
           include: {
@@ -8766,15 +8722,18 @@ export class WorkoutPlansService {
           if (l.trainerFeedback) {
             try {
               const fb = JSON.parse(l.trainerFeedback);
-              if (fb.rpeScore) {
-                rpeSum += Number(fb.rpeScore);
+              const score = Number(fb.rpeScore);
+              if (fb.rpeScore != null && fb.rpeScore !== '' && Number.isFinite(score) && score >= 1 && score <= 10) {
+                rpeSum += score;
                 rpeCount++;
               }
-            } catch (_) {}
+            } catch (error) {
+              this.logger.warn(`Invalid trainer feedback while detecting plateau: ${error instanceof Error ? error.message : String(error)}`);
+            }
           }
         }
-        const avgRpe =
-          rpeCount > 0 ? Number((rpeSum / rpeCount).toFixed(1)) : 8.0;
+        if (rpeCount === 0) continue;
+        const avgRpe = Number((rpeSum / rpeCount).toFixed(1));
 
         // Nếu điểm mệt mỏi >= 7.5 -> Kích hoạt Plateau Alert
         if (avgRpe >= 7.5) {
@@ -8955,7 +8914,7 @@ export class WorkoutPlansService {
     a: any,
     metrics: PlateauWeeklyMetricDto[],
   ): PlateauAlertItemDto {
-    const avgRpe = a.avgRpe ? Number(a.avgRpe) : 8.0;
+    const avgRpe = a.avgRpe != null ? Number(a.avgRpe) : null;
 
     // Phân tích nguyên nhân chững tạ dựa trên điểm gắng sức RPE
     let detectedCause:
@@ -8964,7 +8923,9 @@ export class WorkoutPlansService {
     let systemRecommendation =
       'Deload Week: Reduce weight by 40-50% next week to allow central nervous system and muscular recovery.';
 
-    if (avgRpe >= 8.5) {
+    if (avgRpe === null) {
+      systemRecommendation = 'Trainer effort data is unavailable for this alert.';
+    } else if (avgRpe >= 8.5) {
       detectedCause = 'OVERTRAINING';
       systemRecommendation =
         'Deload Week: Body is in an overreaching state. Reduce weight by 40-50% next week, prioritize 8 hours of sleep, and ensure adequate protein intake.';

@@ -1006,7 +1006,6 @@ export class WorkoutPlansController {
    * UC-40.3: Initiate Session Completion Verification (Trainer)
    * Trainer initiates workout session completion sign-off.
    * Generates a 6-digit OTP and dynamic QR payload with a 10-minute expiration window (BR-041).
-   * Sets completion_requested_at for the 24-hour auto-close rule (BR-103).
    */
   @Post('sessions/:sessionId/initiate-completion')
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -1015,7 +1014,7 @@ export class WorkoutPlansController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Initiate workout session completion verification (UC-40.3 / BR-041, BR-103)',
+      'Initiate workout session completion verification (UC-40.3 / BR-041)',
     description:
       'Trainer initiates completion of a workout session upon conclusion. Generates a 6-digit OTP and dynamic QR payload with 10-minute expiration for student sign-off.',
   })
