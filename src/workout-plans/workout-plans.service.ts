@@ -36,10 +36,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { isHealthAssessmentCompleted } from '../common/utils/health-assessment.util';
-import {
-  lockCustomerPackages,
-  assertPackageNotUnderRefund,
-} from '../common/utils/refund-package-lock.util';
+import { lockCustomerPackages, assertPackageNotUnderRefund } from '../common/utils/refund-package-lock.util';
 import { WorkoutPlanQueryDto } from './dto/workout-plan-query.dto';
 import {
   WorkoutPlanListResponseDto,
@@ -2037,9 +2034,7 @@ export class WorkoutPlansService {
         start_date: { lte: utcTargetDate },
         end_date: { gte: utcTargetDate },
         refund_requests: {
-          none: {
-            status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-          },
+          none: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
         },
       },
       include: {
@@ -3396,9 +3391,7 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             status: true,
             refund_requests: {
-              where: {
-                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-              },
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
               select: { refundCode: true },
             },
           },
@@ -3623,9 +3616,7 @@ export class WorkoutPlansService {
             total_sessions: true,
             status: true,
             refund_requests: {
-              where: {
-                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-              },
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
               select: { refundCode: true },
             },
           },
@@ -6212,15 +6203,10 @@ export class WorkoutPlansService {
     }
 
     const now = new Date();
-    const completedAt = session.completed_at;
-    const hoursSinceEnd = completedAt
-      ? (now.getTime() - completedAt.getTime()) / (1000 * 60 * 60)
-      : 0;
-    const isLocked = session.status !== session_status_enum.COMPLETED || !completedAt || hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS;
-    const remainingEditHours = Math.max(
-      0,
-      Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10,
-    );
+    // BR-112: Tính thời hạn nhận xét kể từ khi ca tập kết thúc
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
+    const isLocked = hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS;
+    const remainingEditHours = Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10);
 
     // Parse trainer_feedback nếu đã lưu (fallback sang session_notes cho dữ liệu cũ)
     let parsedFeedback: any = null;
@@ -6374,14 +6360,11 @@ export class WorkoutPlansService {
 
     const now = new Date();
 
-    if (!session.completed_at) {
-      throw new BadRequestException('Session completion time is unavailable.');
-    }
-    const hoursSinceEnd =
-      (now.getTime() - session.completed_at.getTime()) / (1000 * 60 * 60);
+    // BR-112: Kiểm tra thời hạn kể từ khi ca tập kết thúc
+    const hoursSinceEnd = (now.getTime() - session.endTime.getTime()) / (1000 * 60 * 60);
     if (hoursSinceEnd > TRAINER_FEEDBACK_MAX_HOURS) {
       throw new BadRequestException(
-        `The evaluation window for this workout session has expired (maximum ${TRAINER_FEEDBACK_MAX_HOURS} hours after session completion).`,
+        `The evaluation window for this workout session has expired (maximum ${TRAINER_FEEDBACK_MAX_HOURS} hours after the scheduled end time).`,
       );
     }
 
@@ -6505,10 +6488,7 @@ export class WorkoutPlansService {
       packageName: updatedSession.customer_packages?.packages?.name || null,
       feedback: feedbackData,
       canEdit: true,
-      remainingEditHours: Math.max(
-        0,
-        Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10,
-      ),
+      remainingEditHours: Math.max(0, Math.round((TRAINER_FEEDBACK_MAX_HOURS - hoursSinceEnd) * 10) / 10),
       isLocked: false,
     };
   }
@@ -6847,9 +6827,7 @@ export class WorkoutPlansService {
             remaining_sessions: true,
             status: true,
             refund_requests: {
-              where: {
-                status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] },
-              },
+              where: { status: { in: [RefundStatus.PENDING, RefundStatus.APPROVED] } },
               select: { refundCode: true },
             },
           },

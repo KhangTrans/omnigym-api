@@ -330,6 +330,7 @@ export class PaymentController {
     status: 400,
     description:
       'Đơn không ở trạng thái APPROVED hoặc thiếu bankRef khi PROCESS / thiếu lý do khi REJECT.',
+
   })
   @ApiResponse({
     status: 401,
