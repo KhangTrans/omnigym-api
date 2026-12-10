@@ -3221,16 +3221,16 @@ export class TrainersService {
 
     // 8. Định dạng giới tính thân thiện
     const genderMap: Record<string, string> = {
-      MALE: 'Nam',
-      FEMALE: 'Nữ',
-      OTHER: 'Khác',
+      MALE: 'Male',
+      FEMALE: 'Female',
+      OTHER: 'Other',
     };
-    const genderStr = genderMap[customer.gender] || 'Khác';
+    const genderStr = genderMap[customer.gender] || 'Other';
 
     // 8.1 Phân tích và chuẩn hóa dữ liệu khảo sát thể trạng / chấn thương (Onboarding Assessment)
     let parsedNotes: any = null;
-    let injuriesText = 'Không có chấn thương';
-    let goalText = 'Rèn luyện thể lực';
+    let injuriesText = 'No injuries';
+    let goalText = 'General Fitness';
     let assessmentPayload: any = null;
 
     if (customer.health_notes) {
@@ -3244,7 +3244,7 @@ export class TrainersService {
 
         if (medical.hasSevereInjury) {
           injuryList.push(
-            medical.injuryDetails?.trim() || 'Chấn thương nghiêm trọng',
+            medical.injuryDetails?.trim() || 'Severe injury',
           );
         } else if (
           medical.hasSpineOrJointInjuries ||
@@ -3253,22 +3253,22 @@ export class TrainersService {
           injuryList.push(
             medical.injuryDetails?.trim() ||
               medical.jointIssuesDetails?.trim() ||
-              'Chấn thương cột sống / xương khớp',
+              'Spine / joint injury',
           );
         }
 
         if (medical.hasCardiovascularIssues) {
-          injuryList.push('Có tiền sử tim mạch');
+          injuryList.push('Cardiovascular history');
         }
         if (
           medical.hasAsthmaOrRespiratory ||
           medical.hasAsthmaOrBreathingIssues
         ) {
-          injuryList.push('Có vấn đề hô hấp / hen suyễn');
+          injuryList.push('Respiratory / asthma issues');
         }
         if (medical.bloodPressure && medical.bloodPressure !== 'NORMAL') {
           injuryList.push(
-            medical.bloodPressure === 'HIGH' ? 'Huyết áp cao' : 'Huyết áp thấp',
+            medical.bloodPressure === 'HIGH' ? 'High blood pressure' : 'Low blood pressure',
           );
         }
         if (
@@ -3282,7 +3282,7 @@ export class TrainersService {
         if (injuryList.length > 0) {
           injuriesText = injuryList.join('; ');
         } else {
-          injuriesText = 'Không có chấn thương';
+          injuriesText = 'No injuries';
         }
 
         // Trích xuất mục tiêu rèn luyện
@@ -3290,27 +3290,27 @@ export class TrainersService {
         const rawGoal = goals.primaryGoal || parsedNotes.primaryGoal;
         if (rawGoal) {
           const goalMap: Record<string, string> = {
-            'Muscle Hypertrophy': 'Tăng cơ (Hypertrophy)',
-            HYPERTROPHY: 'Tăng cơ (Hypertrophy)',
-            'Fat Loss': 'Giảm mỡ',
-            FAT_LOSS: 'Giảm mỡ',
-            'Weight Loss': 'Giảm cân',
-            WEIGHT_LOSS: 'Giảm cân',
-            Endurance: 'Tăng sức bền',
-            ENDURANCE: 'Tăng sức bền',
-            'General Fitness': 'Thể lực toàn diện',
-            GENERAL_FITNESS: 'Thể lực toàn diện',
+            'Muscle Hypertrophy': 'Muscle Hypertrophy',
+            HYPERTROPHY: 'Muscle Hypertrophy',
+            'Fat Loss': 'Fat Loss',
+            FAT_LOSS: 'Fat Loss',
+            'Weight Loss': 'Weight Loss',
+            WEIGHT_LOSS: 'Weight Loss',
+            Endurance: 'Endurance',
+            ENDURANCE: 'Endurance',
+            'General Fitness': 'General Fitness',
+            GENERAL_FITNESS: 'General Fitness',
           };
           const translatedGoal = goalMap[rawGoal] || rawGoal;
           if (goals.targetWeightKg) {
-            goalText = `${translatedGoal} (Mục tiêu: ${goals.targetWeightKg} kg)`;
+            goalText = `${translatedGoal} (Target: ${goals.targetWeightKg} kg)`;
           } else {
             goalText = translatedGoal;
           }
         }
       } catch {
         // Nếu là văn bản thường do nhân viên nhập tay
-        injuriesText = customer.health_notes || 'Không có chấn thương';
+        injuriesText = customer.health_notes || 'No injuries';
       }
     }
 

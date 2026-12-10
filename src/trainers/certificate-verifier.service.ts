@@ -105,7 +105,7 @@ export class CertificateVerifierService {
       return {
         valid: false,
         flagCode: 'RESOLUTION_TOO_LOW',
-        reason: `Độ phân giải ảnh quá thấp (${width}x${height}px). Yêu cầu tối thiểu 1200x800px (hoặc 800x1200px đối với ảnh dọc) để đảm bảo độ rõ nét của chứng chỉ.`,
+        reason: `Image resolution is too low (${width}x${height}px). Minimum 1200x800px (or 800x1200px for portrait images) is required to ensure certificate clarity.`,
         metrics: { width, height },
       };
     }
@@ -202,7 +202,7 @@ export class CertificateVerifierService {
         valid: false,
         flagCode: 'OCR_TEXT_TOO_LOW',
         reason:
-          'Chứng chỉ không hợp lệ có thể chụp bị khuyết thiếu thông tin, vui lòng căn khung hình rõ và không bị cháy sáng.',
+          'Invalid certificate image: key details may be missing or unreadable. Please frame the certificate clearly and avoid glare or overexposure.',
         metrics: {
           width,
           height,
