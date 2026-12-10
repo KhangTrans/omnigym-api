@@ -19,6 +19,7 @@ describe('UC-48.11: Delete Scheduled Workout Session (WorkoutPlansService)', () 
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       workoutSession: {
         findUnique: jest.fn(),
         delete: jest.fn(),

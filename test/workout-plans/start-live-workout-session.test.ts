@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkoutPlansService } from '../../src/workout-plans/workout-plans.service';
 import { NotificationsService } from '../../src/notifications/notifications.service';
@@ -19,7 +20,7 @@ import {
 describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
   let service: WorkoutPlansService;
   let prisma: any;
-  let redisService: any;
+  let redisService: RedisService;
 
   const mockTrainerId = 'trainer-uuid-001';
   const mockTrainerBId = 'trainer-uuid-002';
@@ -38,6 +39,7 @@ describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
   const sessionEndTime = new Date(now.getTime() + 80 * 60 * 1000); // 80 mins in future
 
   const mockSession = {
+    cpkg_id: 'cpkg-uuid-001',
     sess_id: mockSessionId,
     trn_id: mockTrainerId,
     cus_id: mockCustomerId,
@@ -105,18 +107,14 @@ describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
         findFirst: jest.fn().mockResolvedValue(mockSession.customers),
       },
       workoutSession: {
-        findUnique: jest.fn().mockResolvedValue(JSON.parse(JSON.stringify(mockSession))),
+        findUnique: jest.fn().mockResolvedValue(mockSession),
         findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn(),
       },
       $transaction: jest.fn(async (cb) => cb(prisma)),
     };
 
-    redisService = {
-      get: jest.fn().mockResolvedValue(null),
-      set: jest.fn().mockResolvedValue(true),
-      del: jest.fn().mockResolvedValue(true),
-    };
+    redisService = new RedisService(new ConfigService());
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -151,50 +149,37 @@ describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
     // Verify Redis keys initialized
     const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${mockTrainerId}`;
     const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${mockSessionId}`;
-    expect(redisService.set).toHaveBeenCalledWith(
-      trainerKey,
-      expect.objectContaining({
-        sessionId: mockSessionId,
-        trainerId: mockTrainerId,
-        customerId: mockCustomerId,
-      }),
-      LIVE_SESSION_TTL_SECONDS,
-    );
-    expect(redisService.set).toHaveBeenCalledWith(
-      instanceKey,
-      expect.objectContaining({
-        sessionId: mockSessionId,
-      }),
-      LIVE_SESSION_TTL_SECONDS,
+    await expect(redisService.get(trainerKey)).resolves.toMatchObject({
+      sessionId: mockSessionId,
+      trainerId: mockTrainerId,
+      customerId: mockCustomerId,
+    });
+    await expect(redisService.get(instanceKey)).resolves.toEqual(
+      await redisService.get(trainerKey),
     );
   });
 
   // TEST CASE 2 (BR-048 Concurrency Lock - EX-01)
   it('[TC-2: BR-048 Concurrency Lock] Throws BadRequestException when trainer attempts to open a 2nd live session concurrently', async () => {
-    const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${mockTrainerId}`;
-    // Simulate trainer already has an active live session on another session ID
-    redisService.get.mockImplementation(async (key: string) => {
-      if (key === trainerKey) {
-        return {
-          sessionId: mockSessionId2, // Different session currently running
-          trainerId: mockTrainerId,
-          customerId: 'customer-other-002',
-          startedAt: new Date().toISOString(),
-          isPaused: false,
-        };
-      }
-      return null;
+    prisma.workoutSession.findUnique.mockImplementation(async ({ where }) => ({
+      ...mockSession,
+      sess_id: where.sess_id,
+    }));
+
+    const results = await Promise.allSettled([
+      service.startLiveWorkoutSession(mockSessionId, mockTrainerId),
+      service.startLiveWorkoutSession(mockSessionId2, mockTrainerId),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results).toContainEqual({
+      status: 'rejected',
+      reason: expect.any(BadRequestException),
     });
-
-    await expect(
-      service.startLiveWorkoutSession(mockSessionId, mockTrainerId),
-    ).rejects.toThrow(BadRequestException);
-
-    await expect(
-      service.startLiveWorkoutSession(mockSessionId, mockTrainerId),
-    ).rejects.toThrow(
-      'You currently have an active live session with another member. Please conclude your ongoing session before starting a new one.',
-    );
+    const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${mockTrainerId}`;
+    const active = await redisService.get<{ sessionId: string }>(trainerKey);
+    const losingId = active?.sessionId === mockSessionId ? mockSessionId2 : mockSessionId;
+    await expect(redisService.get(`${LIVE_SESSION_INSTANCE_PREFIX}${losingId}`)).resolves.toBeNull();
   });
 
   // TEST CASE 3 (Invalid Session Status - EX-02)
@@ -270,55 +255,32 @@ describe('UC-47.1: Start Live Workout Session (WorkoutPlansService)', () => {
   // ADDITIONAL TEST: Pause and Resume Timer (AF-1)
   it('[AF-1: Pause & Resume Timer] Trainer toggles pause and resume states correctly', async () => {
     const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${mockSessionId}`;
-    const startedAt = new Date(Date.now() - 300000).toISOString(); // 5 minutes ago
+    const trainerKey = `${LIVE_SESSION_TRAINER_PREFIX}${mockTrainerId}`;
+    await service.startLiveWorkoutSession(mockSessionId, mockTrainerId);
 
-    // Initially running session
-    const activeData = {
-      sessionId: mockSessionId,
-      trainerId: mockTrainerId,
-      customerId: mockCustomerId,
-      startedAt,
-      isPaused: false,
-      pausedAt: null,
-      totalPausedDuration: 0,
-    };
-    redisService.get.mockResolvedValue(activeData);
+    const toggles = await Promise.all([
+      service.pauseResumeLiveTimer(mockSessionId, mockTrainerId),
+      service.pauseResumeLiveTimer(mockSessionId, mockTrainerId),
+    ]);
 
-    // 1. Pause
-    const pausedResult = await service.pauseResumeLiveTimer(mockSessionId, mockTrainerId);
-    expect(pausedResult.isPaused).toBe(true);
-    expect(pausedResult.isRunning).toBe(false);
-
-    // 2. Resume
-    const pausedData = {
-      ...activeData,
-      isPaused: true,
-      pausedAt: new Date(Date.now() - 60000).toISOString(), // paused 1 minute ago
-    };
-    redisService.get.mockResolvedValue(pausedData);
-
-    const resumedResult = await service.pauseResumeLiveTimer(mockSessionId, mockTrainerId);
-    expect(resumedResult.isPaused).toBe(false);
-    expect(resumedResult.isRunning).toBe(true);
+    expect(toggles.map((state) => state.isPaused)).toEqual([true, false]);
+    const savedTimer = await redisService.get(trainerKey);
+    expect(savedTimer).toMatchObject({ isPaused: false, pausedAt: null });
+    await expect(redisService.get(instanceKey)).resolves.toEqual(savedTimer);
   });
 
   // ADDITIONAL TEST: Live Status Lookup (Customer & Trainer)
   it('Queries live session status from Redis correctly', async () => {
     const instanceKey = `${LIVE_SESSION_INSTANCE_PREFIX}${mockSessionId}`;
-    redisService.get.mockImplementation(async (key: string) => {
-      if (key === instanceKey) {
-        return {
-          sessionId: mockSessionId,
-          trainerId: mockTrainerId,
-          customerId: mockCustomerId,
-          startedAt: new Date(Date.now() - 60000).toISOString(),
-          isPaused: false,
-          pausedAt: null,
-          totalPausedDuration: 0,
-        };
-      }
-      return null;
-    });
+    await redisService.set(instanceKey, {
+      sessionId: mockSessionId,
+      trainerId: mockTrainerId,
+      customerId: mockCustomerId,
+      startedAt: new Date(Date.now() - 60000).toISOString(),
+      isPaused: false,
+      pausedAt: null,
+      totalPausedDuration: 0,
+    }, LIVE_SESSION_TTL_SECONDS);
 
     const status = await service.getLiveSessionStatus(mockSessionId, mockTrainerId);
     expect(status.isLive).toBe(true);

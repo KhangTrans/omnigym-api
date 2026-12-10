@@ -20,6 +20,7 @@ describe('UC-41.4: Update Lesson Plans (WorkoutPlansService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       workoutPlan: {
         findUnique: jest.fn(),
         update: jest.fn(),

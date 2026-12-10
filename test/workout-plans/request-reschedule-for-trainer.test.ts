@@ -39,6 +39,7 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
 
   const mockSession = {
     sess_id: mockSessionId,
+    cpkg_id: 'cpkg-locked',
     trn_id: mockTrainerId,
     cus_id: mockCustomerId,
     startTime: currentStartTime,
@@ -65,6 +66,8 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
 
   beforeEach(async () => {
     prisma = {
+      $transaction: jest.fn(async (cb) => cb(prisma)),
+      $queryRaw: jest.fn().mockResolvedValue([]),
       trainer: {
         findUnique: jest.fn().mockResolvedValue(mockTrainer),
         findFirst: jest.fn(),
