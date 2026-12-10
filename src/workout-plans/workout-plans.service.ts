@@ -3855,6 +3855,7 @@ export class WorkoutPlansService {
 
     const [updatedSession, updatedPackage] = await this.prisma.$transaction(
       async (tx) => {
+        await lockCustomerPackages(tx, [session.cpkg_id]);
         await this.lockSession(tx, session.sess_id);
         const current = await tx.workoutSession.findUnique({
           where: { sess_id: session.sess_id },
