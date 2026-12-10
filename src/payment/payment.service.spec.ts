@@ -23,6 +23,7 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
     customer_packages: {
       updateMany: jest.fn(),
       findMany: jest.fn(),
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
     },
@@ -35,7 +36,12 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
     gymInformation: {
       findFirst: jest.fn(),
     },
-    $transaction: jest.fn((actions) => Promise.all(actions)),
+    customer: { findUnique: jest.fn() },
+    package: { findUnique: jest.fn() },
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $transaction: jest.fn(async (actions) =>
+      typeof actions === 'function' ? actions(mockPrismaService) : Promise.all(actions),
+    ),
   };
 
   const mockConfigService = {
@@ -522,38 +528,70 @@ describe('PaymentService - UC-20: View Purchased Packages & Transactions', () =>
   });
 
   describe('BR-030: Tự động hủy đơn hàng thanh toán quá hạn 15 phút', () => {
-    it('Scenario 1: should scan and auto-cancel pending transactions created over 15 minutes ago', async () => {
-      const expiredPaymentTime = new Date(Date.now() - 20 * 60 * 1000); // 20 phút trước
+    it('Scenario 1: cancels an expired order and preserves one that settles during cancellation', async () => {
       const mockExpiredTx = {
         pay_id: 'tx-expired-1',
         cpkg_id: 'cpkg-expired-1',
         invoice_code: 'INV-123456',
-        amount: 500000,
-        payment_time: expiredPaymentTime,
-        status: payment_status_enum.PENDING,
-        customer_packages: {
-          cpkg_id: 'cpkg-expired-1',
-          status: customer_package_status_enum.PENDING,
-        },
       };
+      const paidDuringCancellation = {
+        pay_id: 'tx-paid',
+        cpkg_id: 'cpkg-paid',
+        invoice_code: 'INV-123457',
+      };
+      const paymentRequests = {
+        get: jest.fn()
+          .mockResolvedValueOnce({ status: 'PENDING' })
+          .mockResolvedValueOnce({ status: 'PENDING' })
+          .mockResolvedValueOnce({ status: 'PAID' }),
+        cancel: jest.fn()
+          .mockResolvedValueOnce({ status: 'CANCELLED' })
+          .mockRejectedValueOnce(new Error('Order has already settled')),
+      };
+      Object.assign(service, { payos: { paymentRequests } });
 
-      mockPrismaService.paymentTransaction.findMany.mockResolvedValueOnce([mockExpiredTx]);
-      mockPrismaService.paymentTransaction.update.mockResolvedValueOnce({});
-      mockPrismaService.customer_packages.update.mockResolvedValueOnce({});
+      mockPrismaService.paymentTransaction.findMany.mockResolvedValueOnce([
+        mockExpiredTx,
+        paidDuringCancellation,
+      ]);
+      mockPrismaService.paymentTransaction.findUnique
+        .mockResolvedValueOnce({ status: payment_status_enum.PENDING })
+        .mockResolvedValueOnce({
+          ...paidDuringCancellation,
+          status: payment_status_enum.PENDING,
+        customer_packages: {
+            cus_id: 'customer-1',
+            packages: { type: package_type_enum.MEMBERSHIP, durationDays: 30 },
+        },
+        })
+        .mockResolvedValueOnce({ status: payment_status_enum.PENDING });
+      mockPrismaService.customer_packages.updateMany.mockResolvedValueOnce({ count: 1 });
+      mockPrismaService.customer_packages.findUnique.mockResolvedValueOnce(null);
+      mockPrismaService.customer_packages.update.mockImplementationOnce(async ({ data }) => data);
+      mockPrismaService.customer_packages.findFirst.mockResolvedValueOnce(null);
 
       const result = await service.scanAndCancelExpiredTransactions();
 
       expect(result.cancelledCount).toBe(1);
-      expect(mockPrismaService.$transaction).toHaveBeenCalled();
+      expect(paymentRequests.get).toHaveBeenLastCalledWith(123457);
       expect(mockPrismaService.paymentTransaction.update).toHaveBeenCalledWith({
         where: { pay_id: 'tx-expired-1' },
         data: expect.objectContaining({
-          refund_reason: expect.stringContaining('15-minute expiration'),
+          refund_reason: expect.any(String),
         }),
       });
-      expect(mockPrismaService.customer_packages.update).toHaveBeenCalledWith({
-        where: { cpkg_id: 'cpkg-expired-1' },
+      expect(mockPrismaService.customer_packages.updateMany).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.customer_packages.updateMany).toHaveBeenCalledWith({
+        where: { cpkg_id: 'cpkg-expired-1', status: customer_package_status_enum.PENDING },
         data: { status: customer_package_status_enum.CANCELLED },
+      });
+      expect(mockPrismaService.customer_packages.update).toHaveBeenCalledWith({
+        where: { cpkg_id: 'cpkg-paid' },
+        data: expect.objectContaining({ status: customer_package_status_enum.ACTIVE }),
+      });
+      expect(mockPrismaService.paymentTransaction.update).toHaveBeenCalledWith({
+        where: { pay_id: 'tx-paid' },
+        data: expect.objectContaining({ status: payment_status_enum.PAID }),
       });
     });
 

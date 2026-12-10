@@ -21,18 +21,16 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
 
   beforeEach(async () => {
     prisma = {
+      customer: {
+        findUnique: jest.fn().mockResolvedValue({
+          health_notes: JSON.stringify({ medicalHistory: {}, fitnessGoals: {} }),
+        }),
+      },
       $queryRaw: jest.fn().mockResolvedValue([]),
       refundRequest: { findFirst: jest.fn().mockResolvedValue(null) },
       workoutPlan: {
         findUnique: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([{
-          cpkg_id: 'cpkg-001',
-          cus_id: 'customer-uuid-001',
-          trn_id: 'trainer-uuid-001',
-          remaining_sessions: 10,
-          end_date: new Date('2026-12-31'),
-          status: 'ACTIVE',
-        }]),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn(),
@@ -44,7 +42,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
           cus_id: 'customer-uuid-001',
           trn_id: 'trainer-uuid-001',
           remaining_sessions: 10,
-          end_date: new Date('2026-12-31'),
+          end_date: new Date(Date.now() + 90 * 86_400_000),
           status: 'ACTIVE',
         }]),
         update: jest.fn(),
@@ -55,24 +53,10 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
         deleteMany: jest.fn(),
         createMany: jest.fn(),
         create: jest.fn(),
-        findMany: jest.fn().mockResolvedValue([{
-          cpkg_id: 'cpkg-001',
-          cus_id: 'customer-uuid-001',
-          trn_id: 'trainer-uuid-001',
-          remaining_sessions: 10,
-          end_date: new Date('2026-12-31'),
-          status: 'ACTIVE',
-        }]),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       trainerDayOff: {
-        findMany: jest.fn().mockResolvedValue([{
-          cpkg_id: 'cpkg-001',
-          cus_id: 'customer-uuid-001',
-          trn_id: 'trainer-uuid-001',
-          remaining_sessions: 10,
-          end_date: new Date('2026-12-31'),
-          status: 'ACTIVE',
-        }]),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       customerAvailability: {
         findMany: jest.fn().mockResolvedValue([
@@ -121,7 +105,7 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
       remaining_sessions: 10,
       status: customer_package_status_enum.ACTIVE,
       packages: { id: "pkg-1", type: package_type_enum.PT, totalSessions: 20 },
-      end_date: new Date("2026-12-31"),
+      end_date: new Date(Date.now() + 90 * 86_400_000),
       customers: { id: mockCustomerId, fullName: 'Nguyen Van Customer', customerCode: 'CUS-001' },
     });
 

@@ -20,6 +20,7 @@ describe('UC-48.10: Update Scheduled Workout Session (WorkoutPlansService)', () 
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       workoutSession: {
         findUnique: jest.fn(),
         update: jest.fn(),

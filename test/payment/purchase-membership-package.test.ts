@@ -21,6 +21,7 @@ describe('UC-18: Purchase Membership Package (PaymentService)', () => {
 
   beforeEach(async () => {
     prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       customer: {
         findUnique: jest.fn(),
       },
@@ -34,14 +35,10 @@ describe('UC-18: Purchase Membership Package (PaymentService)', () => {
         update: jest.fn(),
       },
       paymentTransaction: {
-        create: jest.fn().mockResolvedValue({ pay_id: 'pay-001' }),
+        create: jest.fn().mockResolvedValue({ pay_id: 'pay-001', payment_time: new Date() }),
         update: jest.fn(),
       },
-      $transaction: jest.fn(async (cb) => {
-        const cPkg = { cpkg_id: 'cpkg-new-001' };
-        const txRecord = { pay_id: 'pay-001' };
-        return [cPkg, txRecord];
-      }),
+      $transaction: jest.fn(async (cb) => cb(prisma)),
     };
 
     const mockConfigService = {
