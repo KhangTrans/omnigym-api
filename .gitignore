@@ -34,3 +34,4 @@ Thumbs.db
 /coverage
 coverage/
 *.lcov
+google-vision-key.json
