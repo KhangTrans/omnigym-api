@@ -148,17 +148,20 @@ describe('UC-40.3: Verify Completed Session (WorkoutPlansService)', () => {
     });
   });
 
-  it('[VERIFY_SESSION_TRN_UTC02] should throw BadRequestException when Trainer has not recorded post-session feedback', async () => {
+  it('[VERIFY_SESSION_TRN_UTC02] should throw BadRequestException when PT package is reserved for refund review (BR-99)', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue({
       ...mockSession,
-      trainer_feedback: null,
+      customer_packages: {
+        ...mockSession.customer_packages,
+        refund_requests: [{ refundCode: 'REF-2026-0001' }],
+      },
     });
 
     await expect(
       service.initiateSessionCompletion(mockSessionId, mockTrainerId),
     ).rejects.toThrow(
       new BadRequestException(
-        'Trainer must complete post-session evaluation and feedback before initiating session completion verification.',
+        'This PT package is reserved for refund review and cannot be used for a new session.',
       ),
     );
   });

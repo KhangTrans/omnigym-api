@@ -237,18 +237,19 @@ describe('UC-32: Verify & Finish Session (WorkoutPlansService)', () => {
     );
   });
 
-  it('[WORKOUT_SESSION_UC32_UTCID04] should throw BadRequestException when Trainer has not recorded post-session feedback', async () => {
+  it('[WORKOUT_SESSION_UC32_UTCID04] should throw BadRequestException when Trainer has not initiated session verification code', async () => {
     const sessionWithoutFeedback = {
       ...mockSession,
       trainer_feedback: null,
     };
     prisma.workoutSession.findUnique.mockResolvedValue(sessionWithoutFeedback);
+    redisService.get.mockResolvedValue(null);
 
     await expect(
       service.verifySessionCompletion(mockSessionId, mockCustomerId, { otp: validOtp }),
     ).rejects.toThrow(
       new BadRequestException(
-        'Trainer has not yet recorded post-session evaluation for this workout session.',
+        'Session verification code has expired or was not initiated by your trainer. Please ask your trainer to generate a new verification code.',
       ),
     );
   });

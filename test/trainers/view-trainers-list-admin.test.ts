@@ -13,11 +13,7 @@ import {
   session_status_enum,
   customer_package_status_enum,
 } from '@prisma/client';
-import {
-  AdminTrainerQueryDto,
-  AdminTrainerSortBy,
-  AdminTrainerSortOrder,
-} from '../../src/trainers/dto/admin-trainer-query.dto';
+import { AdminTrainerQueryDto } from '../../src/trainers/dto/admin-trainer-query.dto';
 
 describe('UC-55.3: View Trainers List (Manager, Admin)', () => {
   let service: TrainersService;
@@ -141,13 +137,11 @@ describe('UC-55.3: View Trainers List (Manager, Admin)', () => {
 
   // UTCID03: Normal Flow - Filter by account status, approval status, and trainer tier (BR-056, BR-081)
   it('[TRAINER_UC55.3_UTCID03] should build filter conditions for account status, approval status, and trainer tier', async () => {
-    const query: any = {
+    const query: AdminTrainerQueryDto = {
       page: 1,
       limit: 10,
-      status: 'ACTIVE',
       approvalStatus: 'APPROVED',
       trainerTier: 'SENIOR',
-      specialization: 'Fitness',
     };
 
     await service.getAdminTrainersList(query);
@@ -155,10 +149,8 @@ describe('UC-55.3: View Trainers List (Manager, Admin)', () => {
     expect(prisma.trainer.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          accounts: { status: 'ACTIVE' },
           approval_status: 'APPROVED',
           trainerTier: 'SENIOR',
-          specialization: { contains: 'Fitness', mode: 'insensitive' },
         }),
       }),
     );
@@ -185,13 +177,11 @@ describe('UC-55.3: View Trainers List (Manager, Admin)', () => {
     );
   });
 
-  // UTCID05: Boundary Flow - Sort by computed KPIs (COMPLETED_SESSIONS & ACTIVE_CLIENTS)
-  it('[TRAINER_UC55.3_UTCID05] should sort trainer results in memory by computed completedSessions and activeClients', async () => {
-    const query: any = {
+  // UTCID05: Boundary Flow - Computed KPIs (completedSessions & activeClients) included per trainer
+  it('[TRAINER_UC55.3_UTCID05] should return computed completedSessions and activeClients KPIs for trainers', async () => {
+    const query: AdminTrainerQueryDto = {
       page: 1,
       limit: 10,
-      sortBy: AdminTrainerSortBy.COMPLETED_SESSIONS,
-      sortOrder: AdminTrainerSortOrder.DESC,
     };
 
     const result = await service.getAdminTrainersList(query);

@@ -24,7 +24,15 @@ describe('UC-48.3: Suggested Plan by AI (TrainerAiPlanService)', () => {
     fullName: 'Le Hoang Nam',
     gender: 'MALE',
     dob: new Date('1998-05-15'),
-    health_notes: 'Có tiền sử đau khớp gối khi vận động mạnh',
+    health_notes: JSON.stringify({
+      medicalHistory: {
+        hasSpineOrJointInjuries: true,
+        injuryDetails: 'Có tiền sử đau khớp gối khi vận động mạnh',
+      },
+      fitnessGoals: {
+        primaryGoal: 'Fat Loss',
+      },
+    }),
     bodyMetrics: [
       {
         id: 'bm-1',
@@ -258,9 +266,27 @@ describe('UC-48.3: Suggested Plan by AI (TrainerAiPlanService)', () => {
     const customerWithPackageAndAvailability = {
       ...mockCustomerData,
       customerAvailabilities: [
-        { cavail_id: 'cav-1', dayOfWeek: 2, is_active: true },
-        { cavail_id: 'cav-2', dayOfWeek: 4, is_active: true },
-        { cavail_id: 'cav-3', dayOfWeek: 6, is_active: true },
+        {
+          cavail_id: 'cav-1',
+          dayOfWeek: 2,
+          startTime: new Date('1970-01-01T07:00:00.000Z'),
+          endTime: new Date('1970-01-01T08:30:00.000Z'),
+          is_active: true,
+        },
+        {
+          cavail_id: 'cav-2',
+          dayOfWeek: 4,
+          startTime: new Date('1970-01-01T07:00:00.000Z'),
+          endTime: new Date('1970-01-01T08:30:00.000Z'),
+          is_active: true,
+        },
+        {
+          cavail_id: 'cav-3',
+          dayOfWeek: 6,
+          startTime: new Date('1970-01-01T07:00:00.000Z'),
+          endTime: new Date('1970-01-01T08:30:00.000Z'),
+          is_active: true,
+        },
       ],
       customer_packages: [
         {

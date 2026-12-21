@@ -297,13 +297,23 @@ describe('TrainerRecommendationService - UC-Recommendation', () => {
     });
 
     it('should exclude trainer if available matching slots are less than 3 (Feasibility)', async () => {
-      // Trainer is off on days 2, 4, 6 -> only day 7 (1 slot) overlaps with member
+      // Trainer is already booked on Mon (day 2), Wed (day 4), Fri (day 6) at 17:00-18:30 (UTC+7 = 10:00-11:30Z)
+      // leaving only day 7 (1 slot < 3) overlapping with member availability
       const busyTrainer = {
         ...mockTrainerA,
-        dayOffs: [
-          { dayOfWeek: 2, status: 'APPROVED' },
-          { dayOfWeek: 4, status: 'APPROVED' },
-          { dayOfWeek: 6, status: 'APPROVED' },
+        workout_sessions: [
+          {
+            startTime: new Date('2026-10-19T10:00:00.000Z'), // Mon 17:00 UTC+7
+            endTime: new Date('2026-10-19T11:30:00.000Z'),
+          },
+          {
+            startTime: new Date('2026-10-21T10:00:00.000Z'), // Wed 17:00 UTC+7
+            endTime: new Date('2026-10-21T11:30:00.000Z'),
+          },
+          {
+            startTime: new Date('2026-10-23T10:00:00.000Z'), // Fri 17:00 UTC+7
+            endTime: new Date('2026-10-23T11:30:00.000Z'),
+          },
         ],
       };
 

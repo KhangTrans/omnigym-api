@@ -39,13 +39,16 @@ describe('UC-40.2: View Booking Calendar Trainer (TrainersService)', () => {
       trainerDayOff: {
         findMany: jest.fn().mockResolvedValue([]),
       },
+      customerAvailability: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       customer_packages: {
         findMany: jest.fn().mockResolvedValue([
-          { id: 'cpkg-1', cus_id: 'cus-1', status: 'ACTIVE' },
-          { id: 'cpkg-2', cus_id: 'cus-2', status: 'ACTIVE' },
-          { id: 'cpkg-3', cus_id: 'cus-3', status: 'ACTIVE' },
-          { id: 'cpkg-4', cus_id: 'cus-4', status: 'ACTIVE' },
-          { id: 'cpkg-5', cus_id: 'cus-5', status: 'ACTIVE' },
+          { id: 'cpkg-1', cus_id: 'cus-1', status: 'ACTIVE', _count: { workout_sessions: 0 } },
+          { id: 'cpkg-2', cus_id: 'cus-2', status: 'ACTIVE', _count: { workout_sessions: 0 } },
+          { id: 'cpkg-3', cus_id: 'cus-3', status: 'ACTIVE', _count: { workout_sessions: 0 } },
+          { id: 'cpkg-4', cus_id: 'cus-4', status: 'ACTIVE', _count: { workout_sessions: 0 } },
+          { id: 'cpkg-5', cus_id: 'cus-5', status: 'ACTIVE', _count: { workout_sessions: 0 } },
         ]),
         count: jest.fn().mockResolvedValue(5),
       },
@@ -104,7 +107,7 @@ describe('UC-40.2: View Booking Calendar Trainer (TrainersService)', () => {
       trainerTier: 'MASTER',
     });
     // Master maxClients = 18, return 18 unique active packages to trigger saturation
-    const eighteenPackages = Array.from({ length: 18 }, (_, i) => ({ id: `cpkg-${i}`, cus_id: `cus-${i}`, status: 'ACTIVE' }));
+    const eighteenPackages = Array.from({ length: 18 }, (_, i) => ({ id: `cpkg-${i}`, cus_id: `cus-${i}`, status: 'ACTIVE', _count: { workout_sessions: 0 } }));
     prisma.customer_packages.findMany.mockResolvedValue(eighteenPackages);
 
     const result = await service.getTrainerPublicSchedule('trn-uuid-1');

@@ -18,7 +18,16 @@ describe('UC-48.5 and UC-39: Nutrition plans', () => {
   beforeEach(() => {
     prisma = {
       trainer: { findUnique: jest.fn().mockResolvedValue({ id: trainerId, fullName: 'Trainer' }) },
-      customer: { findUnique: jest.fn().mockResolvedValue({ id: customerId, fullName: 'Member' }) },
+      customer: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: customerId,
+          fullName: 'Member',
+          health_notes: JSON.stringify({
+            medicalHistory: { hasCardiovascularIssues: false },
+            fitnessGoals: { primaryGoal: 'Fat Loss' },
+          }),
+        }),
+      },
       nutritionPlan: {
         findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue(null),
@@ -81,17 +90,17 @@ describe('UC-48.5 and UC-39: Nutrition plans', () => {
     describe('create DTO boundaries through ValidationPipe', () => {
       const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
       const validate = (value: object) => pipe.transform(value, { type: 'body', metatype: CreateNutritionPlanDto });
-      it.each([800, 6000])('accepts daily calories at %i', async (dailyCalories) => {
+      it.each([1500, 5000])('accepts daily calories at %i', async (dailyCalories) => {
         await expect(validate({ ...dto, dailyCalories })).resolves.toBeDefined();
       });
-      it.each([799, 6001, 800.5])('rejects invalid daily calories %s', async (dailyCalories) => {
+      it.each([1499, 5001, 1500.5])('rejects invalid daily calories %s', async (dailyCalories) => {
         await expect(validate({ ...dto, dailyCalories })).rejects.toThrow(BadRequestException);
       });
-      it.each([1, 8])('accepts water boundary %s', async (waterLiters) => {
-        await expect(validate({ ...dto, waterLiters })).resolves.toBeDefined();
+      it.each([plan_status_enum.ACTIVE, plan_status_enum.DRAFT])('accepts valid status %s', async (status) => {
+        await expect(validate({ ...dto, status })).resolves.toBeDefined();
       });
-      it.each([0.99, 8.01])('rejects water outside bounds %s', async (waterLiters) => {
-        await expect(validate({ ...dto, waterLiters })).rejects.toThrow(BadRequestException);
+      it.each(['INVALID_STATUS', ''])('rejects invalid status %s', async (status) => {
+        await expect(validate({ ...dto, status })).rejects.toThrow(BadRequestException);
       });
       it('rejects negative meal calories and unknown fields', async () => {
         await expect(validate({ ...dto, meals: [{ name: 'Lunch', items: 'Rice', calories: -1 }] })).rejects.toThrow(BadRequestException);
