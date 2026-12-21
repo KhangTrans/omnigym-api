@@ -7,3 +7,7 @@ Password123@
 
 pajakil376@daastore.com
 Password123@
+
+### Testing
+
+npx jest suggested-plan-by-ai --verbose
