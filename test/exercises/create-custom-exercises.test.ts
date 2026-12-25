@@ -83,13 +83,13 @@ describe('UC-45.3: Create Custom Exercises (ExercisesService)', () => {
     expect(result.isCustom).toBe(true);
   });
 
-  it('[EXERCISE_UC45.3_UTCID02] should apply default level "Mới bắt đầu" when level is omitted', async () => {
+  it('[EXERCISE_UC45.3_UTCID02] should apply default level "Beginner" when level is omitted', async () => {
     prisma.exercise.findFirst.mockResolvedValue(null);
     prisma.exercise.create.mockResolvedValue({
       id: 'ex-custom-002',
       name: 'Bodyweight Glute Bridge',
       muscle_group: 'Glutes',
-      level: 'Mới bắt đầu',
+      level: 'Beginner',
       isCustom: true,
       acc_id: mockTrainerAccountId,
     });
@@ -104,11 +104,11 @@ describe('UC-45.3: Create Custom Exercises (ExercisesService)', () => {
 
     expect(prisma.exercise.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        level: 'Mới bắt đầu',
+        level: 'Beginner',
         isCustom: true,
       }),
     });
-    expect(result.level).toBe('Mới bắt đầu');
+    expect(result.level).toBe('Beginner');
   });
 
   it('[EXERCISE_UC45.3_UTCID03] should throw ConflictException when custom exercise name duplicates existing in trainer catalog', async () => {

@@ -103,11 +103,20 @@ describe('UC-14.2: Set Member Availability (CustomerAvailabilitiesService)', () 
     );
   });
 
-  it('[AVAILABILITY_UC14.2_UTCID03] should throw BadRequestException when customer has not completed initial assessment (BR-017)', async () => {
+  it('[AVAILABILITY_UC14.2_UTCID03] should throw BadRequestException when customer has active PT package and existing availability slots (BR-92)', async () => {
     prisma.customer.findUnique.mockResolvedValue({
-      id: 'cus-uuid-no-survey',
-      fullName: 'Tran Van NoSurvey',
+      id: 'cus-uuid-locked',
+      fullName: 'Tran Van Locked',
       health_notes: null,
+    });
+    prisma.customerAvailability.count.mockResolvedValueOnce(2);
+    prisma.customer_packages.findFirst.mockResolvedValueOnce({
+      cpkg_id: 'cpkg-active-1',
+      remaining_sessions: 10,
+      total_sessions: 12,
+      end_date: new Date('2026-12-31'),
+      packages: { name: 'PT 12 Sessions' },
+      trainers: { fullName: 'Coach Nam' },
     });
 
     const dto: SetAvailabilityDto = {
@@ -121,7 +130,7 @@ describe('UC-14.2: Set Member Availability (CustomerAvailabilitiesService)', () 
     };
 
     await expect(
-      service.setMyAvailability('cus-uuid-no-survey', dto),
+      service.setMyAvailability('cus-uuid-locked', dto),
     ).rejects.toThrow(BadRequestException);
   });
 

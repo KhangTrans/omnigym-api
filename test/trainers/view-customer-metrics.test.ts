@@ -182,7 +182,7 @@ describe('UC-48.2: View Customer Metrics (TrainersService)', () => {
     // 1. Profile information
     expect(result.profile.id).toBe(mockCustomerId);
     expect(result.profile.fullName).toBe('Nguyen Thu Ha');
-    expect(result.profile.gender).toBe('Nữ');
+    expect(result.profile.gender).toBe('Female');
     expect(result.profile.phone).toBe('0912 345 678');
     expect(result.profile.injuries).toBe('Tiền sử đau thắt lưng nhẹ');
     expect(result.profile.package).toBe('Gói PT Giảm Mỡ 1:1 - 24 Buổi');
@@ -266,9 +266,9 @@ describe('UC-48.2: View Customer Metrics (TrainersService)', () => {
 
     const result = await service.getCustomerMetrics(mockTrainerId, mockCustomerId);
 
-    expect(result.profile.injuries).toContain('Có tiền sử tim mạch');
-    expect(result.profile.injuries).toContain('Huyết áp cao');
-    expect(result.profile.goal).toBe('Giảm mỡ (Mục tiêu: 55 kg)');
+    expect(result.profile.injuries).toContain('Cardiovascular history');
+    expect(result.profile.injuries).toContain('High blood pressure');
+    expect(result.profile.goal).toBe('Fat Loss (Target: 55 kg)');
     expect(result.metrics.weight).toBe(64); // Fallback to assessment weight
     expect(result.metrics.height).toBe(162);
     expect(result.metrics.bodyFat).toBeNull();

@@ -3,7 +3,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { CheckInService } from './check-in.service';
 import { PrismaService } from '../prisma/prisma.service';
 
-describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
+describe('CheckInService (UC-21 & UC-23: Dynamic HMAC QR, Anti-Replay & Identity Verification)', () => {
   let service: CheckInService;
 
   const mockCustomer = {
@@ -40,6 +40,13 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       create: jest.fn(),
       count: jest.fn(),
     },
+    checkInChallenge: {
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
   };
 
   beforeEach(async () => {
@@ -55,8 +62,8 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
     service = module.get<CheckInService>(CheckInService);
   });
 
-  describe('UC-21 & BR-031: generateDynamicQr (Mã cố định theo gói thành viên)', () => {
-    it('phải sinh mã QR cố định chứa mã định danh hội viên và cờ isStatic = true', async () => {
+  describe('UC-21 & BR-031: generateDynamicQr (Mã QR tĩnh + 2FA App Challenge)', () => {
+    it('phải sinh mã QR tĩnh chứa customerCode, isStatic = true và ttlSeconds = 60', async () => {
       mockPrismaService.customer.findUnique.mockResolvedValue(mockCustomer);
       mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
 
@@ -65,6 +72,7 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       expect(result).toBeDefined();
       expect(result.qrPayload).toBe('CUS-2026-001');
       expect(result.isStatic).toBe(true);
+      expect(result.ttlSeconds).toBe(60);
       expect(result.qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
       expect(result.customer.customerCode).toBe('CUS-2026-001');
       expect(result.customer.fullName).toBe('Trần Duy Khang');
@@ -110,11 +118,135 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
     });
   });
 
-  describe('UC-23, BR-031 & 1-check-in-per-day rule: verifyCheckIn', () => {
-    it('phải xác thực thành công khi quét mã thẻ hội viên cố định', async () => {
+  describe('UC-23: Static QR + 2FA App Confirmation (inspect, respond, verify, reject)', () => {
+    it('inspectCheckIn phải tạo CheckInChallenge PENDING và trả về ảnh đối chiếu mà không ghi CheckInLog', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
       mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
+      mockPrismaService.checkInChallenge.updateMany.mockResolvedValue({ count: 0 });
+      mockPrismaService.checkInChallenge.create.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'PENDING',
+        expiresAt: new Date(Date.now() + 60000),
+      });
 
+      const preview = await service.inspectCheckIn({
+        qrPayload: mockCustomer.customerCode,
+      });
+
+      expect(preview.readyToConfirm).toBe(true);
+      expect(preview.challengeId).toBe('chal-001');
+      expect(preview.requiresAppConfirmation).toBe(true);
+      expect(preview.requiresPhotoVerification).toBe(true);
+      expect(preview.customer.avatarUrl).toBe('https://example.com/avatar.jpg');
+      expect(mockPrismaService.checkInLog.create).not.toHaveBeenCalled();
+    });
+
+    it('respondToChallenge phải từ chối nếu người bấm không phải chủ tài khoản', async () => {
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'PENDING',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+
+      await expect(
+        service.respondToChallenge('chal-001', 'other-user-id', {
+          action: 'APPROVE',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('respondToChallenge phải cập nhật APPROVED khi chủ tài khoản đồng ý', async () => {
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'PENDING',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+      mockPrismaService.checkInChallenge.update.mockResolvedValue({
+        id: 'chal-001',
+        status: 'APPROVED',
+        respondedAt: new Date(),
+      });
+
+      const res = await service.respondToChallenge('chal-001', mockCustomer.id, {
+        action: 'APPROVE',
+      });
+
+      expect(res.status).toBe('APPROVED');
+    });
+
+    it('verifyCheckIn phải từ chối nếu thiếu challengeId khi không có manualOverride', async () => {
+      await expect(
+        service.verifyCheckIn({ qrPayload: mockCustomer.customerCode }),
+      ).rejects.toThrow(/App 2-step confirmation \(challengeId\) is required/);
+    });
+
+    it('verifyCheckIn phải từ chối nếu challenge đang PENDING (chủ tài khoản chưa bấm Đồng ý)', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'PENDING',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+
+      await expect(
+        service.verifyCheckIn({
+          qrPayload: mockCustomer.customerCode,
+          challengeId: 'chal-001',
+        }),
+      ).rejects.toThrow(/Waiting for member to confirm/);
+    });
+
+    it('verifyCheckIn phải từ chối nếu chủ tài khoản bấm REJECT trên app (chống dùng ảnh QR của người khác)', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'REJECTED',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+
+      await expect(
+        service.verifyCheckIn({
+          qrPayload: mockCustomer.customerCode,
+          challengeId: 'chal-001',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('verifyCheckIn phải từ chối replay nếu challenge đã CONSUMED', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'CONSUMED',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+
+      await expect(
+        service.verifyCheckIn({
+          qrPayload: mockCustomer.customerCode,
+          challengeId: 'chal-001',
+        }),
+      ).rejects.toThrow(/already been used/);
+    });
+
+    it('verifyCheckIn phải thành công khi challenge APPROVED, chuyển sang CONSUMED và ghi CheckInLog', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-001',
+        customerId: mockCustomer.id,
+        status: 'APPROVED',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+      mockPrismaService.checkInChallenge.update.mockResolvedValue({
+        id: 'chal-001',
+        status: 'CONSUMED',
+      });
+      mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
       mockPrismaService.checkInLog.create.mockResolvedValue({
         chk_id: 'new-chk-123',
         customerId: mockCustomer.id,
@@ -125,12 +257,52 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
 
       const verifyRes = await service.verifyCheckIn({
         qrPayload: mockCustomer.customerCode,
+        challengeId: 'chal-001',
       });
 
       expect(verifyRes.success).toBe(true);
       expect(verifyRes.checkInId).toBe('new-chk-123');
-      expect(verifyRes.customer.customerCode).toBe('CUS-2026-001');
-      expect(mockPrismaService.checkInLog.create).toHaveBeenCalledTimes(1);
+      expect(mockPrismaService.checkInChallenge.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'chal-001' },
+          data: { status: 'CONSUMED' },
+        }),
+      );
+      expect(mockPrismaService.checkInLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            method: 'QR',
+            status: 'SUCCESS',
+            qrNonce: 'chal-001',
+          }),
+        }),
+      );
+    });
+
+    it('rejectCheckIn phải ghi nhận trạng thái REJECTED và đóng challenge', async () => {
+      mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInChallenge.updateMany.mockResolvedValue({ count: 1 });
+      mockPrismaService.checkInLog.create.mockResolvedValue({
+        chk_id: 'rej-chk-1',
+        status: 'REJECTED',
+        notes: 'Người quét không khớp ảnh thẻ',
+      });
+
+      const res = await service.rejectCheckIn({
+        challengeId: 'chal-001',
+        customerId: mockCustomer.id,
+        reason: 'Người quét không khớp ảnh thẻ',
+      });
+
+      expect(res.rejected).toBe(true);
+      expect(mockPrismaService.checkInLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'REJECTED',
+            qrNonce: 'chal-001',
+          }),
+        }),
+      );
     });
 
     it('phải từ chối nếu hội viên chưa mua gói tập hoặc gói hết hạn', async () => {
@@ -140,14 +312,26 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       });
 
       await expect(
-        service.verifyCheckIn({ qrPayload: mockCustomer.customerCode }),
+        service.verifyCheckIn({
+          qrPayload: mockCustomer.customerCode,
+          challengeId: 'chal-001',
+        }),
       ).rejects.toThrow();
     });
 
     it('phải từ chối quét lần 2 nếu hội viên đã điểm danh trong ngày hôm nay', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
+      mockPrismaService.checkInChallenge.findUnique.mockResolvedValue({
+        id: 'chal-002',
+        customerId: mockCustomer.id,
+        status: 'APPROVED',
+        expiresAt: new Date(Date.now() + 60000),
+      });
+      mockPrismaService.checkInChallenge.update.mockResolvedValue({
+        id: 'chal-002',
+        status: 'CONSUMED',
+      });
 
-      // Giả định khách hàng vừa check-in 1 tiếng trước trong ngày hôm nay
       const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
       mockPrismaService.checkInLog.findFirst.mockResolvedValue({
         chk_id: 'chk-prev',
@@ -157,30 +341,39 @@ describe('CheckInService (UC-21: BR-031 Static QR & BR-033 Cooldown)', () => {
       });
 
       await expect(
-        service.verifyCheckIn({ qrPayload: mockCustomer.customerCode }),
+        service.verifyCheckIn({
+          qrPayload: mockCustomer.customerCode,
+          challengeId: 'chal-002',
+        }),
       ).rejects.toThrow(/already checked in today/);
     });
 
-    it('cho phép check-in nếu lần check-in trước diễn ra vào ngày hôm qua', async () => {
+    it('cho phép tra cứu thủ công với manualOverride = true và ghi method = MANUAL', async () => {
       mockPrismaService.customer.findFirst.mockResolvedValue(mockCustomer);
-
-      // Giả định check-in hôm qua (findFirst với gte: startOfDay trả về null)
       mockPrismaService.checkInLog.findFirst.mockResolvedValue(null);
 
       mockPrismaService.checkInLog.create.mockResolvedValue({
         chk_id: 'new-chk-456',
         customerId: mockCustomer.id,
-        method: 'QR',
+        method: 'MANUAL',
         status: 'SUCCESS',
         checkInTime: new Date(),
       });
 
       const verifyRes = await service.verifyCheckIn({
         qrPayload: mockCustomer.customerCode,
+        manualOverride: true,
       });
 
       expect(verifyRes.success).toBe(true);
-      expect(mockPrismaService.checkInLog.create).toHaveBeenCalled();
+      expect(mockPrismaService.checkInLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            method: 'MANUAL',
+            qrNonce: null,
+          }),
+        }),
+      );
     });
   });
 

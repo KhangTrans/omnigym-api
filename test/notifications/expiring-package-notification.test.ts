@@ -80,7 +80,7 @@ describe('UC-36: Notification for Expiring Package (NotificationsService)', () =
     expect(prisma.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          title: expect.stringContaining('14 ngày'),
+          title: expect.stringContaining('14 days'),
         }),
       }),
     );
@@ -95,7 +95,7 @@ describe('UC-36: Notification for Expiring Package (NotificationsService)', () =
     expect(prisma.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          title: expect.stringContaining('1 tuần'),
+          title: expect.stringContaining('1 week'),
         }),
       }),
     );
@@ -110,7 +110,7 @@ describe('UC-36: Notification for Expiring Package (NotificationsService)', () =
     expect(prisma.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          title: expect.stringContaining('3 ngày'),
+          title: expect.stringContaining('3 days'),
         }),
       }),
     );
@@ -125,7 +125,7 @@ describe('UC-36: Notification for Expiring Package (NotificationsService)', () =
     expect(prisma.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          title: expect.stringContaining('24 giờ'),
+          title: expect.stringContaining('24 hours'),
         }),
       }),
     );
@@ -140,7 +140,7 @@ describe('UC-36: Notification for Expiring Package (NotificationsService)', () =
     expect(prisma.notification.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          title: expect.stringContaining('sắp hết số buổi'),
+          title: expect.stringContaining('running low on sessions'),
         }),
       }),
     );

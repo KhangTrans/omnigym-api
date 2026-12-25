@@ -71,9 +71,9 @@ describe('UC-04: View Package Detail (Public - Guest & Customer)', () => {
     expect(result).toBeDefined();
     expect(result?.id).toBe('pkg-mem-1');
     expect(result?.name).toBe('Gói Thẻ Hội Viên VIP 1 Năm');
-    expect(result?.durationDisplay).toBe('12 tháng (1 năm)');
+    expect(result?.durationDisplay).toBe('12 months (1 year)');
     expect(result?.termsAndPolicies).toHaveLength(4);
-    expect(result!.termsAndPolicies![0].title).toBe('Chính sách kích hoạt gói thẻ');
+    expect(result!.termsAndPolicies![0].title).toBe('Membership Activation Policy');
   });
 
   // UTCID02: Normal Flow - Retrieve PT package detail with PT specific policies
@@ -86,7 +86,7 @@ describe('UC-04: View Package Detail (Public - Guest & Customer)', () => {
     expect(result?.trainerTier).toBe('MASTER');
     expect(result?.totalSessions).toBe(36);
     expect(result?.termsAndPolicies).toHaveLength(5);
-    expect(result!.termsAndPolicies![0].title).toBe('Chính sách kích hoạt và thời hạn hợp đồng PT');
+    expect(result!.termsAndPolicies![0].title).toBe('PT Contract Activation & Validity Policy');
   });
 
   // UTCID03: Boundary Flow - Short-term vs long-term membership reservation policy boundary
@@ -99,7 +99,7 @@ describe('UC-04: View Package Detail (Public - Guest & Customer)', () => {
 
     const shortResult = await service.getPackageById('pkg-mem-short');
     expect(shortResult!.termsAndPolicies![1].content).toContain(
-      'Gói trải nghiệm ngắn hạn (1 tháng) không áp dụng chính sách bảo lưu ngày tập.',
+      'Short-term trial packages (1 month) are not eligible for membership freezes.',
     );
 
     // Long term (>= 90 days)
@@ -110,7 +110,7 @@ describe('UC-04: View Package Detail (Public - Guest & Customer)', () => {
 
     const longResult = await service.getPackageById('pkg-mem-long');
     expect(longResult!.termsAndPolicies![1].content).toContain(
-      'được hỗ trợ bảo lưu thời hạn khi hội viên có lý do chính đáng',
+      'supports membership freezes for valid reasons',
     );
   });
 

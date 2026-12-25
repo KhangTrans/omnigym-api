@@ -115,10 +115,22 @@ export class DynamicQrResponseDto {
   qrCodeDataUrl: string;
 
   @ApiProperty({
-    example: true,
-    description: 'Quy tắc BR-031: Mã QR cố định, không tự động đổi mới',
+    example: false,
+    description: 'Quy tắc BR-031: Mã QR động, tự động đổi mới theo chu kỳ ngắn',
   })
   isStatic: boolean;
+
+  @ApiProperty({
+    example: '2026-12-25T10:15:30.000Z',
+    description: 'Thời điểm hết hạn của mã QR động',
+  })
+  expiresAt?: string;
+
+  @ApiProperty({
+    example: 30,
+    description: 'Thời gian hiệu lực của mã QR tính bằng giây',
+  })
+  ttlSeconds?: number;
 
   @ApiProperty({
     type: CustomerInfoDto,

@@ -96,7 +96,7 @@ describe('UC-45.6: Create Exercises (ExercisesService)', () => {
     await expect(service.createExercise(dto, 'manager-uuid-001')).rejects.toThrow(ConflictException);
   });
 
-  it('[EXERCISE_UC45.6_UTCID03] should default level to "Mới bắt đầu" when level is not provided', async () => {
+  it('[EXERCISE_UC45.6_UTCID03] should default level to "Beginner" when level is not provided', async () => {
     prisma.exercise.findFirst.mockResolvedValue(null);
 
     const dto: CreateExerciseDto = {
@@ -109,7 +109,7 @@ describe('UC-45.6: Create Exercises (ExercisesService)', () => {
 
     expect(prisma.exercise.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        level: 'Mới bắt đầu',
+        level: 'Beginner',
         equipment: null,
       }),
     });

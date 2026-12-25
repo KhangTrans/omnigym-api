@@ -86,8 +86,8 @@ describe('UC-03: View Package List (PackagesService)', () => {
     expect(result).toHaveLength(3);
     expect(result[0].name).toBe('Gói Thẻ Hội Viên 1 Tháng');
     expect(result[0].price).toBe(500000);
-    expect(result[0].durationDisplay).toBe('1 tháng');
-    expect(result[1].durationDisplay).toBe('12 tháng (1 năm)');
+    expect(result[0].durationDisplay).toBe('1 month');
+    expect(result[1].durationDisplay).toBe('12 months (1 year)');
   });
 
   // UTCID02: Normal Flow - Filter active packages by package type
@@ -133,9 +133,9 @@ describe('UC-03: View Package List (PackagesService)', () => {
 
     const result = await service.getActivePackages({});
 
-    expect(result[0].durationDisplay).toBe('15 ngày');
-    expect(result[1].durationDisplay).toBe('2 tháng');
-    expect(result[2].durationDisplay).toBe('24 tháng (2 năm)');
+    expect(result[0].durationDisplay).toBe('15 days');
+    expect(result[1].durationDisplay).toBe('2 months');
+    expect(result[2].durationDisplay).toBe('24 months (2 years)');
   });
 
   // UTCID05: Normal Flow - Return empty array when no active packages match filter

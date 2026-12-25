@@ -61,7 +61,7 @@ describe('UC-47.3 and UC-62: Trainer session feedback', () => {
     });
     it('validates numeric feedback boundaries on the DTO', async () => {
       const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
-      const validate = (techniqueScore: number) => pipe.transform({ strengths: 'Good', techniqueScore }, { type: 'body', metatype: RecordSessionFeedbackDto });
+      const validate = (techniqueScore: number) => pipe.transform({ strengths: 'Good', improvements: 'Keep steady', techniqueScore }, { type: 'body', metatype: RecordSessionFeedbackDto });
       for (const value of [1, 10]) await expect(validate(value)).resolves.toBeDefined();
       for (const value of [0, 11, 1.5]) await expect(validate(value)).rejects.toThrow(BadRequestException);
     });
