@@ -146,7 +146,7 @@ export class DynamicQrResponseDto {
 
   @ApiProperty({
     type: CheckInCooldownDto,
-    description: 'Trạng thái cooldown 5 phút chống quét hộ (BR-033)',
+    description: 'Trạng thái giới hạn check-in 1 lần/ngày (BR-28)',
   })
   cooldown: CheckInCooldownDto;
 }

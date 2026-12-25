@@ -45,15 +45,15 @@ export class CheckInController {
 
   /**
    * UC-21: Display Check-in QR (Customer)
-   * Sinh mã QR động thời gian thực mã hóa HMAC-SHA256 (BR-031) kèm thông tin Cooldown (BR-033)
+   * Lấy mã QR thẻ hội viên kèm trạng thái check-in trong ngày (BR-28: tối đa 1 lần/ngày)
    */
   @Get('dynamic-qr')
   @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Lấy mã QR động vào cửa của hội viên (UC-21: Display Check-in QR)',
+    summary: 'Lấy mã QR vào cửa của hội viên (UC-21: Display Check-in QR)',
     description:
-      'Hội viên mở ứng dụng để thực hiện thủ tục vào phòng tập. Hệ thống tạo mã QR động chứa mã định danh hội viên, tự động đổi mới sau mỗi 45 giây sử dụng mã hóa HMAC theo thời gian để phòng tránh gian lận sao chép mã (BR-031). Đồng thời kiểm tra trạng thái giãn cách quét mã tối thiểu 5 phút (BR-033).',
+      'Hội viên mở ứng dụng để thực hiện thủ tục vào phòng tập. Hệ thống trả về mã QR thẻ hội viên (kết hợp xác nhận 2 bước trên App khi quét tại cổng) và kiểm tra giới hạn check-in 1 lần/ngày (BR-28).',
   })
   @ApiResponse({
     status: 200,
@@ -203,16 +203,16 @@ export class CheckInController {
   }
 
   /**
-   * Xem trạng thái check-in & cooldown hiện tại (BR-033)
+   * Xem trạng thái check-in trong ngày (BR-28: 1 lần/ngày)
    */
   @Get('status')
   @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Xem trạng thái check-in và cooldown hiện tại của hội viên (BR-033)',
+      'Xem trạng thái check-in trong ngày của hội viên (BR-28)',
     description:
-      'Cho phép hội viên kiểm tra tình trạng đủ điều kiện check-in, số giây cooldown còn lại và số lượt check-in trong ngày.',
+      'Cho phép hội viên kiểm tra tình trạng đủ điều kiện check-in và số lượt check-in trong ngày (tối đa 1 lần/ngày).',
   })
   @ApiResponse({
     status: 200,
