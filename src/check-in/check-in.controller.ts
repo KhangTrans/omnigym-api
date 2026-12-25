@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   UseGuards,
@@ -16,7 +17,11 @@ import {
 } from '@nestjs/swagger';
 import { CheckInService } from './check-in.service';
 import { DynamicQrResponseDto } from './dto/dynamic-qr-response.dto';
-import { VerifyCheckInDto } from './dto/verify-check-in.dto';
+import {
+  RejectCheckInDto,
+  RespondCheckInChallengeDto,
+  VerifyCheckInDto,
+} from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
   CheckInHistoryListResponseDto,
@@ -74,15 +79,74 @@ export class CheckInController {
   }
 
   /**
-   * UC-23: Quét mã QR điểm danh / Mở cổng turnstile (Scan & Verify QR)
+   * UC-23 (Bước 1): Quét QR tĩnh -> Tạo phiên xác nhận 2 bước (2FA Challenge) gửi về App hội viên & trả hồ sơ đối chiếu ảnh
    */
-  @Post('verify')
-  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN', Role.CUSTOMER)
+  @Post('inspect')
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Xác thực mã QR và điểm danh vào phòng gym (UC-23: Check-in)',
+    summary: 'Quét QR tĩnh, tạo phiên xác nhận 2 bước trên App hội viên và trả về hồ sơ đối chiếu',
+  })
+  async inspectCheckIn(
+    @Body() dto: VerifyCheckInDto,
+    @CurrentUser('sub') scannerId: string,
+  ) {
+    return this.checkInService.inspectCheckIn(dto, scannerId);
+  }
+
+  /**
+   * App hội viên poll lấy phiên xác nhận check-in đang chờ (nếu có)
+   */
+  @Get('challenges/pending')
+  @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Hội viên lấy yêu cầu xác nhận check-in 2 bước đang chờ trên App',
+  })
+  async getPendingChallenge(@CurrentUser('sub') userId: string) {
+    return this.checkInService.getPendingChallengeForCustomer(userId);
+  }
+
+  /**
+   * Chủ tài khoản bấm Đồng ý hoặc Từ chối check-in trên App chính chủ
+   */
+  @Post('challenges/:id/respond')
+  @Roles(Role.CUSTOMER, Role.SYSTEM_ADMIN, 'ADMIN', Role.MANAGER, Role.STAFF)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Hội viên xác nhận (APPROVE) hoặc từ chối (REJECT) lượt check-in trên App',
+  })
+  async respondToChallenge(
+    @Param('id') challengeId: string,
+    @Body() dto: RespondCheckInChallengeDto,
+    @CurrentUser('sub') userId: string,
+  ) {
+    return this.checkInService.respondToChallenge(challengeId, userId, dto);
+  }
+
+  /**
+   * Quầy lễ tân kiểm tra trạng thái hội viên đã bấm Đồng ý hay chưa
+   */
+  @Get('challenges/:id')
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Kiểm tra trạng thái phiên xác nhận 2 bước tại quầy lễ tân',
+  })
+  async getChallengeStatus(@Param('id') challengeId: string) {
+    return this.checkInService.getChallengeStatus(challengeId);
+  }
+
+  /**
+   * UC-23: Xác nhận mở cổng sau khi hội viên đã duyệt trên App (2FA) và lễ tân đã đối chiếu ảnh
+   */
+  @Post('verify')
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Xác thực phiên 2FA đã duyệt và điểm danh vào phòng gym (UC-23: Check-in)',
     description:
-      'Nhân viên lễ tân quét mã hoặc cổng turnstile nhận payload QR, xác thực chữ ký HMAC-SHA256, kiểm tra thời hạn hiệu lực 45 giây (BR-031), kiểm tra khoảng cách tối thiểu 5 phút giữa 2 lần check-in của cùng 1 tài khoản (BR-033), sau đó mở cửa và ghi nhận CheckInLog.',
+      'Kiểm tra CheckInChallenge đã được chủ tài khoản APPROVE trên app, tiêu thụ phiên 1 lần (chống replay) và kiểm tra trùng lượt nguyên tử trong transaction.',
   })
   @ApiResponse({
     status: 200,
@@ -92,17 +156,35 @@ export class CheckInController {
   @ApiResponse({
     status: 400,
     description:
-      'Mã QR không hợp lệ, hết hạn 45s (BR-031) hoặc vi phạm cooldown 5 phút (BR-033).',
+      'Mã QR tĩnh, chữ ký không hợp lệ, hết hạn 30s, đã được sử dụng hoặc đã check-in hôm nay.',
   })
   @ApiResponse({
     status: 403,
-    description: 'Tài khoản hội viên bị khóa.',
+    description: 'Tài khoản hội viên bị khóa hoặc không có quyền thực hiện.',
   })
   async verifyCheckIn(
     @Body() dto: VerifyCheckInDto,
     @CurrentUser('sub') scannerId: string,
   ): Promise<CheckInResultDto> {
     return this.checkInService.verifyCheckIn(dto, scannerId);
+  }
+
+  /**
+   * UC-23: Từ chối check-in do không khớp danh tính khi đối chiếu ảnh
+   */
+  @Post('reject')
+  @Roles(Role.STAFF, Role.MANAGER, Role.SYSTEM_ADMIN, 'ADMIN')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Từ chối check-in khi người quét không khớp ảnh hội viên',
+    description:
+      'Ghi nhận nhật ký REJECTED và vô hiệu hóa nonce của mã QR vừa quét để ngăn sử dụng lại.',
+  })
+  async rejectCheckIn(
+    @Body() dto: RejectCheckInDto,
+    @CurrentUser('sub') scannerId: string,
+  ) {
+    return this.checkInService.rejectCheckIn(dto, scannerId);
   }
 
   /**

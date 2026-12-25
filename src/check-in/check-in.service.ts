@@ -4,16 +4,25 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as QRCode from 'qrcode';
 import { PrismaService } from '../prisma/prisma.service';
 import { Role } from '../auth/enums/role.enum';
-import { IS_QR_STATIC } from './check-in.constants';
+import {
+  CHALLENGE_TTL_SECONDS,
+  IS_QR_STATIC,
+} from './check-in.constants';
 import {
   CheckInCooldownDto,
   DynamicQrResponseDto,
 } from './dto/dynamic-qr-response.dto';
-import { VerifyCheckInDto } from './dto/verify-check-in.dto';
+import {
+  RejectCheckInDto,
+  RespondCheckInChallengeDto,
+  VerifyCheckInDto,
+} from './dto/verify-check-in.dto';
 import { CheckInResultDto } from './dto/check-in-result.dto';
 import {
   CheckInHistoryListResponseDto,
@@ -41,7 +50,93 @@ export class CheckInService {
   private readonly logger = new Logger(CheckInService.name);
   private readonly activeProcessingLocks = new Set<string>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
+
+  private extractLookupCode(rawCode: string): string {
+    let extractedCode = rawCode.trim();
+    if (extractedCode.startsWith('OGQR:v1:')) {
+      try {
+        const payloadBase64 = extractedCode
+          .substring('OGQR:v1:'.length)
+          .split('.')[0];
+        const json = JSON.parse(
+          Buffer.from(payloadBase64, 'base64url').toString('utf8'),
+        );
+        if (json.code) extractedCode = json.code;
+      } catch {
+        // Fallback dùng nguyên chuỗi
+      }
+    }
+    return extractedCode;
+  }
+
+  private async runInTransaction<T>(
+    fn: (tx: any) => Promise<T>,
+  ): Promise<T> {
+    if (typeof (this.prisma as any).$transaction === 'function') {
+      return (this.prisma as any).$transaction(fn);
+    }
+    return fn(this.prisma);
+  }
+
+  private async resolveStaffId(
+    scannerUserId?: string,
+  ): Promise<string | null> {
+    if (!scannerUserId) return null;
+    const isScannerUUID =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        scannerUserId,
+      );
+    if (!isScannerUUID) return null;
+    const staffRecord = await this.prisma.staff.findUnique({
+      where: { id: scannerUserId },
+      select: { id: true },
+    });
+    return staffRecord?.id ?? null;
+  }
+
+  private async findCustomerForCheckIn(
+    lookupKey: string,
+    byIdOnly = false,
+  ) {
+    const isUUID =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        lookupKey,
+      );
+
+    const where = byIdOnly
+      ? { id: lookupKey }
+      : {
+          OR: [
+            { customerCode: lookupKey },
+            { accounts: { phone: lookupKey } },
+            { accounts: { email: lookupKey } },
+            ...(isUUID ? [{ id: lookupKey }] : []),
+          ],
+        };
+
+    return this.prisma.customer.findFirst({
+      where,
+      include: {
+        accounts: true,
+        customer_packages: {
+          where: {
+            status: 'ACTIVE',
+            start_date: { lte: new Date() },
+            end_date: { gte: new Date() },
+            refund_requests: {
+              none: { status: { in: ['PENDING', 'APPROVED'] } },
+            },
+          },
+          include: { packages: true },
+          orderBy: { end_date: 'asc' },
+        },
+      },
+    });
+  }
 
   private selectCheckInPackage<T extends { packages: { type: string } }>(
     packages: T[],
@@ -147,7 +242,7 @@ export class CheckInService {
       };
     }
 
-    // 4. BR-031: Tạo mã QR CỐ ĐỊNH chứa mã định danh hội viên theo gói đã mua (customerCode)
+    // 4. BR-031: Tạo mã QR tĩnh (customerCode) gắn liền với thẻ hội viên + kết hợp xác nhận 2 bước trên App
     const qrPayload = customer.customerCode;
 
     const qrCodeDataUrl = await QRCode.toDataURL(qrPayload, {
@@ -164,6 +259,7 @@ export class CheckInService {
       qrPayload,
       qrCodeDataUrl,
       isStatic: IS_QR_STATIC,
+      ttlSeconds: CHALLENGE_TTL_SECONDS,
       customer: {
         customerId: customer.id,
         customerCode: customer.customerCode,
@@ -231,72 +327,295 @@ export class CheckInService {
   }
 
   /**
-   * UC-23: Check-in / Verify QR Code
-   * Xác thực mã thẻ hội viên cố định (BR-031), kiểm tra gói tập (BR-032) và cooldown 5 phút (BR-033)
+   * UC-23 (Bước 1): Quét QR tĩnh -> Kiểm tra gói tập & trùng lượt -> Tạo CheckInChallenge gửi về App hội viên
+   * Trả về challengeId + hồ sơ đối chiếu ảnh để lễ tân xác nhận cùng lúc với chủ tài khoản bấm Đồng ý trên App.
+   */
+  async inspectCheckIn(dto: VerifyCheckInDto, scannerUserId?: string) {
+    const rawCode = (dto.qrPayload || '').trim();
+    if (!rawCode) {
+      throw new BadRequestException('QR code payload cannot be empty.');
+    }
+
+    const extractedCode = this.extractLookupCode(rawCode);
+    const customer = await this.findCustomerForCheckIn(extractedCode, false);
+
+    if (!customer) {
+      const displayCode =
+        extractedCode.length > 20
+          ? `${extractedCode.slice(0, 16)}...`
+          : extractedCode;
+      throw new NotFoundException(
+        `Member not found with code or phone "${displayCode}" in the system.`,
+      );
+    }
+
+    if (customer.accounts?.status !== 'ACTIVE') {
+      throw new ForbiddenException(
+        'Member account is currently suspended or deactivated.',
+      );
+    }
+
+    const currentPkg = this.selectCheckInPackage(
+      customer.customer_packages ?? [],
+    );
+    if (!currentPkg) {
+      await this.throwPackageIneligibleError(customer.id);
+    }
+
+    const startOfDay = getStartOfDay();
+    const existingTodayCheckIn = await this.prisma.checkInLog.findFirst({
+      where: {
+        customerId: customer.id,
+        status: 'SUCCESS',
+        checkInTime: { gte: startOfDay },
+      },
+      orderBy: { checkInTime: 'desc' },
+    });
+
+    if (existingTodayCheckIn) {
+      const timeStr = new Date(
+        existingTodayCheckIn.checkInTime,
+      ).toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      throw new BadRequestException(
+        `Member already checked in today at ${timeStr}. Limit: 1 check-in per day.`,
+      );
+    }
+
+    let challengeId: string | null = null;
+    let challengeStatus: string | null = null;
+    let expiresAt: string | null = null;
+
+    if (!dto.manualOverride) {
+      const validStaffId = await this.resolveStaffId(scannerUserId);
+      const expDate = new Date(Date.now() + CHALLENGE_TTL_SECONDS * 1000);
+
+      // Đóng các challenge PENDING cũ của hội viên trước khi tạo phiên xác nhận mới
+      await this.prisma.checkInChallenge.updateMany({
+        where: { customerId: customer.id, status: 'PENDING' },
+        data: { status: 'EXPIRED' },
+      });
+
+      const challenge = await this.prisma.checkInChallenge.create({
+        data: {
+          customerId: customer.id,
+          staffId: validStaffId,
+          gateId: dto.gateId?.trim() || 'FRONT-DESK-01',
+          status: 'PENDING',
+          expiresAt: expDate,
+        },
+      });
+
+      challengeId = challenge.id;
+      challengeStatus = challenge.status;
+      expiresAt = challenge.expiresAt.toISOString();
+    }
+
+    const remainingDays = calculateRemainingDays(currentPkg!.end_date);
+
+    return {
+      readyToConfirm: true,
+      mode: dto.manualOverride ? 'MANUAL' : 'QR',
+      challengeId,
+      challengeStatus,
+      expiresAt,
+      requiresAppConfirmation: !dto.manualOverride,
+      requiresPhotoVerification: true,
+      hasProfilePhoto: Boolean(customer.accounts?.avatarUrl),
+      customer: {
+        customerId: customer.id,
+        customerCode: customer.customerCode,
+        fullName: customer.fullName,
+        avatarUrl: customer.accounts?.avatarUrl || null,
+        phone: customer.accounts?.phone || null,
+      },
+      packageInfo: {
+        hasActivePackage: true,
+        packageName:
+          currentPkg!.packages?.name ||
+          (currentPkg!.packages?.type === 'PT'
+            ? 'Gói Huấn Luyện Viên (PT)'
+            : 'Gói Hội Viên Tiêu Chuẩn'),
+        endDate: currentPkg!.end_date.toISOString().split('T')[0],
+        remainingDays,
+        tier: currentPkg!.packages?.type || 'ACTIVE',
+      },
+    };
+  }
+
+  /**
+   * App hội viên poll kiểm tra có yêu cầu xác nhận check-in (2FA Challenge) đang chờ không
+   */
+  async getPendingChallengeForCustomer(customerId: string) {
+    const now = new Date();
+    const challenge = await this.prisma.checkInChallenge.findFirst({
+      where: {
+        customerId,
+        status: 'PENDING',
+        expiresAt: { gt: now },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return {
+      challenge: challenge
+        ? {
+            id: challenge.id,
+            gateId: challenge.gateId || 'FRONT-DESK-01',
+            status: challenge.status,
+            expiresAt: challenge.expiresAt.toISOString(),
+            createdAt: challenge.createdAt.toISOString(),
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Chủ tài khoản bấm Đồng ý (APPROVE) hoặc Từ chối (REJECT) trên ứng dụng OmniGym
+   */
+  async respondToChallenge(
+    challengeId: string,
+    customerId: string,
+    dto: RespondCheckInChallengeDto,
+  ) {
+    const challenge = await this.prisma.checkInChallenge.findUnique({
+      where: { id: challengeId },
+    });
+
+    if (!challenge) {
+      throw new NotFoundException('Check-in confirmation request not found.');
+    }
+
+    if (challenge.customerId !== customerId) {
+      throw new ForbiddenException(
+        'You are not authorized to respond to another member’s check-in request.',
+      );
+    }
+
+    if (challenge.status !== 'PENDING') {
+      throw new BadRequestException(
+        `This check-in request is already ${challenge.status.toLowerCase()}.`,
+      );
+    }
+
+    if (new Date(challenge.expiresAt) < new Date()) {
+      await this.prisma.checkInChallenge.update({
+        where: { id: challenge.id },
+        data: { status: 'EXPIRED' },
+      });
+      throw new BadRequestException(
+        'Check-in confirmation request has expired. Please scan again at the desk.',
+      );
+    }
+
+    const nextStatus = dto.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    const updated = await this.prisma.checkInChallenge.update({
+      where: { id: challenge.id },
+      data: {
+        status: nextStatus,
+        respondedAt: new Date(),
+      },
+    });
+
+    return {
+      challengeId: updated.id,
+      status: updated.status,
+      respondedAt: updated.respondedAt?.toISOString() ?? null,
+    };
+  }
+
+  /**
+   * Quầy lễ tân kiểm tra trạng thái phiên xác nhận 2 bước
+   */
+  async getChallengeStatus(challengeId: string) {
+    const challenge = await this.prisma.checkInChallenge.findUnique({
+      where: { id: challengeId },
+    });
+
+    if (!challenge) {
+      throw new NotFoundException('Check-in confirmation request not found.');
+    }
+
+    let status = challenge.status;
+    if (status === 'PENDING' && new Date(challenge.expiresAt) < new Date()) {
+      await this.prisma.checkInChallenge.update({
+        where: { id: challenge.id },
+        data: { status: 'EXPIRED' },
+      });
+      status = 'EXPIRED';
+    }
+
+    return {
+      challengeId: challenge.id,
+      status,
+      expiresAt: challenge.expiresAt.toISOString(),
+      respondedAt: challenge.respondedAt?.toISOString() ?? null,
+    };
+  }
+
+  private async throwPackageIneligibleError(customerId: string): Promise<never> {
+    const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst({
+      where: { cus_id: customerId },
+      include: {
+        packages: true,
+        refund_requests: {
+          where: { status: { in: ['PENDING', 'APPROVED'] } },
+          select: { refundCode: true },
+        },
+      },
+      orderBy: { end_date: 'desc' },
+    });
+
+    if (pendingOrExpiredPkg) {
+      if (pendingOrExpiredPkg.refund_requests.length > 0) {
+        throw new BadRequestException(
+          `Gate locked: Package (${pendingOrExpiredPkg.packages?.name}) is reserved for a refund review.`,
+        );
+      }
+      if (pendingOrExpiredPkg.status === 'PENDING') {
+        throw new BadRequestException(
+          `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) is currently pending payment. Please complete payment before entering.`,
+        );
+      }
+      if (
+        new Date(pendingOrExpiredPkg.end_date) < new Date() ||
+        pendingOrExpiredPkg.status === 'EXPIRED'
+      ) {
+        throw new BadRequestException(
+          `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) has expired. Please renew the package to continue.`,
+        );
+      }
+    }
+
+    throw new BadRequestException(
+      'Gate locked: Member has no active gym or training package. Please purchase an active membership or PT package.',
+    );
+  }
+
+  /**
+   * UC-23: Check-in / Verify Static QR + 2FA App Confirmation
+   * Xác thực phiên xác nhận 2 bước (challengeId đã APPROVED trên app chính chủ), kiểm tra gói tập & chống trùng lượt nguyên tử trong Transaction.
    */
   async verifyCheckIn(
     dto: VerifyCheckInDto,
     scannerUserId?: string,
   ): Promise<CheckInResultDto> {
-    const { qrPayload } = dto;
-    const rawCode = (qrPayload || '').trim();
+    const rawCode = (dto.qrPayload || '').trim();
 
     if (!rawCode) {
       throw new BadRequestException('QR code payload cannot be empty.');
     }
 
-    // Trích xuất mã khách hàng (hỗ trợ cả mã thuần CUS-... hoặc tiền tố OGQR cũ)
-    let extractedCode = rawCode;
-    if (rawCode.startsWith('OGQR:v1:')) {
-      try {
-        const payloadBase64 = rawCode
-          .substring('OGQR:v1:'.length)
-          .split('.')[0];
-        const json = JSON.parse(
-          Buffer.from(payloadBase64, 'base64url').toString('utf8'),
-        );
-        if (json.code) extractedCode = json.code;
-      } catch {
-        // Fallback dùng nguyên chuỗi
-      }
-    }
-
-    // 1. Tìm thông tin hội viên trong cơ sở dữ liệu theo mã cố định (BR-031), ID, hoặc số điện thoại
-    const isUUID =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        extractedCode,
+    if (!dto.manualOverride && !dto.challengeId) {
+      throw new BadRequestException(
+        'App 2-step confirmation (challengeId) is required for static QR check-in.',
       );
-
-    const orConditions: any[] = [
-      { customerCode: extractedCode },
-      { accounts: { phone: extractedCode } },
-      { accounts: { email: extractedCode } },
-    ];
-
-    if (isUUID) {
-      orConditions.push({ id: extractedCode });
     }
 
-    const customer = await this.prisma.customer.findFirst({
-      where: {
-        OR: orConditions,
-      },
-      include: {
-        accounts: true,
-        customer_packages: {
-          where: {
-            status: 'ACTIVE',
-            start_date: { lte: new Date() },
-            end_date: { gte: new Date() },
-            refund_requests: {
-              none: { status: { in: ['PENDING', 'APPROVED'] } },
-            },
-          },
-          include: { packages: true },
-          orderBy: { end_date: 'asc' },
-        },
-      },
-    });
+    const extractedCode = this.extractLookupCode(rawCode);
+    const customer = await this.findCustomerForCheckIn(extractedCode, false);
 
     if (!customer) {
       const displayCode =
@@ -319,47 +638,7 @@ export class CheckInService {
       customer.customer_packages ?? [],
     );
     if (!currentPkg) {
-      // Kiểm tra xem khách có gói tập nào nhưng đang PENDING hoặc EXPIRED không
-      const pendingOrExpiredPkg = await this.prisma.customer_packages.findFirst(
-        {
-          where: {
-            cus_id: customer.id,
-          },
-          include: {
-            packages: true,
-            refund_requests: {
-              where: { status: { in: ['PENDING', 'APPROVED'] } },
-              select: { refundCode: true },
-            },
-          },
-          orderBy: { end_date: 'desc' },
-        },
-      );
-
-      if (pendingOrExpiredPkg) {
-        if (pendingOrExpiredPkg.refund_requests.length > 0) {
-          throw new BadRequestException(
-            `Gate locked: Package (${pendingOrExpiredPkg.packages?.name}) is reserved for a refund review.`,
-          );
-        }
-        if (pendingOrExpiredPkg.status === 'PENDING') {
-          throw new BadRequestException(
-            `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) is currently pending payment. Please complete payment before entering.`,
-          );
-        }
-        if (
-          new Date(pendingOrExpiredPkg.end_date) < new Date() ||
-          pendingOrExpiredPkg.status === 'EXPIRED'
-        ) {
-          throw new BadRequestException(
-            `Gate locked: Member package (${pendingOrExpiredPkg.packages?.name}) has expired. Please renew the package to continue.`,
-          );
-        }
-      }
-
-      throw new BadRequestException(
-        'Gate locked: Member has no active gym or training package. Please purchase an active membership or PT package.',
-      );
+      await this.throwPackageIneligibleError(customer.id);
     }
 
     // Khóa tránh quét đúp đồng thời trong cùng tiến trình
@@ -371,73 +650,104 @@ export class CheckInService {
     this.activeProcessingLocks.add(customer.id);
 
     try {
-      // 3. Kiểm tra quy định: Mỗi tài khoản chỉ được check-in 1 lần mỗi ngày
+      const validStaffId = await this.resolveStaffId(scannerUserId);
       const startOfDay = getStartOfDay();
 
-      const existingTodayCheckIn = await this.prisma.checkInLog.findFirst({
-        where: {
-          customerId: customer.id,
-          status: 'SUCCESS',
-          checkInTime: { gte: startOfDay },
-        },
-        orderBy: {
-          checkInTime: 'desc',
-        },
-      });
-
-      if (existingTodayCheckIn) {
-        const timeStr = new Date(
-          existingTodayCheckIn.checkInTime,
-        ).toLocaleTimeString('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        this.logger.warn(
-          `Member ${customer.customerCode} already checked in today at ${timeStr}. Denying duplicate check-in.`,
-        );
-        throw new BadRequestException(
-          `Member already checked in today at ${timeStr}. Limit: 1 check-in per day.`,
-        );
-      }
-
-      // 4. Ghi nhận nhật ký Check-in thành công vào CSDL
-      let validStaffId: string | null = null;
-      if (scannerUserId) {
-        const isScannerUUID =
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-            scannerUserId,
-          );
-        if (isScannerUUID) {
-          const staffRecord = await this.prisma.staff.findUnique({
-            where: { id: scannerUserId },
-            select: { id: true },
-          });
-          if (staffRecord) {
-            validStaffId = staffRecord.id;
-          }
+      const checkInRecord = await this.runInTransaction(async (tx) => {
+        // Khóa nguyên tử ở tầng PostgreSQL theo customerId chống race condition giữa nhiều request/instance
+        if (typeof tx.$executeRaw === 'function') {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${customer.id}))`;
         }
-      }
 
-      const checkInRecord = await this.prisma.checkInLog.create({
-        data: {
-          customerId: customer.id,
-          customerPackageId: currentPkg.cpkg_id,
-          staffId: validStaffId,
-          method: 'QR',
-          status: 'SUCCESS',
-          checkInTime: new Date(),
-        },
+        // Xác thực & tiêu thụ phiên 2FA Challenge nếu quét bằng QR tĩnh
+        if (!dto.manualOverride && dto.challengeId) {
+          const challenge = await tx.checkInChallenge.findUnique({
+            where: { id: dto.challengeId },
+          });
+
+          if (!challenge || challenge.customerId !== customer.id) {
+            throw new BadRequestException(
+              'Invalid check-in confirmation session.',
+            );
+          }
+          if (challenge.status === 'CONSUMED') {
+            throw new BadRequestException(
+              'This check-in confirmation has already been used.',
+            );
+          }
+          if (challenge.status === 'REJECTED') {
+            throw new ForbiddenException(
+              'Member rejected this check-in request on their OmniGym app.',
+            );
+          }
+          if (challenge.status === 'EXPIRED' || new Date(challenge.expiresAt) < new Date()) {
+            throw new BadRequestException(
+              'Check-in confirmation has expired. Please scan the QR code again.',
+            );
+          }
+          if (challenge.status !== 'APPROVED') {
+            throw new BadRequestException(
+              'Waiting for member to confirm check-in on their OmniGym app.',
+            );
+          }
+
+          await tx.checkInChallenge.update({
+            where: { id: challenge.id },
+            data: { status: 'CONSUMED' },
+          });
+        }
+
+        // 3. Kiểm tra quy định: Mỗi tài khoản chỉ được check-in 1 lần mỗi ngày
+        const existingTodayCheckIn = await tx.checkInLog.findFirst({
+          where: {
+            customerId: customer.id,
+            status: 'SUCCESS',
+            checkInTime: { gte: startOfDay },
+          },
+          orderBy: {
+            checkInTime: 'desc',
+          },
+        });
+
+        if (existingTodayCheckIn) {
+          const timeStr = new Date(
+            existingTodayCheckIn.checkInTime,
+          ).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+          });
+          this.logger.warn(
+            `Member ${customer.customerCode} already checked in today at ${timeStr}. Denying duplicate check-in.`,
+          );
+          throw new BadRequestException(
+            `Member already checked in today at ${timeStr}. Limit: 1 check-in per day.`,
+          );
+        }
+
+        // 4. Ghi nhận nhật ký Check-in thành công vào CSDL
+        return tx.checkInLog.create({
+          data: {
+            customerId: customer.id,
+            customerPackageId: currentPkg!.cpkg_id,
+            staffId: validStaffId,
+            method: dto.manualOverride ? 'MANUAL' : 'QR',
+            status: 'SUCCESS',
+            qrNonce: dto.challengeId ?? null,
+            notes: dto.notes?.trim() || null,
+            checkInTime: new Date(),
+          },
+        });
       });
 
       const today = new Date();
-      const end = new Date(currentPkg.end_date);
+      const end = new Date(currentPkg!.end_date);
       const remainingDays = Math.max(
         0,
         Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)),
       );
 
       this.logger.log(
-        `Điểm danh QR thành công cho ${customer.fullName} (${customer.customerCode}) lúc ${checkInRecord.checkInTime.toISOString()}`,
+        `Điểm danh ${dto.manualOverride ? 'MANUAL' : 'QR tĩnh + 2FA App'} thành công cho ${customer.fullName} (${customer.customerCode}) lúc ${checkInRecord.checkInTime.toISOString()}`,
       );
 
       return {
@@ -456,19 +766,75 @@ export class CheckInService {
         packageInfo: {
           hasActivePackage: true,
           packageName:
-            currentPkg.packages?.name ||
-            (currentPkg.packages?.type === 'PT'
+            currentPkg!.packages?.name ||
+            (currentPkg!.packages?.type === 'PT'
               ? 'Gói Huấn Luyện Viên (PT)'
               : 'Gói Hội Viên Tiêu Chuẩn'),
-          endDate: currentPkg.end_date.toISOString().split('T')[0],
+          endDate: currentPkg!.end_date.toISOString().split('T')[0],
           remainingDays,
-          tier: currentPkg.packages?.type || 'ACTIVE',
+          tier: currentPkg!.packages?.type || 'ACTIVE',
         },
         todayCheckInCount: 1,
       };
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        throw new BadRequestException(
+          'This check-in confirmation has already been used.',
+        );
+      }
+      throw error;
     } finally {
       this.activeProcessingLocks.delete(customer.id);
     }
+  }
+
+  /**
+   * UC-23: Lễ tân từ chối cho vào khi đối chiếu thấy người quét không khớp ảnh/danh tính hội viên.
+   * Ghi nhận CheckInLog trạng thái REJECTED và đóng phiên challenge (nếu có).
+   */
+  async rejectCheckIn(dto: RejectCheckInDto, scannerUserId?: string) {
+    const customer = await this.findCustomerForCheckIn(dto.customerId, true);
+    if (!customer) {
+      throw new NotFoundException('Member not found.');
+    }
+
+    if (dto.challengeId) {
+      await this.prisma.checkInChallenge.updateMany({
+        where: { id: dto.challengeId, customerId: customer.id },
+        data: { status: 'REJECTED', respondedAt: new Date() },
+      });
+    }
+
+    const validStaffId = await this.resolveStaffId(scannerUserId);
+    const currentPkg = this.selectCheckInPackage(
+      customer.customer_packages ?? [],
+    );
+
+    const record = await this.prisma.checkInLog.create({
+      data: {
+        customerId: customer.id,
+        customerPackageId: currentPkg?.cpkg_id ?? null,
+        staffId: validStaffId,
+        method: dto.manualOverride ? 'MANUAL' : 'QR',
+        status: 'REJECTED',
+        qrNonce: dto.challengeId ?? null,
+        notes:
+          dto.reason?.trim() ||
+          'Identity mismatch: Staff rejected entry after photo verification.',
+        checkInTime: new Date(),
+      },
+    });
+
+    this.logger.warn(
+      `Check-in REJECTED for ${customer.customerCode} by staff ${validStaffId ?? 'unknown'}: ${record.notes}`,
+    );
+
+    return {
+      success: false,
+      rejected: true,
+      checkInId: record.chk_id,
+      message: 'Entry rejected and incident logged for security audit.',
+    };
   }
 
   /**
