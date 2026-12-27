@@ -16,7 +16,7 @@
     - Khi HLV đạt giới hạn tối đa, hệ thống hiển thị huy hiệu "Đã kín lịch" và vô hiệu hóa nút chọn đăng ký với HLV đó.
   - Đối chiếu độ tương thích lịch rảnh (UC-14.2 & BR-096):
     - Trước khi thanh toán, hệ thống tự động lấy lịch rảnh định kỳ hàng tuần đã lưu của khách hàng (`customer_availabilities` qua `GET /api/customer-availabilities/my-availability` - tối đa 3 slot/tuần theo BR-020).
-    - Lấy lịch làm việc 14 ngày của HLV qua `GET /api/trainers/:id/schedule` (bao gồm các ca tập bận `workout_sessions` và các ngày nghỉ định kỳ/cụ thể `trainer_day_offs`).
+    - Lấy lịch công khai 14 ngày của HLV qua `GET /api/trainers/:id/schedule` (`getTrainerPublicSchedule`): trả về danh sách ca bận `busySessions` (`SCHEDULED`/`RESCHEDULED`), các khung giờ có cạnh tranh `contestedSlots` và công suất học viên (`activeClientsCount`/`maxClients`/`isFullyBooked`). **Giới hạn hiện tại:** API này chưa truy vấn bảng `trainer_day_offs` (trường `dayOffs` trả về mảng rỗng `[]`), chưa kiểm tra quy tắc đặt trước 12 tiếng hay lịch cá nhân của học viên; việc chặn ngày nghỉ HLV chỉ được thực thi khi xếp lịch/đổi lịch thực tế (`scheduleSingleSession`, reschedule).
     - Thuật toán so sánh khung giờ rảnh hàng tuần của khách với lịch của HLV. Nếu số ca trùng khớp khả dụng < 2 ca/tuần, hệ thống bật Modal cảnh báo *"Mức độ tương thích lịch thấp"* để khách hàng cân nhắc hoặc cập nhật lại lịch rảnh trước khi thanh toán.
   - Khởi tạo đơn hàng thanh toán PayOS VietQR:
     - Khi khách hàng xác nhận tiếp tục, Frontend gửi `POST /api/payments/checkout-membership` kèm `packageId`, `trainerId`, `paymentMethod: 'PAYOS'`.

@@ -266,23 +266,29 @@ describe('UC-40.5: Request Reschedule For Trainer (WorkoutPlansService)', () => 
     ).rejects.toThrow(new BadRequestException('Proposed time exceeds package expiration date.'));
   });
 
-  it('[RESCHEDULE_TRN_UTC10] should throw ConflictException when proposed time lands on trainer approved day off', async () => {
+  it('[RESCHEDULE_TRN_UTC10] should ignore deprecated trainer day-off records when submitting reschedule proposal', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
-    // Trainer has a registered day off on that day
     prisma.trainerDayOff.findFirst.mockResolvedValue({
       tdo_id: 'day-off-uuid',
       trainerId: mockTrainerId,
       status: 'APPROVED',
     });
+    prisma.workoutSession.findFirst.mockResolvedValue(null);
+    prisma.customerAvailability.findMany.mockResolvedValue([]);
+    prisma.workoutSession.update.mockResolvedValue({
+      ...mockSession,
+      reschedule_time: validProposedStartTime,
+      reschedule_reason: 'Dời lịch linh hoạt',
+    });
 
     const dto: RequestRescheduleDto = {
       proposedStartTime: validProposedStartTime.toISOString(),
-      reason: 'Dời sang ngày nghỉ định kỳ của HLV',
+      reason: 'Dời lịch linh hoạt',
     };
 
-    await expect(
-      service.trainerRequestRescheduleSession(mockSessionId, dto, mockTrainerId),
-    ).rejects.toThrow(new ConflictException('You have an approved day off on this day. Please choose another date.'));
+    const result = await service.trainerRequestRescheduleSession(mockSessionId, dto, mockTrainerId);
+    expect(result.statusCode).toBe(200);
+    expect(prisma.trainerDayOff.findFirst).not.toHaveBeenCalled();
   });
 
   it('[RESCHEDULE_TRN_UTC11] should throw ConflictException when Trainer already has another scheduled session during slot', async () => {

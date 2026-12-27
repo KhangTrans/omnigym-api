@@ -255,18 +255,27 @@ describe('UC-26: Process Reschedule Request For Customer (WorkoutPlansService)',
     ).rejects.toThrow(new BadRequestException('The proposed session time exceeds your PT package expiration date.'));
   });
 
-  it('[PROCESS_RESCHEDULE_UTC09] should throw ConflictException when proposed time falls on trainer approved day off upon ACCEPT', async () => {
+  it('[PROCESS_RESCHEDULE_UTC09] should ignore deprecated trainer day-off records upon ACCEPT', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
     prisma.trainerDayOff.findFirst.mockResolvedValue({
       tdo_id: 'day-off-id',
       trainerId: mockTrainerId,
       status: 'APPROVED',
     });
+    prisma.workoutSession.findFirst.mockResolvedValue(null);
+    prisma.workoutSession.update.mockResolvedValue({
+      ...mockSession,
+      startTime: new Date(mockSession.reschedule_time),
+      endTime: new Date(new Date(mockSession.reschedule_time).getTime() + 90 * 60 * 1000),
+      reschedule_time: null,
+      reschedule_reason: null,
+      reschedule_count: 1,
+    });
 
     const dto: CustomerRescheduleResponseDto = { action: 'ACCEPT' };
-    await expect(
-      service.customerProcessReschedule(mockSessionId, dto, mockCustomerId),
-    ).rejects.toThrow(ConflictException);
+    const result = await service.customerProcessReschedule(mockSessionId, dto, mockCustomerId);
+    expect(result.statusCode).toBe(200);
+    expect(prisma.trainerDayOff.findFirst).not.toHaveBeenCalled();
   });
 
   it('[PROCESS_RESCHEDULE_UTC10] should throw ConflictException when Trainer has conflicting session at proposed time upon ACCEPT', async () => {

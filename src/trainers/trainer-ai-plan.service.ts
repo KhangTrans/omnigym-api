@@ -118,7 +118,7 @@ export class TrainerAiPlanService {
   }
 
   /**
-   * Giao lịch rảnh của học viên với lịch bận (WorkoutSession + TrainerDayOff) của HLV
+   * Giao lịch rảnh của học viên với lịch bận (WorkoutSession) của HLV
    * để chỉ giữ lại các ngày/khung giờ HLV thực sự còn trống >= 60 phút.
    */
   private computeEffectiveAvailability(
@@ -128,7 +128,6 @@ export class TrainerAiPlanService {
       endTime: Date | string;
     }>,
     trainerSessions: Array<{ startTime: Date; endTime: Date }>,
-    trainerDaysOff: Array<{ dayOfWeek: number | null; off_date: Date | null }>,
   ): {
     effectiveDays: number[];
     availableDaysSummary: Array<{
@@ -138,12 +137,6 @@ export class TrainerAiPlanService {
     }>;
     scheduleWarnings: string[];
   } {
-    const recurringDayOffs = new Set(
-      trainerDaysOff
-        .filter((d) => d.dayOfWeek !== null && !d.off_date)
-        .map((d) => d.dayOfWeek as number),
-    );
-
     const busyByOmniDay = new Map<number, [number, number][]>();
     for (const sess of trainerSessions) {
       const start = new Date(sess.startTime);
@@ -180,13 +173,6 @@ export class TrainerAiPlanService {
             `${this.formatTimeToString(s.startTime)} - ${this.formatTimeToString(s.endTime)}`,
         )
         .join(', ');
-
-      if (recurringDayOffs.has(day)) {
-        scheduleWarnings.push(
-          `${dayLabel}: Excluded because trainer has a recurring day off.`,
-        );
-        continue;
-      }
 
       const busyIntervals = busyByOmniDay.get(day) || [];
       const freeIntervals: [number, number][] = [];
@@ -342,37 +328,22 @@ export class TrainerAiPlanService {
       ? Number(latestMetric.body_fat_percentage)
       : undefined;
 
-    // Trích xuất lịch rảnh học viên & giao với lịch bận thực tế của HLV (WorkoutSession + TrainerDayOff)
+    // Trích xuất lịch rảnh học viên & giao với lịch bận thực tế của HLV (WorkoutSession)
     const activeAvailabilities = customer.customerAvailabilities || [];
     const now = new Date();
     const twoWeeksLater = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    const [trainerSessions, trainerDaysOff] = await Promise.all([
-      this.prisma.workoutSession?.findMany
-        ? this.prisma.workoutSession.findMany({
-            where: {
-              trn_id: trainerId,
-              cus_id: { not: customerId },
-              status: 'SCHEDULED',
-              startTime: { gte: now, lte: twoWeeksLater },
-            },
-            select: { startTime: true, endTime: true },
-          })
-        : Promise.resolve([]),
-      this.prisma.trainerDayOff?.findMany
-        ? this.prisma.trainerDayOff.findMany({
-            where: {
-              trainerId,
-              status: 'APPROVED',
-              OR: [
-                { dayOfWeek: { not: null } },
-                { off_date: { gte: now, lte: twoWeeksLater } },
-              ],
-            },
-            select: { dayOfWeek: true, off_date: true },
-          })
-        : Promise.resolve([]),
-    ]);
+    const trainerSessions = this.prisma.workoutSession?.findMany
+      ? await this.prisma.workoutSession.findMany({
+          where: {
+            trn_id: trainerId,
+            cus_id: { not: customerId },
+            status: 'SCHEDULED',
+            startTime: { gte: now, lte: twoWeeksLater },
+          },
+          select: { startTime: true, endTime: true },
+        })
+      : [];
 
     const {
       effectiveDays: customerAvailableDays,
@@ -381,7 +352,6 @@ export class TrainerAiPlanService {
     } = this.computeEffectiveAvailability(
       activeAvailabilities,
       trainerSessions,
-      trainerDaysOff,
     );
 
     if (activeAvailabilities.length > 0 && customerAvailableDays.length === 0) {

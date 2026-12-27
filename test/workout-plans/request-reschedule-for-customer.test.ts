@@ -317,7 +317,7 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
       expect(result.data.slots[0].slotNumber).toBe(1);
     });
 
-    it("[RESCHEDULE_SLOTS_UTC13] should mark slots as unavailable when trainer has day off", async () => {
+    it("[RESCHEDULE_SLOTS_UTC13] should ignore deprecated trainer day-off records and keep slots available", async () => {
       prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
       prisma.trainerDayOff.findFirst.mockResolvedValue({
         tdo_id: "dayoff-123",
@@ -332,9 +332,9 @@ describe('UC-25: Request Reschedule For Customer (WorkoutPlansService)', () => {
         mockCustomerId,
       );
 
-      expect(result.data.isTrainerDayOff).toBe(true);
-      expect(result.data.slots.every((s: any) => !s.isAvailable)).toBe(true);
-      expect(result.data.slots[0].unavailableReason).toBe("Trainer day off");
+      expect(result.data.isTrainerDayOff).toBe(false);
+      expect(prisma.trainerDayOff.findFirst).not.toHaveBeenCalled();
+      expect(result.data.slots).toHaveLength(8);
     });
 
     it("[RESCHEDULE_SLOTS_UTC14] should throw BadRequestException when date format is invalid", async () => {

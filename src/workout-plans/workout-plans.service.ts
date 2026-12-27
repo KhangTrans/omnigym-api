@@ -71,7 +71,6 @@ import {
   customer_package_status_enum,
   package_type_enum,
   sender_type_enum,
-  dayoff_status_enum,
   RefundStatus,
   plateau_alert_status_enum,
   Prisma,
@@ -2185,22 +2184,7 @@ export class WorkoutPlansService {
 
       const omniDay = getGymOmniDay(targetDate);
 
-      // 5. Kiểm tra ngày nghỉ của Huấn luyện viên (BR-106)
-      const hasDayOff = await tx.trainerDayOff.findFirst({
-        where: {
-          trainerId,
-          status: 'APPROVED',
-          OR: [{ dayOfWeek: omniDay }, { off_date: targetDate }],
-        },
-      });
-
-      if (hasDayOff) {
-        throw new BadRequestException(
-          `This time slot falls on the trainer's scheduled day off (${DAY_LABELS[omniDay]}).`,
-        );
-      }
-
-      // 6. Quy tắc nghiệp vụ bảo vệ lịch rảnh của học viên:
+      // 5. Quy tắc nghiệp vụ bảo vệ lịch rảnh của học viên:
       // Rule 1: Khi học viên ĐÃ SETUP SLOT RẢNH trong ngày: HLV CHỈ ĐƯỢC CHỌN 1 TRONG CÁC CA RẢNH ĐÓ.
       // Rule 2: Khi học viên CHƯA SETUP SLOT RẢNH trong ngày: Mở 8 slot tự do cho HLV linh hoạt xếp lịch.
       const customerAvailabilities = await tx.customerAvailability.findMany({
@@ -2789,13 +2773,6 @@ export class WorkoutPlansService {
         orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
       });
 
-    const trainerDayOffs = await this.prisma.trainerDayOff.findMany({
-      where: {
-        trainerId,
-        status: 'APPROVED',
-      },
-    });
-
     const planDaysMap = new Map<number, string[]>();
     for (const d of plan.workout_plan_details) {
       if (!planDaysMap.has(d.day_of_week)) {
@@ -2861,10 +2838,6 @@ export class WorkoutPlansService {
       const dayLabel = DAY_LABELS[dayOfWeek] || `Day ${dayOfWeek}`;
       const exerciseNames = planDaysMap.get(dayOfWeek) || [];
 
-      const hasTrainerWeeklyOff = trainerDayOffs.some(
-        (o) => o.dayOfWeek === dayOfWeek,
-      );
-
       const custSlotsForDay = customerAvailabilities.filter(
         (a) => a.dayOfWeek === dayOfWeek,
       );
@@ -2901,16 +2874,13 @@ export class WorkoutPlansService {
           return sTime < slot.endTime && eTime > slot.startTime;
         });
 
-        const hasTrainerConflict = hasTrainerWeeklyOff || isTrainerBusy;
+        const hasTrainerConflict = isTrainerBusy;
         const isBooked = isCustomerBookedOther;
 
         let conflictReason: string | undefined = undefined;
         let conflictType: AvailableSlotDto['conflictType'] = 'NONE';
 
-        if (hasTrainerWeeklyOff) {
-          conflictReason = 'Coach day off';
-          conflictType = 'TRAINER_DAY_OFF';
-        } else if (isTrainerBusy) {
+        if (isTrainerBusy) {
           conflictReason = 'Coach has another session';
           conflictType = 'TRAINER_SESSION';
         } else if (isCustomerBookedOther) {
@@ -3182,13 +3152,6 @@ export class WorkoutPlansService {
           }
         }
 
-        const trainerDayOffs = await tx.trainerDayOff.findMany({
-          where: {
-            trainerId,
-            status: 'APPROVED',
-          },
-        });
-
         const startObj = parseGymSessionDateTime(startDate, '00:00');
         const today = getStartOfDay();
         if (startObj < today) {
@@ -3355,21 +3318,6 @@ export class WorkoutPlansService {
             if (startTime.getTime() - Date.now() < 12 * 60 * 60 * 1000) {
               this.logger.warn(
                 `Bỏ qua buổi tập ngày ${this.formatDateToYMD(targetDate)} lúc ${scheduleConfig.startTime} do chưa đủ 12 tiếng báo trước.`,
-              );
-              continue;
-            }
-
-            const isOff = trainerDayOffs.some(
-              (o) =>
-                o.dayOfWeek === d ||
-                (o.off_date &&
-                  this.formatDateToYMD(o.off_date) ===
-                    this.formatDateToYMD(targetDate)),
-            );
-
-            if (isOff) {
-              this.logger.warn(
-                `Bỏ qua buổi tập ngày ${this.formatDateToYMD(targetDate)} do trùng ngày nghỉ của Trainer.`,
               );
               continue;
             }
@@ -4186,17 +4134,8 @@ export class WorkoutPlansService {
 
     const startOfDay = parseGymSessionDateTime(ymd, '00:00');
     const endOfDay = getEndOfDay(startOfDay);
-    const dayOfWeek = getGymJsDay(startOfDay); // 0 is Sunday, 1 is Monday...
 
-    // 1. Check if trainer has day off on this date
-    const trainerDayOff = await this.prisma.trainerDayOff.findFirst({
-      where: {
-        trainerId: session.trn_id,
-        status: dayoff_status_enum.APPROVED,
-        OR: [{ off_date: startOfDay }, { dayOfWeek: dayOfWeek }],
-      },
-    });
-    const isTrainerDayOff = Boolean(trainerDayOff);
+    const isTrainerDayOff = false;
 
     // 2. Check package expiry
     let isPackageExpired = false;
@@ -4405,18 +4344,9 @@ export class WorkoutPlansService {
 
     const startOfDay = parseGymSessionDateTime(ymd, '00:00');
     const endOfDay = getEndOfDay(startOfDay);
-    const jsDay = getGymJsDay(startOfDay); // 0 is Sunday, 1 is Monday...
     const omniDay = getGymOmniDay(startOfDay); // 2..8
 
-    // 1. Check if trainer has day off on this date
-    const trainerDayOff = await this.prisma.trainerDayOff.findFirst({
-      where: {
-        trainerId: trainer.id,
-        status: dayoff_status_enum.APPROVED,
-        OR: [{ off_date: startOfDay }, { dayOfWeek: jsDay }],
-      },
-    });
-    const isTrainerDayOff = Boolean(trainerDayOff);
+    const isTrainerDayOff = false;
 
     // 2. Check package expiry
     let isPackageExpired = false;
@@ -4961,28 +4891,7 @@ export class WorkoutPlansService {
           }
         }
 
-        // 2. Kiểm tra ngày nghỉ của HLV
-        const proposedDayOfWeek = getGymJsDay(proposedStart);
-        const proposedDateOnly = getStartOfDay(proposedStart);
-
-        const dayOffConflict = await tx.trainerDayOff.findFirst({
-          where: {
-            trainerId: session.trn_id,
-            status: dayoff_status_enum.APPROVED,
-            OR: [
-              { off_date: proposedDateOnly },
-              { dayOfWeek: proposedDayOfWeek },
-            ],
-          },
-        });
-
-        if (dayOffConflict) {
-          throw new ConflictException(
-            'The trainer has an approved day off during this proposed time. Cannot accept this schedule.',
-          );
-        }
-
-        // 3. Kiểm tra xung đột lịch dạy của HLV
+        // 2. Kiểm tra xung đột lịch dạy của HLV
         const trainerConflict = await tx.workoutSession.findFirst({
           where: {
             trn_id: session.trn_id,
@@ -5238,28 +5147,7 @@ export class WorkoutPlansService {
           }
         }
 
-        // 5. Kiểm tra ngày nghỉ của Huấn luyện viên
-        const proposedDayOfWeek = getGymJsDay(proposedStart);
-        const proposedDateOnly = getStartOfDay(proposedStart);
-
-        const dayOffConflict = await tx.trainerDayOff.findFirst({
-          where: {
-            trainerId: trainer.id,
-            status: dayoff_status_enum.APPROVED,
-            OR: [
-              { off_date: proposedDateOnly },
-              { dayOfWeek: proposedDayOfWeek },
-            ],
-          },
-        });
-
-        if (dayOffConflict) {
-          throw new ConflictException(
-            'You have an approved day off on this day. Please choose another date.',
-          );
-        }
-
-        // 6. Kiểm tra trùng lịch tập khác của Huấn luyện viên
+        // 5. Kiểm tra trùng lịch tập khác của Huấn luyện viên
         const trainerConflict = await tx.workoutSession.findFirst({
           where: {
             trn_id: trainer.id,
@@ -5284,7 +5172,7 @@ export class WorkoutPlansService {
         }
 
         // 6.5. Kiểm tra lịch rảnh đã đăng ký của học viên (customer_availabilities)
-        const omniDay = proposedDayOfWeek === 0 ? 8 : proposedDayOfWeek + 1;
+        const omniDay = getGymOmniDay(proposedStart);
         const customerAvailabilities = await tx.customerAvailability.findMany({
           where: {
             customerId: session.cus_id,
@@ -5673,28 +5561,7 @@ export class WorkoutPlansService {
           }
         }
 
-        // 2. Kiểm tra ngày nghỉ của HLV
-        const proposedDayOfWeek = getGymJsDay(proposedStart);
-        const proposedDateOnly = getStartOfDay(proposedStart);
-
-        const dayOffConflict = await tx.trainerDayOff.findFirst({
-          where: {
-            trainerId: session.trn_id,
-            status: dayoff_status_enum.APPROVED,
-            OR: [
-              { off_date: proposedDateOnly },
-              { dayOfWeek: proposedDayOfWeek },
-            ],
-          },
-        });
-
-        if (dayOffConflict) {
-          throw new ConflictException(
-            'You have an approved day off during this proposed time. Cannot accept this reschedule request.',
-          );
-        }
-
-        // 3. Kiểm tra xung đột lịch dạy khác của HLV
+        // 2. Kiểm tra xung đột lịch dạy khác của HLV
         const trainerConflict = await tx.workoutSession.findFirst({
           where: {
             trn_id: session.trn_id,
