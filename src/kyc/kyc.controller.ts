@@ -42,9 +42,7 @@ export class KycController {
     description: 'Lỗi khởi tạo phiên xác minh.',
   })
   async createSession(@Body() dto: CreateKycSessionDto) {
-    this.logger.log(
-      `[eKYC Controller] Yêu cầu tạo session cho: ${dto.vendor_data}`,
-    );
+    this.logger.log('[eKYC Controller] Nhận yêu cầu tạo phiên eKYC');
     return this.kycService.createSession(dto);
   }
 

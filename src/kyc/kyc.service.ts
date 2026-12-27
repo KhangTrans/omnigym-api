@@ -22,6 +22,39 @@ export class KycService {
   ) {}
 
   /**
+   * Che/ẩn thông tin định danh (email hoặc chuỗi tự do) trước khi ghi log
+   */
+  private maskIdentifier(value?: unknown): string {
+    if (typeof value !== 'string' && typeof value !== 'number') {
+      return 'unknown';
+    }
+    const trimmed = String(value).trim();
+    if (!trimmed) return 'unknown';
+
+    // UUID nội bộ không chứa thông tin định danh cá nhân (PII)
+    if (
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        trimmed,
+      )
+    ) {
+      return `id:${trimmed.slice(0, 8)}...`;
+    }
+
+    // Mask email: giữ tối đa 2 ký tự đầu và tên miền
+    const atIdx = trimmed.indexOf('@');
+    if (atIdx > 0) {
+      const local = trimmed.slice(0, atIdx);
+      const domain = trimmed.slice(atIdx + 1);
+      const visible = local.length > 2 ? local.slice(0, 2) : local.slice(0, 1);
+      return `${visible}***@${domain}`;
+    }
+
+    // Mask chuỗi định danh khác
+    if (trimmed.length <= 4) return '***';
+    return `${trimmed.slice(0, 2)}***${trimmed.slice(-2)}`;
+  }
+
+  /**
    * Bước 1: Tạo phiên xác minh eKYC với Didit API
    * Backend gọi API Didit (POST /v3/session hoặc v1/session) truyền vendor_data
    */
@@ -51,7 +84,7 @@ export class KycService {
 
     const callbackUrl = `${webhookBaseUrl}/api/v1/kyc/webhook`;
     this.logger.log(
-      `[Didit eKYC] Tạo session cho vendor_data: ${dto.vendor_data} | Callback: ${callbackUrl}`,
+      `[Didit eKYC] Tạo session (vendor=${this.maskIdentifier(dto.vendor_data)}, callback=${callbackUrl})`,
     );
 
     const payload: Record<string, any> = {
@@ -86,14 +119,16 @@ export class KycService {
         const resData = await response.json().catch(() => null);
 
         if (!response.ok) {
-          const errDetail = resData
-            ? JSON.stringify(resData)
-            : `Status code ${response.status}`;
+          const safeErrReason =
+            resData?.detail ||
+            resData?.message ||
+            resData?.error ||
+            `Status code ${response.status}`;
           this.logger.warn(
-            `[Didit eKYC] Endpoint ${url} trả về lỗi ${response.status}: ${errDetail}`,
+            `[Didit eKYC] Endpoint ${url} trả về lỗi ${response.status}: ${String(safeErrReason).slice(0, 120)}`,
           );
           lastError = new Error(
-            `Didit API error (${response.status}): ${errDetail}`,
+            `Didit API error (${response.status}): ${String(safeErrReason).slice(0, 120)}`,
           );
           continue;
         }
@@ -109,7 +144,7 @@ export class KycService {
 
         if (!sessionId || !redirectUrl) {
           this.logger.warn(
-            `[Didit eKYC] Response không chứa session_id hoặc url_redirect hợp lệ: ${JSON.stringify(resData)}`,
+            `[Didit eKYC] Response không chứa session_id hoặc url_redirect hợp lệ (hasSessionId=${Boolean(sessionId)}, hasRedirectUrl=${Boolean(redirectUrl)})`,
           );
           lastError = new Error('Phản hồi từ Didit không hợp lệ.');
           continue;
@@ -130,7 +165,7 @@ export class KycService {
         );
 
         this.logger.log(
-          `[Didit eKYC] Tạo session thành công! Session ID: ${sessionId} | Redirect: ${redirectUrl}`,
+          `[Didit eKYC] Tạo session thành công (sessionId=${sessionId}, vendor=${this.maskIdentifier(dto.vendor_data)})`,
         );
 
         return {
@@ -178,8 +213,13 @@ export class KycService {
         });
         if (res.ok) {
           const data = await res.json();
+          const decisionStatus =
+            data?.status ||
+            data?.decision?.status ||
+            data?.data?.status ||
+            'UNKNOWN';
           this.logger.log(
-            `[Didit eKYC] Lấy dữ liệu decision thành công từ ${url}: ${JSON.stringify(data).slice(0, 300)}...`,
+            `[Didit eKYC] Lấy dữ liệu decision thành công (sessionId=${sessionId}, status=${decisionStatus})`,
           );
           return data;
         }
@@ -385,11 +425,8 @@ export class KycService {
   async processWebhook(
     payload: any,
   ): Promise<{ success: boolean; message: string }> {
-    this.logger.log(
-      `[Didit Webhook] Nhận dữ liệu webhook: ${JSON.stringify(payload)}`,
-    );
-
     if (!payload) {
+      this.logger.warn('[Didit Webhook] Nhận payload rỗng.');
       return { success: false, message: 'Empty payload' };
     }
 
@@ -405,9 +442,16 @@ export class KycService {
       payload.id ||
       payload.data?.id;
 
+    const webhookEvent = payload.event || payload.webhook_type || 'unknown';
+    const maskedVendor = this.maskIdentifier(vendorData);
+
+    this.logger.log(
+      `[Didit Webhook] Nhận webhook (event=${webhookEvent}, sessionId=${sessionId || 'N/A'}, vendor=${maskedVendor})`,
+    );
+
     if (!vendorData) {
       this.logger.warn(
-        '[Didit Webhook] Không tìm thấy vendor_data trong payload.',
+        `[Didit Webhook] Không tìm thấy vendor_data trong payload (sessionId=${sessionId || 'N/A'}).`,
       );
       return { success: false, message: 'Missing vendor_data' };
     }
@@ -482,7 +526,7 @@ export class KycService {
     await this.redisService.set(redisKey, JSON.stringify(redisPayload), 86400);
 
     this.logger.log(
-      `[Didit Webhook] Lưu Redis thành công cho ${vendorData}: Số CCCD = ${documentNumber}, Front = ${frontImage ? 'Có' : 'Không'}, Back = ${backImage ? 'Có' : 'Không'}`,
+      `[Didit Webhook] Lưu Redis thành công (sessionId=${sessionId || 'N/A'}, vendor=${maskedVendor}, status=${finalStatus}, hasDocumentNumber=${Boolean(documentNumber)}, hasFrontImage=${Boolean(frontImage)}, hasBackImage=${Boolean(backImage)})`,
     );
 
     try {
@@ -526,18 +570,18 @@ export class KycService {
           },
         });
         this.logger.log(
-          `[Didit Webhook] Đã đồng bộ thông tin CCCD cho Trainer ${trainer.id} (giữ nguyên approval_status = ${trainer.approval_status})`,
+          `[Didit Webhook] Đã đồng bộ thông tin eKYC cho Trainer ${trainer.id} (giữ nguyên approval_status=${trainer.approval_status})`,
         );
       }
     } catch (dbError: any) {
       this.logger.error(
-        `[Didit Webhook] Lỗi khi cập nhật Database: ${dbError.message}`,
+        `[Didit Webhook] Lỗi khi cập nhật Database (sessionId=${sessionId || 'N/A'}): ${dbError.message}`,
       );
     }
 
     return {
       success: true,
-      message: `Processed eKYC for ${vendorData}: ${finalStatus}`,
+      message: `Processed eKYC (${finalStatus})`,
     };
   }
 
@@ -616,7 +660,7 @@ export class KycService {
             86400,
           );
           this.logger.log(
-            `[Didit eKYC] Polling tự động phát hiện Didit hoàn tất cho ${vendorData}: Số CCCD = ${docNum}`,
+            `[Didit eKYC] Polling tự động phát hiện Didit hoàn tất (sessionId=${parsedData.sessionId}, vendor=${this.maskIdentifier(vendorData)}, hasDocumentNumber=${Boolean(docNum)})`,
           );
         }
       } catch (err: any) {
