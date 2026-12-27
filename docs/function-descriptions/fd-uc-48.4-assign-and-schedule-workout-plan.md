@@ -69,7 +69,8 @@ Giao diện là một hộp thoại (Modal popup) hiện đại, nền tối (Da
 - **Bắt buộc nhập:** `customerId`, `date`, `slotNumber` không được để trống; `slotNumber` phải là số nguyên từ 1 đến 8.
 - **Bảo vệ lịch rảnh học viên:** Nếu học viên đã cài đặt lịch rảnh trong ngày, slot được chọn bắt buộc phải thuộc danh sách slot rảnh đã đăng ký (`customer_availabilities`). Nếu không khớp, hệ thống ném lỗi 400 Bad Request.
 - **Chặn trùng ca tập của học viên:** Không được xếp trùng slot với bất kỳ ca tập nào khác chưa hủy (`status != CANCELLED`) của học viên trong ngày.
-- **Ràng buộc gói PT (BR-105):** Học viên bắt buộc phải có hợp đồng gói tập PT đang `ACTIVE` với chính HLV thực hiện; ngày tập không được vượt quá ngày kết thúc gói (`date <= customer_packages.end_date`); số buổi còn lại phải lớn hơn 0 (`remaining_sessions > 0`).
+- **Đánh giá sức khỏe & thời gian đặt lịch (BR-108):** Học viên phải hoàn thành đánh giá sức khỏe ban đầu (`health_notes`); ngày tập không được ở quá khứ và thời điểm bắt đầu ca tập phải cách hiện tại tối thiểu 12 tiếng.
+- **Ràng buộc gói PT & số buổi còn lại (BR-105, BR-109):** Học viên bắt buộc phải có hợp đồng gói tập PT đang `ACTIVE` với chính HLV thực hiện, không có yêu cầu hoàn tiền đang `PENDING`/`APPROVED`, ngày tập nằm trong hiệu lực gói (`start_date <= date <= end_date`) và `remaining_sessions > 0`. Hệ thống chọn gói theo thứ tự FIFO (`end_date` tăng dần) có số ca đang chờ (`SCHEDULED` + `RESCHEDULED`) nhỏ hơn `remaining_sessions`; việc xếp lịch không trừ ngay `remaining_sessions` mà chỉ khấu trừ khi buổi tập hoàn thành (`COMPLETED`).
 - **Chặn trùng lịch & ngày nghỉ (BR-106):** Thời gian ca tập không được trùng vào ngày nghỉ tuần hoặc ngày nghỉ đột xuất đã duyệt của HLV (`trainer_day_offs`); không được chồng lấn thời gian với ca dạy khác của HLV.
 - **Bảo toàn số buổi khi hủy ca (BR-107):** Chỉ được hủy các ca tập ở trạng thái `SCHEDULED` hoặc `RESCHEDULED`, nghiêm cấm hủy/xóa ca tập đã `COMPLETED`.
 

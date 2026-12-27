@@ -345,7 +345,7 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
       expect(result.scheduleWarnings![0]).toContain('19:00 - 20:00');
     });
 
-    it('Scenario 8: Ném BadRequestException khi 100% khung giờ rảnh của học viên bị trùng lịch dạy hoặc ngày nghỉ của Trainer', async () => {
+    it('Scenario 8: Ném BadRequestException khi 100% khung giờ rảnh của học viên bị trùng lịch dạy của Trainer', async () => {
       const customerB = {
         ...mockCustomerData,
         customerAvailabilities: [
@@ -370,9 +370,10 @@ describe('TrainerAiPlanService - UC-48.3 Suggested Plan by AI', () => {
           startTime: new Date(2026, 11, 7, 18, 0, 0),
           endTime: new Date(2026, 11, 7, 19, 0, 0),
         },
-      ]);
-      mockPrismaService.trainerDayOff.findMany.mockResolvedValue([
-        { dayOfWeek: 4, off_date: null },
+        {
+          startTime: new Date(2026, 11, 9, 18, 0, 0),
+          endTime: new Date(2026, 11, 9, 19, 0, 0),
+        },
       ]);
 
       await expect(

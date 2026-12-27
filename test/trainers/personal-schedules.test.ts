@@ -22,7 +22,7 @@ describe('Trainer personal schedules', () => {
     expect(result.kpi).toEqual(expect.objectContaining({ totalSessions: 0, totalTeachingHours: 0, activeClientsCount: 0 }));
   });
 
-  it('maps completed session, feedback, active fallback plan and day off', async () => {
+  it('maps completed session, feedback, active fallback plan and returns empty dayOffs', async () => {
     prisma.workoutSession.findMany.mockResolvedValue([{
       sess_id: 'session-1', cus_id: 'customer-1', status: session_status_enum.COMPLETED,
       startTime: new Date('2026-06-02T08:00:00Z'), endTime: new Date('2026-06-02T09:30:00Z'),
@@ -36,7 +36,8 @@ describe('Trainer personal schedules', () => {
     const result = await service.getMyPersonalSchedules('trainer-1', { startDate: '2026-06-01', endDate: '2026-06-07', status: 'COMPLETED', search: ' Member ' });
     expect(result.kpi).toEqual(expect.objectContaining({ totalSessions: 1, completedSessions: 1, totalTeachingHours: 1.5, activeClientsCount: 1 }));
     expect(result.sessions[0]).toEqual(expect.objectContaining({ sessionId: 'session-1', isVerifiedCompleted: true, isReviewed: true, rpeScore: 7, workoutPlanId: 'plan-1' }));
-    expect(result.dayOffs[0]).toEqual(expect.objectContaining({ id: 'off-1', dayOfWeek: 1 }));
+    expect(result.dayOffs).toEqual([]);
+    expect(prisma.trainerDayOff.findMany).not.toHaveBeenCalled();
     expect(prisma.workoutSession.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: session_status_enum.COMPLETED, OR: expect.any(Array) }) }));
   });
 

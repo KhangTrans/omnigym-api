@@ -17,7 +17,7 @@ Preconditions:
 2. The target workout session exists in the system database, belongs to the authenticated Customer, and is in "SCHEDULED" status.
 3. The workout session has an active pending reschedule proposal initiated by the Trainer (reschedule_time is not null).
 Postconditions:
-1. If accepted: The session's official startTime and endTime are updated to the proposed time slot, and reschedule_time and reschedule_reason are cleared.
+1. If accepted: The session's official startTime and endTime are updated to the proposed time slot, reschedule_count is incremented by 1 (max 2), reschedule_time and reschedule_reason are cleared, and the session status remains SCHEDULED (system conflict and quota checks query both SCHEDULED and RESCHEDULED).
 2. If declined: The original session timing is preserved, and reschedule_time and reschedule_reason are cleared.
 3. An in-app notification is dispatched to the assigned Trainer with the customer's decision.
 4. The workout schedule calendar refreshes to reflect the updated schedule and remove the pending proposal banner.

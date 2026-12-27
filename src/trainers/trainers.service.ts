@@ -368,7 +368,7 @@ export class TrainersService {
   }
 
   /**
-   * Tra cứu lịch bận & ngày nghỉ 14 ngày của HLV công khai (BR-095, BR-096)
+   * Tra cứu lịch bận/rảnh 14 ngày của HLV công khai (BR-095, BR-096)
    */
   async getTrainerPublicSchedule(trainerId: string) {
     this.logger.log(
@@ -2342,83 +2342,63 @@ export class TrainersService {
       ];
     }
 
-    // 4. Truy vấn các buổi tập và ngày nghỉ của HLV
-    const [rawSessions, rawDayOffs] = await Promise.all([
-      this.prisma.workoutSession.findMany({
-        where,
-        include: {
-          trainers: {
-            select: {
-              id: true,
-              fullName: true,
-              specialization: true,
-              ratingAvg: true,
-              accounts: {
-                select: {
-                  avatarUrl: true,
-                  phone: true,
-                  email: true,
-                },
+    // 4. Truy vấn các buổi tập của HLV
+    const rawSessions = await this.prisma.workoutSession.findMany({
+      where,
+      include: {
+        trainers: {
+          select: {
+            id: true,
+            fullName: true,
+            specialization: true,
+            ratingAvg: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+                email: true,
               },
             },
           },
-          customers: {
-            select: {
-              id: true,
-              fullName: true,
-              accounts: {
-                select: {
-                  avatarUrl: true,
-                  phone: true,
-                  email: true,
-                },
+        },
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
+                email: true,
               },
             },
           },
-          customer_packages: {
-            select: {
-              cpkg_id: true,
-              remaining_sessions: true,
-              total_sessions: true,
-              packages: {
-                select: {
-                  id: true,
-                  name: true,
-                  type: true,
-                },
+        },
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            total_sessions: true,
+            packages: {
+              select: {
+                id: true,
+                name: true,
+                type: true,
               },
             },
           },
-          workout_plans: {
-            select: {
-              id: true,
-              plan_name: true,
-            },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
           },
         },
-        orderBy: {
-          startTime: 'asc',
-        },
-      }),
-      this.prisma.trainerDayOff.findMany({
-        where: query.trainerId
-          ? {
-              trainerId: query.trainerId,
-              status: 'APPROVED',
-            }
-          : {
-              status: 'APPROVED',
-            },
-        include: {
-          trainer: {
-            select: {
-              id: true,
-              fullName: true,
-            },
-          },
-        },
-      }),
-    ]);
+      },
+      orderBy: {
+        startTime: 'asc',
+      },
+    });
 
     // 5. Lọc theo khung giờ (timeSlot) nếu có
     let sessions = rawSessions;
@@ -2513,24 +2493,7 @@ export class TrainersService {
       };
     });
 
-    // 7. Lọc và định dạng ngày nghỉ HLV liên quan
-    const mappedDayOffs: TrainerDayOffItemDto[] = rawDayOffs
-      .filter((d) => {
-        if (d.off_date) {
-          const offTime = new Date(d.off_date).getTime();
-          return offTime >= start.getTime() && offTime <= end.getTime();
-        }
-        return d.dayOfWeek !== null && d.dayOfWeek !== undefined;
-      })
-      .map((d) => ({
-        id: d.tdo_id,
-        trainerId: d.trainerId,
-        trainerName: d.trainer.fullName,
-        offDate: d.off_date,
-        dayOfWeek: d.dayOfWeek,
-        reason: d.reason,
-        status: d.status,
-      }));
+    const mappedDayOffs: TrainerDayOffItemDto[] = [];
 
     // 8. Tính toán chỉ số KPI
     let scheduledCount = 0;
@@ -4056,91 +4019,65 @@ export class TrainersService {
       ];
     }
 
-    // 4. Truy vấn song song WorkoutSession và TrainerDayOff
-    const [rawSessions, rawDayOffs] = await Promise.all([
-      this.prisma.workoutSession.findMany({
-        where,
-        include: {
-          customers: {
-            select: {
-              id: true,
-              fullName: true,
-              customerCode: true,
-              accounts: {
-                select: {
-                  avatarUrl: true,
-                  phone: true,
-                },
+    // 4. Truy vấn WorkoutSession
+    const rawSessions = await this.prisma.workoutSession.findMany({
+      where,
+      include: {
+        customers: {
+          select: {
+            id: true,
+            fullName: true,
+            customerCode: true,
+            accounts: {
+              select: {
+                avatarUrl: true,
+                phone: true,
               },
             },
           },
-          customer_packages: {
-            select: {
-              cpkg_id: true,
-              remaining_sessions: true,
-              total_sessions: true,
-              packages: {
-                select: {
-                  id: true,
-                  name: true,
-                },
+        },
+        customer_packages: {
+          select: {
+            cpkg_id: true,
+            remaining_sessions: true,
+            total_sessions: true,
+            packages: {
+              select: {
+                id: true,
+                name: true,
               },
             },
           },
-          workout_plans: {
-            select: {
-              id: true,
-              plan_name: true,
-              goal: true,
-              workout_plan_details: {
-                include: {
-                  exercises: {
-                    select: {
-                      id: true,
-                      name: true,
-                      muscle_group: true,
-                      equipment: true,
-                      videoUrl: true,
-                      instruction: true,
-                    },
+        },
+        workout_plans: {
+          select: {
+            id: true,
+            plan_name: true,
+            goal: true,
+            workout_plan_details: {
+              include: {
+                exercises: {
+                  select: {
+                    id: true,
+                    name: true,
+                    muscle_group: true,
+                    equipment: true,
+                    videoUrl: true,
+                    instruction: true,
                   },
                 },
-                orderBy: {
-                  day_of_week: 'asc',
-                },
+              },
+              orderBy: {
+                day_of_week: 'asc',
               },
             },
           },
         },
-        orderBy: {
-          startTime: 'asc',
-        },
-      }),
-      this.prisma.trainerDayOff.findMany({
-        where: {
-          trainerId: trainer.id,
-          status: 'APPROVED',
-          OR: [
-            {
-              off_date: {
-                gte: start,
-                lte: end,
-              },
-            },
-            {
-              dayOfWeek: { not: null },
-            },
-          ],
-        },
-        select: {
-          tdo_id: true,
-          off_date: true,
-          dayOfWeek: true,
-          reason: true,
-          status: true,
-        },
-      }),
-    ]);
+      },
+      orderBy: {
+        startTime: 'asc',
+      },
+    });
 
     // 5. Tra cứu thêm giáo án ACTIVE của học viên nếu ca tập chưa liên kết trực tiếp plan_id
     const customerIdsWithoutPlan = [
@@ -4327,13 +4264,7 @@ export class TrainersService {
       activeClientsCount: clientIds.size,
     };
 
-    const dayOffs: PersonalTrainerDayOffItemDto[] = rawDayOffs.map((d) => ({
-      id: d.tdo_id,
-      offDate: d.off_date,
-      dayOfWeek: d.dayOfWeek,
-      reason: d.reason,
-      status: d.status,
-    }));
+    const dayOffs: PersonalTrainerDayOffItemDto[] = [];
 
     return {
       timeRange: {

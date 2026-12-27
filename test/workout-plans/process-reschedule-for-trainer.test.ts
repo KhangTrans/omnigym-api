@@ -209,25 +209,28 @@ describe('UC-40.4: Process Reschedule Request For Trainer (WorkoutPlansService)'
     });
   });
 
-  it('[PROCESS_RESCHEDULE_TRN_UTC04] should throw ConflictException when proposed time falls on trainer approved day off (BR-042 & BR-106)', async () => {
+  it('[PROCESS_RESCHEDULE_TRN_UTC04] should ignore deprecated trainer day-off records upon ACCEPT', async () => {
     prisma.workoutSession.findUnique.mockResolvedValue(mockSession);
-
-    // Trainer has approved day off
     prisma.trainerDayOff.findFirst.mockResolvedValue({
       id: 'dayoff-1',
       trainerId: mockTrainerId,
       status: dayoff_status_enum.APPROVED,
     });
+    prisma.workoutSession.findFirst.mockResolvedValue(null);
+    prisma.workoutSession.update.mockResolvedValue({
+      ...mockSession,
+      startTime: new Date(mockSession.reschedule_time),
+      endTime: new Date(new Date(mockSession.reschedule_time).getTime() + 90 * 60 * 1000),
+      reschedule_time: null,
+      reschedule_reason: null,
+      reschedule_count: 1,
+    });
+    prisma.message.create.mockResolvedValue({});
 
     const dto: TrainerRescheduleResponseDto = { action: 'ACCEPT' };
-
-    await expect(
-      service.trainerProcessReschedule(mockSessionId, dto, mockTrainerId),
-    ).rejects.toThrow(
-      new ConflictException(
-        'You have an approved day off during this proposed time. Cannot accept this reschedule request.',
-      ),
-    );
+    const result = await service.trainerProcessReschedule(mockSessionId, dto, mockTrainerId);
+    expect(result.statusCode).toBe(200);
+    expect(prisma.trainerDayOff.findFirst).not.toHaveBeenCalled();
   });
 
   it('[PROCESS_RESCHEDULE_TRN_UTC05] should throw ConflictException when Trainer has conflicting session at proposed time (BR-042)', async () => {

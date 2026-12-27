@@ -1075,14 +1075,14 @@ export class TrainersController {
   }
 
   /**
-   * Tra cứu lịch bận & ngày nghỉ 14 ngày của Huấn luyện viên (BR-095, BR-096)
+   * Tra cứu lịch bận/rảnh 14 ngày của Huấn luyện viên (BR-095, BR-096)
    */
   @Get(':id/schedule')
   @ApiOperation({
     summary:
       'Xem lịch bận/rảnh 14 ngày của Huấn luyện viên (BR-095: 14-day schedule)',
     description:
-      'Cho phép khách hàng xem thời gian bận và ngày nghỉ trong 14 ngày tới của HLV để đối chiếu tương thích lịch rảnh.',
+      'Cho phép khách hàng xem lịch bận công khai và khung giờ cạnh tranh trong 14 ngày tới của HLV để đối chiếu tương thích lịch rảnh.',
   })
   @ApiParam({
     name: 'id',

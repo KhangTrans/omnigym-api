@@ -176,11 +176,6 @@ export class TrainerRecommendationService {
             },
           },
         },
-        dayOffs: {
-          where: {
-            status: 'APPROVED',
-          },
-        },
         reviews: {
           select: {
             rating: true,

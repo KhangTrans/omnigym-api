@@ -53,9 +53,11 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
         deleteMany: jest.fn(),
         createMany: jest.fn(),
         create: jest.fn(),
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
       },
       trainerDayOff: {
+        findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
       },
       customerAvailability: {
@@ -192,5 +194,49 @@ describe('UC-48.4: Assign & Schedule Workout Plan (WorkoutPlansService)', () => 
         'Member has no available PT sessions remaining with you.',
       ),
     );
+  });
+
+  it('[PLAN_UC48.4_UTCID05] scheduleSingleSession should not query or block on deprecated trainerDayOff', async () => {
+    const futureDate = new Date(Date.now() + 7 * 86_400_000)
+      .toISOString()
+      .split('T')[0];
+
+    prisma.customer_packages.findMany.mockResolvedValue([
+      {
+        cpkg_id: 'cpkg-001',
+        cus_id: mockCustomerId,
+        trn_id: mockTrainerId,
+        remaining_sessions: 10,
+        start_date: new Date(Date.now() - 86_400_000),
+        end_date: new Date(Date.now() + 90 * 86_400_000),
+        status: customer_package_status_enum.ACTIVE,
+        customers: {
+          id: mockCustomerId,
+          fullName: 'Nguyen Van Customer',
+          customerCode: 'CUS-001',
+        },
+        packages: { id: 'pkg-1', type: package_type_enum.PT, totalSessions: 20 },
+      },
+    ]);
+    prisma.customerAvailability.findMany.mockResolvedValue([]);
+    prisma.trainerDayOff.findFirst.mockResolvedValue({
+      tdo_id: 'legacy-dayoff-1',
+      status: 'APPROVED',
+    });
+    prisma.workoutSession.create.mockResolvedValue({
+      sess_id: 'sess-single-001',
+      workout_plans: null,
+      customers: { fullName: 'Nguyen Van Customer' },
+    });
+
+    const result = await service.scheduleSingleSession(mockTrainerId, {
+      customerId: mockCustomerId,
+      workoutTitle: 'Upper Body',
+      date: futureDate,
+      slotNumber: 2,
+    });
+
+    expect(result.statusCode).toBe(201);
+    expect(prisma.trainerDayOff.findFirst).not.toHaveBeenCalled();
   });
 });
